@@ -255,6 +255,27 @@
             </div>
         </div>
 
+        <!-- Backup Card -->
+        <div class="card p-6 md:p-7 mb-6 animate-fade-up delay-2">
+            <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#16244f,#2a3f7a);display:flex;align-items:center;justify-content:center;font-size:20px">🛡️</div>
+                    <div>
+                        <div class="font-bold" style="color:var(--navy)">Respaldo de seguridad</div>
+                        <div class="text-xs" id="backupBadge" style="color:#7a85a8">0 locales · 0 en Sheet · 0 en Supabase</div>
+                    </div>
+                </div>
+                <span id="serverStatus" class="text-xs font-semibold px-3 py-1.5 rounded-full" style="background:#f1f3fa;color:#7a85a8">Verificando…</span>
+            </div>
+            <p class="text-xs mb-4" style="color:#7a85a8;line-height:1.6">
+                Cada registro se escribe en el <b>Google Sheet</b> (hoja "Datos"), se respalda en <b>Supabase</b> y se guarda una copia en este <b>navegador</b>.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="downloadLocalBackups('json')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (JSON)</button>
+                <button type="button" onclick="downloadLocalBackups('csv')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (CSV)</button>
+            </div>
+        </div>
+
         <footer class="text-center text-xs mt-8" style="color:#a5adc7">
             ByP · Sistema de Registro de Actividades
         </footer>
@@ -262,6 +283,25 @@
 
     <script>
         const SPREADSHEET_ID = '1hJY9gQPYGihwvOr5V-pU56gP2TjTJTfU1DOb1EK1emI';
+
+        // ========================================================
+        // 1) ESCRITURA AL GOOGLE SHEET (vía Google Apps Script Web App)
+        //    Despliega el archivo "apps-script.gs" como Web App y pega
+        //    aquí la URL que te da Google (.../exec).
+        //    Ver instrucciones en README-BACKUP.md
+        const APPS_SCRIPT_URL = 'PEGA_AQUI_TU_URL_DE_APPS_SCRIPT'; // ej: https://script.google.com/macros/s/AKfyc.../exec
+        const APPS_SCRIPT_TOKEN = 'CAMBIA_ESTE_TOKEN_SECRETO';     // debe coincidir con el del Apps Script
+
+        // 2) BACKUP EN SUPABASE (API REST directa)
+        //    Crea un proyecto en supabase.com, una tabla "registros"
+        //    y pega aquí tu URL y la anon key. Ver README-BACKUP.md
+        const SUPABASE_URL = 'PEGA_AQUI_TU_SUPABASE_URL';   // ej: https://xxxxx.supabase.co
+        const SUPABASE_ANON_KEY = 'PEGA_AQUI_TU_ANON_KEY';
+        const SUPABASE_TABLE = 'registros';
+
+        const LS_KEY = 'byp_backups_v1';
+        // ========================================================
+
         const gvizUrl = (sheet, query) =>
             `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheet)}${query ? '&tq=' + encodeURIComponent(query) : ''}`;
 
@@ -317,6 +357,124 @@
             document.getElementById('toastMsg').textContent = msg;
             t.classList.add('show');
             setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // ===== BACKUP HELPERS =====
+        // 1) Guarda copia local en el navegador (red de seguridad)
+        function saveLocalBackup(record) {
+            let all = [];
+            try { all = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { all = []; }
+            all.push(record);
+            localStorage.setItem(LS_KEY, JSON.stringify(all));
+            return all.length;
+        }
+
+        // 2) Escribe el registro en el GOOGLE SHEET (hoja "Datos") vía Apps Script
+        async function writeToSheet(record) {
+            if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith('PEGA_AQUI')) {
+                return { ok: false, reason: 'no-config' };
+            }
+            try {
+                const res = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    // text/plain evita el preflight CORS que Apps Script no maneja bien
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ token: APPS_SCRIPT_TOKEN, record })
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json().catch(() => ({}));
+                if (data && data.ok === false) throw new Error(data.error || 'error');
+                return { ok: true, data };
+            } catch (e) {
+                console.error('Escritura al Sheet falló:', e);
+                return { ok: false, reason: e.message };
+            }
+        }
+
+        // 3) Envía copia de respaldo a SUPABASE (API REST)
+        async function sendSupabaseBackup(record) {
+            if (!SUPABASE_URL || SUPABASE_URL.startsWith('PEGA_AQUI')) {
+                return { ok: false, reason: 'no-config' };
+            }
+            try {
+                const row = {
+                    fecha: record.fecha,
+                    fecha_iso: record.fechaISO,
+                    agente_id: String(record.agenteId),
+                    agente_nombre: record.agenteNombre,
+                    descripcion: record.descripcion,
+                    bloques: record.bloques,
+                    bloques_texto: record.bloquesTexto,
+                    horas: parseFloat(record.horas) || 0,
+                    reporte: record.reporte
+                };
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TABLE}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+                        'Prefer': 'return=minimal'
+                    },
+                    body: JSON.stringify(row)
+                });
+                if (!res.ok) {
+                    const t = await res.text().catch(() => '');
+                    throw new Error('HTTP ' + res.status + ' ' + t);
+                }
+                return { ok: true };
+            } catch (e) {
+                console.error('Backup Supabase falló:', e);
+                return { ok: false, reason: e.message };
+            }
+        }
+
+        // Marca los registros locales como sincronizados o pendientes
+        function buildRecord(d) {
+            return {
+                timestamp: new Date().toISOString(),
+                fecha: d.dateFmt,
+                fechaISO: d.date,
+                agenteId: d.agentId,
+                agenteNombre: d.agentName,
+                descripcion: d.description,
+                bloques: d.blocks.map((b, i) => ({ n: i + 1, inicio: b.inicio, fin: b.fin })),
+                bloquesTexto: d.blocks.map((b, i) => `Bloque ${i+1}: ${b.inicio} - ${b.fin}`).join(' | '),
+                horas: d.totalHours,
+                reporte: d.report || ''
+            };
+        }
+
+        // Descargar todos los respaldos locales
+        function downloadLocalBackups(format) {
+            let all = [];
+            try { all = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) {}
+            if (!all.length) { showToast('No hay respaldos locales'); return; }
+            let blob, name;
+            if (format === 'csv') {
+                const head = ['timestamp','fecha','agenteId','agenteNombre','descripcion','bloques','horas'];
+                const rows = all.map(r => [r.timestamp, r.fecha, r.agenteId, r.agenteNombre,
+                    `"${(r.descripcion||'').replace(/"/g,'""')}"`, `"${r.bloquesTexto||''}"`, r.horas].join(','));
+                blob = new Blob([head.join(',') + '\n' + rows.join('\n')], { type: 'text/csv' });
+                name = 'respaldos_byp.csv';
+            } else {
+                blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+                name = 'respaldos_byp.json';
+            }
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+            URL.revokeObjectURL(url);
+            showToast(`${all.length} respaldos descargados`);
+        }
+        window.downloadLocalBackups = downloadLocalBackups;
+
+        function updateBackupBadge() {
+            let all = [];
+            try { all = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) {}
+            const inSheet = all.filter(r => r._sheet).length;
+            const inSupa = all.filter(r => r._supabase).length;
+            const el = document.getElementById('backupBadge');
+            if (el) el.textContent = `${all.length} locales · ${inSheet} en Sheet · ${inSupa} en Supabase`;
         }
 
         async function fetchGviz(sheet, query) {
@@ -483,13 +641,50 @@
                 blocks, totalHours: document.getElementById('totalHours').textContent
             };
 
-            // Save (logged; sheet write requires Apps Script endpoint)
-            console.log('Registro:', currentData);
-
             buildReport();
+
+            // ===== GUARDADO + BACKUP =====
+            const record = buildRecord(currentData);
+
+            // 1) Respaldo local inmediato (nunca falla)
+            saveLocalBackup(record);
+
+            const submitBtn = document.getElementById('submitBtn');
+            const origTxt = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="spinner"></span> Guardando…';
+            submitBtn.disabled = true;
+
+            // 2) Escritura al Google Sheet + 3) Backup a Supabase (en paralelo)
+            const [sheetRes, supaRes] = await Promise.all([
+                writeToSheet(record),
+                sendSupabaseBackup(record)
+            ]);
+
+            // marca el último registro local con su estado de sincronización
+            try {
+                const all = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+                if (all.length) {
+                    all[all.length - 1]._sheet = sheetRes.ok;
+                    all[all.length - 1]._supabase = supaRes.ok;
+                    all[all.length - 1]._synced = sheetRes.ok || supaRes.ok;
+                    localStorage.setItem(LS_KEY, JSON.stringify(all));
+                }
+            } catch (e) {}
+
+            submitBtn.innerHTML = origTxt;
+            submitBtn.disabled = false;
+            updateBackupBadge();
+
             const card = document.getElementById('actionsCard');
             card.style.display = 'block';
-            showToast('Actividad registrada');
+
+            // Mensaje según resultado
+            let msg;
+            if (sheetRes.ok && supaRes.ok) msg = '✓ Guardado en Sheet y respaldado en Supabase';
+            else if (sheetRes.ok) msg = '✓ Guardado en el Sheet (Supabase no disponible)';
+            else if (supaRes.ok) msg = '✓ Respaldado en Supabase (Sheet no disponible)';
+            else msg = '⚠ Guardado solo localmente (revisa configuración)';
+            showToast(msg);
             setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
         });
 
@@ -567,61 +762,188 @@ ${blocksTxt}
                             x.nombre.toLowerCase() === d.agentName.toLowerCase());
 
             // include current registry if not present
-            const curBloques = d.blocks.map((b,i)=>`B${i+1}: ${b.inicio} - ${b.fin}`).join('  •  ');
+            const curBloques = d.blocks.map((b,i)=>`Bloque ${i+1}: ${b.inicio} - ${b.fin}`).join('\n');
             rows.push({ fecha: d.dateFmt, desc: d.description, bloques: curBloques, horas: parseFloat(d.totalHours)||0, _current:true });
 
             const total = rows.reduce((s,r)=>s+r.horas,0);
-            const rowsHTML = rows.map(r => `
-                <tr style="${r._current?'background:#fffbe9;':''}">
-                    <td style="padding:11px 12px;border-bottom:1px solid #eef0f7;font-size:12px;color:#1a2b5e;white-space:nowrap">${r.fecha}</td>
-                    <td style="padding:11px 12px;border-bottom:1px solid #eef0f7;font-size:12px;color:#3a4570">${r.desc}</td>
-                    <td style="padding:11px 12px;border-bottom:1px solid #eef0f7;font-size:11px;color:#7a85a8">${r.bloques}</td>
-                    <td style="padding:11px 12px;border-bottom:1px solid #eef0f7;font-size:13px;font-weight:700;color:#c8941a;text-align:center;white-space:nowrap">${r.horas.toFixed(1)}h</td>
+            
+            // Calcular métricas adicionales
+            const avgHours = rows.length > 0 ? (total / rows.length).toFixed(1) : '0.0';
+            const maxDay = rows.reduce((max, r) => r.horas > max.horas ? r : max, rows[0] || { horas: 0 });
+            const firstDate = rows[0]?.fecha || 'N/A';
+            const lastDate = rows[rows.length - 1]?.fecha || 'N/A';
+
+            // Generar filas de la tabla con diseño mejorado
+            const rowsHTML = rows.map((r, idx) => `
+                <tr style="${r._current ? 'background:linear-gradient(90deg, rgba(212,160,23,0.08), transparent); border-left: 3px solid #d4a017;' : 'border-left: 3px solid transparent;'} border-b border-gray-200 hover:bg-gray-50">
+                    <td style="padding:14px 16px; font-size:13px; color:#1a2b5e; font-weight:600; white-space:nowrap; border-bottom:1px solid #eef0f7;">
+                        ${r._current ? '<span style="background:#d4a017;color:#fff;padding:2px 8px;border-radius:12px;font-size:10px;margin-right:6px;text-transform:uppercase">HOY</span>' : ''}${r.fecha}
+                    </td>
+                    <td style="padding:14px 16px; font-size:13px; color:#3a4570; line-height:1.5; border-bottom:1px solid #eef0f7;">${r.desc}</td>
+                    <td style="padding:14px 16px; font-size:12px; color:#6b7a9a; line-height:1.6; white-space:pre-wrap; border-bottom:1px solid #eef0f7;">${r.bloques}</td>
+                    <td style="padding:14px 16px; font-size:14px; font-weight:700; color:#c8941a; text-align:center; white-space:nowrap; border-bottom:1px solid #eef0f7;">${r.horas.toFixed(1)}h</td>
                 </tr>`).join('');
 
             return `
-            <div style="width:210mm;min-height:297mm;box-sizing:border-box;font-family:Inter,Arial,sans-serif;background:#fff">
-                <!-- header band -->
-                <div style="background:linear-gradient(135deg,#16244f,#2a3f7a);padding:38px 40px;color:#fff;display:flex;align-items:center;gap:18px">
-                    <div style="width:64px;height:64px;flex:none">${LOGO_SVG.replace('width="96" height="96"','width="64" height="64"')}</div>
-                    <div>
-                        <div style="font-size:24px;font-weight:800;letter-spacing:-.02em">Reporte de Actividades</div>
-                        <div style="font-size:13px;color:#c5cce5;margin-top:2px">ByP · End of Day Summary</div>
-                    </div>
-                    <div style="margin-left:auto;text-align:right">
-                        <div style="font-size:11px;color:#aab4d8;text-transform:uppercase;letter-spacing:.08em">Agente</div>
-                        <div style="font-size:18px;font-weight:700">${d.agentName}</div>
+            <div style="width:210mm;min-height:297mm;box-sizing:border-box;font-family:'Inter',Arial,sans-serif;background:#fff;color:#1a2b5e">
+                
+                <!-- HEADER PREMIUM CON GRADIENTE -->
+                <div style="background:linear-gradient(135deg,#16244f 0%,#2a3f7a 50%,#1a2b5e 100%);padding:42px 48px;color:#fff;position:relative;overflow:hidden">
+                    <!-- Decorative element -->
+                    <div style="position:absolute;top:-20px;right:-20px;width:120px;height:120px;background:rgba(212,160,23,0.1);border-radius:50%;"></div>
+                    <div style="position:absolute;bottom:-30px;left:-30px;width:80px;height:80px;background:rgba(212,160,23,0.08);border-radius:50%;"></div>
+                    
+                    <div style="display:flex;align-items:center;gap:20px;position:relative;z-index:1">
+                        <div style="width:72px;height:72px;flex:none;background:#fff;border-radius:16px;padding:8px;box-shadow:0 4px 20px rgba(0,0,0,0.15)">
+                            ${LOGO_SVG.replace('width="96" height="96"','width="100%" height="100%"')}
+                        </div>
+                        <div style="flex:1">
+                            <div style="font-size:11px;color:#d4a017;text-transform:uppercase;letter-spacing:0.15em;font-weight:600;margin-bottom:4px">ByP Dashboard</div>
+                            <div style="font-size:28px;font-weight:800;letter-spacing:-0.02em;line-height:1.2">Reporte de Actividades</div>
+                            <div style="font-size:13px;color:#c5cce5;margin-top:6px;font-weight:400">End of Day Summary · Registro de Productividad</div>
+                        </div>
+                        <div style="text-align:right;padding-left:20px;border-left:2px solid rgba(212,160,23,0.3)">
+                            <div style="font-size:10px;color:#aab4d8;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px">Agente</div>
+                            <div style="font-size:20px;font-weight:700;color:#fff">${d.agentName}</div>
+                            <div style="font-size:11px;color:#d4a017;margin-top:4px">ID: ${d.agentId}</div>
+                        </div>
                     </div>
                 </div>
 
-                <div style="padding:32px 40px">
-                    <!-- summary cards -->
-                    <div style="display:flex;gap:14px;margin-bottom:28px">
-                        <div style="flex:1;background:#f7f8fc;border:1px solid #eef0f7;border-radius:14px;padding:18px">
-                            <div style="font-size:11px;color:#7a85a8;text-transform:uppercase;letter-spacing:.06em">Registros</div>
-                            <div style="font-size:28px;font-weight:800;color:#1a2b5e;margin-top:4px">${rows.length}</div>
-                        </div>
-                        <div style="flex:1;background:linear-gradient(135deg,rgba(212,160,23,.12),rgba(26,43,94,.08));border:1px solid rgba(212,160,23,.3);border-radius:14px;padding:18px">
-                            <div style="font-size:11px;color:#7a85a8;text-transform:uppercase;letter-spacing:.06em">Total de Horas</div>
-                            <div style="font-size:28px;font-weight:800;color:#c8941a;margin-top:4px">${total.toFixed(1)}h</div>
-                        </div>
-                        <div style="flex:1;background:#f7f8fc;border:1px solid #eef0f7;border-radius:14px;padding:18px">
-                            <div style="font-size:11px;color:#7a85a8;text-transform:uppercase;letter-spacing:.06em">Generado</div>
-                            <div style="font-size:15px;font-weight:700;color:#1a2b5e;margin-top:8px">${new Date().toLocaleDateString('es-ES')}</div>
+                <div style="padding:36px 48px">
+                    
+                    <!-- PERÍODO DEL REPORTE -->
+                    <div style="background:linear-gradient(135deg,#f7f8fc,#eef0f7);border-radius:16px;padding:18px 24px;margin-bottom:28px;border:1px solid #e0e3eb">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+                            <div>
+                                <div style="font-size:10px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.12em;font-weight:600">Período Analizado</div>
+                                <div style="font-size:14px;font-weight:600;color:#1a2b5e;margin-top:4px">${firstDate} → ${lastDate}</div>
+                            </div>
+                            <div style="text-align:right">
+                                <div style="font-size:10px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.12em;font-weight:600">Fecha de Emisión</div>
+                                <div style="font-size:14px;font-weight:600;color:#1a2b5e;margin-top:4px">${new Date().toLocaleDateString('es-ES', {day:'numeric',month:'long',year:'numeric'})}</div>
+                            </div>
                         </div>
                     </div>
 
-                    <div style="font-size:15px;font-weight:700;color:#1a2b5e;margin-bottom:12px">Detalle de Actividades</div>
-                    <table style="width:100%;border-collapse:collapse;border:1px solid #eef0f7;border-radius:12px;overflow:hidden">
-                        <thead>
-                            <tr style="background:#16244f">
-                                <th style="padding:12px;text-align:left;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:.06em">Fecha</th>
-                                <th style="padding:12px;text-align:left;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:.06em">Descripción</th>
-                                <th style="padding:12px;text-align:left;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:.06em">Bloques</th>
-                                <th style="padding:12px;text-align:center;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:.06em">Horas</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rowsHTML}</tbody>
+                    <!-- RESUMEN EJECUTIVO - MÉTRICAS CLAVE -->
+                    <div style="margin-bottom:32px">
+                        <div style="font-size:11px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:14px;padding-left:4px">Resumen Ejecutivo</div>
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+                            <!-- Total Horas -->
+                            <div style="background:linear-gradient(135deg,#d4a017 0%,#b8860b 100%);border-radius:16px;padding:22px;color:#fff;position:relative;overflow:hidden;box-shadow:0 4px 15px rgba(212,160,23,0.25)">
+                                <div style="position:absolute;top:-10px;right:-10px;width:50px;height:50px;background:rgba(255,255,255,0.1);border-radius:50%;"></div>
+                                <div style="font-size:10px;color:rgba(255,255,255,0.85);text-transform:uppercase;letter-spacing:0.1em;font-weight:600;margin-bottom:8px">Total Horas</div>
+                                <div style="font-size:36px;font-weight:800;line-height:1">${total.toFixed(1)}h</div>
+                                <div style="font-size:11px;color:rgba(255,255,255,0.8);margin-top:6px">Acumuladas</div>
+                            </div>
+                            
+                            <!-- Registros -->
+                            <div style="background:#fff;border:2px solid #eef0f7;border-radius:16px;padding:22px;position:relative">
+                                <div style="position:absolute;top:12px;right:12px;width:36px;height:36px;background:linear-gradient(135deg,#667eea,#764ba2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px">📋</div>
+                                <div style="font-size:10px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;margin-bottom:8px">Registros</div>
+                                <div style="font-size:36px;font-weight:800;color:#1a2b5e;line-height:1">${rows.length}</div>
+                                <div style="font-size:11px;color:#8a95a8;margin-top:6px">Actividades</div>
+                            </div>
+                            
+                            <!-- Promedio -->
+                            <div style="background:#fff;border:2px solid #eef0f7;border-radius:16px;padding:22px;position:relative">
+                                <div style="position:absolute;top:12px;right:12px;width:36px;height:36px;background:linear-gradient(135deg,#10b981,#059669);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px">⚡</div>
+                                <div style="font-size:10px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;margin-bottom:8px">Promedio/Día</div>
+                                <div style="font-size:36px;font-weight:800;color:#1a2b5e;line-height:1">${avgHours}h</div>
+                                <div style="font-size:11px;color:#8a95a8;margin-top:6px">Por registro</div>
+                            </div>
+                            
+                            <!-- Máximo -->
+                            <div style="background:#fff;border:2px solid #eef0f7;border-radius:16px;padding:22px;position:relative">
+                                <div style="position:absolute;top:12px;right:12px;width:36px;height:36px;background:linear-gradient(135deg,#f59e0b,#d97706);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px">🏆</div>
+                                <div style="font-size:10px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;margin-bottom:8px">Récord</div>
+                                <div style="font-size:36px;font-weight:800;color:#1a2b5e;line-height:1">${maxDay.horas.toFixed(1)}h</div>
+                                <div style="font-size:11px;color:#8a95a8;margin-top:6px">Máx. en un día</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TABLA DE ACTIVIDADES -->
+                    <div style="margin-bottom:32px">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;padding-left:4px">
+                            <div style="font-size:11px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.12em;font-weight:700">Detalle de Actividades</div>
+                            <div style="font-size:11px;color:#8a95a8;background:#f7f8fc;padding:6px 12px;border-radius:8px">
+                                <span style="color:#d4a017;font-weight:700">${rows.length}</span> registros encontrados
+                            </div>
+                        </div>
+                        
+                        <div style="background:#fff;border:1px solid #e0e3eb;border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.04)">
+                            <table style="width:100%;border-collapse:collapse">
+                                <thead>
+                                    <tr style="background:linear-gradient(135deg,#16244f,#2a3f7a)">
+                                        <th style="padding:16px;text-align:left;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;width:12%">Fecha</th>
+                                        <th style="padding:16px;text-align:left;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;width:30%">Descripción</th>
+                                        <th style="padding:16px;text-align:left;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;width:43%">Bloques de Tiempo</th>
+                                        <th style="padding:16px;text-align:center;font-size:11px;color:#fff;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;width:15%">Horas</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHTML}</tbody>
+                                
+                                <!-- FILA DE TOTALES -->
+                                <tfoot>
+                                    <tr style="background:linear-gradient(135deg,#f7f8fc,#eef0f7)">
+                                        <td colspan="3" style="padding:18px 16px;text-align:right;font-weight:700;color:#1a2b5e;font-size:14px;text-transform:uppercase;letter-spacing:0.08em">Total Acumulado</td>
+                                        <td style="padding:18px 16px;text-align:center;font-weight:800;color:#d4a017;font-size:20px;border-top:2px solid #d4a017">${total.toFixed(1)}h</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- DESGLOSE DE ÚLTIMO REGISTRO -->
+                    ${d.blocks && d.blocks.length > 0 ? `
+                    <div style="margin-bottom:32px">
+                        <div style="font-size:11px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:14px;padding-left:4px">Desglose del Último Registro</div>
+                        <div style="background:#fff;border:2px solid #eef0f7;border-radius:16px;padding:24px">
+                            <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+                                <div style="width:40px;height:40px;background:linear-gradient(135deg,#d4a017,#b8860b);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px">📝</div>
+                                <div style="flex:1">
+                                    <div style="font-size:14px;font-weight:700;color:#1a2b5e">${d.description}</div>
+                                    <div style="font-size:12px;color:#8a95a8;margin-top:2px">${d.dateFmt} · ${d.totalHours}h</div>
+                                </div>
+                            </div>
+                            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px">
+                                ${d.blocks.map((b,i) => `
+                                <div style="background:linear-gradient(135deg,#f7f8fc,#eef0f7);border-radius:12px;padding:14px 16px;border-left:3px solid #d4a017">
+                                    <div style="font-size:10px;color:#6b7a9a;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;margin-bottom:6px">Bloque ${i+1}</div>
+                                    <div style="display:flex;justify-content:space-between;align-items:center">
+                                        <div style="font-size:13px;color:#1a2b5e;font-weight:600">
+                                            <span style="color:#6b7a9a;font-weight:400">Inicio:</span> ${b.inicio}
+                                        </div>
+                                        <div style="font-size:16px;color:#d4a017;font-weight:700">→</div>
+                                        <div style="font-size:13px;color:#1a2b5e;font-weight:600">
+                                            <span style="color:#6b7a9a;font-weight:400">Fin:</span> ${b.fin}
+                                        </div>
+                                    </div>
+                                </div>`).join('')}
+                            </div>
+                        </div>
+                    </div>` : ''}
+
+                    <!-- FOOTER -->
+                    <div style="margin-top:48px;padding-top:24px;border-top:2px solid #eef0f7;text-align:center">
+                        <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:12px">
+                            <div style="width:32px;height:32px">${LOGO_SVG.replace('width="96" height="96"','width="100%" height="100%"')}</div>
+                            <div style="font-size:14px;font-weight:700;color:#1a2b5e">ByP Dashboard</div>
+                        </div>
+                        <div style="font-size:11px;color:#8a95a8;line-height:1.6">
+                            Documento generado automáticamente · Sistema de Registro de Actividades<br>
+                            Reporte generado el ${new Date().toLocaleDateString('es-ES', {day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+                        </div>
+                        <div style="margin-top:16px;font-size:10px;color:#aab4d8">
+                            Este reporte es confidencial y de uso exclusivo interno
+                        </div>
+                    </div>
+
+                </div>
+            </div>`;
+        }
                         <tfoot>
                             <tr style="background:#f7f8fc">
                                 <td colspan="3" style="padding:14px 12px;text-align:right;font-weight:700;color:#1a2b5e;font-size:13px">Total acumulado</td>
@@ -637,9 +959,28 @@ ${blocksTxt}
             </div>`;
         }
 
+        // Estado de la configuración (Sheet + Supabase)
+        function checkServer() {
+            const el = document.getElementById('serverStatus');
+            const sheetOk = APPS_SCRIPT_URL && !APPS_SCRIPT_URL.startsWith('PEGA_AQUI');
+            const supaOk = SUPABASE_URL && !SUPABASE_URL.startsWith('PEGA_AQUI');
+            if (sheetOk && supaOk) {
+                el.textContent = '● Sheet + Supabase configurados';
+                el.style.background = '#e6f7ec'; el.style.color = '#1a8a4a';
+            } else if (sheetOk || supaOk) {
+                el.textContent = `● ${sheetOk ? 'Sheet' : 'Supabase'} configurado`;
+                el.style.background = '#fff7e6'; el.style.color = '#b8860b';
+            } else {
+                el.textContent = '○ Sin configurar (solo local)';
+                el.style.background = '#fdeaea'; el.style.color = '#d44';
+            }
+        }
+
         // Boot
         loadAgents();
         addBlock();
+        updateBackupBadge();
+        checkServer();
     </script>
 </body>
 </html>
