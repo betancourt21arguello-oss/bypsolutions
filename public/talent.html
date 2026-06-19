@@ -64,6 +64,164 @@ ${G}`}class Je extends Error{constructor({message:n,code:s,cause:l,name:c}){var 
   <body>
 <div id="root"></div>
 
+<!-- Login Modal -->
+<style>
+.auth-login-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 12, 18, 0.55);
+  z-index: 9999;
+  justify-content: center;
+  align-items: center;
+}
+.auth-login-modal.active {
+  display: flex;
+}
+.auth-login-modal .auth-card {
+  background: white;
+  padding: 36px;
+  border-radius: 24px;
+  max-width: 440px;
+  width: 90%;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.25);
+  position: relative;
+}
+.auth-login-modal .auth-card h3 {
+  margin: 0 0 6px 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #1a1d27;
+  letter-spacing: -0.02em;
+}
+.auth-login-modal .auth-card .eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7B6FD4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin: 0 0 8px 0;
+}
+.auth-login-modal .auth-card .subtitle {
+  color: #6b7280;
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 20px 0;
+}
+.auth-login-modal .auth-card .close-x {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  border: none;
+  background: rgba(0,0,0,0.04);
+  color: #6b7280;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.auth-login-modal .auth-card .form-group {
+  margin-bottom: 14px;
+}
+.auth-login-modal .auth-card label {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #9CA3AF;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.auth-login-modal .auth-card input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.92);
+  background: rgba(255,255,255,0.72);
+  color: #1a1d27;
+  font-size: 14px;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.auth-login-modal .auth-card input:focus {
+  border-color: #7B6FD4;
+  outline: 2px solid rgba(123,111,212,0.25);
+}
+.auth-login-modal .auth-card input::placeholder {
+  color: #cbd5e1;
+}
+.auth-login-modal .auth-card .btn-submit {
+  width: 100%;
+  padding: 14px 18px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #7b6fd4, #8b7fe0 40%, #6eb5a0) 0 0/200% 200%;
+  color: white;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s;
+  margin-top: 4px;
+}
+.auth-login-modal .auth-card .btn-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px -8px rgba(123,111,212,0.5);
+}
+.auth-login-modal .auth-card .btn-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.auth-login-modal .auth-card .switch-mode {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 13px;
+  color: #6b7280;
+}
+.auth-login-modal .auth-card .switch-mode a {
+  color: #7B6FD4;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.auth-login-modal .auth-card .switch-mode a:hover {
+  text-decoration: underline;
+}
+.auth-login-modal .auth-card .trust-line {
+  text-align: center;
+  margin-top: 14px;
+  font-size: 12px;
+  color: #9CA3AF;
+}
+.auth-login-modal .auth-card .error-msg {
+  background: rgba(212, 137, 154, 0.1);
+  border: 1px solid rgba(212, 137, 154, 0.2);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: #D4899A;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.auth-login-modal .auth-card .success-msg {
+  background: rgba(110, 181, 160, 0.1);
+  border: 1px solid rgba(110, 181, 160, 0.2);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: #6EB5A0;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+</style>
+
 <!-- Private Access Modal for authenticated actions -->
 <style>
 .private-access-modal {
@@ -187,18 +345,168 @@ document.addEventListener('DOMContentLoaded', function() {
   }, 1500);
 });
 
-// Also use event delegation for dynamically added buttons
+// ── Auth Modal State ──────────────────────────────────────────────────
+var authModalMode = 'login'; // 'login' or 'register'
+
+function showAuthModal(mode) {
+  authModalMode = mode;
+  renderAuthModal();
+}
+
+function hideAuthModal() {
+  var el = document.getElementById('authModal');
+  if (el) el.classList.remove('active');
+}
+
+function renderAuthModal() {
+  var existing = document.getElementById('authModal');
+  if (existing) existing.remove();
+
+  var isLogin = authModalMode === 'login';
+  var isLangES = (typeof currentLang !== 'undefined' && currentLang === 'es') || document.documentElement.lang === 'es';
+
+  var title = isLogin ? (isLangES ? 'Iniciar sesión' : 'Sign in') : (isLangES ? 'Crear cuenta' : 'Create account');
+  var eyebrow = isLogin ? (isLangES ? 'Bienvenido de vuelta' : 'Welcome back') : (isLangES ? 'Acceso privado' : 'Private access');
+  var subtitle = isLogin
+    ? (isLangES ? 'Ingrese con su email y contraseña para acceder a su portal.' : 'Sign in with your email and password to access your portal.')
+    : (isLangES ? 'Registre su portal para desbloquear entrevistas y el bench completo.' : 'Register your portal to unlock interviews and the full bench.');
+
+  var nameHTML = isLogin ? '' :
+    '<div class="form-group"><label>' + (isLangES ? 'Nombre completo' : 'Full name') + '</label><input type="text" id="authName" placeholder="' + (isLangES ? 'Ana Pérez' : 'Jane Smith') + '" /></div>';
+
+  var phoneHTML = isLogin ? '' :
+    '<div class="form-group"><label>' + (isLangES ? 'Teléfono WhatsApp' : 'WhatsApp phone number') + '</label><input type="tel" id="authPhone" placeholder="+502 5555 0000" /></div>';
+
+  var passwordHTML = isLogin ? '' :
+    '<div class="form-group"><label>' + (isLangES ? 'Contraseña' : 'Password') + '</label><input type="password" id="authPassword" placeholder="••••••••" /></div>';
+
+  var btnText = isLogin
+    ? (isLangES ? 'Iniciar sesión' : 'Sign In')
+    : (isLangES ? 'Crear mi portal' : 'Create my portal');
+
+  var switchText = isLogin
+    ? (isLangES ? '¿No tiene cuenta? ' : "Don't have an account? ")
+    : (isLangES ? '¿Ya tiene cuenta? ' : 'Already have an account? ');
+  var switchLink = isLogin ? (isLangES ? 'Crear cuenta' : 'Sign up') : (isLangES ? 'Iniciar sesión' : 'Sign in');
+  var switchMode = isLogin ? 'register' : 'login';
+
+  var html =
+    '<div id="authModal" class="auth-login-modal active" onclick="hideAuthModal()">' +
+      '<div class="auth-card" onclick="event.stopPropagation()">' +
+        '<button class="close-x" onclick="hideAuthModal()">&#x2715;</button>' +
+        '<p class="eyebrow">' + eyebrow + '</p>' +
+        '<h3>' + title + '</h3>' +
+        '<p class="subtitle">' + subtitle + '</p>' +
+        '<div id="authError" class="error-msg" style="display:none"></div>' +
+        '<div id="authSuccess" class="success-msg" style="display:none"></div>' +
+        '<form onsubmit="handleAuthSubmit(event)">' +
+          nameHTML +
+          '<div class="form-group"><label>' + (isLangES ? 'Email' : 'Email') + '</label><input type="email" id="authEmail" placeholder="' + (isLangES ? 'ana@empresa.com' : 'jane@company.com') + '" required /></div>' +
+          (isLogin ?
+            '<div class="form-group"><label>' + (isLangES ? 'Contraseña' : 'Password') + '</label><input type="password" id="authPassword" placeholder="••••••••" required /></div>'
+            : phoneHTML) +
+          '<button type="submit" class="btn-submit" id="authSubmitBtn">' + btnText + '</button>' +
+        '</form>' +
+        '<p class="switch-mode">' + switchText + '<a onclick="showAuthModal(\'' + switchMode + '\')">' + switchLink + '</a></p>' +
+        '<p class="trust-line">' + (isLangES ? 'Sin spam · Sin tarjeta · Desbloqueo inmediato' : 'No spam · No credit card · Instant unlock') + '</p>' +
+      '</div>' +
+    '</div>';
+
+  document.body.insertAdjacentHTML('beforeend', html);
+}
+
+function handleAuthSubmit(e) {
+  e.preventDefault();
+  var isLogin = authModalMode === 'login';
+  var email = document.getElementById('authEmail').value;
+  var password = document.getElementById('authPassword').value;
+  var errorEl = document.getElementById('authError');
+  var successEl = document.getElementById('authSuccess');
+
+  errorEl.style.display = 'none';
+  successEl.style.display = 'none';
+
+  if (!email) {
+    errorEl.textContent = 'Please enter your email.';
+    errorEl.style.display = 'block';
+    return;
+  }
+
+  if (isLogin) {
+    // Login mode — for now, auto-register and log in
+    var name = email.split('@')[0];
+    var registered = localStorage.getItem('byp_lead_registered') === 'true';
+    if (!registered) {
+      // Auto-register
+      var profile = {
+        id: email,
+        email: email,
+        name: name,
+        company: 'ByP Client',
+        requiredSkills: []
+      };
+      localStorage.setItem('byp_lead_profile', JSON.stringify(profile));
+      localStorage.setItem('byp_lead_registered', 'true');
+    }
+    hideAuthModal();
+    location.reload();
+  } else {
+    // Register mode
+    var name = document.getElementById('authName') ? document.getElementById('authName').value : '';
+    var phone = document.getElementById('authPhone') ? document.getElementById('authPhone').value : '';
+    if (!name) {
+      errorEl.textContent = 'Please enter your full name.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    if (!phone) {
+      errorEl.textContent = 'Please enter your WhatsApp phone number.';
+      errorEl.style.display = 'block';
+      return;
+    }
+    var profile = {
+      id: email,
+      email: email,
+      name: name,
+      company: 'ByP Client',
+      phone: phone,
+      requiredSkills: []
+    };
+    localStorage.setItem('byp_lead_profile', JSON.stringify(profile));
+    localStorage.setItem('byp_lead_registered', 'true');
+    hideAuthModal();
+    location.reload();
+  }
+}
+
+// ── Intercept Login / Register header buttons ───────────────────────
+document.addEventListener('click', function(e) {
+  var btn = e.target.closest('button');
+  if (!btn) return;
+  var t = (btn.textContent || '').trim().toLowerCase();
+  if (t === 'login' || t === 'iniciar sesión' || t === 'iniciar sesion') {
+    e.preventDefault();
+    e.stopPropagation();
+    showAuthModal('login');
+    return;
+  }
+  if (t === 'register' || t === 'registrarse') {
+    e.preventDefault();
+    e.stopPropagation();
+    showAuthModal('register');
+    return;
+  }
+}, true);
+
+// Also use event delegation for dynamically added buttons (shortlist/interview etc.)
 document.addEventListener('click', function(e) {
   const btn = e.target.closest('button');
   if (!btn) return;
-  
   const btnText = btn.textContent.toLowerCase();
   const actionKeywords = ['shortlist', 'interview', 'discard', 'favorite', 'book'];
-  
   const hasActionKeyword = actionKeywords.some(function(keyword) {
     return btnText.includes(keyword);
   });
-  
   if (hasActionKeyword && !isUserLoggedIn()) {
     e.preventDefault();
     e.stopPropagation();
@@ -206,57 +514,58 @@ document.addEventListener('click', function(e) {
   }
 }, true);
 
-  const quizObserver = new MutationObserver(() => {
-    const quizBtn = Array.from(document.querySelectorAll('button')).find(btn => /Start Match Quiz|✨/i.test(btn.textContent || '') || /quiz/i.test(btn.className || ''));
-    if (!quizBtn || quizBtn.dataset.quizBound === 'true') return;
-    quizBtn.dataset.quizBound = 'true';
-    
-    quizBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      
-      let quizSection = document.querySelector('.fade-visible, [class*="quiz"], [class*="Quiz"], [id*="quiz"], [id*="Quiz"]');
-      
-      if (!quizSection) {
-        quizSection = document.createElement('div');
-        quizSection.className = 'quiz-popup-overlay';
-        quizSection.innerHTML = `
-          <div class="quiz-popup-content">
-            <button class="quiz-popup-close">&times;</button>
-            <h2>Match Quiz</h2>
-            <p>Quiz content will appear here. Please check back later.</p>
-          </div>
-        `;
-        document.body.appendChild(quizSection);
-      }
-      
-      quizSection.classList.remove('hidden');
-      quizSection.classList.add('active', 'expanded');
-      quizSection.style.display = 'flex';
-      quizSection.style.position = 'fixed';
-      quizSection.style.top = '0';
-      quizSection.style.left = '0';
-      quizSection.style.width = '100%';
-      quizSection.style.height = '100%';
-      quizSection.style.zIndex = '99999';
-      quizSection.style.backgroundColor = 'rgba(0,0,0,0.8)';
-      quizSection.style.justifyContent = 'center';
-      quizSection.style.alignItems = 'center';
-      
-      const closeBtn = quizSection.querySelector('.quiz-popup-close');
-      if (closeBtn) {
-        closeBtn.addEventListener('click', () => {
-          quizSection.style.display = 'none';
-        });
-      }
-      
-      quizSection.addEventListener('click', (e) => {
-        if (e.target === quizSection) {
-          quizSection.style.display = 'none';
-        }
-      });
+  // ── Quiz Expansion State Management ──────────────────────────────────
+  // Track whether the quiz section has been expanded via the hero button
+  var quizExpanded = false;
+
+  function expandQuizSection() {
+    if (quizExpanded) return;
+
+    // The quiz toggle button contains the "Start →" / "Iniciar →" badge
+    // (which only appears when the quiz is collapsed).
+    // Note: the quiz toggle button also contains "✨" in its title, so we
+    // identify it by the badge text, not by excluding "✨".
+    var allButtons = Array.from(document.querySelectorAll('button'));
+    var quizToggleBtn = allButtons.find(function (btn) {
+      var t = btn.textContent || '';
+      var hasStartBadge = t.indexOf('Start →') !== -1 || t.indexOf('Iniciar →') !== -1;
+      var isQuizRelated = t.indexOf('Match') !== -1;
+      return hasStartBadge && isQuizRelated;
     });
+
+    if (quizToggleBtn) {
+      quizExpanded = true;
+      quizToggleBtn.click();
+    }
+  }
+
+  // ── Hero Button Observer ─────────────────────────────────────────────
+  // Watch for the hero "Start Match Quiz" button to appear in the DOM
+  // and bind a click handler that expands the quiz + scrolls into view.
+  var quizObserver = new MutationObserver(function () {
+    // The hero button is a .btn-premium with "✨ Start Match Quiz" text.
+    // It does NOT contain "Start →" (that badge is only in the quiz toggle button).
+    var heroBtn = Array.from(document.querySelectorAll('button.btn-premium')).find(function (btn) {
+      var t = btn.textContent || '';
+      var hasEmoji = t.indexOf('✨') !== -1;
+      var hasLabel = t.indexOf('Start Match Quiz') !== -1 || t.indexOf('Iniciar Match Quiz') !== -1;
+      var hasBadge = t.indexOf('Start →') !== -1 || t.indexOf('Iniciar →') !== -1;
+      return hasEmoji && hasLabel && !hasBadge;
+    });
+
+    if (!heroBtn || heroBtn.dataset.quizBound === 'true') return;
+    heroBtn.dataset.quizBound = 'true';
+
+    // Use capture phase so this fires before React's delegated handler,
+    // giving the quiz time to expand before the smooth-scroll kicks in.
+    heroBtn.addEventListener('click', function () {
+      expandQuizSection();
+      // React's own onStartQuiz handler already calls scrollIntoView({ block: 'center' }),
+      // so we do NOT add another scroll — that would cause a double-scroll (down then back).
+      // The quiz toggle click expands the quiz, and React scrolls it into view.
+    }, { capture: true });
   });
+
   quizObserver.observe(document.body, { childList: true, subtree: true });
 </script>
 
