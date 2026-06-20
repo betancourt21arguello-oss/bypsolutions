@@ -297,10 +297,82 @@
       .kpi-value { font-size:22px; }
       .tbl { min-width:680px; }
     }
+
+    /* Pantalla de Login */
+    .login-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+      z-index: 100;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 380px;
+      padding: 36px 28px;
+      border-radius: 24px;
+      text-align: center;
+      animation: fadeIn 0.4s ease both;
+    }
+    .login-logo {
+      height: 48px;
+      margin-bottom: 20px;
+      filter: drop-shadow(0 8px 16px rgba(99,102,241,.14));
+    }
+    .login-box h2 {
+      font-weight: 900;
+      font-size: 22px;
+      color: var(--text);
+      margin-bottom: 6px;
+      letter-spacing: -0.03em;
+    }
+    .login-sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+    .login-alert {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(253,164,175,.22);
+      border: 1px solid rgba(251,113,133,.25);
+      color: #9f1239;
+      font: 700 12px 'Inter', sans-serif;
+    }
   </style>
 </head>
 <body>
-<div class="shell">
+  <!-- PANTALLA DE ACCESO -->
+  <div id="loginScreen" class="login-wrapper">
+    <div class="glass login-box">
+      <img src="https://bypsolutionsbpo.com/public/img/logo.png" alt="ByP Solutions" class="login-logo" />
+      <h2>Acceso a Portal</h2>
+      <p class="login-sub">Ingresa el nombre de tu campaña para continuar</p>
+
+      <div class="fg" style="text-align: left; margin-bottom: 16px;">
+        <input type="text" id="campanaInput" class="finput" style="width: 100%;" placeholder="Ej: ReportingPal" autocomplete="off" />
+      </div>
+
+      <button id="loginBtn" class="btn btn-primary" style="width: 100%; padding: 12px;" onclick="handleLogin()">
+        <i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar
+      </button>
+
+      <div id="loginAlert" class="login-alert">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span id="loginAlertMsg"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD PRINCIPAL (Oculto por defecto) -->
+  <div id="appShell" class="shell" style="display: none;">
   <header class="header glass">
     <div class="brand">
       <img src="https://bypsolutionsbpo.com/public/img/logo.png" alt="ByP Solutions" />
@@ -493,11 +565,55 @@
 <script>
 const SUPABASE_URL     = 'https://gqairkxdsezjodrlvsue.supabase.co';
 const SUPABASE_ANON_KEY= 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
-const CAMPANA          = 'ReportingPal';
+let CAMPANA          = '';
 
 let db = null;
 try { db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
-catch(e){ console.warn('Supabase init error — usando datos demo.', e); }
+  catch(e){ console.warn('Supabase init error — usando datos demo.', e); }
+
+async function handleLogin() {
+  const inputVal = $('campanaInput').value.trim();
+  const btn = $('loginBtn');
+  const alertBox = $('loginAlert');
+  const alertMsg = $('loginAlertMsg');
+
+  if (!inputVal) {
+    alertMsg.textContent = 'Por favor, escribe el nombre de la campaña.';
+    alertBox.style.display = 'flex';
+    return;
+  }
+
+  alertBox.style.display = 'none';
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner spinner-sm"></span> Conectando...';
+
+  try {
+    const { data, error } = await db
+      .from('registros')
+      .select('id')
+      .eq('campana', inputVal)
+      .limit(1);
+
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      CAMPANA = inputVal;
+      $('loginScreen').style.display = 'none';
+      $('appShell').style.display = 'flex';
+      loadDashboard();
+    } else {
+      alertMsg.textContent = 'Campaña no encontrada o sin registros.';
+      alertBox.style.display = 'flex';
+    }
+  } catch(e) {
+    console.error(e);
+    alertMsg.textContent = 'Error al conectar con el servidor.';
+    alertBox.style.display = 'flex';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar';
+  }
+}
 
 const S = {
   source: 'pending',
@@ -982,7 +1098,11 @@ function empty(icon, msg){
   return `<div class="empty"><i class="fa-solid ${icon}"></i>${esc(msg)}</div>`;
 }
 
-document.addEventListener('DOMContentLoaded', loadDashboard);
+document.addEventListener('DOMContentLoaded', () => {
+  $('campanaInput')?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') handleLogin();
+  });
+});
 </script>
 </body>
 </html>
