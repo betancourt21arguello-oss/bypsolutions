@@ -364,6 +364,7 @@
                     fecha_iso: record.fechaISO,
                     agente_id: String(record.agenteId),
                     agente_nombre: record.agenteNombre,
+                    campana: record.campana || '',
                     descripcion: record.descripcion,
                     bloques: record.bloques,
                     bloques_texto: record.bloquesTexto,
@@ -399,6 +400,7 @@
                 fechaISO: d.date,
                 agenteId: d.agentId,
                 agenteNombre: d.agentName,
+                campana: d.campaign || '',
                 descripcion: d.description,
                 bloques: d.blocks.map((b, i) => ({ n: i + 1, inicio: b.inicio, fin: b.fin })),
                 bloquesTexto: d.blocks.map((b, i) => `Bloque ${i+1}: ${b.inicio} - ${b.fin}`).join(' | '),
@@ -414,8 +416,8 @@
             if (!all.length) { showToast('No hay respaldos locales'); return; }
             let blob, name;
             if (format === 'csv') {
-                const head = ['timestamp','fecha','agenteId','agenteNombre','descripcion','bloques','horas'];
-                const rows = all.map(r => [r.timestamp, r.fecha, r.agenteId, r.agenteNombre,
+                const head = ['timestamp','fecha','agenteId','agenteNombre','campana','descripcion','bloques','horas'];
+                const rows = all.map(r => [r.timestamp, r.fecha, r.agenteId, r.agenteNombre, r.campana || '',
                     `"${(r.descripcion||'').replace(/"/g,'""')}"`, `"${r.bloquesTexto||''}"`, r.horas].join(','));
                 blob = new Blob([head.join(',') + '\n' + rows.join('\n')], { type: 'text/csv' });
                 name = 'respaldos_byp.csv';
@@ -452,7 +454,7 @@
             try {
                 const table = await fetchGviz('Agentes');
                 agentsData = table.rows
-                    .map(r => ({ id: (r.c[0]?.v ?? '').toString().trim(), nombre: (r.c[1]?.v ?? '').toString().trim() }))
+                    .map(r => ({ id: (r.c[0]?.v ?? '').toString().trim(), nombre: (r.c[1]?.v ?? '').toString().trim(), campana: (r.c[2]?.v ?? '').toString().trim() }))
                     .filter(a => a.id && a.id.toLowerCase() !== 'agente id');
 
                 const param = new URLSearchParams(window.location.search).get('agenteid');
@@ -597,7 +599,7 @@
             const dateFmt = `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
 
             currentData = {
-                agentId: agent.id, agentName: agent.nombre,
+                agentId: agent.id, agentName: agent.nombre, campaign: agent.campana || '',
                 date: dateVal, dateFmt,
                 description: document.getElementById('activityDescription').value,
                 blocks, totalHours: document.getElementById('totalHours').textContent
