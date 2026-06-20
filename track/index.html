@@ -259,24 +259,16 @@
 
         <!-- Backup Card -->
         <div class="card p-6 md:p-7 mb-6 animate-fade-up delay-2">
-            <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
-                <div class="flex items-center gap-3">
-                    <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#16244f,#2a3f7a);display:flex;align-items:center;justify-content:center;font-size:20px">🛡️</div>
-                    <div>
-                        <div class="font-bold" style="color:var(--navy)">Respaldo de seguridad</div>
-                    </div>
-                </div>
-                <div id="serverStatus" style="font-size:11px;font-weight:600;padding:6px 12px;border-radius:20px;background:#fdeaea;color:#d44">○ Verificando…</div>
+            <div class="flex items-center gap-3 mb-4">
+                <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#16244f,#2a3f7a);display:flex;align-items:center;justify-content:center;font-size:20px">🛡️</div>
+                <div class="font-bold" style="color:var(--navy)">Respaldo de seguridad</div>
             </div>
             <p class="text-xs mb-4" style="color:#7a85a8;line-height:1.6">
-                Los datos se guardan localmente y se sincronizan con Google Sheet y Supabase.
             </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button type="button" onclick="downloadLocalBackups('json')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (JSON)</button>
                 <button type="button" onclick="downloadLocalBackups('csv')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (CSV)</button>
             </div>
-            <button type="button" id="testSheetBtn" class="btn btn-navy w-full py-3" style="font-size:13px">🧪 Probar conexión con Google Sheet</button>
-            <div id="testResult" style="margin-top:8px;font-size:12px;display:none;padding:10px;border-radius:8px"></div>
         </div>
 
         <footer class="text-center text-xs mt-8" style="color:#a5adc7">
@@ -286,26 +278,12 @@
 
     <script>
         const SPREADSHEET_ID = '1hJY9gQPYGihwvOr5V-pU56gP2TjTJTfU1DOb1EK1emI';
-
-        // ========================================================
-        // ========================================================
-        // 1) ESCRITURA AL GOOGLE SHEET (vía Google Apps Script Web App)
-        //    Despliega el archivo "apps-script.gs" como Web App y pega
-        //    aquí la URL que te da Google (.../exec).
-        //    Ver instrucciones en README-BACKUP.md
-        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzSeKuM0uDTP-f2oVkZF_olcyyPpQ0zwM0VXT4YsrBfwpVTAguBQrMc9MFyAZLzqMho/exec'; // ej: https://script.google.com/macros/s/AKfyc.../exec
-        const APPS_SCRIPT_TOKEN = 'betancourt-y-paez_token_2026';     // debe coincidir con el del Apps Script
-
-        // 2) BACKUP EN SUPABASE (API REST directa)
-        //    Crea un proyecto en supabase.com, una tabla "registros"
-        //    y pega aquí tu URL y la anon key. Ver README-BACKUP.md
-        const SUPABASE_URL = 'https://gqairkxdsezjodrlvsue.supabase.co';   // ej: https://xxxxx.supabase.co
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzSeKuM0uDTP-f2oVkZF_olcyyPpQ0zwM0VXT4YsrBfwpVTAguBQrMc9MFyAZLzqMho/exec';
+        const APPS_SCRIPT_TOKEN = 'betancourt-y-paez_token_2026';
+        const SUPABASE_URL = 'https://gqairkxdsezjodrlvsue.supabase.co';
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
         const SUPABASE_TABLE = 'registros';
-
         const LS_KEY = 'byp_backups_v1';
-
-        // ========================================================
 
         const gvizUrl = (sheet, query) =>
             `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheet)}${query ? '&tq=' + encodeURIComponent(query) : ''}`;
@@ -327,8 +305,6 @@
             setTimeout(() => t.classList.remove('show'), 3000);
         }
 
-        // ===== BACKUP HELPERS =====
-        // 1) Guarda copia local en el navegador (red de seguridad)
         function saveLocalBackup(record) {
             let all = [];
             try { all = JSON.parse(localStorage.getItem(LS_KEY) || '[]'); } catch (e) { all = []; }
@@ -337,8 +313,6 @@
             return all.length;
         }
 
-        // 2) Escribe el registro en el GOOGLE SHEET (hoja "Datos") vía Apps Script
-        // Usa form-urlencoded: evita preflight CORS y funciona bien con Web Apps de Google.
         async function writeToSheet(record) {
             if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith('PEGA_AQUI')) {
                 console.error('writeToSheet: APPS_SCRIPT_URL no configurada');
@@ -380,7 +354,6 @@
             }
         }
 
-        // 3) Envía copia de respaldo a SUPABASE (API REST)
         async function sendSupabaseBackup(record) {
             if (!SUPABASE_URL || SUPABASE_URL.startsWith('PEGA_AQUI')) {
                 return { ok: false, reason: 'no-config' };
@@ -709,7 +682,6 @@ ${blocksTxt}
 
         document.getElementById('addBlockBtn').addEventListener('click', addBlock);
 
-        // ===== PDF (impresión del navegador - texto seleccionable) =====
         function escHtml(s) {
             const AMP = '&' + 'amp;';
             const LT = '&' + 'lt;';
@@ -855,23 +827,23 @@ ${blocksTxt}
             const total = allRows.reduce((s, r) => s + r.horas, 0);
             const avg = allRows.length ? (total / allRows.length).toFixed(1) : '0.0';
             const maxH = Math.max(...allRows.map(r => r.horas), 1);
-            const accentColors = ['#d4a017', '#1a2b5e', '#2a3f7a', '#16a34a', '#0891b2', '#7c3aed'];
+            const accentColors = ['#d4a017', '#1a2b5e', '#2a3f7a', '#e8c252', '#3a4f8a', '#c8941a'];
 
             const historyCards = allRows.map((r, idx) => {
                 const color = r._current ? '#d4a017' : accentColors[(idx + 1) % accentColors.length];
                 const barW = Math.max(8, Math.round((r.horas / maxH) * 100));
                 const dayName = _pdfDayName(r.fecha);
                 return `
-                <div style="margin-bottom:12px;border:1px solid #e4e7f0;border-radius:14px;overflow:hidden;${r._current ? 'border:2px solid #d4a017;box-shadow:0 4px 16px rgba(212,160,23,0.15)' : ''}">
-                    <div style="display:block;padding:14px 18px;background:${r._current ? '#fffbf0' : '#fafbfe'}">
+                <div style="margin-bottom:16px;border:1px solid #e4e7f0;border-radius:14px;overflow:hidden;${r._current ? 'border:2px solid #d4a017;box-shadow:0 4px 16px rgba(212,160,23,0.15)' : ''}">
+                    <div style="display:block;padding:18px 22px;background:${r._current ? '#fffbf0' : '#fafbfe'}">
                         <table style="width:100%;border-collapse:collapse">
                             <tr>
                                 <td style="width:48px;vertical-align:top">
                                     <div style="width:40px;height:40px;border-radius:10px;background:${color};color:#fff;font-size:14px;font-weight:800;text-align:center;line-height:40px">${idx + 1}</div>
                                 </td>
                                 <td style="vertical-align:top;padding-left:12px">
-                                    <div style="font-size:13px;font-weight:700;color:#1a2b5e;line-height:1.4">${escHtml(r.desc)}</div>
-                                    <div style="font-size:10px;color:#7a85a8;margin-top:4px">${escHtml(r.fecha)}${dayName ? ' · ' + dayName : ''}${r._current ? ' · <span style="color:#d4a017;font-weight:700">Registro actual</span>' : ''}</div>
+                                    <div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.5">${escHtml(r.desc)}</div>
+                                    <div style="font-size:9px;color:#8892b8;margin-top:4px">${escHtml(r.fecha)}${dayName ? ' · ' + dayName : ''}${r._current ? ' · <span style="color:#d4a017;font-weight:700">Registro actual</span>' : ''}</div>
                                 </td>
                                 <td style="width:70px;text-align:right;vertical-align:top">
                                     <div style="font-size:20px;font-weight:800;color:${color}">${r.horas.toFixed(1)}h</div>
@@ -880,9 +852,9 @@ ${blocksTxt}
                         </table>
                     </div>
                     ${r.bloques ? `
-                    <div style="padding:12px 18px 14px;background:#fff;border-top:1px solid #eef0f7">
-                        <div style="font-size:9px;color:#a5adc7;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;font-weight:600">Bloques de tiempo</div>
-                        <div style="font-size:11px;color:#3a4570;line-height:1.6">${escHtml(r.bloques)}</div>
+                    <div style="padding:16px 22px 18px;background:#fff;border-top:1px solid #eef0f7">
+                        <div style="font-size:9px;color:#8892b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px;font-weight:600">Bloques de tiempo</div>
+                        <div style="font-size:10px;color:#4a5578;line-height:1.6">${escHtml(r.bloques)}</div>
                         <div style="margin-top:10px;height:5px;background:#eef0f7;border-radius:3px;overflow:hidden">
                             <div style="width:${barW}%;height:100%;background:${color};border-radius:3px"></div>
                         </div>
@@ -920,49 +892,49 @@ ${blocksTxt}
                 }
                 .page { max-width: 794px; margin: 0 auto; }
                 .header {
-                    background: linear-gradient(135deg, #0f1b42 0%, #1a2b5e 55%, #243b6e 100%);
-                    padding: 28px 32px 24px;
-                    color: #fff;
-                    border-radius: 14px;
+                    background: #fff;
+                    padding: 36px 40px 32px;
+                    color: #1a2b5e;
+                    border-bottom: 3px solid #d4a017;
                     margin-bottom: 22px;
                 }
                 .header table { width: 100%; border-collapse: collapse; }
                 .header td { vertical-align: middle; }
                 .logo-box {
-                    width: 48px; height: 48px; border-radius: 12px;
-                    background: rgba(255,255,255,0.12);
-                    text-align: center; line-height: 48px; overflow: hidden;
+                    width: 56px; height: 56px; border-radius: 14px;
+                    background: #f7f8fc; border: 1px solid #eef0f7;
+                    text-align: center; line-height: 56px; overflow: hidden;
                 }
-                .logo-box img { width: 36px; height: 36px; object-fit: contain; vertical-align: middle; }
-                .header-title { font-size: 20px; font-weight: 800; margin-top: 4px; letter-spacing: -0.01em; }
-                .header-sub { font-size: 9px; color: #c5cce5; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
+                .logo-box img { width: 44px; height: 44px; object-fit: contain; vertical-align: middle; }
+                .header-title { font-size: 24px; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; color: #1a2b5e; }
+                .header-sub { font-size: 10px; color: #1a2b5e; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 600; }
                 .date-badge {
                     display: inline-block;
-                    background: rgba(212,160,23,0.2);
-                    border: 1px solid rgba(212,160,23,0.4);
-                    border-radius: 16px;
-                    padding: 5px 12px;
+                    background: #1a2b5e;
+                    border: 1px solid #1a2b5e;
+                    border-radius: 20px;
+                    padding: 6px 14px;
                     font-size: 10px;
                     font-weight: 700;
                     color: #e8c252;
                 }
                 .agent-card {
-                    margin-top: 18px;
-                    background: rgba(255,255,255,0.08);
-                    border: 1px solid rgba(255,255,255,0.14);
-                    border-radius: 12px;
-                    padding: 16px 20px;
+                    margin-top: 24px;
+                    background: #f7f8fc;
+                    border: 1px solid #eef0f7;
+                    border-radius: 14px;
+                    padding: 18px 22px;
                 }
                 .agent-card table { width: 100%; border-collapse: collapse; }
                 .agent-avatar {
-                    width: 40px; height: 40px; border-radius: 50%;
+                    width: 48px; height: 48px; border-radius: 50%;
                     background: linear-gradient(135deg, #d4a017, #e8c252);
-                    text-align: center; line-height: 40px;
-                    font-size: 18px; font-weight: 800; color: #1a2b5e;
+                    text-align: center; line-height: 48px;
+                    font-size: 20px; font-weight: 800; color: #1a2b5e;
                 }
-                .agent-name { font-size: 16px; font-weight: 700; margin-top: 2px; }
+                .agent-name { font-size: 18px; font-weight: 700; margin-top: 2px; }
                 .agent-id { font-size: 10px; color: #8892b8; margin-top: 2px; }
-                .hours-big { font-size: 28px; font-weight: 800; color: #e8c252; margin-top: 2px; line-height: 1; }
+                .hours-big { font-size: 32px; font-weight: 800; color: #e8c252; margin-top: 2px; line-height: 1; }
                 .hours-label { font-size: 9px; color: #aab4d8; text-transform: uppercase; letter-spacing: 0.08em; }
                 .kpis { display: flex; gap: 10px; margin-top: 18px; }
                 .kpi {
@@ -1097,37 +1069,37 @@ ${blocksTxt}
             </head>
             <body>
                 <div class="page">
-                <div style="background:linear-gradient(135deg,#0f1b42 0%,#1a2b5e 55%,#243b6e 100%);padding:36px 40px 32px;color:#fff">
+                <div style="background:#fff;padding:36px 40px 32px;color:#1a2b5e;border-bottom:3px solid #d4a017">
                     <table style="width:100%;border-collapse:collapse">
                         <tr>
                             <td style="width:64px;vertical-align:middle">
-                                <div style="width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,0.12);text-align:center;line-height:56px;overflow:hidden">
+                                <div style="width:56px;height:56px;border-radius:14px;background:#f7f8fc;border:1px solid #eef0f7;text-align:center;line-height:56px;overflow:hidden">
                                     <img src="${LOGO_URL}" alt="ByP" crossorigin="anonymous" style="width:44px;height:44px;object-fit:contain;vertical-align:middle">
                                 </div>
                             </td>
                             <td style="padding-left:16px;vertical-align:middle">
-                                <div style="font-size:10px;color:#c5cce5;text-transform:uppercase;letter-spacing:0.14em;font-weight:600">ByP Solutions · End of Day</div>
-                                <div style="font-size:24px;font-weight:800;margin-top:4px;letter-spacing:-0.02em">Reporte de Actividades</div>
+                                <div style="font-size:10px;color:#1a2b5e;text-transform:uppercase;letter-spacing:0.14em;font-weight:600">ByP Solutions · End of Day</div>
+                                <div style="font-size:24px;font-weight:800;margin-top:4px;letter-spacing:-0.02em;color:#1a2b5e">Reporte de Actividades</div>
                             </td>
                             <td style="text-align:right;vertical-align:middle">
-                                <div style="display:inline-block;background:rgba(212,160,23,0.2);border:1px solid rgba(212,160,23,0.4);border-radius:20px;padding:6px 14px;font-size:10px;font-weight:700;color:#e8c252">${escHtml(d.dateFmt)}</div>
+                                <div style="display:inline-block;background:#1a2b5e;border:1px solid #1a2b5e;border-radius:20px;padding:6px 14px;font-size:10px;font-weight:700;color:#e8c252">${escHtml(d.dateFmt)}</div>
                             </td>
                         </tr>
                     </table>
 
-                    <div style="margin-top:24px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:14px;padding:18px 22px">
+                    <div style="margin-top:24px;background:#f7f8fc;border:1px solid #eef0f7;border-radius:14px;padding:18px 22px">
                         <table style="width:100%;border-collapse:collapse">
                             <tr>
                                 <td style="width:52px">
                                     <div style="width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#d4a017,#e8c252);text-align:center;line-height:48px;font-size:20px;font-weight:800;color:#1a2b5e">${escHtml(d.agentName.charAt(0).toUpperCase())}</div>
                                 </td>
                                 <td style="padding-left:14px">
-                                    <div style="font-size:9px;color:#aab4d8;text-transform:uppercase;letter-spacing:0.08em">Agente</div>
+                                    <div style="font-size:9px;color:#8892b8;text-transform:uppercase;letter-spacing:0.08em">Agente</div>
                                     <div style="font-size:18px;font-weight:700;margin-top:2px">${escHtml(d.agentName)}</div>
                                     <div style="font-size:10px;color:#8892b8;margin-top:2px">ID: ${escHtml(d.agentId)}</div>
                                 </td>
                                 <td style="text-align:right">
-                                    <div style="font-size:9px;color:#aab4d8;text-transform:uppercase;letter-spacing:0.08em">Horas del día</div>
+                                    <div style="font-size:9px;color:#8892b8;text-transform:uppercase;letter-spacing:0.08em">Horas del día</div>
                                     <div style="font-size:32px;font-weight:800;color:#e8c252;margin-top:2px;line-height:1">${escHtml(d.totalHours)}<span style="font-size:16px">h</span></div>
                                 </td>
                             </tr>
@@ -1147,9 +1119,9 @@ ${blocksTxt}
                                 <div style="font-size:9px;color:#7a85a8;text-transform:uppercase;letter-spacing:0.08em">Registros</div>
                                 <div style="font-size:28px;font-weight:800;color:#1a2b5e;margin-top:4px">${allRows.length}</div>
                             </td>
-                            <td style="width:33%;background:#fffbf0;border:1px solid rgba(212,160,23,0.25);border-radius:14px;padding:18px">
-                                <div style="font-size:9px;color:#7a85a8;text-transform:uppercase;letter-spacing:0.08em">Promedio</div>
-                                <div style="font-size:28px;font-weight:800;color:#c8941a;margin-top:4px">${avg}h</div>
+                            <td style="width:33%;background:linear-gradient(135deg,#1a2b5e,#2a3f7a);border-radius:14px;padding:18px;color:#fff">
+                                <div style="font-size:9px;color:#c5cce5;text-transform:uppercase;letter-spacing:0.08em">Promedio</div>
+                                <div style="font-size:28px;font-weight:800;margin-top:4px;color:#e8c252">${avg}h</div>
                             </td>
                         </tr>
                     </table>
@@ -1160,8 +1132,8 @@ ${blocksTxt}
                     <div style="font-size:13px;font-weight:800;color:#1a2b5e;margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid #d4a017;display:inline-block">Actividad de hoy</div>
 
                     <div style="background:#fafbfe;border:1px solid #eef0f7;border-radius:14px;padding:20px 22px;margin-bottom:16px">
-                        <div style="font-size:9px;color:#a5adc7;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;font-weight:600">Descripción</div>
-                        <div style="font-size:13px;color:#1a2b5e;line-height:1.65;font-weight:500">${escHtml(d.description)}</div>
+                        <div style="font-size:9px;color:#8892b8;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;font-weight:600">Descripción</div>
+                        <div style="font-size:13px;color:#0f172a;line-height:1.65;font-weight:500">${escHtml(d.description)}</div>
                     </div>
 
                     <div style="background:#fff;border:1px solid #eef0f7;border-radius:14px;overflow:hidden;margin-bottom:16px">
@@ -1172,11 +1144,11 @@ ${blocksTxt}
                     <table style="width:100%;border-collapse:separate;border-spacing:10px 0;margin-bottom:8px">
                         <tr>
                             <td style="width:50%;background:#fff;border:1px solid #eef0f7;border-radius:12px;padding:14px 16px">
-                                <div style="font-size:9px;color:#a5adc7;text-transform:uppercase;letter-spacing:0.06em">Inicio</div>
+                                <div style="font-size:9px;color:#8892b8;text-transform:uppercase;letter-spacing:0.06em">Inicio</div>
                                 <div style="font-size:16px;font-weight:700;color:#1a2b5e;margin-top:4px">${escHtml(d.blocks[0]?.inicio || 'N/A')}</div>
                             </td>
                             <td style="width:50%;background:#fff;border:1px solid #eef0f7;border-radius:12px;padding:14px 16px">
-                                <div style="font-size:9px;color:#a5adc7;text-transform:uppercase;letter-spacing:0.06em">Finalización</div>
+                                <div style="font-size:9px;color:#8892b8;text-transform:uppercase;letter-spacing:0.06em">Finalización</div>
                                 <div style="font-size:16px;font-weight:700;color:#1a2b5e;margin-top:4px">${escHtml(d.blocks[d.blocks.length - 1]?.fin || 'N/A')}</div>
                             </td>
                         </tr>
@@ -1185,15 +1157,15 @@ ${blocksTxt}
 
                 ${allRows.length > 1 ? `
                 <div style="padding:20px 40px 0">
-                    <div style="font-size:12px;font-weight:700;color:#1a2b5e;margin-bottom:10px">Horas por registro</div>
-                    <div style="background:#f7f8fc;border:1px solid #eef0f7;border-radius:12px;padding:14px 16px">
+                    <div style="font-size:12px;font-weight:800;color:#1a2b5e;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #d4a017;display:inline-block">Horas por registro</div>
+                    <div style="background:#f7f8fc;border:1px solid #eef0f7;border-radius:12px;padding:18px 20px">
                         <table style="width:100%;border-collapse:collapse"><tr>${chartBars}</tr></table>
                     </div>
                 </div>` : ''}
 
                 <!-- HISTORIAL -->
                 <div style="padding:24px 40px 0">
-                    <div style="font-size:13px;font-weight:800;color:#1a2b5e;margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid #1a2b5e;display:inline-block">Historial del agente</div>
+                    <div style="font-size:13px;font-weight:800;color:#1a2b5e;margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid #d4a017;display:inline-block">Historial del agente</div>
                     ${historyCards}
                 </div>
 
@@ -1224,80 +1196,10 @@ ${blocksTxt}
             return '';
         }
 
-        // Estado de la configuración (Sheet + Supabase)
-        async function checkServer() {
-            const el = document.getElementById('serverStatus');
-            const sheetOk = APPS_SCRIPT_URL && !APPS_SCRIPT_URL.startsWith('PEGA_AQUI');
-            const supaOk = SUPABASE_URL && !SUPABASE_URL.startsWith('PEGA_AQUI');
-
-            if (sheetOk) {
-                try {
-                    const res = await fetch(APPS_SCRIPT_URL, { cache: 'no-store' });
-                    const text = await res.text();
-                    const data = JSON.parse(text);
-                    if (!data.ok) throw new Error(data.error || 'Apps Script error');
-                    el.textContent = `● Sheet online (${data.lastRow || 0} filas)`;
-                    el.style.background = '#e6f7ec'; el.style.color = '#1a8a4a';
-                } catch (e) {
-                    el.textContent = '● Sheet: error en Apps Script';
-                    el.style.background = '#fdeaea'; el.style.color = '#d44';
-                    console.error('Apps Script no responde:', e);
-                }
-            } else if (supaOk) {
-                el.textContent = '● Supabase configurado';
-                el.style.background = '#fff7e6'; el.style.color = '#b8860b';
-            } else {
-                el.textContent = '○ Sin configurar (solo local)';
-                el.style.background = '#fdeaea'; el.style.color = '#d44';
-            }
-        }
-
-        // Botón de prueba de conexión al Sheet
-        document.getElementById('testSheetBtn').addEventListener('click', async () => {
-            const btn = document.getElementById('testSheetBtn');
-            const result = document.getElementById('testResult');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner"></span> Probando…';
-            result.style.display = 'block';
-            result.style.background = '#fff7e6';
-            result.style.color = '#b8860b';
-            result.textContent = 'Enviando petición de prueba al Apps Script…';
-            
-            try {
-                const testRecord = {
-                    timestamp: new Date().toISOString(),
-                    fecha: new Date().toISOString().split('T')[0],
-                    agenteId: 'TEST',
-                    agenteNombre: 'Prueba de conexión',
-                    descripcion: 'Registro de prueba desde botón de test',
-                    bloquesTexto: 'Bloque 1: 9:00 AM - 5:00 PM',
-                    horas: 8
-                };
-                const res = await writeToSheet(testRecord);
-                if (res.ok) {
-                    result.style.background = '#e6f7ec';
-                    result.style.color = '#1a8a4a';
-                    result.textContent = '✅ Conexión exitosa! El registro se guardó en el Sheet.';
-                } else {
-                    result.style.background = '#fdeaea';
-                    result.style.color = '#d44';
-                    result.textContent = '❌ Error: ' + (res.reason || 'desconocido') + ' — Revisa la consola (F12) para más detalles.';
-                }
-            } catch (e) {
-                result.style.background = '#fdeaea';
-                result.style.color = '#d44';
-                result.textContent = '❌ Excepción: ' + e.message;
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '🧪 Probar conexión con Google Sheet';
-            }
-        });
-
         // Boot
         loadAgents();
         addBlock();
         updateBackupBadge();
-        checkServer();
     </script>
 </body>
 </html>
