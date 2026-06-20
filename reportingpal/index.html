@@ -553,39 +553,24 @@ function setTab(tab, btn){
   if(tab==='graficos') renderCharts(S.filtered);
 }
 
-async function fetchRegistros(campana){
-  if(!db) return { data: DEMO, usingDemo: true };
+async function fetchRegistros(campana) {
+  // 1. Obtener registros
+  const { data: regs } = await db.from('registros').select('*').eq('campana', campana);
+  
+  // 2. Obtener tarifas de esa campaña
+  const { data: tarifas } = await db.from('tarifas_agentes').select('*').eq('campana', campana);
 
-  try {
-    const { data, error } = await db
-      .from('registros')
-      .select('*, tarifas_agentes(tarifa_hora, moneda)')
-      .eq('campana', campana)
-      .order('fecha_iso', { ascending: false });
+  // 3. Crear un mapa para búsqueda rápida (Lookup Table)
+  const mapaTarifas = {};
+  tarifas.forEach(t => {
+    mapaTarifas[t.agente_id] = t.tarifa_hora;
+  });
 
-    if(error) throw error;
-
-    const tarifas = await db
-      .from('tarifas_agentes')
-      .select('agente_id, tarifa_hora, moneda')
-      .eq('campana', campana);
-
-    const tm = {};
-    (tarifas.data||[]).forEach(t => tm[t.agente_id] = t.tarifa_hora);
-
-    const enriched = (data||[]).map(r => ({
-      ...r,
-      tarifa_hora: r.tarifas_agentes?.tarifa_hora ?? tm[r.agente_id] ?? 0,
-    }));
-
-    if(campana==='demo' && enriched.length===0) return { data:DEMO, usingDemo:true };
-    return { data: enriched, usingDemo: false };
-
-  } catch(e) {
-    console.warn('Supabase error:', e);
-    if(campana==='demo') return { data:DEMO, usingDemo:true };
-    throw e;
-  }
+  // 4. Combinar en tiempo real
+  return regs.map(r => ({
+    ...r,
+    tarifa_hora: mapaTarifas[r.agente_id] || 0 // Si no hay tarifa, pone 0
+  }));
 }
 
 async function loadDashboard(){
