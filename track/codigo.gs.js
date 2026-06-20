@@ -10,7 +10,7 @@
 var SECRET_TOKEN = 'betancourt-y-paez_token_2026';
 var SPREADSHEET_ID = '1hJY9gQPYGihwvOr5V-pU56gP2TjTJTfU1DOb1EK1emI';
 var SHEET_NAME = 'Datos';
-var HEADERS = ['Timestamp', 'Fecha', 'Agente ID', 'Agente Nombre', 'Campaña', 'Descripción', 'Bloques', 'Horas'];
+var HEADERS = ['Timestamp', 'Fecha', 'Agente ID', 'Agente Nombre', 'Descripción', 'Bloques', 'Horas'];
 
 function doOptions(e) {
   // Responder a solicitudes preflight CORS desde el navegador
@@ -47,7 +47,6 @@ function doPost(e) {
       r.fecha || '',
       String(r.agenteId || ''),
       r.agenteNombre || '',
-      r.campana || '',
       r.descripcion || '',
       r.bloquesTexto || '',
       parseFloat(r.horas) || 0
