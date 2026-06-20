@@ -266,13 +266,17 @@
                         <div class="font-bold" style="color:var(--navy)">Respaldo de seguridad</div>
                     </div>
                 </div>
+                <div id="serverStatus" style="font-size:11px;font-weight:600;padding:6px 12px;border-radius:20px;background:#fdeaea;color:#d44">○ Verificando…</div>
             </div>
             <p class="text-xs mb-4" style="color:#7a85a8;line-height:1.6">
+                Los datos se guardan localmente y se sincronizan con Google Sheet y Supabase.
             </p>
-            <div cslass="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
                 <button type="button" onclick="downloadLocalBackups('json')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (JSON)</button>
                 <button type="button" onclick="downloadLocalBackups('csv')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (CSV)</button>
             </div>
+            <button type="button" id="testSheetBtn" class="btn btn-navy w-full py-3" style="font-size:13px">🧪 Probar conexión con Google Sheet</button>
+            <div id="testResult" style="margin-top:8px;font-size:12px;display:none;padding:10px;border-radius:8px"></div>
         </div>
 
         <footer class="text-center text-xs mt-8" style="color:#a5adc7">
@@ -337,9 +341,11 @@
         // Usa form-urlencoded: evita preflight CORS y funciona bien con Web Apps de Google.
         async function writeToSheet(record) {
             if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.startsWith('PEGA_AQUI')) {
+                console.error('writeToSheet: APPS_SCRIPT_URL no configurada');
                 return { ok: false, reason: 'no-config' };
             }
             const payload = JSON.stringify({ token: APPS_SCRIPT_TOKEN, record });
+            console.log('writeToSheet: enviando a', APPS_SCRIPT_URL);
             try {
                 const res = await fetch(APPS_SCRIPT_URL, {
                     method: 'POST',
@@ -348,16 +354,28 @@
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
                     body: 'payload=' + encodeURIComponent(payload)
                 });
+                console.log('writeToSheet: HTTP status', res.status, res.statusText);
                 const text = await res.text();
+                console.log('writeToSheet: respuesta raw:', text.substring(0, 200));
                 try {
                     const data = JSON.parse(text);
-                    return data.ok ? { ok: true } : { ok: false, reason: data.error || 'sheet-error' };
+                    if (data.ok) {
+                        console.log('writeToSheet: éxito', data);
+                        return { ok: true };
+                    } else {
+                        console.error('writeToSheet: error del servidor', data);
+                        return { ok: false, reason: data.error || 'sheet-error' };
+                    }
                 } catch (_) {
                     // Si la respuesta no es JSON, el POST igual pudo haberse procesado
-                    return res.ok ? { ok: true } : { ok: false, reason: 'bad-response' };
+                    if (res.ok) {
+                        console.log('writeToSheet: éxito (respuesta no JSON pero HTTP ok)');
+                        return { ok: true };
+                    }
+                    return { ok: false, reason: 'bad-response' };
                 }
             } catch (e) {
-                console.error('Escritura al Sheet falló:', e);
+                console.error('writeToSheet: excepción de red:', e);
                 return { ok: false, reason: e.message };
             }
         }
@@ -1233,6 +1251,47 @@ ${blocksTxt}
                 el.style.background = '#fdeaea'; el.style.color = '#d44';
             }
         }
+
+        // Botón de prueba de conexión al Sheet
+        document.getElementById('testSheetBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('testSheetBtn');
+            const result = document.getElementById('testResult');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Probando…';
+            result.style.display = 'block';
+            result.style.background = '#fff7e6';
+            result.style.color = '#b8860b';
+            result.textContent = 'Enviando petición de prueba al Apps Script…';
+            
+            try {
+                const testRecord = {
+                    timestamp: new Date().toISOString(),
+                    fecha: new Date().toISOString().split('T')[0],
+                    agenteId: 'TEST',
+                    agenteNombre: 'Prueba de conexión',
+                    descripcion: 'Registro de prueba desde botón de test',
+                    bloquesTexto: 'Bloque 1: 9:00 AM - 5:00 PM',
+                    horas: 8
+                };
+                const res = await writeToSheet(testRecord);
+                if (res.ok) {
+                    result.style.background = '#e6f7ec';
+                    result.style.color = '#1a8a4a';
+                    result.textContent = '✅ Conexión exitosa! El registro se guardó en el Sheet.';
+                } else {
+                    result.style.background = '#fdeaea';
+                    result.style.color = '#d44';
+                    result.textContent = '❌ Error: ' + (res.reason || 'desconocido') + ' — Revisa la consola (F12) para más detalles.';
+                }
+            } catch (e) {
+                result.style.background = '#fdeaea';
+                result.style.color = '#d44';
+                result.textContent = '❌ Excepción: ' + e.message;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '🧪 Probar conexión con Google Sheet';
+            }
+        });
 
         // Boot
         loadAgents();
