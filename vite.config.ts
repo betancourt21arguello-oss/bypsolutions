@@ -9,6 +9,7 @@ const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: "/", // Explicitly defines the root path for your main domain
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
