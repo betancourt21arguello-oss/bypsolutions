@@ -554,23 +554,46 @@ function setTab(tab, btn){
 }
 
 async function fetchRegistros(campana) {
-  // 1. Obtener registros
-  const { data: regs } = await db.from('registros').select('*').eq('campana', campana);
-  
-  // 2. Obtener tarifas de esa campaña
-  const { data: tarifas } = await db.from('tarifas_agentes').select('*').eq('campana', campana);
+  if (!db) return { data: [], usingDemo: true };
 
-  // 3. Crear un mapa para búsqueda rápida (Lookup Table)
-  const mapaTarifas = {};
-  tarifas.forEach(t => {
-    mapaTarifas[t.agente_id] = t.tarifa_hora;
-  });
+  try {
+    // 1. Obtener registros y asegurar que sea un array
+    const { data: regs, error: regError } = await db
+      .from('registros')
+      .select('*')
+      .eq('campana', campana)
+      .order('fecha_iso', { ascending: false });
 
-  // 4. Combinar en tiempo real
-  return regs.map(r => ({
-    ...r,
-    tarifa_hora: mapaTarifas[r.agente_id] || 0 // Si no hay tarifa, pone 0
-  }));
+    if (regError) throw regError;
+    const registros = regs || []; // Si es null/undefined, será []
+
+    // 2. Obtener tarifas y asegurar que sea un array
+    const { data: tarifas, error: tarError } = await db
+      .from('tarifas_agentes')
+      .select('*')
+      .eq('campana', campana);
+
+    if (tarError) throw tarError;
+    const listaTarifas = tarifas || []; // Si es null/undefined, será []
+
+    // 3. Crear mapa de tarifas (ahora seguro)
+    const mapaTarifas = {};
+    listaTarifas.forEach(t => {
+      mapaTarifas[t.agente_id] = t.tarifa_hora;
+    });
+
+    // 4. Mapear de forma segura
+    const enriched = registros.map(r => ({
+      ...r,
+      tarifa_hora: mapaTarifas[r.agente_id] || 0
+    }));
+
+    return { data: enriched, usingDemo: false };
+
+  } catch (e) {
+    console.error('Error al obtener datos:', e);
+    return { data: [], usingDemo: false }; // Retorna array vacío en lugar de romper
+  }
 }
 
 async function loadDashboard(){
