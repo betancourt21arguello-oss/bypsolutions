@@ -1,0 +1,601 @@
+# 🎯 PROMPT PARA VIBE CODING AI - PORTAL DE CLIENTE ByP Solutions
+
+## CONTEXTO DEL SISTEMA
+
+Eres un desarrollador frontend experto. Tu tarea es crear el **Portal de Cliente** para ByP Solutions, un sistema de control de horas de trabajo.
+
+### Arquitectura del Sistema
+```
+track/index.html (Agentes registran horas)
+    ↓
+Google Sheets "Datos" (fuente principal)
+    ↓
+Supabase tabla "registros" (backup + consultas)
+    ↓
+Portal Cliente (este dashboard) - Muestra registros PENDIENTES de pago
+```
+
+### Stack Tecnológico
+- **Frontend:** HTML5 + CSS3 + JavaScript vanilla (sin frameworks)
+- **Backend/Database:** Supabase (PostgreSQL)
+- **Estilo:** Tema oscuro (navy/gold) similar al screenshot proporcionado
+- **Despliegue:** Netlify/Vercel (archivo HTML estático)
+
+---
+
+## REQUERIMIENTOS ESPECÍFICOS DEL PORTAL DE CLIENTE
+
+### 1. AUTENTICACIÓN
+- **Login simple** con contraseña (no requiere email para prototipo)
+- Contraseña almacenada en Supabase tabla `portal_passwords`
+- Campo de input: "Campaña" (seleccionar de lista o escribir)
+- Al hacer login, se guarda la campaña en sessionStorage
+- Botón de logout
+
+### 2. DATOS A MOSTRAR
+El portal debe mostrar **SOLO** registros que cumplan:
+- `pagado = false` (no pagados aún)
+- `campana = [campaña del cliente]` (filtrar por campaña seleccionada en login)
+
+### 3. CÁLCULOS
+Para cada registro:
+- **Monto = horas × tarifa_hora** (tarifa desde tabla `tarifas_agentes`)
+- **Total por agente** = suma de (horas × tarifa) de todos sus registros pendientes
+- **Total general** = suma de todos los montos pendientes de la campaña
+
+### 4. ESTRUCTURA DEL DASHBOARD
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  HEADER: Logo + "Portal de Cliente" + [Campaña: X] + Logout│
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
+│  │ TOTAL A PAGAR│  │ TOTAL AGENTES│  │ TOTAL HORAS  │     │
+│  │   $X,XXX.XX  │  │      XX      │  │    XXX.XX    │     │
+│  └──────────────┘  └──────────────┘  └──────────────┘     │
+│                                                             │
+│  FILTROS: [Por Agente ▼] [Por Fecha: Desde ▼ Hasta ▼] [🔍] │
+│                                                             │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ TABLA: Registros Pendientes                           │  │
+│  │ ┌──────┬──────────┬──────────┬──────┬──────┬──────┐  │  │
+│  │ │Fecha │  Agente  │Descripción│Horas │Tarifa│Monto │  │  │
+│  │ ├──────┼──────────┼──────────┼──────┼──────┼──────┤  │  │
+│  │ │06/20 │Juan Pérez│Llamadas  │ 8.00 │ $15  │$120  │  │  │
+│  │ │06/19 │María García│Email   │ 6.50 │ $18  │$117  │  │  │
+│  │ └──────┴──────────┴──────────┴──────┴──────┴──────┘  │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ RESUMEN POR AGENTE                                    │  │
+│  │ ┌──────────┬──────┬──────┬──────┐                     │  │
+│  │ │  Agente  │Horas │Tarifa│Total │                     │  │
+│  │ ├──────────┼──────┼──────┼──────┤                     │  │
+│  │ │Juan Pérez│ 32.5 │ $15  │$487.5│                     │  │
+│  │ │María García│28.0│ $18  │$504  │                     │  │
+│  │ └──────────┴──────┴──────┴──────┘                     │  │
+│  └──────────────────────────────────────────────────────┘  │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## ESPECIFICACIONES DE DISEÑO (TEMA OSCURO NAVY/GOLD)
+
+### Paleta de Colores
+```css
+:root {
+  --bg-primary: #0f172a;      /* Fondo principal (azul oscuro) */
+  --bg-secondary: #1e293b;    /* Fondo de cards */
+  --bg-tertiary: #334155;     /* Fondo de inputs */
+  --text-primary: #f1f5f9;    /* Texto principal */
+  --text-secondary: #94a3b8;  /* Texto secundario */
+  --accent-gold: #fbbf24;     /* Dorado (botones, highlights, KPIs) */
+  --accent-blue: #3b82f6;     /* Azul (links, activos) */
+  --accent-green: #10b981;    /* Verde (success) */
+  --accent-red: #ef4444;      /* Rojo (peligro) */
+  --border: #334155;          /* Bordes */
+}
+```
+
+### Componentes UI
+
+#### Cards/KPIs
+```css
+.kpi-card {
+  background: linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: var(--accent-gold);
+}
+
+.kpi-value {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  margin-top: 8px;
+}
+
+.kpi-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+```
+
+#### Botones
+```css
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent-gold), #f59e0b);
+  color: #0f172a;
+  font-weight: 600;
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 15px -3px rgba(251, 191, 36, 0.3);
+}
+
+.btn-secondary {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  padding: 10px 20px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: var(--border);
+}
+```
+
+#### Tablas
+```css
+.table-dark {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--bg-secondary);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.table-dark th {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.table-dark td {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.table-dark tr:hover {
+  background: rgba(59, 130, 246, 0.05);
+}
+```
+
+#### Inputs
+```css
+.input-dark {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.input-dark:focus {
+  outline: none;
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.1);
+}
+```
+
+---
+
+## CONEXIÓN A SUPABASE
+
+### Configuración
+```javascript
+const SUPABASE_URL = 'https://gqairkxdsezjodrlvsue.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'; // Reemplazar con key real
+
+// Inicializar Supabase (usar CDN)
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+```
+
+### Consultas Principales
+
+#### 1. Obtener registros pendientes de la campaña
+```javascript
+async function getRegistrosPendientes(campana) {
+  const { data, error } = await supabase
+    .from('registros')
+    .select(`
+      *,
+      tarifas_agentes (tarifa_hora, moneda)
+    `)
+    .eq('campana', campana)
+    .eq('pagado', false)
+    .order('fecha_iso', { ascending: false });
+
+  if (error) throw error;
+  return data;
+}
+```
+
+#### 2. Calcular totales por agente
+```javascript
+function calcularTotalesPorAgente(registros) {
+  const resumen = {};
+  
+  registros.forEach(r => {
+    const agenteId = r.agente_id;
+    const tarifa = r.tarifas_agentes?.tarifa_hora || 0;
+    const monto = parseFloat(r.horas) * tarifa;
+    
+    if (!resumen[agenteId]) {
+      resumen[agenteId] = {
+        nombre: r.agente_nombre,
+        horas: 0,
+        tarifa: tarifa,
+        monto: 0
+      };
+    }
+    
+    resumen[agenteId].horas += parseFloat(r.horas);
+    resumen[agenteId].monto += monto;
+  });
+  
+  return Object.values(resumen);
+}
+```
+
+#### 3. Obtener lista de campañas disponibles
+```javascript
+async function getCampanas() {
+  const { data, error } = await supabase
+    .from('tarifas_agentes')
+    .select('campana')
+    .not('campana', 'is', null)
+    .order('campana');
+
+  if (error) throw error;
+  
+  // Obtener campañas únicas
+  const campanas = [...new Set(data.map(d => d.campana))];
+  return campanas;
+}
+```
+
+---
+
+## ESTRUCTURA DE ARCHIVO
+
+### dashboard.html (archivo único)
+```
+dashboard.html
+├── <head>
+│   ├── Meta tags
+│   ├── Supabase CDN
+│   ├── Google Fonts (Inter)
+│   └── <style> (todo el CSS inline)
+├── <body>
+│   ├── Login Screen (oculto después de login)
+│   │   ├── Logo
+│   │   ├── Input: Campaña (select)
+│   │   └── Input: Contraseña
+│   │   └── Botón: "Ingresar"
+│   │
+│   ├── Dashboard (oculto antes de login)
+│   │   ├── Header
+│   │   │   ├── Logo + Título
+│   │   │   ├── Badge: Campaña actual
+│   │   │   └── Botón: Logout
+│   │   │
+│   │   ├── KPIs Section (3 cards)
+│   │   │   ├── Total a Pagar
+│   │   │   ├── Total Agentes
+│   │   │   └── Total Horas
+│   │   │
+│   │   ├── Filtros
+│   │   │   ├── Select: Por Agente
+│   │   │   ├── Input: Fecha Desde
+│   │   │   ├── Input: Fecha Hasta
+│   │   │   └── Botón: Aplicar Filtros
+│   │   │
+│   │   ├── Tabla: Registros Pendientes
+│   │   │   └── Columnas: Fecha | Agente | Descripción | Horas | Tarifa | Monto
+│   │   │
+│   │   └── Resumen por Agente
+│   │       └── Columnas: Agente | Total Horas | Tarifa/hora | Total a Pagar
+│   │
+│   └── Footer
+│       └── "ByP Solutions © 2026"
+│
+└── <script>
+    ├── Variables globales
+    ├── Función: init()
+    ├── Función: login()
+    ├── Función: logout()
+    ├── Función: loadDashboard()
+    ├── Función: getRegistrosPendientes()
+    ├── Función: calcularTotalesPorAgente()
+    ├── Función: renderKPIs()
+    ├── Función: renderTablaRegistros()
+    ├── Función: renderResumenAgentes()
+    ├── Función: aplicarFiltros()
+    ├── Función: formatearMoneda()
+    └── Event Listeners
+```
+
+---
+
+## FUNCIONALIDADES DETALLADAS
+
+### 1. Login
+- **Input 1:** Select dropdown con campañas disponibles (cargar desde Supabase)
+- **Input 2:** Password input
+- **Validación:** Verificar contraseña contra tabla `portal_passwords` donde `portal_type = 'cliente'`
+- **Al login exitoso:**
+  - Guardar campaña en sessionStorage
+  - Ocultar login screen
+  - Mostrar dashboard
+  - Cargar datos
+
+### 2. KPIs (3 cards)
+- **Total a Pagar:** Suma de todos los montos pendientes
+- **Total Agentes:** Cantidad de agentes únicos con registros pendientes
+- **Total Horas:** Suma de horas pendientes
+
+### 3. Filtros
+- **Por Agente:** Select con lista de agentes de la campaña (opción "Todos")
+- **Por Fecha:** Dos inputs date (Desde / Hasta)
+- **Botón "Aplicar":** Recarga tabla con filtros aplicados
+- **Botón "Limpiar":** Elimina filtros
+
+### 4. Tabla de Registros
+- Mostrar todos los registros pendientes (o filtrados)
+- Columnas:
+  - Fecha (formato DD/MM/YYYY)
+  - Agente (nombre)
+  - Descripción (truncar a 50 caracteres con "...")
+  - Horas (2 decimales)
+  - Tarifa/hora (formato moneda)
+  - Monto (formato moneda, negrita)
+- Ordenar por fecha (más reciente primero)
+- Hover effect en filas
+
+### 5. Resumen por Agente
+- Agrupar registros por agente
+- Mostrar:
+  - Nombre del agente
+  - Total de horas
+  - Tarifa por hora
+  - Total a pagar (horas × tarifa)
+- Ordenar por monto (mayor a menor)
+- Incluir fila de TOTAL al final
+
+### 6. Logout
+- Limpiar sessionStorage
+- Mostrar login screen
+- Limpiar datos del dashboard
+
+---
+
+## MANEJO DE ERRORES
+
+### Errores a manejar:
+1. **Error de conexión a Supabase:** Mostrar mensaje "Error de conexión. Intenta nuevamente."
+2. **Login inválido:** Mostrar "Contraseña incorrecta"
+3. **Sin registros:** Mostrar "No hay registros pendientes para esta campaña"
+4. **Campaign sin agentes:** Mostrar "No hay agentes asignados a esta campaña"
+
+### Mensajes de carga:
+- Mostrar spinner o texto "Cargando..." mientras se obtienen datos
+- Deshabilitar botones durante consultas
+
+---
+
+## RESPONSIVE DESIGN
+
+### Breakpoints
+- **Desktop:** > 1024px (tabla completa, 3 KPIs en fila)
+- **Tablet:** 768px - 1024px (KPIs en 2 filas, tabla con scroll horizontal)
+- **Mobile:** < 768px (KPIs en columna, tabla en cards apiladas)
+
+### Mobile-specific
+- KPIs: 1 por fila
+- Tabla: Transformar en cards verticales
+- Filtros: Apilados verticalmente
+- Fuente: 14px base, 12px en tablas
+
+---
+
+## LIBRERÍAS EXTERNAS (CDN)
+
+### Requeridas
+```html
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Font Awesome (iconos) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+```
+
+### Opcionales
+```html
+<!-- Chart.js (para gráficos - opcional) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+```
+
+---
+
+## CHECKLIST DE IMPLEMENTACIÓN
+
+### Estructura HTML
+- [ ] Login screen con formulario
+- [ ] Dashboard con header, KPIs, filtros, tablas
+- [ ] Footer
+- [ ] Modales/overlays si necesarios
+
+### Estilos CSS
+- [ ] Tema oscuro completo (navy/gold)
+- [ ] Tipografía Inter
+- [ ] Cards con gradientes
+- [ ] Tablas estilizadas
+- [ ] Botones con hover effects
+- [ ] Inputs con focus states
+- [ ] Responsive design (mobile/tablet/desktop)
+- [ ] Animaciones suaves (transiciones)
+
+### JavaScript
+- [ ] Inicialización de Supabase
+- [ ] Función de login/logout
+- [ ] Carga de datos desde Supabase
+- [ ] Cálculo de totales
+- [ ] Renderizado de KPIs
+- [ ] Renderizado de tabla de registros
+- [ ] Renderizado de resumen por agente
+- [ ] Filtros (por agente, por fecha)
+- [ ] Formateo de moneda (USD)
+- [ ] Formateo de fechas
+- [ ] Manejo de errores
+- [ ] Estados de carga
+
+### Datos
+- [ ] Conexión a tabla `registros`
+- [ ] JOIN con tabla `tarifas_agentes`
+- [ ] Filtrado por `pagado = false`
+- [ ] Filtrado por `campana`
+- [ ] Cálculo de montos
+
+### Testing
+- [ ] Login con campaña válida
+- [ ] Login con contraseña incorrecta
+- [ ] Visualización de registros
+- [ ] Filtros funcionando
+- [ ] Cálculos correctos
+- [ ] Responsive en mobile
+- [ ] Logout funciona
+
+---
+
+## NOTAS ADICIONALES
+
+### Seguridad
+- No exponer SUPABASE_ANON_KEY en código frontend (en producción usar variables de entorno o proxy)
+- Implementar rate limiting en Supabase
+- Validar datos en backend
+
+### Performance
+- Lazy loading de datos
+- Paginación si hay muchos registros (>100)
+- Cache de consultas en sessionStorage
+
+### Accesibilidad
+- Labels en todos los inputs
+- Contraste WCAG AA (ya cumplido con paleta navy/gold)
+- Navegación por teclado
+- ARIA labels donde corresponda
+
+### Futuras Mejoras (no implementar ahora)
+- Gráficos de barras (horas por agente)
+- Exportar a PDF/Excel
+- Notificaciones de nuevos registros
+- Comparativa mes a mes
+
+---
+
+## EJEMPLO DE DATOS DE PRUEBA
+
+Para probar el dashboard, usar estos datos de ejemplo en Supabase:
+
+```sql
+-- Insertar tarifas de prueba
+INSERT INTO tarifas_agentes (agente_id, agente_nombre, campana, tarifa_hora, activo) VALUES
+  ('AG001', 'Juan Pérez', 'Campaña A', 15.00, true),
+  ('AG002', 'María García', 'Campaña A', 18.00, true),
+  ('AG003', 'Carlos López', 'Campaña B', 16.50, true)
+ON CONFLICT (agente_id) DO NOTHING;
+
+-- Insertar registros de prueba
+INSERT INTO registros (fecha, fecha_iso, agente_id, agente_nombre, campana, descripcion, horas, pagado) VALUES
+  ('2026-06-20', '2026-06-20', 'AG001', 'Juan Pérez', 'Campaña A', 'Llamadas a clientes', 8.00, false),
+  ('2026-06-19', '2026-06-19', 'AG001', 'Juan Pérez', 'Campaña A', 'Seguimiento de leads', 4.50, false),
+  ('2026-06-20', '2026-06-20', 'AG002', 'María García', 'Campaña A', 'Envío de emails', 6.50, false),
+  ('2026-06-18', '2026-06-18', 'AG002', 'María García', 'Campaña A', 'Reunión de equipo', 2.00, false);
+```
+
+---
+
+## ENTREGABLE ESPERADO
+
+Un archivo `dashboard.html` completamente funcional que:
+
+1. ✅ Tenga login por campaña + contraseña
+2. ✅ Muestre KPIs (Total a Pagar, Total Agentes, Total Horas)
+3. ✅ Tenga tabla de registros pendientes con filtros
+4. ✅ Muestre resumen por agente con cálculos automáticos
+5. ✅ Tenga diseño oscuro navy/gold profesional
+6. ✅ Sea responsive (mobile/tablet/desktop)
+7. ✅ Se conecte a Supabase y consulte datos reales
+8. ✅ Maneje errores gracefully
+9. ✅ Tenga logout funcional
+10. ✅ Esté listo para deploy en Netlify/Vercel
+
+---
+
+## INSTRUCCIONES FINALES PARA EL AI
+
+1. **Lee este documento completo** antes de empezar
+2. **Crea el archivo dashboard.html** con toda la estructura HTML, CSS y JavaScript
+3. **Usa Supabase CDN** para la conexión a base de datos
+4. **Implementa el diseño exacto** especificado en la sección de estilos
+5. **Asegúrate de que sea responsive** (mobile-first approach)
+6. **Incluye comentarios** en el código para facilitar mantenimiento
+7. **No uses frameworks** (React, Vue, etc.) - solo HTML/CSS/JS vanilla
+8. **Guarda todo en un solo archivo** dashboard.html para facilitar deployment
+9. **Prueba la lógica** de cálculos y filtros mentalmente antes de escribir código
+10. **Prioriza UX:** loading states, mensajes de error claros, transiciones suaves
+
+---
+
+**IMPORTANTE:** Este dashboard es para que los CLIENTES vean cuánto deben pagar por campaña. No deben poder modificar datos, solo visualizar información de registros pendientes de pago.
+
+**Creado:** 20 de Junio, 2026  
+**Para:** ByP Solutions  
+**Tipo:** Portal de Cliente (Password Protected)
