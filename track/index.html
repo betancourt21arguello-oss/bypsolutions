@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ByP · Dashboard de Actividades</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -692,13 +691,17 @@ ${blocksTxt}
 
         document.getElementById('addBlockBtn').addEventListener('click', addBlock);
 
-        // ===== PDF =====
+        // ===== PDF (impresión del navegador - texto seleccionable) =====
         function escHtml(s) {
+            const AMP = '&' + 'amp;';
+            const LT = '&' + 'lt;';
+            const GT = '&' + 'gt;';
+            const QUOT = '&' + 'quot;';
             return String(s ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+                .replace(/&/g, AMP)
+                .replace(/</g, LT)
+                .replace(/>/g, GT)
+                .replace(/"/g, QUOT);
         }
 
         function formatGvizDate(v) {
@@ -781,39 +784,6 @@ ${blocksTxt}
             return { rows: [], source: 'none' };
         }
 
-        async function downloadPdf(html, filename) {
-            const host = document.createElement('div');
-            host.style.cssText = 'position:fixed;left:0;top:0;width:794px;min-height:1123px;background:#fff;z-index:99999;overflow:visible';
-            host.innerHTML = html;
-            document.body.appendChild(host);
-
-            await Promise.all([...host.querySelectorAll('img')].map(img => new Promise(resolve => {
-                if (img.complete) return resolve();
-                img.onload = img.onerror = resolve;
-            })));
-            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-
-            const page = host.firstElementChild;
-            await html2pdf().set({
-                margin: 0,
-                filename,
-                image: { type: 'jpeg', quality: 0.98 },
-                html2canvas: {
-                    scale: 2,
-                    useCORS: true,
-                    backgroundColor: '#ffffff',
-                    width: 794,
-                    windowWidth: 794,
-                    scrollX: 0,
-                    scrollY: 0
-                },
-                jsPDF: { unit: 'px', format: [794, 1123], orientation: 'portrait' },
-                pagebreak: { mode: ['css', 'legacy'] }
-            }).from(page).save();
-
-            host.remove();
-        }
-
         document.getElementById('pdfBtn').addEventListener('click', async () => {
             if (!currentData) return;
             const btn = document.getElementById('pdfBtn');
@@ -822,27 +792,26 @@ ${blocksTxt}
             btn.disabled = true;
             try {
                 const { rows: history } = await fetchAgentHistory(currentData.agentId, currentData.agentName);
-                const html = buildPdfHTML(currentData, history);
+                const html = buildPrintDocument(currentData, history);
                 const safeName = currentData.agentName.replace(/[^\w\s-]/g, '').replace(/\s+/g, '_');
-                await downloadPdf(html, `EoD_${safeName}_${currentData.date.replace(/-/g,'')}.pdf`);
-                showToast('PDF descargado ✓');
+                
+                const printWindow = window.open('', '_blank', 'width=900,height=700,scrollbars=yes');
+                printWindow.document.write(html);
+                printWindow.document.close();
+                
+                await new Promise(r => setTimeout(r, 400));
+                printWindow.print();
+                showToast('En el diálogo, elige "Guardar como PDF"');
             } catch (err) {
                 console.error(err);
-                try {
-                    const html = buildPdfHTML(currentData, []);
-                    await downloadPdf(html, `EoD_${currentData.agentName.replace(/\s+/g,'_')}.pdf`);
-                    showToast('PDF generado con registro actual');
-                } catch (e2) {
-                    console.error(e2);
-                    showToast('No se pudo generar el PDF');
-                }
+                showToast('No se pudo generar el documento');
             } finally {
                 btn.innerHTML = orig;
                 btn.disabled = false;
             }
         });
 
-        function buildPdfHTML(d, historyRows) {
+        function buildPrintDocument(d, historyRows) {
             const curBlocks = d.blocks.map((b, i) =>
                 `<tr>
                     <td style="padding:10px 14px;border-bottom:1px solid #eef0f7;color:#7a85a8;font-size:11px;width:80px">Bloque ${i + 1}</td>
@@ -919,10 +888,197 @@ ${blocksTxt}
 
             const generatedAt = new Date().toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' });
 
-            return `
-            <div style="width:794px;box-sizing:border-box;font-family:Inter,'Segoe UI',Arial,sans-serif;background:#fff;color:#1a2b5e">
+            const css = `
+            <style>
+                @page { size: A4; margin: 18mm 16mm 22mm 16mm; }
+                * { box-sizing: border-box; }
+                body {
+                    font-family: Inter, 'Segoe UI', Arial, sans-serif;
+                    background: #fff;
+                    color: #1a2b5e;
+                    margin: 0;
+                    padding: 0;
+                    line-height: 1.5;
+                }
+                .page { max-width: 794px; margin: 0 auto; }
+                .header {
+                    background: linear-gradient(135deg, #0f1b42 0%, #1a2b5e 55%, #243b6e 100%);
+                    padding: 28px 32px 24px;
+                    color: #fff;
+                    border-radius: 14px;
+                    margin-bottom: 22px;
+                }
+                .header table { width: 100%; border-collapse: collapse; }
+                .header td { vertical-align: middle; }
+                .logo-box {
+                    width: 48px; height: 48px; border-radius: 12px;
+                    background: rgba(255,255,255,0.12);
+                    text-align: center; line-height: 48px; overflow: hidden;
+                }
+                .logo-box img { width: 36px; height: 36px; object-fit: contain; vertical-align: middle; }
+                .header-title { font-size: 20px; font-weight: 800; margin-top: 4px; letter-spacing: -0.01em; }
+                .header-sub { font-size: 9px; color: #c5cce5; text-transform: uppercase; letter-spacing: 0.12em; font-weight: 600; }
+                .date-badge {
+                    display: inline-block;
+                    background: rgba(212,160,23,0.2);
+                    border: 1px solid rgba(212,160,23,0.4);
+                    border-radius: 16px;
+                    padding: 5px 12px;
+                    font-size: 10px;
+                    font-weight: 700;
+                    color: #e8c252;
+                }
+                .agent-card {
+                    margin-top: 18px;
+                    background: rgba(255,255,255,0.08);
+                    border: 1px solid rgba(255,255,255,0.14);
+                    border-radius: 12px;
+                    padding: 16px 20px;
+                }
+                .agent-card table { width: 100%; border-collapse: collapse; }
+                .agent-avatar {
+                    width: 40px; height: 40px; border-radius: 50%;
+                    background: linear-gradient(135deg, #d4a017, #e8c252);
+                    text-align: center; line-height: 40px;
+                    font-size: 18px; font-weight: 800; color: #1a2b5e;
+                }
+                .agent-name { font-size: 16px; font-weight: 700; margin-top: 2px; }
+                .agent-id { font-size: 10px; color: #8892b8; margin-top: 2px; }
+                .hours-big { font-size: 28px; font-weight: 800; color: #e8c252; margin-top: 2px; line-height: 1; }
+                .hours-label { font-size: 9px; color: #aab4d8; text-transform: uppercase; letter-spacing: 0.08em; }
+                .kpis { display: flex; gap: 10px; margin-top: 18px; }
+                .kpi {
+                    flex: 1;
+                    border-radius: 12px;
+                    padding: 14px 16px;
+                }
+                .kpi-navy { background: #1a2b5e; color: #fff; }
+                .kpi-light { background: #f7f8fc; border: 1px solid #eef0f7; color: #1a2b5e; }
+                .kpi-gold { background: #fffbf0; border: 1px solid rgba(212,160,23,0.25); color: #c8941a; }
+                .kpi-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.8; }
+                .kpi-value { font-size: 24px; font-weight: 800; margin-top: 4px; }
+                .section-title {
+                    font-size: 13px; font-weight: 800; color: #1a2b5e;
+                    margin-bottom: 10px; padding-bottom: 6px;
+                    border-bottom: 2px solid #d4a017; display: inline-block;
+                    margin-top: 22px;
+                }
+                .section-title-dark {
+                    font-size: 13px; font-weight: 800; color: #1a2b5e;
+                    margin-bottom: 10px; padding-bottom: 6px;
+                    border-bottom: 2px solid #1a2b5e; display: inline-block;
+                    margin-top: 22px;
+                }
+                .card {
+                    background: #fafbfe;
+                    border: 1px solid #eef0f7;
+                    border-radius: 12px;
+                    padding: 16px 18px;
+                    margin-bottom: 14px;
+                }
+                .card-label {
+                    font-size: 9px; color: #a5adc7; text-transform: uppercase;
+                    letter-spacing: 0.08em; font-weight: 600; margin-bottom: 6px;
+                }
+                .card-text { font-size: 13px; color: #1a2b5e; line-height: 1.6; font-weight: 500; }
+                table.schedule { width: 100%; border-collapse: collapse; }
+                table.schedule td {
+                    padding: 9px 12px;
+                    border-bottom: 1px solid #eef0f7;
+                    font-size: 12px;
+                }
+                .schedule-header {
+                    background: #f7f8fc;
+                    border-bottom: 1px solid #eef0f7;
+                    font-size: 10px;
+                    font-weight: 700;
+                    color: #7a85a8;
+                    text-transform: uppercase;
+                    letter-spacing: 0.06em;
+                }
+                .time-box {
+                    background: #fff;
+                    border: 1px solid #eef0f7;
+                    border-radius: 12px;
+                    padding: 14px 16px;
+                }
+                .time-box-label {
+                    font-size: 9px; color: #a5adc7; text-transform: uppercase;
+                    letter-spacing: 0.06em; margin-bottom: 4px;
+                }
+                .time-box-value { font-size: 15px; font-weight: 700; color: #1a2b5e; margin-top: 4px; }
+                .history-card {
+                    border: 1px solid #e4e7f0;
+                    border-radius: 12px;
+                    overflow: hidden;
+                    margin-bottom: 10px;
+                }
+                .history-card.current {
+                    border: 2px solid #d4a017;
+                    box-shadow: 0 3px 12px rgba(212,160,23,0.12);
+                }
+                .history-header {
+                    padding: 12px 16px;
+                    display: block;
+                }
+                .history-header.current { background: #fffbf0; }
+                .history-header.past { background: #fafbfe; }
+                .history-body {
+                    padding: 10px 16px 12px;
+                    background: #fff;
+                    border-top: 1px solid #eef0f7;
+                }
+                .history-desc { font-size: 12px; font-weight: 700; color: #1a2b5e; line-height: 1.4; }
+                .history-meta { font-size: 9px; color: #7a85a8; margin-top: 3px; }
+                .history-hours {
+                    position: absolute; top: 12px; right: 16px;
+                    font-size: 18px; font-weight: 800;
+                }
+                .history-blocks { font-size: 10px; color: #3a4570; line-height: 1.5; }
+                .bar-bg {
+                    margin-top: 8px; height: 4px; background: #eef0f7;
+                    border-radius: 2px; overflow: hidden;
+                }
+                .bar-fill { height: 100%; border-radius: 2px; }
+                .chart-box {
+                    background: #f7f8fc;
+                    border: 1px solid #eef0f7;
+                    border-radius: 12px;
+                    padding: 14px 16px;
+                    margin-top: 10px;
+                }
+                .chart-table { width: 100%; border-collapse: collapse; }
+                .chart-table td { text-align: center; vertical-align: bottom; padding: 0 3px; }
+                .chart-bar-wrap { height: 50px; display: block; position: relative; }
+                .chart-bar {
+                    position: absolute; bottom: 0;
+                    left: 50%; margin-left: -10px;
+                    width: 20px; border-radius: 3px 3px 0 0;
+                }
+                .chart-date { font-size: 8px; color: #7a85a8; margin-top: 3px; }
+                .chart-hours { font-size: 8px; font-weight: 700; color: #1a2b5e; }
+                .footer {
+                    margin-top: 24px; padding-top: 14px;
+                    border-top: 1px solid #eef0f7;
+                    font-size: 9px; color: #a5adc7;
+                }
+                .footer table { width: 100%; border-collapse: collapse; }
+                @media print {
+                    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    .no-print { display: none !important; }
+                }
+            </style>`;
 
-                <!-- HEADER -->
+            return `<!DOCTYPE html>
+            <html lang="es">
+            <head>
+                <meta charset="UTF-8">
+                <title>EoD - ${escHtml(d.agentName)} - ${escHtml(d.dateFmt)}</title>
+                <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+                ${css}
+            </head>
+            <body>
+                <div class="page">
                 <div style="background:linear-gradient(135deg,#0f1b42 0%,#1a2b5e 55%,#243b6e 100%);padding:36px 40px 32px;color:#fff">
                     <table style="width:100%;border-collapse:collapse">
                         <tr>
@@ -1032,7 +1188,9 @@ ${blocksTxt}
                         </tr>
                     </table>
                 </div>
-            </div>`;
+            </div>
+        </body>
+        </html>`;
         }
 
         function _pdfDayName(fechaStr) {
