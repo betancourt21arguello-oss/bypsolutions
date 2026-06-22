@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:form": "vite build --mode form",
     "preview": "vite preview"
   },
   "dependencies": {

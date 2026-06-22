@@ -9,6 +9,7 @@ interface ResultsViewProps {
   leadData: { name: string; email: string; industry: string; teamSize: string } | null;
   q7Index: number;
   onRestart: () => void;
+  onForm?: () => void;
 }
 
 interface Candidate {
@@ -20,7 +21,7 @@ interface Candidate {
   [key: string]: unknown;
 }
 
-export function ResultsView({ lang, t, result, leadData, q7Index, onRestart }: ResultsViewProps) {
+export function ResultsView({ lang, t, result, leadData, q7Index, onRestart, onForm }: ResultsViewProps) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
 
   useEffect(() => {
@@ -171,9 +172,9 @@ export function ResultsView({ lang, t, result, leadData, q7Index, onRestart }: R
         <div className="bg-gradient-to-r from-blue-500 to-indigo-500 rounded-2xl p-8 text-center text-white">
           <h3 className="text-xl font-extrabold mb-2">{String(t('res.ctaTitle'))}</h3>
           <p className="text-sm text-white/80 mb-6 max-w-md mx-auto">{String(t('res.ctaSub'))}</p>
-          <a href="/form.html" className="inline-flex items-center gap-2 bg-white text-slate-900 font-bold px-8 py-3.5 rounded-xl hover:bg-slate-100 transition-all active:scale-[0.97]">
+          <button onClick={onForm || (() => window.location.href = '/form.html')} className="inline-flex items-center gap-2 bg-white text-slate-900 font-bold px-8 py-3.5 rounded-xl hover:bg-slate-100 transition-all active:scale-[0.97]">
             {String(t('res.ctaBtn'))}
-          </a>
+          </button>
           <div className="flex items-center justify-center gap-6 mt-4">
             <span className="text-[10px] text-white/60">✓ {lang === 'es' ? 'Sin compromiso' : 'No commitment'}</span>
             <span className="text-[10px] text-white/60">✓ {lang === 'es' ? 'Confidencial' : 'Confidential'}</span>

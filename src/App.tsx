@@ -7,8 +7,9 @@ import { QuizIntroView } from '@/components/QuizIntroView';
 import { QuizStepView } from '@/components/QuizStepView';
 import { LoadingView } from '@/components/LoadingView';
 import { ResultsView } from '@/components/ResultsView';
+import { FormView } from '@/components/FormView';
 
-type View = 'landing' | 'quiz-intro' | 'quiz-step' | 'loading' | 'results';
+type View = 'landing' | 'quiz-intro' | 'quiz-step' | 'loading' | 'results' | 'form';
 
 function App() {
   const [lang, setLang] = useState(() => {
@@ -593,7 +594,7 @@ function App() {
       {/* LOADING */}
       {view === 'loading' && <LoadingView lang={lang} t={t} loadingStep={loadingStep} />}
 
-      {/* RESULTS */}
+        {/* RESULTS */}
       {view === 'results' && result && (
         <ResultsView
           lang={lang}
@@ -602,6 +603,34 @@ function App() {
           leadData={leadData}
           q7Index={answers.q7 ?? 0}
           onRestart={handleRestart}
+          onForm={() => {
+            localStorage.setItem('byp_diagnostic', JSON.stringify({
+              score: result.score,
+              status: result.status,
+              recommendedRole: result.recommendedRole,
+              recommendedRate: result.recommendedRate,
+              monthlyHours: result.monthlyHours,
+              estimatedSavings: result.estimatedSavings,
+              q7Index: answers.q7 ?? 0,
+              lang,
+              name: leadData?.name || '',
+              email: leadData?.email || '',
+              industry: leadData?.industry || '',
+            }));
+            goTo('form');
+          }}
+        />
+      )}
+
+      {/* FORM */}
+      {view === 'form' && (
+        <FormView
+          lang={lang}
+          setLang={setLang}
+          result={result}
+          leadData={leadData}
+          q7Index={answers.q7 ?? 0}
+          onBack={() => goTo('results')}
         />
       )}
     </div>

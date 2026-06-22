@@ -3,17 +3,42 @@ import { fileURLToPath } from "url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { viteSingleFile } from "vite-plugin-singlefile";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
-export default defineConfig({
-  base: "/", // Explicitly defines the root path for your main domain
-  plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "src"),
+export default defineConfig(({ mode }) => {
+  const isFormBuild = mode === "form";
+
+  const baseConfig = {
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        "@": path.resolve(__dirname, "src"),
+      },
     },
-  },
+  };
+
+  if (isFormBuild) {
+    // Single-file build for form
+    return defineConfig({
+      ...baseConfig,
+      base: "./",
+      plugins: [react(), tailwindcss(), viteSingleFile()],
+      build: {
+        rollupOptions: {
+          input: path.resolve(__dirname, "form.html"),
+        },
+        outDir: "dist/form",
+      },
+      publicDir: false,
+    });
+  }
+
+  return defineConfig({
+    ...baseConfig,
+    base: "/",
+  });
 });
