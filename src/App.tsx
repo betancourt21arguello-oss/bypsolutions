@@ -541,7 +541,7 @@ function App() {
                   <h4 className="text-white font-semibold mb-3 text-sm">{String(t('footer.company'))}</h4>
                   <ul className="space-y-2 text-sm">
                     <li>
-                      <a href="/form.html" className="hover:text-white transition-colors">
+                      <a href="/form" className="hover:text-white transition-colors">
                         Apply as Talent
                       </a>
                     </li>
