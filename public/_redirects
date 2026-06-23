@@ -1,3 +1,9 @@
-/track/* /track/index.html 200
-/form /form.html 200
-/* /index.html 200
+# 1. Rutas específicas de tracking y formularios
+/track/* /track/index.html    200
+/form       /form.html           301
+
+# 2. Regla específica para el CRM (para que busque su propio index)
+/crm/* /crm/index.html      200
+
+# 3. Regla fallback global (al final de todo)
+/* /index.html          200

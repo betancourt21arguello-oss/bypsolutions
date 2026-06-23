@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
   };
 
   if (isFormBuild) {
-    // Single-file build for form
+    // Single-file build for form — output to root as form.html
     return defineConfig({
       ...baseConfig,
       base: "./",
@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
         rollupOptions: {
           input: path.resolve(__dirname, "form.html"),
         },
-        outDir: "dist/form",
+        outDir: "dist",
       },
       publicDir: false,
     });
