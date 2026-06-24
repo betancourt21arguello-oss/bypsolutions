@@ -1073,7 +1073,7 @@ export default function FormApp() {
         <div className="flex items-center gap-3">
           <div className="relative">
             <img
-              src="/img/logo.jpg"
+              src="https://bypsolutionsbpo.com/img/logo.png"
               alt="ByP Solutions"
               className="w-11 h-11 rounded-xl object-cover ring-1 ring-white/15"
             />
