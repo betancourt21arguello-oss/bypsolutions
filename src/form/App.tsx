@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
-import { supabase, uploadFileToSupabase } from "./supabaseClient";
+import { supabase, uploadFileToSupabase, sendCredentialsEmail } from "./supabaseClient";
 
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON || "";
 
@@ -1035,11 +1035,12 @@ const submit = async () => {
       const creds = { username: uname || "candidate", password: pwd };
 
       if (SUPABASE_ANON) {
-        const { error: updErr } = await supabase
-          .from("candidates")
-          .update({ portal_username: uname, portal_password: pwd })
-          .eq("email", form.email);
-        if (updErr) throw updErr;
+        const { error: credErr } = await supabase
+          .from("candidate_credentials")
+          .insert([{ portal_username: uname, portal_password: pwd, email: form.email }]);
+        if (credErr) throw credErr;
+
+        await sendCredentialsEmail(form.email, form.full_name, uname, pwd);
       }
 
       const stored = JSON.parse(localStorage.getItem("byp_candidates") || "{}");
