@@ -1,4 +1,7 @@
 /track/* /track/index.html 200
+/portal /portal.html 200
+/portal.html /portal.html 200
+/form/portal.html /portal.html 301
 /form/* /form/index.html 200
 /form/ /form/index.html 200
 /crm/* /crm/index.html 200

@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
+import { supabase, uploadFileToSupabase } from "./supabaseClient";
+
+const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON || "";
 
 // ========== PDF.JS WORKER ==========
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -966,9 +969,25 @@ export default function FormApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const submit = async () => {
+const submit = async () => {
     if (!validateStep()) return;
     setSubmitting(true);
+
+    let cvUrl = null, pcSpecsUrl = null, speedTestUrl = null, primaryDocUrl = null;
+
+    if (SUPABASE_ANON) {
+      try {
+        if (files.cv) cvUrl = await uploadFileToSupabase(files.cv, "candidates");
+        if (files.pcSpecs) pcSpecsUrl = await uploadFileToSupabase(files.pcSpecs, "candidates");
+        if (files.speedTest) speedTestUrl = await uploadFileToSupabase(files.speedTest, "candidates");
+        if (files.primaryDoc) primaryDocUrl = await uploadFileToSupabase(files.primaryDoc, "candidates");
+      } catch (uploadErr: any) {
+        console.error("Upload error:", uploadErr);
+        setShowError("File upload failed: " + (uploadErr.message || "Unknown error"));
+        setSubmitting(false);
+        return;
+      }
+    }
 
     const payload = {
       full_name: form.full_name,
@@ -990,17 +1009,15 @@ export default function FormApp() {
       media_type: form.media_type,
       personality_type: form.personality_type || null,
       status: "pending_review",
+      cv_url: cvUrl,
+      pc_specs_url: pcSpecsUrl,
+      speed_test_url: speedTestUrl,
+      primary_doc_url: primaryDocUrl,
     };
 
     try {
-      // Try Supabase if available, otherwise use localStorage demo
-      const { createClient } = await import("@supabase/supabase-js");
-      const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://pvnenwnfrjhvydnvdlaq.supabase.co";
-      const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON || "";
-      let supabaseClient: any = null;
       if (SUPABASE_ANON) {
-        supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON);
-        const { error } = await supabaseClient.from("candidates").insert([payload]);
+        const { error } = await supabase.from("candidates").insert([payload]);
         if (error) throw error;
       } else {
         await new Promise((r) => setTimeout(r, 1200));
@@ -1016,6 +1033,15 @@ export default function FormApp() {
         Math.random().toString(36).substring(2, 6);
       const pwd = Math.random().toString(36).substring(2, 10).toUpperCase() + Math.floor(1000 + Math.random() * 9000);
       const creds = { username: uname || "candidate", password: pwd };
+
+      if (SUPABASE_ANON) {
+        const { error: updErr } = await supabase
+          .from("candidates")
+          .update({ portal_username: uname, portal_password: pwd })
+          .eq("email", form.email);
+        if (updErr) throw updErr;
+      }
+
       const stored = JSON.parse(localStorage.getItem("byp_candidates") || "{}");
       stored[uname] = { ...payload, password: pwd, createdAt: new Date().toISOString() };
       localStorage.setItem("byp_candidates", JSON.stringify(stored));
