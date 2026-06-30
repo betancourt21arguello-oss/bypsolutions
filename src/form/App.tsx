@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
-import { supabase, uploadFileToSupabase, sendCredentialsEmail } from "./supabaseClient";
+import { supabase, uploadFileToSupabase, sendCredentialsEmail, SUPABASE_ANON_KEY } from "./supabaseClient";
 
-const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON || "";
+const HAS_SUPABASE = !!SUPABASE_ANON_KEY;
 
 // ========== PDF.JS WORKER ==========
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -975,7 +975,7 @@ const submit = async () => {
 
     let cvUrl = null, pcSpecsUrl = null, speedTestUrl = null, primaryDocUrl = null;
 
-    if (SUPABASE_ANON) {
+    if (HAS_SUPABASE) {
       try {
         if (files.cv) cvUrl = await uploadFileToSupabase(files.cv, "candidates");
         if (files.pcSpecs) pcSpecsUrl = await uploadFileToSupabase(files.pcSpecs, "candidates");
@@ -1016,7 +1016,7 @@ const submit = async () => {
     };
 
     try {
-      if (SUPABASE_ANON) {
+      if (HAS_SUPABASE) {
         const { error } = await supabase.from("candidates").insert([payload]);
         if (error) throw error;
       } else {
@@ -1034,7 +1034,7 @@ const submit = async () => {
       const pwd = Math.random().toString(36).substring(2, 10).toUpperCase() + Math.floor(1000 + Math.random() * 9000);
       const creds = { username: uname || "candidate", password: pwd };
 
-      if (SUPABASE_ANON) {
+      if (HAS_SUPABASE) {
         const { error: credErr } = await supabase
           .from("candidate_credentials")
           .insert([{ portal_username: uname, portal_password: pwd, email: form.email }]);
