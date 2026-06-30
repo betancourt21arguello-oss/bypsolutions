@@ -6,4 +6,6 @@
 /form/ /form/index.html 200
 /crm/* /crm/index.html 200
 /crm/ /crm/index.html 200
+/invoice /invoice/index.html 200
+/invoice/ /invoice/index.html 200
 /* /index.html 200
