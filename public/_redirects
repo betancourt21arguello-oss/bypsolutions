@@ -4,6 +4,7 @@
 /form/portal.html /portal.html 200
 /form /form/index.html 200
 /form/ /form/index.html 200
+/crm/admin/index.html /crm/admin/index.html 200
 /crm/admin/ /crm/admin/index.html 200
 /crm/* /crm/index.html 200
 /crm/ /crm/index.html 200
