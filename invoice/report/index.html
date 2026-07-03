@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Reporte de Actividades · BYP Solutions BPO</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pastel-bg:        #F7F5F2;
+    --pastel-card:      #FFFFFF;
+    --pastel-blue:      #C9DCE8;
+    --pastel-mint:      #D4E7D4;
+    --pastel-peach:     #F5D9C4;
+    --pastel-lavender:  #DCD3EA;
+    --pastel-rose:      #F2D1D9;
+    --pastel-yellow:    #F3E4B0;
+    --ink:              #2B3A4A;
+    --ink-soft:         #5A6B7A;
+    --muted:            #9AA8B5;
+    --line:             #ECE7E1;
+  }
+  html,body{ background: var(--pastel-bg); color: var(--ink); font-family:'Inter', system-ui, sans-serif; }
+  .card{ background: var(--pastel-card); border:1px solid var(--line); border-radius: 18px; }
+  .header-card{ background: var(--ink); color:#fff; border-radius:18px; }
+  .chip{
+    display:inline-flex; align-items:center; gap:.4rem;
+    padding:.35rem .75rem; border-radius:999px;
+    font-size:.75rem; font-weight:500;
+    background: var(--pastel-blue); color: var(--ink);
+  }
+  .row:hover{ background: #FBF8F4; }
+  .scroll-hide::-webkit-scrollbar{ height:6px; width:6px; }
+  .scroll-hide::-webkit-scrollbar-thumb{ background: #d8d2cb; border-radius:10px; }
+
+  /* Loader */
+  .loader{
+    width:38px; height:38px; border-radius:50%;
+    border:3px solid #e9e3da; border-top-color: var(--ink);
+    animation: spin .9s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg);} }
+
+  /* Pill tabs */
+  .agent-pill{
+    cursor:pointer; transition: all .2s ease;
+    border:1px solid var(--line);
+    background:#fff;
+  }
+  .agent-pill:hover{ transform: translateY(-1px); }
+  .agent-pill.active{
+    background: var(--ink); color:#fff; border-color: var(--ink);
+  }
+
+  /* Pastel accent variants for agent cards */
+  .accent-0{ background: var(--pastel-blue); }
+  .accent-1{ background: var(--pastel-mint); }
+  .accent-2{ background: var(--pastel-peach); }
+  .accent-3{ background: var(--pastel-lavender); }
+  .accent-4{ background: var(--pastel-rose); }
+  .accent-5{ background: var(--pastel-yellow); }
+
+  @media print{
+    .no-print{ display:none !important; }
+    body{ background:#fff; }
+    .card, .header-card{ box-shadow:none !important; border-color:#e5e5e5 !important; }
+  }
+</style>
+</head>
+<body class="min-h-screen">
+
+  <!-- TOP NAV -->
+  <nav class="no-print sticky top-0 z-30 backdrop-blur bg-white/70 border-b border-[var(--line)]">
+    <div class="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="BYP Solutions BPO" class="h-9 w-auto"
+             onerror="this.style.display='none'"/>
+        <div class="hidden sm:block leading-tight">
+          <p class="text-sm font-semibold text-[var(--ink)]">BYP Solutions BPO</p>
+          <p class="text-[11px] text-[var(--muted)]">Activity Tracker</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="refreshBtn" class="text-xs font-medium px-3 py-2 rounded-full border border-[var(--line)] hover:bg-[var(--pastel-bg)] transition flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+          Actualizar
+        </button>
+        <button id="printBtn" class="text-xs font-medium px-3 py-2 rounded-full bg-[var(--ink)] text-white hover:opacity-90 transition flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Imprimir / PDF
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-6 py-8 space-y-6">
+
+    <!-- HEADER REPORT -->
+    <section class="header-card p-8 md:p-10 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-white/60 mb-3">Reporte General</p>
+          <h1 class="text-3xl md:text-4xl font-semibold tracking-tight">Reporte de Actividades</h1>
+          <p id="reportSubtitle" class="text-white/70 mt-3 text-sm">Cargando datos del tracker…</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <span class="chip" style="background:rgba(255,255,255,0.12); color:#fff;">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+            Conectado a Google Sheets
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOADING -->
+    <div id="loadingState" class="card p-10 flex flex-col items-center justify-center text-center">
+      <div class="loader mb-4"></div>
+      <p class="text-sm text-[var(--ink-soft)]">Sincronizando datos del tracker…</p>
+    </div>
+
+    <!-- ERROR -->
+    <div id="errorState" class="hidden card p-8 text-center">
+      <p class="text-sm text-[var(--ink-soft)]">No se pudieron cargar los datos. <button id="retryBtn" class="underline text-[var(--ink)] font-medium">Reintentar</button></p>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="content" class="hidden space-y-6">
+
+      <!-- FILTERS -->
+      <section class="card p-5 no-print">
+        <div class="flex flex-col md:flex-row md:items-center gap-4">
+          <div class="flex-1">
+            <label class="text-[11px] uppercase tracking-wider text-[var(--muted)] font-medium">Filtrar por agente</label>
+            <div id="agentPills" class="flex flex-wrap gap-2 mt-2"></div>
+          </div>
+          <div class="md:w-56">
+            <label class="text-[11px] uppercase tracking-wider text-[var(--muted)] font-medium">Periodo</label>
+            <select id="periodFilter" class="mt-2 w-full text-sm px-3 py-2 rounded-lg border border-[var(--line)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--pastel-blue)]">
+              <option value="all">Todos los meses</option>
+            </select>
+          </div>
+          <div class="md:w-64">
+            <label class="text-[11px] uppercase tracking-wider text-[var(--muted)] font-medium">Fuente de Agentes (CSV)</label>
+            <div class="flex mt-2">
+              <input id="agentsUrlInput" type="text" placeholder="URL CSV de pestaña Agentes..."
+                class="w-full text-sm px-3 py-2 rounded-l-lg border border-[var(--line)] bg-white focus:outline-none focus:ring-2 focus:ring-[var(--pastel-blue)]"/>
+              <button id="saveAgentsUrlBtn" class="bg-[var(--ink)] text-white px-3 py-2 text-xs font-medium rounded-r-lg hover:opacity-90">Guardar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GLOBAL SUMMARY (only when "Todos") -->
+      <section id="globalSummary" class="space-y-4"></section>
+
+      <!-- AGENT REPORTS -->
+      <section id="agentReports" class="space-y-8"></section>
+
+    </div>
+
+    <footer class="text-center text-xs text-[var(--muted)] pt-8 pb-4">
+      © <span id="year"></span> BYP Solutions BPO · Reporte generado automáticamente
+    </footer>
+  </main>
+
+<script>
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRtr_LsE70LESoOlq-5XID3y7JZC_Vne-SY6waLZWLMD9hik7E5PgaSaeFMK7onwwf8i07O2nAl9lAX/pub?output=csv";
+
+// URL de la pestaña "Agentes" (columna C = "ReportingPal" para incluir al colaborador)
+// Si la pestaña tiene otro gid, reemplazar con: ...pub?gid=GID&single=true&output=csv
+// URL de la pestaña "Agentes"
+// Por defecto Google Sheets requiere el GID exacto de la pestaña para descargarla en CSV.
+// Puedes reemplazar este string con el enlace CSV directo de la pestaña "Agentes".
+let AGENTS_CSV_URL = localStorage.getItem("byp_agents_url") || "";
+
+const REQUIRED_PROJECT = "ReportingPal";
+
+const MONTHS_ES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const state = {
+  rows: [],            // tracker rows (ya filtrados)
+  allRows: [],         // todas las filas
+  allowedAgents: null, // Set de IDs/nombres permitidos
+  agentsSourceOk: false,
+  selectedAgent: "__ALL__",
+  selectedPeriod: "all",
+  defaultRate: 5.00,
+  // Mapa de tarifas específicas por nombre o ID (en minúsculas)
+  rates: {
+    "carian": 4.50
+  }
+};
+
+document.getElementById("year").textContent = new Date().getFullYear();
+
+/* ---------- CSV PARSER (handles quoted fields) ---------- */
+function parseCSV(text){
+  const rows = [];
+  let cur = [], field = "", inQuotes = false;
+  for (let i=0; i<text.length; i++){
+    const c = text[i];
+    if (inQuotes){
+      if (c === '"'){
+        if (text[i+1] === '"'){ field += '"'; i++; }
+        else { inQuotes = false; }
+      } else field += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ','){ cur.push(field); field=""; }
+      else if (c === '\n'){ cur.push(field); rows.push(cur); cur=[]; field=""; }
+      else if (c === '\r'){ /* skip */ }
+      else field += c;
+    }
+  }
+  if (field.length || cur.length){ cur.push(field); rows.push(cur); }
+  return rows.filter(r => r.length > 1 || (r.length===1 && r[0].trim() !== ""));
+}
+
+/* ---------- DATE HELPERS ---------- */
+function parseDate(str){
+  // dd/mm/yyyy
+  const m = (str||"").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (!m) return null;
+  let [_, d, mo, y] = m;
+  if (y.length === 2) y = "20" + y;
+  return new Date(parseInt(y), parseInt(mo)-1, parseInt(d));
+}
+function fmtISO(d){
+  if (!d) return "";
+  const pad = n => String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function periodKey(d){ return d ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}` : ""; }
+function periodLabel(key){
+  const [y,m] = key.split("-");
+  return `${MONTHS_ES[parseInt(m)-1]} ${y}`;
+}
+
+/* ---------- FETCH ---------- */
+async function fetchTracker(){
+  const res = await fetch(SHEET_URL + "&_=" + Date.now());
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const text = await res.text();
+  const rows = parseCSV(text);
+  const header = rows.shift().map(h => h.trim());
+  const idx = name => header.findIndex(h => h.toLowerCase() === name.toLowerCase());
+  const iFecha = idx("Fecha");
+  const iAgenteId = idx("Agente ID");
+  const iAgenteNombre = idx("Agente Nombre");
+  const iDesc = idx("Descripción");
+  const iBloques = idx("Bloques");
+  const iHoras = idx("Horas");
+
+  return rows.map(r => {
+    const d = parseDate(r[iFecha]);
+    const horas = parseFloat((r[iHoras]||"0").toString().replace(",", ".")) || 0;
+    return {
+      date: d,
+      dateISO: fmtISO(d),
+      period: periodKey(d),
+      agentId: (r[iAgenteId]||"").trim(),
+      agent: (r[iAgenteNombre]||"").trim() || (r[iAgenteId]||"").trim() || "—",
+      description: (r[iDesc]||"").trim(),
+      blocks: (r[iBloques]||"").trim(),
+      hours: horas
+    };
+  }).filter(r => r.date && r.agent);
+}
+
+/**
+ * Trata de cargar la pestaña "Agentes" y devuelve un Set de identificadores
+ * (Agente ID y Agente Nombre) cuya columna C sea exactamente "ReportingPal".
+ * Si no se puede cargar/identificar la pestaña, devuelve null.
+ */
+async function fetchAllowedAgents(trackerHeaderSignature){
+  if (!AGENTS_CSV_URL) return null;
+
+  try{
+    const res = await fetch(AGENTS_CSV_URL + "&_=" + Date.now());
+    if (!res.ok) return null;
+    const text = await res.text();
+    const rows = parseCSV(text);
+    if (!rows.length) return null;
+
+    const header = rows[0].map(h => (h||"").trim());
+    const sig = header.join("|").toLowerCase();
+    if (sig === trackerHeaderSignature) return null; // Es el tracker
+
+    const dataRows = rows.slice(1);
+    const allowed = new Set();
+
+    dataRows.forEach(r => {
+      const colA = (r[0]||"").trim();
+      const colB = (r[1]||"").trim();
+      const colC = (r[2]||"").trim();
+      if (colC === REQUIRED_PROJECT){
+        if (colA) allowed.add(colA.toLowerCase());
+        if (colB) allowed.add(colB.toLowerCase());
+      }
+    });
+
+    return { set: allowed };
+  } catch(e){
+    return null;
+  }
+}
+
+async function loadData(){
+  showLoading();
+  try{
+    const allRows = await fetchTracker();
+    state.allRows = allRows;
+
+    // Firma del header del tracker (para descartar fetches que devuelven la misma hoja)
+    const trackerSig = "timestamp|fecha|agente id|agente nombre|descripción|bloques|horas";
+
+    const allowed = await fetchAllowedAgents(trackerSig);
+    if (allowed){
+      state.allowedAgents = allowed.set;
+      state.agentsSourceOk = true;
+    } else {
+      // FALLBACK HARDCODED: Si no hay URL o falla, usamos los conocidos de ReportingPal
+      // y EXCLUIMOS a todos los demás (como Denys)
+      state.allowedAgents = new Set([
+        "anasoto", "ana maria soto", "ana",
+        "fenella", "fenella proietto",
+        "nicole", "nicole cesin",
+        "carian"
+      ]);
+      state.agentsSourceOk = false;
+    }
+
+    // Aplicar filtro de allow-list
+    if (state.allowedAgents){
+      state.rows = allRows.filter(r => {
+        return state.allowedAgents.has((r.agentId||"").toLowerCase()) ||
+               state.allowedAgents.has((r.agent||"").toLowerCase());
+      });
+    } else {
+      state.rows = allRows;
+    }
+
+    // Si el agente seleccionado ya no existe, resetear
+    const validAgents = new Set(state.rows.map(r => r.agent));
+    if (state.selectedAgent !== "__ALL__" && !validAgents.has(state.selectedAgent)){
+      state.selectedAgent = "__ALL__";
+    }
+
+    showContent();
+    render();
+  } catch(err){
+    console.error(err);
+    showError();
+  }
+}
+
+function showLoading(){
+  document.getElementById("loadingState").classList.remove("hidden");
+  document.getElementById("errorState").classList.add("hidden");
+  document.getElementById("content").classList.add("hidden");
+}
+function showError(){
+  document.getElementById("loadingState").classList.add("hidden");
+  document.getElementById("errorState").classList.remove("hidden");
+  document.getElementById("content").classList.add("hidden");
+}
+function showContent(){
+  document.getElementById("loadingState").classList.add("hidden");
+  document.getElementById("errorState").classList.add("hidden");
+  document.getElementById("content").classList.remove("hidden");
+}
+
+/* ---------- RENDER ---------- */
+function uniqueAgents(){
+  const map = new Map();
+  state.rows.forEach(r => { if(!map.has(r.agent)) map.set(r.agent, r.agentId); });
+  return [...map.keys()].sort();
+}
+function uniquePeriods(){
+  const set = new Set(state.rows.map(r => r.period));
+  return [...set].sort().reverse();
+}
+
+function buildFilters(){
+  const agents = uniqueAgents();
+  const periods = uniquePeriods();
+
+  const pillsEl = document.getElementById("agentPills");
+  pillsEl.innerHTML = "";
+  const all = document.createElement("button");
+  all.className = "agent-pill text-xs font-medium px-3 py-1.5 rounded-full" + (state.selectedAgent==="__ALL__"?" active":"");
+  all.textContent = "Todos los agentes";
+  all.onclick = () => { state.selectedAgent = "__ALL__"; render(); };
+  pillsEl.appendChild(all);
+  agents.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "agent-pill text-xs font-medium px-3 py-1.5 rounded-full" + (state.selectedAgent===a?" active":"");
+    b.textContent = a;
+    b.onclick = () => { state.selectedAgent = a; render(); };
+    pillsEl.appendChild(b);
+  });
+
+  const sel = document.getElementById("periodFilter");
+  // Preserve current
+  const current = state.selectedPeriod;
+  sel.innerHTML = '<option value="all">Todos los meses</option>' +
+    periods.map(p => `<option value="${p}">${periodLabel(p)}</option>`).join("");
+  sel.value = periods.includes(current) || current === "all" ? current : "all";
+  sel.onchange = () => { state.selectedPeriod = sel.value; render(); };
+
+  const urlInput = document.getElementById("agentsUrlInput");
+  urlInput.value = AGENTS_CSV_URL;
+  document.getElementById("saveAgentsUrlBtn").onclick = () => {
+    AGENTS_CSV_URL = urlInput.value.trim();
+    localStorage.setItem("byp_agents_url", AGENTS_CSV_URL);
+    loadData();
+  };
+}
+
+function getAgentRate(agentName){
+  const name = (agentName || "").toLowerCase();
+  for (const [key, val] of Object.entries(state.rates)){
+    if (name.includes(key)) return val;
+  }
+  return state.defaultRate;
+}
+
+function filteredRows(){
+  return state.rows.filter(r =>
+    (state.selectedAgent === "__ALL__" || r.agent === state.selectedAgent) &&
+    (state.selectedPeriod === "all" || r.period === state.selectedPeriod)
+  );
+}
+
+function statCard(label, value, sub=""){
+  return `
+    <div class="flex-1 min-w-[150px]">
+      <p class="text-[11px] uppercase tracking-[0.15em] text-[var(--muted)] font-medium">${label}</p>
+      <p class="text-2xl font-semibold mt-1 text-[var(--ink)]">${value}</p>
+      ${sub?`<p class="text-xs text-[var(--ink-soft)] mt-0.5">${sub}</p>`:""}
+    </div>`;
+}
+
+function fmtMoney(n){
+  return "$" + n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2}) + " USD";
+}
+function fmtHours(n){
+  return (Math.round(n*100)/100).toFixed(2) + " h";
+}
+
+function renderGlobalSummary(rows){
+  const wrap = document.getElementById("globalSummary");
+  if (state.selectedAgent !== "__ALL__"){ wrap.innerHTML = ""; return; }
+
+  const totalHours = rows.reduce((a,b)=>a+b.hours,0);
+  const agents = [...new Set(rows.map(r=>r.agent))];
+  
+  let totalCost = 0;
+  rows.forEach(r => {
+    totalCost += r.hours * getAgentRate(r.agent);
+  });
+  
+  const records = rows.length;
+
+  wrap.innerHTML = `
+    <div class="card p-6 md:p-8">
+      <div class="flex flex-wrap gap-6">
+        ${statCard("Total Horas", fmtHours(totalHours))}
+        ${statCard("Registros", records + " entradas")}
+        ${statCard("Colaboradores", agents.length)}
+        ${statCard("Costo Estimado", fmtMoney(totalCost), `Tarifas dinámicas aplicadas`)}
+      </div>
+    </div>
+  `;
+}
+
+function renderAgentReports(rows){
+  const wrap = document.getElementById("agentReports");
+  if (rows.length === 0){
+    wrap.innerHTML = `<div class="card p-10 text-center text-sm text-[var(--ink-soft)]">No hay registros con los filtros seleccionados.</div>`;
+    return;
+  }
+
+  // group by agent
+  const byAgent = {};
+  rows.forEach(r => {
+    if(!byAgent[r.agent]) byAgent[r.agent] = [];
+    byAgent[r.agent].push(r);
+  });
+
+  const periodTxt = state.selectedPeriod === "all" ? "Histórico" : periodLabel(state.selectedPeriod);
+
+  wrap.innerHTML = Object.entries(byAgent)
+    .sort((a,b)=>a[0].localeCompare(b[0]))
+    .map(([agent, list]) => {
+      list.sort((a,b)=>a.date - b.date);
+      const totalH = list.reduce((a,b)=>a+b.hours,0);
+      const days = new Set(list.map(r=>r.dateISO));
+      const agentRate = getAgentRate(agent);
+      const cost = totalH * agentRate;
+
+      const tableRows = list.map(r => `
+        <tr class="row border-t border-[var(--line)]">
+          <td class="px-5 py-4 align-top whitespace-nowrap font-medium text-[var(--ink)] text-sm">${r.dateISO}</td>
+          <td class="px-5 py-4 align-top text-sm text-[var(--ink-soft)] leading-relaxed">
+            ${escapeHtml(r.description) || '<span class="italic text-[var(--muted)]">Sin descripción</span>'}
+            ${r.blocks ? `<div class="mt-1 text-[11px] text-[var(--muted)]">${escapeHtml(r.blocks)}</div>` : ""}
+          </td>
+          <td class="px-5 py-4 align-top whitespace-nowrap text-sm font-semibold text-[var(--ink)] text-right">${fmtHours(r.hours)}</td>
+        </tr>`).join("");
+
+      return `
+      <article class="space-y-4">
+        <!-- Header card -->
+        <div class="header-card p-7 md:p-9 shadow-sm">
+          <p class="text-[11px] uppercase tracking-[0.2em] text-white/60 mb-3">Reporte de Actividades</p>
+          <h2 class="text-2xl md:text-3xl font-semibold tracking-tight">${escapeHtml(agent)}</h2>
+          <p class="text-white/70 text-sm mt-2">Colaborador: ${escapeHtml(agent)} &nbsp;|&nbsp; Periodo: ${periodTxt}</p>
+        </div>
+
+        <!-- KPI card -->
+        <div class="card p-6">
+          <div class="flex flex-wrap gap-6">
+            ${statCard("Total Horas", fmtHours(totalH))}
+            ${statCard("Registros", days.size + " días")}
+            ${statCard("Costo Total", fmtMoney(cost), `Tarifa ${fmtMoney(agentRate)}/hora`)}
+          </div>
+        </div>
+
+        <!-- Activities -->
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto scroll-hide">
+            <table class="w-full text-left">
+              <thead>
+                <tr class="bg-[var(--pastel-bg)] text-[var(--ink-soft)]">
+                  <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider">Fecha</th>
+                  <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider">Detalle de Actividades</th>
+                  <th class="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-right">Horas</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tableRows}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>`;
+    }).join("");
+}
+
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+function render(){
+  buildFilters();
+  const rows = filteredRows();
+
+  // Subtitle
+  const sub = document.getElementById("reportSubtitle");
+  const periodTxt = state.selectedPeriod === "all" ? "Todos los periodos" : periodLabel(state.selectedPeriod);
+  const agentTxt = state.selectedAgent === "__ALL__" ? "Todos los colaboradores" : state.selectedAgent;
+  const filterTxt = state.agentsSourceOk
+    ? `Proyecto: ${REQUIRED_PROJECT}`
+    : `⚠ Pestaña "Agentes" no configurada (usando lista manual)`;
+  sub.innerHTML = `${agentTxt} · ${periodTxt} · ${rows.length} registros <span class="text-white/50">·</span> <span class="text-white/80">${filterTxt}</span>`;
+
+  renderGlobalSummary(rows);
+  renderAgentReports(rows);
+}
+
+/* ---------- WIRE UP ---------- */
+document.getElementById("refreshBtn").onclick = loadData;
+document.getElementById("retryBtn").onclick = loadData;
+document.getElementById("printBtn").onclick = () => window.print();
+
+loadData();
+</script>
+</body>
+</html>
