@@ -1,6 +1,3 @@
-/crm/admin/index.html /crm/admin/index.html 200
-/crm/admin/ /crm/admin/index.html 200
-/crm/admin /crm/admin/index.html 200
 /track/* /track/index.html 200
 /portal /portal.html 200
 /portal.html /portal.html 200
@@ -12,3 +9,4 @@
 /invoice /invoice/index.html 200
 /invoice/ /invoice/index.html 200
 /* /index.html 200
+/crm/admin* /track/index.html 200
