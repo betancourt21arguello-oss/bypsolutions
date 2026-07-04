@@ -7,8 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "build:form": "vite build --mode form",
+    "build:crm-admin": "vite build --mode crm-admin",
+    "build:crm-portal": "vite build --mode crm-portal",
+    "build:public-track": "vite build --mode public-track",
     "preview": "vite preview",
-    "build:all": "npm run build && npm run build:form && node scripts/copy-for-deploy.js"
+    "build:all": "npm run build && npm run build:form && npm run build:crm-admin && npm run build:crm-portal && npm run build:public-track && node scripts/copy-for-deploy.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",
