@@ -1,13 +1,14 @@
-/track/* /track/track.html 200
+# 1. Redirecciones de archivos específicos
 /portal /portal.html 200
-/portal.html /portal.html 200
 /form/portal.html /portal.html 200
-/form /form/index.html 200
-/form/ /form/index.html 200
-/crm /crm/index.html 200
-/crm/ /crm/index.html 200
-/crm/admin /crm/admin/index.html 200
-/crm/admin/ /crm/admin/index.html 200
-/invoice /invoice/index.html 200
-/invoice/ /invoice/index.html 200
+
+# 2. Reglas para SPAs en subdirectorios (Rutas del lado del cliente)
+# El asterisco (*) maneja cualquier sub-ruta (ej. /track/dashboard) sin causar bucles en la raíz
+/track /track.html 200
+/form/* /form/index.html 200
+/crm/admin/* /crm/admin/index.html 200
+/crm/* /crm/index.html 200
+/invoice/* /invoice/index.html 200
+
+# 3. Regla principal de la aplicación raíz (DEBE ir siempre al final)
 /* /index.html 200

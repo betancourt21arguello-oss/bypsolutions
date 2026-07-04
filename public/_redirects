@@ -1,4 +1,6 @@
-/track/* /track.html 200
+/track /track/track.html 200
+/track/ /track/track.html 200
+/track/* /track/track.html 200
 /portal /portal.html 200
 /portal.html /portal.html 200
 /form/portal.html /portal.html 200
