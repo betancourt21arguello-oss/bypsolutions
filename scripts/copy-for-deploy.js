@@ -3,6 +3,7 @@ import { dirname } from "path";
 
 const copies = [
   ["dist/form/form.html", "dist/form/index.html"],
+  ["dist/track/track.html", "dist/track/index.html"],
   ["invoice/index.html", "dist/invoice/index.html"],
 ];
 
