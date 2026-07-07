@@ -348,49 +348,6 @@ function App() {
             </div>
           </section>
 
-          {/* TESTIMONIALS */}
-          <section className="py-20 md:py-28 bg-white">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="text-center mb-16">
-                <div className="inline-flex items-center gap-2 bg-violet-50 border border-violet-100 rounded-full px-4 py-1.5 mb-5">
-                  <span className="text-[11px] font-bold text-violet-500 tracking-[0.12em] uppercase">{String(t('testimonials.badge'))}</span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold text-slate-900 tracking-tight mb-4">
-                  {String(t('testimonials.title1'))}{' '}
-                  <span className="bg-gradient-to-r from-violet-500 to-purple-500 bg-clip-text text-transparent">{String(t('testimonials.title2'))}</span>
-                </h2>
-                <p className="max-w-xl mx-auto text-base text-slate-500 font-medium">{String(t('testimonials.sub'))}</p>
-              </div>
-              <div className="grid md:grid-cols-3 gap-6">
-                {testimonials.slice(0, 3).map((test, i) => (
-                  <div key={test.id || i} className="bg-gradient-to-br from-slate-50 to-white rounded-2xl p-6 border border-slate-100 shadow-sm hover-card">
-                    <div className="flex items-center gap-3 mb-4">
-                      <img
-                        src={test.author_photo_url || `https://api.dicebear.com/7.x/initials/svg?seed=${test.author_name}`}
-                        alt={test.author_name}
-                        className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm"
-                      />
-                      <div>
-                        <div className="font-bold text-slate-800 text-sm">{test.author_name}</div>
-                        <div className="text-xs text-slate-400">
-                          {test.author_role}
-                          {test.author_company ? `, ${test.author_company}` : ''}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex gap-0.5 mb-3">
-                      {Array.from({ length: test.rating || 5 }).map((_, j) => (
-                        <span key={j} className="text-amber-400 text-sm">★</span>
-                      ))}
-                    </div>
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      {lang === 'es' && test.content_es ? test.content_es : test.content_en}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
 
           {/* PRICING */}
           <section id="precios" className="py-20 md:py-28 bg-gradient-to-br from-slate-50 via-white to-pastel-purple-50">
