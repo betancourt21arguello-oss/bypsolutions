@@ -1,595 +1,523 @@
-import { useState, useEffect, useRef } from 'react';
-import { T } from '@/data/translations';
-import { industries, teamSizes, QUIZ_KEYS, pricingPlans, marketTable, fallbackTestimonials } from '@/data/constants';
-import { calculateScore } from '@/utils/scoring';
-import { fetchTestimonials } from '@/utils/supabase';
-import { QuizIntroView } from '@/components/QuizIntroView';
-import { QuizStepView } from '@/components/QuizStepView';
-import { LoadingView } from '@/components/LoadingView';
-import { ResultsView } from '@/components/ResultsView';
-import { FormView } from '@/components/FormView';
+import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  ArrowRight,
+  BarChart3,
+  ChevronRight,
+  Heart,
+  Sparkles,
+  BadgeCheck,
+  Compass,
+  ScanSearch,
+  Workflow,
+  PanelTopClose,
+  Blocks,
+  Handshake,
+  MessageSquareText,
+  CircleDashed,
+  NotebookText,
+  CircleGauge,
+  BriefcaseBusiness,
+  LibraryBig,
+  Orbit,
+  ArrowUpRight,
+  SquareArrowOutUpRight,
+  ShieldEllipsis,
+} from 'lucide-react';
+import { cn } from './lib/utils';
+import NewsFetcher from './components/NewsFetcher';
+import Marketplace from './components/Marketplace';
+import MobileLanding from './components/MobileLanding';
+import DiagnosticQuiz from './components/DiagnosticQuiz';
 
-type View = 'landing' | 'quiz-intro' | 'quiz-step' | 'loading' | 'results' | 'form';
+type Lang = 'en' | 'es';
+
+interface Content {
+  nav: { works: string; why: string; pricing: string; audit: string };
+  hero: { badge: string; h1: string; p: string; cta: string; fomo: string };
+  configurator: { h2: string; p: string; btn: string };
+  thesis: { h2: string; p: string; cols: { title: string; desc: string }[] };
+  process: {
+    eyebrow: string;
+    h2: string;
+    p: string;
+    note: string;
+    steps: { title: string; desc: string }[];
+  };
+  whyChoose: {
+    eyebrow: string;
+    h2: string;
+    p: string;
+    items: { title: string; desc: string }[];
+  };
+  marketplace: { h2: string; p: string; btn: string; items: { name: string; price: string; desc: string }[] };
+  standard: { h2: string; items: string[] };
+  monitor: { h2: string; p: string };
+  index: { h2: string; metrics: { label: string; value: number; suffix: string; desc: string }[] };
+  footer: { h2: string; p: string; cta: string; fomo: string; ethic: string; donate: string };
+}
+
+const translations: Record<Lang, Content> = {
+  en: {
+    nav: { works: 'How It Works', why: 'Why Us', pricing: 'Pricing', audit: 'Get Your Free Audit' },
+    hero: {
+      badge: 'ByP Solutions | Executive AI Departments',
+      h1: 'Stop managing tasks. Start leading with purpose.',
+      p: 'Access the hidden gem of operational support: modular capabilities powered by AI and executed by elite talent. Don\'t hire individuals, install self-running departments.',
+      cta: "Discover How Much Time You're Losing →",
+      fomo: 'Limited capacity: Only 5 new onboardings per month to guarantee excellence.',
+    },
+    configurator: {
+      h2: 'Your time is your most sacred asset. Where are you losing it?',
+      p: 'We are not a catalog of assistants. We are operational architects. Take the 60-second diagnostic and design your ideal structure.',
+      btn: 'Start Operations Design',
+    },
+    thesis: {
+      h2: 'The best-kept secret in global efficiency.',
+      p: 'We don\'t base our trust on promises, but on the reality of the world\'s most resilient talent and unwavering ethics.',
+      cols: [
+        { title: 'Resilience - Venezuelan Talent', desc: 'Venezuelan talent is globally recognized for its adaptability in complex environments. You don\'t just hire an employee; you hire pure ingenuity and resilience.' },
+        { title: 'Values - Stewardship', desc: 'Guided by principles of integrity and stewardship. We treat your business with the dedication of those who see work as a true vocation.' },
+        { title: 'AI Synergy', desc: 'The perfect bridge: Tenacious human talent + Cutting-edge automations = Exponential productivity.' },
+      ],
+    },
+    process: {
+      eyebrow: 'Process',
+      h2: 'From zero to operating in 48 hours',
+      p: 'A simple, transparent process designed for results from week one.',
+      note: 'No long-term contracts · SOPs included · Weekly KPIs · VA swap without penalty',
+      steps: [
+        { title: 'Operational Diagnostic', desc: 'We analyze your current operation, identify bottlenecks, and define what to delegate first for maximum impact.' },
+        { title: 'Talent Matching', desc: 'We select the specialist that best fits your needs. Vetted, tested and specialized. Never random.' },
+        { title: 'Onboarding in 48h', desc: 'Your department goes live quickly with systems access, documented workflows and performance metrics from day one.' },
+        { title: 'Reports & Scale', desc: 'Weekly reviews, clear KPIs and the flexibility to scale your team whenever your business needs it.' },
+      ],
+    },
+    whyChoose: {
+      eyebrow: 'Why choose ByP Solutions',
+      h2: 'The difference between hiring a random freelancer and having a strategic operations partner.',
+      p: 'We build departments, not individual tasks. Each capability involves AI, SOPs, trained human support and QA.',
+      items: [
+        { title: 'Vetted Hidden Gems', desc: 'Every professional passes through rigorous skill testing, communication evaluation and autonomy assessment.' },
+        { title: 'Multi-skilled professionals', desc: 'Our talent brings cross-functional skills that multiply output without multiplying headcount.' },
+        { title: 'Transparent metrics', desc: 'Productivity dashboard, tasks completed and KPI visibility without micromanagement.' },
+        { title: 'Systems from day one', desc: 'We deliver SOPs, workflows and documentation from the start. Your department is ready to produce.' },
+        { title: 'Resilient & trustworthy', desc: 'NDAs, controlled access and security protocols. Backup coverage included.' },
+        { title: 'Real scalability', desc: 'Start with one department and scale to a full operating stack without friction.' },
+      ],
+    },
+    marketplace: {
+      h2: 'Build Your AI Department',
+      p: 'You do not buy a support assistant. You install a department. Each module is built around AI, SOPs, trained humans, dashboards and QA.',
+      btn: 'Activate Module',
+      items: [
+        { name: 'Revenue Dept', price: '$999/mo', desc: 'Lead Generation, Outbound, Appointment Setting, CRM Follow-up.' },
+        { name: 'Customer Success Dept', price: '$1,299/mo', desc: 'Onboarding, Retention, Support 24/7, Reviews.' },
+        { name: 'Operations Dept (The COO)', price: '$1,499/mo', desc: 'SOPs, reporting, executive assistance, inbox and project follow-up.' },
+        { name: 'Finance & Treasury Dept', price: '$1,399/mo', desc: 'Wallet monitoring, invoicing, USDT reconciliation, payment follow-ups.' },
+        { name: 'Compliance Dept', price: '$1,499/mo', desc: 'KYC/KYB, AML, GDPR requests, due diligence and audit prep.' },
+        { name: 'Growth Dept', price: '$1,299/mo', desc: 'Podcast outreach, grants, events, content distribution and research.' },
+      ],
+    },
+    standard: {
+      h2: 'The infrastructure that makes it all work. Included in your plan.',
+      items: [
+        'Express Implementation (48h)',
+        'Included SOP Documentation',
+        'Proprietary AI Stack Integrated',
+        'Real-time KPI Dashboard',
+        'Zero-Downtime Guarantee',
+      ],
+    },
+    monitor: { h2: 'News & intelligence', p: 'High-quality signals that help founders stay ahead of the market.' },
+    index: {
+      h2: 'Resilience & Value Index',
+      metrics: [
+        { label: 'Talent Retention Rate', value: 92, suffix: '%', desc: 'Based on stability of LATAM teams.' },
+        { label: 'Cost Efficiency', value: 3, suffix: 'x', desc: 'Higher output per dollar than traditional hiring.' },
+        { label: 'Bilingual Adaptability', value: 95, suffix: '%', desc: 'Proficiency in global culture & technical execution.' },
+      ],
+    },
+    footer: {
+      h2: "Operational chaos isn't solved with more hours, but with better systems.",
+      p: 'Reclaim your freedom. Let us take care of the machinery while you take care of the vision.',
+      cta: 'Schedule My Free Operational Audit',
+      fomo: 'Spots available this month: 3/5.',
+      ethic: 'Every project we manage directly supports Venezuelan families, fostering professional development and dignity through honest work.',
+      donate: 'Support Venezuela 2026 Emergency',
+    },
+  },
+  es: {
+    nav: { works: 'Cómo Funciona', why: 'Por Qué Nosotros', pricing: 'Precios', audit: 'Obtén tu Auditoría' },
+    hero: {
+      badge: 'ByP Solutions | Departamentos Ejecutivos IA',
+      h1: 'Deja de gestionar tareas. Empieza a liderar con propósito.',
+      p: 'Accede a la joya escondida del soporte operativo: capacidades modulares impulsadas por IA y ejecutadas por talento de élite. No contrates personas, instala departamentos que funcionen solos.',
+      cta: 'Descubre Cuánto Tiempo Estás Perdiendo →',
+      fomo: 'Capacidad limitada: Solo 5 nuevos onboardings por mes para garantizar la excelencia.',
+    },
+    configurator: {
+      h2: 'Tu tiempo es tu activo más sagrado. ¿Dónde lo estás perdiendo?',
+      p: 'No somos un catálogo de asistentes. Somos arquitectos de operaciones. Realiza el diagnóstico de 60 segundos y diseña tu estructura ideal.',
+      btn: 'Iniciar Diseño de Operaciones',
+    },
+    thesis: {
+      h2: 'El secreto mejor guardado de la eficiencia global.',
+      p: 'No basamos nuestra confianza en promesas, sino en la realidad del talento más resiliente del mundo y una ética inquebrantable.',
+      cols: [
+        { title: 'Resiliencia - Talento Venezolano', desc: 'El talento venezolano es reconocido por su adaptabilidad en entornos complejos. No contratas un empleado, contratas ingenio puro y resiliencia.' },
+        { title: 'Valores - Mayordomía', desc: 'Guiados por principios de integridad y mayordomía. Tratamos tu negocio con la dedicación de quien entiende el trabajo como una vocación.' },
+        { title: 'Sinergia IA', desc: 'El puente perfecto: Talento humano tenaz + Automatizaciones de vanguardia = Productividad exponencial.' },
+      ],
+    },
+    process: {
+      eyebrow: 'Proceso',
+      h2: 'De cero a operar en 48 horas',
+      p: 'Un proceso simple, transparente y diseñado para resultados desde la primera semana.',
+      note: 'Sin contratos a largo plazo · SOPs incluidos · KPIs semanales · Cambio de VA sin penalización',
+      steps: [
+        { title: 'Diagnóstico Operativo', desc: 'Analizamos tu operación actual, detectamos cuellos de botella y definimos qué delegar primero para máximo impacto.' },
+        { title: 'Match de Talento', desc: 'Seleccionamos al especialista que mejor encaja con tus necesidades. Pre-evaluado, probado y especializado.' },
+        { title: 'Onboarding en 48h', desc: 'Tu departamento entra en acción con acceso a sistemas, flujos documentados y métricas desde el día uno.' },
+        { title: 'Reportes y Escalabilidad', desc: 'Revisiones semanales, KPIs claros y flexibilidad para escalar cuando tu negocio lo necesite.' },
+      ],
+    },
+    whyChoose: {
+      eyebrow: '¿Por qué elegir ByP Solutions?',
+      h2: 'La diferencia entre contratar un freelancer al azar y tener un socio operativo estratégico.',
+      p: 'Construimos departamentos, no tareas aisladas. Cada capacidad incluye IA, SOPs, operador humano entrenado y QA.',
+      items: [
+        { title: 'Joyas ocultas evaluadas', desc: 'Cada profesional pasa por pruebas rigurosas de habilidades, evaluación de comunicación y autonomía.' },
+        { title: 'Profesionales multifacéticos', desc: 'Nuestro talento aporta habilidades transversales que multiplican la productividad sin multiplicar el headcount.' },
+        { title: 'Métricas transparentes', desc: 'Dashboard de productividad, tareas completadas y visibilidad de KPI sin micromanagement.' },
+        { title: 'Sistemas desde el día 1', desc: 'Entregamos SOPs, flujos y documentación desde el inicio. Tu departamento entra a producir.' },
+        { title: 'Resilientes y confiables', desc: 'NDAs, accesos controlados y protocolos de seguridad. Cobertura de respaldo incluida.' },
+        { title: 'Escalabilidad real', desc: 'Empieza con un departamento y escala a una pila operativa completa sin fricción.' },
+      ],
+    },
+    marketplace: {
+      h2: 'Construye tu Departamento IA',
+      p: 'No compras un asistente de soporte. Instalas un departamento. Cada módulo se construye sobre IA, SOPs, humanos entrenados, dashboards y QA.',
+      btn: 'Activar Módulo',
+      items: [
+        { name: 'Revenue Dept', price: '$999/mo', desc: 'Generación de Leads, Prospección, Agendamiento y Seguimiento CRM.' },
+        { name: 'Customer Success Dept', price: '$1,299/mo', desc: 'Onboarding, Retención, Soporte 24/7, Reseñas.' },
+        { name: 'Operations Dept (The COO)', price: '$1,499/mo', desc: 'SOPs, reportes, asistencia ejecutiva, inbox y seguimiento de proyectos.' },
+        { name: 'Finance & Treasury Dept', price: '$1,399/mo', desc: 'Monitoreo de wallets, facturación, conciliación USDT y cobranza.' },
+        { name: 'Compliance Dept', price: '$1,499/mo', desc: 'KYC/KYB, AML, solicitudes GDPR, due diligence y prep. de auditorías.' },
+        { name: 'Growth Dept', price: '$1,299/mo', desc: 'Outreach de podcasts, grants, eventos, distribución de contenido e investigación.' },
+      ],
+    },
+    standard: {
+      h2: 'La infraestructura que hace que todo funcione. Incluido en tu plan.',
+      items: [
+        'Implementación Express (48h)',
+        'Documentación de SOPs incluida',
+        'Stack de IA propietario integrado',
+        'Dashboard de KPIs en tiempo real',
+        'Garantía Zero-Downtime',
+      ],
+    },
+    monitor: { h2: 'Noticias e inteligencia', p: 'Señales de alta calidad que ayudan a los founders a adelantarse al mercado.' },
+    index: {
+      h2: 'Índice de Resiliencia y Valor',
+      metrics: [
+        { label: 'Tasa de Retención', value: 92, suffix: '%', desc: 'Basado en estabilidad de equipos LATAM.' },
+        { label: 'Eficiencia de Costos', value: 3, suffix: 'x', desc: 'Mayor output por dólar que contratación tradicional.' },
+        { label: 'Adaptabilidad Bilingüe', value: 95, suffix: '%', desc: 'Dominio de cultura global y ejecución técnica.' },
+      ],
+    },
+    footer: {
+      h2: 'El caos operativo no se resuelve con más horas, sino con mejores sistemas.',
+      p: 'Recupera tu libertad. Deja que nosotros cuidemos de la maquinaria mientras tú cuidas de la visión.',
+      cta: 'Agendar mi Auditoría Operativa Gratuita',
+      fomo: 'Espacios disponibles para este mes: 3/5.',
+      ethic: 'Cada proyecto que gestionamos apoya directamente a familias venezolanas, fomentando el desarrollo profesional y la dignidad a través del trabajo honesto.',
+      donate: 'Apoyo ante Emergencia Venezuela 2026',
+    },
+  },
+};
+
+const AnimatedNumber = ({ value, suffix }: { value: number; suffix: string }) => {
+  const [display, setDisplay] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const duration = 1200;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(value * eased));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span>{display}{suffix}</span>;
+};
 
 function App() {
-  const [lang, setLang] = useState(() => {
-    try {
-      return (navigator.language || 'en').toLowerCase().startsWith('es') ? 'es' : 'en';
-    } catch {
-      return 'en';
-    }
-  });
-  const [view, setView] = useState<View>('landing');
-  const [quizStep, setQuizStep] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [leadData, setLeadData] = useState<{ name: string; email: string; industry: string; teamSize: string } | null>(null);
-  const [result, setResult] = useState<ReturnType<typeof calculateScore> | null>(null);
-  const [testimonials, setTestimonials] = useState(fallbackTestimonials);
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [loadingStep, setLoadingStep] = useState(0);
+  const [lang, setLang] = useState<Lang>('es');
+  const [isMobile, setIsMobile] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const t = translations[lang];
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [view]);
-
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   useEffect(() => {
-    fetchTestimonials().then((t) => {
-      if (t.length > 0) setTestimonials(t);
-    });
-  }, []);
+    document.body.style.overflow = quizOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [quizOpen]);
 
-  const t = (key: string) => T(lang, key);
-  const goTo = (v: View) => setView(v);
-  const scrollTo = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    setMobileMenu(false);
-  };
+  const openQuiz = () => setQuizOpen(true);
 
-  const handleIntroSubmit = (data: { name: string; email: string; industry: string; teamSize: string }) => {
-    setLeadData(data);
-    setQuizStep(0);
-    goTo('quiz-step');
-  };
-
-  const handleAnswer = (stepIdx: number, optionIdx: number) => {
-    const key = QUIZ_KEYS[stepIdx];
-    const newAnswers = { ...answers, [key]: optionIdx };
-    setAnswers(newAnswers);
-    setTimeout(() => {
-      if (stepIdx < QUIZ_KEYS.length - 1) {
-        setQuizStep(stepIdx + 1);
-      } else {
-        goTo('loading');
-        setLoadingStep(0);
-        const steps = [1, 2, 3, 4, 5];
-        steps.forEach((s, i) => {
-          setTimeout(() => setLoadingStep(s), (i + 1) * 600);
-        });
-        setTimeout(() => {
-          const qa: Record<string, number> = {};
-          QUIZ_KEYS.forEach((k, i) => {
-            qa[k] = newAnswers[k] ?? 0;
-          });
-          setResult(calculateScore(qa));
-          goTo('results');
-        }, 3500);
-      }
-    }, 400);
-  };
-
-  const handleRestart = () => {
-    setAnswers({});
-    setQuizStep(0);
-    setResult(null);
-    setLeadData(null);
-    goTo('landing');
-  };
+  if (isMobile) {
+    return (
+      <>
+        <MobileLanding lang={lang} setLang={setLang} t={t} onOpenQuiz={openQuiz} />
+        <AnimatePresence>
+          {quizOpen && <DiagnosticQuiz lang={lang} setLang={setLang} onClose={() => setQuizOpen(false)} />}
+        </AnimatePresence>
+      </>
+    );
+  }
 
   return (
-    <div className="min-h-screen">
-      {/* HEADER */}
-      <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          scrolled ? 'bg-white/90 backdrop-blur-xl shadow-sm border-b border-slate-100/80' : 'bg-transparent'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 md:h-[72px]">
-            <div
-              className="flex items-center gap-2.5 cursor-pointer"
-              onClick={() => {
-                goTo('landing');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            >
-              <img src="/img/logo.png" alt="ByP Solutions" className="h-8 w-auto" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-              <div className="leading-none">
-                <span className="font-bold text-slate-800 text-[15px] tracking-tight block">ByP Solutions</span>
-                <span className="text-[10px] text-blue-500 font-bold tracking-[0.15em] uppercase">BPO</span>
-              </div>
-            </div>
-            <nav className="hidden md:flex items-center gap-1">
-              {[
-                { l: 'nav.howItWorks', id: 'como-funciona' },
-                { l: 'nav.whyUs', id: 'por-que-nosotros' },
-                { l: 'nav.pricing', id: 'precios' },
-              ].map((i) => (
-                <button
-                  key={i.id}
-                  onClick={() => {
-                    goTo('landing');
-                    setTimeout(() => scrollTo(i.id), 50);
-                  }}
-                  className="px-3.5 py-2 text-[13px] font-medium text-slate-500 hover:text-slate-800 rounded-lg hover:bg-slate-50 transition-all"
-                >
-                  {String(t(i.l))}
-                </button>
-              ))}
-            </nav>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center bg-slate-100/80 rounded-lg p-0.5 text-xs font-semibold">
-                <button
-                  onClick={() => setLang('en')}
-                  className={`px-2.5 py-1.5 rounded-md transition-all ${lang === 'en' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                >
-                  EN
-                </button>
-                <button
-                  onClick={() => setLang('es')}
-                  className={`px-2.5 py-1.5 rounded-md transition-all ${lang === 'es' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
-                >
-                  ES
-                </button>
-              </div>
-              <button
-                onClick={() => goTo('quiz-intro')}
-                className="hidden sm:inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-all active:scale-[0.97]"
-              >
-                {String(t('nav.cta'))}
-                <svg width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
-              <button
-                onClick={() => setMobileMenu(!mobileMenu)}
-                className="md:hidden p-2 rounded-lg hover:bg-slate-100 transition-colors"
-                aria-label="Menu"
-              >
-                <div className="w-[18px] space-y-[4px]">
-                  <span className={`block h-[2px] bg-slate-700 rounded-full transition-all ${mobileMenu ? 'rotate-45 translate-y-[6px]' : ''}`} />
-                  <span className={`block h-[2px] bg-slate-700 rounded-full transition-all ${mobileMenu ? 'opacity-0' : ''}`} />
-                  <span className={`block h-[2px] bg-slate-700 rounded-full transition-all ${mobileMenu ? '-rotate-45 -translate-y-[6px]' : ''}`} />
-                </div>
-              </button>
-            </div>
+    <div className="min-h-screen bg-[#FDFCFB] text-[#1A202C] selection:bg-amber-100 selection:text-amber-900">
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#FDFCFB]/80 backdrop-blur-md border-b border-slate-200/70 py-4">
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP" className="h-10 w-auto" />
+            <span className="font-serif font-bold text-xl tracking-tight">ByP Solutions</span>
           </div>
-          <div className={`md:hidden transition-all duration-300 overflow-hidden ${mobileMenu ? 'max-h-60 pb-4' : 'max-h-0'}`}>
-            <div className="border-t border-slate-100 pt-3 space-y-1">
-              {[
-                { l: 'nav.howItWorks', id: 'como-funciona' },
-                { l: 'nav.whyUs', id: 'por-que-nosotros' },
-                { l: 'nav.pricing', id: 'precios' },
-              ].map((i) => (
-                <button
-                  key={i.id}
-                  onClick={() => {
-                    goTo('landing');
-                    setTimeout(() => scrollTo(i.id), 50);
-                  }}
-                  className="block w-full text-left px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-colors"
-                >
-                  {String(t(i.l))}
-                </button>
-              ))}
-              <button
-                onClick={() => goTo('quiz-intro')}
-                className="w-full bg-slate-900 text-white text-sm font-semibold px-4 py-3 rounded-xl mt-2 transition-all"
-              >
-                {String(t('nav.cta'))} →
-              </button>
+          <div className="flex items-center gap-4">
+            <div className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+              <a href="#process" className="hover:text-slate-900 transition-colors">{t.nav.works}</a>
+              <a href="#why-choose" className="hover:text-slate-900 transition-colors">{t.nav.why}</a>
+              <a href="#marketplace" className="hover:text-slate-900 transition-colors">{t.nav.pricing}</a>
             </div>
+            <div className="flex items-center bg-slate-100 rounded-full p-1 text-[10px] font-bold">
+              <button onClick={() => setLang('en')} className={cn('px-3 py-1.5 rounded-full transition-all', lang === 'en' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>EN</button>
+              <button onClick={() => setLang('es')} className={cn('px-3 py-1.5 rounded-full transition-all', lang === 'es' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>ES</button>
+            </div>
+            <button onClick={openQuiz} className="hidden sm:inline-flex items-center gap-2 bg-[#1A202C] text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-slate-800 transition-all">
+              {t.nav.audit} <ChevronRight size={16} />
+            </button>
           </div>
         </div>
-      </header>
+      </nav>
 
-      {/* LANDING VIEW */}
-      {view === 'landing' && (
-        <div>
-          {/* HERO */}
-          <section className="relative min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-br from-white via-pastel-blue-50 to-pastel-purple-50 pt-20">
-            <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-              <div className="absolute -top-40 -right-40 w-[550px] h-[550px] bg-pastel-blue-100 rounded-full opacity-50 blur-[100px]" />
-              <div className="absolute -bottom-32 -left-32 w-[400px] h-[400px] bg-pastel-purple-100 rounded-full opacity-40 blur-[100px]" />
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[200px] bg-pastel-green-50 rounded-full opacity-30 blur-[120px]" />
+      <main>
+        <section className="pt-40 md:pt-56 pb-24 relative overflow-hidden">
+          <div className="absolute inset-0 pointer-events-none">
+            <div className="absolute top-20 left-1/4 w-96 h-96 bg-amber-100/40 blur-[120px] rounded-full" />
+            <div className="absolute bottom-20 right-1/4 w-96 h-96 bg-blue-100/30 blur-[120px] rounded-full" />
+          </div>
+          <div className="max-w-6xl mx-auto px-6 text-center relative z-10">
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="inline-flex items-center gap-2 rounded-full bg-white border border-slate-200 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.25em] text-amber-700 mb-8">
+              <Sparkles size={12} />
+              {t.hero.badge}
+            </motion.div>
+            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="text-5xl md:text-7xl lg:text-8xl font-serif font-bold text-[#1A202C] tracking-tight leading-[1.05] mb-8">
+              {t.hero.h1}
+            </motion.h1>
+            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }} className="max-w-3xl mx-auto text-lg md:text-xl text-slate-600 leading-8 mb-10 font-light">
+              {t.hero.p}
+            </motion.p>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24 }} className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <button onClick={openQuiz} className="inline-flex items-center gap-2 rounded-full bg-[#1A202C] px-8 py-4 text-white font-semibold shadow-xl shadow-slate-900/10 hover:scale-[1.01] transition-all">
+                {t.hero.cta}
+                <ArrowRight size={18} />
+              </button>
+              <a href="#process" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">{t.nav.works} →</a>
+            </motion.div>
+            <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-8 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-700">
+              {t.hero.fomo}
+            </motion.p>
+          </div>
+        </section>
+
+        <section id="process" className="py-24 bg-white">
+          <div className="max-w-6xl mx-auto px-6">
+            <div className="text-center max-w-3xl mx-auto mb-16">
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-700 mb-4">{t.process.eyebrow}</p>
+              <h2 className="text-3xl md:text-5xl font-serif font-semibold text-[#1A202C] mb-5">{t.process.h2}</h2>
+              <p className="text-slate-600 text-lg leading-8 font-light">{t.process.p}</p>
             </div>
-            <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center py-12">
-              <div className="animate-fadeUp inline-flex items-center gap-2 bg-white/70 backdrop-blur-sm border border-slate-200/60 rounded-full px-4 py-1.5 mb-8 shadow-sm">
-                <div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
-                <span className="text-[11px] font-semibold text-slate-500 tracking-wide">{String(t('hero.badge'))}</span>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+              {t.process.steps.map((step, idx) => {
+                const iconSet = [
+                  <Compass size={24} />, 
+                  <BadgeCheck size={24} />, 
+                  <Workflow size={24} />, 
+                  <BarChart3 size={24} />,
+                ];
+                return (
+                  <motion.div key={step.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: idx * 0.08 }} whileHover={{ y: -6, scale: 1.01 }} className="group rounded-[1.75rem] border border-slate-200 p-7 bg-slate-50/70 shadow-sm hover:shadow-md transition-all">
+                    <div className="w-14 h-14 rounded-2xl bg-[#1A202C] text-white flex items-center justify-center mb-5 shadow-lg shadow-slate-900/10 group-hover:scale-105 transition-transform">
+                      {iconSet[idx]}
+                    </div>
+                    <div className="flex items-center gap-3 mb-4">
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-amber-600">0{idx + 1}</span>
+                      <div className="h-px flex-1 bg-slate-200" />
+                    </div>
+                    <h3 className="font-serif text-xl font-semibold text-slate-900 mb-3">{step.title}</h3>
+                    <p className="text-sm text-slate-600 leading-7">{step.desc}</p>
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="mt-10 grid grid-cols-1 md:grid-cols-4 gap-4">
+              {[
+                { label: 'No long-term contracts', icon: <CircleDashed size={20} /> },
+                { label: 'SOPs included', icon: <NotebookText size={20} /> },
+                { label: 'Weekly KPIs', icon: <CircleGauge size={20} /> },
+                { label: 'VA swap without penalty', icon: <ArrowUpRight size={20} /> },
+              ].map((item) => (
+                <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">{item.icon}</div>
+                  <span className="text-sm font-semibold text-slate-700">{item.label}</span>
+                </div>
+              ))}
+            </motion.div>
+          </div>
+        </section>
+
+        <section id="why-choose" className="py-24">
+          <div className="max-w-6xl mx-auto px-6">
+            <div className="text-center max-w-3xl mx-auto mb-16">
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-700 mb-4">{t.whyChoose.eyebrow}</p>
+              <h2 className="text-3xl md:text-5xl font-serif font-semibold text-[#1A202C] mb-5">{t.whyChoose.h2}</h2>
+              <p className="text-slate-600 text-lg leading-8 font-light">{t.whyChoose.p}</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {t.whyChoose.items.map((item, idx) => {
+                const icons = [
+                  <ScanSearch size={24} />,
+                  <Blocks size={24} />,
+                  <PanelTopClose size={24} />,
+                  <LibraryBig size={24} />,
+                  <ShieldEllipsis size={24} />,
+                  <Orbit size={24} />,
+                ];
+                return (
+                  <motion.div key={item.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: idx * 0.05 }} className="group rounded-[1.75rem] border border-slate-200 bg-white p-7 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all">
+                    <div className="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-50 via-white to-slate-100 text-amber-700 flex items-center justify-center mb-5 shadow-inner group-hover:scale-110 transition-transform">
+                      {icons[idx]}
+                    </div>
+                    <h3 className="font-serif text-xl font-semibold text-slate-900 mb-3">{item.title}</h3>
+                    <p className="text-sm text-slate-600 leading-7">{item.desc}</p>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="py-24 bg-slate-900 text-white">
+          <div className="max-w-6xl mx-auto px-6">
+            <div className="flex flex-col md:flex-row justify-between items-end gap-8 mb-14">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-3">{t.monitor.h2}</p>
+                <h2 className="text-3xl md:text-4xl font-serif font-semibold">{t.index.h2}</h2>
               </div>
-              <h1 className="animate-fadeUp animate-fadeUp1 text-[2.5rem] sm:text-5xl md:text-6xl lg:text-[4.25rem] font-extrabold text-slate-900 leading-[1.08] tracking-[-0.02em] mb-6">
-                {String(t('hero.headline1'))}{' '}
-                <span className="bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">{String(t('hero.headline2'))}</span>
-                <br className="hidden sm:block" />
-                <span className="sm:hidden"> </span>
-                {String(t('hero.headline3'))}{' '}
-                <span className="bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent">{String(t('hero.headline4'))}</span>
-              </h1>
-              <p className="animate-fadeUp animate-fadeUp2 max-w-2xl mx-auto text-base sm:text-lg text-slate-500 leading-relaxed mb-10 font-medium">
-                {String(t('hero.sub'))}
+              <div className="text-slate-400 text-sm">{t.monitor.p}</div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+              {t.index.metrics.map((metric, idx) => (
+                <motion.div key={metric.label} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: idx * 0.07 }} className="rounded-[1.75rem] border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
+                  <p className="text-slate-400 text-sm mb-5">{metric.label}</p>
+                  <div className="text-5xl md:text-6xl font-serif font-semibold text-amber-400 mb-4">
+                    <AnimatedNumber value={metric.value} suffix={metric.suffix} />
+                  </div>
+                  <p className="text-slate-300 text-sm leading-7 mb-6">{metric.desc}</p>
+                  <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                    <motion.div initial={{ width: 0 }} whileInView={{ width: `${metric.value}%` }} viewport={{ once: true }} transition={{ duration: 1.2, delay: 0.2 }} className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500" />
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+            <div className="rounded-[2rem] border border-white/10 bg-white/5 p-8 md:p-10">
+              <div className="text-center mb-8">
+                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-3">{t.monitor.h2}</p>
+                <h3 className="font-serif text-2xl md:text-3xl font-semibold">Global Intelligence Monitor</h3>
+              </div>
+              <NewsFetcher lang={lang} />
+            </div>
+          </div>
+        </section>
+
+        <Marketplace lang={lang} />
+
+        <section className="py-24 bg-white">
+          <div className="max-w-5xl mx-auto px-6">
+            <div className="rounded-[2.25rem] bg-[#1A202C] text-white p-10 md:p-16 relative overflow-hidden">
+              <div className="absolute top-0 left-1/4 w-64 h-64 bg-amber-500/10 blur-[120px] rounded-full" />
+              <div className="absolute bottom-0 right-1/4 w-64 h-64 bg-emerald-500/10 blur-[120px] rounded-full" />
+              <div className="relative z-10">
+                <div className="text-center mb-10">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-4">{t.footer.cta}</p>
+                  <h2 className="text-3xl md:text-5xl font-serif font-semibold mb-4">{t.footer.h2}</h2>
+                  <p className="text-slate-300 text-lg leading-8 max-w-2xl mx-auto font-light">{t.footer.p}</p>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                  <a href="mailto:contact@bypsolutionsbpo.com" className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-7 py-3.5 text-slate-900 font-semibold hover:bg-amber-400 transition-all">
+                    {t.footer.cta}
+                    <ArrowRight size={16} />
+                  </a>
+                  <a href="#marketplace" className="text-white/80 hover:text-white font-semibold transition-colors">{t.marketplace.btn} →</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-slate-200 bg-[#FDFCFB] py-16">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+            <div className="md:col-span-2">
+              <div className="flex items-center gap-2 mb-5">
+                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP" className="h-8 w-auto" />
+                <span className="font-serif font-bold text-lg">ByP Solutions</span>
+              </div>
+              <p className="text-slate-600 leading-8 max-w-xl font-light flex items-start gap-3">
+                <Heart size={18} className="text-rose-500 mt-1 shrink-0" />
+                {t.footer.ethic}
               </p>
-              <div className="animate-fadeUp animate-fadeUp3 flex flex-col sm:flex-row gap-3 justify-center items-center mb-16">
-                <button
-                  onClick={() => goTo('quiz-intro')}
-                  className="group flex items-center gap-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm sm:text-base px-7 py-3.5 sm:py-4 rounded-2xl shadow-xl shadow-slate-200 transition-all active:scale-[0.97]"
-                >
-                  <span>{String(t('hero.cta1'))}</span>
-                  <span className="bg-white/15 rounded-lg px-1.5 py-0.5 text-xs group-hover:translate-x-0.5 transition-transform">→</span>
-                </button>
-                <button
-                  onClick={() => {
-                    goTo('landing');
-                    setTimeout(() => scrollTo('como-funciona'), 50);
-                  }}
-                  className="flex items-center gap-2 text-slate-500 hover:text-slate-700 font-semibold text-sm px-5 py-3.5 rounded-2xl hover:bg-white/60 border border-transparent hover:border-slate-200/50 transition-all"
-                >
-                  {String(t('hero.cta2'))} <span className="text-slate-300">↓</span>
-                </button>
-              </div>
-              <div className="animate-fadeUp animate-fadeUp4 grid grid-cols-3 gap-3 sm:gap-4 max-w-xl mx-auto">
-                {[
-                  ['hero.stat1v', 'hero.stat1l'],
-                  ['hero.stat2v', 'hero.stat2l'],
-                  ['hero.stat3v', 'hero.stat3l'],
-                ].map(([v, l], i) => (
-                  <div key={i} className="bg-white/60 backdrop-blur-sm border border-white/70 rounded-2xl p-3 sm:p-4 shadow-sm">
-                    <div className="text-xl sm:text-2xl font-extrabold bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent mb-0.5">
-                      {String(t(v))}
-                    </div>
-                    <div className="text-[10px] sm:text-xs text-slate-400 font-medium leading-tight">{String(t(l))}</div>
-                  </div>
-                ))}
-              </div>
             </div>
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 opacity-30">
-              <div className="w-5 h-8 border-[1.5px] border-slate-400 rounded-full flex justify-center pt-1.5">
-                <div className="w-1 h-2 bg-slate-400 rounded-full animate-bounce" />
-              </div>
+            <div className="flex flex-col gap-3 text-sm">
+              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">About us</a>
+              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">Terms & Conditions</a>
+              <a href="https://www.linkedin.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><BriefcaseBusiness size={15} /> LinkedIn</a>
+              <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><MessageSquareText size={15} /> Instagram</a>
+              <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><Handshake size={15} /> Facebook</a>
+              <a href="https://x.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><Orbit size={15} /> X</a>
+              <a href="https://www.threads.net/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><SquareArrowOutUpRight size={15} /> Threads</a>
+              <a href="mailto:contact@bypsolutionsbpo.com" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><ArrowUpRight size={15} /> Contact us</a>
+              <a href="mailto:talent@bypsolutionsbpo.com" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><BriefcaseBusiness size={15} /> Apply as Talent</a>
             </div>
-          </section>
-
-          {/* HOW IT WORKS */}
-          <section id="como-funciona" className="py-20 md:py-28 bg-white">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="text-center mb-16">
-                <div className="inline-flex items-center gap-2 bg-blue-50 border border-blue-100 rounded-full px-4 py-1.5 mb-5">
-                  <span className="text-[11px] font-bold text-blue-500 tracking-[0.12em] uppercase">{String(t('how.badge'))}</span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold text-slate-900 tracking-tight mb-4">
-                  {String(t('how.title1'))}{' '}
-                  <span className="bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">{String(t('how.title2'))}</span>
-                </h2>
-                <p className="max-w-xl mx-auto text-base text-slate-500 font-medium">{String(t('how.sub'))}</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {[
-                  ['🔍', 'how.s1', 'bg-blue-50 border-blue-100'],
-                  ['🎯', 'how.s2', 'bg-indigo-50 border-indigo-100'],
-                  ['⚡', 'how.s3', 'bg-purple-50 border-purple-100'],
-                  ['📊', 'how.s4', 'bg-violet-50 border-violet-100'],
-                ].map(([icon, key, bg], i) => (
-                  <div key={i} className={`relative rounded-2xl border p-6 ${bg} hover-card`}>
-                    <div className="text-2xl mb-4">{icon}</div>
-                    <div className="text-[10px] font-bold tracking-[0.15em] text-slate-400 uppercase mb-2">
-                      {String(i + 1).padStart(2, '0')}
-                    </div>
-                    <h3 className="font-bold text-slate-800 text-[15px] mb-2 leading-snug">{String(t(key + '.title'))}</h3>
-                    <p className="text-sm text-slate-600 leading-relaxed">{String(t(key + '.desc'))}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-14 bg-slate-50 rounded-2xl p-6 md:p-8 border border-slate-100">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-5 text-center">
-                  {[
-                    ['🛡️', 'how.trust1'],
-                    ['📋', 'how.trust2'],
-                    ['📈', 'how.trust3'],
-                    ['🔄', 'how.trust4'],
-                  ].map(([e, l], i) => (
-                    <div key={i} className="flex flex-col items-center gap-2">
-                      <span className="text-xl">{e}</span>
-                      <span className="text-xs font-semibold text-slate-600">{String(t(l))}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* WHY US */}
-          <section id="por-que-nosotros" className="py-20 md:py-28 bg-gradient-to-br from-slate-50 via-white to-pastel-blue-50">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="text-center mb-16">
-                <div className="inline-flex items-center gap-2 bg-indigo-50 border border-indigo-100 rounded-full px-4 py-1.5 mb-5">
-                  <span className="text-[11px] font-bold text-indigo-500 tracking-[0.12em] uppercase">{String(t('why.badge'))}</span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold text-slate-900 tracking-tight mb-4">
-                  {String(t('why.title1'))}{' '}
-                  <span className="bg-gradient-to-r from-indigo-500 to-purple-500 bg-clip-text text-transparent">{String(t('why.title2'))}</span>
-                  {String(t('why.title3'))}
-                </h2>
-                <p className="max-w-xl mx-auto text-base text-slate-500 font-medium">{String(t('why.sub'))}</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {[
-                  ['💎', 'why.r1'],
-                  ['🧩', 'why.r2'],
-                  ['📊', 'why.r3'],
-                  ['⚡', 'why.r4'],
-                  ['🛡️', 'why.r5'],
-                  ['📈', 'why.r6'],
-                ].map(([icon, key], i) => (
-                  <div key={i} className="group bg-white rounded-2xl p-6 border border-slate-100/80 shadow-sm hover-card">
-                    <div className="w-11 h-11 bg-gradient-to-br from-slate-50 to-blue-50 rounded-xl flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform duration-200">
-                      {icon}
-                    </div>
-                    <h3 className="font-bold text-slate-800 text-[15px] mb-2">{String(t(key + '.title'))}</h3>
-                    <p className="text-sm text-slate-500 leading-relaxed">{String(t(key + '.desc'))}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-
-          {/* PRICING */}
-          <section id="precios" className="py-20 md:py-28 bg-gradient-to-br from-slate-50 via-white to-pastel-purple-50">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="text-center mb-12">
-                <div className="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-full px-4 py-1.5 mb-5">
-                  <span className="text-[11px] font-bold text-emerald-600 tracking-[0.12em] uppercase">{String(t('pricing.badge'))}</span>
-                </div>
-                <h2 className="text-3xl sm:text-4xl md:text-[2.75rem] font-extrabold text-slate-900 tracking-tight mb-4">
-                  {String(t('pricing.title1'))}{' '}
-                  <span className="bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">{String(t('pricing.title2'))}</span>
-                </h2>
-                <p className="max-w-xl mx-auto text-base text-slate-500 font-medium">{String(t('pricing.sub'))}</p>
-              </div>
-              <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-2xl p-4 text-center mb-10">
-                <span className="text-sm font-semibold text-blue-700">{String(t('pricing.banner'))}</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                {pricingPlans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className={`relative bg-white rounded-2xl p-5 border shadow-sm hover-card ${
-                      plan.popular
-                        ? 'border-indigo-300 shadow-indigo-100 ring-1 ring-indigo-200'
-                        : plan.topTier
-                        ? 'border-orange-200 shadow-orange-100 ring-1 ring-orange-200'
-                        : 'border-slate-100'
-                    }`}
-                  >
-                    {(plan.popular || plan.topTier) && (
-                      <div
-                        className={`absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full text-[10px] font-bold text-white ${
-                          plan.popular ? 'bg-gradient-to-r from-violet-500 to-indigo-500' : 'bg-gradient-to-r from-orange-400 to-red-500'
-                        }`}
-                      >
-                        {plan.popular ? String(t('pricing.popular')) : String(t('pricing.topTier'))}
-                      </div>
-                    )}
-                    <h3 className="font-bold text-slate-800 text-[14px] mb-3">{String(plan.title[lang as 'en' | 'es'] ?? plan.title.en)}</h3>
-                    <div className="flex items-baseline gap-0.5 mb-1">
-                      <span className="text-2xl font-extrabold text-slate-900">${plan.rate.toFixed(2)}</span>
-                      <span className="text-xs text-slate-400">{String(t('pricing.perHr'))}</span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mb-3">
-                      {String(t('pricing.globalAvg'))} ${plan.globalRate}
-                      {String(t('pricing.perHr'))}
-                    </div>
-                    <ul className="space-y-1.5 mb-4">
-                      {plan.tasks.map((task, i) => (
-                        <li key={i} className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                          <span className="text-emerald-400 mt-0.5">✓</span>
-                          {task}
-                        </li>
-                      ))}
-                    </ul>
-                    <button
-                      onClick={() => goTo('quiz-intro')}
-                      className={`w-full py-2.5 rounded-xl text-xs font-semibold transition-all active:scale-[0.97] ${
-                        plan.popular
-                          ? 'bg-gradient-to-r from-violet-500 to-indigo-500 text-white hover:opacity-90'
-                          : 'bg-slate-900 text-white hover:bg-slate-800'
-                      }`}
-                    >
-                      {String(t('pricing.calcCta'))}
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-12 bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-sm">
-                <div className="p-5 border-b border-slate-100">
-                  <h3 className="font-bold text-slate-800">{String(t('pricing.tableTitle'))}</h3>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50">
-                        <th className="text-left px-5 py-3 font-semibold text-slate-500 text-xs">{String(t('pricing.category'))}</th>
-                        <th className="text-center px-5 py-3 font-semibold text-blue-600 text-xs">{String(t('pricing.bypRate'))}</th>
-                        <th className="text-center px-5 py-3 font-semibold text-slate-400 text-xs">{String(t('pricing.globalRate'))}</th>
-                        <th className="text-center px-5 py-3 font-semibold text-emerald-600 text-xs">{String(t('pricing.savings'))}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {marketTable.map((row, i) => (
-                        <tr key={i} className="border-b border-slate-50 hover:bg-slate-50/50">
-                          <td className="px-5 py-3 font-medium text-slate-700">{row.category}</td>
-                          <td className="px-5 py-3 text-center font-bold text-blue-600">
-                            {row.bypRate}
-                            <span className="text-slate-400">/hr</span>
-                          </td>
-                          <td className="px-5 py-3 text-center text-slate-400">
-                            {row.globalRate}
-                            <span className="text-slate-300">/hr</span>
-                          </td>
-                          <td className="px-5 py-3 text-center">
-                            <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-bold">{row.savings}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* FOOTER */}
-          <footer className="bg-slate-900 text-slate-300 py-16">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="bg-gradient-to-r from-blue-500/20 to-indigo-500/20 rounded-2xl p-8 md:p-12 text-center mb-12 border border-white/10">
-                <h3 className="text-2xl md:text-3xl font-extrabold text-white mb-3">{String(t('footer.cta.title'))}</h3>
-                <p className="text-slate-400 mb-6 max-w-lg mx-auto">{String(t('footer.cta.sub'))}</p>
-                <button
-                  onClick={() => goTo('quiz-intro')}
-                  className="inline-flex items-center gap-2 bg-white text-slate-900 font-bold px-8 py-3.5 rounded-xl hover:bg-slate-100 transition-all active:scale-[0.97]"
-                >
-                  {String(t('footer.cta.btn'))}
-                </button>
-              </div>
-              <div className="grid md:grid-cols-3 gap-8 mb-8">
-                <div>
-                  <div className="flex items-center gap-2 mb-3">
-                    <img src="/img/logo.png" alt="ByP Solutions" className="h-7 w-auto" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-                    <span className="font-bold text-white text-lg">ByP Solutions</span>
-                  </div>
-                  <p className="text-sm text-slate-400 leading-relaxed">{String(t('footer.desc'))}</p>
-                </div>
-                <div>
-                  <h4 className="text-white font-semibold mb-3 text-sm">{String(t('footer.services'))}</h4>
-                  <ul className="space-y-2 text-sm">
-                    <li>
-                      <a href="#como-funciona" className="hover:text-white transition-colors">{String(t('nav.howItWorks'))}</a>
-                    </li>
-                    <li>
-                      <a href="#por-que-nosotros" className="hover:text-white transition-colors">{String(t('nav.whyUs'))}</a>
-                    </li>
-                    <li>
-                      <a href="#precios" className="hover:text-white transition-colors">{String(t('nav.pricing'))}</a>
-                    </li>
-                    <li>
-                      <a href="/talent.html" className="hover:text-white transition-colors">
-                        Talent Bench
-                      </a>
-                    </li>
-                  </ul>
-                </div>
-                <div>
-                  <h4 className="text-white font-semibold mb-3 text-sm">{String(t('footer.company'))}</h4>
-                  <ul className="space-y-2 text-sm">
-                    <li>
-                      <a href="form.html" className="hover:text-white transition-colors">
-                        Apply as Talent
-                      </a>
-                    </li>
-                    <li>
-                      <a href="mailto:contact@bypsolutions.com" className="hover:text-white transition-colors">
-                        Contact
-                      </a>
-                    </li>
-                    <li>
-                      <a href="#" className="hover:text-white transition-colors">{String(t('footer.privacy'))}</a>
-                    </li>
-                    <li>
-                      <a href="/tos.html" className="hover:text-white transition-colors">{String(t('footer.terms'))}</a>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-              <div className="border-t border-slate-800 pt-6 text-center text-xs text-slate-500">{String(t('footer.rights'))}</div>
-            </div>
-          </footer>
+          </div>
+          <div className="mt-10 flex flex-col md:flex-row items-center justify-between gap-4 border-t border-slate-200 pt-8 text-sm text-slate-500">
+            <p>© {new Date().getFullYear()} ByP Solutions BPO</p>
+            <a href="https://caritasvenezuela.org/donaciones/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 hover:bg-slate-100 transition-colors text-rose-600 font-semibold">
+              <Heart size={14} />
+              {t.footer.donate}
+            </a>
+          </div>
         </div>
-      )}
+      </footer>
 
-      {/* QUIZ INTRO */}
-      {view === 'quiz-intro' && (
-        <QuizIntroView
-          lang={lang}
-          setLang={setLang}
-          t={t}
-          onSubmit={handleIntroSubmit}
-          onBack={() => goTo('landing')}
-        />
-      )}
-
-      {/* QUIZ STEP */}
-      {view === 'quiz-step' && (
-        <QuizStepView
-          lang={lang}
-          t={t}
-          step={quizStep}
-          answers={answers}
-          onSelect={(idx) => handleAnswer(quizStep, idx)}
-          onBack={() => {
-            if (quizStep > 0) setQuizStep(quizStep - 1);
-            else goTo('quiz-intro');
-          }}
-        />
-      )}
-
-      {/* LOADING */}
-      {view === 'loading' && <LoadingView lang={lang} t={t} loadingStep={loadingStep} />}
-
-        {/* RESULTS */}
-      {view === 'results' && result && (
-        <ResultsView
-          lang={lang}
-          t={t}
-          result={result}
-          leadData={leadData}
-          q7Index={answers.q7 ?? 0}
-          onRestart={handleRestart}
-          onForm={() => {
-            localStorage.setItem('byp_diagnostic', JSON.stringify({
-              score: result.score,
-              status: result.status,
-              recommendedRole: result.recommendedRole,
-              recommendedRate: result.recommendedRate,
-              monthlyHours: result.monthlyHours,
-              estimatedSavings: result.estimatedSavings,
-              q7Index: answers.q7 ?? 0,
-              lang,
-              name: leadData?.name || '',
-              email: leadData?.email || '',
-              industry: leadData?.industry || '',
-            }));
-            goTo('form');
-          }}
-        />
-      )}
-
-      {/* FORM */}
-      {view === 'form' && (
-        <FormView
-          lang={lang}
-          setLang={setLang}
-          result={result}
-          leadData={leadData}
-          q7Index={answers.q7 ?? 0}
-          onBack={() => goTo('results')}
-        />
-      )}
+      <AnimatePresence>
+        {quizOpen && <DiagnosticQuiz lang={lang} setLang={setLang} onClose={() => setQuizOpen(false)} />}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,12 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://pvnenwnfrjhvydnvdlaq.supabase.co';
-const SUPABASE_ANON = 'sb_publishable_a_g7LglaqhY2hb2K1zz8Ug_ahZ_Lx_c';
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
+const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON);
+export const supabase = SUPABASE_URL && SUPABASE_ANON
+  ? createClient(SUPABASE_URL, SUPABASE_ANON)
+  : null;
 
 export async function fetchTestimonials() {
   try {
+    if (!supabase) return [];
     const { data, error } = await supabase
       .from('testimonials')
       .select('*')
@@ -25,6 +28,7 @@ export async function fetchMatchingCandidates(q7Index: number) {
   const term = terms[q7Index] ?? 'VA';
 
   try {
+    if (!supabase) return [];
     const { data, error } = await supabase
       .from('candidates')
       .select('*')

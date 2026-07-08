@@ -1,81 +1,50 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 
-@theme {
-  --color-pastel-blue-50: #f0f7ff;
-  --color-pastel-blue-100: #dfeeff;
-  --color-pastel-blue-200: #b8dcff;
-  --color-pastel-purple-50: #f5f0ff;
-  --color-pastel-purple-100: #ebe0ff;
-  --color-pastel-purple-200: #d4bfff;
-  --color-pastel-green-50: #f0fdf4;
-  --color-pastel-green-100: #dcfce7;
+:root {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #ffffff;
+  color: #0f172a;
 }
 
-.animate-fadeUp {
-  animation: fadeUp 0.5s ease both;
+* {
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
-.animate-fadeUp1 {
-  animation-delay: 0.12s;
-}
-.animate-fadeUp2 {
-  animation-delay: 0.24s;
-}
-.animate-fadeUp3 {
-  animation-delay: 0.36s;
-}
-.animate-fadeUp4 {
-  animation-delay: 0.48s;
-}
+
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(24px); }
+  from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
 }
+.animate-fadeUp { animation: fadeUp 0.6s ease-out both; }
 
-.hover-card {
-  transition: all 0.3s ease;
-}
-.hover-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
-}
-
-.score-ring {
-  animation: scoreGrow 1.2s ease both;
-}
-@keyframes scoreGrow {
-  from { stroke-dashoffset: 283; }
-}
-
-.slide-in {
-  animation: slideIn 0.35s ease both;
-}
-@keyframes slideIn {
-  from { opacity: 0; transform: translateX(20px); }
-  to { opacity: 1; transform: none; }
-}
-
-.step-pulse {
-  animation: stepPulse 0.4s ease both;
-}
 @keyframes stepPulse {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: none; }
+  0% { transform: scale(0.96); opacity: 0.6; }
+  60% { transform: scale(1.02); opacity: 1; }
+  100% { transform: scale(1); }
 }
+.animate-stepPulse { animation: stepPulse 0.4s ease-out both; }
 
-.confetti-piece {
-  position: fixed;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  animation: confFall 3s linear infinite;
-  pointer-events: none;
-  z-index: 100;
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
 }
-@keyframes confFall {
-  0% { transform: translateY(-10vh) rotate(0deg); }
-  100% { transform: translateY(110vh) rotate(720deg); }
+.confetti-piece {
+  position: absolute;
+  top: -20px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation-name: confettiFall;
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
 }
