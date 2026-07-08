@@ -569,5 +569,82 @@ document.addEventListener('click', function(e) {
   quizObserver.observe(document.body, { childList: true, subtree: true });
 </script>
 
+<!-- ── Quiz → Talent Bench integration ──────────────────────────────────── -->
+<!-- When a lead arrives from the diagnostic quiz (index.html), we:           -->
+<!--   1) pre-login them using the name/email/whatsapp they already gave,     -->
+<!--   2) hide the Talent Bench's own Match Quiz (redundant for this lead),   -->
+<!--   3) pre-apply the recommended role/department filter.                   -->
+<!-- The lead itself is already stored in Supabase by the quiz submission.    -->
+<script>
+  (function () {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('from') !== 'quiz') return;
+
+      var email = params.get('email') || '';
+      var name = params.get('name') || '';
+      var phone = params.get('whatsapp') || '';
+      var lang = params.get('lang') || 'en';
+      var role = params.get('role') || '';
+
+      // 1) Pre-login: reflect the already-registered lead locally so the
+      //    Talent Bench treats the visitor as a registered, logged-in user.
+      if (email) {
+        var profile = {
+          id: email,
+          email: email,
+          name: name || email.split('@')[0],
+          phone: phone,
+          company: 'ByP Client',
+          requiredSkills: []
+        };
+        localStorage.setItem('byp_lead_profile', JSON.stringify(profile));
+        localStorage.setItem('byp_lead_registered', 'true');
+        if (typeof currentLang !== 'undefined') currentLang = lang;
+        document.documentElement.lang = lang;
+      }
+
+      // 2) Hide the Talent Bench's own Match Quiz + 3) apply the filter.
+      function applyQuizIntegration() {
+        // Hide hero "Start Match Quiz" buttons and their <section> container.
+        Array.prototype.forEach.call(document.querySelectorAll('button'), function (b) {
+          var t = (b.textContent || '');
+          if (t.indexOf('Start Match Quiz') !== -1 || t.indexOf('Iniciar Match Quiz') !== -1) {
+            b.style.display = 'none';
+            var sec = b.closest('section');
+            if (sec) sec.style.display = 'none';
+          }
+        });
+
+        // Pre-apply the recommended role/department filter to any <select>.
+        if (role) {
+          Array.prototype.forEach.call(document.querySelectorAll('select'), function (sel) {
+            var matchIdx = -1;
+            Array.prototype.forEach.call(sel.options, function (opt, i) {
+              if (matchIdx === -1 && role.toLowerCase().indexOf((opt.text || '').toLowerCase()) !== -1) matchIdx = i;
+            });
+            if (matchIdx >= 0) {
+              sel.value = sel.options[matchIdx].value;
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+        }
+      }
+
+      if (document.readyState !== 'loading') applyQuizIntegration();
+      else document.addEventListener('DOMContentLoaded', applyQuizIntegration);
+
+      // The Talent Bench renders asynchronously, so re-run until it settles.
+      var settle = 0;
+      var obs = new MutationObserver(function () {
+        applyQuizIntegration();
+        if (++settle > 40) obs.disconnect();
+      });
+      obs.observe(document.body, { childList: true, subtree: true });
+      setTimeout(function () { obs.disconnect(); }, 10000);
+    } catch (e) { /* no-op */ }
+  })();
+</script>
+
   </body>
 </html>

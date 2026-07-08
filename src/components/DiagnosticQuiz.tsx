@@ -12,6 +12,7 @@ import {
   Target,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { fetchMatchedCandidates, type MatchedCandidate } from '@/utils/supabase';
 
 type Lang = 'en' | 'es';
 type View = 'quiz-intro' | 'quiz-step' | 'loading' | 'results';
@@ -230,10 +231,10 @@ const dict = {
       stats: [{ n: '33%', l: 'of time on emails' }, { n: '20h+', l: 'recoverable/week' }, { n: '3x', l: 'more output/$' }],
       formTitle: 'First, who are we talking to?', formSub: 'We need your email to send your personalized report.',
       fullName: 'Full name', fullNamePh: 'e.g. Sarah Mitchell', email: 'Work email', emailPh: 'sarah@yourcompany.com',
-      industry: 'Industry', industryPh: 'Select your industry', team: 'Team size', teamPh: 'Your current team size',
+      whatsapp: 'WhatsApp number', whatsappPh: '+1 (555) 000-0000',
+      industry: 'Industry', industryPh: 'Select your industry',
       submit: 'Start My Diagnostic', required: 'Required', invalidEmail: 'Invalid Email',
       industries: ['E-commerce / Retail', 'Marketing Agency', 'Real Estate', 'Consulting / Coaching', 'SaaS / Technology', 'Health & Wellness', 'Education', 'Professional Services', 'Construction / Contractor', 'Crypto / Web3', 'Church / Non-profit', 'Other'],
-      teams: ['Just me (Solopreneur)', '2–5 people', '6–15 people', '16–50 people', '50+ people'],
     },
     qs: { prev: '← Previous', qOf: 'of', question: 'Question', blockA: 'Operational Thermometer', blockB: 'Strategic Profile' },
     loading: {
@@ -264,10 +265,10 @@ const dict = {
       stats: [{ n: '33%', l: 'del tiempo en emails' }, { n: '20h+', l: 'recuperables/semana' }, { n: '3x', l: 'más output/$' }],
       formTitle: 'Primero, ¿con quién hablamos?', formSub: 'Necesitamos tu email para enviarte tu reporte personalizado.',
       fullName: 'Nombre completo', fullNamePh: 'Ej: María García', email: 'Email de trabajo', emailPh: 'maria@tuempresa.com',
-      industry: 'Industria', industryPh: 'Selecciona tu industria', team: 'Tamaño de equipo', teamPh: 'Tamaño de tu equipo actual',
+      whatsapp: 'Número de WhatsApp', whatsappPh: '+1 (555) 000-0000',
+      industry: 'Industria', industryPh: 'Selecciona tu industria',
       submit: 'Iniciar mi Diagnóstico', required: 'Campo Obligatorio', invalidEmail: 'Email Inválido',
       industries: ['E-commerce / Retail', 'Agencia de Marketing', 'Bienes Raíces', 'Consultoría / Coaching', 'SaaS / Tecnología', 'Salud & Bienestar', 'Educación', 'Servicios Profesionales', 'Construcción / Contratista', 'Crypto / Web3', 'Iglesia / ONG', 'Otro'],
-      teams: ['Solo yo (Solopreneur)', '2–5 personas', '6–15 personas', '16–50 personas', '50+ personas'],
     },
     qs: { prev: '← Anterior', qOf: 'de', question: 'Pregunta', blockA: 'Termómetro Operativo', blockB: 'Perfil Estratégico' },
     loading: {
@@ -338,9 +339,11 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
   const [leadId, setLeadId] = useState<string | null>(null);
   const [loadingStep, setLoadingStep] = useState(0);
 
-  const [form, setForm] = useState({ full_name: '', email: '', industry: '', team_size: '' });
+  const [form, setForm] = useState({ full_name: '', email: '', whatsapp: '', industry: '', team_size: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [matched, setMatched] = useState<MatchedCandidate[]>([]);
+  const [matchedLoaded, setMatchedLoaded] = useState(false);
   const [utm, setUtm] = useState<{ source?: string; medium?: string; campaign?: string }>({});
 
   useEffect(() => {
@@ -354,13 +357,23 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
 
   const computed = useMemo(() => computeDiagnostic(answers), [answers]);
 
+  const talentLink = `/talent.html?from=quiz&lang=${lang}&score=${computed.score}&role=${encodeURIComponent(computed.topDepts.map((d) => DEPT_NAMES[d].en).join(', '))}&depts=${encodeURIComponent(computed.topDepts.join(','))}&name=${encodeURIComponent(form.full_name)}&email=${encodeURIComponent(form.email)}&whatsapp=${encodeURIComponent(form.whatsapp)}`;
+
+  useEffect(() => {
+    if (view !== 'results') return;
+    const needs = computed.topDepts.flatMap((d) => [d, DEPT_NAMES[d].en]);
+    fetchMatchedCandidates(needs).then((res) => {
+      setMatched(res);
+      setMatchedLoaded(true);
+    });
+  }, [view, computed]);
+
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.full_name.trim()) e.full_name = t.qi.required;
     if (!form.email.trim()) e.email = t.qi.required;
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = t.qi.invalidEmail;
     if (!form.industry) e.industry = t.qi.required;
-    if (!form.team_size) e.team_size = t.qi.required;
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -375,8 +388,9 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
           .insert({
             full_name: form.full_name,
             email: form.email,
+            whatsapp: form.whatsapp || null,
             industry: form.industry,
-            team_size: form.team_size,
+            team_size: form.team_size || null,
             utm_source: utm.source ?? null,
             utm_medium: utm.medium ?? null,
             utm_campaign: utm.campaign ?? null,
@@ -416,15 +430,19 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
           const rawVotes: Record<string, number> = {};
           diag.sorted.forEach(([k, v]) => { rawVotes[DEPT_NAMES[k].en] = v; });
 
+          const q11 = QUESTIONS.find((q) => q.id === 'q11');
+          const teamSizeAns = q11 && answers.q11 !== undefined ? q11.options[answers.q11].en : '';
+          if (teamSizeAns) setForm((f) => ({ ...f, team_size: teamSizeAns }));
+
           const payload = {
-            lead_info: { name: form.full_name, email: form.email },
+            lead_info: { name: form.full_name, email: form.email, whatsapp: form.whatsapp },
             diagnostic_results: {
               operational_score: diag.score,
               recommended_tier: diag.tier,
               departments_to_activate: diag.topDepts.map((k) => DEPT_NAMES[k].en),
             },
             sales_intelligence: {
-              organization_size: `${form.team_size} (${diag.tags.q11 || 'N/A'})`,
+              organization_size: `${teamSizeAns || 'N/A'} (${diag.tags.q11 || 'N/A'})`,
               industry: form.industry,
               urgency_level: diag.tags.q12 || 'N/A',
               buying_maturity: diag.tags.q13 || 'N/A',
@@ -438,6 +456,7 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
             .from('leads')
             .update({
               quiz_answers: payload,
+              team_size: teamSizeAns || null,
               score: diag.score,
               operational_status: TIER_TO_STATUS[diag.tier],
               status: 'completed',
@@ -516,16 +535,13 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
                   <Field label={t.qi.email} error={errors.email}>
                     <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder={t.qi.emailPh} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400 transition-all" />
                   </Field>
+                  <Field label={t.qi.whatsapp}>
+                    <input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder={t.qi.whatsappPh} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400 transition-all" />
+                  </Field>
                   <Field label={t.qi.industry} error={errors.industry}>
                     <select value={form.industry} onChange={(e) => setForm({ ...form, industry: e.target.value })} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400 transition-all">
                       <option value="">{t.qi.industryPh}</option>
                       {t.qi.industries.map((ind) => <option key={ind} value={ind}>{ind}</option>)}
-                    </select>
-                  </Field>
-                  <Field label={t.qi.team} error={errors.team_size}>
-                    <select value={form.team_size} onChange={(e) => setForm({ ...form, team_size: e.target.value })} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-400 transition-all">
-                      <option value="">{t.qi.teamPh}</option>
-                      {t.qi.teams.map((tm) => <option key={tm} value={tm}>{tm}</option>)}
                     </select>
                   </Field>
                   <button onClick={handleSubmitLead} disabled={isSubmitting} className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3.5 transition-all disabled:opacity-70">
@@ -654,6 +670,53 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
                 <ProfileItem icon={<Target size={16} />} label={t.res.intent} value={computed.tags.q14 || '—'} />
               </div>
             </div>
+
+            {/* Talent Bench match (live Supabase lookup) */}
+            {matchedLoaded && (
+            <div className="rounded-3xl border border-indigo-200 bg-white p-8 shadow-sm mb-6">
+              {matched.length > 0 ? (
+                <>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-indigo-600 mb-2">{lang === 'es' ? 'Coincidencia en el Talent Bench' : 'Talent Bench Match'}</p>
+                  <h3 className="font-serif font-bold text-xl text-[#1A202C] mb-1">{lang === 'es' ? 'Encontramos perfiles para ti' : 'We found profiles for you'}</h3>
+                  <p className="text-slate-500 text-sm mb-5">{lang === 'es' ? 'Basado en tu diagnóstico, estos candidatos disponibles encajan con lo que necesitas.' : 'Based on your diagnostic, these available candidates match what you need.'}</p>
+                  <div className="space-y-3">
+                    {matched.map((c, i) => (
+                      <div key={c.id || i} className="flex items-center gap-4 p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <img src={c.photo_url || `https://api.dicebear.com/7.x/initials/svg?seed=${c.full_name || 'C'}`} alt={c.full_name} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold text-slate-800 text-sm">{c.full_name}</div>
+                          <div className="text-xs text-slate-400 truncate">{c.role_type}</div>
+                          {c.skills && c.skills.length > 0 && (
+                            <div className="flex gap-1 mt-1 flex-wrap">
+                              {c.skills.slice(0, 3).map((s: string, j: number) => (
+                                <span key={j} className="text-[9px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded font-semibold">{s}</span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <div className="w-2 h-2 rounded-full bg-emerald-400" />
+                          <span className="text-xs font-semibold text-emerald-600">{lang === 'es' ? 'Disponible' : 'Available'}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <a href={talentLink} className="inline-flex items-center gap-2 mt-5 bg-slate-900 text-white font-semibold text-sm px-6 py-3 rounded-xl hover:bg-slate-800 transition">
+                    {lang === 'es' ? 'Ver Talent Bench Completo →' : 'View Full Talent Bench →'}
+                  </a>
+                </>
+              ) : (
+                <div className="text-center">
+                  <div className="text-3xl mb-3">🎯</div>
+                  <h3 className="font-bold text-slate-800 mb-1">{lang === 'es' ? 'Aún no hay coincidencia exacta' : 'No exact match yet'}</h3>
+                  <p className="text-sm text-slate-400 mb-4">{lang === 'es' ? 'Explora el Talent Bench completo y filtra por tu rol recomendado.' : 'Explore the full Talent Bench and filter by your recommended role.'}</p>
+                  <a href={talentLink} className="inline-flex items-center gap-2 bg-slate-900 text-white font-semibold text-sm px-6 py-3 rounded-xl hover:bg-slate-800 transition">
+                    {lang === 'es' ? 'Explorar Talent Bench →' : 'Explore Talent Bench →'}
+                  </a>
+                </div>
+              )}
+            </div>
+            )}
 
             {/* Final CTA */}
             <div className="rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 p-8 md:p-10 text-white text-center shadow-2xl shadow-blue-600/20">
