@@ -755,6 +755,7 @@ function Dropzone({
   icon,
   file,
   onFile,
+  onRemove,
   accept,
 }: {
   label: string;
@@ -762,6 +763,7 @@ function Dropzone({
   icon: string;
   file: File | null | false;
   onFile: (f: File) => void;
+  onRemove?: () => void;
   accept: string;
 }) {
   const [hover, setHover] = useState(false);
@@ -771,7 +773,21 @@ function Dropzone({
     <div>
       <div className="flex items-baseline justify-between mb-2">
         <div className="label">{label}</div>
-        {file && file !== false && <div className="text-xs text-emerald-400 mono">✓ {file.name}</div>}
+        {file && file !== false && (
+          <div className="flex items-center gap-3">
+            <div className="text-xs text-emerald-400 mono truncate max-w-[140px]">✓ {file.name}</div>
+            {onRemove && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onRemove(); }}
+                className="text-[11px] font-bold text-zinc-400 hover:text-white border border-white/10 rounded-full w-5 h-5 flex items-center justify-center leading-none"
+                title="Remove file"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div
         className={cn("dropzone", hover && "active")}
@@ -1210,19 +1226,43 @@ const submit = async () => {
                       )}
                       {parseState === "done" && (
                         <div className="py-4">
-                          <div className="text-4xl mb-3">✨</div>
-                          <div className="font-semibold text-emerald-400">{t.parsedOK}</div>
-                          <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name}</div>
-                          {parseMessage && (
-                            <div className="text-xs text-zinc-400 mt-3 max-w-xl mx-auto">{parseMessage}</div>
-                          )}
+                          <div className="flex items-center justify-center gap-3">
+                            <div>
+                              <div className="text-4xl mb-3">✨</div>
+                              <div className="font-semibold text-emerald-400">{t.parsedOK}</div>
+                              <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name}</div>
+                              {parseMessage && (
+                                <div className="text-xs text-zinc-400 mt-3 max-w-xl mx-auto">{parseMessage}</div>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => { setFiles((s) => ({ ...s, cv: null })); setParseState("idle"); setParseMessage(""); }}
+                              className="mt-4 text-xs font-bold text-zinc-500 hover:text-white border border-white/10 rounded-full w-6 h-6 flex items-center justify-center leading-none"
+                              title="Remove CV"
+                            >
+                              ×
+                            </button>
+                          </div>
                         </div>
                       )}
                       {parseState === "error" && (
                         <div className="py-4">
-                          <div className="text-4xl mb-3">!</div>
-                          <div className="font-semibold text-rose-400">{parseMessage || t.parseEmpty}</div>
-                          <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name}</div>
+                          <div className="flex items-center justify-center gap-3">
+                            <div>
+                              <div className="text-4xl mb-3">!</div>
+                              <div className="font-semibold text-rose-400">{parseMessage || t.parseEmpty}</div>
+                              <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name}</div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => { setFiles((s) => ({ ...s, cv: null })); setParseState("idle"); setParseMessage(""); }}
+                              className="mt-4 text-xs font-bold text-zinc-500 hover:text-white border border-white/10 rounded-full w-6 h-6 flex items-center justify-center leading-none"
+                              title="Remove CV"
+                            >
+                              ×
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -1647,6 +1687,7 @@ const submit = async () => {
                     icon="🖥️"
                     file={files.pcSpecs}
                     onFile={(f) => setFiles((s) => ({ ...s, pcSpecs: f }))}
+                    onRemove={() => setFiles((s) => ({ ...s, pcSpecs: null }))}
                     accept="image/*"
                   />
                   <Dropzone
@@ -1655,6 +1696,7 @@ const submit = async () => {
                     icon="📡"
                     file={files.speedTest}
                     onFile={(f) => setFiles((s) => ({ ...s, speedTest: f }))}
+                    onRemove={() => setFiles((s) => ({ ...s, speedTest: null }))}
                     accept="image/*"
                   />
                   <Dropzone
@@ -1663,6 +1705,7 @@ const submit = async () => {
                     icon="📑"
                     file={files.primaryDoc}
                     onFile={(f) => setFiles((s) => ({ ...s, primaryDoc: f }))}
+                    onRemove={() => setFiles((s) => ({ ...s, primaryDoc: null }))}
                     accept=".pdf,.doc,.docx"
                   />
                 </div>
