@@ -9,7 +9,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Builds the standalone candidate application form (form.html) into dist/form.html.
-// Keeps the existing dist/ contents produced by the main vite build.
+// The deploy copy step then moves it to dist/form/index.html (deleting the .html at
+// the root) so the page is served from the clean /form/ path. This avoids Netlify's
+// Pretty-URLs redirect (/form.html -> /form) looping with our rewrite rules.
+// emptyOutDir: false preserves the main build's dist/ contents.
 export default defineConfig({
   plugins: [react(), tailwindcss(), viteSingleFile()],
   resolve: {
