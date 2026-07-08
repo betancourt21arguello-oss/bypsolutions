@@ -970,7 +970,21 @@ export default function FormApp() {
   };
 
 const submit = async () => {
-    if (!validateStep()) return;
+    if (!validateStep()) {
+      setSubmitting(false);
+      return;
+    }
+
+    const e: Record<string, string> = {};
+    if (!form.whatsapp_num.trim()) e.whatsapp_num = t.fieldRequired;
+    if (!form.email.trim()) e.email = t.fieldRequired;
+    else if (!emailRx.test(form.email)) e.email = t.invalidEmail;
+    setErrors(e);
+    if (Object.keys(e).length > 0) {
+      setSubmitting(false);
+      return;
+    }
+
     setSubmitting(true);
 
     let cvUrl = null, pcSpecsUrl = null, speedTestUrl = null, primaryDocUrl = null;
@@ -983,7 +997,7 @@ const submit = async () => {
         if (files.primaryDoc) primaryDocUrl = await uploadFileToSupabase(files.primaryDoc, "candidates");
       } catch (uploadErr: any) {
         console.error("Upload error:", uploadErr);
-        setShowError("File upload failed: " + (uploadErr.message || "Unknown error"));
+        setShowError("File upload failed: " + (uploadErr.message || "Unknown error") + ". If you are behind a proxy/VPN, try disabling it.");
         setSubmitting(false);
         return;
       }
