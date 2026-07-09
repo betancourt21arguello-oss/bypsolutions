@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ByP · Dashboard de Actividades</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      :root {
+      --navy: #1a2b5e; --navy-light: #2a3f7a; --gold: #d4a017; --gold-light: #e8c252; --bg: #f7f8fc;
+    }
+    * { font-family: 'Inter', sans-serif; }
+    body { background: var(--bg); }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scaleIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-12px); max-height: 0; } to { opacity: 1; transform: translateY(0); max-height: 500px; } }
+    @keyframes checkPop { 0% { transform: scale(0); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+    .animate-fade-up { animation: fadeInUp 0.6s ease both; }
+    .animate-scale-in { animation: scaleIn 0.5s ease both; }
+    .animate-float { animation: float 4s ease-in-out infinite; }
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+    .delay-4 { animation-delay: 0.4s; }
+
+    .card { background: #fff; border-radius: 20px; box-shadow: 0 4px 24px rgba(26,43,94,.06); border: 1px solid rgba(26,43,94,.05); }
+
+    .field-label { display: block; font-size: 13px; font-weight: 600; color: var(--navy); margin-bottom: 8px; letter-spacing: 0.01em; }
+    .input { width: 100%; padding: 13px 16px; border: 1.5px solid #e4e7f0; border-radius: 12px; font-size: 15px; color: #1a2b5e; background: #fff; transition: all 0.25s ease; box-sizing: border-box; }
+    .input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(212,160,23,.12); }
+    select.input { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%231a2b5e' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 16px center; padding-right: 40px; }
+
+    .btn { border: none; border-radius: 12px; font-weight: 600; cursor: pointer; transition: all 0.25s cubic-bezier(.2,.8,.2,1); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-gold { background: linear-gradient(135deg,var(--gold) 0%,var(--gold-light) 100%); color: #fff; box-shadow: 0 6px 18px rgba(212,160,23,.3); }
+    .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(212,160,23,.42); }
+    .btn-navy { background: linear-gradient(135deg,var(--navy) 0%,var(--navy-light) 100%); color: #fff; box-shadow: 0 6px 18px rgba(26,43,94,.25); }
+    .btn-navy:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(26,43,94,.38); }
+    .btn-ghost { background: transparent; color: var(--navy); border: 1.5px dashed #c5cbe0; }
+    .btn-ghost:hover { border-color: var(--gold); color: var(--gold); background: rgba(212,160,23,.04); }
+    .btn:active { transform: scale(0.97); }
+
+    .time-block { background: #fbfcff; border: 1.5px solid #eef0f7; border-radius: 16px; padding: 18px; margin-bottom: 14px; animation: slideDown 0.4s ease both; position: relative; overflow: hidden; }
+    .time-block::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg,var(--gold),var(--navy)); }
+
+    .time-picker { display: flex; align-items: center; gap: 6px; }
+    .time-num { width: 56px; text-align: center; padding: 11px 4px; font-size: 17px; font-weight: 600; border: 1.5px solid #e4e7f0; border-radius: 10px; color: var(--navy); background:#fff; appearance:none; cursor:pointer; transition: all .2s; }
+    .time-num:focus { outline:none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,160,23,.12); }
+    .time-colon { font-size: 20px; font-weight: 700; color: var(--navy); }
+    .ampm-toggle { display: inline-flex; border: 1.5px solid #e4e7f0; border-radius: 10px; overflow: hidden; margin-left: 4px; }
+    .ampm-btn { padding: 11px 14px; font-size: 14px; font-weight: 700; cursor: pointer; background:#fff; color:#9aa3bf; transition: all .2s; border:none; }
+    .ampm-btn.active { background: var(--navy); color:#fff; }
+
+    .hours-pill { background: linear-gradient(135deg,rgba(212,160,23,.12),rgba(26,43,94,.08)); border: 1.5px solid rgba(212,160,23,.3); border-radius: 16px; padding: 22px; text-align: center; animation: scaleIn 0.5s ease both; }
+    .hours-num { font-size: 44px; font-weight: 800; background: linear-gradient(135deg,var(--gold),var(--navy)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+    .report-box { background: #0f1a3a; color: #e8ecf7; border-radius: 16px; padding: 24px; font-family: 'SF Mono', 'Courier New', monospace; font-size: 14px; line-height: 1.7; white-space: pre-wrap; word-wrap: break-word; max-height: 460px; overflow-y: auto; }
+
+    .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-100px); background: var(--navy); color: #fff; padding: 14px 26px; border-radius: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.2); z-index: 100; font-weight: 600; display: flex; align-items: center; gap: 10px; opacity: 0; transition: all 0.4s cubic-bezier(.2,.8,.2,1); }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast .check { display:inline-block; animation: checkPop 0.5s ease; }
+
+    .spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .logo-glow { filter: drop-shadow(0 4px 16px rgba(212,160,23,.25)); }
+    .logo-img { width: 96px; height: 96px; object-fit: contain; display: block; }
+
+    .remove-btn { position: absolute; top: 14px; right: 14px; width: 28px; height: 28px; border-radius: 8px; border: none; background: #ffe8e8; color: #e53e3e; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: all .2s; z-index: 2; }
+    .remove-btn:hover { background: #e53e3e; color: #fff; transform: rotate(90deg); }
+
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd2e8; border-radius: 4px; }
+  </style>
+</head>
+<body>
+    <!-- Toast -->
+    <div id="toast" class="toast"><span class="check">✓</span><span id="toastMsg">Listo</span></div>
+
+    <div class="max-w-3xl mx-auto px-4 py-8 md:py-12">
+        <!-- Header -->
+        <header class="text-center mb-10 animate-fade-up">
+            <div class="flex justify-center mb-4">
+                <div class="logo-glow animate-float">
+                    <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" class="logo-img">
+                </div>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-extrabold" style="color:var(--navy)">Dashboard de Actividades</h1>
+            <p class="mt-2 text-sm md:text-base" style="color:#7a85a8">Registra tu jornada y genera tu reporte End of Day</p>
+        </header>
+
+        <!-- Form Card -->
+        <form id="activityForm" class="card p-6 md:p-9 mb-6 animate-fade-up delay-1">
+            <!-- Agent -->
+            <div class="mb-6">
+                <label class="field-label">👤 Agente</label>
+                <select id="agentSelect" class="input" required>
+                    <option value="">Cargando agentes…</option>
+                </select>
+            </div>
+
+            <!-- Date -->
+            <div class="mb-6">
+                <label class="field-label">📅 Fecha</label>
+                <input type="date" id="activityDate" class="input" required>
+            </div>
+
+            <!-- Description -->
+            <div class="mb-7">
+                <label class="field-label">📝 Descripción de actividad</label>
+                <textarea id="activityDescription" class="input" rows="2" placeholder="Ej: Identificar Idioma, Instagram y WhatsApp: Desde el 4.894 hasta el 5.230 Completados" required></textarea>
+            </div>
+
+            <!-- Time blocks -->
+            <div class="flex items-center justify-between mb-3">
+                <label class="field-label" style="margin-bottom:0">🕐 Bloques de tiempo</label>
+            </div>
+            <div id="blocksContainer"></div>
+
+            <button type="button" id="addBlockBtn" class="btn btn-ghost w-full py-3 mb-7">
+                + Agregar otro bloque
+            </button>
+
+            <!-- Hours -->
+            <div class="hours-pill mb-7">
+                <div class="text-xs font-semibold uppercase tracking-wider mb-1" style="color:#7a85a8">Tiempo trabajado</div>
+                <div><span class="hours-num" id="totalHours">0.0</span><span class="hours-num" style="font-size:24px">h</span></div>
+                <div class="text-sm mt-1" id="hoursReadable" style="color:#7a85a8">0 horas</div>
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn btn-gold w-full py-4 text-base">
+                Registrar Actividad
+            </button>
+        </form>
+
+        <!-- Actions Card -->
+        <div id="actionsCard" class="card p-6 md:p-9 mb-6 animate-scale-in" style="display:none">
+            <h2 class="text-lg font-bold mb-1" style="color:var(--navy)">📄 Reporte End of Day</h2>
+            <p class="text-sm mb-5" style="color:#7a85a8">Copia el resumen para WhatsApp o descarga el PDF completo del agente.</p>
+            <div class="report-box mb-5" id="reportPreview"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" id="copyBtn" class="btn btn-navy py-3.5">📋 Copiar para WhatsApp</button>
+                <button type="button" id="pdfBtn" class="btn btn-gold py-3.5">📥 Descargar PDF</button>
+            </div>
+        </div>
+
+        <!-- Backup Card -->
+        <div class="card p-6 md:p-7 mb-6 animate-fade-up delay-2">
+            <div class="flex items-center gap-3 mb-4">
+                <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#16244f,#2a3f7a);display:flex;align-items:center;justify-content:center;font-size:20px">🛡️</div>
+                <div class="font-bold" style="color:var(--navy)">Respaldo de seguridad</div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="downloadLocalBackups('json')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (JSON)</button>
+                <button type="button" onclick="downloadLocalBackups('csv')" class="btn btn-ghost py-3">⬇️ Descargar respaldos (CSV)</button>
+            </div>
+        </div>
+
+        <footer class="text-center text-xs mt-8" style="color:#a5adc7">
+            ByP · Sistema de Registro de Actividades
+        </footer>
+    </div>
+
+    <script type="module" src="/track/track.js"></script>
+</body>
+</html>

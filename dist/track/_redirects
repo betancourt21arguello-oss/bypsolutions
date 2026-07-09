@@ -1,0 +1,38 @@
+<<<<<<< HEAD
+/track /track/ 301
+/track/ /track/index.html 200
+/track/index.html /track/index.html 200
+/portal /portal.html 200
+/portal.html /portal.html 200
+/form/portal.html /portal.html 200
+=======
+# --- Reglas de Track ---
+/track /track/track.html 200
+/track/ /track/track.html 200
+/track/index.html /track/track.html 200
+
+# --- Reglas de Portal ---
+/portal /portal.html 200
+/portal.html /portal.html 200
+/form/portal.html /portal.html 200
+
+# --- Reglas de Formulario (Ajustado para apuntar al index.html) ---
+>>>>>>> ca5f15063c50195b799719c0bdf0903d42fda81e
+/apply /form/index.html 200
+/apply/ /form/index.html 200
+/form /form/index.html 200
+/form/ /form/index.html 200
+<<<<<<< HEAD
+=======
+
+# --- Reglas de CRM ---
+>>>>>>> ca5f15063c50195b799719c0bdf0903d42fda81e
+/crm /crm/index.html 200
+/crm/ /crm/index.html 200
+/crm/admin /crm/admin/index.html 200
+/crm/admin/ /crm/admin/index.html 200
+
+# --- Reglas de Facturación ---
+/invoice /invoice/index.html 200
+/invoice/ /invoice/index.html 200
+

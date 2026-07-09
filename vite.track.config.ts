@@ -12,6 +12,7 @@ export default defineConfig({
   build: {
     outDir: "dist/track",
     emptyOutDir: false,
+    publicDir: false,
     rollupOptions: {
       input: path.resolve(__dirname, "src/track/track.ts"),
       output: {
