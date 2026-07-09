@@ -24,5 +24,3 @@
 /invoice /invoice/index.html 200
 /invoice/ /invoice/index.html 200
 
-# --- Catch-all (SPA Fallback) ---
-/* /index.html 200
