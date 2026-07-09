@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Portal | ByP Solutions</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg: #f7faff; --glass: rgba(255,255,255,0.70); --text: #181e2e; --muted: #6b7a99;
+      --border: rgba(148,163,184,0.26); --lilac: #c4b5fd; --aqua: #7dd3fc; --mint: #86efac;
+      --rose: #fda4af; --lemon: #fde68a; --indigo: #6366f1; --blue: #3b82f6; --red: #fb7185;
+      --green: #22c55e; --shadow: 0 20px 60px rgba(99,102,241,0.11);
+    }
+    *,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+    body {
+      min-height:100vh; font-family:'Inter',system-ui,sans-serif; font-size:14px; color:var(--text);
+      background: radial-gradient(900px 640px at 5% 0%,rgba(196,181,253,.42),transparent 58%),
+                  radial-gradient(820px 560px at 96% 0%,rgba(125,211,252,.38),transparent 60%),
+                  radial-gradient(700px 500px at 52% 100%,rgba(134,239,172,.24),transparent 62%),
+                  linear-gradient(140deg,#fafcff 0%,#f4f0ff 48%,#f0faff 100%);
+    }
+    .glass {
+      background:var(--glass); border:1px solid var(--border);
+      box-shadow:var(--shadow); backdrop-filter:blur(22px);
+    }
+    .login-wrapper { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .login-box { width:100%; max-width:380px; padding:36px 28px; border-radius:24px; text-align:center; }
+    .login-logo { height:48px; margin-bottom:20px; filter:drop-shadow(0 8px 16px rgba(99,102,241,.14)); }
+    .login-box h2 { font-weight:900; font-size:22px; color:var(--text); margin-bottom:6px; }
+    .login-sub { color:var(--muted); font-size:13px; margin-bottom:24px; }
+    .login-alert {
+      display:none; align-items:center; justify-content:center; gap:8px; margin-top:16px; padding:12px;
+      border-radius:12px; background:rgba(253,164,175,.22); border:1px solid rgba(251,113,133,.25);
+      color:#9f1239; font:700 12px 'Inter',sans-serif;
+    }
+    .header { position:sticky; top:0; z-index:60; margin:16px auto 0; width:min(1400px,calc(100% - 28px));
+      border-radius:22px; padding:12px 18px; display:flex; align-items:center; gap:14px; }
+    .brand { display:flex; align-items:center; gap:13px; flex:1; }
+    .brand img { height:36px; filter:drop-shadow(0 8px 16px rgba(99,102,241,.14)); }
+    .brand-name { font-size:15px; font-weight:900; letter-spacing:-.03em; }
+    .brand-sub { display:block; font-size:11px; color:var(--muted); margin-top:1px; }
+    .btn {
+      display:inline-flex; align-items:center; justify-content:center; gap:7px;
+      border-radius:999px; border:0; cursor:pointer; font:800 12px 'Inter',sans-serif;
+      transition:transform .2s,box-shadow .2s,opacity .2s;
+    }
+    .btn:disabled { opacity:.56; cursor:not-allowed; }
+    .btn-primary {
+      background:linear-gradient(135deg,var(--aqua),var(--lilac)); color:#1e1b4b; padding:10px 16px;
+      box-shadow:0 10px 26px rgba(96,165,250,.22);
+    }
+    .btn-primary:hover:not(:disabled) { transform:translateY(-2px); box-shadow:var(--shadow); }
+    .btn-ghost { background:rgba(255,255,255,.76); border:1px solid var(--border); color:var(--muted); padding:10px 15px; }
+    .btn-ghost:hover:not(:disabled) { color:var(--text); }
+    .btn-sm { padding:8px 13px; font-size:11px; }
+    .main { width:min(1400px,calc(100% - 28px)); margin:0 auto; padding:20px 0 36px; flex:1; }
+    .filters-bar { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; padding:16px; border-radius:22px; margin-bottom:22px; }
+    .fg { display:flex; flex-direction:column; gap:6px; }
+    .flabel { font:800 10px 'Inter',sans-serif; color:var(--muted); letter-spacing:.1em; text-transform:uppercase; }
+    .finput, .fselect {
+      height:40px; border:1px solid var(--border); border-radius:12px;
+      background:rgba(255,255,255,.78); color:var(--text); padding:0 12px; font:500 13px 'Inter',sans-serif;
+    }
+    .fselect {
+      appearance:none; min-width:160px;
+      background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7a99' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+      background-repeat:no-repeat; background-position:right 11px center; padding-right:32px;
+    }
+    .finput:focus, .fselect:focus { outline:none; border-color:rgba(96,165,250,.7); background:rgba(255,255,255,.97); }
+    .panel { border-radius:24px; overflow:hidden; margin-bottom:18px; }
+    .panel-hd { min-height:56px; padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid rgba(148,163,184,.16); }
+    .panel-title { display:flex; align-items:center; gap:9px; font:800 14px 'Inter',sans-serif; }
+    .panel-title i { color:var(--indigo); }
+    .tbl-wrap { overflow-x:auto; }
+    .tbl { width:100%; min-width:900px; border-collapse:collapse; }
+    .tbl th { background:rgba(248,250,252,.82); color:var(--muted); font:800 10px 'Inter',sans-serif; text-transform:uppercase; letter-spacing:.1em; padding:12px 16px; text-align:left; border-bottom:1px solid rgba(148,163,184,.18); }
+    .tbl td { padding:13px 16px; border-bottom:1px solid rgba(148,163,184,.14); color:var(--text); font-size:13px; vertical-align:middle; }
+    .tbl tbody tr:hover { background:rgba(125,211,252,.1); }
+    .badge { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; font:700 11px 'Inter',sans-serif; }
+    .badge-green { background:rgba(134,239,172,.3); color:#166534; border:1px solid rgba(134,239,172,.5); }
+    .badge-rose { background:rgba(253,164,175,.28); color:#9f1239; border:1px solid rgba(253,164,175,.5); }
+    .badge-blue { background:rgba(125,211,252,.28); color:#075985; border:1px solid rgba(125,211,252,.5); }
+    .r { text-align:right; } .c { text-align:center; } .money { color:var(--indigo); font:800 13px 'Inter',sans-serif; font-variant-numeric:tabular-nums; } 
+    .num { font-variant-numeric:tabular-nums; } .dim { color:var(--muted); } .bold { font-weight:800; }
+    .agent-cell { display:flex; align-items:center; gap:10px; }
+    .ava { width:32px; height:32px; border-radius:10px; display:grid; place-items:center; color:#33295f; font:800 11px 'Inter',sans-serif; background:linear-gradient(135deg,rgba(196,181,253,.78),rgba(125,211,252,.74)); }
+    .checkbox { width:18px; height:18px; cursor:pointer; }
+    .bulk-bar { display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:100;
+      background:var(--glass); border:1px solid var(--border); border-radius:16px; padding:16px 20px;
+      align-items:center; gap:16px; box-shadow:var(--shadow); backdrop-filter:blur(22px); }
+    .bulk-bar.show { display:flex; }
+    .spinner { width:36px; height:36px; border:3px solid rgba(99,102,241,.14); border-top-color:var(--indigo); border-radius:50%; animation:spin .7s linear infinite; margin:0 auto 14px; }
+    .spinner-sm { width:15px; height:15px; border-width:2px; display:inline-block; margin:0; }
+    @keyframes spin { to{transform:rotate(360deg);} }
+    .loading-wrap { padding:56px 20px; text-align:center; color:var(--muted); }
+    .alert { display:none; align-items:center; gap:10px; padding:12px 15px; border-radius:16px; margin-bottom:16px;
+      color:#9f1239; background:rgba(253,164,175,.22); border:1px solid rgba(251,113,133,.25); font:700 13px 'Inter',sans-serif; }
+    .alert.show { display:flex; }
+    .alert-success { display:none; align-items:center; gap:10px; padding:12px 15px; border-radius:16px; margin-bottom:16px;
+      color:#166534; background:rgba(134,239,172,.22); border:1px solid rgba(134,239,172,.4); font:700 13px 'Inter',sans-serif; }
+    .alert-success.show { display:flex; }
+    .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:200; align-items:center; justify-content:center; }
+    .modal.show { display:flex; }
+    .modal-box { background:var(--glass); border:1px solid var(--border); border-radius:20px; padding:26px; max-width:420px; width:100%; }
+    .modal-box h3 { font:800 18px 'Inter',sans-serif; margin-bottom:16px; }
+    .modal-box .close-btn { position:absolute; top:12px; right:12px; background:none; border:none; font-size:20px; cursor:pointer; color:var(--muted); }
+    @media(max-width:768px){ .main { padding-top:14px; } .filters-bar { gap:8px; } .fg, .fg input, .fg select { width:100%; } }
+  </style>
+</head>
+<body>
+  <div id="loginScreen" class="login-wrapper">
+    <div class="glass login-box">
+      <img src="https://bypsolutionsbpo.com/public/img/logo.png" alt="ByP Solutions" class="login-logo" />
+      <h2>Admin Portal</h2>
+      <p class="login-sub">Acceso restringido - Ingresa credenciales</p>
+
+      <div class="fg" style="margin-bottom:12px;">
+        <input type="email" id="userInput" class="finput" style="width:100%;" placeholder="Correo" autocomplete="off" />
+      </div>
+      <div class="fg" style="margin-bottom:16px;">
+        <input type="password" id="passInput" class="finput" style="width:100%;" placeholder="Contraseña" autocomplete="off" />
+      </div>
+
+      <button id="loginBtn" class="btn btn-primary" style="width:100%; padding:12px;" onclick="handleLogin()">
+        <i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar
+      </button>
+
+      <div id="loginAlert" class="login-alert">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span id="loginAlertMsg"></span>
+      </div>
+    </div>
+  </div>
+
+  <div id="appShell" class="shell" style="display:none; min-height:100vh; flex-direction:column;">
+    <header class="header glass">
+      <div class="brand">
+        <img src="https://bypsolutionsbpo.com/public/img/logo.png" alt="ByP Solutions" />
+        <div>
+          <div class="brand-name">Admin Portal</div>
+          <span class="brand-sub">ByP Solutions · Gestión de Facturación</span>
+        </div>
+      </div>
+      <div class="source-toggle" id="sourceToggle" role="group" aria-label="Fuente de datos">
+        <button class="src-btn active" data-src="pending" onclick="setSource('pending',this)">Sin facturar</button>
+        <button class="src-btn" data-src="paid" onclick="setSource('paid',this)">Facturados</button>
+        <button class="src-btn" data-src="all" onclick="setSource('all',this)">Todos</button>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="handleLogout()">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i> Salir
+      </button>
+    </header>
+
+    <nav class="tabs-wrap" style="width:min(1400px,calc(100% - 28px)); margin:16px auto 0; display:flex; gap:8px;">
+      <button class="tab-btn active" data-tab="registros" onclick="setTab('registros',this)">
+        <i class="fa-solid fa-receipt"></i> Registros
+      </button>
+    </nav>
+
+    <main class="main">
+      <div id="successAlert" class="alert-success">
+        <i class="fa-solid fa-circle-check"></i>
+        <span id="successAlertMsg"></span>
+      </div>
+      <div id="dashAlert" class="alert">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span id="dashAlertMsg"></span>
+      </div>
+
+      <section class="filters-bar glass" aria-label="Barra de filtros">
+        <div class="fg">
+          <label class="flabel" for="fDesde">Desde</label>
+          <input id="fDesde" class="finput" type="date" />
+        </div>
+        <div class="fg">
+          <label class="flabel" for="fHasta">Hasta</label>
+          <input id="fHasta" class="finput" type="date" />
+        </div>
+        <div class="fg">
+          <label class="flabel" for="fAgente">Agente</label>
+          <select id="fAgente" class="fselect">
+            <option value="">Todos los agentes</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="flabel" for="fFactura">Factura Nº</label>
+          <input id="fFactura" class="finput" placeholder="N° Factura" style="width:130px;" />
+        </div>
+        <div class="fg">
+          <label class="flabel" for="fBuscar">Buscar</label>
+          <input id="fBuscar" class="finput wide" placeholder="Buscar en descripción…" />
+        </div>
+        <button class="btn btn-ghost" id="clearFilters" onclick="clearAllFilters()">
+          <i class="fa-solid fa-xmark"></i> Limpiar
+        </button>
+        <span class="filter-count" id="filterCount" style="margin-left:auto; font:700 12px 'Inter',sans-serif; color:var(--muted);">0 registros</span>
+      </section>
+
+      <div class="panel glass">
+        <div class="panel-hd">
+          <div class="panel-title"><i class="fa-solid fa-receipt"></i> Registros</div>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <span id="statusTag" class="badge badge-blue">Pendientes</span>
+            <span id="countBadge" class="dim" style="font-size:12px;">0 registros</span>
+          </div>
+        </div>
+        <div class="tbl-wrap" id="registrosWrap">
+          <div class="loading-wrap"><div class="spinner"></div>Cargando registros…</div>
+        </div>
+      </div>
+    </main>
+
+    <div id="bulkBar" class="bulk-bar glass">
+      <span id="selectedCount" style="font:700 14px 'Inter',sans-serif;">0 seleccionados</span>
+      <button class="btn btn-primary btn-sm" onclick="openBulkModal()">
+        <i class="fa-solid fa-dollar-sign"></i> Marcar como Pagado
+      </button>
+      <button class="btn btn-ghost btn-sm" onclick="clearSelection()">
+        <i class="fa-solid fa-xmark"></i> Cancelar
+      </button>
+    </div>
+  </div>
+
+  <div id="bulkModal" class="modal">
+    <div class="modal-box glass" style="position:relative;">
+      <button class="close-btn" onclick="closeBulkModal()">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <h3><i class="fa-solid fa-file-invoice"></i> Marcar como Pagado</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">
+        Se marcarán <strong id="modalCount">0</strong> registros como pagados.
+      </p>
+      <div class="fg" style="margin-bottom:16px;">
+        <label class="flabel" for="facturaInput">Número de Factura</label>
+        <input type="text" id="facturaInput" class="finput" style="width:100%;" placeholder="Ej: FAC-2026-001" />
+      </div>
+      <div id="modalAlert" class="login-alert" style="margin-bottom:12px;">
+        <i class="fa-solid fa-circle-exclamation"></i>
+        <span id="modalAlertMsg"></span>
+      </div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button class="btn btn-ghost" onclick="closeBulkModal()">Cancelar</button>
+        <button id="confirmBtn" class="btn btn-primary" onclick="confirmBulkPay()">
+          <i class="fa-solid fa-check"></i> Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/crm-admin/crm-admin.ts"></script>
+</body>
+</html>
