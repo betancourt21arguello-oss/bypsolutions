@@ -2,9 +2,7 @@ import { copyFileSync, mkdirSync, renameSync, rmSync } from "fs";
 import { dirname } from "path";
 
 const copies = [
-  ["track.html", "dist/track/index.html"],
-  ["crm/index.html", "dist/crm/index.html"],
-  ["crm/admin/index.html", "dist/crm/admin/index.html"],
+  ["track.html", "dist/track.html"],
   ["invoice/index.html", "dist/invoice/index.html"],
 ];
 

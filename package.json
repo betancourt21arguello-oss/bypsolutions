@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.track.config.ts && node scripts/copy-for-deploy.js",
+    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.admin.config.ts && vite build --config vite.track-page.config.ts && node scripts/copy-for-deploy.js",
     "preview": "vite preview"
   },
   "dependencies": {

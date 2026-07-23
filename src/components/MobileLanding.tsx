@@ -17,10 +17,11 @@ interface MobileLandingProps {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: any;
+  heroFomo: string;
   onOpenQuiz: () => void;
 }
 
-const MobileLanding = ({ lang, setLang, t, onOpenQuiz }: MobileLandingProps) => {
+const MobileLanding = ({ lang, setLang, t, heroFomo, onOpenQuiz }: MobileLandingProps) => {
   return (
     <div className="min-h-screen bg-[#FDFCFB] text-[#1A202C]">
       <div className="sticky top-0 z-40 bg-[#FDFCFB]/90 backdrop-blur border-b border-slate-200/70 px-4 py-3 flex items-center justify-between">
@@ -49,7 +50,7 @@ const MobileLanding = ({ lang, setLang, t, onOpenQuiz }: MobileLandingProps) => 
             <button onClick={onOpenQuiz} className="inline-flex items-center justify-center gap-2 rounded-full bg-[#1A202C] px-5 py-3 text-sm font-bold text-white">
               {t.hero.cta} <ArrowRight size={16} />
             </button>
-            <p className="text-[11px] text-amber-700 font-semibold text-center">{t.hero.fomo}</p>
+            <p className="text-[11px] text-amber-700 font-semibold text-center">{heroFomo}</p>
           </div>
         </motion.div>
       </div>

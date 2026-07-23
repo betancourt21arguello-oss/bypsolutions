@@ -63,9 +63,9 @@ const translations: Record<Lang, Content> = {
     hero: {
       badge: 'ByP Solutions | Executive AI Departments',
       h1: 'Stop managing tasks. Start leading with purpose.',
-      p: 'Access the hidden gem of operational support: modular capabilities powered by AI and executed by elite talent. Don\'t hire individuals, install self-running departments.',
+      p: 'Access the hidden gem of operational support: modular capabilities powered by AI and executed by elite talent.',
       cta: "Discover How Much Time You're Losing →",
-      fomo: 'Limited capacity: Only 5 new onboardings per month to guarantee excellence.',
+      fomo: '⏳ Solo tomamos 5 empresas nuevas al mes para garantizar excelencia. Cupos de este mes: 5/5.',
     },
     configurator: {
       h2: 'Your time is your most sacred asset. Where are you losing it?',
@@ -152,9 +152,9 @@ const translations: Record<Lang, Content> = {
     hero: {
       badge: 'ByP Solutions | Departamentos Ejecutivos IA',
       h1: 'Deja de gestionar tareas. Empieza a liderar con propósito.',
-      p: 'Accede a la joya escondida del soporte operativo: capacidades modulares impulsadas por IA y ejecutadas por talento de élite. No contrates personas, instala departamentos que funcionen solos.',
+      p: 'Accede a la joya escondida del soporte operativo: capacidades modulares impulsadas por IA y ejecutadas por talento de élite.',
       cta: 'Descubre Cuánto Tiempo Estás Perdiendo →',
-      fomo: 'Capacidad limitada: Solo 5 nuevos onboardings por mes para garantizar la excelencia.',
+      fomo: '⏳ Solo tomamos 5 empresas nuevas al mes para garantizar excelencia. Cupos de este mes: 5/5.',
     },
     configurator: {
       h2: 'Tu tiempo es tu activo más sagrado. ¿Dónde lo estás perdiendo?',
@@ -276,10 +276,27 @@ function App() {
 
   const openQuiz = () => setQuizOpen(true);
 
+  const getCupoDelMes = (): number => {
+    const day = new Date().getDate();
+    if (day <= 3) return 5;
+    if (day <= 10) return 4;
+    if (day <= 15) return 3;
+    if (day <= 21) return 2;
+    return 1;
+  };
+
+  const getHeroFomo = (lang: Lang): string => {
+    const cupo = getCupoDelMes();
+    if (lang === 'en') {
+      return `\u23F3 We only take 5 new businesses per month to guarantee excellence. Spots this month: ${cupo}/5.`;
+    }
+    return `\u23F3 Solo tomamos 5 empresas nuevas al mes para garantizar excelencia. Cupos de este mes: ${cupo}/5.`;
+  };
+
   if (isMobile) {
     return (
       <>
-        <MobileLanding lang={lang} setLang={setLang} t={t} onOpenQuiz={openQuiz} />
+        <MobileLanding lang={lang} setLang={setLang} t={t} heroFomo={getHeroFomo(lang)} onOpenQuiz={openQuiz} />
         <AnimatePresence>
           {quizOpen && <DiagnosticQuiz lang={lang} setLang={setLang} onClose={() => setQuizOpen(false)} />}
         </AnimatePresence>
@@ -337,7 +354,7 @@ function App() {
               <a href="#process" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">{t.nav.works} →</a>
             </motion.div>
             <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="mt-8 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-700">
-              {t.hero.fomo}
+              {getHeroFomo(lang)}
             </motion.p>
           </div>
         </section>
