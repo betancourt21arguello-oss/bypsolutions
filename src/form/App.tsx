@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
-import { supabase, uploadFileToSupabase, sendCredentialsEmail, resendCredentialsEmail, SUPABASE_ANON_KEY } from "./supabaseClient";
-
-const HAS_SUPABASE = !!SUPABASE_ANON_KEY;
+import { supabase, uploadFileToSupabase, sendCredentialsEmail, resendCredentialsEmail, HAS_SUPABASE } from "./supabaseClient";
 
 // ========== PDF.JS WORKER ==========
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -844,6 +842,12 @@ export default function FormApp() {
   const [resendSuccess, setResendSuccess] = useState<string | null>(null);
   const [resendError, setResendError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!HAS_SUPABASE) {
+      console.warn("[Form] Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file and restart the dev server.");
+    }
+  }, [HAS_SUPABASE]);
+
   // ===== Form State =====
   const [form, setForm] = useState<FormState>({
     full_name: "",
@@ -1013,6 +1017,10 @@ const submit = async () => {
     }
 
     const e: Record<string, string> = {};
+    if (!form.full_name.trim()) e.full_name = t.fieldRequired;
+    if (!form.role_type) e.role_type = t.fieldRequired;
+    if (!form.category_id) e.category_id = t.fieldRequired;
+    if (form.summary.trim().length < 50) e.summary = t.summaryShort;
     if (!form.whatsapp_num.trim()) e.whatsapp_num = t.fieldRequired;
     if (!form.email.trim()) e.email = t.fieldRequired;
     else if (!emailRx.test(form.email)) e.email = t.invalidEmail;
