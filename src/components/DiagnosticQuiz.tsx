@@ -395,6 +395,13 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
             utm_medium: utm.medium ?? null,
             utm_campaign: utm.campaign ?? null,
             status: 'partial',
+            lead_info: {
+              name: form.full_name,
+              email: form.email,
+              whatsapp: form.whatsapp,
+              industry: form.industry,
+              team_size: form.team_size || null,
+            },
           })
           .select('id')
           .single();

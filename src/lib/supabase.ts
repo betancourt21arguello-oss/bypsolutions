@@ -19,12 +19,24 @@ export interface LeadInsert {
   utm_source?: string | null;
   utm_medium?: string | null;
   utm_campaign?: string | null;
-  status: 'partial' | 'completed';
+  status?: 'partial' | 'completed';
 }
 
 export interface LeadUpdate {
-  quiz_answers: Record<string, number>;
-  score: number;
-  operational_status: 'healthy' | 'opportunity' | 'bottleneck';
-  status: 'completed';
+  quiz_answers?: Record<string, number>;
+  score?: number;
+  operational_status?: 'healthy' | 'opportunity' | 'bottleneck';
+  status?: 'completed';
+  team_size?: string | null;
+  lead_info?: Record<string, unknown>;
+  diagnostic_results?: Record<string, unknown>;
+  sales_intelligence?: Record<string, unknown>;
+  raw_votes?: Record<string, unknown>;
+  raw_answers?: Record<string, number>;
+}
+
+export interface Lead extends LeadInsert {
+  id: string;
+  created_at: string;
+  updated_at: string;
 }
