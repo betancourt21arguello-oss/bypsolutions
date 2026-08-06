@@ -298,7 +298,20 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FDFCFB] text-[#1A202C] selection:bg-amber-100 selection:text-amber-900">
+    <>
+      <style>{`
+        @keyframes infinite-scroll {
+          from { transform: translateX(0); }
+          to { transform: translateX(-50%); }
+        }
+        .animate-infinite-scroll {
+          animation: infinite-scroll 30s linear infinite;
+        }
+        .animate-infinite-scroll:hover {
+          animation-play-state: paused;
+        }
+      `}</style>
+      <div className="min-h-screen bg-[#FDFCFB] text-[#1A202C] selection:bg-amber-100 selection:text-amber-900">
       <nav className="fixed top-0 left-0 right-0 z-50 bg-[#FDFCFB]/80 backdrop-blur-md border-b border-slate-200/70 py-4">
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -450,15 +463,34 @@ function App() {
                 </motion.div>
               ))}
             </div>
-            <div className="text-center">
-              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-8">Casos de éxito</p>
-              <div className="flex flex-wrap justify-center items-center gap-8 md:gap-12">
-                <img src="https://raw.githubusercontent.com/konfig-sdks/openapi-examples/HEAD/fastspring/logo.png" alt="FastSpring" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
-                <img src="https://reporting-pal.com/logo/full_logo.png" alt="ReportingPal" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
-                <img src="https://mdinsurance.net/wp-content/uploads/2019/08/pequeno.png" alt="MD Insurance" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
-                <img src="https://mma.prnewswire.com/media/1443194/RecargaPay_Logo.jpg?p=facebook" alt="RecargaPay" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
-                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-U4O1JBfXEZUpMQ8d14_jttx9JHTx1lYElLnxc4SM_w&s=10" alt="Partner" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
-                <img src="https://highlevel-solutions.com/wp-content/uploads/2024/09/logo3.png" alt="HighLevel Solutions" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
+          </div>
+        </section>
+
+        <section className="py-24 bg-white">
+          <div className="max-w-6xl mx-auto px-6">
+            <div className="text-center mb-10">
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-500 mb-3">Casos de éxito</p>
+              <h2 className="text-2xl md:text-3xl font-serif font-semibold text-slate-900">Empresas que confían en nosotros</h2>
+            </div>
+            <div className="relative overflow-hidden">
+              <div className="flex animate-infinite-scroll">
+                {[
+                  "https://raw.githubusercontent.com/konfig-sdks/openapi-examples/HEAD/fastspring/logo.png",
+                  "https://reporting-pal.com/logo/full_logo.png",
+                  "https://mdinsurance.net/wp-content/uploads/2019/08/pequeno.png",
+                  "https://mma.prnewswire.com/media/1443194/RecargaPay_Logo.jpg?p=facebook",
+                  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-U4O1JBfXEZUpMQ8d14_jttx9JHTx1lYElLnxc4SM_w&s=10",
+                  "https://highlevel-solutions.com/wp-content/uploads/2024/09/logo3.png"
+                ].concat([
+                  "https://raw.githubusercontent.com/konfig-sdks/openapi-examples/HEAD/fastspring/logo.png",
+                  "https://reporting-pal.com/logo/full_logo.png",
+                  "https://mdinsurance.net/wp-content/uploads/2019/08/pequeno.png",
+                  "https://mma.prnewswire.com/media/1443194/RecargaPay_Logo.jpg?p=facebook",
+                  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-U4O1JBfXEZUpMQ8d14_jttx9JHTx1lYElLnxc4SM_w&s=10",
+                  "https://highlevel-solutions.com/wp-content/uploads/2024/09/logo3.png"
+                ]).map((logo, idx) => (
+                  <img key={idx} src={logo} alt="" className="h-10 md:h-12 w-auto mx-6 md:mx-8 shrink-0" />
+                ))}
               </div>
             </div>
           </div>
@@ -530,6 +562,7 @@ function App() {
         {quizOpen && <DiagnosticQuiz lang={lang} setLang={setLang} onClose={() => setQuizOpen(false)} />}
       </AnimatePresence>
     </div>
+    </>
   );
 }
 
