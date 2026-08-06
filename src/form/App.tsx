@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
-import { supabase, uploadFileToSupabase, sendCredentialsEmail, SUPABASE_ANON_KEY } from "./supabaseClient";
+import { supabase, uploadFileToSupabase, sendCredentialsEmail, resendCredentialsEmail, SUPABASE_ANON_KEY } from "./supabaseClient";
 
 const HAS_SUPABASE = !!SUPABASE_ANON_KEY;
 
@@ -132,6 +132,14 @@ const I18N: Record<Lang, Record<string, string>> = {
     invalidEmail: "Please enter a valid email",
     summaryShort: "Summary must be at least 50 characters",
     footer: "© 2026 ByP Solutions · Premium Virtual Assistant Talent",
+    resendTitle: "Resend Credentials",
+    resendMsg: "Enter your email to resend your portal credentials.",
+    resendEmailLabel: "Email Address",
+    resendEmailPh: "you@example.com",
+    resendBtn: "Resend Credentials",
+    resending: "Resending...",
+    resendSuccess: "Credentials sent! Check your email.",
+    resendError: "Could not resend credentials. Please try again.",
   },
   es: {
     brand: "ByP Solutions",
@@ -250,6 +258,14 @@ const I18N: Record<Lang, Record<string, string>> = {
     invalidEmail: "Ingresa un correo válido",
     summaryShort: "El resumen debe tener al menos 50 caracteres",
     footer: "© 2026 ByP Solutions · Talento Premium de Asistentes Virtuales",
+    resendTitle: "Reenviar Credenciales",
+    resendMsg: "Ingresa tu correo para reenviar tus credenciales del portal.",
+    resendEmailLabel: "Correo Electrónico",
+    resendEmailPh: "tu@ejemplo.com",
+    resendBtn: "Reenviar Credenciales",
+    resending: "Reenviando...",
+    resendSuccess: "¡Credenciales enviadas! Revisa tu correo.",
+    resendError: "No se pudieron reenviar las credenciales. Intenta de nuevo.",
   },
 };
 
@@ -822,6 +838,11 @@ export default function FormApp() {
   const [submitting, setSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState<string | null>(null);
+  const [showResend, setShowResend] = useState(false);
+  const [resendEmail, setResendEmail] = useState("");
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
 
   // ===== Form State =====
   const [form, setForm] = useState<FormState>({
@@ -1083,6 +1104,32 @@ const submit = async () => {
       setShowError(err.message || "Unknown error");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!resendEmail.trim()) {
+      setResendError("Please enter your email address.");
+      return;
+    }
+    if (!emailRx.test(resendEmail)) {
+      setResendError("Please enter a valid email.");
+      return;
+    }
+
+    setResendLoading(true);
+    setResendError(null);
+    setResendSuccess(null);
+
+    try {
+      await resendCredentialsEmail(resendEmail);
+      setResendSuccess(t.resendSuccess);
+      setResendEmail("");
+    } catch (err: any) {
+      console.error(err);
+      setResendError(err.message || t.resendError);
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -2034,6 +2081,9 @@ const submit = async () => {
               <a href="portal.html" className="btn btn-primary mt-4 w-full justify-center inline-block">
                 {t.portalAccess}
               </a>
+              <button onClick={() => setShowResend(true)} className="btn btn-ghost mt-3 w-full justify-center">
+                {t.resendBtn}
+              </button>
               <button onClick={resetAll} className="btn btn-ghost mt-3 w-full justify-center">
                 {t.backHome}
               </button>
@@ -2058,6 +2108,50 @@ const submit = async () => {
               onClick={() => setShowError(null)}
               className="btn btn-ghost mt-6 w-full justify-center"
             >
+              {t.errorClose}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* RESEND MODAL */}
+      {showResend && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
+          <div className="glass-strong rounded-3xl p-8 max-w-md w-full text-center fade-in">
+            <h2 className="text-2xl font-bold text-white mb-2">{t.resendTitle}</h2>
+            <p className="text-zinc-400 text-sm mb-6">{t.resendMsg}</p>
+            {resendSuccess && (
+              <div className="mb-4 p-3 bg-emerald-500/20 border border-emerald-500/40 rounded-lg text-sm text-emerald-300">
+                {resendSuccess}
+              </div>
+            )}
+            {resendError && (
+              <div className="mb-4 p-3 bg-rose-500/20 border border-rose-500/40 rounded-lg text-sm text-rose-300">
+                {resendError}
+              </div>
+            )}
+            <input
+              type="email"
+              value={resendEmail}
+              onChange={(e) => setResendEmail(e.target.value)}
+              placeholder={t.resendEmailPh}
+              className="input w-full mb-4"
+              onKeyDown={(e) => e.key === 'Enter' && handleResend()}
+            />
+            <button
+              onClick={handleResend}
+              disabled={resendLoading}
+              className="btn btn-primary w-full justify-center"
+            >
+              {resendLoading ? (
+                <>
+                  <span className="animate-spin">◌</span> {t.resending}
+                </>
+              ) : (
+                t.resendBtn
+              )}
+            </button>
+            <button onClick={() => { setShowResend(false); setResendSuccess(null); setResendError(null); }} className="btn btn-ghost mt-3 w-full justify-center">
               {t.errorClose}
             </button>
           </div>

@@ -9,7 +9,6 @@ import {
   Heart,
   BarChart3,
 } from 'lucide-react';
-import NewsFetcher from './NewsFetcher';
 
 type Lang = 'en' | 'es';
 
@@ -137,13 +136,6 @@ const MobileLanding = ({ lang, setLang, t, heroFomo, onOpenQuiz }: MobileLanding
         </div>
       </div>
 
-      <div className="px-4 pb-10">
-        <div className="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-serif text-2xl font-bold mb-3">{t.monitor.h2}</h2>
-          <NewsFetcher lang={lang} />
-        </div>
-      </div>
-
       <div className="px-4 pb-16">
         <div className="rounded-[1.75rem] bg-slate-900 text-white p-5">
           <h2 className="font-serif text-2xl font-bold mb-3">{t.footer.h2}</h2>
@@ -152,14 +144,14 @@ const MobileLanding = ({ lang, setLang, t, heroFomo, onOpenQuiz }: MobileLanding
             {t.footer.cta} <ArrowRight size={16} />
           </button>
           <div className="grid grid-cols-2 gap-3 text-sm">
-            <a href="#" className="rounded-2xl border border-white/10 px-3 py-2 text-center">About</a>
-            <a href="#" className="rounded-2xl border border-white/10 px-3 py-2 text-center">Terms</a>
-            <a href="https://www.linkedin.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center">LinkedIn</a>
-            <a href="https://www.instagram.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center">Instagram</a>
-            <a href="https://www.facebook.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center">Facebook</a>
-            <a href="https://x.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center">X</a>
-            <a href="https://www.threads.net/" className="rounded-2xl border border-white/10 px-3 py-2 text-center">Threads</a>
-            <a href="mailto:contact@bypsolutionsbpo.com" className="rounded-2xl border border-white/10 px-3 py-2 text-center">Contact</a>
+            <a href="#" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="40" height="40" src="https://img.icons8.com/office/40/about.png" alt="about" className="h-4 w-auto" /> About</a>
+            <a href="#" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="64" height="64" src="https://img.icons8.com/cute-clipart/64/terms-and-conditions.png" alt="terms-and-conditions" className="h-4 w-auto" /> Terms</a>
+            <a href="https://www.linkedin.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="48" height="48" src="https://img.icons8.com/fluency/48/linkedin.png" alt="linkedin" className="h-4 w-auto" /> LinkedIn</a>
+            <a href="https://www.instagram.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="48" height="48" src="https://img.icons8.com/fluency/48/instagram-new.png" alt="instagram-new" className="h-4 w-auto" /> Instagram</a>
+            <a href="https://www.facebook.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="48" height="48" src="https://img.icons8.com/fluency/48/facebook-new.png" alt="facebook-new" className="h-4 w-auto" /> Facebook</a>
+            <a href="https://x.com/" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="48" height="48" src="https://img.icons8.com/color/48/twitterx--v1.png" alt="twitterx--v1" className="h-4 w-auto" /> X</a>
+            <a href="https://www.threads.net/" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="50" height="50" src="https://img.icons8.com/ios-filled/50/threads.png" alt="threads" className="h-4 w-auto" /> Threads</a>
+            <a href="mailto:contact@bypsolutionsbpo.com" className="rounded-2xl border border-white/10 px-3 py-2 text-center inline-flex items-center justify-center gap-2"><img width="94" height="94" src="https://img.icons8.com/3d-fluency/94/email.png" alt="email" className="h-4 w-auto" /> Contact</a>
           </div>
           <a href="https://caritasvenezuela.org/donaciones/" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-[11px] font-semibold text-amber-400">
             <Heart size={14} /> {t.footer.donate}

@@ -12,8 +12,6 @@ import {
   Workflow,
   PanelTopClose,
   Blocks,
-  Handshake,
-  MessageSquareText,
   CircleDashed,
   NotebookText,
   CircleGauge,
@@ -21,11 +19,9 @@ import {
   LibraryBig,
   Orbit,
   ArrowUpRight,
-  SquareArrowOutUpRight,
   ShieldEllipsis,
 } from 'lucide-react';
 import { cn } from './lib/utils';
-import NewsFetcher from './components/NewsFetcher';
 import Marketplace from './components/Marketplace';
 import MobileLanding from './components/MobileLanding';
 import DiagnosticQuiz from './components/DiagnosticQuiz';
@@ -52,7 +48,6 @@ interface Content {
   };
   marketplace: { h2: string; p: string; btn: string; items: { name: string; price: string; desc: string }[] };
   standard: { h2: string; items: string[] };
-  monitor: { h2: string; p: string };
   index: { h2: string; metrics: { label: string; value: number; suffix: string; desc: string }[] };
   footer: { h2: string; p: string; cta: string; fomo: string; ethic: string; donate: string };
 }
@@ -129,7 +124,6 @@ const translations: Record<Lang, Content> = {
         'Zero-Downtime Guarantee',
       ],
     },
-    monitor: { h2: 'News & intelligence', p: 'High-quality signals that help founders stay ahead of the market.' },
     index: {
       h2: 'Resilience & Value Index',
       metrics: [
@@ -218,7 +212,6 @@ const translations: Record<Lang, Content> = {
         'Garantía Zero-Downtime',
       ],
     },
-    monitor: { h2: 'Noticias e inteligencia', p: 'Señales de alta calidad que ayudan a los founders a adelantarse al mercado.' },
     index: {
       h2: 'Índice de Resiliencia y Valor',
       metrics: [
@@ -440,12 +433,8 @@ function App() {
 
         <section className="py-24 bg-slate-900 text-white">
           <div className="max-w-6xl mx-auto px-6">
-            <div className="flex flex-col md:flex-row justify-between items-end gap-8 mb-14">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-3">{t.monitor.h2}</p>
-                <h2 className="text-3xl md:text-4xl font-serif font-semibold">{t.index.h2}</h2>
-              </div>
-              <div className="text-slate-400 text-sm">{t.monitor.p}</div>
+            <div className="text-center mb-14">
+              <h2 className="text-3xl md:text-4xl font-serif font-semibold">{t.index.h2}</h2>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
               {t.index.metrics.map((metric, idx) => (
@@ -461,12 +450,16 @@ function App() {
                 </motion.div>
               ))}
             </div>
-            <div className="rounded-[2rem] border border-white/10 bg-white/5 p-8 md:p-10">
-              <div className="text-center mb-8">
-                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-3">{t.monitor.h2}</p>
-                <h3 className="font-serif text-2xl md:text-3xl font-semibold">Global Intelligence Monitor</h3>
+            <div className="text-center">
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-amber-400 mb-8">Casos de éxito</p>
+              <div className="flex flex-wrap justify-center items-center gap-8 md:gap-12">
+                <img src="https://raw.githubusercontent.com/konfig-sdks/openapi-examples/HEAD/fastspring/logo.png" alt="FastSpring" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
+                <img src="https://reporting-pal.com/logo/full_logo.png" alt="ReportingPal" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
+                <img src="https://mdinsurance.net/wp-content/uploads/2019/08/pequeno.png" alt="MD Insurance" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
+                <img src="https://mma.prnewswire.com/media/1443194/RecargaPay_Logo.jpg?p=facebook" alt="RecargaPay" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
+                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-U4O1JBfXEZUpMQ8d14_jttx9JHTx1lYElLnxc4SM_w&s=10" alt="Partner" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
+                <img src="https://highlevel-solutions.com/wp-content/uploads/2024/09/logo3.png" alt="HighLevel Solutions" className="h-10 md:h-12 w-auto opacity-70 hover:opacity-100 transition-opacity" />
               </div>
-              <NewsFetcher lang={lang} />
             </div>
           </div>
         </section>
@@ -511,14 +504,15 @@ function App() {
               </p>
             </div>
             <div className="flex flex-col gap-3 text-sm">
-              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">About us</a>
-              <a href="#" className="text-slate-600 hover:text-slate-900 transition-colors">Terms & Conditions</a>
-              <a href="https://www.linkedin.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><BriefcaseBusiness size={15} /> LinkedIn</a>
-              <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><MessageSquareText size={15} /> Instagram</a>
-              <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><Handshake size={15} /> Facebook</a>
-              <a href="https://x.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><Orbit size={15} /> X</a>
-              <a href="https://www.threads.net/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><SquareArrowOutUpRight size={15} /> Threads</a>
-              <a href="mailto:contact@bypsolutionsbpo.com" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><ArrowUpRight size={15} /> Contact us</a>
+              <a href="#" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="40" height="40" src="https://img.icons8.com/office/40/about.png" alt="about" className="h-5 w-auto" /> About us</a>
+              <a href="#" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="64" height="64" src="https://img.icons8.com/cute-clipart/64/terms-and-conditions.png" alt="terms-and-conditions" className="h-5 w-auto" /> Terms & Conditions</a>
+              <a href="https://www.linkedin.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="48" height="48" src="https://img.icons8.com/fluency/48/linkedin.png" alt="linkedin" className="h-5 w-auto" /> LinkedIn</a>
+              <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="48" height="48" src="https://img.icons8.com/fluency/48/instagram-new.png" alt="instagram-new" className="h-5 w-auto" /> Instagram</a>
+              <a href="https://www.facebook.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="48" height="48" src="https://img.icons8.com/fluency/48/facebook-new.png" alt="facebook-new" className="h-5 w-auto" /> Facebook</a>
+              <a href="https://x.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="48" height="48" src="https://img.icons8.com/color/48/twitterx--v1.png" alt="twitterx--v1" className="h-5 w-auto" /> X</a>
+              <a href="https://www.threads.net/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="50" height="50" src="https://img.icons8.com/ios-filled/50/threads.png" alt="threads" className="h-5 w-auto" /> Threads</a>
+              <a href="mailto:contact@bypsolutionsbpo.com" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="94" height="94" src="https://img.icons8.com/3d-fluency/94/email.png" alt="email" className="h-5 w-auto" /> Contact us</a>
+              <a href="https://www.youtube.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><img width="48" height="48" src="https://img.icons8.com/fluency/48/youtube-play.png" alt="youtube-play" className="h-5 w-auto" /> YouTube</a>
               <a href="mailto:talent@bypsolutionsbpo.com" className="inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors"><BriefcaseBusiness size={15} /> Apply as Talent</a>
             </div>
           </div>

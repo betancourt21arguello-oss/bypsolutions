@@ -37,3 +37,13 @@ export async function sendCredentialsEmail(email: string, full_name: string, use
     throw error;
   }
 }
+
+export async function resendCredentialsEmail(email: string): Promise<void> {
+  const { error } = await supabase.functions.invoke('send-credentials', {
+    body: { email }
+  });
+
+  if (error) {
+    throw error;
+  }
+}
