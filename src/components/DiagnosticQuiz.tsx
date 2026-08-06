@@ -394,6 +394,8 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
             utm_source: utm.source ?? null,
             utm_medium: utm.medium ?? null,
             utm_campaign: utm.campaign ?? null,
+            referrer: document.referrer || null,
+            language: lang,
             status: 'partial',
             lead_info: {
               name: form.full_name,
@@ -401,6 +403,7 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
               whatsapp: form.whatsapp,
               industry: form.industry,
               team_size: form.team_size || null,
+              language: lang,
             },
           })
           .select('id')
@@ -435,34 +438,64 @@ const DiagnosticQuiz = ({ lang, setLang, onClose }: Props) => {
         if (supabase && isSupabaseConfigured && leadId) {
           const diag = computeDiagnostic(answers);
           const rawVotes: Record<string, number> = {};
-          diag.sorted.forEach(([k, v]) => { rawVotes[DEPT_NAMES[k].en] = v; });
+          diag.sorted.forEach(([k, v]) => { rawVotes[DEPT_NAMES[k].en] = v });
 
           const q11 = QUESTIONS.find((q) => q.id === 'q11');
           const teamSizeAns = q11 && answers.q11 !== undefined ? q11.options[answers.q11].en : '';
           if (teamSizeAns) setForm((f) => ({ ...f, team_size: teamSizeAns }));
 
+          const urgencyLevel = diag.tags.q12 || 'N/A';
+          const buyingMaturity = diag.tags.q13 || 'N/A';
+          const primaryIntent = diag.tags.q14 || 'N/A';
+
+          const leadInfo = {
+            name: form.full_name,
+            email: form.email,
+            whatsapp: form.whatsapp,
+            industry: form.industry,
+            team_size: teamSizeAns || null,
+            language: lang,
+          };
+
+          const diagnosticResults = {
+            operational_score: diag.score,
+            recommended_tier: diag.tier,
+            operational_status: TIER_TO_STATUS[diag.tier],
+            departments_to_activate: diag.topDepts.map((k) => DEPT_NAMES[k].en),
+            all_votes: diag.votes,
+            tags: diag.tags,
+            top_depts_keys: diag.topDepts,
+          };
+
+          const salesIntelligence = {
+            organization_size: `${teamSizeAns || 'N/A'} (${q11?.options[answers.q11 ?? 0]?.tag || diag.tags.q11 || 'N/A'})`,
+            industry: form.industry,
+            urgency_level: urgencyLevel,
+            buying_maturity: buyingMaturity,
+            primary_intent: primaryIntent,
+          };
+
           const payload = {
-            lead_info: { name: form.full_name, email: form.email, whatsapp: form.whatsapp },
-            diagnostic_results: {
-              operational_score: diag.score,
-              recommended_tier: diag.tier,
-              departments_to_activate: diag.topDepts.map((k) => DEPT_NAMES[k].en),
-            },
-            sales_intelligence: {
-              organization_size: `${teamSizeAns || 'N/A'} (${diag.tags.q11 || 'N/A'})`,
-              industry: form.industry,
-              urgency_level: diag.tags.q12 || 'N/A',
-              buying_maturity: diag.tags.q13 || 'N/A',
-              primary_intent: diag.tags.q14 || 'N/A',
-            },
+            ...leadInfo,
+            ...diagnosticResults,
+            ...salesIntelligence,
             raw_votes: rawVotes,
             raw_answers: answers,
+            utm_source: utm.source ?? null,
+            utm_medium: utm.medium ?? null,
+            utm_campaign: utm.campaign ?? null,
+            referrer: document.referrer || null,
           };
 
           await supabase
             .from('leads')
             .update({
               quiz_answers: payload,
+              lead_info: leadInfo,
+              diagnostic_results: diagnosticResults,
+              sales_intelligence: salesIntelligence,
+              raw_votes: rawVotes,
+              raw_answers: answers,
               team_size: teamSizeAns || null,
               score: diag.score,
               operational_status: TIER_TO_STATUS[diag.tier],
