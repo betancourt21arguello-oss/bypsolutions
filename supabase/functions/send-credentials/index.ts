@@ -141,7 +141,8 @@ serve(async (req) => {
 
   } catch (err) {
     console.error("Error al procesar solicitud:", err)
-    return new Response(JSON.stringify({ error: "Error de formato JSON o servidor" }), {
+    const message = err instanceof Error ? err.message : "Error de formato JSON o servidor"
+    return new Response(JSON.stringify({ error: message }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     })

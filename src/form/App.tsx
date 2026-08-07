@@ -877,6 +877,7 @@ export default function FormApp() {
   const [authPassword, setAuthPassword] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
@@ -905,10 +906,29 @@ export default function FormApp() {
     e.preventDefault();
     setAuthLoading(true);
     setAuthError(null);
+    setIsDuplicateEmail(false);
     try {
       if (authView === "register") {
         const { data, error } = await signUp(authEmail.trim(), authPassword);
-        if (error) throw error;
+        if (error) {
+          const msg = (error.message || "").toLowerCase();
+          const isDuplicate =
+            msg.includes("already registered") ||
+            msg.includes("user_already_exists") ||
+            msg.includes("email_exists") ||
+            msg.includes("already exists");
+          if (isDuplicate) {
+            setIsDuplicateEmail(true);
+            setAuthError(
+              lang === "en"
+                ? "User already registered. Please sign in."
+                : "Usuario ya registrado. Inicia sesión."
+            );
+            setAuthLoading(false);
+            return;
+          }
+          throw error;
+        }
         setUser(data.user ?? null);
         setAuthView("form");
       } else {
@@ -1352,7 +1372,18 @@ const submit = async () => {
                 )}
               </div>
               {authError && (
-                <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">{authError}</div>
+                <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">
+                  {authError}
+                  {isDuplicateEmail && (
+                    <button
+                      type="button"
+                      onClick={() => { setAuthView("login"); setAuthError(null); setIsDuplicateEmail(false); }}
+                      className="block mt-2 text-violet-300 hover:text-white font-semibold"
+                    >
+                      {lang === "en" ? "Sign in" : "Inicia sesión"}
+                    </button>
+                  )}
+                </div>
               )}
               <button type="submit" disabled={authLoading} className={cn("btn btn-primary w-full justify-center")}>
                 {authLoading ? (
