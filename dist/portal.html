@@ -42,6 +42,9 @@
       box-shadow: 0 20px 60px rgba(99,102,241,0.1);
       backdrop-filter: blur(14px);
     }
+    .card.wide {
+      max-width: 720px;
+    }
     .logo {
       height: 48px;
       margin-bottom: 20px;
@@ -103,6 +106,11 @@
       transform: translateY(-1px);
       box-shadow: 0 10px 26px rgba(96,165,250,.22);
     }
+    .btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
+    }
     .alt {
       text-align: center;
       margin-top: 18px;
@@ -141,22 +149,112 @@
       text-align: center;
     }
     .success.show { display: block; }
+    .profile {
+      display: none;
+    }
+    .profile.show {
+      display: block;
+    }
+    .profile-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--aqua), var(--lilac));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 800;
+      color: #1e1b4b;
+      flex-shrink: 0;
+    }
+    .profile-info h2 {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .profile-info p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .profile-section {
+      margin-bottom: 20px;
+    }
+    .profile-section h3 {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .profile-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(148,163,184,0.15);
+    }
+    .profile-row:last-child {
+      border-bottom: none;
+    }
+    .profile-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      flex-shrink: 0;
+      margin-right: 12px;
+    }
+    .profile-value {
+      font-size: 13px;
+      font-weight: 600;
+      text-align: right;
+      word-break: break-word;
+    }
+    .logout-btn {
+      width: 100%;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.6);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 16px;
+      transition: background .2s;
+    }
+    .logout-btn:hover {
+      background: rgba(255,255,255,0.9);
+    }
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div class="card" id="loginCard">
     <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" class="logo" />
     <h1>Candidate Portal</h1>
-    <p class="sub">Enter your credentials to access your profile</p>
+    <p class="sub">Sign in with your email to access your profile</p>
 
     <form id="loginForm" autocomplete="off">
-      <label for="username">Username</label>
-      <input id="username" type="text" required />
+      <label for="email">Email</label>
+      <input id="email" type="email" required />
 
       <label for="password">Password</label>
       <input id="password" type="password" required />
 
-      <button type="submit" class="btn">Login</button>
+      <button type="submit" class="btn" id="loginBtn">Login</button>
     </form>
 
     <div id="error" class="error"></div>
@@ -167,43 +265,182 @@
     </p>
   </div>
 
-  <script>
-    const form = document.getElementById('loginForm');
+  <div class="card wide hidden" id="profileCard">
+    <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" class="logo" />
+    <div class="profile-header">
+      <div class="avatar" id="avatar">?</div>
+      <div class="profile-info">
+        <h2 id="profileName">Loading...</h2>
+        <p id="profileEmail">Loading...</p>
+      </div>
+    </div>
+
+    <div class="profile-section" id="profileDetails">
+      <h3>Application Details</h3>
+      <div id="profileContent">Loading...</div>
+    </div>
+
+    <button class="logout-btn" id="logoutBtn">Sign Out</button>
+
+    <p class="alt">
+      <a href="/form.html">Back to Application →</a>
+    </p>
+  </div>
+
+  <script type="module">
+    const SUPABASE_URL = 'https://gqairkxdsezjodrlvsue.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
+
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const loginCard = document.getElementById('loginCard');
+    const profileCard = document.getElementById('profileCard');
+    const loginForm = document.getElementById('loginForm');
+    const loginBtn = document.getElementById('loginBtn');
     const errorEl = document.getElementById('error');
     const successEl = document.getElementById('success');
+    const logoutBtn = document.getElementById('logoutBtn');
 
-    form.addEventListener('submit', (e) => {
+    function showLogin() {
+      loginCard.classList.remove('hidden');
+      profileCard.classList.add('hidden');
+    }
+
+    function showProfile() {
+      loginCard.classList.add('hidden');
+      profileCard.classList.remove('hidden');
+    }
+
+    function getInitials(name) {
+      if (!name) return '?';
+      return name.split(' ').filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+    }
+
+    async function loadProfile() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        showLogin();
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('candidates')
+        .select('*')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      if (error || !data) {
+        document.getElementById('profileName').textContent = user.email;
+        document.getElementById('profileEmail').textContent = 'No application found';
+        document.getElementById('profileContent').innerHTML = '<p style="color: var(--muted); font-size: 13px;">You have not submitted an application yet. <a href="/form.html" style="color: var(--indigo); font-weight: 700;">Apply here</a>.</p>';
+        document.getElementById('avatar').textContent = getInitials(user.email);
+        showProfile();
+        return;
+      }
+
+      document.getElementById('profileName').textContent = data.full_name || 'Candidate';
+      document.getElementById('profileEmail').textContent = data.email || user.email;
+      document.getElementById('avatar').textContent = getInitials(data.full_name || user.email);
+
+      const fields = [
+        { label: 'Role Type', value: data.role_type },
+        { label: 'Category', value: data.category_id },
+        { label: 'Job Type', value: data.job_type },
+        { label: 'Salary Expectation', value: data.salary_expectation ? `$${data.salary_expectation}/hr` : '' },
+        { label: 'Specialized', value: data.is_specialized ? 'Yes' : 'No' },
+        { label: 'WhatsApp', value: data.whatsapp_cc && data.whatsapp_num ? `${data.whatsapp_cc} ${data.whatsapp_num}` : '' },
+        { label: 'Languages', value: Array.isArray(data.languages) ? data.languages.join(', ') : '' },
+        { label: 'Tools', value: Array.isArray(data.tools) ? data.tools.join(', ') : '' },
+        { label: 'Summary', value: data.summary },
+        { label: 'Personality', value: data.personality_type },
+      ];
+
+      const experience = Array.isArray(data.experience) ? data.experience.filter(Boolean) : [];
+      const education = Array.isArray(data.education) ? data.education.filter(Boolean) : [];
+
+      let html = '';
+
+      fields.forEach(f => {
+        if (f.value) {
+          html += `<div class="profile-row">
+            <span class="profile-label">${f.label}</span>
+            <span class="profile-value">${f.value}</span>
+          </div>`;
+        }
+      });
+
+      if (experience.length) {
+        html += `<div class="profile-row" style="flex-direction: column; gap: 4px;">
+          <span class="profile-label">Experience</span>
+          <span class="profile-value">${experience.map(e => `${e.role || 'Role'} at ${e.company || 'Company'} (${e.duration || ''})`).join('<br>')}</span>
+        </div>`;
+      }
+
+      if (education.length) {
+        html += `<div class="profile-row" style="flex-direction: column; gap: 4px;">
+          <span class="profile-label">Education</span>
+          <span class="profile-value">${education.map(e => `${e.degree || 'Degree'} — ${e.institution || 'Institution'} (${e.year || ''})`).join('<br>')}</span>
+        </div>`;
+      }
+
+      if (!html) {
+        html = '<p style="color: var(--muted); font-size: 13px;">No details available.</p>';
+      }
+
+      document.getElementById('profileContent').innerHTML = html;
+      showProfile();
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       errorEl.classList.remove('show');
       successEl.classList.remove('show');
 
-      const username = document.getElementById('username').value.trim();
+      const email = document.getElementById('email').value.trim();
       const password = document.getElementById('password').value.trim();
 
-      if (!username || !password) {
-        errorEl.textContent = 'Please enter both username and password.';
+      if (!email || !password) {
+        errorEl.textContent = 'Please enter both email and password.';
         errorEl.classList.add('show');
         return;
       }
 
-      const db = JSON.parse(localStorage.getItem('byp_candidates') || '{}');
-      const found = Object.entries(db).find(
-        ([uname, data]) => uname === username && data.password === password
-      );
+      loginBtn.disabled = true;
+      const originalText = loginBtn.textContent;
+      loginBtn.textContent = 'Signing in...';
 
-      if (found) {
-        const userData = found[1];
-        localStorage.setItem('byp_current_user', JSON.stringify(userData));
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) {
+          errorEl.textContent = error.message || 'Invalid credentials. Please try again.';
+          errorEl.classList.add('show');
+          return;
+        }
+
         successEl.textContent = 'Login successful! Loading profile…';
         successEl.classList.add('show');
-        setTimeout(() => {
-          window.location.href = '/portal.html?user=' + encodeURIComponent(username);
-        }, 600);
-      } else {
-        errorEl.textContent = 'Invalid credentials. Please try again.';
+        await loadProfile();
+      } catch (err) {
+        errorEl.textContent = 'An error occurred. Please try again.';
         errorEl.classList.add('show');
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = originalText;
       }
     });
+
+    logoutBtn.addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      showLogin();
+    });
+
+    // Check for existing session on page load
+    loadProfile();
   </script>
 </body>
 </html>
