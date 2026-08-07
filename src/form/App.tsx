@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
 import { CheckCircle2 } from "lucide-react";
-import { supabase, uploadFileToSupabase, sendCredentialsEmail, resendCredentialsEmail, signUp, signIn, getSession, signOut, HAS_SUPABASE } from "./supabaseClient";
+import { supabase, uploadFileToSupabase, signUp, signIn, getSession, signOut, HAS_SUPABASE } from "./supabaseClient";
 
 // ========== PDF.JS WORKER ==========
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -117,12 +117,8 @@ const I18N: Record<Lang, Record<string, string>> = {
     tos: "Terms of Service",
     agreeTos: "I agree to the",
     successTitle: "Application Received",
-    successMsg: "Thank you for applying to ByP Solutions. Our recruitment team will review your profile within 3–5 business days.",
+    successMsg: "Thank you for applying to ByP Solutions. Our recruitment team will review your profile within 3–5 business days. You can now sign in to the candidate portal with your email and password.",
     backHome: "Submit another application",
-    portalCredentials: "Portal Credentials",
-    portalUsername: "Username",
-    portalPassword: "Password",
-    portalSave: "Save these credentials securely. You'll use them to access your candidate portal.",
     portalAccess: "Access Candidate Portal",
     errorTitle: "Submission Error",
     errorMsg: "We couldn't submit your application. This may be due to Row-Level Security policies or a network issue.",
@@ -255,12 +251,8 @@ const I18N: Record<Lang, Record<string, string>> = {
     tos: "Términos de Servicio",
     agreeTos: "Acepto los",
     successTitle: "Solicitud Recibida",
-    successMsg: "Gracias por postularte a ByP Solutions. Nuestro equipo de reclutamiento revisará tu perfil en 3–5 días hábiles.",
+    successMsg: "Gracias por postularte a ByP Solutions. Nuestro equipo de reclutamiento revisará tu perfil en 3–5 días hábiles. Ahora puedes acceder al portal de candidatos con tu correo y contraseña.",
     backHome: "Enviar otra solicitud",
-    portalCredentials: "Credenciales del Portal",
-    portalUsername: "Usuario",
-    portalPassword: "Contraseña",
-    portalSave: "Guarda estas credenciales de forma segura. Las usarás para acceder a tu portal de candidato.",
     portalAccess: "Acceder al Portal de Candidato",
     errorTitle: "Error de Envío",
     errorMsg: "No pudimos enviar tu solicitud. Esto puede deberse a políticas de seguridad (RLS) o un problema de red.",
@@ -867,11 +859,6 @@ export default function FormApp() {
   const [submitting, setSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState<string | null>(null);
-  const [showResend, setShowResend] = useState(false);
-  const [resendEmail, setResendEmail] = useState("");
-  const [resendLoading, setResendLoading] = useState(false);
-  const [resendSuccess, setResendSuccess] = useState<string | null>(null);
-  const [resendError, setResendError] = useState<string | null>(null);
   const [authView, setAuthView] = useState<"loading" | "register" | "login" | "form">("loading");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -974,7 +961,6 @@ export default function FormApp() {
     personality_type: "",
   });
   const [agreeTos, setAgreeTos] = useState(false);
-  const [portalCreds, setPortalCreds] = useState<{ username: string; password: string } | null>(null);
 
   // ===== Files =====
   const [files, setFiles] = useState<FileMap>({ cv: null, pcSpecs: null, speedTest: null, primaryDoc: null });
@@ -1193,61 +1179,12 @@ const submit = async () => {
         console.log("[DEMO] candidate payload:", payload);
       }
 
-      const uname =
-        (form.full_name || "candidate")
-          .toLowerCase()
-          .replace(/\s+/g, ".")
-          .replace(/[^a-z0-9.]/g, "") +
-        "." +
-        Math.random().toString(36).substring(2, 6);
-      const pwd = Math.random().toString(36).substring(2, 10).toUpperCase() + Math.floor(1000 + Math.random() * 9000);
-      const creds = { username: uname || "candidate", password: pwd };
-
-      if (HAS_SUPABASE) {
-        const { error: credErr } = await supabase
-          .from("candidate_credentials")
-          .insert([{ portal_username: uname, portal_password: pwd, email: form.email }]);
-        if (credErr) throw credErr;
-
-        await sendCredentialsEmail(form.email, form.full_name, uname, pwd);
-      }
-
-      const stored = JSON.parse(localStorage.getItem("byp_candidates") || "{}");
-      stored[uname] = { ...payload, password: pwd, createdAt: new Date().toISOString() };
-      localStorage.setItem("byp_candidates", JSON.stringify(stored));
-      setPortalCreds(creds);
       setShowSuccess(true);
     } catch (err: any) {
       console.error(err);
       setShowError(err.message || "Unknown error");
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleResend = async () => {
-    if (!resendEmail.trim()) {
-      setResendError("Please enter your email address.");
-      return;
-    }
-    if (!emailRx.test(resendEmail)) {
-      setResendError("Please enter a valid email.");
-      return;
-    }
-
-    setResendLoading(true);
-    setResendError(null);
-    setResendSuccess(null);
-
-    try {
-      await resendCredentialsEmail(resendEmail);
-      setResendSuccess(t.resendSuccess);
-      setResendEmail("");
-    } catch (err: any) {
-      console.error(err);
-      setResendError(err.message || t.resendError);
-    } finally {
-      setResendLoading(false);
     }
   };
 
@@ -2323,28 +2260,9 @@ const submit = async () => {
               </div>
               <h2 className="text-3xl font-extrabold grad-text mb-3">{t.successTitle}</h2>
               <p className="text-zinc-300 text-sm leading-relaxed mb-4">{t.successMsg}</p>
-              {portalCreds && (
-                <div className="glass rounded-xl p-4 mb-4 text-left">
-                  <div className="text-xs mono uppercase tracking-wider text-zinc-500 mb-2">
-                    {t.portalCredentials}
-                  </div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-zinc-400">{t.portalUsername}</span>
-                    <span className="font-mono font-bold text-white">{portalCreds.username}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-zinc-400">{t.portalPassword}</span>
-                    <span className="font-mono font-bold text-white">{portalCreds.password}</span>
-                  </div>
-                  <div className="text-[10px] text-zinc-500 mt-3">{t.portalSave}</div>
-                </div>
-              )}
               <a href="portal.html" className="btn btn-primary mt-4 w-full justify-center inline-block">
                 {t.portalAccess}
               </a>
-              <button onClick={() => setShowResend(true)} className="btn btn-ghost mt-3 w-full justify-center">
-                {t.resendBtn}
-              </button>
               <button onClick={resetAll} className="btn btn-ghost mt-3 w-full justify-center">
                 {t.backHome}
               </button>
@@ -2369,50 +2287,6 @@ const submit = async () => {
               onClick={() => setShowError(null)}
               className="btn btn-ghost mt-6 w-full justify-center"
             >
-              {t.errorClose}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* RESEND MODAL */}
-      {showResend && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-          <div className="glass-strong rounded-3xl p-8 max-w-md w-full text-center fade-in">
-            <h2 className="text-2xl font-bold text-white mb-2">{t.resendTitle}</h2>
-            <p className="text-zinc-400 text-sm mb-6">{t.resendMsg}</p>
-            {resendSuccess && (
-              <div className="mb-4 p-3 bg-emerald-500/20 border border-emerald-500/40 rounded-lg text-sm text-emerald-300">
-                {resendSuccess}
-              </div>
-            )}
-            {resendError && (
-              <div className="mb-4 p-3 bg-rose-500/20 border border-rose-500/40 rounded-lg text-sm text-rose-300">
-                {resendError}
-              </div>
-            )}
-            <input
-              type="email"
-              value={resendEmail}
-              onChange={(e) => setResendEmail(e.target.value)}
-              placeholder={t.resendEmailPh}
-              className="input w-full mb-4"
-              onKeyDown={(e) => e.key === 'Enter' && handleResend()}
-            />
-            <button
-              onClick={handleResend}
-              disabled={resendLoading}
-              className="btn btn-primary w-full justify-center"
-            >
-              {resendLoading ? (
-                <>
-                  <span className="animate-spin">◌</span> {t.resending}
-                </>
-              ) : (
-                t.resendBtn
-              )}
-            </button>
-            <button onClick={() => { setShowResend(false); setResendSuccess(null); setResendError(null); }} className="btn btn-ghost mt-3 w-full justify-center">
               {t.errorClose}
             </button>
           </div>
