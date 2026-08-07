@@ -1264,50 +1264,61 @@ const submit = async () => {
 
   if (authView !== "form") {
     const isRegister = authView === "register";
-    const isLogin = authView === "login";
     return (
       <div className="min-h-screen flex items-center justify-center p-5 relative">
-        <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at center top, rgba(183,156,255,0.18), transparent 60%)" }} />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse at center top, rgba(183,156,255,0.28), transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(154,215,229,0.22), transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(255,215,186,0.20), transparent 55%)",
+          }}
+        />
         <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-6 relative fade-in">
-          <div className="hidden lg:flex flex-col justify-between rounded-3xl p-10 text-white" style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)" }}>
+          <div
+            className="hidden lg:flex flex-col justify-between rounded-3xl p-10"
+            style={{ background: "linear-gradient(135deg, #f5f3ff, #e0f2fe, #ffe4e6)" }}
+          >
             <div>
-              <h2 className="text-3xl font-extrabold leading-tight">
+              <h2 className="text-3xl font-extrabold leading-tight text-[#172033]">
                 {lang === "en" ? "Join the future of remote talent." : "Únete al futuro del talento remoto."}
               </h2>
-              <p className="text-blue-100 text-base mt-3">
+              <p className="text-zinc-500 text-base mt-3">
                 {lang === "en"
                   ? "Start your application today. It only takes a few minutes to create your profile and access the best opportunities."
                   : "Comienza tu solicitud hoy. Solo toma unos minutos crear tu perfil y acceder a las mejores oportunidades."}
               </p>
               <div className="mt-8 space-y-4">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5" />
-                  <span>{lang === "en" ? "Transparent selection process" : "Proceso de selección transparente"}</span>
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-violet-300" />
+                  <span className="text-[#172033]">{lang === "en" ? "Transparent selection process" : "Proceso de selección transparente"}</span>
                 </div>
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5" />
-                  <span>{lang === "en" ? "Training and ongoing support" : "Entrenamiento y soporte continuo"}</span>
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-violet-300" />
+                  <span className="text-[#172033]">{lang === "en" ? "Training and ongoing support" : "Entrenamiento y soporte continuo"}</span>
                 </div>
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5" />
-                  <span>{lang === "en" ? "Competitive compensation" : "Excelente esquema de compensación"}</span>
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-violet-300" />
+                  <span className="text-[#172033]">{lang === "en" ? "Competitive compensation" : "Excelente esquema de compensación"}</span>
                 </div>
               </div>
             </div>
-            <div className="text-xs text-blue-200">© {new Date().getFullYear()} ByP Solutions</div>
+            <div className="text-xs text-zinc-500">© {new Date().getFullYear()} ByP Solutions</div>
           </div>
 
-          <div className="glass-strong rounded-3xl p-8 md:p-10">
+          <div className="glass-strong rounded-3xl p-8 md:p-10 relative">
+            <div className="flex justify-end mb-4">
+              <LangSwitch lang={lang} setLang={setLang} />
+            </div>
             <div className="text-center mb-8">
               <img
                 src="https://bypsolutionsbpo.com/img/logo.png"
                 alt="ByP Solutions"
                 className="w-14 h-14 mx-auto rounded-2xl object-cover ring-1 ring-white/15 mb-4"
               />
-              <h1 className="text-2xl md:text-3xl font-extrabold text-white grad-text">
+              <h1 className="text-2xl md:text-3xl font-extrabold text-[#172033] grad-text">
                 {isRegister ? (lang === "en" ? "Create your account" : "Crea tu cuenta") : (lang === "en" ? "Welcome back" : "Bienvenido de nuevo")}
               </h1>
-              <p className="text-zinc-400 text-sm mt-2">
+              <p className="text-zinc-500 text-sm mt-2">
                 {lang === "en" ? "Step 1: start your application" : "Paso 1: inicia tu aplicación"}
               </p>
             </div>
