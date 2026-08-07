@@ -28,60 +28,14 @@ export async function uploadFileToSupabase(file: File, bucketName: string, userI
   return publicUrlData.publicUrl;
 }
 
-export async function sendCredentialsEmail(email: string, full_name: string, username: string, password: string): Promise<void> {
-  try {
-    const { error } = await supabase.functions.invoke('send-credentials', {
-      body: { email, full_name, portal_username: username, portal_password: password }
-    });
-
-    if (error) {
-      const err = error as any;
-      const bodyText = err.context?.response?._bodyText || err.message;
-      let message = err.message;
-      if (typeof bodyText === 'string') {
-        try {
-          const parsed = JSON.parse(bodyText);
-          message = parsed?.error || parsed?.message || message;
-        } catch {
-          // keep original message if JSON parse fails
-        }
-      }
-      throw new Error(message);
-    }
-  } catch (err) {
-    if (err instanceof Error) throw err;
-    throw new Error("Failed to send credentials email");
-  }
-}
-
-export async function resendCredentialsEmail(email: string): Promise<void> {
-  try {
-    const { error } = await supabase.functions.invoke('send-credentials', {
-      body: { email }
-    });
-
-    if (error) {
-      const err = error as any;
-      const bodyText = err.context?.response?._bodyText || err.message;
-      let message = err.message;
-      if (typeof bodyText === 'string') {
-        try {
-          const parsed = JSON.parse(bodyText);
-          message = parsed?.error || parsed?.message || message;
-        } catch {
-          // keep original message if JSON parse fails
-        }
-      }
-      throw new Error(message);
-    }
-  } catch (err) {
-    if (err instanceof Error) throw err;
-    throw new Error("Failed to resend credentials email");
-  }
-}
-
 export async function signUp(email: string, password: string) {
-  const { data, error } = await supabase.auth.signUp({ email, password });
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: 'https://bypsolutionsbpo.com/portal.html',
+    },
+  });
   return { data, error };
 }
 
