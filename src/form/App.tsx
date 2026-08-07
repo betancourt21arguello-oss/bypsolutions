@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
+import { CheckCircle2 } from "lucide-react";
 import { supabase, uploadFileToSupabase, sendCredentialsEmail, resendCredentialsEmail, signUp, signIn, getSession, signOut, HAS_SUPABASE } from "./supabaseClient";
 
 // ========== PDF.JS WORKER ==========
@@ -138,6 +139,18 @@ const I18N: Record<Lang, Record<string, string>> = {
     resending: "Resending...",
     resendSuccess: "Credentials sent! Check your email.",
     resendError: "Could not resend credentials. Please try again.",
+    authTitle: "Welcome back",
+    authSubtitle: "Start your application in seconds.",
+    authRegisterTitle: "Create your account",
+    authPassword: "Password",
+    authPasswordPh: "Enter a password",
+    authPasswordHint: "Use at least 6 characters.",
+    authRegisterBtn: "Create account",
+    authLoginBtn: "Continue",
+    authHaveAccount: "Already have an account?",
+    authSignIn: "Sign in",
+    authNoAccount: "Don't have an account?",
+    authCreateOne: "Create one",
   },
   es: {
     brand: "ByP Solutions",
@@ -264,6 +277,18 @@ const I18N: Record<Lang, Record<string, string>> = {
     resending: "Reenviando...",
     resendSuccess: "¡Credenciales enviadas! Revisa tu correo.",
     resendError: "No se pudieron reenviar las credenciales. Intenta de nuevo.",
+    authTitle: "Bienvenido de nuevo",
+    authSubtitle: "Comienza tu solicitud en segundos.",
+    authRegisterTitle: "Crea tu cuenta",
+    authPassword: "Contraseña",
+    authPasswordPh: "Ingresa una contraseña",
+    authPasswordHint: "Usa al menos 6 caracteres.",
+    authRegisterBtn: "Crear cuenta",
+    authLoginBtn: "Continuar",
+    authHaveAccount: "¿Ya tienes cuenta?",
+    authSignIn: "Inicia sesión",
+    authNoAccount: "¿No tienes cuenta?",
+    authCreateOne: "Crea una",
   },
 };
 
@@ -828,7 +853,13 @@ function Dropzone({
 
 // ========== MAIN APP ==========
 export default function FormApp() {
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<Lang>(() => {
+    if (typeof navigator !== "undefined") {
+      const browserLang = (navigator.language || (navigator as any).userLanguage || "").toLowerCase();
+      if (browserLang.startsWith("es")) return "es";
+    }
+    return "en";
+  });
   const t = I18N[lang];
   const [step, setStep] = useState(0);
   const total = STEPS_KEYS.length;
@@ -864,7 +895,7 @@ export default function FormApp() {
       const { session } = await getSession();
       if (mounted) {
         setUser(session?.user ?? null);
-        setAuthView(session ? "form" : "login");
+        setAuthView(session ? "form" : "register");
       }
     })();
     return () => { mounted = false; };
@@ -1232,77 +1263,113 @@ const submit = async () => {
   const daysList = lang === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
   if (authView !== "form") {
+    const isRegister = authView === "register";
+    const isLogin = authView === "login";
     return (
       <div className="min-h-screen flex items-center justify-center p-5 relative">
         <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at center top, rgba(183,156,255,0.18), transparent 60%)" }} />
-        <div className="glass-strong rounded-3xl p-8 md:p-12 max-w-md w-full relative fade-in">
-          <div className="text-center mb-8">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-2xl font-bold text-black mb-4">ByP</div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-white grad-text">
-              {authView === "register" ? (lang === "en" ? "Create your account" : "Crea tu cuenta") : (lang === "en" ? "Welcome back" : "Bienvenido de nuevo")}
-            </h1>
-            <p className="text-zinc-400 text-sm mt-2">
-              {lang === "en" ? "Start your application in seconds." : "Comienza tu solicitud en segundos."}
-            </p>
-          </div>
-          <form onSubmit={handleAuth} className="space-y-5">
+        <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-6 relative fade-in">
+          <div className="hidden lg:flex flex-col justify-between rounded-3xl p-10 text-white" style={{ background: "linear-gradient(135deg, #7c3aed, #2563eb)" }}>
             <div>
-              <label className="label">{t.email}</label>
-              <input
-                className="field"
-                type="email"
-                value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder={t.emailPh}
-                required
-              />
-            </div>
-            <div>
-              <label className="label">{lang === "en" ? "Password" : "Contraseña"}</label>
-              <input
-                className="field"
-                type="password"
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder={lang === "en" ? "Enter a password" : "Ingresa una contraseña"}
-                required
-                minLength={6}
-              />
-              {authView === "register" && (
-                <div className="text-[11px] text-zinc-500 mt-1">
-                  {lang === "en" ? "Use at least 6 characters." : "Usa al menos 6 caracteres."}
+              <h2 className="text-3xl font-extrabold leading-tight">
+                {lang === "en" ? "Join the future of remote talent." : "Únete al futuro del talento remoto."}
+              </h2>
+              <p className="text-blue-100 text-base mt-3">
+                {lang === "en"
+                  ? "Start your application today. It only takes a few minutes to create your profile and access the best opportunities."
+                  : "Comienza tu solicitud hoy. Solo toma unos minutos crear tu perfil y acceder a las mejores oportunidades."}
+              </p>
+              <div className="mt-8 space-y-4">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5" />
+                  <span>{lang === "en" ? "Transparent selection process" : "Proceso de selección transparente"}</span>
                 </div>
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5" />
+                  <span>{lang === "en" ? "Training and ongoing support" : "Entrenamiento y soporte continuo"}</span>
+                </div>
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5" />
+                  <span>{lang === "en" ? "Competitive compensation" : "Excelente esquema de compensación"}</span>
+                </div>
+              </div>
+            </div>
+            <div className="text-xs text-blue-200">© {new Date().getFullYear()} ByP Solutions</div>
+          </div>
+
+          <div className="glass-strong rounded-3xl p-8 md:p-10">
+            <div className="text-center mb-8">
+              <img
+                src="https://bypsolutionsbpo.com/img/logo.png"
+                alt="ByP Solutions"
+                className="w-14 h-14 mx-auto rounded-2xl object-cover ring-1 ring-white/15 mb-4"
+              />
+              <h1 className="text-2xl md:text-3xl font-extrabold text-white grad-text">
+                {isRegister ? (lang === "en" ? "Create your account" : "Crea tu cuenta") : (lang === "en" ? "Welcome back" : "Bienvenido de nuevo")}
+              </h1>
+              <p className="text-zinc-400 text-sm mt-2">
+                {lang === "en" ? "Step 1: start your application" : "Paso 1: inicia tu aplicación"}
+              </p>
+            </div>
+            <form onSubmit={handleAuth} className="space-y-5">
+              <div>
+                <label className="label">{t.email}</label>
+                <input
+                  className="field"
+                  type="email"
+                  value={authEmail}
+                  onChange={(e) => setAuthEmail(e.target.value)}
+                  placeholder={t.emailPh}
+                  required
+                />
+              </div>
+              <div>
+                <label className="label">{t.authPassword}</label>
+                <input
+                  className="field"
+                  type="password"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder={t.authPasswordPh}
+                  required
+                  minLength={6}
+                />
+                {isRegister && (
+                  <div className="text-[11px] text-zinc-500 mt-1">
+                    {t.authPasswordHint}
+                  </div>
+                )}
+              </div>
+              {authError && (
+                <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">{authError}</div>
+              )}
+              <button type="submit" disabled={authLoading} className={cn("btn btn-primary w-full justify-center")}>
+                {authLoading ? (
+                  <span className="animate-spin">◌</span>
+                ) : isRegister ? (
+                  t.authRegisterBtn
+                ) : (
+                  t.authLoginBtn
+                )}
+              </button>
+            </form>
+            <div className="mt-6 text-center text-xs text-zinc-500">
+              {isRegister ? (
+                <>
+                  {t.authHaveAccount}{" "}
+                  <button type="button" onClick={() => { setAuthView("login"); setAuthError(null); }} className="text-violet-300 hover:text-white font-semibold">
+                    {t.authSignIn}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {t.authNoAccount}{" "}
+                  <button type="button" onClick={() => { setAuthView("register"); setAuthError(null); }} className="text-violet-300 hover:text-white font-semibold">
+                    {t.authCreateOne}
+                  </button>
+                </>
               )}
             </div>
-            {authError && (
-              <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">{authError}</div>
-            )}
-            <button type="submit" disabled={authLoading} className={cn("btn btn-primary w-full justify-center")}>
-              {authLoading ? (
-                <span className="animate-spin">◌</span>
-              ) : authView === "register" ? (
-                lang === "en" ? "Create account" : "Crear cuenta"
-              ) : (
-                lang === "en" ? "Continue" : "Continuar"
-              )}
-            </button>
-          </form>
-          <div className="mt-6 text-center text-xs text-zinc-500">
-            {authView === "register" ? (
-              <>
-                {lang === "en" ? "Already have an account?" : "¿Ya tienes cuenta?"}{" "}
-                <button type="button" onClick={() => { setAuthView("login"); setAuthError(null); }} className="text-violet-300 hover:text-white font-semibold">
-                  {lang === "en" ? "Sign in" : "Inicia sesión"}
-                </button>
-              </>
-            ) : (
-              <>
-                {lang === "en" ? "Don't have an account?" : "¿No tienes cuenta?"}{" "}
-                <button type="button" onClick={() => { setAuthView("register"); setAuthError(null); }} className="text-violet-300 hover:text-white font-semibold">
-                  {lang === "en" ? "Create one" : "Crea una"}
-                </button>
-              </>
-            )}
           </div>
         </div>
       </div>
