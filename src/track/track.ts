@@ -124,7 +124,7 @@ function downloadLocalBackups(format) {
 }
 
 async function fetchGviz(sheetName: string) {
-  const sheetId = import.meta.env.VITE_GOOGLE_SHEET_ID || process.env.VITE_GOOGLE_SHEET_ID;
+  const sheetId = import.meta.env.VITE_GOOGLE_SHEET_ID;
 
   if (!sheetId) {
     throw new Error("❌ Error crítico: El ID de la hoja (VITE_GOOGLE_SHEET_ID) no está definido.");
