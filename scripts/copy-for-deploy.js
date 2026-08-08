@@ -25,6 +25,16 @@ for (const [src, dst] of aitrainerAssets) {
   try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
 }
 
+const reclutadorSrc = "aitrainer/reclutador/out";
+const reclutadorDst = "dist/reclutador";
+try {
+  mkdirSync(reclutadorDst, { recursive: true });
+  rmSync(reclutadorDst, { force: true, recursive: true });
+  renameSync(reclutadorSrc, reclutadorDst);
+} catch (e) {
+  console.warn("copy-for-deploy reclutador:", e.message);
+}
+
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
 try {
