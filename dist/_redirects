@@ -2,7 +2,5 @@
 /reclutador/* /reclutador/index.html 200
 /aitrainer /aitrainer/index.html 301
 /aitrainer/media/* /aitrainer/media/:splat 200
-/aitrainer/reclutador /aitrainer/reclutador/index.html 301
-/aitrainer/reclutador/* /aitrainer/reclutador/index.html 200
 /aitrainer/* /aitrainer/index.html 200
 /* /index.html 200

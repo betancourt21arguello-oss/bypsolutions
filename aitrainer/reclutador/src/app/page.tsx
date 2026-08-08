@@ -31,7 +31,7 @@ export default function BypManual() {
       {/* HEADER */}
       <header className="border-b bg-white">
         <div className="mx-auto max-w-[900px] px-6 py-5 flex items-center justify-between">
-          <img src="/images/byp-logo.png" alt="Bypsolutions" className="h-10 w-auto object-contain" />
+          <img src="https://bypsolutionsbpo.com/img/logo.png" alt="Bypsolutions" className="h-10 w-auto object-contain" />
           <span className="text-[11px] font-bold tracking-wide" style={{ color: navy }}>MANUAL DEL RECLUTADOR</span>
         </div>
       </header>
@@ -45,6 +45,38 @@ export default function BypManual() {
             Garantizar 20 agentes de tu equipo<br />haciendo 100 horas cada mes.
           </h1>
           <p className="mt-3 text-[14px] opacity-80">Todo lo demás es secundario. Si alguien se va, reemplázalo de inmediato.</p>
+        </section>
+
+        {/* INFORMACIÓN CLAVE */}
+        <section className="rounded-2xl border bg-white p-6 space-y-8">
+          <div>
+            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>📱 1. ¿De qué trata el trabajo de los agentes?</h2>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Nuestros agentes grabarán videos en primera persona (POV) de sus tareas cotidianas en casa (limpiar, cocinar, organizar).</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>El equipo:</b> Usarán su propio teléfono (solo iPhone 13+, Samsung S22+ o Pixel 6+) y un soporte de cabeza (headmount) que la empresa les enviará gratis a su casa.</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>El propósito:</b> Estos videos se usan para entrenar Inteligencia Artificial y robótica. No se graban rostros.</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>La meta:</b> Cada agente debe grabar un mínimo de 100 horas al mes.</p>
+          </div>
+          <div>
+            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>🎯 2. Tus responsabilidades como Reclutador (Account Manager)</h2>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Tu objetivo no es solo contratar, sino retener y liderar a tu equipo para que cumplan sus horas.</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Filtrar:</b> Asegurar que cada candidato tenga el teléfono correcto y fibra óptica. (Filtro estricto).</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Contratar:</b> Sumar un mínimo de 5 agentes calificados a la semana.</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Retener:</b> Mantener una cartera activa de 20 agentes mínimos.</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Seguimiento:</b> Monitorear diariamente a tus agentes y escribirles para asegurar que cumplan su cuota diaria (aprox. 3.3 horas/día) para llegar a las 100 horas mensuales. Si alguien se retira, debes reemplazarlo rápido.</p>
+          </div>
+          <div>
+            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>💰 3. Tu Estructura de Pagos (Mes Vencido)</h2>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Ganarás un sueldo híbrido diseñado para premiar el éxito de tu equipo:</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">💵 <b>Salario Base:</b> $200 USD mensuales fijos por cumplir tus funciones de gestión.</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">🏆 <b>Bono por Agente:</b> $15 USD extra por cada agente de tu cartera que complete sus 100 horas en el mes. (Con tu meta de 20 agentes, sumas $300 USD aquí).</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal son 2,000 horas al mes (20 agentes x 100 hrs). Por cada hora extra que tu equipo produzca por encima de esas 2,000, tú ganas $0.30 USD adicionales. ¡No hay límite!</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Ingreso proyectado cumpliendo la meta base: $500 USD mensuales.</b></p>
+          </div>
+          <div>
+            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>🤝 4. El Sistema de Referidos (Tu arma secreta)</h2>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Tenemos un sistema donde el agente gana $20 USD por cada amigo (con el teléfono adecuado) que refiera al proyecto y que logre completar sus primeras 100 HORAS</p>
+            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">¿Cómo te beneficia a ti? Ese referido entra automáticamente a tu cartera de agentes. Esto significa que tus propios agentes te ayudarán a buscar personal calificado, llenando tu cuota más rápido para que cobres tus bonos de $15 USD y tus horas extra sin que tú tengas que salir a buscar la mitad de los candidatos.</p>
+          </div>
         </section>
 
         {/* LAS 4 SEMANAS */}
