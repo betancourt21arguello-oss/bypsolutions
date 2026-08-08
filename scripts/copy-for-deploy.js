@@ -4,9 +4,23 @@ import { dirname } from "path";
 const copies = [
   ["track.html", "dist/track.html"],
   ["invoice/index.html", "dist/invoice/index.html"],
+  ["aitrainer/index.html", "dist/aitrainer/index.html"],
 ];
 
 for (const [src, dst] of copies) {
+  try { mkdirSync(dirname(dst), { recursive: true }); } catch {}
+  try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
+}
+
+const aitrainerAssets = [
+  ["aitrainer/media/GOODPRACTICE.png", "dist/aitrainer/media/GOODPRACTICE.png"],
+  ["aitrainer/media/example_4.mp4", "dist/aitrainer/media/example_4.mp4"],
+  ["aitrainer/media/example_3.mp4", "dist/aitrainer/media/example_3.mp4"],
+  ["aitrainer/media/dishes.mp4", "dist/aitrainer/media/dishes.mp4"],
+  ["aitrainer/media/cloth.mp4", "dist/aitrainer/media/cloth.mp4"],
+];
+
+for (const [src, dst] of aitrainerAssets) {
   try { mkdirSync(dirname(dst), { recursive: true }); } catch {}
   try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
 }
