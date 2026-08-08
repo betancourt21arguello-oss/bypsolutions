@@ -1649,78 +1649,9 @@
   </div>
 </footer>
 
-<!-- ═══════════════ VIDEO LOADER — OBFUSCACIÓN DE URLs ═══════════════ -->
 <script>
 (function() {
   'use strict';
-
-  var VIDEO_SOURCES = {
-    'https://drive.google.com/uc?export=download&id=1mfVbbJBqN1RCtFbadhRRlcLRN4EOtbkb': null,
-    'https://drive.google.com/uc?export=download&id=1j83-TSqZ-Tyrz50eGNHOBHaomTfmasWp': null,
-    'https://trainthemai.com/clips/example_4.mp4': null
-  };
-
-  var loadingInProgress = {};
-  var videoCards = document.querySelectorAll('.video-card');
-
-  function loadVideoAsBlob(card, callback) {
-    if (loadingInProgress[card]) return;
-    loadingInProgress[card] = true;
-
-    var videoEl = card.querySelector('video');
-    var urlAttr = card.getAttribute('data-video');
-    if (!urlAttr || !VIDEO_SOURCES.hasOwnProperty(urlAttr)) {
-      loadingInProgress[card] = false;
-      callback && callback();
-      return;
-    }
-
-    var cached = VIDEO_SOURCES[urlAttr];
-    if (cached) {
-      videoEl.src = cached;
-      loadingInProgress[card] = false;
-      callback && callback();
-      return;
-    }
-
-    var onDone = function(err) {
-      loadingInProgress[card] = false;
-      callback && callback(err);
-    };
-
-    videoEl.load();
-
-    fetch(urlAttr, {
-      mode: 'cors',
-      headers: { 'Accept': 'video/mp4, video/webm, */*' }
-    })
-    .then(function(res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.blob();
-    })
-    .then(function(blob) {
-      var objectUrl = URL.createObjectURL(blob);
-      VIDEO_SOURCES[urlAttr] = objectUrl;
-      videoEl.src = objectUrl;
-      videoEl.load();
-
-      videoEl.play().catch(function() {
-        // autoplay bloqueado
-      });
-    })
-    .catch(function(err) {
-      videoEl.src = urlAttr;
-      videoEl.load();
-      videoEl.play().catch(function() {});
-    })
-    .then(onDone);
-  }
-
-  videoCards.forEach(function(card, index) {
-    setTimeout(function() {
-      loadVideoAsBlob(card);
-    }, index * 350);
-  });
 
   // ── HEADER SCROLL SHADOW ──────────────────────────────────────────
   var header = document.getElementById('siteHeader');
