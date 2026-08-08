@@ -3,16 +3,16 @@
   "pages404": true,
   "appType": "app",
   "caseSensitive": false,
-  "basePath": "/reclutador",
+  "basePath": "/aitrainer/reclutador",
   "redirects": [
     {
-      "source": "/reclutador/",
-      "destination": "/reclutador",
+      "source": "/aitrainer/reclutador/",
+      "destination": "/aitrainer/reclutador",
       "basePath": false,
       "internal": true,
       "priority": true,
       "statusCode": 308,
-      "regex": "^/reclutador/$"
+      "regex": "^/aitrainer/reclutador/$"
     },
     {
       "source": "/:path+/",

@@ -26,7 +26,7 @@ for (const [src, dst] of aitrainerAssets) {
 }
 
 const reclutadorSrc = "aitrainer/reclutador/out";
-const reclutadorDst = "dist/reclutador";
+const reclutadorDst = "dist/aitrainer/reclutador";
 try {
   mkdirSync(reclutadorDst, { recursive: true });
   rmSync(reclutadorDst, { force: true, recursive: true });

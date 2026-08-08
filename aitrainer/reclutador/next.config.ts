@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  basePath: "/reclutador",
+  basePath: "/aitrainer/reclutador",
 };
 
 export default nextConfig;
