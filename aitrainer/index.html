@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="es-ve">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Guía del Operador POV — ByP Solutions</title>
+<style>
+  :root {
+    --bg:       #faf7f4;
+    --bg-2:     #f3eee9;
+    --surface:  #ffffff;
+    --surface-2:#fcfaf8;
+    --border:   #ece6df;
+    --border-2: #e1d9d0;
+    --text:     #2c2823;
+    --text-2:   #6e655b;
+    --text-3:   #a39a8f;
+    --rose:     #e07888;
+    --rose-2:   #c86272;
+    --rose-soft:#fce8ec;
+    --rose-line:#f0d5dc;
+    --rose-glow:rgba(224,120,136,0.18);
+    --sage:     #7aa56e;
+    --sage-2:   #5c8a50;
+    --sage-soft:#eef4ea;
+    --sage-line:#d0e0c5;
+    --lavender: #9b8aae;
+    --lavender-soft:#f3f0fa;
+    --lavender-line:#ddd8ee;
+    --peach:    #e6a070;
+    --peach-soft:#fdf3ec;
+    --peach-line:#f0d8c0;
+    --sky:      #7aaec8;
+    --sky-soft: #eef3f8;
+    --sky-line: #c8dbe8;
+    --amber:    #c29030;
+    --amber-soft:#fdf6e6;
+    --amber-line:#ebd49a;
+    --shadow:   0 1px 3px rgba(44,40,35,0.05), 0 1px 2px rgba(44,40,35,0.03);
+    --shadow-md:0 4px 16px rgba(44,40,35,0.07), 0 2px 6px rgba(44,40,35,0.04);
+    --shadow-lg:0 10px 40px rgba(44,40,35,0.08), 0 3px 10px rgba(44,40,35,0.04);
+    --radius:   18px;
+    --radius-md:13px;
+    --radius-sm:10px;
+    --ease:     cubic-bezier(0.22,1,0.36,1);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: 'Inter', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse 70% 40% at 50% 0%, rgba(224,120,136,0.045) 0%, transparent 65%),
+      radial-gradient(ellipse 50% 30% at 85% 100%, rgba(122,165,110,0.03) 0%, transparent 60%);
+  }
+
+  ::selection { background: var(--rose); color: #fff; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 99px; }
+
+  .container { max-width: 840px; margin: 0 auto; padding: 0 20px; }
+
+  .section { padding: 42px 0; }
+
+  /* ── LABELS ── */
+  .section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--rose-2);
+    margin-bottom: 8px;
+  }
+  .section-label::before {
+    content: '';
+    width: 18px; height: 2px;
+    background: var(--rose);
+    border-radius: 99px;
+    flex-shrink: 0;
+  }
+
+  .section-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: var(--rose-soft);
+    border: 1.5px solid var(--rose-line);
+    color: var(--rose-2);
+    font-size: 0.76rem;
+    font-weight: 800;
+    flex-shrink: 0;
+    transition: transform 0.3s var(--ease), box-shadow 0.3s;
+  }
+  .section-number:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 4px var(--rose-glow);
+  }
+
+  h2.section-title {
+    font-size: clamp(1.2rem, 2.6vw, 1.55rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    line-height: 1.2;
+    margin-bottom: 4px;
+  }
+  .section-subtitle {
+    font-size: 0.94rem;
+    color: var(--text-2);
+    margin-bottom: 0;
+    line-height: 1.65;
+  }
+
+  .warn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--amber);
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-line);
+    border-radius: 99px;
+    padding: 4px 12px;
+    margin-top: 10px;
+  }
+
+  /* ── REVEAL ANIMATION ── */
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s var(--ease), transform 0.6s var(--ease);
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .delay-1 { transition-delay: 0.06s; }
+  .delay-2 { transition-delay: 0.12s; }
+  .delay-3 { transition-delay: 0.18s; }
+  .delay-4 { transition-delay: 0.24s; }
+  .delay-5 { transition-delay: 0.30s; }
+
+  /* ── HEADER ── */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(250,247,244,0.88);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    border-bottom: 1px solid var(--border);
+    transition: box-shadow 0.3s;
+  }
+  .site-header.scrolled { box-shadow: 0 1px 14px rgba(44,40,35,0.07); }
+
+  .site-header .container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .header-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    text-decoration: none;
+    color: var(--text);
+  }
+  .header-brand img {
+    height: 34px;
+    width: auto;
+    border-radius: 7px;
+    transition: transform 0.3s var(--ease);
+  }
+  .header-brand:hover img { transform: scale(1.04); }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+  .brand-name { font-weight: 700; font-size: 0.88rem; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 0.64rem; color: var(--text-3); letter-spacing: 0.06em; text-transform: uppercase; }
+
+  .header-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--rose-soft);
+    border: 1px solid var(--rose-line);
+    border-radius: 99px;
+    padding: 5px 12px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--rose-2);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .header-chip .pulse {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--rose);
+    animation: pulse 2.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(0.55); }
+  }
+
+  /* ── JOB GRID ── */
+  .job-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px;
+    margin-top: 22px;
+  }
+  @media (max-width: 560px) { .job-grid { grid-template-columns: 1fr; } }
+
+  .job-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 19px 19px 17px;
+    box-shadow: var(--shadow);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s, border-color 0.25s;
+  }
+  .job-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--border-2);
+  }
+  .job-card.featured {
+    grid-column: 1 / -1;
+    background: var(--rose-soft);
+    border-color: var(--rose-line);
+  }
+  .job-card.featured:hover {
+    transform: none;
+    box-shadow: var(--shadow);
+    border-color: var(--rose-line);
+  }
+  .job-card h3 {
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: var(--text-3);
+    margin-bottom: 13px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .job-card.featured h3 {
+    color: var(--rose-2);
+    border-bottom-color: var(--rose-line);
+  }
+  .job-card h3 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px; height: 19px;
+    border-radius: 5px;
+    background: var(--rose-soft);
+    border: 1px solid var(--rose-line);
+    color: var(--rose-2);
+    font-size: 0.6rem;
+    font-weight: 800;
+  }
+
+  .bullet-list { list-style: none; }
+  .bullet-list li {
+    position: relative;
+    padding: 5px 0 5px 17px;
+    font-size: 0.85rem;
+    color: var(--text-2);
+    line-height: 1.58;
+  }
+  .bullet-list li::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 10px;
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--rose);
+    transition: transform 0.2s;
+  }
+  .bullet-list li:hover::before { transform: scale(1.5); }
+  .bullet-list li strong { color: var(--text); font-weight: 600; }
+  .bullet-list.alt li::before { background: var(--sage); }
+
+  /* ── VIDEOS ── */
+  .videos-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 18px;
+  }
+  @media (max-width: 640px) { .videos-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 360px) { .videos-grid { grid-template-columns: 1fr; } }
+
+  .video-card {
+    position: relative;
+    aspect-ratio: 16/9;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: transform 0.3s var(--ease), box-shadow 0.3s, border-color 0.3s;
+    will-change: transform;
+  }
+  .video-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--rose-line);
+  }
+  .video-card video {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+    background: var(--bg-2);
+  }
+  .video-tag {
+    position: absolute;
+    top: 6px; left: 6px;
+    width: 18px; height: 18px;
+    border-radius: 5px;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.58rem;
+    font-weight: 800;
+    color: var(--text-2);
+    box-shadow: 0 1px 4px rgba(44,40,35,0.12);
+  }
+  .video-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(44,40,35,0.48) 0%, transparent 55%);
+    display: flex;
+    align-items: flex-end;
+    padding: 8px 10px;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .video-card:hover .video-overlay { opacity: 1; }
+  .video-overlay span {
+    background: rgba(255,255,255,0.93);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  }
+  .videos-caption {
+    font-size: 0.74rem;
+    color: var(--text-3);
+    text-align: center;
+    margin-top: 8px;
+  }
+
+  /* ── INFO CARDS ── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px;
+    margin-top: 18px;
+  }
+  @media (max-width: 480px) { .info-grid { grid-template-columns: 1fr; } }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 18px 16px;
+    box-shadow: var(--shadow);
+    transition: transform 0.25s var(--ease), box-shadow 0.25s;
+  }
+  .info-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+  .info-card .icon {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    margin-bottom: 12px;
+    transition: transform 0.25s var(--ease);
+  }
+  .info-card:hover .icon { transform: scale(1.06); }
+  .info-card .icon.r  { background: var(--rose-soft); }
+  .info-card .icon.s  { background: var(--sage-soft); }
+  .info-card .icon.l  { background: var(--lavender-soft); }
+  .info-card .icon.p  { background: var(--peach-soft); }
+  .info-card h3 {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: 5px;
+    color: var(--text);
+  }
+  .info-card p {
+    font-size: 0.84rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+
+  /* ── WARN BOX ── */
+  .warn-box {
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-line);
+    border-radius: var(--radius-md);
+    padding: 15px 17px;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: 13px;
+    transition: box-shadow 0.25s;
+  }
+  .warn-box:hover { box-shadow: var(--shadow); }
+  .warn-box .wicon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    background: var(--amber-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--amber);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .warn-box h3 {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--amber);
+    margin-bottom: 2px;
+  }
+  .warn-box p {
+    font-size: 0.8rem;
+    color: #7a5818;
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  /* ── HEADMOUNT LAYOUT ── */
+  .headmount-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 18px;
+    align-items: start;
+  }
+  @media (max-width: 560px) { .headmount-layout { grid-template-columns: 1fr; } }
+
+  .headmount-img {
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    aspect-ratio: 4/3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    transition: transform 0.3s var(--ease), box-shadow 0.3s;
+  }
+  .headmount-img:hover { transform: scale(1.01); box-shadow: var(--shadow-md); }
+  .headmount-img img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .headmount-text {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 19px 18px;
+    box-shadow: var(--shadow);
+  }
+  .headmount-text h3 {
+    font-size: 0.88rem;
+    font-weight: 700;
+    margin-bottom: 15px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 11px;
+    border-bottom: 1px solid var(--border);
+  }
+  .headmount-text h3 .sn {
+    width: 24px; height: 24px;
+    border-radius: 6px;
+    background: var(--lavender-soft);
+    border: 1.5px solid var(--lavender-line);
+    color: var(--lavender);
+    font-size: 0.64rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .point-row {
+    display: flex;
+    gap: 11px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    align-items: flex-start;
+  }
+  .point-row:last-child { border-bottom: none; }
+  .point-row .pn {
+    width: 21px; height: 21px;
+    border-radius: 50%;
+    background: var(--lavender-soft);
+    border: 1.5px solid var(--lavender-line);
+    color: var(--lavender);
+    font-size: 0.62rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .point-row .pt {
+    font-size: 0.83rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .point-row .pt strong { color: var(--text); font-weight: 600; }
+  .point-row .pt .no {
+    display: block;
+    margin-top: 3px;
+    font-size: 0.74rem;
+    color: var(--rose-2);
+    font-weight: 500;
+  }
+
+  /* ── CAMERA TABLE ── */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    margin-top: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-wrap::-webkit-scrollbar { height: 4px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 99px; }
+
+  .camera-table { width: 100%; border-collapse: collapse; min-width: 460px; }
+  .camera-table thead th {
+    text-align: left;
+    padding: 10px 15px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: var(--text-3);
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .camera-table tbody td {
+    padding: 11px 15px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.84rem;
+    vertical-align: top;
+  }
+  .camera-table tbody tr:last-child td { border-bottom: none; }
+  .camera-table tbody tr:hover td { background: rgba(243,238,233,0.4); }
+  .camera-table .cp { font-weight: 600; color: var(--text); font-size: 0.86rem; white-space: nowrap; }
+  .camera-table .cv { color: var(--text-2); font-weight: 500; }
+  .camera-table .cr {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 99px;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .camera-table .cr.ok { background: var(--sage-soft); color: var(--sage-2); border: 1px solid var(--sage-line); }
+  .camera-table .cr.no { background: var(--rose-soft); color: var(--rose-2); border: 1px solid var(--rose-line); }
+
+  /* ── HAND VISIBILITY ── */
+  .hand-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px;
+    margin-top: 16px;
+  }
+  @media (max-width: 480px) { .hand-grid { grid-template-columns: 1fr; } }
+
+  .hand-col {
+    border-radius: var(--radius);
+    padding: 18px 18px 16px;
+    box-shadow: var(--shadow);
+  }
+  .hand-col.do   { background: var(--sage-soft);  border: 1px solid var(--sage-line); }
+  .hand-col.dont { background: var(--rose-soft);  border: 1px solid var(--rose-line); }
+  .hand-col .hh {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .hand-col .hi {
+    width: 26px; height: 26px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+  .hand-col.do .hi   { background: #d8e8d2; color: #4d7a42; }
+  .hand-col.dont .hi { background: #f5d8dc; color: var(--rose-2); }
+  .hand-col .ht {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .hand-col ul { list-style: none; }
+  .hand-col li {
+    padding: 4px 0 4px 18px;
+    position: relative;
+    font-size: 0.83rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .hand-col.do li::before   { content: '+'; position:absolute; left:0; top:4px; color: var(--sage-2); font-weight:800; font-size:0.95rem; }
+  .hand-col.dont li::before { content: '−'; position:absolute; left:0; top:4px; color: var(--rose-2); font-weight:800; font-size:0.95rem; }
+
+  /* ── INTERACTION SEQUENCE ── */
+  .sequence-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 18px 16px;
+    box-shadow: var(--shadow);
+    margin-top: 16px;
+  }
+  .sequence-steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    margin-top: 14px;
+  }
+  @media (max-width: 560px) {
+    .sequence-steps { grid-template-columns: 1fr 1fr; }
+    .sequence-steps .step:nth-child(2) { border-right: 1px solid var(--border); }
+    .sequence-steps .step:nth-child(1),
+    .sequence-steps .step:nth-child(2) { padding-bottom: 14px; }
+  }
+  @media (max-width: 360px) {
+    .sequence-steps .step:nth-child(2) { border-right: none; }
+  }
+  .step {
+    text-align: center;
+    padding: 12px 7px;
+    border-right: 1px solid var(--border);
+    position: relative;
+  }
+  .step:last-child { border-right: none; }
+  .step .dot {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    margin: 0 auto 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    transition: transform 0.25s var(--ease);
+  }
+  .step:hover .dot { transform: scale(1.1); }
+  .step:nth-child(1) .dot { background: #fff0f3; color: var(--rose-2); border: 2px solid var(--rose-line); }
+  .step:nth-child(2) .dot { background: var(--sage-soft); color: var(--sage-2); border: 2px solid var(--sage-line); }
+  .step:nth-child(3) .dot { background: var(--lavender-soft); color: var(--lavender); border: 2px solid var(--lavender-line); }
+  .step:nth-child(4) .dot { background: var(--peach-soft); color: #b57040; border: 2px solid var(--peach-line); }
+  .step .snum {
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: var(--text-3);
+    margin-bottom: 2px;
+  }
+  .step .sname {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .step .sdesc { font-size: 0.74rem; color: var(--text-3); line-height: 1.5; }
+
+  .seq-note {
+    margin-top: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 12px;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-line);
+    border-radius: 9px;
+    font-size: 0.8rem;
+    color: #7a5818;
+  }
+  .seq-note svg { flex-shrink: 0; margin-top: 1px; color: var(--amber); }
+
+  .seq-alert {
+    margin-top: 9px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    color: var(--text-2);
+    background: var(--bg-2);
+    border-radius: 8px;
+    padding: 7px 11px;
+    border: 1px solid var(--border);
+  }
+  .seq-alert svg { color: var(--amber); flex-shrink: 0; }
+
+  /* ── LIGHTING ── */
+  .lighting-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px;
+    margin-top: 16px;
+  }
+  @media (max-width: 480px) { .lighting-grid { grid-template-columns: 1fr; } }
+
+  .light-col {
+    border-radius: var(--radius);
+    padding: 17px 18px;
+    box-shadow: var(--shadow);
+  }
+  .light-col.accepted    { background: var(--sage-soft);  border: 1px solid var(--sage-line); }
+  .light-col.not-accepted{ background: var(--rose-soft);  border: 1px solid var(--rose-line); }
+  .light-col h3 {
+    font-size: 0.83rem;
+    font-weight: 700;
+    margin-bottom: 11px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .light-col.accepted h3      { color: var(--sage-2); }
+  .light-col.not-accepted h3  { color: var(--rose-2); }
+  .light-col ul { list-style: none; }
+  .light-col li {
+    padding: 3px 0 3px 18px;
+    position: relative;
+    font-size: 0.83rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .light-col.accepted li::before   { content:'✓'; position:absolute; left:0; top:3px; color:var(--sage-2); font-weight:800; font-size:0.9rem; }
+  .light-col.not-accepted li::before{ content:'✕'; position:absolute; left:0; top:3px; color:var(--rose-2); font-weight:800; font-size:0.9rem; }
+
+  /* ── EDITING RULES ── */
+  .editing-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px;
+    margin-top: 16px;
+  }
+  @media (max-width: 480px) { .editing-grid { grid-template-columns: 1fr; } }
+
+  .edit-col {
+    border-radius: var(--radius);
+    padding: 18px 18px 16px;
+    box-shadow: var(--shadow);
+  }
+  .edit-col.do   { background: var(--sage-soft);  border: 1px solid var(--sage-line); }
+  .edit-col.dont { background: var(--rose-soft);  border: 1px solid var(--rose-line); }
+  .edit-col .eh {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .edit-col .ei {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+  .edit-col.do .ei   { background: #d8e8d2; color: var(--sage-2); }
+  .edit-col.dont .ei { background: #f5d8dc; color: var(--rose-2); }
+  .edit-col h3 {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .edit-col.do h3   { color: var(--sage-2); }
+  .edit-col.dont h3 { color: var(--rose-2); }
+  .edit-col ul { list-style: none; }
+  .edit-col li {
+    padding: 4px 0 4px 18px;
+    position: relative;
+    font-size: 0.83rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+  .edit-col.do li::before   { content:'✓'; position:absolute; left:0; top:4px; color:var(--sage-2); font-weight:700; font-size:0.8rem; }
+  .edit-col.dont li::before { content:'✕'; position:absolute; left:0; top:4px; color:var(--rose-2); font-weight:700; font-size:0.8rem; }
+
+  /* ── REJECTION TABLE ── */
+  .reject-wrap {
+    overflow-x: auto;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    margin-top: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .reject-wrap::-webkit-scrollbar { height: 4px; }
+  .reject-wrap::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 99px; }
+
+  .reject-table { width: 100%; border-collapse: collapse; min-width: 480px; }
+  .reject-table thead th {
+    text-align: left;
+    padding: 10px 15px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.13em;
+    color: var(--text-3);
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .reject-table tbody td {
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .reject-table tbody tr:last-child td { border-bottom: none; }
+  .reject-table tbody tr:hover td { background: rgba(243,238,233,0.4); }
+  .reject-table .ri {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--rose-soft);
+    border: 1.5px solid var(--rose-line);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: var(--rose-2);
+    flex-shrink: 0;
+  }
+  .reject-table .rn {
+    font-weight: 600;
+    color: var(--text);
+    font-size: 0.84rem;
+    margin-bottom: 1px;
+  }
+  .reject-table .rd {
+    font-size: 0.81rem;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+
+  /* ── FOOTER ── */
+  .site-footer {
+    border-top: 1px solid var(--border);
+    padding: 20px 0;
+    margin-top: 8px;
+    background: var(--surface);
+  }
+  .site-footer .container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 15px;
+    font-size: 0.72rem;
+    color: var(--text-3);
+  }
+  .site-footer .ft-name { font-weight: 700; color: var(--text-2); font-size: 0.76rem; }
+  .site-footer .ft-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--border-2); align-self: center; }
+  .site-footer a { color: var(--text-2); text-decoration: none; transition: color 0.2s; }
+  .site-footer a:hover { color: var(--rose-2); }
+
+  /* ── SAMSUNG S22 SPECIFIC TWEAKS ── */
+  @media (max-width: 412px) and (-webkit-device-pixel-ratio: 3) {
+    .container { padding: 0 16px; }
+    .section { padding: 28px 0; }
+    .job-card, .info-card, .edit-col, .hand-col, .light-col,
+    .headmount-text, .sequence-wrap, .warn-box {
+      padding-left: 15px;
+      padding-right: 15px;
+    }
+    .camera-table, .reject-table { min-width: 360px; }
+    .camera-table thead th, .camera-table tbody td,
+    .reject-table thead th, .reject-table tbody td {
+      padding-left: 11px;
+      padding-right: 11px;
+    }
+    .video-card { border-radius: 10px; }
+  }
+
+  /* ── REDUCED MOTION ── */
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    .header-chip .pulse { animation: none; }
+    .video-card, .job-card, .info-card, .hand-col, .edit-col, .light-col,
+    .headmount-img, .step .dot, .header-brand img {
+      transition: none;
+    }
+    .video-card:hover, .job-card:hover, .info-card:hover,
+    .hand-col:hover, .edit-col:hover, .light-col:hover,
+    .headmount-img:hover, .step:hover .dot,
+    .header-brand:hover img {
+      transform: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ HEADER ═══════════════ -->
+<header class="site-header" id="siteHeader">
+  <div class="container">
+    <a href="#" class="header-brand" aria-label="ByP Solutions — Ir al inicio">
+      <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" loading="eager" fetchpriority="high" />
+      <div class="brand-text">
+        <span class="brand-name">ByP Solutions</span>
+        <span class="brand-sub">Operadores IA · Venezuela</span>
+      </div>
+    </a>
+    <div class="header-chip" aria-label="Proyecto activo">
+      <span class="pulse"></span>
+      Proyecto activo
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+<!-- ═══════════════ 1. DESCRIPCIÓN DEL EMPLEO ═══════════════ -->
+<section class="section reveal">
+  <div class="section-label">Descripción del empleo</div>
+  <h2 class="section-title">Agente de Recolección de Video POV</h2>
+  <p class="section-subtitle">
+    ¿Buscas una oportunidad flexible para generar ingresos adicionales desde tu casa?
+  </p>
+  <p class="section-subtitle" style="margin-top:5px;">
+    En <strong>ByP Solutions</strong> contamos con un proyecto de vanguardia para entrenar modelos de
+    <strong>Inteligencia Artificial</strong> y visión computacional. Te invitamos a unirte a nuestro equipo
+    en Venezuela como <strong>Agente de Recolección de Video POV</strong>.
+  </p>
+
+  <div class="job-grid">
+
+    <div class="job-card featured">
+      <h3><span class="num">★</span>Tu misión</h3>
+      <ul class="bullet-list">
+        <li>
+          <strong>Graba videos en primera persona (POV)</strong> realizando actividades cotidianas
+          de tu rutina diaria, utilizando tu <strong>smartphone</strong>.
+        </li>
+        <li>
+          Estos videos son <strong>fundamentales para entrenar a la IA y a los robots domésticos</strong>
+          a comprender y replicar tareas del hogar. Tu perspectiva es el dato que necesitamos.
+        </li>
+      </ul>
+    </div>
+
+    <div class="job-card">
+      <h3><span class="num">01</span>Tus responsabilidades</h3>
+      <ul class="bullet-list">
+        <li>
+          <strong>Graba videos de alta calidad</strong> siguiendo los protocolos específicos
+          de encuadre e iluminación que te indicaremos.
+        </li>
+        <li>
+          <strong>Cumple con los estándares técnicos</strong> de calidad y duración establecidos
+          por el proyecto.
+        </li>
+        <li>
+          <strong>Sube el material a nuestra plataforma</strong> de manera regular y organizada.
+        </li>
+        <li>
+          <strong>Mantén comunicación con nuestro equipo de control de calidad.</strong>
+          Estamos para ayudarte en cualquier duda.
+        </li>
+      </ul>
+    </div>
+
+    <div class="job-card">
+      <h3><span class="num">02</span>Requisitos indispensables</h3>
+      <ul class="bullet-list">
+        <li>
+          <strong>Residencia en Venezuela.</strong>
+        </li>
+        <li>
+          <strong>Smartphone compatible</strong> con cámara ultra gran angular:
+          iPhone 13 o superior, Samsung Galaxy S22 o superior, o Google Pixel 6 o superior.
+        </li>
+        <li>
+          <strong>Conexión a internet de fibra óptica</strong> estable, con buena velocidad de subida.
+        </li>
+        <li>
+          <strong>Disponibilidad de aproximadamente 3 horas diarias</strong> (alrededor de 100 horas
+          al mes).
+        </li>
+        <li>
+          <strong>Ser responsable, detallista,</strong> capaz de seguir instrucciones precisas
+          y con buen manejo de tecnología.
+        </li>
+      </ul>
+    </div>
+
+    <div class="job-card">
+      <h3><span class="num">✓</span>Lo que ofrecemos</h3>
+      <ul class="bullet-list alt">
+        <li>
+          <strong>Flexibilidad total:</strong> trabajo 100% remoto sin horario fijo. Tú defines
+          cuándo y dónde grabar.
+        </li>
+        <li>
+          <strong>Compensación competitiva:</strong> <strong>USD 2.50</strong> por cada hora de video
+          aprobado, pagado mensualmente.
+        </li>
+        <li>
+          <strong>Bonos adicionales:</strong> incentivos por cumplimiento de metas mensuales
+          y bonos de permanencia en el programa.
+        </li>
+        <li>
+          <strong>Capacitación y soporte:</strong> capacitación inicial incluida y acompañamiento
+          técnico constante.
+        </li>
+        <li>
+          <strong>Oportunidad de crecimiento:</strong> posibilidad de escalar a roles de supervisión
+          interna según desempeño.
+        </li>
+        <li>
+          <strong>Hardware provisto:</strong> el soporte de cabeza (headmount) lo enviamos sin costo
+          a tu domicilio.
+        </li>
+      </ul>
+    </div>
+
+  </div>
+</section>
+
+<!-- ═══════════════ 2. CÓMO SE VE UN BUEN CLIP ═══════════════ -->
+<section class="section reveal reveal-delay-1">
+  <div class="section-label">Referencia visual</div>
+  <h2 class="section-title">¿Cómo se ve un buen clip?</h2>
+  <p class="section-subtitle">
+    Observa estos videos de ejemplo para entender el nivel de calidad esperado en grabaciones POV.
+  </p>
+
+   <div class="videos-grid">
+     <div class="video-card" data-video="media/cloth.mp4">
+       <video autoplay muted loop playsinline preload="metadata"></video>
+       <div class="video-tag">1</div>
+       <div class="video-overlay"><span>Ejemplo 1</span></div>
+     </div>
+     <div class="video-card" data-video="media/dishes.mp4">
+       <video autoplay muted loop playsinline preload="metadata"></video>
+       <div class="video-tag">2</div>
+       <div class="video-overlay"><span>Ejemplo 2</span></div>
+     </div>
+     <div class="video-card" data-video="media/example_3.mp4">
+       <video autoplay muted loop playsinline preload="metadata"></video>
+       <div class="video-tag">3</div>
+       <div class="video-overlay"><span>Ejemplo 3</span></div>
+     </div>
+     <div class="video-card" data-video="media/example_4.mp4">
+       <video autoplay muted loop playsinline preload="metadata"></video>
+       <div class="video-tag">4</div>
+       <div class="video-overlay"><span>Ejemplo 4</span></div>
+     </div>
+   </div>
+  <p class="videos-caption">
+    Los videos se reproducen automáticamente. Fíjate en el encuadre, la iluminación y la forma de capturar
+    las manos durante toda la actividad.
+  </p>
+</section>
+
+<!-- ═══════════════ 01 – OBJETIVO DEL PROYECTO ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">01</div>
+    <div style="flex:1;">
+      <div class="section-label">Objetivo del proyecto</div>
+      <h2 class="section-title" style="font-size:1.12rem;">¿Para qué se utilizan estos videos?</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    Recopilamos videos en primera persona de actividades domésticas cotidianas en entornos residenciales reales.
+    Estos videos entrenamos robots humanoides e inteligencias artificiales para comprender y replicar
+    tareas del hogar de forma autónoma.
+  </p>
+
+  <div class="warn-box">
+    <div class="wicon">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Privacidad garantizada: Las caras no deben ser visibles</h3>
+      <p>
+        Ninguna cara debe aparecer en los videos. Esto incluye tu rostro, reflejos en espejos
+        y fotografías o imágenes de personas. La privacidad es fundamental.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 04 – REQUISITOS DEL ENTORNO ═══════════════ -->
+<section class="section reveal reveal-delay-1">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">04</div>
+    <div style="flex:1;">
+      <div class="section-label">Requisitos del entorno</div>
+      <h2 class="section-title" style="font-size:1.12rem;">¿Dónde puedes grabar?</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    El entorno debe ser una vivienda con electrodomésticos y accesorios modernos. Puede ser tu casa
+    o la de un familiar o amigo, siempre que cumpla con los requisitos mínimos.
+  </p>
+
+  <div class="info-grid">
+    <div class="info-card reveal reveal-delay-2">
+      <div class="icon r">🍳</div>
+      <h3>Cocina</h3>
+      <p>Con electrodomésticos modernos y utensilios visibles.</p>
+    </div>
+    <div class="info-card reveal reveal-delay-3">
+      <div class="icon s">🛏️</div>
+      <h3>Dormitorio</h3>
+      <p>Ordenado, con ropa de cama y muebles en buen estado.</p>
+    </div>
+    <div class="info-card reveal reveal-delay-4">
+      <div class="icon l">🛋️</div>
+      <h3>Sala / Living</h3>
+      <p>Con muebles, objetos decorativos y sofás.</p>
+    </div>
+    <div class="info-card reveal reveal-delay-5">
+      <div class="icon p">🚿</div>
+      <h3>Baño</h3>
+      <p>Con productos de higiene y accesorios de uso diario.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 05 – CONFIGURACIÓN HEAD MOUNT ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">05</div>
+    <div style="flex:1;">
+      <div class="section-label">Configuración del head mount</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Cómo montar el teléfono</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    El teléfono debe montarse en una correa para la cabeza (head mount), a la altura de la frente
+    u ojos, con la cámara apuntando hacia abajo aproximadamente 45 grados.
+  </p>
+
+  <div class="headmount-layout">
+    <div class="headmount-img reveal reveal-delay-2">
+      <img src="media/GOODPRACTICE.png" alt="Ejemplo de configuración del head mount" loading="lazy" />
+    </div>
+    <div class="headmount-text reveal reveal-delay-3">
+      <h3><span class="sn">i</span>Instrucciones de montaje</h3>
+
+      <div class="point-row">
+        <div class="pn">1</div>
+        <div class="pt">
+          <strong>Smartphone montado en head mount</strong> a la altura de la frente u ojos.
+        </div>
+      </div>
+      <div class="point-row">
+        <div class="pn">2</div>
+        <div class="pt">
+          <strong>Cámara apuntando hacia abajo</strong> con un ángulo aproximado de 45 grados.
+        </div>
+      </div>
+      <div class="point-row">
+        <div class="pn">3</div>
+        <div class="pt">
+          <strong>Brazos y manos completamente visibles</strong> durante toda la actividad.
+        </div>
+      </div>
+      <div class="point-row">
+        <div class="pn">✕</div>
+        <div class="pt">
+          <strong>No sostengas el teléfono con la mano.</strong> Ambas manos deben permanecer
+          libres para realizar la tarea.
+          <span class="no">❌ Si el teléfono es sostenido con la mano, el video será rechazado.</span>
+        </div>
+      </div>
+      <div class="point-row">
+        <div class="pn">✕</div>
+        <div class="pt">
+          <strong>No apoyes el teléfono en ninguna superficie.</strong> Debe permanecer en la cabeza
+          durante toda la grabación.
+          <span class="no">❌ Si se detecta que fue apoyado, también será rechazado.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 06 – CONFIGURACIÓN DE CÁMARA ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">06</div>
+    <div style="flex:1;">
+      <div class="section-label">Configuración de la cámara</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Ajustes técnicos del smartphone</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    Antes de grabar, configura tu cámara con estos ajustes. Es importante hacerlo desde el principio
+    para evitar problemas con la calidad.
+  </p>
+
+  <div class="table-wrap reveal reveal-delay-2">
+    <table class="camera-table">
+      <thead>
+        <tr>
+          <th style="width:20%;">Parámetro</th>
+          <th style="width:52%;">Especificación</th>
+          <th style="width:28%;">Requisito</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div class="cp">Resolución</div></td>
+          <td><div class="cv">1920×1080 (Full HD) como mínimo.</div></td>
+          <td><span class="cr ok">★ Obligatorio</span></td>
+        </tr>
+        <tr>
+          <td><div class="cp">Frame rate (FPS)</div></td>
+          <td><div class="cv">30 FPS como mínimo (60 FPS recomendado).</div></td>
+          <td><span class="cr ok">★ Obligatorio</span></td>
+        </tr>
+        <tr>
+          <td><div class="cp">Orientación</div></td>
+          <td><div class="cv">Horizontal (landscape), nunca vertical.</div></td>
+          <td><span class="cr no">✕ Rechazo si vertical</span></td>
+        </tr>
+        <tr>
+          <td><div class="cp">Zoom</div></td>
+          <td><div class="cv">0.5× o 0.6× para campo de visión amplio.</div></td>
+          <td><span class="cr ok">★ Obligatorio</span></td>
+        </tr>
+        <tr>
+          <td><div class="cp">Modo de grabación</div></td>
+          <td><div class="cv">Normal, sin cámara lenta.</div></td>
+          <td><span class="cr no">✕ Rechazo si slow-motion</span></td>
+        </tr>
+        <tr>
+          <td><div class="cp">Edición</div></td>
+          <td><div class="cv">Sin filtros, cortes ni efectos. Video crudo directo de la cámara.</div></td>
+          <td><span class="cr no">✕ Rechazo si editado</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="warn-box" style="margin-top:13px;">
+    <div class="wicon">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Importante: Zoom correcto</h3>
+      <p>
+        Configura el zoom en 0.5× o 0.6× antes de empezar a grabar. Si las manos no se ven claramente,
+        el zoom está incorrecto y el video no será aprobado.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 07 – VISIBILIDAD DE MANOS Y CÁMARA ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">07</div>
+    <div style="flex:1;">
+      <div class="section-label">Visibilidad de manos y cámara</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Mantén las manos siempre en cuadro</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    Posiciona la cámara ligeramente hacia abajo para mantener las manos visibles. Todos tus movimientos
+    deben estar dentro del frame.
+  </p>
+
+  <div class="hand-grid">
+    <div class="hand-col do reveal reveal-delay-2">
+      <div class="hh">
+        <div class="hi">✓</div>
+        <div class="ht">Lo que está bien</div>
+      </div>
+      <ul>
+        <li>
+          <strong>Manos y brazos visibles</strong> durante toda la tarea, sin ocultarse.
+        </li>
+        <li>
+          Es aceptable que solo una mano sea visible si la tarea requiere el uso de una.
+        </li>
+        <li>
+          Puedes mover la cabeza naturalmente al caminar o cambiar de habitación.
+        </li>
+      </ul>
+    </div>
+    <div class="hand-col dont reveal reveal-delay-3">
+      <div class="hh">
+        <div class="hi">✕</div>
+        <div class="ht">Lo que debes evitar</div>
+      </div>
+      <ul>
+        <li>
+          <strong>No hagas movimientos bruscos.</strong> El video debe ser fluido y natural.
+        </li>
+        <li>
+          <strong>No tapes la cámara con tu cuerpo o ropa.</strong> Esto oculta lo que necesitamos
+          registrar.
+        </li>
+        <li>
+          No cambies la posición del head mount durante la grabación.
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 08 – SECUENCIA DE INTERACCIÓN ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">08</div>
+    <div style="flex:1;">
+      <div class="section-label">Secuencia de interacción</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Captura la acción completa</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    Cuando agarres un objeto durante la grabación, asegúrate de capturar toda la interacción.
+    Cada acción debe incluir una secuencia completa:
+  </p>
+
+  <div class="sequence-wrap">
+    <div class="sequence-steps">
+      <div class="step">
+        <div class="dot">1</div>
+        <div class="snum">Paso 1</div>
+        <div class="sname">Agarre</div>
+        <div class="sdesc">Agarra el objeto completamente en cuadro.</div>
+      </div>
+      <div class="step">
+        <div class="dot">2</div>
+        <div class="snum">Paso 2</div>
+        <div class="sname">Sostener</div>
+        <div class="sdesc">Mantén el objeto visible mientras lo utilizas.</div>
+      </div>
+      <div class="step">
+        <div class="dot">3</div>
+        <div class="snum">Paso 3</div>
+        <div class="sname">Colocar</div>
+        <div class="sdesc">Coloca el objeto en su lugar sin salir del cuadro.</div>
+      </div>
+      <div class="step">
+        <div class="dot">4</div>
+        <div class="snum">Paso 4</div>
+        <div class="sname">Resultado final</div>
+        <div class="sdesc">Muestra el resultado completado de la tarea.</div>
+      </div>
+    </div>
+
+    <div class="seq-note">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+      </svg>
+      <div>
+        <strong>Ejemplo:</strong> al doblar ropa, levanta y dobla una prenda a la vez manteniéndola
+        completamente en cuadro. Solo pasa a la siguiente después de ubicar la anterior en su lugar.
+      </div>
+    </div>
+
+    <div class="seq-alert">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <strong>Una tarea = un solo clip.</strong> No cortes a mitad de la tarea. Los tiempos de duración
+      dependen del proyecto.
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 09 – ILUMINACIÓN ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">09</div>
+    <div style="flex:1;">
+      <div class="section-label">Iluminación</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Condiciones de luz aceptadas</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    La iluminación afecta directamente la aprobación de tus videos. Ten en cuenta estas condiciones:
+  </p>
+
+  <div class="lighting-grid">
+    <div class="light-col accepted reveal reveal-delay-2">
+      <h3>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l2.4 7.2L22 9.6l-5.6 4.8 1.6 7.2L12 17.6 6 21.6l1.6-7.2L2 9.6l7.6-.4L12 2z"/>
+        </svg>
+        Aceptadas
+      </h3>
+      <ul>
+        <li>
+          Iluminación brillante, luz natural o artificial intensa.
+        </li>
+        <li>
+          Iluminación baja pero no oscuridad total — se deben ver los detalles.
+        </li>
+        <li>
+          Alto contraste con combinación de luz y sombra.
+        </li>
+      </ul>
+    </div>
+    <div class="light-col not-accepted reveal reveal-delay-3">
+      <h3>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+        </svg>
+        No aceptadas
+      </h3>
+      <ul>
+        <li>
+          Luces parpadeantes — no grabes con iluminación intermitente.
+        </li>
+        <li>
+          Sobreexposición — evita zonas completamente blancas sin detalle.
+        </li>
+        <li>
+          Oscuridad extrema — si no se ven claramente las manos, no será aprobado.
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 08 – REGLAS DE EDICIÓN ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">08</div>
+    <div style="flex:1;">
+      <div class="section-label">Reglas de edición</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Los videos deben ser crudos</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    Los videos deben ser grabaciones sin procesar, tal como salen de la cámara.
+    <strong>Cualquier modificación posterior a la grabación resulta en rechazo automático.</strong>
+  </p>
+
+  <div class="editing-grid">
+    <div class="edit-col do reveal reveal-delay-2">
+      <div class="eh">
+        <div class="ei">✓</div>
+        <h3>Video crudo — Permitido</h3>
+      </div>
+      <ul>
+        <li>Grabación continua sin cortes ni pausas innecesarias.</li>
+        <li>Configuración de cámara estándar, sin filtros ni efectos.</li>
+        <li>Video directo del dispositivo sin procesamiento posterior.</li>
+      </ul>
+    </div>
+    <div class="edit-col dont reveal reveal-delay-3">
+      <div class="eh">
+        <div class="ei">✕</div>
+        <h3>Edición — Rechazo automático</h3>
+      </div>
+      <ul>
+        <li>
+          <strong>No cortes los videos.</strong> Deben ser continuos del principio al final.
+        </li>
+        <li>
+          <strong>No agregues filtros</strong> de ningún tipo.
+        </li>
+        <li>
+          <strong>No corrijas color,</strong> brillo ni contraste.
+        </li>
+        <li>
+          <strong>No añadas texto, superposiciones ni efectos.</strong>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ 09 – CRITERIOS DE RECHAZO ═══════════════ -->
+<section class="section reveal">
+  <div style="display:flex;align-items:flex-start;gap:11px;margin-bottom:5px;">
+    <div class="section-number">09</div>
+    <div style="flex:1;">
+      <div class="section-label">Criterios de rechazo</div>
+      <h2 class="section-title" style="font-size:1.12rem;">Errores que resultan en rechazo automático</h2>
+    </div>
+  </div>
+  <p class="section-subtitle" style="margin-bottom:0;">
+    Cualquiera de los siguientes errores resulta en <strong>rechazo automático sin posibilidad
+    de apelación</strong> ni pago. Verifica esto antes de subir:
+  </p>
+
+  <div class="reject-wrap reveal reveal-delay-2">
+    <table class="reject-table">
+      <thead>
+        <tr>
+          <th style="width:4%;"></th>
+          <th style="width:21%;">Error</th>
+          <th style="width:75%;">Descripción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Inactividad</div></td>
+          <td><div class="rd">Pausas mayores a 3 segundos. Debe haber movimiento constante realizando la tarea.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Cara visible</div></td>
+          <td><div class="rd">Cualquier rostro, reflejo o fotografía de personas es motivo de rechazo inmediato.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Documentos personales</div></td>
+          <td><div class="rd">No deben aparecer DNI, datos de celular, correos electrónicos o números personales.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Grabación vertical</div></td>
+          <td><div class="rd">Videos en modo retrato (vertical) son rechazados automáticamente.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Cámara lenta</div></td>
+          <td><div class="rd">Videos en slow-motion no son aceptables bajo ninguna circunstancia.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Sin head mount</div></td>
+          <td><div class="rd">Si se detecta que el teléfono fue sostenido con la mano o apoyado en una superficie.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Zoom incorrecto</div></td>
+          <td><div class="rd">Si el zoom está en 1× o superior y no se ven claramente manos y brazos.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Video invertido</div></td>
+          <td><div class="rd">Videos grabados boca abajo son rechazados directamente.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Video borroso</div></td>
+          <td><div class="rd">Clips desenfocados o con exceso de blur no son aceptables.</div></td>
+        </tr>
+        <tr>
+          <td><div class="ri">!</div></td>
+          <td><div class="rn">Video editado</div></td>
+          <td><div class="rd">Cualquier corte, filtro, efecto o modificación posterior a la grabación.</div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</div><!-- /container -->
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer class="site-footer">
+  <div class="container">
+    <span class="ft-name">ByP Solutions</span>
+    <span class="ft-dot"></span>
+    <span style="color:var(--text-2);">Operadores IA · Venezuela</span>
+    <span class="ft-dot"></span>
+    <a href="mailto:contacto@bysolutions.com">contacto@bysolutions.com</a>
+    <span class="ft-dot"></span>
+    <span>© 2025 ByP Solutions. Derechos reservados.</span>
+    <span class="ft-dot"></span>
+    <span style="color:var(--text-3);">Guía del Operador POV · v1.0</span>
+  </div>
+</footer>
+
+<!-- ═══════════════ VIDEO LOADER — OBFUSCACIÓN DE URLs ═══════════════ -->
+<script>
+(function() {
+  'use strict';
+
+  var VIDEO_SOURCES = {
+    'https://drive.google.com/uc?export=download&id=1mfVbbJBqN1RCtFbadhRRlcLRN4EOtbkb': null,
+    'https://drive.google.com/uc?export=download&id=1j83-TSqZ-Tyrz50eGNHOBHaomTfmasWp': null,
+    'https://trainthemai.com/clips/example_4.mp4': null
+  };
+
+  var loadingInProgress = {};
+  var videoCards = document.querySelectorAll('.video-card');
+
+  function loadVideoAsBlob(card, callback) {
+    if (loadingInProgress[card]) return;
+    loadingInProgress[card] = true;
+
+    var videoEl = card.querySelector('video');
+    var urlAttr = card.getAttribute('data-video');
+    if (!urlAttr || !VIDEO_SOURCES.hasOwnProperty(urlAttr)) {
+      loadingInProgress[card] = false;
+      callback && callback();
+      return;
+    }
+
+    var cached = VIDEO_SOURCES[urlAttr];
+    if (cached) {
+      videoEl.src = cached;
+      loadingInProgress[card] = false;
+      callback && callback();
+      return;
+    }
+
+    var onDone = function(err) {
+      loadingInProgress[card] = false;
+      callback && callback(err);
+    };
+
+    videoEl.load();
+
+    fetch(urlAttr, {
+      mode: 'cors',
+      headers: { 'Accept': 'video/mp4, video/webm, */*' }
+    })
+    .then(function(res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.blob();
+    })
+    .then(function(blob) {
+      var objectUrl = URL.createObjectURL(blob);
+      VIDEO_SOURCES[urlAttr] = objectUrl;
+      videoEl.src = objectUrl;
+      videoEl.load();
+
+      videoEl.play().catch(function() {
+        // autoplay bloqueado
+      });
+    })
+    .catch(function(err) {
+      videoEl.src = urlAttr;
+      videoEl.load();
+      videoEl.play().catch(function() {});
+    })
+    .then(onDone);
+  }
+
+  videoCards.forEach(function(card, index) {
+    setTimeout(function() {
+      loadVideoAsBlob(card);
+    }, index * 350);
+  });
+
+  // ── HEADER SCROLL SHADOW ──────────────────────────────────────────
+  var header = document.getElementById('siteHeader');
+  window.addEventListener('scroll', function() {
+    if (window.pageYOffset > 18 || document.documentElement.scrollTop > 18) {
+      header.classList.add('scrolled');
+    } else {
+      header.classList.remove('scrolled');
+    }
+  }, { passive: true });
+
+  // ── FADE-IN ON SCROLL ─────────────────────────────────────────────
+  var reveals = document.querySelectorAll('.reveal');
+
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    reveals.forEach(function(el) { io.observe(el); });
+  } else {
+    reveals.forEach(function(el) { el.classList.add('visible'); });
+  }
+
+})();
+</script>
+
+</body>
+</html>
