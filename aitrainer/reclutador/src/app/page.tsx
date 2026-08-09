@@ -30,96 +30,98 @@ export default function BypManual() {
 
       {/* HEADER */}
       <header className="border-b bg-white">
-        <div className="mx-auto max-w-[900px] px-6 py-5 flex items-center justify-between">
-          <img src="https://bypsolutionsbpo.com/img/logo.png" alt="Bypsolutions" className="h-10 w-auto object-contain" />
-          <span className="text-[11px] font-bold tracking-wide" style={{ color: navy }}>MANUAL DEL RECLUTADOR</span>
+        <div className="mx-auto max-w-[900px] px-4 py-4 sm:px-6 sm:py-5 flex items-center gap-3">
+          <img src="https://bypsolutionsbpo.com/img/logo.png" alt="Bypsolutions" className="h-8 w-auto sm:h-10 object-contain" />
+          <span className="text-[11px] sm:text-xs font-bold tracking-wide leading-tight" style={{ color: navy }}>
+            MANUAL DEL<br className="sm:hidden" /> RECLUTADOR
+          </span>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[900px] px-6 py-10 space-y-8">
+      <main className="mx-auto max-w-[900px] px-4 py-6 sm:px-6 sm:py-10 space-y-6 sm:space-y-8">
 
         {/* OBJETIVO ÚNICO */}
-        <section className="rounded-2xl p-8 text-white text-center" style={{ background: `linear-gradient(135deg, ${navyDeep}, ${navy})` }}>
-          <p className="text-[12px] tracking-[0.2em] opacity-70">TU ÚNICO OBJETIVO</p>
-          <h1 className="mt-3 text-[28px] md:text-[34px] font-extrabold leading-tight">
+        <section className="rounded-2xl p-6 sm:p-8 text-white text-center" style={{ background: `linear-gradient(135deg, ${navyDeep}, ${navy})` }}>
+          <p className="text-[11px] sm:text-xs tracking-[0.2em] opacity-70 font-semibold">TU ÚNICO OBJETIVO</p>
+          <h1 className="mt-3 text-[22px] sm:text-[28px] md:text-[34px] font-extrabold leading-tight">
             Garantizar 20 agentes de tu equipo<br />haciendo 100 horas cada mes.
           </h1>
-          <p className="mt-3 text-[14px] opacity-80">Todo lo demás es secundario. Si alguien se va, reemplázalo de inmediato.</p>
+          <p className="mt-3 text-[13px] sm:text-sm opacity-80">Todo lo demás es secundario. Si alguien se va, reemplázalo de inmediato.</p>
         </section>
 
         {/* INFORMACIÓN CLAVE */}
-        <section className="rounded-2xl border bg-white p-6 space-y-8">
+        <section className="rounded-2xl border bg-white p-5 sm:p-6 space-y-6 sm:space-y-8">
           <div>
-            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>📱 1. ¿De qué trata el trabajo de los agentes?</h2>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Nuestros agentes grabarán videos en primera persona (POV) de sus tareas cotidianas en casa (limpiar, cocinar, organizar).</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>El equipo:</b> Usarán su propio teléfono (solo iPhone 13+, Samsung S22+ o Pixel 6+) y un soporte de cabeza (headmount) que la empresa les enviará gratis a su casa.</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>El propósito:</b> Estos videos se usan para entrenar Inteligencia Artificial y robótica. No se graban rostros.</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>La meta:</b> Cada agente debe grabar un mínimo de 100 horas al mes.</p>
+            <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>📱 1. ¿De qué trata el trabajo de los agentes?</h2>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Nuestros agentes grabarán videos en primera persona (POV) de sus tareas cotidianas en casa (limpiar, cocinar, organizar).</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>El equipo:</b> Usarán su propio teléfono (solo iPhone 13+, Samsung S22+ o Pixel 6+) y un soporte de cabeza (headmount) que la empresa les enviará gratis a su casa.</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>El propósito:</b> Estos videos se usan para entrenar Inteligencia Artificial y robótica. No se graban rostros.</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>La meta:</b> Cada agente debe grabar un mínimo de 100 horas al mes.</p>
           </div>
           <div>
-            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>🎯 2. Tus responsabilidades como Reclutador (Account Manager)</h2>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Tu objetivo no es solo contratar, sino retener y liderar a tu equipo para que cumplan sus horas.</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Filtrar:</b> Asegurar que cada candidato tenga el teléfono correcto y fibra óptica. (Filtro estricto).</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Contratar:</b> Sumar un mínimo de 5 agentes calificados a la semana.</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Retener:</b> Mantener una cartera activa de 20 agentes mínimos.</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Seguimiento:</b> Monitorear diariamente a tus agentes y escribirles para asegurar que cumplan su cuota diaria (aprox. 3.3 horas/día) para llegar a las 100 horas mensuales. Si alguien se retira, debes reemplazarlo rápido.</p>
+            <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>🎯 2. Tus responsabilidades como Reclutador (Account Manager)</h2>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Tu objetivo no es solo contratar, sino retener y liderar a tu equipo para que cumplan sus horas.</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Filtrar:</b> Asegurar que cada candidato tenga el teléfono correcto y fibra óptica. (Filtro estricto).</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Contratar:</b> Sumar un mínimo de 5 agentes calificados a la semana.</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Retener:</b> Mantener una cartera activa de 20 agentes mínimos.</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Seguimiento:</b> Monitorear diariamente a tus agentes y escribirles para asegurar que cumplan su cuota diaria (aprox. 3.3 horas/día) para llegar a las 100 horas mensuales. Si alguien se retira, debes reemplazarlo rápido.</p>
           </div>
           <div>
-            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>💰 3. Tu Estructura de Pagos (Mes Vencido)</h2>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Ganarás un sueldo híbrido diseñado para premiar el éxito de tu equipo:</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">💵 <b>Salario Base:</b> $200 USD mensuales fijos por cumplir tus funciones de gestión.</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">🏆 <b>Bono por Agente:</b> $15 USD extra por cada agente de tu cartera que complete sus 100 horas en el mes. (Con tu meta de 20 agentes, sumas $300 USD aquí).</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal son 2,000 horas al mes (20 agentes x 100 hrs). Por cada hora extra que tu equipo produzca por encima de esas 2,000, tú ganas $0.30 USD adicionales. ¡No hay límite!</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed"><b>Ingreso proyectado cumpliendo la meta base: $500 USD mensuales.</b></p>
+            <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>💰 3. Tu Estructura de Pagos (Mes Vencido)</h2>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Ganarás un sueldo híbrido diseñado para premiar el éxito de tu equipo:</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">💵 <b>Salario Base:</b> $200 USD mensuales fijos por cumplir tus funciones de gestión.</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🏆 <b>Bono por Agente:</b> $15 USD extra por cada agente de tu cartera que complete sus 100 horas en el mes. (Con tu meta de 20 agentes, sumas $300 USD aquí).</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal son 2,000 horas al mes (20 agentes x 100 hrs). Por cada hora extra que tu equipo produzca por encima de esas 2,000, tú ganas $0.30 USD adicionales. ¡No hay límite!</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Ingreso proyectado cumpliendo la meta base: $500 USD mensuales.</b></p>
           </div>
           <div>
-            <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>🤝 4. El Sistema de Referidos (Tu arma secreta)</h2>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">Tenemos un sistema donde el agente gana $20 USD por cada amigo (con el teléfono adecuado) que refiera al proyecto y que logre completar sus primeras 100 HORAS</p>
-            <p className="mt-2 text-[13px] text-slate-600 leading-relaxed">¿Cómo te beneficia a ti? Ese referido entra automáticamente a tu cartera de agentes. Esto significa que tus propios agentes te ayudarán a buscar personal calificado, llenando tu cuota más rápido para que cobres tus bonos de $15 USD y tus horas extra sin que tú tengas que salir a buscar la mitad de los candidatos.</p>
+            <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>🤝 4. El Sistema de Referidos (Tu arma secreta)</h2>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Tenemos un sistema donde el agente gana $20 USD por cada amigo (con el teléfono adecuado) que refiera al proyecto y que logre completar sus primeras 100 HORAS</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">¿Cómo te beneficia a ti? Ese referido entra automáticamente a tu cartera de agentes. Esto significa que tus propios agentes te ayudarán a buscar personal calificado, llenando tu cuota más rápido para que cobres tus bonos de $15 USD y tus horas extra sin que tú tengas que salir a buscar la mitad de los candidatos.</p>
           </div>
         </section>
 
         {/* LAS 4 SEMANAS */}
-        <section className="rounded-2xl border bg-white p-6">
-          <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>Mes 1: las 4 semanas críticas</h2>
-          <p className="mt-1 text-[13px] text-slate-500">5 agentes nuevos cada semana hasta llegar a 20.</p>
+        <section className="rounded-2xl border bg-white p-5 sm:p-6">
+          <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>Mes 1: las 4 semanas críticas</h2>
+          <p className="mt-1 text-[13px] sm:text-sm text-slate-500">5 agentes nuevos cada semana hasta llegar a 20.</p>
 
-          <div className="mt-5 grid grid-cols-4 gap-2">
+          <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             {weeks.map((w, i) => (
-              <div key={w.w} className="rounded-xl border p-3 text-center" style={{ borderColor: i === 3 ? gold : "#E2E8F0", background: i === 3 ? cream : "white" }}>
-                <p className="text-[10px] font-bold text-slate-400">{w.w.toUpperCase()}</p>
-                <p className="mt-2 text-[20px] font-extrabold" style={{ color: navy }}>+5</p>
-                <p className="mt-1 text-[11px] text-slate-500">{w.acumulado}</p>
+              <div key={w.w} className="rounded-xl border p-3 sm:p-4 text-center" style={{ borderColor: i === 3 ? gold : "#E2E8F0", background: i === 3 ? cream : "white" }}>
+                <p className="text-[10px] sm:text-xs font-bold text-slate-400">{w.w.toUpperCase()}</p>
+                <p className="mt-2 text-[20px] sm:text-[24px] font-extrabold" style={{ color: navy }}>+5</p>
+                <p className="mt-1 text-[11px] sm:text-xs text-slate-500 leading-tight">{w.acumulado}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-600">
+          <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[13px] sm:text-sm leading-relaxed text-slate-600">
             Desde el mes 2 en adelante: no reclutas 20 de nuevo. Solo mantienes los 20. <b style={{ color: navy }}>Si uno sale, entra otro de inmediato.</b>
           </div>
         </section>
 
         {/* HEADMOUNTS */}
-        <section className="rounded-2xl border bg-white p-6">
-          <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>Headmounts: recíclalos</h2>
-          <div className="mt-4 flex items-center gap-2 text-[13px]">
-            <span className="rounded-full px-3 py-1.5 font-bold text-white" style={{ background: navy }}>Recibes</span>
+        <section className="rounded-2xl border bg-white p-5 sm:p-6">
+          <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>Headmounts: recíclalos</h2>
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px] sm:text-[13px]">
+            <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: navy }}>Recibes</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded-full px-3 py-1.5 font-bold text-white" style={{ background: navy }}>Entregas al agente</span>
+            <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: navy }}>Entregas al agente</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded-full px-3 py-1.5 font-bold text-white" style={{ background: "#DC2626" }}>Agente se va</span>
+            <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: "#DC2626" }}>Agente se va</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded-full px-3 py-1.5 font-bold text-white" style={{ background: gold, color: navyDeep }}>Recuperas headmount</span>
+            <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: gold, color: navyDeep }}>Recuperas headmount</span>
             <span className="text-slate-400">→</span>
-            <span className="rounded-full px-3 py-1.5 font-bold text-white" style={{ background: navy }}>Se lo das al reemplazo</span>
+            <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: navy }}>Se lo das al reemplazo</span>
           </div>
-          <p className="mt-4 text-[13px] text-slate-500">Antes de que alguien se retire, pide el headmount de vuelta. Sin headmount, no reemplazas.</p>
+          <p className="mt-4 text-[13px] sm:text-sm text-slate-500">Antes de que alguien se retire, pide el headmount de vuelta. Sin headmount, no reemplazas.</p>
         </section>
 
         {/* FILTRO */}
-        <section className="rounded-2xl border bg-white p-6">
-          <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>Filtro de entrada</h2>
-          <p className="mt-1 text-[13px] text-slate-500">3 filtros en orden. Si falla alguno, no pasa.</p>
+        <section className="rounded-2xl border bg-white p-5 sm:p-6">
+          <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>Filtro de entrada</h2>
+          <p className="mt-1 text-[13px] sm:text-sm text-slate-500">3 filtros en orden. Si falla alguno, no pasa.</p>
 
           <div className="mt-5 space-y-3">
             {[
@@ -144,10 +146,10 @@ export default function BypManual() {
             ].map((f) => (
               <div key={f.n} className="rounded-xl border p-4">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full text-white text-[12px] font-bold" style={{ background: navy }}>{f.n}</span>
-                  <p className="text-[14px] font-bold" style={{ color: navy }}>{f.title}</p>
+                  <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full text-white text-[12px] sm:text-sm font-bold" style={{ background: navy }}>{f.n}</span>
+                  <p className="text-[14px] sm:text-base font-bold leading-snug" style={{ color: navy }}>{f.title}</p>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-3 text-[13px]">
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 text-[13px] sm:text-sm">
                   <div className="rounded-lg bg-green-50 border border-green-200 p-3">
                     <p className="font-bold text-green-800">✔ Aprobado</p>
                     <p className="mt-1 text-green-900">{f.ok}</p>
@@ -164,33 +166,54 @@ export default function BypManual() {
 
         {/* PAGO + CALCULADORA */}
         <section className="rounded-2xl border-2 overflow-hidden" style={{ borderColor: gold }}>
-          <div className="grid md:grid-cols-2">
-            <div className="p-6 bg-white">
-              <h2 className="text-[17px] font-extrabold" style={{ color: navy }}>Tu pago (mes vencido)</h2>
-              <ul className="mt-4 space-y-2 text-[13px]">
+          <div className="grid grid-cols-1 md:grid-cols-2">
+            <div className="p-5 sm:p-6 bg-white">
+              <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>Tu pago (mes vencido)</h2>
+              <ul className="mt-4 space-y-2 text-[13px] sm:text-sm">
                 <li className="flex justify-between border-b pb-2"><span className="text-slate-500">Base</span><span className="font-bold">$200</span></li>
                 <li className="flex justify-between border-b pb-2"><span className="text-slate-500">$15 x agente con 100h</span><span className="font-bold">hasta $300</span></li>
                 <li className="flex justify-between"><span className="text-slate-500">$0.30 x hora sobre 2,000h</span><span className="font-bold">sin límite</span></li>
               </ul>
-              <p className="mt-4 text-[12px] text-slate-400">Meta mínima esperada: 20 agentes + 2,000 horas en tu equipo.</p>
+              <p className="mt-4 text-[12px] sm:text-xs text-slate-400">Meta mínima esperada: 20 agentes + 2,000 horas en tu equipo.</p>
             </div>
 
-            <div className="p-6 text-white" style={{ background: navyDeep }}>
-              <p className="text-[13px] font-bold">🧮 Calculadora</p>
+            <div className="p-5 sm:p-6 text-white" style={{ background: navyDeep }}>
+              <p className="text-sm sm:text-[13px] font-bold">🧮 Calculadora</p>
 
-              <label className="mt-4 flex justify-between text-[12px] opacity-80"><span>Agentes con 100h</span><span className="font-bold" style={{ color: gold }}>{agents}</span></label>
-              <input type="range" min={0} max={30} value={agents} onChange={(e) => { const a = +e.target.value; setAgents(a); if (hours > a * 160) setHours(a * 160); }} className="w-full accent-[#C49A4B]" />
+              <label className="mt-4 flex justify-between text-[12px] sm:text-xs opacity-80">
+                <span>Agentes con 100h</span>
+                <span className="font-bold" style={{ color: gold }}>{agents}</span>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={30}
+                value={agents}
+                onChange={(e) => { const a = +e.target.value; setAgents(a); if (hours > a * 160) setHours(a * 160); }}
+                className="mt-2 w-full h-2 accent-[#C49A4B]"
+              />
 
-              <label className="mt-4 flex justify-between text-[12px] opacity-80"><span>Horas totales del equipo</span><span className="font-bold" style={{ color: gold }}>{hours}</span></label>
-              <input type="range" min={0} max={4800} step={50} value={hours} onChange={(e) => setHours(Math.min(+e.target.value, agents * 160))} className="w-full accent-[#C49A4B]" />
-              <p className="mt-1 text-[10px] opacity-60">Máx {agents * 160}h ({agents} agentes × 160h)</p>
+              <label className="mt-4 flex justify-between text-[12px] sm:text-xs opacity-80">
+                <span>Horas totales del equipo</span>
+                <span className="font-bold" style={{ color: gold }}>{hours}</span>
+              </label>
+              <input
+                type="range"
+                min={0}
+                max={4800}
+                step={50}
+                value={hours}
+                onChange={(e) => setHours(Math.min(+e.target.value, agents * 160))}
+                className="mt-2 w-full h-2 accent-[#C49A4B]"
+              />
+              <p className="mt-1 text-[10px] sm:text-xs opacity-60">Máx {agents * 160}h ({agents} agentes × 160h)</p>
 
               <div className="mt-5 rounded-xl bg-white/10 p-4">
-                <div className="flex justify-between text-[22px] font-extrabold">
+                <div className="flex justify-between text-[20px] sm:text-[22px] font-extrabold">
                   <span>Total</span>
                   <span style={{ color: gold }}>${total.toFixed(2)}</span>
                 </div>
-                <p className={`mt-2 text-center text-[11px] font-bold rounded-full py-1 ${ok ? "bg-green-500" : "bg-red-500/30 border border-red-400"}`}>
+                <p className={`mt-2 text-center text-[11px] sm:text-xs font-bold rounded-full py-1 ${ok ? "bg-green-500" : "bg-red-500/30 border border-red-400"}`}>
                   {ok ? "✅ Meta mínima cumplida" : "⚠️ Falta llegar a 20 agentes / 2,000h"}
                 </p>
               </div>
@@ -198,7 +221,7 @@ export default function BypManual() {
           </div>
         </section>
 
-        <p className="text-center text-[11px] text-slate-400 pb-6">Bypsolutions BPO • Confidencial • Proyecto Empowerlink BPO</p>
+        <p className="text-center text-[11px] sm:text-xs text-slate-400 pb-6">Bypsolutions BPO • Confidencial • Proyecto Empowerlink BPO</p>
       </main>
     </div>
   );
