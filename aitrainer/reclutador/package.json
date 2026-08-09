@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node -e \"const fs=require('fs');const src='out';const dst='dist';if(fs.existsSync(dst))fs.rmSync(dst,{recursive:true});fs.cpSync(src,dst,{recursive:true})\"",
+    "postbuild": "node -e \"const fs=require('fs');const path=require('path');const src='out';const dst='dist';const sub='aitrainer/reclutador';if(fs.existsSync(dst))fs.rmSync(dst,{recursive:true});fs.mkdirSync(dst,{recursive:true});fs.cpSync(src,path.join(dst,sub),{recursive:true})\"",
     "start": "next start",
     "deploy": "npm run build && npx wrangler pages deploy dist --project-name=byp-solutions",
     "lint": "eslint .",
