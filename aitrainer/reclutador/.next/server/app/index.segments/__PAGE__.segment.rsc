@@ -1,9 +1,9 @@
 1:"$Sreact.fragment"
 2:I[50831,["/aitrainer/reclutador/_next/static/chunks/15o2iscaixtw5.js"],"ClientPageRoot"]
-3:I[67885,["/aitrainer/reclutador/_next/static/chunks/15o2iscaixtw5.js","/aitrainer/reclutador/_next/static/chunks/0imrid.75g5gb.js"],"default"]
+3:I[67885,["/aitrainer/reclutador/_next/static/chunks/15o2iscaixtw5.js","/aitrainer/reclutador/_next/static/chunks/0s7lnzxdr0x3-.js"],"default"]
 6:I[37669,["/aitrainer/reclutador/_next/static/chunks/15o2iscaixtw5.js"],"OutletBoundary"]
 7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/aitrainer/reclutador/_next/static/chunks/0imrid.75g5gb.js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"S-N5svZnDhoobHOq4PJbq"}
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/aitrainer/reclutador/_next/static/chunks/0s7lnzxdr0x3-.js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"aSL20n-tAifqtjA1qxdtX"}
 4:{}
 5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
 8:null

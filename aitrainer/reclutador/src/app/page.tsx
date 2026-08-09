@@ -112,6 +112,7 @@ export default function BypManual() {
             <span className="hidden sm:inline text-slate-400">→</span>
             <span className="sm:hidden text-center text-slate-400">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white text-center" style={{ background: "#DC2626" }}>Agente se va</span>
+            <span className="hidden sm:block w-full"></span>
             <span className="hidden sm:inline text-slate-400">→</span>
             <span className="sm:hidden text-center text-slate-400">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white text-center" style={{ background: gold, color: navyDeep }}>Recuperas headmount</span>
