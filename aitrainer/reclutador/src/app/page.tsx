@@ -104,15 +104,19 @@ export default function BypManual() {
         {/* HEADMOUNTS */}
         <section className="rounded-2xl border bg-white p-5 sm:p-6">
           <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>Headmounts: recíclalos</h2>
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[12px] sm:text-[13px]">
+          <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2 sm:gap-2 text-[12px] sm:text-[13px]">
             <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: navy }}>Recibes</span>
-            <span className="text-slate-400">→</span>
+            <span className="hidden sm:inline text-slate-400">→</span>
+            <span className="sm:hidden text-slate-400 self-center">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: navy }}>Entregas al agente</span>
-            <span className="text-slate-400">→</span>
+            <span className="hidden sm:inline text-slate-400">→</span>
+            <span className="sm:hidden text-slate-400 self-center">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: "#DC2626" }}>Agente se va</span>
-            <span className="text-slate-400">→</span>
+            <span className="hidden sm:inline text-slate-400">→</span>
+            <span className="sm:hidden text-slate-400 self-center">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: gold, color: navyDeep }}>Recuperas headmount</span>
-            <span className="text-slate-400">→</span>
+            <span className="hidden sm:inline text-slate-400">→</span>
+            <span className="sm:hidden text-slate-400 self-center">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white whitespace-nowrap" style={{ background: navy }}>Se lo das al reemplazo</span>
           </div>
           <p className="mt-4 text-[13px] sm:text-sm text-slate-500">Antes de que alguien se retire, pide el headmount de vuelta. Sin headmount, no reemplazas.</p>
