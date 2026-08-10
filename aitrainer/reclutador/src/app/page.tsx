@@ -142,7 +142,7 @@ export default function BypManual() {
             <span className="sm:hidden text-center text-slate-400">↓</span>
             <span className="rounded-full px-3 py-1.5 font-bold text-white text-center" style={{ background: navy }}>Se lo das al reemplazo</span>
           </div>
-          <p className="mt-4 text-[13px] sm:text-sm text-slate-500">Antes de que alguien se retire, pide el headmount de vuelta. Sin headmount, no reemplazas.</p>
+
         </section>
 
         {/* FILTRO */}
