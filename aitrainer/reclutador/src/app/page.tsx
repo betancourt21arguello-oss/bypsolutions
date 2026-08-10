@@ -15,8 +15,10 @@ export default function BypManual() {
   const bonus = agents * 15;
   const minHours = agents * 100;
   const extra = Math.max(0, hours - minHours) * 0.15;
-  const total = base + bonus + extra;
+  const eliteBonus = agents > 0 && hours / agents >= 150 ? 50 : 0;
+  const total = base + bonus + extra + eliteBonus;
   const ok = agents >= 20 && hours >= minHours;
+  const elite = agents > 0 && hours / agents >= 150;
 
   const weeks = [
     { w: "Semana 1", meta: "5 agentes nuevos", acumulado: "5 activos" },
@@ -27,7 +29,7 @@ export default function BypManual() {
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#0F172A]">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');body{font-family:'Inter',sans-serif}`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');body{font-family:'Inter',sans-serif}@keyframes elitePulse{0%,100%{box-shadow:0 0 0 0 rgba(196,154,75,0.6)}50%{box-shadow:0 0 0 8px rgba(196,154,75,0)}}@keyframes eliteShine{0%{background-position:-200% center}100%{background-position:200% center}}.elite-active{animation:elitePulse 2s infinite}.elite-shine{background:linear-gradient(90deg,${navyDeep} 0%,${gold} 50%,${navyDeep} 100%);background-size:200% auto;animation:eliteShine 3s linear infinite}`}</style>
 
       {/* HEADER */}
       <header className="border-b bg-white">
@@ -72,8 +74,9 @@ export default function BypManual() {
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Ganarás un sueldo híbrido diseñado para premiar el éxito de tu equipo:</p>
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">💵 <b>Salario Base:</b> $200 USD mensuales fijos por cumplir tus funciones de gestión.</p>
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🏆 <b>Bono por Agente:</b> $15 USD extra por cada agente de tu cartera que complete sus 100 horas en el mes. (Con tu meta de 20 agentes, sumas $300 USD aquí).</p>
-            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal mínima es de 100 horas por agente. Por cada hora extra que tu equipo produzca por encima de esa meta, tú ganas $0.15 USD adicionales. ¡No hay límite!</p>
-            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Ingreso proyectado cumpliendo la meta base: $500 USD mensuales.</b></p>
+             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal mínima es de 100 horas por agente. Por cada hora extra que tu equipo produzca por encima de esa meta, tú ganas $0.15 USD adicionales. ¡No hay límite!</p>
+             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">👑 <b>Bono de Célula Élite:</b> Si el promedio de producción de toda tu cartera de agentes es de 150 horas o más al cierre del mes, desbloqueas un bono fijo de $50 USD. (No importa el tamaño de tu equipo; si tienes 25 agentes, tu equipo debe sumar 3,750 horas para que cobres este premio a tu liderazgo).</p>
+             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Ingreso proyectado cumpliendo la meta base: $500 USD mensuales.</b></p>
           </div>
           <div>
             <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>🤝 4. El Sistema de Referidos (Tu arma secreta)</h2>
@@ -233,17 +236,30 @@ export default function BypManual() {
                 onChange={(e) => setHours(Math.min(+e.target.value, agents * 160))}
                 className="mt-2 w-full h-2 accent-[#C49A4B]"
               />
-              <p className="mt-1 text-[10px] sm:text-xs opacity-60">Máx {agents * 160}h ({agents} agentes × 160h)</p>
+               <p className="mt-1 text-[10px] sm:text-xs opacity-60">Máx {agents * 160}h ({agents} agentes × 160h)</p>
 
-              <div className="mt-5 rounded-xl bg-white/10 p-4">
-                <div className="flex justify-between text-[20px] sm:text-[22px] font-extrabold">
-                  <span>Total</span>
-                  <span style={{ color: gold }}>${total.toFixed(2)}</span>
-                </div>
-                <p className={`mt-2 text-center text-[11px] sm:text-xs font-bold rounded-full py-1 ${ok ? "bg-green-500" : "bg-red-500/30 border border-red-400"}`}>
-                  {ok ? "✅ Meta mínima cumplida" : "⚠️ Falta llegar a 20 agentes / " + (agents * 100) + "h"}
-                </p>
-              </div>
+               {elite && (
+                 <div className="mt-4 rounded-xl p-3 text-center elite-active elite-shine text-white">
+                   <p className="text-[11px] sm:text-xs font-bold tracking-wide">👑 CÉLULA ÉLITE ACTIVADA</p>
+                   <p className="mt-1 text-[10px] sm:text-xs opacity-90">Promedio: {(hours / agents).toFixed(1)}h/agente ≥ 150h</p>
+                 </div>
+               )}
+
+               <div className="mt-5 rounded-xl bg-white/10 p-4">
+                 <div className="flex justify-between text-[20px] sm:text-[22px] font-extrabold">
+                   <span>Total</span>
+                   <span style={{ color: gold }}>${total.toFixed(2)}</span>
+                 </div>
+                 <div className="mt-2 space-y-1 text-[11px] sm:text-xs">
+                   <div className="flex justify-between"><span className="opacity-80">Base</span><span>$200.00</span></div>
+                   <div className="flex justify-between"><span className="opacity-80">Bono agentes ({agents} × $15)</span><span>${bonus.toFixed(2)}</span></div>
+                   <div className="flex justify-between"><span className="opacity-80">Horas extra</span><span>${extra.toFixed(2)}</span></div>
+                   {elite && <div className="flex justify-between text-[#C49A4B]"><span className="font-bold">👑 Célula Élite</span><span className="font-bold">+$50.00</span></div>}
+                 </div>
+                 <p className={`mt-3 text-center text-[11px] sm:text-xs font-bold rounded-full py-1 ${ok ? "bg-green-500" : "bg-red-500/30 border border-red-400"}`}>
+                   {ok ? "✅ Meta mínima cumplida" : "⚠️ Falta llegar a 20 agentes / " + (agents * 100) + "h"}
+                 </p>
+               </div>
             </div>
           </div>
         </section>
