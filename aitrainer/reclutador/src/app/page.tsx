@@ -13,9 +13,10 @@ export default function BypManual() {
 
   const base = 200;
   const bonus = agents * 15;
-  const extra = Math.max(0, hours - 2000) * 0.3;
+  const minHours = agents * 100;
+  const extra = Math.max(0, hours - minHours) * 0.15;
   const total = base + bonus + extra;
-  const ok = agents >= 20 && hours >= 2000;
+  const ok = agents >= 20 && hours >= minHours;
 
   const weeks = [
     { w: "Semana 1", meta: "5 agentes nuevos", acumulado: "5 activos" },
@@ -71,7 +72,7 @@ export default function BypManual() {
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Ganarás un sueldo híbrido diseñado para premiar el éxito de tu equipo:</p>
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">💵 <b>Salario Base:</b> $200 USD mensuales fijos por cumplir tus funciones de gestión.</p>
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🏆 <b>Bono por Agente:</b> $15 USD extra por cada agente de tu cartera que complete sus 100 horas en el mes. (Con tu meta de 20 agentes, sumas $300 USD aquí).</p>
-            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal son 2,000 horas al mes (20 agentes x 100 hrs). Por cada hora extra que tu equipo produzca por encima de esas 2,000, tú ganas $0.30 USD adicionales. ¡No hay límite!</p>
+            <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">🚀 <b>Bono de Excelencia:</b> Tu meta grupal mínima es de 100 horas por agente. Por cada hora extra que tu equipo produzca por encima de esa meta, tú ganas $0.15 USD adicionales. ¡No hay límite!</p>
             <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed"><b>Ingreso proyectado cumpliendo la meta base: $500 USD mensuales.</b></p>
           </div>
           <div>
@@ -177,7 +178,7 @@ export default function BypManual() {
               <ul className="mt-4 space-y-2 text-[13px] sm:text-sm">
                 <li className="flex justify-between border-b pb-2"><span className="text-slate-500">Base</span><span className="font-bold">$200</span></li>
                 <li className="flex justify-between border-b pb-2"><span className="text-slate-500">$15 x agente con 100h</span><span className="font-bold">hasta $300</span></li>
-                <li className="flex justify-between"><span className="text-slate-500">$0.30 x hora sobre 2,000h</span><span className="font-bold">sin límite</span></li>
+                <li className="flex justify-between"><span className="text-slate-500">$0.15 x hora extra sobre la meta</span><span className="font-bold">sin límite</span></li>
               </ul>
               <p className="mt-4 text-[12px] sm:text-xs text-slate-400">Meta mínima esperada: 20 agentes + 2,000 horas en tu equipo.</p>
             </div>
@@ -219,7 +220,7 @@ export default function BypManual() {
                   <span style={{ color: gold }}>${total.toFixed(2)}</span>
                 </div>
                 <p className={`mt-2 text-center text-[11px] sm:text-xs font-bold rounded-full py-1 ${ok ? "bg-green-500" : "bg-red-500/30 border border-red-400"}`}>
-                  {ok ? "✅ Meta mínima cumplida" : "⚠️ Falta llegar a 20 agentes / 2,000h"}
+                  {ok ? "✅ Meta mínima cumplida" : "⚠️ Falta llegar a 20 agentes / " + (agents * 100) + "h"}
                 </p>
               </div>
             </div>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Guía del Operador POV — ByP Solutions</title>
 <style>
+
   :root {
     --bg:       #faf7f4;
     --bg-2:     #f3eee9;
@@ -65,7 +66,80 @@
       radial-gradient(ellipse 70% 40% at 50% 0%, rgba(224,120,136,0.045) 0%, transparent 65%),
       radial-gradient(ellipse 50% 30% at 85% 100%, rgba(122,165,110,0.03) 0%, transparent 60%);
   }
-
+/* ── ESTILOS PARA LA CAJA DE PAGOS Y ALERTAS (JOB CARD) ── */
+  .tier-box {
+    margin: 12px 0;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+  }
+  .tier-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--border-2);
+    font-size: 0.8rem;
+    color: var(--text-2);
+  }
+  .tier-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .tier-row:first-child {
+    padding-top: 0;
+  }
+  .tier-label {
+    flex: 1;
+    font-size: 0.72rem;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .tier-calc {
+    flex: 1;
+    text-align: center;
+  }
+  .tier-total {
+    flex: 0.8;
+    text-align: right;
+    color: var(--text);
+  }
+  .tier-row.highlight {
+    color: var(--sage-2);
+  }
+  .tier-row.highlight .tier-label {
+    color: var(--sage-2);
+    font-weight: 700;
+  }
+  .tier-row.highlight .tier-total {
+    color: var(--sage-2);
+    font-size: 0.85rem;
+  }
+  
+  .qc-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-line);
+    color: #7a5818;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    line-height: 1.5;
+    margin-top: 12px;
+    margin-bottom: 8px;
+  }
+  .qc-warning svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--amber);
+  }
+  .qc-warning strong {
+    color: var(--amber);
+  }
   ::selection { background: var(--rose); color: #fff; }
 
   ::-webkit-scrollbar { width: 5px; }
@@ -994,8 +1068,7 @@
   <div class="section-label">Descripción del empleo</div>
   <h2 class="section-title">Agente de Recolección de Video POV</h2>
   <p class="section-subtitle">
-    ¿Buscas una oportunidad flexible para generar ingresos adicionales desde tu casa?
-  </p>
+Tienes la disciplina para mantener un alto rendimiento documentando tu rutina diaria? Buscamos operadores comprometidos para un rol de alta exigencia.  </p>
   <p class="section-subtitle" style="margin-top:5px;">
     En <strong>ByP Solutions</strong> contamos con un proyecto de vanguardia para entrenar modelos de
     <strong>Inteligencia Artificial</strong> y visión computacional. Te invitamos a unirte a nuestro equipo
@@ -1047,49 +1120,72 @@
         </li>
         <li>
           <strong>Smartphone compatible</strong> con cámara ultra gran angular:
-          iPhone 13 o superior, Samsung Galaxy S22 o superior, o Google Pixel 6 o superior.
+          iPhone 12 o superior, Samsung Galaxy S22 o superior, o Google Pixel 6 o superior.
         </li>
         <li>
           <strong>Conexión a internet de fibra óptica</strong> estable, con buena velocidad de subida.
         </li>
         <li>
-          <strong>Disponibilidad de 6 horas diarias de lunes a viernes</strong> (mínimo 120 horas
+          <strong>Disponibilidad de 6 horas diarias de lunes a viernes</strong> (mínimo 101 horas
           al mes).
         </li>
         <li>
           <strong>Ser responsable, detallista,</strong> capaz de seguir instrucciones precisas
           y con buen manejo de tecnología.
         </li>
+                <li>
+          <strong>Resistencia física y constancia:</strong> Portar el soporte de cabeza (headmount) durante varias horas requiere adaptación física. Este es un trabajo continuo y mecánico, no un hobby ocasional
+
+        </li>
       </ul>
     </div>
-
-    <div class="job-card">
-      <h3><span class="num">✓</span>Lo que ofrecemos</h3>
+<div class="job-card">
+      <h3><span class="num">✓</span>Lo que ofrecemos y exigimos</h3>
       <ul class="bullet-list alt">
         <li>
-          <strong>Flexibilidad:</strong> trabajo 100% remoto sin horario fijo. El horario se define con el equipo.
+          <strong>Autonomía con responsabilidad:</strong> Trabajo 100% remoto. Tú gestionas tu tiempo, pero exigimos disciplina para cumplir las metas mensuales.
         </li>
         <li>
-          <strong>Compensación competitiva:</strong> pago por hora de video aprobado según horas trabajadas:
-          <br>• <strong>100 horas:</strong> USD 2.00/hora → <strong>$200.00</strong>
-          <br>• <strong>101 horas o más:</strong> USD 2.50/hora → <strong>$252.50</strong> (101h), <strong>$300.00</strong> (120h), <strong>$400.00</strong> (160h)
-          <br>Pago mensual.
+          <strong>Compensación escalonada (Pago Mensual):</strong> Tu esfuerzo continuo se premia. A mayor volumen de horas, mayor es tu tarifa por hora:
+          
+          <div class="tier-box">
+            <div class="tier-row">
+              <span class="tier-label">Nivel 1 (Meta Mínima)</span>
+              <span class="tier-calc"><strong>100h</strong> ➔ $2.00/h</span>
+              <span class="tier-total"><strong>$200.00</strong></span>
+            </div>
+            <div class="tier-row">
+              <span class="tier-label">Nivel 2 (Rendimiento)</span>
+              <span class="tier-calc"><strong>120h</strong> ➔ $2.50/h</span>
+              <span class="tier-total"><strong>$300.00</strong></span>
+            </div>
+            <div class="tier-row highlight">
+              <span class="tier-label">Nivel 3 (Full-Time)</span>
+              <span class="tier-calc"><strong>160h+</strong> ➔ $2.80/h</span>
+              <span class="tier-total"><strong>$448.00</strong></span>
+            </div>
+          </div>
+
+          <div class="qc-warning">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div>
+              <strong>Calidad estricta:</strong> Solo se pagan los minutos aprobados por la Inteligencia Artificial. Los videos rechazados por incumplir las reglas de iluminación, edición o encuadre no suman a tus horas totales ni serán remunerados.
+            </div>
+          </div>
         </li>
         <li>
-          <strong>Bonos adicionales:</strong> bonificación por referidos, bonificación por permanencia
-          y bonificación por cumplimiento de KPIs.
+          <strong>Bonos adicionales:</strong> Bonificación por referidos efectivos, permanencia mensual y cumplimiento de KPIs de calidad.
         </li>
         <li>
-          <strong>Capacitación y soporte:</strong> capacitación inicial incluida y acompañamiento
-          técnico constante.
+          <strong>Capacitación y soporte:</strong> Capacitación inicial incluida y acompañamiento técnico constante por parte de tu supervisor.
         </li>
         <li>
-          <strong>Oportunidad de crecimiento:</strong> posibilidad de escalar a roles de supervisión
-          interna según desempeño.
+          <strong>Oportunidad de crecimiento:</strong> Posibilidad de escalar a roles de supervisión interna según tu desempeño operativo.
         </li>
         <li>
-          <strong>Hardware provisto:</strong> el soporte de cabeza (headmount) lo enviamos sin costo
-          a tu domicilio.
+          <strong>Hardware provisto:</strong> El soporte de cabeza (headmount) lo enviamos sin costo a tu domicilio.
         </li>
       </ul>
     </div>
@@ -1173,9 +1269,7 @@
     </div>
   </div>
   <p class="section-subtitle" style="margin-bottom:0;">
-    Esta jornada está diseñada para compatibilizar las tareas domésticas con las horas de grabación.
-    El bloque de la tarde/noche debe realizarse escuchando música para que la mente descanse.
-  </p>
+Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos disciplina. Te presentamos el esquema de distribución diaria óptimo diseñado para garantizar tus horas sin abrumarte  </p>
 
   <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));gap:13px;margin-top:16px;">
 
@@ -1183,9 +1277,9 @@
       <div class="icon r">📅</div>
       <h3>Lunes a Viernes — Jornada Base (6.5 h)</h3>
       <ul class="bullet-list">
-        <li><strong>Bloque Mañana (2.5 h | 7:00 am – 9:30 am):</strong> Hacer arepas/desayuno, alistar a los niños para el colegio, recoger la mesa, barrer y trapear rápido en las áreas comunes.</li>
-        <li><strong>Bloque Mediodía (2.0 h | 11:30 am – 1:30 pm):</strong> Preparación del almuerzo venezolano (suele tomar tiempo), servir, y fregar ollas y platos pesados.</li>
-        <li><strong>Bloque Tarde/Noche (2.0 h | 5:00 pm – 7:00 pm):</strong> Tareas estáticas y cena (doblar ropa, planchar uniformes, preparar la cena). Es obligatorio escuchar música, radio o ver una novela de reojo para que la mente descanse.</li>
+        <li><strong>Bloque Mañana (2.5 h | 7:00 am – 9:30 am):</strong> Hacer desayuno (Servir agua de una jarra a un vaso, verter café, revolver una olla, amasar harina.), recoger la mesa, fregar los platos, barrer y pasar coleto en las áreas comunes.</li>
+        <li><strong>Bloque Mediodía (2.0 h | 11:30 am – 1:30 pm):</strong> Preparación del almuerzo (Lavar frutas y verduras, pelar (papas, zanahorias), picar vegetales en una tabla, desgranar, colar pasta.), servir, y fregar ollas y platos pesados. Abrir frascos con tapa de rosca, destapar latas, usar un sacacorchos, manejar tijeras de cocina.. </li>
+        <li><strong>Bloque Tarde/Noche (2.0 h | 5:00 pm – 7:00 pm):</strong> Tareas estáticas y cena (doblar ropa, planchar uniformes, preparar la cena). Sacar las compras de las bolsas y guardarlas en la despensa o nevera, acomodar cubiertos en el cajón, meter y sacar platos del lavavajillas. limpiar los topes de la cocina con un trapo, fregar el interior del horno o microondas</li>
       </ul>
     </div>
 
@@ -1193,8 +1287,8 @@
       <div class="icon s">🧹</div>
       <h3>Sábado — Limpieza y Logística (5.0 h)</h3>
       <ul class="bullet-list alt">
-        <li><strong>Bloque Mañana Profunda (3.0 h | 8:00 am – 11:00 am):</strong> Lavar la ropa (aprovechando el agua de la zona), limpiar baños a fondo, cambiar sábanas, jardinería o limpieza del patio.</li>
-        <li><strong>Bloque Tarde Logística (2.0 h | 3:00 pm – 5:00 pm):</strong> Organizar compras de mercado, guardar ropa limpia, meal-prep (aliños picados o carnes arregladas para la semana).</li>
+        <li><strong>Bloque Mañana Profunda (3.0 h | 8:00 am – 11:00 am):</strong> Lavar la ropa (Separar ropa blanca de la de color, clasificar medias por pares.), Meter y sacar ropa de la lavadora/secadora, colgar ropa húmeda en un tendedero con pinzas.Doblar camisas, pantalones, sábanas y toallas sobre una cama o mesa.  Planchar prendas, coser un botón (visibilidad muy de cerca), limpiar zapatos..</li>
+        <li><strong>Bloque Tarde Logística (2.0 h | 3:00 pm – 5:00 pm):</strong> quitar el polvo de repisas levantando adornos y volviéndolos a poner, Cambiar la bolsa de la basura, hacer la cama (estirar sábanas y colocar almohadas), ordenar los cojines del sofá, guardar ropa limpia, preparar alimentos (aliños picados o carnes arregladas para la semana).</li>
       </ul>
     </div>
 
@@ -1202,8 +1296,8 @@
       <div class="icon l">🍲</div>
       <h3>Domingo — Cierre de Semana (2.5 h)</h3>
       <ul class="bullet-list alt">
-        <li><strong>Almuerzo Dominical (1.5 h | 12:00 pm – 1:30 pm):</strong> Grabar la preparación del almuerzo especial (asado, sancocho, pasta en familia). Ambiente relajado y feliz que se documenta fácilmente.</li>
-        <li><strong>Cierre de Semana (1.0 h | 7:00 pm – 8:00 pm):</strong> Preparar morrales, loncheras, dejar la cocina limpia para que el lunes arranque sin estrés.</li>
+        <li><strong>Almuerzo Dominical (1.5 h | 12:00 pm – 1:30 pm):</strong> Grabar la preparación del almuerzo. Organizar libros en un estante por tamaño, empacar una mochila o cartera metiendo objetos uno por uno. Ordenar papeles, clasificar facturas, meter bolígrafos en un lapicero, conectar cables a un enchufe o a una computadora. Regar macetas, podar hojas secas, trasplantar tierra usando una pala pequeña..</li>
+        <li><strong>Cierre de Semana (1.0 h | 7:00 pm – 8:00 pm):</strong> Usar un destornillador para quitar/poner un tornillo, clavar un clavo con un martillo, usar una cinta métrica para medir un mueble. Armar un juguete para niños, cambiarle las baterías a un control remoto, reemplazar un bombillo (foco) fundido. Cepillar el pelo del perro/gato (mostrando el uso de la herramienta), recoger juguetes de la mascota, limpiar la caja de arena del gato (usando la pala).</li>
       </ul>
     </div>
 
