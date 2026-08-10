@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, renameSync, rmSync } from "fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync } from "fs";
 import { dirname } from "path";
 
 const copies = [
@@ -28,15 +28,28 @@ for (const [src, dst] of aitrainerAssets) {
   try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
 }
 
-const reclutadorSrc = "aitrainer/reclutador/out";
 const reclutadorDst = "dist/aitrainer/reclutador";
-try {
-  mkdirSync(reclutadorDst, { recursive: true });
-  rmSync(reclutadorDst, { force: true, recursive: true });
-  renameSync(reclutadorSrc, reclutadorDst);
-} catch (e) {
-  console.warn("copy-for-deploy reclutador:", e.message);
+// `next build` with output:"export" writes to out/; the app's own postbuild step
+// then mirrors it into aitrainer/reclutador/dist/aitrainer/reclutador. Accept
+// whichever exists so this works with or without that postbuild having run.
+const reclutadorCandidates = [
+  "aitrainer/reclutador/out",
+  "aitrainer/reclutador/dist/aitrainer/reclutador",
+];
+const reclutadorSrc = reclutadorCandidates.find((p) => existsSync(p));
+
+if (!reclutadorSrc) {
+  console.error(
+    `copy-for-deploy reclutador: no build output found (looked in ${reclutadorCandidates.join(", ")}).\n` +
+      `Run \`npm run build\` in aitrainer/reclutador first.`
+  );
+  process.exit(1);
 }
+
+rmSync(reclutadorDst, { force: true, recursive: true });
+mkdirSync(dirname(reclutadorDst), { recursive: true });
+cpSync(reclutadorSrc, reclutadorDst, { recursive: true });
+console.log(`copy-for-deploy reclutador: copied from ${reclutadorSrc}`);
 
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
@@ -46,6 +59,16 @@ try {
   renameSync(formSrc, formDst);
 } catch (e) {
   console.warn(`copy-for-deploy form:`, e.message);
+}
+
+const applySrc = "dist/apply.html";
+const applyDst = "dist/aitrainer/apply/index.html";
+try {
+  mkdirSync(dirname(applyDst), { recursive: true });
+  rmSync(applyDst, { force: true });
+  renameSync(applySrc, applyDst);
+} catch (e) {
+  console.warn(`copy-for-deploy apply:`, e.message);
 }
 
 console.log("Deploy assets prepared");

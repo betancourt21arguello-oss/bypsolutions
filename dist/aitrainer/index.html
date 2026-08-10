@@ -420,14 +420,29 @@
     border-color: var(--rose-line);
   }
   .video-card video {
+    position: absolute;
+    inset: 0;
     width: 100%; height: 100%;
     object-fit: cover;
-    display: block;
-    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
     -webkit-user-select: none;
     user-select: none;
     background: var(--bg-2);
   }
+  .video-card.playing video { opacity: 1; }
+  .video-card .video-poster {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.3s ease;
+    -webkit-user-select: none;
+    user-select: none;
+    z-index: 1;
+  }
+  .video-card.playing .video-poster { opacity: 0; }
   .video-tag {
     position: absolute;
     top: 6px; left: 6px;
@@ -472,6 +487,39 @@
     text-align: center;
     margin-top: 8px;
   }
+
+   /* ── VIDEO PLAY BUTTON ── */
+  .video-play-btn {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.94);
+    border: 2px solid rgba(255,255,255,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    box-shadow: 0 2px 10px rgba(44,40,35,0.15);
+    transition: transform 0.2s ease, background 0.2s;
+    cursor: pointer;
+    pointer-events: none;
+  }
+  .video-card:hover .video-play-btn {
+    transform: translate(-50%, -50%) scale(1.05);
+    background: rgba(255,255,255,0.97);
+  }
+  .video-play-btn::before {
+    content: '';
+    display: block;
+    width: 0; height: 0;
+    border-left: 10px solid var(--rose-2);
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+  }
+  .video-card.playing .video-play-btn { opacity: 0; pointer-events: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ── INFO CARDS ── */
   .info-grid {
@@ -1609,28 +1657,44 @@ Tienes la disciplina para mantener un alto rendimiento documentando tu rutina di
     Observa estos videos de ejemplo para entender el nivel de calidad esperado en grabaciones POV.
   </p>
 
-   <div class="videos-grid">
-     <div class="video-card">
-       <video src="media/cloth.mp4" autoplay muted loop playsinline preload="metadata"></video>
-       <div class="video-tag">1</div>
-       <div class="video-overlay"><span>Ejemplo 1</span></div>
-     </div>
-     <div class="video-card">
-       <video src="media/dishes.mp4" autoplay muted loop playsinline preload="metadata"></video>
-       <div class="video-tag">2</div>
-       <div class="video-overlay"><span>Ejemplo 2</span></div>
-     </div>
-     <div class="video-card">
-       <video src="media/example_3.mp4" autoplay muted loop playsinline preload="metadata"></video>
-       <div class="video-tag">3</div>
-       <div class="video-overlay"><span>Ejemplo 3</span></div>
-     </div>
-     <div class="video-card">
-       <video src="media/example_4.mp4" autoplay muted loop playsinline preload="metadata"></video>
-       <div class="video-tag">4</div>
-       <div class="video-overlay"><span>Ejemplo 4</span></div>
-     </div>
-   </div>
+    <div class="videos-grid">
+      <div class="video-card">
+        <img class="video-poster" src="media/cloth-poster.jpg" alt="Ejemplo 1 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
+          <source src="media/cloth.mp4" type="video/mp4">
+        </video>
+        <div class="video-play-btn" aria-label="Reproducir video"></div>
+        <div class="video-tag">1</div>
+        <div class="video-overlay"><span>Ejemplo 1</span></div>
+      </div>
+      <div class="video-card">
+        <img class="video-poster" src="media/dishes-poster.jpg" alt="Ejemplo 2 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
+          <source src="media/dishes.mp4" type="video/mp4">
+        </video>
+        <div class="video-play-btn" aria-label="Reproducir video"></div>
+        <div class="video-tag">2</div>
+        <div class="video-overlay"><span>Ejemplo 2</span></div>
+      </div>
+      <div class="video-card">
+        <img class="video-poster" src="media/example_3-poster.jpg" alt="Ejemplo 3 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
+          <source src="media/example_3.mp4" type="video/mp4">
+        </video>
+        <div class="video-play-btn" aria-label="Reproducir video"></div>
+        <div class="video-tag">3</div>
+        <div class="video-overlay"><span>Ejemplo 3</span></div>
+      </div>
+      <div class="video-card">
+        <img class="video-poster" src="media/example_4-poster.jpg" alt="Ejemplo 4 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
+          <source src="media/example_4.mp4" type="video/mp4">
+        </video>
+        <div class="video-play-btn" aria-label="Reproducir video"></div>
+        <div class="video-tag">4</div>
+        <div class="video-overlay"><span>Ejemplo 4</span></div>
+      </div>
+    </div>
   <p class="videos-caption">
   </p>
 </section>
@@ -2230,6 +2294,67 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
     reveals.forEach(function(el) { el.classList.add('visible'); });
   }
 
+  // ── SAMPLE VIDEOS: LAZY LOAD + TAP-TO-PLAY + ERROR FALLBACK ─────────
+  (function() {
+    var cards = document.querySelectorAll('.video-card');
+
+    function loadAndPlay(card) {
+      var video = card.querySelector('video');
+      if (!video) return;
+
+      if (video.dataset.loaded === '1') {
+        video.play().catch(function() {});
+        return;
+      }
+      video.dataset.loaded = '1';
+
+      video.addEventListener('playing', function() {
+        card.classList.add('playing');
+      });
+      video.addEventListener('pause', function() {
+        if (!video.ended) card.classList.remove('playing');
+      });
+      video.addEventListener('error', function() {
+        card.classList.remove('playing');
+      });
+
+      video.load();
+      tryPlay(card, video);
+    }
+
+    function tryPlay(card, video) {
+      var p = video.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function() {
+          // Autoplay blocked on mobile — poster + play button stay visible
+          card.classList.remove('playing');
+        });
+      } else {
+        card.classList.add('playing');
+      }
+    }
+
+    // Lazy load + autoplay attempt when card scrolls into view
+    if ('IntersectionObserver' in window) {
+      var vio = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            loadAndPlay(entry.target);
+            vio.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.3 });
+      cards.forEach(function(c) { vio.observe(c); });
+    } else {
+      cards.forEach(loadAndPlay);
+    }
+
+    // Tap / click to play if autoplay was blocked
+    cards.forEach(function(card) {
+      card.addEventListener('click', function() {
+        loadAndPlay(card);
+      });
+    });
   })();
 
   // ── EARNINGS CALCULATOR ────────────────────────────────────────────
@@ -2300,6 +2425,8 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
 
     calc();
   })();
+
+})();
 
 </script>
 
