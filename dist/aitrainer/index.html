@@ -4,6 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Guía del Operador POV — ByP Solutions</title>
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://bypsolutionsbpo.com/aitrainer/" />
+<meta property="og:title" content="Entrenador de IA POV — ByP Solutions" />
+<meta property="og:description" content="Únete a nuestro equipo remoto. Documenta tu rutina diaria desde casa y genera ingresos mensuales en dólares. Requisitos: iPhone 12+, Galaxy S22+ o Pixel 6+." />
+<meta property="og:image" content="https://bypsolutionsbpo.com/aitrainer/media/whatsapp.jpg" />
+<meta property="og:image:width" content="630" />
+<meta property="og:image:height" content="630" />
 <style>
 
   :root {
@@ -1039,8 +1046,327 @@
     .header-brand:hover img {
       transform: none;
     }
+   }
+
+  /* ── EARNINGS CALCULATOR ── */
+  .calc-section {
+    padding: 36px 0;
   }
-</style>
+  .calc-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 22px 20px;
+    box-shadow: var(--shadow);
+  }
+  .calc-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  .calc-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--sage-soft);
+    border: 1.5px solid var(--sage-line);
+    color: var(--sage-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+  }
+  .calc-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .calc-subtitle {
+    font-size: 0.78rem;
+    color: var(--text-2);
+    margin-top: 1px;
+  }
+  .calc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 600px) { .calc-grid { grid-template-columns: 1fr; } }
+  .calc-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .calc-control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .calc-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-2);
+  }
+  .calc-hint {
+    font-size: 0.68rem;
+    color: var(--text-3);
+    line-height: 1.45;
+  }
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .slider-wrap input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--border-2);
+    outline: none;
+    transition: background 0.2s;
+  }
+  .slider-wrap input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2.5px solid var(--sage-2);
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    transition: transform 0.15s var(--ease), box-shadow 0.15s;
+  }
+  .slider-wrap input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.08);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  .slider-wrap input[type="range"]::-moz-range-thumb {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 2.5px solid var(--sage-2);
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+  }
+  .slider-value {
+    min-width: 44px;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--sage-2);
+    background: var(--sage-soft);
+    border-radius: 8px;
+    padding: 4px 6px;
+    border: 1px solid var(--sage-line);
+  }
+  .slider-tier {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--sage-2);
+    background: var(--sage-soft);
+    border: 1px solid var(--sage-line);
+    border-radius: 6px;
+    padding: 2px 8px;
+    display: inline-block;
+    margin-top: 4px;
+  }
+  .referral-input {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--border-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    color: var(--text);
+    font-size: 0.92rem;
+    font-weight: 600;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .referral-input:focus {
+    border-color: var(--sage-2);
+    box-shadow: 0 0 0 3px rgba(90,138,80,0.12);
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+    user-select: none;
+  }
+  .toggle-row:hover {
+    background: var(--bg);
+    border-color: var(--border-2);
+  }
+  .toggle-row.active {
+    background: var(--sage-soft);
+    border-color: var(--sage-line);
+  }
+  .toggle-text {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.35;
+  }
+  .toggle-asterisk {
+    font-size: 0.68rem;
+    color: var(--text-3);
+    display: block;
+    margin-top: 2px;
+  }
+  .toggle-switch {
+    position: relative;
+    width: 44px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+  .toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--border-2);
+    border-radius: 99px;
+    transition: background 0.25s var(--ease);
+  }
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    height: 20px;
+    width: 20px;
+    left: 3px;
+    top: 3px;
+    background: var(--surface);
+    border-radius: 50%;
+    transition: transform 0.25s var(--ease);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  }
+  .toggle-row.active .toggle-slider {
+    background: var(--sage-2);
+  }
+  .toggle-row.active .toggle-slider::before {
+    transform: translateX(18px);
+  }
+  .calc-results {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 9px;
+    border-bottom: 1px dashed var(--border-2);
+    font-size: 0.84rem;
+    color: var(--text-2);
+  }
+  .result-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .result-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+  }
+  .result-value {
+    font-weight: 700;
+    color: var(--text);
+  }
+  .total-row {
+    background: var(--sage-soft);
+    border: 1px solid var(--sage-line);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 4px;
+    transition: background 0.3s, border-color 0.3s, box-shadow 0.3s;
+  }
+  .total-row.maxed {
+    background: linear-gradient(135deg, var(--sage-soft) 0%, #dff0d8 100%);
+    border-color: var(--sage-2);
+    box-shadow: 0 0 0 4px rgba(90,138,80,0.12);
+  }
+  .total-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sage-2);
+  }
+  .total-value {
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--sage-2);
+    letter-spacing: -0.02em;
+    line-height: 1;
+    transition: transform 0.2s var(--ease);
+  }
+  .total-row.maxed .total-value {
+    transform: scale(1.04);
+  }
+  .calc-disclaimer {
+    font-size: 0.68rem;
+    color: var(--text-3);
+    line-height: 1.5;
+    margin-top: 12px;
+    padding: 8px 10px;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-line);
+    border-radius: 8px;
+  }
+  .calc-disclaimer strong {
+    color: var(--amber);
+  }
+  .calc-level-badge {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 6px 10px;
+    background: var(--sage-soft);
+    border: 1px solid var(--sage-line);
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--sage-2);
+    animation: popIn 0.35s var(--ease);
+  }
+  .calc-level-badge.show {
+    display: inline-flex;
+  }
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.9); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+ </style>
 </head>
 <body>
 
@@ -1190,6 +1516,88 @@ Tienes la disciplina para mantener un alto rendimiento documentando tu rutina di
       </ul>
     </div>
 
+  </div>
+</section>
+
+<!-- ═══════════════ CALCULADORA DE INGRESOS ═══════════════ -->
+<section class="section reveal calc-section" id="calculator">
+  <div class="section-label">Calculadora de ingresos</div>
+  <h2 class="section-title">Diseña tu salario mensual</h2>
+  <p class="section-subtitle">
+    Ajusta los parámetros y descubre cuánto puedes ganar. Los valores se actualizan en tiempo real.
+  </p>
+
+  <div class="calc-card" style="margin-top:14px;">
+    <div class="calc-header">
+      <div class="calc-icon">$</div>
+      <div>
+        <div class="calc-title">Simulador de ingresos</div>
+        <div class="calc-subtitle">Compensación escalonada + bonos</div>
+      </div>
+    </div>
+
+    <div class="calc-grid">
+      <div class="calc-controls">
+        <div class="calc-control-group">
+          <label class="calc-label" for="hoursSlider">Horas mensuales</label>
+          <div class="slider-wrap">
+            <input type="range" id="hoursSlider" min="100" max="160" step="10" value="120" />
+            <span class="slider-value" id="hoursValue">120h</span>
+          </div>
+          <span class="slider-tier" id="tierBadge">Nivel 2 — $2.50/h</span>
+          <span class="calc-hint">Mínimo 100h · Máximo 160h · Saltos de 10h</span>
+        </div>
+
+        <div class="calc-control-group">
+          <label class="calc-label" for="referralsInput">Referidos efectivos</label>
+          <input type="number" id="referralsInput" class="referral-input" min="0" value="0" />
+          <span class="calc-hint">$20.00 por cada referido que cumpla sus primeras 100h*</span>
+        </div>
+
+        <label class="toggle-row" id="kpiToggleRow">
+          <div>
+            <span class="toggle-text">Bono de Excelencia</span>
+            <span class="toggle-asterisk">Permanencia + Calidad (95% aprobación IA) = $20.00*</span>
+          </div>
+          <div class="toggle-switch">
+            <input type="checkbox" id="kpiToggle" />
+            <span class="toggle-slider"></span>
+          </div>
+        </label>
+      </div>
+
+      <div class="calc-results">
+        <div class="result-row">
+          <span class="result-label">Tarifa por hora</span>
+          <span class="result-value" id="rateDisplay">$2.50</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Ingreso base</span>
+          <span class="result-value" id="baseDisplay">$300.00</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Referidos</span>
+          <span class="result-value" id="referralDisplay">$0.00</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Bono de excelencia</span>
+          <span class="result-value" id="kpiDisplay">$0.00</span>
+        </div>
+        <div class="total-row" id="totalRow">
+          <span class="total-label">Potencial mensual</span>
+          <span class="total-value" id="totalDisplay">$300.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-level-badge" id="levelBadge">
+      <span>🏆</span>
+      <span>Nivel 3 Full-Time desbloqueado — Tarifa máxima $2.80/h</span>
+    </div>
+
+    <div class="calc-disclaimer">
+      <strong>Importante:</strong> Cálculo estimado basado en horas 100% aprobadas por la IA. Los videos rechazados por calidad no suman horas facturables. <strong>*</strong>Los bonos están sujetos a las condiciones de validación descritas en la guía.
+    </div>
   </div>
 </section>
 
@@ -1822,7 +2230,82 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
     reveals.forEach(function(el) { el.classList.add('visible'); });
   }
 
-})();
+  })();
+
+  // ── EARNINGS CALCULATOR ────────────────────────────────────────────
+  (function() {
+    var slider = document.getElementById('hoursSlider');
+    var hoursValue = document.getElementById('hoursValue');
+    var tierBadge = document.getElementById('tierBadge');
+    var referralsInput = document.getElementById('referralsInput');
+    var kpiToggle = document.getElementById('kpiToggle');
+    var kpiToggleRow = document.getElementById('kpiToggleRow');
+    var rateDisplay = document.getElementById('rateDisplay');
+    var baseDisplay = document.getElementById('baseDisplay');
+    var referralDisplay = document.getElementById('referralDisplay');
+    var kpiDisplay = document.getElementById('kpiDisplay');
+    var totalRow = document.getElementById('totalRow');
+    var totalDisplay = document.getElementById('totalDisplay');
+    var levelBadge = document.getElementById('levelBadge');
+
+    function getRate(hours) {
+      if (hours >= 160) return 2.80;
+      if (hours >= 120) return 2.50;
+      return 2.00;
+    }
+
+    function getTierLabel(hours) {
+      if (hours >= 160) return 'Nivel 3 — $2.80/h';
+      if (hours >= 120) return 'Nivel 2 — $2.50/h';
+      return 'Nivel 1 — $2.00/h';
+    }
+
+    function format(n) {
+      return '$' + n.toFixed(2);
+    }
+
+    function calc() {
+      var hours = parseInt(slider.value, 10);
+      var referrals = Math.max(0, parseInt(referralsInput.value, 10) || 0);
+      var kpi = kpiToggle.checked;
+
+      hoursValue.textContent = hours + 'h';
+      tierBadge.textContent = getTierLabel(hours);
+
+      var rate = getRate(hours);
+      var base = hours * rate;
+      var refMoney = referrals * 20;
+      var kpiMoney = kpi ? 20 : 0;
+      var total = base + refMoney + kpiMoney;
+
+      rateDisplay.textContent = format(rate);
+      baseDisplay.textContent = format(base);
+      referralDisplay.textContent = format(refMoney);
+      kpiDisplay.textContent = format(kpiMoney);
+      totalDisplay.textContent = format(total);
+
+      if (hours >= 160) {
+        totalRow.classList.add('maxed');
+        levelBadge.classList.add('show');
+      } else {
+        totalRow.classList.remove('maxed');
+        levelBadge.classList.remove('show');
+      }
+    }
+
+    slider.addEventListener('input', calc);
+    referralsInput.addEventListener('input', calc);
+    kpiToggle.addEventListener('change', calc);
+    kpiToggleRow.addEventListener('click', function(e) {
+      if (e.target !== kpiToggle) {
+        kpiToggle.checked = !kpiToggle.checked;
+        calc();
+      }
+    });
+
+    calc();
+  })();
+
 </script>
 
 </body>
