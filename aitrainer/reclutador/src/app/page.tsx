@@ -82,6 +82,27 @@ export default function BypManual() {
           </div>
         </section>
 
+        {/* TU PRIMER MES */}
+        <section className="rounded-2xl border bg-white p-5 sm:p-6">
+          <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>⏳ 5. Tu Primer Mes: Proyección de Arranque (Ramp-up)</h2>
+          <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Durante tu primer mes, estarás construyendo tu equipo desde cero (ingresando 5 personas por semana). Por matemática de calendario, los agentes que ingreses en las semanas 3 y 4 no tendrán los días suficientes para alcanzar las 100 horas antes de que cierre el mes.</p>
+
+          <p className="mt-2 text-[13px] sm:text-sm text-slate-600 leading-relaxed">Por lo tanto, tu primer cheque será una etapa de "siembra". Así se verá tu proyección realista del Mes 1:</p>
+
+          <div className="mt-4 rounded-xl bg-slate-50 p-4 text-[13px] sm:text-sm leading-relaxed space-y-2">
+            <p><span className="font-bold">Salario Base:</span> $200.00 USD</p>
+            <p><span className="font-bold">Agentes de la Semana 1 (5 agentes):</span> Tienen 4 semanas para trabajar. Logran sus 100 horas. <span className="text-slate-500">(5 x $15) = +$75.00 USD</span></p>
+            <p><span className="font-bold">Agentes de las Semanas 2, 3 y 4 (15 agentes):</span> Tienen entre 1 y 3 semanas para trabajar. Harán entre 25 y 75 horas. No llegan a la meta de 100 horas este mes, por lo que acumulan para el mes siguiente = <span className="text-slate-500">$0.00 USD en bonos este mes.</span></p>
+            <p><span className="font-bold">Horas extra grupo:</span> Al no tener el equipo completo operando el mes entero, no se superan las 2,000 horas grupales.</p>
+            <p className="border-t pt-2 font-bold" style={{ color: navy }}>Ingreso proyectado (Mes 1): $275.00 USD</p>
+          </div>
+
+          <div className="mt-4 rounded-xl p-4 text-[13px] sm:text-sm leading-relaxed" style={{ background: cream }}>
+            <p className="font-extrabold" style={{ color: navy }}>¡La Magia del Mes 2! 🚀</p>
+            <p className="mt-2">Tu primer mes es de construcción. A partir del día 1 de tu Segundo Mes, esos 20 agentes que reclutaste ya estarán activos y produciendo desde el primer día. Todo tu esfuerzo sembrado en el Mes 1 se convierte en la cosecha de <b>$500+ USD</b> a partir del Mes 2 y todos los meses siguientes. ¡Enfócate en llenar tu cartera!</p>
+          </div>
+        </section>
+
         {/* LAS 4 SEMANAS */}
         <section className="rounded-2xl border bg-white p-5 sm:p-6">
           <h2 className="text-base sm:text-[17px] font-extrabold" style={{ color: navy }}>Mes 1: las 4 semanas críticas</h2>
