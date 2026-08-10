@@ -1657,37 +1657,37 @@ Tienes la disciplina para mantener un alto rendimiento documentando tu rutina di
     Observa estos videos de ejemplo para entender el nivel de calidad esperado en grabaciones POV.
   </p>
 
-   <div class="videos-grid">
-      <div class="video-card" data-video-src="media/cloth.mp4">
-        <img class="video-poster" src="media/poster.png" alt="Ejemplo 1 — Video POV de ejemplo" loading="lazy" />
-        <video muted loop playsinline preload="none" poster="media/poster.png" data-video-id="cloth">
+    <div class="videos-grid">
+      <div class="video-card">
+        <img class="video-poster" src="media/cloth-poster.jpg" alt="Ejemplo 1 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
           <source src="media/cloth.mp4" type="video/mp4">
         </video>
         <div class="video-play-btn" aria-label="Reproducir video"></div>
         <div class="video-tag">1</div>
         <div class="video-overlay"><span>Ejemplo 1</span></div>
       </div>
-      <div class="video-card" data-video-src="media/dishes.mp4">
-        <img class="video-poster" src="media/poster.png" alt="Ejemplo 2 — Video POV de ejemplo" loading="lazy" />
-        <video muted loop playsinline preload="none" poster="media/poster.png" data-video-id="dishes">
+      <div class="video-card">
+        <img class="video-poster" src="media/dishes-poster.jpg" alt="Ejemplo 2 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
           <source src="media/dishes.mp4" type="video/mp4">
         </video>
         <div class="video-play-btn" aria-label="Reproducir video"></div>
         <div class="video-tag">2</div>
         <div class="video-overlay"><span>Ejemplo 2</span></div>
       </div>
-      <div class="video-card" data-video-src="media/example_3.mp4">
-        <img class="video-poster" src="media/poster.png" alt="Ejemplo 3 — Video POV de ejemplo" loading="lazy" />
-        <video muted loop playsinline preload="none" poster="media/poster.png" data-video-id="example_3">
+      <div class="video-card">
+        <img class="video-poster" src="media/example_3-poster.jpg" alt="Ejemplo 3 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
           <source src="media/example_3.mp4" type="video/mp4">
         </video>
         <div class="video-play-btn" aria-label="Reproducir video"></div>
         <div class="video-tag">3</div>
         <div class="video-overlay"><span>Ejemplo 3</span></div>
       </div>
-      <div class="video-card" data-video-src="media/example_4.mp4">
-        <img class="video-poster" src="media/poster.png" alt="Ejemplo 4 — Video POV de ejemplo" loading="lazy" />
-        <video muted loop playsinline preload="none" poster="media/poster.png" data-video-id="example_4">
+      <div class="video-card">
+        <img class="video-poster" src="media/example_4-poster.jpg" alt="Ejemplo 4 — Video POV de ejemplo" loading="lazy" />
+        <video muted loop playsinline preload="none">
           <source src="media/example_4.mp4" type="video/mp4">
         </video>
         <div class="video-play-btn" aria-label="Reproducir video"></div>
@@ -2300,33 +2300,24 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
 
     function loadAndPlay(card) {
       var video = card.querySelector('video');
-      if (!video || video.dataset.loaded === '1') {
-        // If already loaded but not playing, try to play
-        if (video && !video.paused) return;
-        if (video) {
-          var p2 = video.play();
-          if (p2 && typeof p2.catch === 'function') { p2.catch(function() {}); }
-        }
+      if (!video) return;
+
+      if (video.dataset.loaded === '1') {
+        video.play().catch(function() {});
         return;
       }
       video.dataset.loaded = '1';
 
-      video.addEventListener('loadeddata', function() {
-        tryPlay(card, video);
-      });
       video.addEventListener('playing', function() {
         card.classList.add('playing');
       });
       video.addEventListener('pause', function() {
-        // Keep poster hidden only while truly playing
         if (!video.ended) card.classList.remove('playing');
       });
       video.addEventListener('error', function() {
-        // Video failed to load — keep poster visible, allow tap retry
         card.classList.remove('playing');
       });
 
-      if (card.dataset.videoSrc) video.src = card.dataset.videoSrc;
       video.load();
       tryPlay(card, video);
     }
@@ -2361,14 +2352,7 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
     // Tap / click to play if autoplay was blocked
     cards.forEach(function(card) {
       card.addEventListener('click', function() {
-        var video = card.querySelector('video');
-        if (!video.dataset.loaded) loadAndPlay(card);
-        var p = video.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(function() {});
-        } else {
-          card.classList.add('playing');
-        }
+        loadAndPlay(card);
       });
     });
   })();
