@@ -8,7 +8,7 @@
 <meta property="og:url" content="https://bypsolutionsbpo.com/aitrainer/" />
 <meta property="og:title" content="Entrenador de IA POV — ByP Solutions" />
 <meta property="og:description" content="Únete a nuestro equipo remoto. Documenta tu rutina diaria desde casa y genera ingresos mensuales en dólares. Requisitos: iPhone 12+, Galaxy S22+ o Pixel 6+." />
-<meta property="og:image" content="https://bypsolutionsbpo.com/aitrainer/media/whatsapp.jpg" />
+<meta property="og:image" content="https://iili.io/C69Tihu.md.png" />
 <meta property="og:image:width" content="630" />
 <meta property="og:image:height" content="630" />
 <style>
@@ -2283,6 +2283,7 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
       referralDisplay.textContent = format(refMoney);
       kpiDisplay.textContent = format(kpiMoney);
       totalDisplay.textContent = format(total);
+      kpiToggleRow.classList.toggle('active', kpi);
 
       if (hours >= 160) {
         totalRow.classList.add('maxed');
@@ -2296,12 +2297,6 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
     slider.addEventListener('input', calc);
     referralsInput.addEventListener('input', calc);
     kpiToggle.addEventListener('change', calc);
-    kpiToggleRow.addEventListener('click', function(e) {
-      if (e.target !== kpiToggle) {
-        kpiToggle.checked = !kpiToggle.checked;
-        calc();
-      }
-    });
 
     calc();
   })();

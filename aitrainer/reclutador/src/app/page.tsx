@@ -102,7 +102,7 @@ export default function BypManual() {
 
           <div className="mt-4 rounded-xl p-4 text-[13px] sm:text-sm leading-relaxed" style={{ background: cream }}>
             <p className="font-extrabold" style={{ color: navy }}>¡La Magia del Mes 2! 🚀</p>
-            <p className="mt-2">Tu primer mes es de construcción. A partir del día 1 de tu Segundo Mes, esos 20 agentes que reclutaste ya estarán activos y produciendo desde el primer día. Todo tu esfuerzo sembrado en el Mes 1 se convierte en la cosecha de <b>$500+ USD</b> a partir del Mes 2 y todos los meses siguientes. ¡Enfócate en llenar tu cartera!</p>
+            <p className="mt-2">Tu primer mes es de construcción. A partir del día 1 de tu Segundo Mes, esos 20 agentes que reclutaste ya estarán activos y produciendo desde el primer día. Todo tu esfuerzo sembrado en el Mes 1 se convierte en la cosecha de <b>USD $500+</b> a partir del Mes 2 y todos los meses siguientes. ¡Enfócate en llenar tu cartera!</p>
           </div>
         </section>
 
