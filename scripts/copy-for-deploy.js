@@ -18,6 +18,9 @@ const aitrainerAssets = [
   ["aitrainer/media/example_3.mp4", "dist/aitrainer/media/example_3.mp4"],
   ["aitrainer/media/dishes.mp4", "dist/aitrainer/media/dishes.mp4"],
   ["aitrainer/media/cloth.mp4", "dist/aitrainer/media/cloth.mp4"],
+  ["aitrainer/media/poster.png", "dist/aitrainer/media/poster.png"],
+  ["aitrainer/media/whatsapp.jpg", "dist/aitrainer/media/whatsapp.jpg"],
+  ["aitrainer/media/whatsapp.png", "dist/aitrainer/media/whatsapp.png"],
 ];
 
 for (const [src, dst] of aitrainerAssets) {
