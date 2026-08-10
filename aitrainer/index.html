@@ -489,37 +489,37 @@
   }
 
    /* ── VIDEO PLAY BUTTON ── */
-   .video-play-btn {
-     position: absolute;
-     top: 50%; left: 50%;
-     transform: translate(-50%, -50%);
-     width: 56px; height: 56px;
-     border-radius: 50%;
-     background: rgba(255,255,255,0.94);
-     border: 2px solid rgba(255,255,255,0.8);
-     display: flex;
-     align-items: center;
-     justify-content: center;
-     z-index: 2;
-     box-shadow: 0 2px 10px rgba(44,40,35,0.15);
-     transition: transform 0.2s ease, background 0.2s;
-     cursor: pointer;
-     pointer-events: none;
-   }
-   .video-card:hover .video-play-btn {
-     transform: translate(-50%, -50%) scale(1.05);
-     background: rgba(255,255,255,0.97);
-   }
-   .video-play-btn::before {
-     content: '';
-     display: block;
-     width: 0; height: 0;
-     border-left: 10px solid var(--rose-2);
-     border-top: 7px solid transparent;
-     border-bottom: 7px solid transparent;
-   }
-   .video-card.playing .video-play-btn { opacity: 0; pointer-events: none; }
-   @keyframes spin { to { transform: rotate(360deg); } }
+  .video-play-btn {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.94);
+    border: 2px solid rgba(255,255,255,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    box-shadow: 0 2px 10px rgba(44,40,35,0.15);
+    transition: transform 0.2s ease, background 0.2s;
+    cursor: pointer;
+    pointer-events: none;
+  }
+  .video-card:hover .video-play-btn {
+    transform: translate(-50%, -50%) scale(1.05);
+    background: rgba(255,255,255,0.97);
+  }
+  .video-play-btn::before {
+    content: '';
+    display: block;
+    width: 0; height: 0;
+    border-left: 10px solid var(--rose-2);
+    border-top: 7px solid transparent;
+    border-bottom: 7px solid transparent;
+  }
+  .video-card.playing .video-play-btn { opacity: 0; pointer-events: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   /* ── INFO CARDS ── */
   .info-grid {
@@ -2311,12 +2311,6 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
       }
       video.dataset.loaded = '1';
 
-      // Use the explicit data-video-src for maximum compatibility
-      // (some mobile browsers ignore <source> children when set via .load()).
-      if (card.dataset.videoSrc && !video.querySelector('source')) {
-        video.src = card.dataset.videoSrc;
-      }
-
       video.addEventListener('loadeddata', function() {
         tryPlay(card, video);
       });
@@ -2447,6 +2441,8 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
 
     calc();
   })();
+
+})();
 
 </script>
 
