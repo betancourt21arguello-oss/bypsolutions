@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build:reclutador": "npm --prefix aitrainer/reclutador run build",
+    "build:crm": "vite build --config vite.crm.config.ts",
     "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.admin.config.ts && vite build --config vite.track-page.config.ts && npm run build:reclutador && node scripts/copy-for-deploy.js",
     "preview": "vite preview"
   },

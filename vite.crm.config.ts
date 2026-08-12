@@ -1,17 +1,23 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import { defineConfig } from "vite";
-import { viteSingleFile } from "vite-plugin-singlefile";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export default defineConfig({
-  plugins: [viteSingleFile()],
+  plugins: [react(), tailwindcss()],
   build: {
     emptyOutDir: false,
     rollupOptions: {
-      input: path.resolve(__dirname, "crm/index.html"),
+      input: path.resolve(__dirname, "crm/crm-index.html"),
+    },
+  },
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "src"),
     },
   },
 });
