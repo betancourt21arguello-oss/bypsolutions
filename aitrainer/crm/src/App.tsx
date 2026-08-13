@@ -63,10 +63,10 @@ export default function App() {
   const [teamCapacity, setTeamCapacity] = useState(20);
   const [role, setRole] = useState("recruiter");
   const [address, setAddress] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"bank" | "paypal">("bank");
+  const [paymentMethod, setPaymentMethod] = useState<"binance" | "transferencia">("binance");
+  const [binanceEmail, setBinanceEmail] = useState("");
   const [bankName, setBankName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
-  const [paypalEmail, setPaypalEmail] = useState("");
 
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [signature, setSignature] = useState<string | null>(null);
@@ -301,9 +301,9 @@ export default function App() {
     }
 
     const payment_info =
-      paymentMethod === "bank"
-        ? { method: "bank", bank_name: bankName, account_number: accountNumber }
-        : { method: "paypal", paypal_email: paypalEmail };
+      paymentMethod === "binance"
+        ? { method: "binance", binance_email: binanceEmail }
+        : { method: "transferencia", bank_name: bankName, account_number: accountNumber };
 
     setSubmitting(true);
     try {
@@ -465,7 +465,7 @@ export default function App() {
                   />
                 </div>
                 <div>
-                  <label className="label block mb-1">Capacidad de equipo</label>
+                  <label className="label block mb-1">Capacidad de equipo (Puede modificarse más adelante)</label>
                   <input
                     className="field"
                     type="number"
@@ -476,14 +476,12 @@ export default function App() {
                 </div>
                 <div>
                   <label className="label block mb-1">Rol</label>
-                  <select
+                  <input
                     className="field"
-                    value={role}
-                    onChange={(e) => setRole(e.target.value)}
-                  >
-                    <option value="recruiter">Recruiter</option>
-                    <option value="admin">Admin</option>
-                  </select>
+                    value="Recruiter"
+                    disabled
+                    style={{ opacity: 0.7, cursor: "not-allowed" }}
+                  />
                 </div>
               </div>
 
@@ -499,33 +497,41 @@ export default function App() {
 
               <div>
                 <label className="label block mb-2">Método de pago</label>
-                <div className="flex gap-3 mb-3">
+                <div className="flex flex-wrap gap-3 mb-3">
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("bank")}
+                    onClick={() => setPaymentMethod("binance")}
                     className={
                       "btn " +
-                      (paymentMethod === "bank"
+                      (paymentMethod === "binance"
                         ? "btn-primary"
                         : "btn-ghost")
                     }
                   >
-                    Banco
+                    Binance Pay
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod("paypal")}
+                    onClick={() => setPaymentMethod("transferencia")}
                     className={
                       "btn " +
-                      (paymentMethod === "paypal"
+                      (paymentMethod === "transferencia"
                         ? "btn-primary"
                         : "btn-ghost")
                     }
                   >
-                    PayPal / Wallet
+                    Transferencia Bs. (Tasa Binance)
                   </button>
                 </div>
-                {paymentMethod === "bank" ? (
+                {paymentMethod === "binance" ? (
+                  <input
+                    className="field"
+                    type="email"
+                    value={binanceEmail}
+                    onChange={(e) => setBinanceEmail(e.target.value)}
+                    placeholder="Email asociado a Binance Pay"
+                  />
+                ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <input
                       className="field"
@@ -540,14 +546,6 @@ export default function App() {
                       placeholder="Número de cuenta"
                     />
                   </div>
-                ) : (
-                  <input
-                    className="field"
-                    type="email"
-                    value={paypalEmail}
-                    onChange={(e) => setPaypalEmail(e.target.value)}
-                    placeholder="correo@paypal.com"
-                  />
                 )}
               </div>
             </section>
