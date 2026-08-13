@@ -19,7 +19,13 @@ export async function uploadFileToSupabase(
     cacheControl: "3600",
     upsert: true,
   });
-  if (error) throw error;
+  if (error) {
+    const detail =
+      (error as any).message ||
+      (error as any).error_description ||
+      JSON.stringify(error);
+    throw new Error(`Upload a bucket "${bucket}" falló (${error.status ?? "?"}): ${detail}`);
+  }
   const { data: pub } = supabase.storage.from(bucket).getPublicUrl(path);
   return pub.publicUrl;
 }
@@ -64,15 +70,21 @@ export async function registerAndLogin(
     }
     return { error: error.message };
   }
-  // Login inmediato tras crear la cuenta
+  // Cuando la confirmación de email está desactivada, signUp ya inicia la
+  // sesión y devuelve data.session. En ese caso NO hace falta volver a loguear.
+  if (data.session) {
+    return { userId: data.user?.id };
+  }
+  // Fallback: login explícito si signUp no inició sesión automáticamente.
   const { error: signInError } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
   if (signInError) {
-    // La cuenta se creó pero el login falló (ej: confirmación de email requerida).
-    // Continuamos igual para no bloquear al candidato.
-    return { userId: data.user?.id };
+    // La cuenta existe pero no pudimos iniciar sesión (ej: confirmación de
+    // email requerida o inicio por contraseña desactivado en Supabase).
+    // Devolvemos el error real en lugar de continuar como si fuera anónimo.
+    return { error: signInError.message };
   }
   return { userId: data.user?.id };
 }
