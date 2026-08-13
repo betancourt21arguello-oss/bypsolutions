@@ -143,8 +143,6 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registrationWarning, setRegistrationWarning] = useState(false);
-  const [testStarted, setTestStarted] = useState(false);
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
@@ -349,35 +347,14 @@ export default function App() {
       setStep(4);
     } else if (step === 4) {
       if (!validateStep4()) return;
-      setStep(5);
-    } else if (step === 5) {
-      if (!validateStep5()) return;
       await submitForm();
     }
-  }, [step, form, validateStep1, validateStep2, validateStep3, validateStep4, validateStep5, handleRegister]);
+  }, [step, form, validateStep1, validateStep2, validateStep3, validateStep4, handleRegister]);
 
   const back = useCallback(() => {
     setError(null);
     if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
-
-  const startTest = useCallback(() => {
-    setTestStarted(true);
-    setCurrentQuestionIndex(0);
-    update({ step3_test_start_time: Date.now() });
-  }, [update]);
-
-  const handleTestAnswer = useCallback((qId: number, value: number) => {
-    update({
-      step3_test_responses: { ...form.step3_test_responses, [qId]: value },
-    });
-  }, [form.step3_test_responses, update]);
-
-  const goToNextQuestion = useCallback(() => {
-    if (currentQuestionIndex < INTEGRITY_TEST_QUESTIONS.length - 1) {
-      setCurrentQuestionIndex((i) => i + 1);
-    }
-  }, [currentQuestionIndex]);
 
   const clearCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -431,9 +408,6 @@ export default function App() {
         }
       }
 
-      const responses = form.step3_test_responses;
-      const scoreResult = calculateIntegrityScore(responses);
-
       const payload: Record<string, any> = {
         full_name: form.step2_full_name,
         id_number: form.step2_id_number,
@@ -454,9 +428,6 @@ export default function App() {
         signature_url: form.step4_signature_url,
         ip_address: form.ip_address,
         user_agent: form.user_agent,
-        score_test: scoreResult.score,
-        status: scoreResult.passed ? "new" : "rejected",
-        rejection_reason: scoreResult.passed ? null : scoreResult.flags.join(", "),
         created_at: new Date().toISOString(),
       };
 
@@ -466,7 +437,7 @@ export default function App() {
       setStep("done");
     } catch (e: any) {
       setError(e.message || "Error al enviar la solicitud.");
-      setStep(5);
+      setStep(4);
     } finally {
       setSubmitting(false);
     }
@@ -476,15 +447,13 @@ export default function App() {
     setForm(emptyForm());
     setStep(0);
     setSubmitted(false);
-    setTestStarted(false);
-    setCurrentQuestionIndex(0);
     setRegistrationWarning(false);
     setRegEmail("");
     setRegPassword("");
     setError(null);
   }, []);
 
-  const totalSteps = 6;
+  const totalSteps = 5;
   const currentStepNum =
     step === "submitting" || step === "done" || step === "closed"
       ? totalSteps
@@ -778,115 +747,6 @@ export default function App() {
 
         {step === 4 && (
           <div className="glass rounded-2xl p-5 fade-in">
-            <h2 className="text-lg font-bold mb-1">
-              {I18N.integrityTitle}
-            </h2>
-            <p className="text-xs mb-4" style={{ color: "var(--muted)" }}>
-              {I18N.integritySubtitle}
-            </p>
-
-            {!testStarted ? (
-              <div className="text-center py-8">
-                <button
-                  type="button"
-                  onClick={startTest}
-                  className="btn btn-primary px-8"
-                >
-                  {I18N.testStart}
-                </button>
-              </div>
-            ) : (
-              <div>
-                <div className="text-xs font-medium mb-4 text-center" style={{ color: "var(--muted)" }}>
-                  Pregunta {currentQuestionIndex + 1} de {INTEGRITY_TEST_QUESTIONS.length}
-                </div>
-
-                <div className="flex gap-1.5 mb-5">
-                  {INTEGRITY_TEST_QUESTIONS.map((q, idx) => {
-                    const isAnswered = Boolean(form.step3_test_responses[q.id]);
-                    const isCurrent = idx === currentQuestionIndex;
-                    return (
-                      <div
-                        key={q.id}
-                        className={clsx(
-                          "h-2 flex-1 rounded-full transition-all duration-300",
-                          isAnswered && "bg-emerald-400",
-                          !isAnswered && "bg-gray-200",
-                          isCurrent && "ring-2 ring-offset-1 ring-[#7257c7]"
-                        )}
-                      />
-                    );
-                  })}
-                </div>
-
-                <div key={currentQuestionIndex} className="question-slide">
-                  <div className="p-5 rounded-xl mb-4" style={{
-                    background: "rgba(255,255,255,0.7)",
-                    border: "1px solid var(--line)",
-                  }}>
-                    <p className="text-sm font-medium leading-relaxed">
-                      {INTEGRITY_TEST_QUESTIONS[currentQuestionIndex].text}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-5 gap-2 mb-2">
-                    {[1, 2, 3, 4, 5].map((val) => {
-                      const currentQ = INTEGRITY_TEST_QUESTIONS[currentQuestionIndex];
-                      const isAnswered = form.step3_test_responses[currentQ.id] === val;
-                      return (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => handleTestAnswer(currentQ.id, val)}
-                          className={clsx(
-                            "likert-btn justify-center py-3 text-sm font-bold",
-                            isAnswered ? "selected" : "unselected"
-                          )}
-                        >
-                          {val}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="flex justify-between text-[10px] mb-6 px-1" style={{ color: "var(--muted)" }}>
-                    <span>En desacuerdo</span>
-                    <span>De acuerdo</span>
-                  </div>
-
-                  <div className="flex gap-3">
-                    {currentQuestionIndex > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setCurrentQuestionIndex((i) => i - 1)}
-                        className="btn btn-ghost flex-1 justify-center"
-                      >
-                        ← Atrás
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={
-                        currentQuestionIndex < INTEGRITY_TEST_QUESTIONS.length - 1
-                          ? goToNextQuestion
-                          : next
-                      }
-                      className="btn btn-primary flex-1 justify-center"
-                    >
-                      {currentQuestionIndex < INTEGRITY_TEST_QUESTIONS.length - 1 ? (
-                        "Siguiente →"
-                      ) : (
-                        I18N.testComplete
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 5 && (
-          <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-2">
               {I18N.signatureTitle}
             </h2>
@@ -974,7 +834,7 @@ export default function App() {
           </div>
         )}
 
-        {(step as number) >= 0 && (step as number) < 5 && step !== 4 && (
+        {(step as number) >= 0 && (step as number) < 4 && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}
@@ -1013,7 +873,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 5 && (
+        {step === 4 && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}
