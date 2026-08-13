@@ -17,7 +17,7 @@ export async function getRecruiterFromQuery(
     const { data } = await supabase
       .from("recruiters")
       .select("id, full_name, email")
-      .or(`full_name.ilike.%${reclutador}%,email.ilike.%${reclutador}%`)
+      .or(`full_name.eq."${reclutador}",email.eq."${reclutador}"`)
       .single();
 
     return data;

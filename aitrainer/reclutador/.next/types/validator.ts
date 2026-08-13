@@ -36,6 +36,15 @@ type LayoutConfig<Route extends LayoutRoutes = LayoutRoutes> = {
 }
 
 
+// Validate ../../src/app/clientes-comerciales/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/clientes-comerciales">> = Specific
+  const handler = {} as typeof import("../../src/app/clientes-comerciales/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../src/app/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/">> = Specific

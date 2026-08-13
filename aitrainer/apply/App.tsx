@@ -179,6 +179,15 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!HAS_SUPABASE || !supabase) return;
+    getRecruiterFromQuery(supabase)
+      .then((r) => {
+        if (r) setForm((f) => ({ ...f, step2_recruiter_id: r.id }));
+      })
+      .catch(() => {});
+  }, []);
+
   const update = useCallback(
     (patch: Partial<FormState>) =>
       setForm((f) => ({ ...f, ...patch })),
@@ -514,6 +523,7 @@ export default function App() {
                 ? "commercial"
                 : "domestic",
             phone_model: form.step0_phone_model,
+            recruiter_id: form.step2_recruiter_id,
             onboarding_step: 6,
             created_at: new Date().toISOString(),
           });

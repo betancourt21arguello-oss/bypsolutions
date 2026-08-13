@@ -38,6 +38,9 @@ export default function BypManual() {
           <span className="text-[11px] sm:text-xs font-bold tracking-wide leading-tight" style={{ color: navy }}>
             MANUAL DEL<br className="sm:hidden" /> RECLUTADOR
           </span>
+          <a href="/clientes-comerciales" className="ml-auto rounded-full border px-3 py-1.5 text-[11px] sm:text-xs font-bold hover:bg-slate-50" style={{ borderColor: gold, color: navy }}>
+            Clientes Comerciales →
+          </a>
         </div>
       </header>
 

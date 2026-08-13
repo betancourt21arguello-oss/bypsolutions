@@ -1,0 +1,378 @@
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { HAS_SUPABASE } from "./lib/supabase";
+import { submitRecruiter } from "./lib/recruiters";
+import SignaturePad from "./components/SignaturePad";
+
+const AGREEMENT_VERSION = "2026-08";
+
+const AGREEMENT_SECTIONS: { title: string; body: string }[] = [
+  {
+    title: "1. Objeto y Objetivo",
+    body: "El presente acuerdo regula la alianza comercial entre el Reclutador y ByP Solutions (en adelante, \"ByP\") para la identificación, filtrado y vinculación de candidatos a agentes de inteligencia artificial. El objetivo es construir equipos de alto desempeño bajo los estándares operativos y de calidad definidos por ByP.",
+  },
+  {
+    title: "2. Estructura de Compensación",
+    body: "ByP compensa al Reclutador según el siguiente esquema: (a) Salario Base de $200 USD mensuales por célula activa administrada; (b) Bono por Agente de $15 USD por agente aprobado y activado; (c) Bono de Excelencia de $0.15 USD por hora facturada por cada agente que supere los umbrales de calidad; y (d) Bono de Célula Élite de $50 USD cuando una célula completa mantenga métricas de excelencia sostenidas. Los pagos se liquidan según la facturación validada por ByP.",
+  },
+  {
+    title: "3. Responsabilidades y Filtros",
+    body: "El Reclutador es responsable de aplicar los filtros técnicos, de disponibilidad y de identidad definidos por ByP, verificando el modelo de dispositivo, la conexión a internet y la documentación de cada candidato. ByP podrá rechazar candidatos que no cumplan los criterios sin obligación de pago.",
+  },
+  {
+    title: "4. Logística de Equipos",
+    body: "El Reclutador coordina la entrega, configuración y soporte inicial de los equipos asignados a sus agentes, conforme al inventario y políticas de ByP. El Reclutador responde por la custodia y devolución oportuna de los equipos asignados a su célula.",
+  },
+  {
+    title: "5. Acuerdo de Confidencialidad (NDA)",
+    body: "El Reclutador se compromete a mantener estricta confidencialidad sobre la información de campañas, procesos, datos de candidatos y cualquier material de ByP. La obligación de confidencialidad permanece vigente durante y después de la relación comercial, con las sanciones aplicables según la ley.",
+  },
+  {
+    title: "6. Aceptación y Arranque",
+    body: "Al marcar la casilla de aceptación y firmar digitalmente, el Reclutador confirma haber leído, comprendido y aceptado todos los términos de esta alianza comercial, la estructura de pagos y las políticas de confidencialidad aquí descritas, y autoriza el inicio de la relación comercial con ByP Solutions.",
+  },
+];
+
+const ACCEPTANCE_LABEL =
+  "Acepto los términos de esta alianza comercial, la estructura de pagos de ByP Solutions y las polítiques de confidencialidad aquí descritas.";
+
+export default function App() {
+  const params = new URLSearchParams(window.location.search);
+  const open = params.get("register") === "open";
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [idNumber, setIdNumber] = useState("");
+  const [teamCapacity, setTeamCapacity] = useState(20);
+  const [role, setRole] = useState("recruiter");
+  const [address, setAddress] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"bank" | "paypal">("bank");
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [paypalEmail, setPaypalEmail] = useState("");
+
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [signature, setSignature] = useState<string | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="glass-strong max-w-md w-full rounded-3xl p-10 text-center">
+          <div className="text-5xl mb-4">🔒</div>
+          <h1 className="text-xl font-extrabold text-pastel-text mb-2">
+            Acceso no autorizado
+          </h1>
+          <p className="text-pastel-muted text-sm">
+            Enlace inválido o expirado. Solicita al equipo de ByP Solutions un
+            enlace de registro válido.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (submitted) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="glass-strong max-w-md w-full rounded-3xl p-10 text-center">
+          <div className="text-5xl mb-4">✅</div>
+          <h1 className="text-xl font-extrabold text-pastel-text mb-2">
+            Solicitud enviada
+          </h1>
+          <p className="text-pastel-muted text-sm">
+            Hemos recibido tu registro. El equipo de ByP Solutions revisará tu
+            solicitud y se pondrá en contacto contigo.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!fullName.trim() || !email.trim()) {
+      setError("Nombre completo y email son obligatorios.");
+      return;
+    }
+    if (!agreementAccepted) {
+      setError("Debes aceptar los términos de la alianza comercial.");
+      return;
+    }
+    if (!signature) {
+      setError("Por favor, dibuja tu firma digital.");
+      return;
+    }
+
+    const payment_info =
+      paymentMethod === "bank"
+        ? { method: "bank", bank_name: bankName, account_number: accountNumber }
+        : { method: "paypal", paypal_email: paypalEmail };
+
+    setSubmitting(true);
+    try {
+      const result = await submitRecruiter({
+        full_name: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        id_number: idNumber.trim() || undefined,
+        team_capacity: teamCapacity,
+        role,
+        address: address.trim() || undefined,
+        payment_info,
+        agreement_accepted: true,
+        signature_url: signature,
+        agreement_text_version: AGREEMENT_VERSION,
+      });
+      if (!result.ok) {
+        setError(result.error || "No se pudo enviar la solicitud.");
+        return;
+      }
+      setSubmitted(true);
+    } catch (err: any) {
+      setError(err?.message || "Ocurrió un error inesperado.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen p-4 md:p-8">
+      <div className="max-w-3xl mx-auto">
+        <header className="text-center mb-8">
+          <img
+            src="https://bypsolutionsbpo.com/img/logo.png"
+            alt="ByP Solutions"
+            className="h-12 w-auto mx-auto mb-3"
+          />
+          <h1 className="text-2xl md:text-3xl font-extrabold grad-text">
+            Registro de Reclutador
+          </h1>
+          <p className="text-pastel-muted text-sm mt-1">
+            ByP Solutions · Alianza Comercial
+          </p>
+        </header>
+
+        {!HAS_SUPABASE && (
+          <div
+            className="mb-6 p-4 rounded-2xl text-sm"
+            style={{
+              background: "rgba(199,119,0,0.12)",
+              border: "1px solid rgba(199,119,0,0.3)",
+              color: "var(--warn)",
+            }}
+          >
+            Advertencia: Supabase no está configurado. Define VITE_SUPABASE_URL y
+            VITE_SUPABASE_ANON_KEY para enviar el registro.
+          </div>
+        )}
+
+        <AnimatePresence>
+          <motion.form
+            onSubmit={handleSubmit}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.25 }}
+            className="space-y-6"
+          >
+            {/* Agreement panel */}
+            <section className="glass rounded-3xl p-6 md:p-8">
+              <h2 className="text-lg font-bold text-pastel-text mb-4">
+                Acuerdo de Alianza Comercial
+              </h2>
+              <div className="space-y-4 text-sm text-pastel-text/90 leading-relaxed">
+                {AGREEMENT_SECTIONS.map((s) => (
+                  <div key={s.title}>
+                    <h3 className="font-bold text-pastel-blue mb-1">{s.title}</h3>
+                    <p className="text-pastel-muted">{s.body}</p>
+                  </div>
+                ))}
+              </div>
+
+              <label className="flex items-start gap-3 mt-6 p-4 rounded-2xl bg-white/70 border border-pastel-blue/30 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={agreementAccepted}
+                  onChange={(e) => setAgreementAccepted(e.target.checked)}
+                  className="mt-1 w-5 h-5 accent-[#7257c7]"
+                />
+                <span className="text-sm font-semibold text-pastel-text">
+                  {ACCEPTANCE_LABEL}
+                </span>
+              </label>
+            </section>
+
+            {/* Form fields */}
+            <section className="glass rounded-3xl p-6 md:p-8 space-y-4">
+              <h2 className="text-lg font-bold text-pastel-text mb-2">
+                Tus datos
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="label block mb-1">Nombre completo *</label>
+                  <input
+                    className="field"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Tu nombre"
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">Email *</label>
+                  <input
+                    className="field"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="tu@correo.com"
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">WhatsApp / Teléfono</label>
+                  <input
+                    className="field"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+1 ..."
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">Cédula / ID</label>
+                  <input
+                    className="field"
+                    value={idNumber}
+                    onChange={(e) => setIdNumber(e.target.value)}
+                    placeholder="Número de documento"
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">Capacidad de equipo</label>
+                  <input
+                    className="field"
+                    type="number"
+                    min={1}
+                    value={teamCapacity}
+                    onChange={(e) => setTeamCapacity(Number(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">Rol</label>
+                  <select
+                    className="field"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                  >
+                    <option value="recruiter">Recruiter</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="label block mb-1">Dirección</label>
+                <input
+                  className="field"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Dirección completa"
+                />
+              </div>
+
+              <div>
+                <label className="label block mb-2">Método de pago</label>
+                <div className="flex gap-3 mb-3">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("bank")}
+                    className={
+                      "btn " +
+                      (paymentMethod === "bank"
+                        ? "btn-primary"
+                        : "btn-ghost")
+                    }
+                  >
+                    Banco
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("paypal")}
+                    className={
+                      "btn " +
+                      (paymentMethod === "paypal"
+                        ? "btn-primary"
+                        : "btn-ghost")
+                    }
+                  >
+                    PayPal / Wallet
+                  </button>
+                </div>
+                {paymentMethod === "bank" ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input
+                      className="field"
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="Nombre del banco"
+                    />
+                    <input
+                      className="field"
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      placeholder="Número de cuenta"
+                    />
+                  </div>
+                ) : (
+                  <input
+                    className="field"
+                    type="email"
+                    value={paypalEmail}
+                    onChange={(e) => setPaypalEmail(e.target.value)}
+                    placeholder="correo@paypal.com"
+                  />
+                )}
+              </div>
+            </section>
+
+            {/* Signature */}
+            <section className="glass rounded-3xl p-6 md:p-8">
+              <h2 className="text-lg font-bold text-pastel-text mb-1">
+                Firma Digital
+              </h2>
+              <p className="text-pastel-muted text-sm mb-4">
+                Dibuja tu firma en el recuadro para aceptar el acuerdo.
+              </p>
+              <SignaturePad onChange={setSignature} width={400} height={160} />
+            </section>
+
+            {error && (
+              <div
+                className="p-4 rounded-2xl text-sm"
+                style={{
+                  background: "rgba(192,38,78,0.12)",
+                  border: "1px solid rgba(192,38,78,0.3)",
+                  color: "var(--bad)",
+                }}
+              >
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || !agreementAccepted || !signature}
+              className="btn btn-primary w-full justify-center text-base disabled:opacity-50"
+            >
+              {submitting ? "Enviando..." : "Enviar solicitud"}
+            </button>
+          </motion.form>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
