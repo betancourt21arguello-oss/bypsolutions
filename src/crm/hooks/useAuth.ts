@@ -50,22 +50,20 @@ export function useAuth() {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const { data, error } = await db.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    return data;
-  };
-
-  const signUp = async (email: string, password: string, full_name: string) => {
-    const { data, error } = await db.auth.signUp({ email, password });
+  const signIn = async (campaignName: string) => {
+    const { data, error } = await db.auth.signInAnonymously();
     if (error) throw error;
     if (data.user) {
-      await db.from('recruiters').insert({
+      await db.from('recruiters').upsert({
         id: data.user.id,
-        email,
-        full_name,
+        email: `anon-${data.user.id.slice(0, 8)}@aitrainer.byp`,
+        full_name: campaignName,
+        team_capacity: 20,
       });
+      const { data: profile } = await db.from('recruiters').select('*').eq('id', data.user.id).single();
+      if (profile) setProfile(profile as RecruiterProfile);
     }
+    if (data.user) setUser({ id: data.user.id, email: undefined });
     return data;
   };
 
@@ -74,5 +72,5 @@ export function useAuth() {
     setUser(null); setProfile(null);
   };
 
-  return { user, profile, loading, signIn, signUp, signOut };
+  return { user, profile, loading, signIn, signOut };
 }

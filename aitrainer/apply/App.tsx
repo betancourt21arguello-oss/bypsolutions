@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
 import { CheckCircle2 } from "lucide-react";
-import { supabase, uploadFileToSupabase, signUp, signIn, getSession, signOut, HAS_SUPABASE } from "./supabaseClient";
+import { supabase, uploadFileToSupabase, HAS_SUPABASE } from "./supabaseClient";
 
 // ========== PDF.JS WORKER ==========
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -21,8 +21,6 @@ const I18N: Record<Lang, Record<string, string>> = {
     of: "of",
     next: "Continue",
     back: "Back",
-    add: "Add",
-    select: "Select",
     submit: "Submit Application",
     submitting: "Submitting...",
     optional: "Optional",
@@ -40,113 +38,71 @@ const I18N: Record<Lang, Record<string, string>> = {
     parseOldDoc: "Older .doc files cannot be read reliably in the browser. Please export your CV as PDF or DOCX.",
     parseUnsupported: "Unsupported file type. Please upload a PDF, DOCX, or TXT CV.",
     skipParse: "Skip and fill manually",
-    s1: "Profile",
-    s2: "Contact & Availability",
-    s3: "Skills & Tools",
-    s4: "Experience & Education",
-    s5: "System & Documents",
-    s6: "Compensation & Media",
-    profileDetails: "Profile Details",
+    hardGateTitle: "Hard Gates",
+    hardGateSubtitle: "Minimum technical requirements to qualify for this role",
+    profileTitle: "Profile & Traceability",
+    profileSubtitle: "Personal information and referral details",
+    logisticsTitle: "Logistics & Location",
+    logisticsSubtitle: "Delivery address and environment details",
+    commitmentTitle: "Commitment & Payments",
+    commitmentSubtitle: "Time commitment and payment preferences",
+    deviceType: "Device Type",
+    deviceTypePh: "Select your device model",
+    connectionType: "Connection Type",
+    connectionTypePh: "Select your internet connection type",
+    uploadSpeed: "Upload Speed",
+    uploadSpeedPh: "e.g. 100 Mbps, 1 Gbps",
+    uploadSpeedFile: "Or upload a speed test screenshot",
+    idNumber: "ID Number (Cédula)",
+    idNumberPh: "e.g. V-12345678",
+    recruiterAssigned: "Recruiter Assigned",
+    recruiterAssignedPh: "Auto-filled from link",
+    referredBy: "Referred By",
+    referredByPh: "Who referred you? (optional - earns $20 bonus)",
     fullName: "Full Name",
     fullNamePh: "e.g. Maria Rodriguez",
-    role: "Desired Role",
-    category: "Category",
-    summary: "Professional Summary",
-    summaryPh: "Tell us about your background, strengths, and what makes you exceptional...",
-    chars: "characters",
-    minChars: "Minimum 50 characters",
-    whatsapp: "WhatsApp Number",
     email: "Email Address",
     emailPh: "you@example.com",
-    commitment: "Work Commitment",
-    fullTime: "Full-Time",
-    partTime: "Part-Time",
-    fullTimeDesc: "40+ hours per week, dedicated availability",
-    partTimeDesc: "Up to 25 hours per week, flexible schedule",
-    availability: "Availability Matrix",
-    availabilitySub: "Tap the cells when you're available to work (your local time).",
-    selectAll: "Select Weekdays 9–5",
-    clearAll: "Clear",
-    languages: "Languages Spoken",
-    languagesSub: "Add the languages you speak and your proficiency level.",
-    addLang: "Add language",
-    native: "Native",
-    fluent: "Fluent",
-    conversational: "Conversational",
-    toolsTitle: "Tools & Platforms",
-    toolsSub: "Select all the tools and platforms you are proficient in. This helps us match you with the right projects.",
-    experience: "Work Experience",
-    addExperience: "+ Add experience",
-    company: "Company",
-    roleField: "Role",
-    duration: "Duration (e.g. Jan 2020 – Present)",
-    education: "Education",
-    addEducation: "+ Add education",
-    institution: "Institution",
-    degree: "Degree",
-    year: "Year",
+    whatsapp: "WhatsApp Number",
+    address: "Exact Address",
+    addressPh: "Ej: Calle Principal, Caracas, Venezuela",
+    referencePoint: "Reference Point / Delivery Details",
+    referencePointPh: "Landmarks, delivery instructions, etc.",
+    environmentType: "Environment Type",
+    environmentTypePh: "Select your work environment",
+    domesticEnv: "Home Environment (Daily routines)",
+    commercialEnv: "Commercial / Business Environment (B2B)",
+    businessName: "Business Name & Industry",
+    businessNamePh: "e.g. Tienda el Sol - Retail",
+    paymentMethod: "Preferred Payment Method",
+    paymentMethodPh: "Select payment method",
+    binancePay: "Binance Pay (USDT)",
+    zelle: "Zelle",
+    pagoMovil: "Pago Móvil",
+    timeCommitment: "Time Commitment",
+    timeCommitmentLabel: "I confirm I have availability to record between 4 and 5 hours daily to reach the goal of 100 hours monthly.",
+    privacyAcceptance: "Privacy Acceptance",
+    privacyAcceptanceLabel: "I understand this role requires recording in first person, avoiding identifiable faces, minors, or financial information.",
     pcSpecs: "PC Specs Screenshot",
-    pcSpecsHint: "Our platform extracts system details (CPU, RAM, OS) directly from the image via OCR verification.",
-    speedTest: "Internet Speed Test",
+    pcSpecsHint: "Upload a screenshot of your PC specifications.",
+    speedTest: "Speed Test Screenshot",
     speedTestHint: "Upload a screenshot from Speedtest.net showing your network speed.",
-    cvDoc: "Primary Document",
-    cvDocHint: "Upload your official CV or Cover Letter (PDF).",
+    cvDoc: "CV / Primary Document",
+    cvDocHint: "Upload your CV or primary document (PDF).",
     uploadHere: "Click or drop file here",
-    salaryTitle: "Compensation",
-    salaryNote: "Our standard competitive base compensation rates average $3.00 USD per hour for standard administrative, operational, and customer support roles.",
-    specializedQ: "Do you want to apply for these virtual assistant roles, or are you looking to apply for specialized roles with more advanced requirements and limited availability?",
-    specializedHint: "Choose Yes only if your profile is specialized, technical, strategic, or niche. You can then enter a rate between $3.00 and $9.00 USD per hour.",
-    rateLabel: "Desired Hourly Rate (USD)",
-    photo: "Profile Photo URL",
-    photoPh: "https://your-photo-link.com",
-    portfolio: "Portfolio Link",
-    portfolioPh: "https://your-portfolio.com",
-    portfolioSub: "Share a link to your portfolio, website, or online profile (e.g. Behance, Dribbble, personal site).",
-    mediaIntroTitle: "Video / Audio Introduction",
-    mediaIntroSub: "Record a short introduction video (1–3 minutes) where you talk about yourself, highlight your experience, skills, and what makes you a great fit.",
-    mediaIntroInstructions: "If applying to a bilingual role, record in English. If applying for a Spanish-speaking role, record in Spanish only.",
-    mediaIntroPh: "Loom, YouTube, Drive, SoundCloud...",
-    mediaType: "Media Type",
-    video: "Video",
-    audio: "Audio",
-    personalityTitle: "Personality Type",
-    personalitySub: "We use the 16Personalities framework to help understand your work style.",
-    personalityLink: "Take the free test at 16Personalities.com",
     yes: "Yes",
     no: "No",
-    tos: "Terms of Service",
-    agreeTos: "I agree to the",
-    successTitle: "Application Received",
-    successMsg: "Thank you for applying to ByP Solutions. Our recruitment team will review your profile within 3–5 business days. You can now sign in to the candidate portal with your email and password.",
+    applicationSubmitted: "Application Submitted",
+    applicationSubmittedMsg: "Your application has been submitted. Our recruitment team will review it within 3-5 business days.",
     backHome: "Submit another application",
-    portalAccess: "Access Candidate Portal",
-    errorTitle: "Submission Error",
-    errorMsg: "We couldn't submit your application. This may be due to Row-Level Security policies or a network issue.",
-    errorClose: "Close",
+    hardGateFailed: "Application Not Accepted",
+    hardGateFailedMsg: "Your application does not meet the minimum technical requirements for this role.",
     fieldRequired: "This field is required",
     invalidEmail: "Please enter a valid email",
-    summaryShort: "Summary must be at least 50 characters",
+    invalidWhatsapp: "Must start with +58 followed by numbers only",
+    deviceTypeError: "Device must be iPhone 12+, Samsung S22+, or Pixel 6+",
+    connectionWarning: "Warning: Fibra Óptica is recommended. Your application may be automatically rejected.",
     footer: "© 2026 ByP Solutions · Premium Virtual Assistant Talent",
-    resendTitle: "Resend Credentials",
-    resendMsg: "Enter your email to resend your portal credentials.",
-    resendEmailLabel: "Email Address",
-    resendEmailPh: "you@example.com",
-    resendBtn: "Resend Credentials",
-    resending: "Resending...",
-    resendSuccess: "Credentials sent! Check your email.",
-    resendError: "Could not resend credentials. Please try again.",
-    authTitle: "Welcome back",
-    authSubtitle: "Start your application in seconds.",
-    authRegisterTitle: "Create your account",
-    authPassword: "Password",
-    authPasswordPh: "Enter a password",
-    authPasswordHint: "Use at least 6 characters.",
-    authRegisterBtn: "Create account",
-    authLoginBtn: "Continue",
-    authHaveAccount: "Already have an account?",
-    authSignIn: "Sign in",
-    authNoAccount: "Don't have an account?",
-    authCreateOne: "Create one",
   },
   es: {
     brand: "ByP Solutions",
@@ -155,8 +111,6 @@ const I18N: Record<Lang, Record<string, string>> = {
     of: "de",
     next: "Continuar",
     back: "Atrás",
-    add: "Agregar",
-    select: "Seleccionar",
     submit: "Enviar Solicitud",
     submitting: "Enviando...",
     optional: "Opcional",
@@ -174,214 +128,83 @@ const I18N: Record<Lang, Record<string, string>> = {
     parseOldDoc: "Los archivos .doc antiguos no se pueden leer de forma confiable en el navegador. Exporta tu CV como PDF o DOCX.",
     parseUnsupported: "Tipo de archivo no compatible. Sube un CV en PDF, DOCX o TXT.",
     skipParse: "Omitir y llenar manualmente",
-    s1: "Perfil",
-    s2: "Contacto y Disponibilidad",
-    s3: "Habilidades y Herramientas",
-    s4: "Experiencia y Educación",
-    s5: "Sistema y Documentos",
-    s6: "Compensación y Medios",
-    profileDetails: "Detalles del Perfil",
+    hardGateTitle: "Filtros Eliminatorios",
+    hardGateSubtitle: "Requisitos técnicos mínimos para calificar en este rol",
+    profileTitle: "Perfil y Trazabilidad",
+    profileSubtitle: "Información personal y detalles de referencia",
+    logisticsTitle: "Logística y Ubicación",
+    logisticsSubtitle: "Dirección de entrega y detalles del entorno",
+    commitmentTitle: "Compromiso y Pagos",
+    commitmentSubtitle: "Disponibilidad de tiempo y preferencias de pago",
+    deviceType: "Tipo de Dispositivo",
+    deviceTypePh: "Selecciona tu modelo de dispositivo",
+    connectionType: "Tipo de Conexión",
+    connectionTypePh: "Selecciona tu tipo de conexión a internet",
+    uploadSpeed: "Velocidad de Subida",
+    uploadSpeedPh: "Ej: 100 Mbps, 1 Gbps",
+    uploadSpeedFile: "O sube una captura del test de velocidad",
+    idNumber: "Número de Cédula",
+    idNumberPh: "Ej: V-12345678",
+    recruiterAssigned: "Reclutador Asignado",
+    recruiterAssignedPh: "Auto-completado desde el enlace",
+    referredBy: "Referido Por",
+    referredByPh: "Quién te refirió? (opcional - gana $20 de bono)",
     fullName: "Nombre Completo",
     fullNamePh: "ej. María Rodríguez",
-    role: "Puesto Deseado",
-    category: "Categoría",
-    summary: "Resumen Profesional",
-    summaryPh: "Cuéntanos sobre tu trayectoria, fortalezas y lo que te hace excepcional...",
-    chars: "caracteres",
-    minChars: "Mínimo 50 caracteres",
-    whatsapp: "Número de WhatsApp",
     email: "Correo Electrónico",
     emailPh: "tu@ejemplo.com",
-    commitment: "Compromiso Laboral",
-    fullTime: "Tiempo Completo",
-    partTime: "Medio Tiempo",
-    fullTimeDesc: "40+ horas por semana, disponibilidad dedicada",
-    partTimeDesc: "Hasta 25 horas por semana, horario flexible",
-    availability: "Matriz de Disponibilidad",
-    availabilitySub: "Toca las casillas en las que estás disponible (tu hora local).",
-    selectAll: "Seleccionar L–V 9–5",
-    clearAll: "Limpiar",
-    languages: "Idiomas Hablados",
-    languagesSub: "Agrega los idiomas que hablas y tu nivel de dominio.",
-    addLang: "Agregar idioma",
-    native: "Nativo",
-    fluent: "Fluido",
-    conversational: "Conversacional",
-    toolsTitle: "Herramientas y Plataformas",
-    toolsSub: "Selecciona todas las herramientas y plataformas en las que eres competente.",
-    experience: "Experiencia Laboral",
-    addExperience: "+ Agregar experiencia",
-    company: "Empresa",
-    roleField: "Puesto",
-    duration: "Duración (ej. Ene 2020 – Presente)",
-    education: "Educación",
-    addEducation: "+ Agregar educación",
-    institution: "Institución",
-    degree: "Título",
-    year: "Año",
+    whatsapp: "Número de WhatsApp",
+    address: "Dirección Exacta",
+    addressPh: "Ej: Calle Principal, Caracas, Venezuela",
+    referencePoint: "Punto de Referencia / Detalles de Entrega",
+    referencePointPh: "Puntos de referencia, instrucciones de entrega, etc.",
+    environmentType: "Tipo de Entorno",
+    environmentTypePh: "Selecciona tu entorno de trabajo",
+    domesticEnv: "Entorno Doméstico (Rutinas de casa)",
+    commercialEnv: "Entorno Comercial / Negocio (B2B)",
+    businessName: "Nombre y Rubro del Negocio",
+    businessNamePh: "Ej: Tienda el Sol - Retail",
+    paymentMethod: "Método de Pago Preferido",
+    paymentMethodPh: "Selecciona método de pago",
+    binancePay: "Binance Pay (USDT)",
+    zelle: "Zelle",
+    pagoMovil: "Pago Móvil",
+    timeCommitment: "Compromiso de Tiempo",
+    timeCommitmentLabel: "Confirmo que tengo disponibilidad para grabar entre 4 y 5 horas diarias para alcanzar la meta de 100 horas mensuales.",
+    privacyAcceptance: "Aceptación de Privacidad",
+    privacyAcceptanceLabel: "Entiendo que este rol requiere grabar en primera persona, evitando capturar rostros identificables, menores de edad o información financiera.",
     pcSpecs: "Captura de Especificaciones del PC",
-    pcSpecsHint: "Nuestra plataforma extrae los detalles del sistema (CPU, RAM, SO) directamente desde la imagen mediante verificación OCR.",
-    speedTest: "Test de Velocidad de Internet",
+    pcSpecsHint: "Sube una captura de pantalla de las especificaciones de tu PC.",
+    speedTest: "Captura del Test de Velocidad",
     speedTestHint: "Sube una captura desde Speedtest.net mostrando tu velocidad de red.",
-    cvDoc: "Documento Principal",
-    cvDocHint: "Sube tu CV oficial o Carta de Presentación (PDF).",
+    cvDoc: "CV / Documento Principal",
+    cvDocHint: "Sube tu CV o documento principal (PDF).",
     uploadHere: "Haz clic o arrastra el archivo aquí",
-    salaryTitle: "Compensación",
-    salaryNote: "Nuestras tarifas de compensación base competitiva estándar promedian $3.00 USD por hora para roles administrativos, operativos y de atención al cliente.",
-    specializedQ: "¿Quieres postularte a estos roles de asistente virtual o buscas aplicar a roles especializados con requisitos más avanzados y disponibilidad limitada?",
-    specializedHint: "Elige Sí solo si tu perfil es especializado, técnico, estratégico o de nicho. Podrás indicar una tarifa entre $3.00 y $9.00 USD por hora.",
-    rateLabel: "Tarifa Deseada por Hora (USD)",
-    photo: "URL de Foto de Perfil",
-    photoPh: "https://enlace-de-tu-foto.com",
-    portfolio: "Enlace de Portafolio",
-    portfolioPh: "https://tu-portafolio.com",
-    portfolioSub: "Comparte un enlace a tu portafolio, sitio web o perfil en línea (ej. Behance, Dribbble, sitio personal).",
-    mediaIntroTitle: "Video / Audio de Presentación",
-    mediaIntroSub: "Graba un breve video de presentación (1–3 minutos) donde hables sobre ti, destaca tu experiencia, habilidades y por qué eres un gran candidato.",
-    mediaIntroInstructions: "Si te postulas para un rol bilingüe, graba en inglés. Si es para un puesto en español, graba únicamente en español.",
-    mediaIntroPh: "Loom, YouTube, Drive, SoundCloud...",
-    mediaType: "Tipo de Medio",
-    video: "Video",
-    audio: "Audio",
-    personalityTitle: "Tipo de Personalidad",
-    personalitySub: "Usamos el marco de 16Personalities para entender mejor tu estilo de trabajo.",
-    personalityLink: "Haz el test gratuito en 16Personalities.com",
     yes: "Sí",
     no: "No",
-    tos: "Términos de Servicio",
-    agreeTos: "Acepto los",
-    successTitle: "Solicitud Recibida",
-    successMsg: "Gracias por postularte a ByP Solutions. Nuestro equipo de reclutamiento revisará tu perfil en 3–5 días hábiles. Ahora puedes acceder al portal de candidatos con tu correo y contraseña.",
+    applicationSubmitted: "Solicitud Enviada",
+    applicationSubmittedMsg: "Tu solicitud ha sido enviada. Nuestro equipo de reclutamiento la revisará dentro de 3-5 días hábiles.",
     backHome: "Enviar otra solicitud",
-    portalAccess: "Acceder al Portal de Candidato",
-    errorTitle: "Error de Envío",
-    errorMsg: "No pudimos enviar tu solicitud. Esto puede deberse a políticas de seguridad (RLS) o un problema de red.",
-    errorClose: "Cerrar",
+    hardGateFailed: "Solicitud No Aceptada",
+    hardGateFailedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
     fieldRequired: "Este campo es obligatorio",
     invalidEmail: "Ingresa un correo válido",
-    summaryShort: "El resumen debe tener al menos 50 caracteres",
+    invalidWhatsapp: "Debe comenzar con +58 seguido solo de números",
+    deviceTypeError: "El dispositivo debe ser iPhone 12+, Samsung S22+, o Pixel 6+",
+    connectionWarning: "Advertencia: Se recomienda Fibra Óptica. Tu solicitud puede ser rechazada automáticamente.",
     footer: "© 2026 ByP Solutions · Talento Premium de Asistentes Virtuales",
-    resendTitle: "Reenviar Credenciales",
-    resendMsg: "Ingresa tu correo para reenviar tus credenciales del portal.",
-    resendEmailLabel: "Correo Electrónico",
-    resendEmailPh: "tu@ejemplo.com",
-    resendBtn: "Reenviar Credenciales",
-    resending: "Reenviando...",
-    resendSuccess: "¡Credenciales enviadas! Revisa tu correo.",
-    resendError: "No se pudieron reenviar las credenciales. Intenta de nuevo.",
-    authTitle: "Bienvenido de nuevo",
-    authSubtitle: "Comienza tu solicitud en segundos.",
-    authRegisterTitle: "Crea tu cuenta",
-    authPassword: "Contraseña",
-    authPasswordPh: "Ingresa una contraseña",
-    authPasswordHint: "Usa al menos 6 caracteres.",
-    authRegisterBtn: "Crear cuenta",
-    authLoginBtn: "Continuar",
-    authHaveAccount: "¿Ya tienes cuenta?",
-    authSignIn: "Inicia sesión",
-    authNoAccount: "¿No tienes cuenta?",
-    authCreateOne: "Crea una",
   },
 };
 
 // ========== STATIC OPTIONS ==========
-const CATEGORIES = [
-  { id: 1, en: "Sales & Marketing", es: "Ventas y Marketing" },
-  { id: 2, en: "Customer Service", es: "Atención al Cliente" },
-  { id: 3, en: "Administrative", es: "Administrativo" },
-  { id: 4, en: "Creative & Design", es: "Creativo y Diseño" },
-  { id: 5, en: "Technical & IT", es: "Técnico y TI" },
-];
-const ROLES = [
-  "Appointment Setter", "Sales Development Rep", "Customer Success Manager",
-  "Virtual Executive Assistant", "Social Media Manager", "Graphic Designer",
-  "Data Entry Specialist", "Content Writer", "Project Manager", "Other",
-];
-const COUNTRY_CODES = [
-  { code: "+1", flag: "🇺🇸", name: "US" },
-  { code: "+52", flag: "🇲🇽", name: "MX" },
-  { code: "+57", flag: "🇨🇴", name: "CO" },
-  { code: "+58", flag: "🇻🇪", name: "VE" },
-  { code: "+54", flag: "🇦🇷", name: "AR" },
-  { code: "+56", flag: "🇨🇱", name: "CL" },
-  { code: "+51", flag: "🇵🇪", name: "PE" },
-  { code: "+34", flag: "🇪🇸", name: "ES" },
-  { code: "+1", flag: "🇨🇦", name: "CA" },
-  { code: "+55", flag: "🇧🇷", name: "BR" },
-  { code: "+44", flag: "🇬🇧", name: "UK" },
-  { code: "+63", flag: "🇵🇭", name: "PH" },
-];
-const LANG_OPTIONS = ["English", "Spanish", "Portuguese", "French", "Italian", "German", "Chinese", "Tagalog"];
-const HOURS = [
-  { label: "6–9 AM", range: "06-09" },
-  { label: "9–12 PM", range: "09-12" },
-  { label: "12–3 PM", range: "12-15" },
-  { label: "3–6 PM", range: "15-18" },
-  { label: "6–9 PM", range: "18-21" },
-  { label: "9–12 AM", range: "21-24" },
-];
-const STEPS_KEYS = ["s1", "s2", "s3", "s4", "s5", "s6"];
-
-const TOOLS_OPTIONS = [
-  "15Five", "1Password", "ActiveCampaign", "ADP", "Adobe Illustrator", "Adobe Photoshop",
-  "Affinity Designer", "After Effects", "Ahrefs", "Airbyte", "Akamai", "Amplitude",
-  "Apple Notes", "Apollo.io", "Asana", "Ashby", "Auth0", "AWS", "BambooHR", "Bear",
-  "BetterCloud", "BigCommerce", "Bill.com", "Bitbucket", "Blender", "Brex", "Buffer",
-  "Cal.com", "Calendly", "Canva", "CapCut", "Chargebee", "Cinema 4D", "CircleCI",
-  "Clearbit", "Clearscope", "Clerky", "ClickUp", "Cloudflare", "Codeium", "Coda",
-  "Confluence", "Contractbook", "CrowdStrike", "GHL", "Cursor", "Crazy Egg",
-  "DaVinci Resolve", "Datadog", "dbt", "Deel", "Descript", "DigitalOcean", "Discord",
-  "Docker", "DocuSign", "Document360", "Doodle", "Drata", "ElevenLabs", "Etsy Seller",
-  "Evernote", "Expensify", "FigJam", "Figma", "Final Cut Pro", "Fivetran", "Flexport",
-  "Framer", "FreshBooks", "Freshdesk", "Freshservice", "Front", "Gainsight", "Gemini",
-  "GitHub", "GitHub Actions", "GitHub Copilot", "GitLab", "Gmail", "GoHighLevel",
-  "Google Ads", "Google Analytics 4", "Google Cloud Platform (GCP)", "Google Meet",
-  "Google Workspace", "Gorgias", "Grafana", "Greenhouse", "Gusto", "Heap", "Help Scout",
-  "Hootsuite", "Hotjar", "HubSpot", "IntelliJ IDEA", "Intercom", "Ironclad", "Jenkins",
-  "Jira", "Jira Product Discovery", "Jira Service Management", "Josys", "Juro",
-  "Klaviyo", "Kubernetes", "Lattice", "Later", "Lemlist", "Leonardo.ai", "Lever",
-  "LinkedIn Campaign Manager", "Linear", "Looker", "Lusha", "Mailchimp", "Make",
-  "Marketo", "Magento", "Maya", "Meta Business Suite", "Metabase", "Microsoft Azure",
-  "Microsoft Dynamics 365", "Microsoft Entra", "Microsoft Teams", "Midjourney", "Miro",
-  "Mixpanel", "MongoDB", "Monday.com", "Moz", "Mural", "Murf.ai", "MySQL", "n8n",
-  "New Relic", "Notion", "Obsidian", "Okta", "Oracle NetSuite", "Outlook", "Outreach",
-  "Oyster", "Palo Alto Networks", "PandaDoc", "PayPal", "Perplexity", "Pipedrive",
-  "Plausible", "PostgreSQL", "PostHog", "Power BI", "Premiere Pro", "Productboard",
-  "Proposify", "QuickBooks Online", "Ramp", "Reclaim.ai", "Redis", "Remote", "Recurly",
-  "Rippling", "Roam Research", "RunwayML", "Salesforce", "Salesloft", "SAP", "Scribe",
-  "Seamless.ai", "Secureframe", "Semrush", "SentinelOne", "Sentry", "ServiceNow",
-  "Shippo", "ShipStation", "Shopify", "Shortwave", "Sketch", "Snowflake", "Sora",
-  "Splunk", "Sprout Social", "Square", "Squarespace", "Stitch", "Stripe",
-  "Stripe Atlas", "Suno", "Supabase", "SurferSEO", "Synthesia", "Tableau", "Tabnine",
-  "Tango", "Terraform", "Things", "TickTick", "TikTok Ads", "TikTok Shop", "Todoist",
-  "Totango", "Tray.io", "Trello", "UiPath", "Vanta", "Vendr", "Visual Studio",
-  "VS Code", "Vercel", "Webex", "Webflow", "Wix", "Wiz", "WooCommerce", "Workable",
-  "Workday", "WordPress", "Xcode", "Xero", "Zendesk", "Zoho CRM", "Zoom", "ZoomInfo",
-  "Zscaler",
-].sort();
-
-const PERSONALITY_TYPES = [
-  { type: "INTJ", label: "The Architect", icon: "🏗️", group: "Analysts", gc: "#7257c7" },
-  { type: "INTP", label: "The Logician", icon: "🔬", group: "Analysts", gc: "#7257c7" },
-  { type: "ENTJ", label: "The Commander", icon: "👑", group: "Analysts", gc: "#7257c7" },
-  { type: "ENTP", label: "The Debater", icon: "💡", group: "Analysts", gc: "#7257c7" },
-  { type: "INFJ", label: "The Advocate", icon: "🕯️", group: "Diplomats", gc: "#0f8f5f" },
-  { type: "INFP", label: "The Mediator", icon: "🌈", group: "Diplomats", gc: "#0f8f5f" },
-  { type: "ENFJ", label: "The Protagonist", icon: "🎭", group: "Diplomats", gc: "#0f8f5f" },
-  { type: "ENFP", label: "The Campaigner", icon: "🎉", group: "Diplomats", gc: "#0f8f5f" },
-  { type: "ISTJ", label: "The Logistician", icon: "📋", group: "Sentinels", gc: "#08798f" },
-  { type: "ISFJ", label: "The Defender", icon: "🛡️", group: "Sentinels", gc: "#08798f" },
-  { type: "ESTJ", label: "The Executive", icon: "👔", group: "Sentinels", gc: "#08798f" },
-  { type: "ESFJ", label: "The Consul", icon: "🤝", group: "Sentinels", gc: "#08798f" },
-  { type: "ISTP", label: "The Virtuoso", icon: "🔧", group: "Explorers", gc: "#c77700" },
-  { type: "ISFP", label: "The Adventurer", icon: "🎨", group: "Explorers", gc: "#c77700" },
-  { type: "ESTP", label: "The Entrepreneur", icon: "🏃", group: "Explorers", gc: "#c77700" },
-  { type: "ESFP", label: "The Entertainer", icon: "🌟", group: "Explorers", gc: "#c77700" },
-];
+const DEVICE_TYPES = ["iPhone 12+", "Samsung S22+", "Pixel 6+", "Other"];
+const CONNECTION_TYPES = ["Fibra Óptica", "Cable", "Móvil", "ADSL", "Otro"];
+const PAYMENT_METHODS = ["Binance Pay (USDT)", "Zelle", "Pago Móvil"];
 
 // ========== UTIL ==========
 const cn = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(" ");
 const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const whatsappRx = /^\+58\d+$/;
 
 function parserError(code: string) {
   const err = new Error(code);
@@ -575,6 +398,7 @@ function extractEducation(lines: string[]) {
 
 function extractLanguagesFromCv(text: string) {
   const found: { language: string; proficiency: string }[] = [];
+  const LANG_OPTIONS = ["English", "Spanish", "Portuguese", "French", "Italian", "German", "Chinese", "Tagalog"];
   LANG_OPTIONS.forEach((language) => {
     const rx = new RegExp(`\\b${language}\\b`, "i");
     if (!rx.test(text)) return;
@@ -630,26 +454,25 @@ type FileMap = {
 };
 
 interface FormState {
+  device_type: string;
+  connection_type: string;
+  upload_speed_text: string;
   full_name: string;
-  role_type: string;
-  category_id: string;
-  summary: string;
-  whatsapp_cc: string;
-  whatsapp_num: string;
+  id_number: string;
+  whatsapp: string;
   email: string;
-  job_type: string;
-  availability: Record<string, string[]>;
-  languages: LanguageEntry[];
-  tools: string[];
-  is_specialized: boolean;
-  salary_expectation: number;
-  experience: ExperienceEntry[];
-  education: EducationEntry[];
-  photo_url: string;
-  portfolio_url: string;
-  media_intro_url: string;
-  media_type: string;
-  personality_type: string;
+  recruiter_id: string;
+  referred_by: string;
+  address: string;
+  address_components: string;
+  lat: number | null;
+  lng: number | null;
+  reference_point: string;
+  environment_type: string;
+  business_name: string;
+  payment_method: string;
+  time_commitment: boolean;
+  privacy_accepted: boolean;
 }
 
 // ========== SUB-COMPONENTS ==========
@@ -682,6 +505,7 @@ function LangSwitch({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void 
 
 function StepBar({ step, total, t }: { step: number; total: number; t: Record<string, string> }) {
   const pct = (step / (total - 1)) * 100;
+  const stepKeys = ["hardGateTitle", "profileTitle", "logisticsTitle", "commitmentTitle"];
   return (
     <div className="w-full">
       <div className="flex items-center justify-between mb-3">
@@ -709,7 +533,7 @@ function StepBar({ step, total, t }: { step: number; total: number; t: Record<st
                 i === step ? "text-white font-bold" : i < step ? "text-emerald-400" : "text-zinc-600",
               )}
             >
-              {t[STEPS_KEYS[i]]}
+              {t[stepKeys[i]]}
             </div>
           </div>
         ))}
@@ -854,113 +678,41 @@ export default function FormApp() {
   });
   const t = I18N[lang];
   const [step, setStep] = useState(0);
-  const total = STEPS_KEYS.length;
+  const total = 4;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [showError, setShowError] = useState<string | null>(null);
-  const [authView, setAuthView] = useState<"loading" | "register" | "login" | "form">("loading");
-  const [authEmail, setAuthEmail] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [recruiterId, setRecruiterId] = useState<string>("");
+  const [connectionWarning, setConnectionWarning] = useState(false);
 
   useEffect(() => {
-    if (!HAS_SUPABASE) {
-      console.warn("[Form] Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file and restart the dev server.");
-    }
-  }, [HAS_SUPABASE]);
-
-  useEffect(() => {
-    if (!HAS_SUPABASE) {
-      setAuthView("form");
-      return;
-    }
-    let mounted = true;
-    (async () => {
-      const { session } = await getSession();
-      if (mounted) {
-        setUser(session?.user ?? null);
-        setAuthView(session ? "form" : "register");
-      }
-    })();
-    return () => { mounted = false; };
-  }, [HAS_SUPABASE]);
-
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthLoading(true);
-    setAuthError(null);
-    setIsDuplicateEmail(false);
-    try {
-      if (authView === "register") {
-        const { data, error } = await signUp(authEmail.trim(), authPassword);
-        if (error) {
-          const msg = (error.message || "").toLowerCase();
-          const isDuplicate =
-            msg.includes("already registered") ||
-            msg.includes("user_already_exists") ||
-            msg.includes("email_exists") ||
-            msg.includes("already exists");
-          if (isDuplicate) {
-            setIsDuplicateEmail(true);
-            setAuthError(
-              lang === "en"
-                ? "User already registered. Please sign in."
-                : "Usuario ya registrado. Inicia sesión."
-            );
-            setAuthLoading(false);
-            return;
-          }
-          throw error;
-        }
-        setUser(data.user ?? null);
-        setAuthView("form");
-      } else {
-        const { data, error } = await signIn(authEmail.trim(), authPassword);
-        if (error) throw error;
-        setUser(data.user ?? null);
-        setAuthView("form");
-      }
-    } catch (err: any) {
-      setAuthError(err.message || "Authentication error");
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleLogout = async () => {
-    await signOut();
-    setUser(null);
-    setAuthView("login");
-  };
+    const params = new URLSearchParams(window.location.search);
+    setRecruiterId(params.get("rid") || "");
+  }, []);
 
   // ===== Form State =====
   const [form, setForm] = useState<FormState>({
+    device_type: "",
+    connection_type: "",
+    upload_speed_text: "",
     full_name: "",
-    role_type: "",
-    category_id: "",
-    summary: "",
-    whatsapp_cc: "+58",
-    whatsapp_num: "",
+    id_number: "",
+    whatsapp: "",
     email: "",
-    job_type: "Full-Time",
-    availability: {},
-    languages: [],
-    tools: [],
-    is_specialized: false,
-    salary_expectation: 3.0,
-    experience: [{ company: "", role: "", duration: "" }],
-    education: [{ institution: "", degree: "", year: "" }],
-    photo_url: "",
-    portfolio_url: "",
-    media_intro_url: "",
-    media_type: "video",
-    personality_type: "",
+    recruiter_id: "",
+    referred_by: "",
+    address: "",
+    address_components: "",
+    lat: null,
+    lng: null,
+    reference_point: "",
+    environment_type: "",
+    business_name: "",
+    payment_method: "",
+    time_commitment: false,
+    privacy_accepted: false,
   });
-  const [agreeTos, setAgreeTos] = useState(false);
 
   // ===== Files =====
   const [files, setFiles] = useState<FileMap>({ cv: null, pcSpecs: null, speedTest: null, primaryDoc: null });
@@ -984,12 +736,8 @@ export default function FormApp() {
       setForm((f) => {
         const next = { ...f };
         if (!next.full_name && parsed.full_name) { next.full_name = parsed.full_name; filled.push(t.fullName); }
-        if (!next.summary && parsed.summary) { next.summary = parsed.summary; filled.push(t.summary); }
         if (!next.email && parsed.email) { next.email = parsed.email; filled.push(t.email); }
-        if (!next.whatsapp_num && parsed.whatsapp_num) { next.whatsapp_num = parsed.whatsapp_num; filled.push(t.whatsapp); }
-        if (parsed.experience.length) { next.experience = parsed.experience; filled.push(t.experience); }
-        if (parsed.education.length) { next.education = parsed.education; filled.push(t.education); }
-        if (!next.languages.length && parsed.languages.length) { next.languages = parsed.languages; filled.push(t.languages); }
+        if (!next.whatsapp && parsed.whatsapp_num) { next.whatsapp = "+58" + parsed.whatsapp_num.replace(/^\+58\s*/, ""); filled.push(t.whatsapp); }
         return next;
       });
 
@@ -1008,81 +756,37 @@ export default function FormApp() {
 
   // ===== Helpers =====
   const upd = (k: keyof FormState, v: any) => setForm((f) => ({ ...f, [k]: v }));
-  const updArr = (k: keyof FormState, idx: number, key: string, val: string) =>
-    setForm((f) => {
-      const arr = [...(f[k] as any[])];
-      arr[idx] = { ...arr[idx], [key]: val };
-      return { ...f, [k]: arr };
-    });
-  const addRow = (k: keyof FormState, blank: any) => setForm((f) => ({ ...f, [k]: [...(f[k] as any[]), blank] }));
-  const removeRow = (k: keyof FormState, idx: number) =>
-    setForm((f) => ({ ...f, [k]: (f[k] as any[]).filter((_, i) => i !== idx) }));
 
-  const toggleCell = (day: string, range: string) =>
-    setForm((f) => {
-      const cur = f.availability[day] || [];
-      const next = cur.includes(range) ? cur.filter((r) => r !== range) : [...cur, range];
-      const av = { ...f.availability, [day]: next };
-      if (next.length === 0) delete av[day];
-      return { ...f, availability: av };
-    });
-
-  const presetWeekdays = () => {
-    const av: Record<string, string[]> = {};
-    ["Mon", "Tue", "Wed", "Thu", "Fri"].forEach((d) => (av[d] = ["09-12", "12-15", "15-18"]));
-    setForm((f) => ({ ...f, availability: av }));
-  };
-
-  const clearAvailability = () => upd("availability", {});
-
-  // Languages
-  const [newLang, setNewLang] = useState("");
-  const addLanguage = () => {
-    if (!newLang) return;
-    if (form.languages.find((l) => l.language === newLang)) return;
-    setForm((f) => ({ ...f, languages: [...f.languages, { language: newLang, proficiency: "Fluent" }] }));
-    setNewLang("");
-  };
-  const removeLanguage = (l: string) => setForm((f) => ({ ...f, languages: f.languages.filter((x) => x.language !== l) }));
-  const setLangProf = (l: string, p: string) =>
-    setForm((f) => ({ ...f, languages: f.languages.map((x) => (x.language === l ? { ...x, proficiency: p } : x)) }));
-
-  // Tools
-  const [toolSearch, setToolSearch] = useState("");
-  const toolDropdownRef = useRef<HTMLDivElement>(null);
-  const toggleTool = (tool: string) =>
-    setForm((f) => {
-      const tools = f.tools.includes(tool) ? f.tools.filter((t) => t !== tool) : [...f.tools, tool];
-      return { ...f, tools };
-    });
-
-  const filteredTools = useMemo(() => {
-    if (!toolSearch.trim()) return [];
-    const q = toolSearch.toLowerCase();
-    return TOOLS_OPTIONS.filter((t) => t.toLowerCase().includes(q) && !form.tools.includes(t)).slice(0, 20);
-  }, [toolSearch, form.tools]);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (toolDropdownRef.current && !toolDropdownRef.current.contains(e.target as Node)) setToolSearch("");
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  // Validation
+  // ===== Validation =====
   const validateStep = () => {
     const e: Record<string, string> = {};
     if (step === 0) {
-      if (!form.full_name.trim()) e.full_name = t.fieldRequired;
-      if (!form.role_type) e.role_type = t.fieldRequired;
-      if (!form.category_id) e.category_id = t.fieldRequired;
-      if (form.summary.trim().length < 50) e.summary = t.summaryShort;
+      if (!form.device_type) e.device_type = t.fieldRequired;
+      else if (!DEVICE_TYPES.includes(form.device_type)) e.device_type = t.deviceTypeError;
+      if (!form.connection_type) e.connection_type = t.fieldRequired;
+      if (form.connection_type && form.connection_type !== "Fibra Óptica") {
+        setConnectionWarning(true);
+      } else {
+        setConnectionWarning(false);
+      }
     }
     if (step === 1) {
-      if (!form.whatsapp_num.trim()) e.whatsapp_num = t.fieldRequired;
+      if (!form.full_name.trim()) e.full_name = t.fieldRequired;
+      if (!form.id_number.trim()) e.id_number = t.fieldRequired;
+      if (!form.whatsapp.trim()) e.whatsapp = t.fieldRequired;
+      else if (!whatsappRx.test(form.whatsapp.trim())) e.whatsapp = t.invalidWhatsapp;
       if (!form.email.trim()) e.email = t.fieldRequired;
       else if (!emailRx.test(form.email)) e.email = t.invalidEmail;
+    }
+    if (step === 2) {
+      if (!form.address.trim()) e.address = t.fieldRequired;
+      if (!form.environment_type) e.environment_type = t.fieldRequired;
+      if (form.environment_type === "commercial" && !form.business_name.trim()) e.business_name = t.fieldRequired;
+    }
+    if (step === 3) {
+      if (!form.payment_method) e.payment_method = t.fieldRequired;
+      if (!form.time_commitment) e.time_commitment = t.fieldRequired;
+      if (!form.privacy_accepted) e.privacy_accepted = t.fieldRequired;
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -1098,43 +802,26 @@ export default function FormApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-const submit = async () => {
+  const submit = async () => {
     if (!validateStep()) {
-      setSubmitting(false);
-      return;
-    }
-
-    const e: Record<string, string> = {};
-    if (!form.full_name.trim()) e.full_name = t.fieldRequired;
-    if (!form.role_type) e.role_type = t.fieldRequired;
-    if (!form.category_id) e.category_id = t.fieldRequired;
-    if (form.summary.trim().length < 50) e.summary = t.summaryShort;
-    if (!form.whatsapp_num.trim()) e.whatsapp_num = t.fieldRequired;
-    if (!form.email.trim()) e.email = t.fieldRequired;
-    else if (!emailRx.test(form.email)) e.email = t.invalidEmail;
-    setErrors(e);
-    if (Object.keys(e).length > 0) {
-      setSubmitting(false);
-      return;
-    }
-
-    if (HAS_SUPABASE && !user) {
-      setShowError("You must be signed in to submit an application.");
       setSubmitting(false);
       return;
     }
 
     setSubmitting(true);
 
-    let cvUrl = null, pcSpecsUrl = null, speedTestUrl = null, primaryDocUrl = null;
+    let pcSpecsUrl: string | null = null;
+    let speedTestUrl: string | null = null;
+    let cvUrl: string | null = null;
+    let primaryDocUrl: string | null = null;
 
     if (HAS_SUPABASE) {
       try {
-        const uid = user?.id;
-        if (files.cv) cvUrl = await uploadFileToSupabase(files.cv, "candidates", uid);
-        if (files.pcSpecs) pcSpecsUrl = await uploadFileToSupabase(files.pcSpecs, "candidates", uid);
-        if (files.speedTest) speedTestUrl = await uploadFileToSupabase(files.speedTest, "candidates", uid);
-        if (files.primaryDoc) primaryDocUrl = await uploadFileToSupabase(files.primaryDoc, "candidates", uid);
+        const uid = recruiterId || "anonymous";
+        if (files.pcSpecs) pcSpecsUrl = await uploadFileToSupabase(files.pcSpecs, "applications", uid);
+        if (files.speedTest) speedTestUrl = await uploadFileToSupabase(files.speedTest, "applications", uid);
+        if (files.cv) cvUrl = await uploadFileToSupabase(files.cv, "applications", uid);
+        if (files.primaryDoc) primaryDocUrl = await uploadFileToSupabase(files.primaryDoc, "applications", uid);
       } catch (uploadErr: any) {
         console.error("Upload error:", uploadErr);
         setShowError("File upload failed: " + (uploadErr.message || "Unknown error") + ". If you are behind a proxy/VPN, try disabling it.");
@@ -1143,43 +830,71 @@ const submit = async () => {
       }
     }
 
-    const payload = {
+    const deviceValid = DEVICE_TYPES.includes(form.device_type);
+    const connectionValid = form.connection_type === "Fibra Óptica";
+    const status = deviceValid && connectionValid ? "pending_review" : "rejected";
+    const rejection_reason = !deviceValid ? "Hard gate: device" : !connectionValid ? "Hard gate: connection" : null;
+
+    const applicationPayload: any = {
+      device_type: form.device_type,
+      connection_type: form.connection_type,
+      upload_speed_text: form.upload_speed_text || null,
+      upload_speed_file_url: speedTestUrl,
       full_name: form.full_name,
-      role_type: form.role_type,
-      category_id: parseInt(form.category_id),
-      summary: form.summary,
-      whatsapp: `${form.whatsapp_cc} ${form.whatsapp_num}`,
+      id_number: form.id_number,
+      whatsapp: form.whatsapp,
       email: form.email,
-      job_type: form.job_type,
-      availability: form.availability,
-      languages: form.languages,
-      tools: form.tools,
-      salary_expectation: Number(form.salary_expectation),
-      experience: form.experience.filter((x) => x.company || x.role),
-      education: form.education.filter((x) => x.institution || x.degree),
-      photo_url: form.photo_url || null,
-      portfolio_url: form.portfolio_url || null,
-      media_intro_url: form.media_intro_url || null,
-      media_type: form.media_type,
-      personality_type: form.personality_type || null,
-      status: "pending_review",
-      cv_url: cvUrl,
+      recruiter_id: recruiterId || null,
+      referred_by: form.referred_by || null,
+      address: form.address,
+      address_components: form.address_components || null,
+      lat: form.lat,
+      lng: form.lng,
+      reference_point: form.reference_point || null,
+      environment_type: form.environment_type,
+      business_name: form.business_name || null,
+      payment_method: form.payment_method,
+      time_commitment: form.time_commitment,
+      privacy_accepted: form.privacy_accepted,
+      status,
+      rejection_reason,
+      notes: null,
+    };
+
+    const filePayload: any = {
+      application_id: null,
       pc_specs_url: pcSpecsUrl,
       speed_test_url: speedTestUrl,
+      cv_url: cvUrl,
       primary_doc_url: primaryDocUrl,
-      ...(user?.id ? { user_id: user.id } : {}),
     };
 
     try {
       if (HAS_SUPABASE) {
-        const { error } = await supabase.from("candidates").insert([payload]);
-        if (error) throw error;
+        const { data: appData, error: appError } = await supabase
+          .from("applications")
+          .insert([applicationPayload])
+          .select("id")
+          .single();
+
+        if (appError) throw appError;
+
+        const { error: fileError } = await supabase
+          .from("application_files")
+          .insert([{ ...filePayload, application_id: appData.id }]);
+
+        if (fileError) throw fileError;
       } else {
         await new Promise((r) => setTimeout(r, 1200));
-        console.log("[DEMO] candidate payload:", payload);
+        console.log("[DEMO] application payload:", applicationPayload);
+        console.log("[DEMO] file payload:", filePayload);
       }
 
-      setShowSuccess(true);
+      if (status === "rejected") {
+        setShowError(t.hardGateFailedMsg);
+      } else {
+        setShowSuccess(true);
+      }
     } catch (err: any) {
       console.error(err);
       setShowError(err.message || "Unknown error");
@@ -1190,37 +905,36 @@ const submit = async () => {
 
   const resetAll = () => {
     setShowSuccess(false);
+    setShowError(null);
     setStep(0);
     setForm({
+      device_type: "",
+      connection_type: "",
+      upload_speed_text: "",
       full_name: "",
-      role_type: "",
-      category_id: "",
-      summary: "",
-      whatsapp_cc: "+1",
-      whatsapp_num: "",
+      id_number: "",
+      whatsapp: "",
       email: "",
-      job_type: "Full-Time",
-      availability: {},
-      languages: [],
-      tools: [],
-      is_specialized: false,
-      salary_expectation: 3.0,
-      experience: [{ company: "", role: "", duration: "" }],
-      education: [{ institution: "", degree: "", year: "" }],
-      photo_url: "",
-      portfolio_url: "",
-      media_intro_url: "",
-      media_type: "video",
-      personality_type: "",
+      recruiter_id: "",
+      referred_by: "",
+      address: "",
+      address_components: "",
+      lat: null,
+      lng: null,
+      reference_point: "",
+      environment_type: "",
+      business_name: "",
+      payment_method: "",
+      time_commitment: false,
+      privacy_accepted: false,
     });
     setFiles({ cv: null, pcSpecs: null, speedTest: null, primaryDoc: null });
     setParseState("idle");
+    setParseMessage("");
+    setConnectionWarning(false);
   };
 
-  const daysList = lang === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-
-  if (authView !== "form") {
-    const isRegister = authView === "register";
+  if (showSuccess) {
     return (
       <div className="min-h-screen flex items-center justify-center p-5 relative">
         <div
@@ -1230,125 +944,17 @@ const submit = async () => {
               "radial-gradient(ellipse at center top, rgba(183,156,255,0.28), transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(154,215,229,0.22), transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(255,215,186,0.20), transparent 55%)",
           }}
         />
-        <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-6 relative fade-in">
-          <div
-            className="hidden lg:flex flex-col justify-between rounded-3xl p-10"
-            style={{ background: "linear-gradient(135deg, #f5f3ff, #e0f2fe, #ffe4e6)" }}
-          >
-            <div>
-              <h2 className="text-3xl font-extrabold leading-tight text-[#172033]">
-                {lang === "en" ? "Join the future of remote talent." : "Únete al futuro del talento remoto."}
-              </h2>
-              <p className="text-zinc-500 text-base mt-3">
-                {lang === "en"
-                  ? "Start your application today. It only takes a few minutes to create your profile and access the best opportunities."
-                  : "Comienza tu solicitud hoy. Solo toma unos minutos crear tu perfil y acceder a las mejores oportunidades."}
-              </p>
-              <div className="mt-8 space-y-4">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-violet-300" />
-                  <span className="text-[#172033]">{lang === "en" ? "Transparent selection process" : "Proceso de selección transparente"}</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-violet-300" />
-                  <span className="text-[#172033]">{lang === "en" ? "Training and ongoing support" : "Entrenamiento y soporte continuo"}</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-violet-300" />
-                  <span className="text-[#172033]">{lang === "en" ? "Competitive compensation" : "Excelente esquema de compensación"}</span>
-                </div>
-              </div>
+        <div className="glass-strong rounded-3xl p-10 max-w-lg w-full text-center fade-in relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-400/10 pointer-events-none" />
+          <div className="relative">
+            <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-emerald-400 to-cyan-300 flex items-center justify-center text-4xl text-black font-bold mb-6 shadow-2xl">
+              ✓
             </div>
-            <div className="text-xs text-zinc-500">© {new Date().getFullYear()} ByP Solutions</div>
-          </div>
-
-          <div className="glass-strong rounded-3xl p-8 md:p-10 relative">
-            <div className="flex justify-end mb-4">
-              <LangSwitch lang={lang} setLang={setLang} />
-            </div>
-            <div className="text-center mb-8">
-              <img
-                src="https://bypsolutionsbpo.com/img/logo.png"
-                alt="ByP Solutions"
-                className="w-14 h-14 mx-auto rounded-2xl object-cover ring-1 ring-white/15 mb-4"
-              />
-              <h1 className="text-2xl md:text-3xl font-extrabold text-[#172033] grad-text">
-                {isRegister ? (lang === "en" ? "Create your account" : "Crea tu cuenta") : (lang === "en" ? "Welcome back" : "Bienvenido de nuevo")}
-              </h1>
-              <p className="text-zinc-500 text-sm mt-2">
-                {lang === "en" ? "Step 1: start your application" : "Paso 1: inicia tu aplicación"}
-              </p>
-            </div>
-            <form onSubmit={handleAuth} className="space-y-5">
-              <div>
-                <label className="label">{t.email}</label>
-                <input
-                  className="field"
-                  type="email"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  placeholder={t.emailPh}
-                  required
-                />
-              </div>
-              <div>
-                <label className="label">{t.authPassword}</label>
-                <input
-                  className="field"
-                  type="password"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder={t.authPasswordPh}
-                  required
-                  minLength={6}
-                />
-                {isRegister && (
-                  <div className="text-[11px] text-zinc-500 mt-1">
-                    {t.authPasswordHint}
-                  </div>
-                )}
-              </div>
-              {authError && (
-                <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3">
-                  {authError}
-                  {isDuplicateEmail && (
-                    <button
-                      type="button"
-                      onClick={() => { setAuthView("login"); setAuthError(null); setIsDuplicateEmail(false); }}
-                      className="block mt-2 text-violet-300 hover:text-white font-semibold"
-                    >
-                      {lang === "en" ? "Sign in" : "Inicia sesión"}
-                    </button>
-                  )}
-                </div>
-              )}
-              <button type="submit" disabled={authLoading} className={cn("btn btn-primary w-full justify-center")}>
-                {authLoading ? (
-                  <span className="animate-spin">◌</span>
-                ) : isRegister ? (
-                  t.authRegisterBtn
-                ) : (
-                  t.authLoginBtn
-                )}
-              </button>
-            </form>
-            <div className="mt-6 text-center text-xs text-zinc-500">
-              {isRegister ? (
-                <>
-                  {t.authHaveAccount}{" "}
-                  <button type="button" onClick={() => { setAuthView("login"); setAuthError(null); }} className="text-violet-300 hover:text-white font-semibold">
-                    {t.authSignIn}
-                  </button>
-                </>
-              ) : (
-                <>
-                  {t.authNoAccount}{" "}
-                  <button type="button" onClick={() => { setAuthView("register"); setAuthError(null); }} className="text-violet-300 hover:text-white font-semibold">
-                    {t.authCreateOne}
-                  </button>
-                </>
-              )}
-            </div>
+            <h2 className="text-3xl font-extrabold grad-text mb-3">{t.applicationSubmitted}</h2>
+            <p className="text-zinc-300 text-sm leading-relaxed mb-4">{t.applicationSubmittedMsg}</p>
+            <button onClick={resetAll} className="btn btn-ghost mt-3 w-full justify-center">
+              {t.backHome}
+            </button>
           </div>
         </div>
       </div>
@@ -1383,11 +989,6 @@ const submit = async () => {
         </div>
         <div className="flex items-center gap-2">
           <LangSwitch lang={lang} setLang={setLang} />
-          {user && (
-            <button onClick={handleLogout} className="text-[11px] font-bold text-zinc-400 hover:text-white border border-white/10 rounded-full px-3 py-1.5">
-              {lang === "en" ? "Sign out" : "Cerrar sesión"}
-            </button>
-          )}
         </div>
       </header>
 
@@ -1417,9 +1018,89 @@ const submit = async () => {
           <StepBar step={step} total={total} t={t} />
 
           <div className="mt-10">
-            {/* STEP 0 — Profile + Fast Track */}
+            {/* STEP 0 — Hard Gates */}
             {step === 0 && (
-              <div className="space-y-10 slide-in" key="step0">
+              <div className="space-y-8 slide-in" key="step0">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
+                    ⚡
+                  </div>
+                  <div>
+                    <div className="text-lg font-bold text-white">{t.hardGateTitle}</div>
+                    <div className="text-xs text-zinc-400">{t.hardGateSubtitle}</div>
+                  </div>
+                </div>
+
+                {connectionWarning && (
+                  <div className="glass rounded-xl p-4 flex gap-3 items-start text-xs text-amber-300 border-amber-500/30">
+                    <div className="text-lg mt-0.5">⚠️</div>
+                    <div>{t.connectionWarning}</div>
+                  </div>
+                )}
+
+                <div className="grid md:grid-cols-2 gap-6">
+                  <Field label={t.deviceType} error={errors.device_type}>
+                    <select className="field" value={form.device_type} onChange={(e) => upd("device_type", e.target.value)}>
+                      <option value="">— {t.deviceTypePh} —</option>
+                      {DEVICE_TYPES.map((d) => (
+                        <option key={d} value={d}>{d}</option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t.connectionType} error={errors.connection_type}>
+                    <select className="field" value={form.connection_type} onChange={(e) => { upd("connection_type", e.target.value); setConnectionWarning(e.target.value !== "Fibra Óptica"); }}>
+                      <option value="">— {t.connectionTypePh} —</option>
+                      {CONNECTION_TYPES.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+
+                <Field label={t.uploadSpeed} optional={t.optional} hint={t.uploadSpeedFile}>
+                  <div className="space-y-3">
+                    <input
+                      className="field"
+                      placeholder={t.uploadSpeedPh}
+                      value={form.upload_speed_text}
+                      onChange={(e) => upd("upload_speed_text", e.target.value)}
+                    />
+                    <Dropzone
+                      label={t.speedTest}
+                      hint={t.speedTestHint}
+                      icon="📡"
+                      file={files.speedTest}
+                      onFile={(f) => setFiles((s) => ({ ...s, speedTest: f }))}
+                      onRemove={() => setFiles((s) => ({ ...s, speedTest: null }))}
+                      accept="image/*"
+                    />
+                  </div>
+                </Field>
+
+                <div className="glass rounded-xl p-4 flex gap-3 items-start text-xs text-zinc-400">
+                  <div className="text-xl">🔒</div>
+                  <div>
+                    {lang === "en"
+                      ? "All uploads are encrypted in transit and used solely for verification purposes. ByP Solutions never shares your data with third parties."
+                      : "Todas las cargas se cifran en tránsito y se utilizan únicamente para verificación. ByP Solutions nunca comparte tus datos con terceros."}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 1 — Perfil y Trazabilidad */}
+            {step === 1 && (
+              <div className="space-y-8 slide-in" key="step1">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
+                    👤
+                  </div>
+                  <div>
+                    <div className="text-lg font-bold text-white">{t.profileTitle}</div>
+                    <div className="text-xs text-zinc-400">{t.profileSubtitle}</div>
+                  </div>
+                </div>
+
                 {/* FAST TRACK */}
                 <div className="relative">
                   <div className="flex items-center gap-3 mb-2">
@@ -1524,14 +1205,12 @@ const submit = async () => {
                   )}
                 </div>
 
-                {/* Divider */}
                 <div className="flex items-center gap-3">
                   <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-                  <div className="text-[10px] mono uppercase tracking-[0.25em] text-zinc-600">{t.profileDetails}</div>
+                  <div className="text-[10px] mono uppercase tracking-[0.25em] text-zinc-600">{t.profileTitle}</div>
                   <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
                 </div>
 
-                {/* PROFILE FIELDS */}
                 <div className="grid md:grid-cols-2 gap-6">
                   <Field label={t.fullName} error={errors.full_name}>
                     <input
@@ -1541,76 +1220,24 @@ const submit = async () => {
                       onChange={(e) => upd("full_name", e.target.value)}
                     />
                   </Field>
-                  <Field label={t.role} error={errors.role_type}>
-                    <select className="field" value={form.role_type} onChange={(e) => upd("role_type", e.target.value)}>
-                      <option value="">— {t.select} —</option>
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
+                  <Field label={t.idNumber} error={errors.id_number}>
+                    <input
+                      className="field"
+                      placeholder={t.idNumberPh}
+                      value={form.id_number}
+                      onChange={(e) => upd("id_number", e.target.value)}
+                    />
                   </Field>
                 </div>
 
-                <Field label={t.category} error={errors.category_id}>
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                    {CATEGORIES.map((c) => (
-                      <div
-                        key={c.id}
-                        onClick={() => upd("category_id", String(c.id))}
-                        className={cn("card-select text-center !p-3", form.category_id === String(c.id) && "active")}
-                      >
-                        <div className="text-2xl mb-1">{["📈", "💬", "📋", "🎨", "💻"][c.id - 1]}</div>
-                        <div className="text-xs font-semibold">{c[lang as keyof typeof c]}</div>
-                      </div>
-                    ))}
-                  </div>
-                </Field>
-
-                <Field
-                  label={t.summary}
-                  error={errors.summary}
-                  hint={
-                    <span className={cn("mono", form.summary.length >= 50 ? "text-emerald-400" : "text-zinc-500")}>
-                      {form.summary.length}/50+ {t.chars}
-                    </span>
-                  }
-                >
-                  <textarea
-                    className="field min-h-[140px] resize-none"
-                    placeholder={t.summaryPh}
-                    value={form.summary}
-                    onChange={(e) => upd("summary", e.target.value)}
-                  />
-                </Field>
-              </div>
-            )}
-
-            {/* STEP 1 — Contact & Availability */}
-            {step === 1 && (
-              <div className="space-y-8 slide-in" key="step1">
                 <div className="grid md:grid-cols-2 gap-6">
-                  <Field label={t.whatsapp} error={errors.whatsapp_num}>
-                    <div className="flex gap-2">
-                      <select
-                        className="field !w-36"
-                        value={form.whatsapp_cc}
-                        onChange={(e) => upd("whatsapp_cc", e.target.value)}
-                      >
-                        {COUNTRY_CODES.map((c, i) => (
-                          <option key={i} value={c.code}>
-                            {c.flag} {c.name} {c.code}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        className="field flex-1"
-                        placeholder="555 123 4567"
-                        value={form.whatsapp_num}
-                        onChange={(e) => upd("whatsapp_num", e.target.value.replace(/[^\d\s]/g, ""))}
-                      />
-                    </div>
+                  <Field label={t.whatsapp} error={errors.whatsapp}>
+                    <input
+                      className="field"
+                      placeholder="+584121234567"
+                      value={form.whatsapp}
+                      onChange={(e) => upd("whatsapp", e.target.value)}
+                    />
                   </Field>
                   <Field label={t.email} error={errors.email}>
                     <input
@@ -1623,308 +1250,159 @@ const submit = async () => {
                   </Field>
                 </div>
 
-                {/* AVAILABILITY */}
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <div className="label">{t.availability}</div>
-                      <div className="text-xs text-zinc-500 mt-1">{t.availabilitySub}</div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button onClick={presetWeekdays} className="btn btn-ghost !py-1.5 !px-3 !text-xs">
-                        {t.selectAll}
-                      </button>
-                      <button onClick={clearAvailability} className="btn btn-ghost !py-1.5 !px-3 !text-xs">
-                        {t.clearAll}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="glass rounded-xl p-4 overflow-x-auto">
-                    <div className="min-w-[560px]">
-                      <div className="grid gap-1.5" style={{ gridTemplateColumns: "80px repeat(7,1fr)" }}>
-                        <div />
-                        {daysList.map((d) => (
-                          <div key={d} className="day-label">
-                            {d}
-                          </div>
-                        ))}
-                        {HOURS.map((h) => (
-                          <React.Fragment key={h.range}>
-                            <div className="hour-label flex items-center justify-end">{h.label}</div>
-                            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => {
-                              const on = (form.availability[d] || []).includes(h.range);
-                              return (
-                                <div
-                                  key={d + h.range}
-                                  className={cn("cell", on && "on")}
-                                  onClick={() => toggleCell(d, h.range)}
-                                >
-                                  {on ? "✓" : ""}
-                                </div>
-                              );
-                            })}
-                          </React.Fragment>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 2 — Languages, Commitment & Tools */}
-            {step === 2 && (
-              <div className="space-y-8 slide-in" key="step2">
-                {/* Commitment */}
-                <div>
-                  <div className="label mb-3">{t.commitment}</div>
-                  <div className="grid md:grid-cols-2 gap-3">
-                    <CardSelect
-                      active={form.job_type === "Full-Time"}
-                      onClick={() => upd("job_type", "Full-Time")}
-                      icon="⚡"
-                      title={t.fullTime}
-                      desc={t.fullTimeDesc}
-                    />
-                    <CardSelect
-                      active={form.job_type === "Part-Time"}
-                      onClick={() => upd("job_type", "Part-Time")}
-                      icon="🕓"
-                      title={t.partTime}
-                      desc={t.partTimeDesc}
-                    />
-                  </div>
-                </div>
-
-                {/* Languages */}
-                <div>
-                  <div className="flex items-baseline justify-between mb-2">
-                    <div className="label">{t.languages}</div>
-                  </div>
-                  <div className="text-xs text-zinc-500 mb-3">{t.languagesSub}</div>
-                  <div className="flex gap-2 mb-4">
-                    <select
-                      className="field flex-1"
-                      value={newLang}
-                      onChange={(e) => setNewLang(e.target.value)}
-                    >
-                      <option value="">{t.addLang}</option>
-                      {LANG_OPTIONS.filter((l) => !form.languages.find((x) => x.language === l)).map((l) => (
-                        <option key={l} value={l}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                    <button onClick={addLanguage} className="btn btn-primary">
-                      + {t.add}
-                    </button>
-                  </div>
-                  <div className="space-y-2">
-                    {form.languages.length === 0 && (
-                      <div className="text-xs text-zinc-600 italic text-center py-6 glass rounded-xl">
-                        {lang === "en" ? "No languages added yet." : "Aún no se han agregado idiomas."}
-                      </div>
-                    )}
-                    {form.languages.map((l) => (
-                      <div
-                        key={l.language}
-                        className="glass rounded-xl p-3 flex items-center justify-between gap-3 fade-in"
-                      >
-                        <div className="font-semibold text-white">{l.language}</div>
-                        <div className="flex items-center gap-2">
-                          {["Native", "Fluent", "Conversational"].map((p) => (
-                            <button
-                              key={p}
-                              onClick={() => setLangProf(l.language, p)}
-                              className={cn(
-                                "text-xs px-3 py-1.5 rounded-lg border transition",
-                                l.proficiency === p
-                                  ? "bg-gradient-to-r from-violet-500/30 to-cyan-400/20 border-violet-400/50 text-white"
-                                  : "border-white/10 text-zinc-400 hover:border-white/20",
-                              )}
-                            >
-                              {p}
-                            </button>
-                          ))}
-                          <button
-                            onClick={() => removeLanguage(l.language)}
-                            className="text-zinc-500 hover:text-rose-400 text-lg leading-none px-2"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Tools & Platforms */}
-                <div>
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="text-2xl">🛠️</div>
-                    <div>
-                      <div className="label">{t.toolsTitle}</div>
-                      <div className="text-xs text-zinc-500 mt-1">{t.toolsSub}</div>
-                    </div>
-                  </div>
-                  {form.tools.length > 0 && (
-                    <div className="mb-3 flex flex-wrap gap-2">
-                      {form.tools.map((tool) => (
-                        <span key={tool} className="tool-chip selected" onClick={() => toggleTool(tool)}>
-                          <span className="check">✓</span> {tool}{" "}
-                          <span style={{ fontSize: 10, marginLeft: 4, opacity: 0.5 }}>✕</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="relative" ref={toolDropdownRef}>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <Field label={t.recruiterAssigned} optional={t.optional}>
                     <input
                       className="field"
-                      placeholder={
-                        lang === "en"
-                          ? "Type to search tools and platforms..."
-                          : "Escribe para buscar herramientas y plataformas..."
-                      }
-                      value={toolSearch}
-                      onChange={(e) => setToolSearch(e.target.value)}
-                      onFocus={() => { if (!toolSearch) setToolSearch(" "); }}
+                      placeholder={t.recruiterAssignedPh}
+                      value={recruiterId}
+                      readOnly
                     />
-                    {filteredTools.length > 0 && (
-                      <div className="tool-dropdown">
-                        {filteredTools.map((tool) => (
-                          <div
-                            key={tool}
-                            className="tool-dd-item"
-                            onClick={() => { toggleTool(tool); setToolSearch(""); }}
-                          >
-                            <span style={{ fontSize: 11, color: "#98a2b3" }}>+</span> {tool}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {toolSearch.trim() && filteredTools.length === 0 && (
-                      <div
-                        className="tool-dropdown"
-                        style={{ maxHeight: "auto", padding: "12px 16px", textAlign: "center" }}
-                      >
-                        <span className="text-xs" style={{ color: "#98a2b3" }}>
-                          {lang === "en" ? "No matching tools found" : "No se encontraron herramientas"}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-[11px] mt-2" style={{ color: "#98a2b3" }}>
-                    {form.tools.length > 0
-                      ? `${form.tools.length} ${lang === "en" ? "tool(s) selected" : "herramienta(s) seleccionada(s)"} · ${lang === "en" ? "Click a tool to remove" : "Haz clic para eliminar"}`
-                      : lang === "en"
-                        ? "Start typing to find and add tools you know"
-                        : "Empieza a escribir para buscar y agregar herramientas que conozcas"}
-                  </div>
+                  </Field>
+                  <Field label={t.referredBy} optional={t.optional}>
+                    <input
+                      className="field"
+                      placeholder={t.referredByPh}
+                      value={form.referred_by}
+                      onChange={(e) => upd("referred_by", e.target.value)}
+                    />
+                  </Field>
                 </div>
               </div>
             )}
 
-            {/* STEP 3 — Experience & Education */}
+            {/* STEP 2 — Logística y Ubicación */}
+            {step === 2 && (
+              <div className="space-y-8 slide-in" key="step2">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
+                    📍
+                  </div>
+                  <div>
+                    <div className="text-lg font-bold text-white">{t.logisticsTitle}</div>
+                    <div className="text-xs text-zinc-400">{t.logisticsSubtitle}</div>
+                  </div>
+                </div>
+
+                <Field label={t.address} error={errors.address}>
+                  <input
+                    className="field"
+                    placeholder={t.addressPh}
+                    value={form.address}
+                    onChange={(e) => upd("address", e.target.value)}
+                  />
+                </Field>
+
+                <Field label={t.referencePoint} optional={t.optional}>
+                  <textarea
+                    className="field min-h-[100px] resize-none"
+                    placeholder={t.referencePointPh}
+                    value={form.reference_point}
+                    onChange={(e) => upd("reference_point", e.target.value)}
+                  />
+                </Field>
+
+                <Field label={t.environmentType} error={errors.environment_type}>
+                  <div className="grid md:grid-cols-2 gap-3">
+                    <CardSelect
+                      active={form.environment_type === "domestic"}
+                      onClick={() => upd("environment_type", "domestic")}
+                      icon="🏠"
+                      title={t.domesticEnv}
+                    />
+                    <CardSelect
+                      active={form.environment_type === "commercial"}
+                      onClick={() => upd("environment_type", "commercial")}
+                      icon="🏢"
+                      title={t.commercialEnv}
+                    />
+                  </div>
+                </Field>
+
+                {form.environment_type === "commercial" && (
+                  <div className="fade-in">
+                    <Field label={t.businessName} error={errors.business_name}>
+                      <input
+                        className="field"
+                        placeholder={t.businessNamePh}
+                        value={form.business_name}
+                        onChange={(e) => upd("business_name", e.target.value)}
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* STEP 3 — Compromiso y Pagos */}
             {step === 3 && (
               <div className="space-y-8 slide-in" key="step3">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="label">{t.experience}</div>
-                    <button
-                      onClick={() => addRow("experience", { company: "", role: "", duration: "" })}
-                      className="text-xs text-violet-300 hover:text-white"
-                    >
-                      {t.addExperience}
-                    </button>
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
+                    💎
                   </div>
-                  <div className="space-y-3">
-                    {form.experience.map((x, i) => (
-                      <div
-                        key={i}
-                        className="glass rounded-xl p-4 grid md:grid-cols-3 gap-3 fade-in relative"
-                      >
-                        <input
-                          className="field"
-                          placeholder={t.company}
-                          value={x.company}
-                          onChange={(e) => updArr("experience", i, "company", e.target.value)}
-                        />
-                        <input
-                          className="field"
-                          placeholder={t.roleField}
-                          value={x.role}
-                          onChange={(e) => updArr("experience", i, "role", e.target.value)}
-                        />
-                        <input
-                          className="field"
-                          placeholder={t.duration}
-                          value={x.duration}
-                          onChange={(e) => updArr("experience", i, "duration", e.target.value)}
-                        />
-                        {form.experience.length > 1 && (
-                          <button
-                            onClick={() => removeRow("experience", i)}
-                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-zinc-900 border border-white/10 text-zinc-400 hover:text-rose-400 text-xs"
-                          >
-                            ×
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                  <div>
+                    <div className="text-lg font-bold text-white">{t.commitmentTitle}</div>
+                    <div className="text-xs text-zinc-400">{t.commitmentSubtitle}</div>
                   </div>
                 </div>
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="label">{t.education}</div>
-                    <button
-                      onClick={() => addRow("education", { institution: "", degree: "", year: "" })}
-                      className="text-xs text-violet-300 hover:text-white"
-                    >
-                      {t.addEducation}
-                    </button>
-                  </div>
-                  <div className="space-y-3">
-                    {form.education.map((x, i) => (
-                      <div
-                        key={i}
-                        className="glass rounded-xl p-4 grid md:grid-cols-3 gap-3 fade-in relative"
-                      >
-                        <input
-                          className="field"
-                          placeholder={t.institution}
-                          value={x.institution}
-                          onChange={(e) => updArr("education", i, "institution", e.target.value)}
-                        />
-                        <input
-                          className="field"
-                          placeholder={t.degree}
-                          value={x.degree}
-                          onChange={(e) => updArr("education", i, "degree", e.target.value)}
-                        />
-                        <input
-                          className="field"
-                          placeholder={t.year}
-                          value={x.year}
-                          onChange={(e) => updArr("education", i, "year", e.target.value)}
-                        />
-                        {form.education.length > 1 && (
-                          <button
-                            onClick={() => removeRow("education", i)}
-                            className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-zinc-900 border border-white/10 text-zinc-400 hover:text-rose-400 text-xs"
-                          >
-                            ×
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
 
-            {/* STEP 4 — System Requirements */}
-            {step === 4 && (
-              <div className="space-y-6 slide-in" key="step4">
+                <Field label={t.paymentMethod} error={errors.payment_method}>
+                  <div className="grid md:grid-cols-3 gap-3">
+                    {PAYMENT_METHODS.map((pm) => (
+                      <div
+                        key={pm}
+                        onClick={() => upd("payment_method", pm)}
+                        className={cn("card-select text-center !p-4", form.payment_method === pm && "active")}
+                      >
+                        <div className="text-2xl mb-1">{pm === "Binance Pay (USDT)" ? "₿" : pm === "Zelle" ? "💳" : "📱"}</div>
+                        <div className="text-xs font-semibold">{pm}</div>
+                      </div>
+                    ))}
+                  </div>
+                </Field>
+
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      id="time-commitment"
+                      checked={form.time_commitment}
+                      onChange={(e) => upd("time_commitment", e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-2 focus:ring-violet-400"
+                    />
+                    <label htmlFor="time-commitment" className="text-sm text-zinc-300 cursor-pointer">
+                      {t.timeCommitmentLabel}
+                    </label>
+                  </div>
+                  {errors.time_commitment && (
+                    <div className="text-xs text-rose-400 flex items-center gap-1.5">
+                      <span>⚠</span>
+                      {errors.time_commitment}
+                    </div>
+                  )}
+
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="checkbox"
+                      id="privacy-acceptance"
+                      checked={form.privacy_accepted}
+                      onChange={(e) => upd("privacy_accepted", e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-2 focus:ring-violet-400"
+                    />
+                    <label htmlFor="privacy-acceptance" className="text-sm text-zinc-300 cursor-pointer">
+                      {t.privacyAcceptanceLabel}
+                    </label>
+                  </div>
+                  {errors.privacy_accepted && (
+                    <div className="text-xs text-rose-400 flex items-center gap-1.5">
+                      <span>⚠</span>
+                      {errors.privacy_accepted}
+                    </div>
+                  )}
+                </div>
+
+                {/* File uploads */}
                 <div className="grid md:grid-cols-3 gap-5">
                   <Dropzone
                     label={t.pcSpecs}
@@ -1933,15 +1411,6 @@ const submit = async () => {
                     file={files.pcSpecs}
                     onFile={(f) => setFiles((s) => ({ ...s, pcSpecs: f }))}
                     onRemove={() => setFiles((s) => ({ ...s, pcSpecs: null }))}
-                    accept="image/*"
-                  />
-                  <Dropzone
-                    label={t.speedTest}
-                    hint={t.speedTestHint}
-                    icon="📡"
-                    file={files.speedTest}
-                    onFile={(f) => setFiles((s) => ({ ...s, speedTest: f }))}
-                    onRemove={() => setFiles((s) => ({ ...s, speedTest: null }))}
                     accept="image/*"
                   />
                   <Dropzone
@@ -1954,253 +1423,12 @@ const submit = async () => {
                     accept=".pdf,.doc,.docx"
                   />
                 </div>
-                <div className="glass rounded-xl p-4 flex gap-3 items-start text-xs text-zinc-400">
-                  <div className="text-xl">🔒</div>
-                  <div>
-                    {lang === "en"
-                      ? "All uploads are encrypted in transit and used solely for verification purposes. ByP Solutions never shares your data with third parties."
-                      : "Todas las cargas se cifran en tránsito y se utilizan únicamente para verificación. ByP Solutions nunca comparte tus datos con terceros."}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 5 — Compensation & Media */}
-            {step === 5 && (
-              <div className="space-y-8 slide-in" key="step5">
-                <div>
-                  <div className="label mb-3">{t.salaryTitle}</div>
-                  <div className="glass rounded-2xl p-6 space-y-5">
-                    <div className="flex gap-3 items-start">
-                      <div className="text-2xl">💎</div>
-                      <p className="text-sm text-zinc-300 leading-relaxed">{t.salaryNote}</p>
-                    </div>
-                    <div className="h-px bg-white/5" />
-                    <div className="flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-sm font-semibold text-white">{t.specializedQ}</div>
-                        <div className="text-xs text-zinc-500 mt-1">{t.specializedHint}</div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className={cn("text-xs mono", !form.is_specialized && "text-white font-bold")}>
-                          {t.no}
-                        </span>
-                        <Toggle
-                          on={form.is_specialized}
-                          onChange={(v) => {
-                            upd("is_specialized", v);
-                            upd("salary_expectation", v ? 5.0 : 3.0);
-                          }}
-                        />
-                        <span className={cn("text-xs mono", form.is_specialized && "text-white font-bold")}>
-                          {t.yes}
-                        </span>
-                      </div>
-                    </div>
-
-                    {form.is_specialized && (
-                      <div className="fade-in space-y-4 pt-2">
-                        <div className="flex items-center justify-between">
-                          <div className="label">{t.rateLabel}</div>
-                          <div className="text-2xl font-extrabold grad-text mono">
-                            ${Number(form.salary_expectation).toFixed(2)}/hr
-                          </div>
-                        </div>
-                        <input
-                          type="range"
-                          min="3"
-                          max="9"
-                          step="0.10"
-                          value={form.salary_expectation}
-                          onChange={(e) => upd("salary_expectation", parseFloat(e.target.value))}
-                        />
-                        <div className="flex justify-between text-[10px] mono text-zinc-500">
-                          <span>$3.00</span>
-                          <span>$4.50</span>
-                          <span>$6.00</span>
-                          <span>$7.50</span>
-                          <span>$9.00</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {!form.is_specialized && (
-                      <div className="text-center py-3 fade-in">
-                        <div className="text-xs text-zinc-500 uppercase tracking-wider">
-                          {lang === "en" ? "Standard Rate" : "Tarifa Estándar"}
-                        </div>
-                        <div className="text-4xl font-extrabold grad-text mono mt-1">
-                          $3.00<span className="text-lg text-zinc-400">/hr</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Profile Photo & Portfolio */}
-                <div className="grid md:grid-cols-2 gap-6">
-                  <Field label={t.photo} optional={t.optional}>
-                    <input
-                      className="field"
-                      placeholder={t.photoPh}
-                      value={form.photo_url}
-                      onChange={(e) => upd("photo_url", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t.portfolio} optional={t.optional}>
-                    <input
-                      className="field"
-                      placeholder={t.portfolioPh}
-                      value={form.portfolio_url}
-                      onChange={(e) => upd("portfolio_url", e.target.value)}
-                    />
-                    <div className="text-[11px] text-zinc-500 mt-1">{t.portfolioSub}</div>
-                  </Field>
-                </div>
-
-                {/* Video / Audio Introduction */}
-                <div className="glass rounded-2xl p-6 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="text-2xl">🎥</div>
-                    <div>
-                      <div className="label">{t.mediaIntroTitle}</div>
-                      <div className="text-xs text-zinc-500 mt-1">{t.mediaIntroSub}</div>
-                    </div>
-                  </div>
-                  <div
-                    className="glass rounded-xl p-4 border-l-4"
-                    style={{ borderLeftColor: "#b79cff" }}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="text-lg mt-0.5">💡</div>
-                      <div className="space-y-2">
-                        <p className="text-xs text-zinc-300 leading-relaxed font-semibold">
-                          {t.mediaIntroInstructions}
-                        </p>
-                        <p className="text-xs text-zinc-400 leading-relaxed">
-                          {lang === "en"
-                            ? "Speak about yourself, highlighting your overall experience and key skills. Keep it between 1 and 3 minutes long."
-                            : "Habla sobre ti, destacando tu experiencia general y habilidades clave. Mantenlo entre 1 y 3 minutos de duración."}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  <Field label={lang === "en" ? "Introduction URL" : "URL de Presentación"} optional={t.optional}>
-                    <input
-                      className="field"
-                      placeholder={t.mediaIntroPh}
-                      value={form.media_intro_url}
-                      onChange={(e) => upd("media_intro_url", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t.mediaType}>
-                    <div className="grid grid-cols-2 gap-3 max-w-md">
-                      <CardSelect
-                        active={form.media_type === "video"}
-                        onClick={() => upd("media_type", "video")}
-                        icon="🎬"
-                        title={t.video}
-                        desc="Loom, YouTube, Vimeo"
-                      />
-                      <CardSelect
-                        active={form.media_type === "audio"}
-                        onClick={() => upd("media_type", "audio")}
-                        icon="🎙️"
-                        title={t.audio}
-                        desc="SoundCloud, MP3"
-                      />
-                    </div>
-                  </Field>
-                </div>
-
-                {/* Personality Type */}
-                <div>
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="text-2xl">🧠</div>
-                    <div>
-                      <div className="label">
-                        {t.personalityTitle}{" "}
-                        <span className="text-zinc-600 normal-case font-normal">({t.optional})</span>
-                      </div>
-                      <div className="text-xs text-zinc-500 mt-1">{t.personalitySub}</div>
-                    </div>
-                  </div>
-                  <a
-                    href="https://www.16personalities.com/free-personality-test"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-violet-600 hover:text-violet-800 underline mb-4 transition"
-                  >
-                    🌐 {t.personalityLink}
-                  </a>
-                  {form.personality_type && (
-                    <div className="mb-3">
-                      <span
-                        className="chip"
-                        style={{
-                          background: (PERSONALITY_TYPES.find((p) => p.type === form.personality_type)?.gc ?? "#7257c7") + "33",
-                          borderColor: (PERSONALITY_TYPES.find((p) => p.type === form.personality_type)?.gc ?? "#7257c7") + "55",
-                        }}
-                      >
-                        {PERSONALITY_TYPES.find((p) => p.type === form.personality_type)?.icon}{" "}
-                        {form.personality_type} —
-                        {PERSONALITY_TYPES.find((p) => p.type === form.personality_type)?.label}
-                      </span>
-                      <button
-                        onClick={() => upd("personality_type", "")}
-                        className="ml-2 text-xs text-zinc-500 hover:text-rose-400 transition"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                    {PERSONALITY_TYPES.map((p) => (
-                      <div
-                        key={p.type}
-                        className={cn("personality-card", form.personality_type === p.type && "selected")}
-                        style={
-                          form.personality_type === p.type
-                            ? {
-                                borderColor: p.gc + "66",
-                                background: `linear-gradient(135deg, ${p.gc}22, ${p.gc}11)`,
-                              }
-                            : {}
-                        }
-                        onClick={() => upd("personality_type", p.type)}
-                      >
-                        <span className="p-group" style={{ background: p.gc }}>
-                          {p.group}
-                        </span>
-                        <span className="p-icon">{p.icon}</span>
-                        <div className="p-type">{p.type}</div>
-                        <div className="p-label">{p.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </div>
             )}
           </div>
 
           {/* NAV BUTTONS */}
           <div className="mt-10 pt-6 border-t border-white/5 flex flex-col gap-4">
-            <div className="flex items-start gap-3 px-2">
-              <input
-                type="checkbox"
-                id="tos-agree"
-                checked={agreeTos}
-                onChange={(e) => setAgreeTos(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-2 focus:ring-violet-400"
-              />
-              <label htmlFor="tos-agree" className="text-xs text-zinc-500 cursor-pointer">
-                {t.agreeTos}{" "}
-                <a href="tos.html" target="_blank" className="text-violet-600 underline hover:text-violet-700">
-                  {t.tos}
-                </a>
-                .
-              </label>
-            </div>
             <div className="flex items-center justify-between gap-4">
               <button onClick={back} className={cn("btn btn-ghost", step === 0 && "opacity-40 pointer-events-none")}>
                 ← {t.back}
@@ -2215,8 +1443,8 @@ const submit = async () => {
               ) : (
                 <button
                   onClick={submit}
-                  disabled={submitting || !agreeTos}
-                  className={cn("btn btn-primary", !agreeTos && "opacity-50 cursor-not-allowed")}
+                  disabled={submitting}
+                  className={cn("btn btn-primary")}
                 >
                   {submitting ? (
                     <>
@@ -2236,41 +1464,6 @@ const submit = async () => {
         <div className="text-center mt-8 text-xs text-zinc-600">{t.footer}</div>
       </main>
 
-      {/* SUCCESS MODAL */}
-      {showSuccess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-          {Array.from({ length: 30 }).map((_, i) => (
-            <div
-              key={i}
-              className="conf"
-              style={{
-                left: `${Math.random() * 100}%`,
-                top: `-${Math.random() * 100}vh`,
-                background: ["#b79cff", "#9ad7e5", "#ffd7ba", "#fff", "#16a36b"][i % 5],
-                animationDelay: `${Math.random() * 3}s`,
-                animationDuration: `${2 + Math.random() * 3}s`,
-              }}
-            />
-          ))}
-          <div className="glass-strong rounded-3xl p-10 max-w-lg w-full text-center fade-in relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-400/10 pointer-events-none" />
-            <div className="relative">
-              <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-emerald-400 to-cyan-300 flex items-center justify-center text-4xl text-black font-bold mb-6 shadow-2xl">
-                ✓
-              </div>
-              <h2 className="text-3xl font-extrabold grad-text mb-3">{t.successTitle}</h2>
-              <p className="text-zinc-300 text-sm leading-relaxed mb-4">{t.successMsg}</p>
-              <a href="portal.html" className="btn btn-primary mt-4 w-full justify-center inline-block">
-                {t.portalAccess}
-              </a>
-              <button onClick={resetAll} className="btn btn-ghost mt-3 w-full justify-center">
-                {t.backHome}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ERROR MODAL */}
       {showError && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
@@ -2278,8 +1471,8 @@ const submit = async () => {
             <div className="w-16 h-16 mx-auto rounded-full bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-3xl mb-4">
               ⚠
             </div>
-            <h2 className="text-2xl font-bold text-white mb-2">{t.errorTitle}</h2>
-            <p className="text-zinc-400 text-sm">{t.errorMsg}</p>
+            <h2 className="text-2xl font-bold text-white mb-2">{step === 0 && showError === t.hardGateFailedMsg ? t.hardGateFailed : t.errorTitle}</h2>
+            <p className="text-zinc-400 text-sm">{showError}</p>
             <div className="mt-4 p-3 bg-black/40 rounded-lg text-xs mono text-rose-300 break-all text-left">
               {showError}
             </div>

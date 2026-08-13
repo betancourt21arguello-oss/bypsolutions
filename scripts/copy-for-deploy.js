@@ -5,6 +5,8 @@ const copies = [
   ["track.html", "dist/track.html"],
   ["invoice/index.html", "dist/invoice/index.html"],
   ["aitrainer/index.html", "dist/aitrainer/index.html"],
+  ["crm/index.html", "dist/crm/index.html"],
+  ["crm/admin/index.html", "dist/crm/admin/index.html"],
 ];
 
 for (const [src, dst] of copies) {

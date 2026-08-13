@@ -4,22 +4,15 @@ import { useAuth } from '../hooks/useAuth';
 import { cn } from '../lib/utils';
 
 export default function AuthPortal() {
-  const { signIn, signUp, loading } = useAuth();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
+  const { signIn, loading } = useAuth();
+  const [campaignName, setCampaignName] = useState('');
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      if (mode === 'signin') {
-        await signIn(email, password);
-      } else {
-        await signUp(email, password, fullName);
-      }
+      await signIn(campaignName);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error de autenticación');
     }
@@ -36,44 +29,21 @@ export default function AuthPortal() {
           <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP" className="h-12 w-auto" />
         </div>
         <h2 className="text-2xl font-bold text-white text-center mb-1">
-          {mode === 'signin' ? 'Acceso Reclutadores' : 'Crear Cuenta'}
+          Acceso Reclutadores
         </h2>
         <p className="text-slate-400 text-sm text-center mb-8">
-          {mode === 'signin' ? 'Ingresa para gestionar tu equipo' : 'Regístrate como reclutador ByP'}
+          Ingresa el nombre de la campaña para continuar
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'signup' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Nombre completo</label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={e => setFullName(e.target.value)}
-                className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                placeholder="Tu nombre"
-              />
-            </div>
-          )}
           <div>
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Correo</label>
+            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Nombre de la campaña</label>
             <input
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
+              type="text"
+              value={campaignName}
+              onChange={e => setCampaignName(e.target.value)}
               className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
-              placeholder="tu@email.com"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Contraseña</label>
-            <input
-              type="password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
-              placeholder="••••••••"
+              placeholder="Ej: Campaña Verano 2026"
               required
             />
           </div>
@@ -92,20 +62,9 @@ export default function AuthPortal() {
               'shadow-lg shadow-indigo-500/25'
             )}
           >
-            {loading ? 'Cargando...' : mode === 'signin' ? 'Ingresar' : 'Registrarse'}
+            {loading ? 'Cargando...' : 'Ingresar'}
           </button>
         </form>
-
-        <div className="mt-6 text-center">
-          <button
-            onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); }}
-            className="text-sm text-indigo-400 hover:text-indigo-300 transition-colors"
-          >
-            {mode === 'signin'
-              ? '¿No tienes cuenta? Regístrate'
-              : '¿Ya tienes cuenta? Ingresa'}
-          </button>
-        </div>
       </motion.div>
     </div>
   );
