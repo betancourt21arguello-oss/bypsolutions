@@ -1,4 +1,4 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync } from "fs";
+import fs, { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync } from "fs";
 import { dirname } from "path";
 
 const copies = [

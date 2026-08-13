@@ -10,6 +10,8 @@
 
 # CRM assets (CSS, JS, etc.) - most specific first
 /aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+
+# CRM served at /crm/ — relative ../../assets resolves to /assets/ from /crm/
 /crm/assets/* /aitrainer/crm/assets/:splat 200
 /crm/* /aitrainer/crm/:splat 200
 
