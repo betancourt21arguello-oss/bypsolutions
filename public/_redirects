@@ -5,5 +5,7 @@
 /aitrainer/reclutador/_next/* /aitrainer/reclutador/_next/:splat 200
 /aitrainer/reclutador /aitrainer/reclutador/index.html 200
 /aitrainer/reclutador/* /aitrainer/reclutador/:splat 200
+/aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+/aitrainer/crm/* /aitrainer/crm/:splat 200
 /aitrainer/* /aitrainer/index.html 200
 /* /index.html 200

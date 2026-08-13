@@ -121,51 +121,6 @@ export async function saveApplication(
   return data.id;
 }
 
-export function calculateIntegrityScore(
-  responses: Record<number, number>
-): { score: number; passed: boolean; flags: string[] } {
-  const flags: string[] = [];
-
-  const attentionCheck = responses[6];
-  if (attentionCheck !== 2) {
-    flags.push("attention_check_failed");
-  }
-
-  const lieScale = responses[8];
-  if (lieScale === 5) {
-    flags.push("lie_scale_failed");
-  }
-
-  const redFlagQuestions = [1, 3, 5, 9, 10];
-  for (const q of redFlagQuestions) {
-    if (responses[q] === 4 || responses[q] === 5) {
-      flags.push(`red_flag_q${q}`);
-    }
-  }
-
-  if (flags.length > 0 && (flags.includes("attention_check_failed") || flags.includes("lie_scale_failed") || flags.some(f => f.startsWith("red_flag")))) {
-    return { score: 0, passed: false, flags };
-  }
-
-  const positiveQuestions = [2, 7];
-  const negativeQuestions = [1, 3, 4, 5, 9, 10];
-
-  let total = 0;
-
-  for (const q of positiveQuestions) {
-    const val = responses[q];
-    if (val >= 1 && val <= 5) total += val;
-  }
-
-  for (const q of negativeQuestions) {
-    const val = responses[q];
-    if (val >= 1 && val <= 5) total += (6 - val);
-  }
-
-  const passed = total >= 38;
-  return { score: total, passed, flags };
-}
-
 export function validateDeviceModel(model: string): "valid" | "invalid" | "unknown" {
   if (!model) return "unknown";
   const allowed = [

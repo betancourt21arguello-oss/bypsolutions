@@ -7,13 +7,11 @@ import {
   registerAndLogin,
   saveUserProfile,
   saveApplication,
-  calculateIntegrityScore,
   validateDeviceModel,
   saveDigitalSignature,
 } from "./supabaseClient";
 import {
   FormState,
-  INTEGRITY_TEST_QUESTIONS,
   ALLOWED_DEVICE_MODELS,
 } from "./types";
 import HardwareValidatorID, {
@@ -21,7 +19,7 @@ import HardwareValidatorID, {
 } from "./HardwareValidatorID";
 import { getRecruiterFromQuery } from "./recruiters";
 
-type Step = 0 | 1 | 2 | 3 | 4 | 5 | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
@@ -96,11 +94,6 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   businessNamePh: "Ej: Tienda el Sol - Retail",
   referredBy: "Referido Por",
   referredByPh: "Quién te refirió? (opcional)",
-  integrityTitle: "Test de Integridad",
-  integritySubtitle:
-    "Responde con sinceridad. Selecciona del 1 (Totalmente en desacuerdo) al 5 (Totalmente de acuerdo).",
-  testStart: "Iniciar Test",
-  testComplete: "Completar Test",
   signatureTitle: "Firma Digital",
   signatureInstruction:
     "Firma en el recuadro blanco usando tu dedo o stylus.",
@@ -139,9 +132,6 @@ const emptyForm = (): FormState => ({
   step2_id_photo_url: null,
   step2_hardware_status: "",
   step2_detected_model: null,
-  step3_test_start_time: null,
-  step3_test_responses: {},
-  step3_test_duration: null,
   step4_signature_url: null,
   ip_address: "",
   user_agent: "",
@@ -300,30 +290,6 @@ export default function App() {
   }, [form]);
 
   const validateStep4 = useCallback((): boolean => {
-    const responses = form.step3_test_responses;
-    if (Object.keys(responses).length < 10) {
-      setError("Responde las 10 preguntas antes de continuar.");
-      return false;
-    }
-    const result = calculateIntegrityScore(responses);
-    if (!result.passed) {
-      if (result.flags.includes("attention_check_failed")) {
-        setError(
-          "No respondiste la pregunta de verificación correctamente. Por favor responde con honestidad."
-        );
-      } else if (result.flags.some((f) => f.startsWith("red_flag"))) {
-        setError(
-          "El test detectó respuestas inconsistentes. Por favor responde con sinceridad."
-        );
-      } else {
-        setError("No aprobaste el test de integridad.");
-      }
-      return false;
-    }
-    return true;
-  }, [form]);
-
-  const validateStep5 = useCallback((): boolean => {
     if (!form.step4_signature_url) {
       setError("Firma el documento antes de continuar.");
       return false;
