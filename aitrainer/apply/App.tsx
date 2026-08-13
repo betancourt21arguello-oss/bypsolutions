@@ -36,6 +36,7 @@ const I18N: Record<string, string> = {
   addressValidationPending: "Validación de dirección pendiente.",
   addressValidationFailed: "Falló la validación de la dirección.",
   addressValidationLoading: "Validando dirección...",
+  addressPickFromMap: "También puedes escribir y elegir tu dirección en las sugerencias, o hacer clic en el mapa para seleccionar tu ubicación exacta.",
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
   welcomeTitle: "¡Bienvenid@ a ByP Solutions!",
@@ -441,6 +442,60 @@ export default function App() {
     }
   }, [form.step2_address, update]);
 
+  const onPlaceSelected = useCallback(() => {
+    const ac = autocompleteRef.current;
+    if (!ac) return;
+    const place = ac.getPlace();
+    const location = place.geometry?.location;
+    if (!location) return;
+    const lat = location.lat();
+    const lng = location.lng();
+    setMapCenter({ lat, lng });
+    update({
+      step2_address: place.formatted_address || form.step2_address,
+      step2_lat: lat,
+      step2_lng: lng,
+      step2_address_components: JSON.stringify(place.address_components || []),
+    });
+    setAddressValidated(true);
+  }, [form.step2_address, update]);
+
+  const onMapClick = useCallback(
+    async (e: google.maps.MapMouseEvent) => {
+      const lat = e.latLng?.lat();
+      const lng = e.latLng?.lng();
+      if (lat == null || lng == null) return;
+      setMapCenter({ lat, lng });
+      setAddressValidationLoading(true);
+      setError(null);
+      try {
+        const apiKey = I18N.googleMapsApiKey;
+        const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        if (data.status === "OK" && data.results && data.results.length > 0) {
+          const result = data.results[0];
+          update({
+            step2_address: result.formatted_address,
+            step2_lat: lat,
+            step2_lng: lng,
+            step2_address_components: JSON.stringify(result.address_components),
+          });
+          setAddressValidated(true);
+        } else {
+          setAddressValidated(false);
+          setError(I18N.addressNotFound);
+        }
+      } catch (err: any) {
+        setAddressValidated(false);
+        setError(err.message || I18N.addressValidationError);
+      } finally {
+        setAddressValidationLoading(false);
+      }
+    },
+    [update]
+  );
+
   const submitForm = useCallback(async () => {
     setSubmitting(true);
     setError(null);
@@ -520,6 +575,7 @@ export default function App() {
       : Number(step);
 
   return (
+    <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={["places"]}>
     <div className="min-h-screen pb-12">
       <header className="pt-8 pb-4 px-5 text-center">
         <img
@@ -731,15 +787,24 @@ export default function App() {
               </div>
               <div>
                 <label className="label block mb-1">{I18N.address}</label>
-                <input
-                  className="field"
-                  placeholder={I18N.addressPh}
-                  value={form.step2_address}
-                  onChange={(e) => {
-                    update({ step2_address: e.target.value });
-                    setAddressValidated(false);
+                <Autocomplete
+                  onLoad={(ac) => (autocompleteRef.current = ac)}
+                  onPlaceChanged={onPlaceSelected}
+                  options={{
+                    types: ["address"],
+                    fields: ["formatted_address", "geometry", "address_components"],
                   }}
-                />
+                >
+                  <input
+                    className="field"
+                    placeholder={I18N.addressPh}
+                    value={form.step2_address}
+                    onChange={(e) => {
+                      update({ step2_address: e.target.value });
+                      setAddressValidated(false);
+                    }}
+                  />
+                </Autocomplete>
                 <button
                   type="button"
                   onClick={validateAddress}
@@ -754,23 +819,31 @@ export default function App() {
                     ? I18N.addressValidationLoading
                     : I18N.validateAddress}
                 </button>
-                {addressValidated && (
+                <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
+                  {I18N.addressPickFromMap}
+                </p>
+                {addressValidated ? (
                   <p className="text-xs mt-2 font-medium" style={{ color: "var(--good)" }}>
                     {I18N.addressValidated}
                   </p>
+                ) : (
+                  form.step2_address.trim() && (
+                    <p className="text-xs mt-2 font-medium" style={{ color: "var(--warn)" }}>
+                      {I18N.addressNotValidated}
+                    </p>
+                  )
                 )}
                 {mapCenter && (
-                  <div className="mt-3 rounded-xl overflow-hidden border" style={{ borderColor: "var(--line)" }}>
-                    <LoadScript googleMapsApiKey={I18N.googleMapsApiKey}>
-                      <GoogleMap
-                        mapContainerStyle={{ width: "100%", height: "220px" }}
-                        center={mapCenter}
-                        zoom={15}
-                        options={{ disableDefaultUI: true, zoomControl: true }}
-                      >
-                        <Marker position={mapCenter} />
-                      </GoogleMap>
-                    </LoadScript>
+                  <div className="mt-3 rounded-xl overflow-hidden border cursor-crosshair" style={{ borderColor: "var(--line)" }}>
+                    <GoogleMap
+                      mapContainerStyle={{ width: "100%", height: "260px" }}
+                      center={mapCenter}
+                      zoom={16}
+                      onClick={onMapClick}
+                      options={{ disableDefaultUI: true, zoomControl: true }}
+                    >
+                      <Marker position={mapCenter} />
+                    </GoogleMap>
                   </div>
                 )}
               </div>
@@ -1005,5 +1078,6 @@ export default function App() {
         </div>
       </main>
     </div>
+    </LoadScript>
   );
 }
