@@ -60,7 +60,7 @@ export function useDashboard() {
 
       const totalIncome = baseIncome + bonusIncome + extraIncome;
 
-      const { data: profile } = await db.from('recruiters').select('team_capacity').eq('id', recruiterId).single();
+      const { data: profile } = await db.from('recruiters').select('team_capacity').eq('id', recruiterId).maybeSingle();
 
       setMyMetrics({
         active_count: active.length,

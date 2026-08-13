@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from('recruiters')
       .select('id, full_name')
       .eq('id', authUserId)
-      .single();
+      .maybeSingle();
 
     if (data) {
       setRecruiterId(data.id);
