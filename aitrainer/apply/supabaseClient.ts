@@ -52,6 +52,31 @@ export async function registerUser(
   return { userId: data.user?.id };
 }
 
+export async function registerAndLogin(
+  email: string,
+  password: string
+): Promise<{ userId?: string; error?: string }> {
+  if (!supabase) return { error: "Supabase not configured" };
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) {
+    if (error.message?.toLowerCase().includes("already registered")) {
+      return { error: "already_exists" };
+    }
+    return { error: error.message };
+  }
+  // Login inmediato tras crear la cuenta
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (signInError) {
+    // La cuenta se creó pero el login falló (ej: confirmación de email requerida).
+    // Continuamos igual para no bloquear al candidato.
+    return { userId: data.user?.id };
+  }
+  return { userId: data.user?.id };
+}
+
 export async function saveUserProfile(profile: Record<string, any>) {
   if (!supabase) throw new Error("Supabase not configured");
   const { error } = await supabase

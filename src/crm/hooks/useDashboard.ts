@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useCampaign } from './useCampaign';
 
 export interface PublicMetrics {
   rejected_candidates: number;
@@ -27,6 +28,7 @@ export interface RecruiterMetrics {
 export function useDashboard() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
+  const { recruiterId } = useCampaign();
 
   const [publicMetrics, setPublicMetrics] = useState<PublicMetrics | null>(null);
   const [myMetrics, setMyMetrics] = useState<RecruiterMetrics | null>(null);
@@ -37,12 +39,11 @@ export function useDashboard() {
     const { data: metrics } = await db.rpc('get_public_metrics');
     if (metrics) setPublicMetrics(metrics as PublicMetrics);
 
-    const { data: { user } } = await db.auth.getUser();
-    if (user) {
+    if (recruiterId) {
       const { data: agents } = await db
         .from('agents')
         .select('*')
-        .eq('recruiter_id', user.id);
+        .eq('recruiter_id', recruiterId);
 
       const active = agents?.filter((a: { status: string }) => a.status === 'active') ?? [];
       const atRisk = agents?.filter((a: { status: string }) => a.status === 'at_risk') ?? [];
@@ -59,7 +60,7 @@ export function useDashboard() {
 
       const totalIncome = baseIncome + bonusIncome + extraIncome;
 
-      const { data: profile } = await db.from('recruiters').select('team_capacity').eq('id', user.id).single();
+      const { data: profile } = await db.from('recruiters').select('team_capacity').eq('id', recruiterId).single();
 
       setMyMetrics({
         active_count: active.length,
@@ -77,7 +78,7 @@ export function useDashboard() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchMetrics(); }, []);
+  useEffect(() => { fetchMetrics(); }, [recruiterId]);
 
   return { publicMetrics, myMetrics, loading, refetch: fetchMetrics };
 }

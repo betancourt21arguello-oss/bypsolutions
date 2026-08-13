@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useCampaign } from './useCampaign';
 
 export interface Recruit {
   id: string;
@@ -15,6 +16,7 @@ export interface Recruit {
 export function useGlobalPool() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
+  const { recruiterId } = useCampaign();
 
   const [pool, setPool] = useState<Recruit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,11 +35,10 @@ export function useGlobalPool() {
   useEffect(() => { fetchPool(); }, []);
 
   const claimRecruit = async (recruitId: string) => {
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) throw new Error('No autenticado');
+    if (!recruiterId) throw new Error('No hay campaña seleccionada');
     const { data, error } = await db
       .from('recruits')
-      .update({ recruiter_id: user.id, status: 'new' })
+      .update({ recruiter_id: recruiterId, status: 'new' })
       .eq('id', recruitId)
       .is('recruiter_id', null)
       .select()

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { useAuth } from '../hooks/useAuth';
+import { useCampaign } from '../hooks/useCampaign';
 import { cn } from '../lib/utils';
 
-export default function AuthPortal() {
-  const { signIn, loading } = useAuth();
+export default function CampaignPortal() {
+  const { setCampaign, loading } = useCampaign();
   const [campaignName, setCampaignName] = useState('');
   const [error, setError] = useState('');
 
@@ -12,9 +12,9 @@ export default function AuthPortal() {
     e.preventDefault();
     setError('');
     try {
-      await signIn(campaignName);
+      await setCampaign(campaignName);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error de autenticación');
+      setError(err instanceof Error ? err.message : 'Error al acceder a la campaña');
     }
   };
 

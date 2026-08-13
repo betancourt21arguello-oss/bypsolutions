@@ -4,7 +4,7 @@ import {
   supabase,
   HAS_SUPABASE,
   uploadFileToSupabase,
-  registerUser,
+  registerAndLogin,
   saveUserProfile,
   saveApplication,
   calculateIntegrityScore,
@@ -18,11 +18,23 @@ import {
   ALLOWED_DEVICE_MODELS,
 } from "./types";
 
-type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
+  welcomeTitle: "¡Bienvenido a ByP Solutions!",
+  welcomeSubtitle:
+    "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
+  welcomeInstruction:
+    "Para aplicar, por favor indica tu correo y una contraseña que quieras usar para acceder posteriormente al sistema de reclutamiento.",
+  regEmail: "Correo Electrónico",
+  regEmailPh: "tu@ejemplo.com",
+  regPassword: "Contraseña",
+  regPasswordPh: "Crea una contraseña segura",
+  regPasswordHint: "Mínimo 8 caracteres",
+  regContinue: "Comenzar mi aplicación",
+  regPasswordShort: "La contraseña debe tener al menos 8 caracteres.",
   step: "Paso",
   of: "de",
   next: "Continuar",
@@ -31,8 +43,9 @@ const I18N: Record<string, string> = {
   optional: "Opcional",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
   deviceDisclaimerBody:
-    "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo.",
-  deviceQuestion: "¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
+    "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo. ¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
+  deviceYesOption:
+    "Si, estoy utilizando el dispositivo que planeo utilizar en mi jornada de trabajo.",
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
   deviceCaptureLabel: "Toma una foto del frente de tu dispositivo",
@@ -154,6 +167,8 @@ export default function App() {
     "valid" | "invalid" | "unknown"
   >("unknown");
   const [submitted, setSubmitted] = useState(false);
+  const [regEmail, setRegEmail] = useState("");
+  const [regPassword, setRegPassword] = useState("");
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -242,7 +257,7 @@ export default function App() {
     try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
   }, []);
 
-  const validateStep0 = useCallback((): boolean => {
+  const validateStep1 = useCallback((): boolean => {
     if (!form.step0_accepted) {
       setError("Debes confirmar que usas el dispositivo de trabajo.");
       return false;
@@ -260,7 +275,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep1 = useCallback((): boolean => {
+  const validateStep2 = useCallback((): boolean => {
     if (!form.step1_nda_accepted) {
       setError("Debes aceptar el acuerdo para continuar.");
       return false;
@@ -268,7 +283,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep2 = useCallback((): boolean => {
+  const validateStep3 = useCallback((): boolean => {
     if (!form.step2_full_name.trim()) {
       setError(I18N.fieldRequired);
       return false;
@@ -304,7 +319,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep3 = useCallback((): boolean => {
+  const validateStep4 = useCallback((): boolean => {
     const responses = form.step3_test_responses;
     if (Object.keys(responses).length < 10) {
       setError("Responde las 10 preguntas antes de continuar.");
@@ -333,7 +348,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep4 = useCallback((): boolean => {
+  const validateStep5 = useCallback((): boolean => {
     if (!form.step4_signature_url) {
       setError("Firma el documento antes de continuar.");
       return false;
@@ -341,11 +356,47 @@ export default function App() {
     return true;
   }, [form]);
 
+  const validateRegistration = useCallback((): boolean => {
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRe.test(regEmail)) {
+      setError(I18N.invalidEmail);
+      return false;
+    }
+    if (regPassword.length < 8) {
+      setError(I18N.regPasswordShort);
+      return false;
+    }
+    return true;
+  }, [regEmail, regPassword]);
+
+  const handleRegister = useCallback(async () => {
+    setError(null);
+    if (!validateRegistration()) return;
+    setSubmitting(true);
+    try {
+      const reg = await registerAndLogin(regEmail, regPassword);
+      if (reg.error === "already_exists") {
+        setRegistrationWarning(true);
+        return;
+      }
+      if (reg.error) {
+        setError(reg.error);
+        return;
+      }
+      // Guardamos el correo en el formulario y avanzamos al paso 1
+      update({ step2_email: regEmail });
+      setStep(1);
+    } catch (e: any) {
+      setError(e.message || "Error al crear tu cuenta.");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [regEmail, regPassword, validateRegistration, update]);
+
   const next = useCallback(async () => {
     setError(null);
     if (step === 0) {
-      if (!validateStep0()) return;
-      setStep(1);
+      await handleRegister();
     } else if (step === 1) {
       if (!validateStep1()) return;
       setStep(2);
@@ -357,13 +408,16 @@ export default function App() {
       setStep(4);
     } else if (step === 4) {
       if (!validateStep4()) return;
+      setStep(5);
+    } else if (step === 5) {
+      if (!validateStep5()) return;
       await submitForm();
     }
-  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, validateStep4]);
+  }, [step, form, validateStep1, validateStep2, validateStep3, validateStep4, validateStep5, handleRegister]);
 
   const back = useCallback(() => {
     setError(null);
-    if (step > 0) setStep(((step as number) - 1) as Step);
+    if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
 
   const handleDeviceFile = useCallback(async (file: File) => {
@@ -452,16 +506,13 @@ export default function App() {
     setSubmitting(true);
     setError(null);
     try {
-      if (form.step2_email && HAS_SUPABASE) {
-        const reg = await registerUser(
-          form.step2_email,
-          Math.random().toString(36).slice(2) + "TempPass1!"
-        );
-        if (reg.error === "already_exists") {
-          setRegistrationWarning(true);
-        } else if (reg.userId) {
+      // El usuario ya fue registrado y autenticado en el paso 0
+      if (HAS_SUPABASE && supabase) {
+        const { data } = await supabase.auth.getUser();
+        const userId = data.user?.id;
+        if (userId) {
           await saveUserProfile({
-            id: reg.userId,
+            id: userId,
             email: form.step2_email,
             full_name: form.step2_full_name,
             device_type:
@@ -469,7 +520,7 @@ export default function App() {
                 ? "commercial"
                 : "domestic",
             phone_model: form.step0_phone_model,
-            onboarding_step: 5,
+            onboarding_step: 6,
             created_at: new Date().toISOString(),
           });
         }
@@ -513,7 +564,7 @@ export default function App() {
       setStep("done");
     } catch (e: any) {
       setError(e.message || "Error al enviar la solicitud.");
-      setStep(4);
+      setStep(5);
     } finally {
       setSubmitting(false);
     }
@@ -532,11 +583,13 @@ export default function App() {
     setManualModel("");
     setDeviceValidation("unknown");
     setRegistrationWarning(false);
+    setRegEmail("");
+    setRegPassword("");
     setError(null);
     if (timerRef.current) clearInterval(timerRef.current);
   }, []);
 
-  const totalSteps = 5;
+  const totalSteps = 6;
   const currentStepNum =
     step === "submitting" || step === "done" || step === "closed"
       ? totalSteps
@@ -545,10 +598,12 @@ export default function App() {
   return (
     <div className="min-h-screen pb-12">
       <header className="pt-8 pb-4 px-5 text-center">
-        <h1 className="text-xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
-          {I18N.brand}
-        </h1>
-        <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+        <img
+          src="https://bypsolutionsbpo.com/img/logo.png"
+          alt={I18N.brand}
+          className="mx-auto h-14 w-auto object-contain mb-2"
+        />
+        <p className="text-xs" style={{ color: "var(--muted)" }}>
           {I18N.tagline}
         </p>
       </header>
@@ -570,6 +625,55 @@ export default function App() {
 
       <main className="px-4 max-w-lg mx-auto">
         {step === 0 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <div className="text-center mb-5">
+              <div className="text-4xl mb-2">👋</div>
+              <h2 className="text-xl font-bold grad-text">
+                {I18N.welcomeTitle}
+              </h2>
+              <p className="text-sm mt-2" style={{ color: "var(--muted)" }}>
+                {I18N.welcomeSubtitle}
+              </p>
+            </div>
+            <p
+              className="text-sm mb-5 p-4 rounded-xl"
+              style={{
+                background: "rgba(183,156,255,0.12)",
+                border: "1px solid rgba(114,87,199,0.18)",
+                color: "var(--text)",
+              }}
+            >
+              {I18N.welcomeInstruction}
+            </p>
+            <div className="space-y-4">
+              <div>
+                <label className="label block mb-1">{I18N.regEmail}</label>
+                <input
+                  className="field"
+                  type="email"
+                  placeholder={I18N.regEmailPh}
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">{I18N.regPassword}</label>
+                <input
+                  className="field"
+                  type="password"
+                  placeholder={I18N.regPasswordPh}
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                />
+                <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  {I18N.regPasswordHint}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">
               {I18N.deviceDisclaimerTitle}
@@ -596,7 +700,7 @@ export default function App() {
                     className="mt-1 h-5 w-5 accent-[#7257c7]"
                   />
                   <span className="text-sm font-medium">
-                    {accepted ? I18N.deviceQuestion : "No, no estoy en el dispositivo de trabajo"}
+                    {accepted ? I18N.deviceYesOption : "No, no estoy en el dispositivo de trabajo"}
                   </span>
                 </label>
               ))}
@@ -686,7 +790,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 1 && (
+        {step === 2 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-3">{I18N.ndaTitle}</h2>
             <div
@@ -719,7 +823,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.personalTitle}</h2>
             <div className="space-y-4">
@@ -827,7 +931,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">
               {I18N.integrityTitle}
@@ -904,7 +1008,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-2">
               {I18N.signatureTitle}
@@ -993,7 +1097,7 @@ export default function App() {
           </div>
         )}
 
-        {(step as number) >= 0 && (step as number) < 4 && (
+        {(step as number) >= 0 && (step as number) < 5 && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}
@@ -1024,7 +1128,7 @@ export default function App() {
                   <span className="animate-spin">◌</span>
                 ) : (
                   <>
-                    {I18N.next} →
+                    {step === 0 ? I18N.regContinue : I18N.next} →
                   </>
                 )}
               </button>
@@ -1032,7 +1136,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}

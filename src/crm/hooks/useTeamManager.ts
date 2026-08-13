@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useCampaign } from './useCampaign';
 
 export interface TeamAgent {
   id: string;
@@ -16,6 +17,7 @@ type FilterTab = 'active' | 'at_risk' | 'inactive';
 export function useTeamManager() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
+  const { recruiterId } = useCampaign();
 
   const [agents, setAgents] = useState<TeamAgent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,13 +26,12 @@ export function useTeamManager() {
 
   const fetchTeam = async () => {
     setLoading(true);
-    const { data: { user } } = await db.auth.getUser();
-    if (!user) { setLoading(false); return; }
+    if (!recruiterId) { setLoading(false); return; }
 
     const { data } = await db
       .from('agents')
       .select('*, recruits(full_name, phone_model, score_test)')
-      .eq('recruiter_id', user.id)
+      .eq('recruiter_id', recruiterId)
       .order('created_at', { ascending: false });
 
     const mapped = (data ?? []).map((a: Record<string, unknown>) => ({
@@ -44,7 +45,7 @@ export function useTeamManager() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchTeam(); }, []);
+  useEffect(() => { fetchTeam(); }, [recruiterId]);
 
   const filtered = agents.filter(a => a.status === filter);
 
