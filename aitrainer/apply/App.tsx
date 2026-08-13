@@ -805,7 +805,7 @@ export default function App() {
                     <option value="">{I18N.teamSelectPh}</option>
                     {recruiters.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.full_name}
+                        {r.alias || r.full_name}
                       </option>
                     ))}
                   </select>

@@ -4,6 +4,7 @@ export interface Recruiter {
   id: string;
   full_name: string;
   email: string;
+  alias?: string | null;
   Sup_URL?: string | null;
 }
 
@@ -17,10 +18,11 @@ export async function getRecruiterFromQuery(
   if (!reclutador) return null;
 
   try {
+    // Search by alias first (primary match), then fallback to full_name or email
     const { data, error } = await supabase
       .from("recruiters")
-      .select("id, full_name, email, Sup_URL")
-      .or(`full_name.eq."${reclutador}",email.eq."${reclutador}"`)
+      .select("id, full_name, email, alias, Sup_URL")
+      .or(`alias.eq."${reclutador}",full_name.eq."${reclutador}",email.eq."${reclutador}"`)
       .maybeSingle();
 
     if (error) return null;
@@ -38,7 +40,7 @@ export async function getAllRecruiters(
   try {
     const { data, error } = await supabase
       .from("recruiters")
-      .select("id, full_name, email, Sup_URL")
+      .select("id, full_name, email, alias, Sup_URL")
       .order("full_name");
 
     if (error) return [];
