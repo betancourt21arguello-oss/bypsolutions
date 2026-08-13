@@ -46,14 +46,20 @@ interface RecruiterProfile {
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
-  const open = params.get("register") === "open";
+  const isRegisterMode = params.get("register") === "open";
 
   // Auth state
   const [sessionChecked, setSessionChecked] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState<{ id: string; email: string } | null>(null);
   const [recruiterProfile, setRecruiterProfile] = useState<RecruiterProfile | null>(null);
 
-  // Form state
+  // Login form state
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Registration form state
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,7 +67,7 @@ export default function App() {
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [teamCapacity, setTeamCapacity] = useState(20);
-  const [role, setRole] = useState("recruiter");
+  const [role] = useState("recruiter");
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"binance" | "transferencia">("binance");
   const [binanceEmail, setBinanceEmail] = useState("");
@@ -135,6 +141,54 @@ export default function App() {
       await supabase.auth.signOut();
       setLoggedInUser(null);
       setRecruiterProfile(null);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+
+    if (!loginEmail.trim() || !loginPassword.trim()) {
+      setLoginError("Email y contraseña son obligatorios.");
+      return;
+    }
+
+    if (!supabase) {
+      setLoginError("Supabase no está configurado.");
+      return;
+    }
+
+    setLoginLoading(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: loginEmail.trim(),
+        password: loginPassword,
+      });
+
+      if (error || !data.user) {
+        setLoginError(error?.message || "Credenciales inválidas.");
+        return;
+      }
+
+      // Load recruiter profile
+      const { data: profile } = await supabase
+        .from("recruiters")
+        .select("id, full_name, email, role, team_capacity")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      if (profile) {
+        setRecruiterProfile(profile);
+      }
+
+      setLoggedInUser({
+        id: data.user.id,
+        email: data.user.email ?? "",
+      });
+    } catch (err: any) {
+      setLoginError(err?.message || "Error al iniciar sesión.");
+    } finally {
+      setLoginLoading(false);
     }
   };
 
@@ -231,25 +285,8 @@ export default function App() {
     );
   }
 
-  // Registration form requires ?register=open
-  if (!open) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="glass-strong max-w-md w-full rounded-3xl p-10 text-center">
-          <div className="text-5xl mb-4">🔒</div>
-          <h1 className="text-xl font-extrabold text-pastel-text mb-2">
-            Acceso no autorizado
-          </h1>
-          <p className="text-pastel-muted text-sm">
-            Enlace inválido o expirado. Solicita al equipo de ByP Solutions un
-            enlace de registro válido.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (submitted) {
+  // Registration success screen
+  if (isRegisterMode && submitted) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="glass-strong max-w-md w-full rounded-3xl p-10 text-center">
@@ -271,297 +308,402 @@ export default function App() {
     );
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
+  // Registration form (only with ?register=open)
+  if (isRegisterMode) {
+    const handleSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      setError(null);
 
-    if (!fullName.trim() || !email.trim()) {
-      setError("Nombre completo y email son obligatorios.");
-      return;
-    }
-    if (!password.trim()) {
-      setError("La contraseña es obligatoria.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
-    if (!agreementAccepted) {
-      setError("Debes aceptar los términos de la alianza comercial.");
-      return;
-    }
-    if (!signature) {
-      setError("Por favor, dibuja tu firma digital.");
-      return;
-    }
-
-    const payment_info =
-      paymentMethod === "binance"
-        ? { method: "binance", binance_email: binanceEmail }
-        : { method: "transferencia", bank_name: bankName, account_number: accountNumber };
-
-    setSubmitting(true);
-    try {
-      const result = await submitRecruiter({
-        full_name: fullName.trim(),
-        email: email.trim(),
-        password,
-        phone: phone.trim() || undefined,
-        id_number: idNumber.trim() || undefined,
-        team_capacity: teamCapacity,
-        role,
-        address: address.trim() || undefined,
-        payment_info,
-        agreement_accepted: true,
-        signature_url: signature,
-        agreement_text_version: AGREEMENT_VERSION,
-      });
-      if (!result.ok) {
-        setError(result.error || "No se pudo enviar la solicitud.");
+      if (!fullName.trim() || !email.trim()) {
+        setError("Nombre completo y email son obligatorios.");
         return;
       }
-      setSubmitted(true);
-    } catch (err: any) {
-      setError(err?.message || "Ocurrió un error inesperado.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      if (!password.trim()) {
+        setError("La contraseña es obligatoria.");
+        return;
+      }
+      if (password.length < 6) {
+        setError("La contraseña debe tener al menos 6 caracteres.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Las contraseñas no coinciden.");
+        return;
+      }
+      if (!agreementAccepted) {
+        setError("Debes aceptar los términos de la alianza comercial.");
+        return;
+      }
+      if (!signature) {
+        setError("Por favor, dibuja tu firma digital.");
+        return;
+      }
 
+      const payment_info =
+        paymentMethod === "binance"
+          ? { method: "binance", binance_email: binanceEmail }
+          : { method: "transferencia", bank_name: bankName, account_number: accountNumber };
+
+      setSubmitting(true);
+      try {
+        const result = await submitRecruiter({
+          full_name: fullName.trim(),
+          email: email.trim(),
+          password,
+          phone: phone.trim() || undefined,
+          id_number: idNumber.trim() || undefined,
+          team_capacity: teamCapacity,
+          role,
+          address: address.trim() || undefined,
+          payment_info,
+          agreement_accepted: true,
+          signature_url: signature,
+          agreement_text_version: AGREEMENT_VERSION,
+        });
+        if (!result.ok) {
+          setError(result.error || "No se pudo enviar la solicitud.");
+          return;
+        }
+        setSubmitted(true);
+      } catch (err: any) {
+        setError(err?.message || "Ocurrió un error inesperado.");
+      } finally {
+        setSubmitting(false);
+      }
+    };
+
+    return (
+      <div className="min-h-screen p-4 md:p-8">
+        <div className="max-w-3xl mx-auto">
+          <header className="flex items-center justify-between mb-8">
+            <div>
+              <img
+                src="https://bypsolutionsbpo.com/img/logo.png"
+                alt="ByP Solutions"
+                className="h-10 w-auto mb-3"
+              />
+            </div>
+            <button
+              onClick={() => {
+                window.history.replaceState({}, "", window.location.pathname);
+                window.location.reload();
+              }}
+              className="btn btn-ghost text-sm"
+            >
+              ← Volver al Login
+            </button>
+          </header>
+
+          <header className="text-center mb-8">
+            <h1 className="text-2xl md:text-3xl font-extrabold grad-text">
+              Registro de Reclutador
+            </h1>
+            <p className="text-pastel-muted text-sm mt-1">
+              ByP Solutions · Alianza Comercial
+            </p>
+          </header>
+
+          {!HAS_SUPABASE && (
+            <div
+              className="mb-6 p-4 rounded-2xl text-sm"
+              style={{
+                background: "rgba(199,119,0,0.12)",
+                border: "1px solid rgba(199,119,0,0.3)",
+                color: "var(--warn)",
+              }}
+            >
+              Advertencia: Supabase no está configurado. Define VITE_SUPABASE_URL y
+              VITE_SUPABASE_ANON_KEY para enviar el registro.
+            </div>
+          )}
+
+          <AnimatePresence>
+            <motion.form
+              onSubmit={handleSubmit}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className="space-y-6"
+            >
+              {/* Agreement panel */}
+              <section className="glass rounded-3xl p-6 md:p-8">
+                <h2 className="text-lg font-bold text-pastel-text mb-4">
+                  Acuerdo de Alianza Comercial
+                </h2>
+                <div className="space-y-4 text-sm text-pastel-text/90 leading-relaxed">
+                  {AGREEMENT_SECTIONS.map((s) => (
+                    <div key={s.title}>
+                      <h3 className="font-bold text-pastel-blue mb-1">{s.title}</h3>
+                      <p className="text-pastel-muted">{s.body}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <label className="flex items-start gap-3 mt-6 p-4 rounded-2xl bg-white/70 border border-pastel-blue/30 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={agreementAccepted}
+                    onChange={(e) => setAgreementAccepted(e.target.checked)}
+                    className="mt-1 w-5 h-5 accent-[#7257c7]"
+                  />
+                  <span className="text-sm font-semibold text-pastel-text">
+                    {ACCEPTANCE_LABEL}
+                  </span>
+                </label>
+              </section>
+
+              {/* Form fields */}
+              <section className="glass rounded-3xl p-6 md:p-8 space-y-4">
+                <h2 className="text-lg font-bold text-pastel-text mb-2">
+                  Tus datos
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="label block mb-1">Nombre completo *</label>
+                    <input
+                      className="field"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Tu nombre"
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">Email *</label>
+                    <input
+                      className="field"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="tu@correo.com"
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">Contraseña *</label>
+                    <input
+                      className="field"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Mínimo 6 caracteres"
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">Confirmar contraseña *</label>
+                    <input
+                      className="field"
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Repite tu contraseña"
+                      autoComplete="new-password"
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">WhatsApp / Teléfono</label>
+                    <input
+                      className="field"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+1 ..."
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">Cédula / ID</label>
+                    <input
+                      className="field"
+                      value={idNumber}
+                      onChange={(e) => setIdNumber(e.target.value)}
+                      placeholder="Número de documento"
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">Capacidad de equipo (Puede modificarse más adelante)</label>
+                    <input
+                      className="field"
+                      type="number"
+                      min={1}
+                      value={teamCapacity}
+                      onChange={(e) => setTeamCapacity(Number(e.target.value))}
+                    />
+                  </div>
+                  <div>
+                    <label className="label block mb-1">Rol</label>
+                    <input
+                      className="field"
+                      value="Recruiter"
+                      disabled
+                      style={{ opacity: 0.7, cursor: "not-allowed" }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="label block mb-1">Dirección</label>
+                  <input
+                    className="field"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Dirección completa"
+                  />
+                </div>
+
+                <div>
+                  <label className="label block mb-2">Método de pago</label>
+                  <div className="flex flex-wrap gap-3 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod("binance")}
+                      className={
+                        "btn " +
+                        (paymentMethod === "binance"
+                          ? "btn-primary"
+                          : "btn-ghost")
+                      }
+                    >
+                      Binance Pay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod("transferencia")}
+                      className={
+                        "btn " +
+                        (paymentMethod === "transferencia"
+                          ? "btn-primary"
+                          : "btn-ghost")
+                      }
+                    >
+                      Transferencia Bs. (Tasa Binance)
+                    </button>
+                  </div>
+                  {paymentMethod === "binance" ? (
+                    <input
+                      className="field"
+                      type="email"
+                      value={binanceEmail}
+                      onChange={(e) => setBinanceEmail(e.target.value)}
+                      placeholder="Email asociado a Binance Pay"
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <input
+                        className="field"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        placeholder="Nombre del banco"
+                      />
+                      <input
+                        className="field"
+                        value={accountNumber}
+                        onChange={(e) => setAccountNumber(e.target.value)}
+                        placeholder="Número de cuenta"
+                      />
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Signature */}
+              <section className="glass rounded-3xl p-6 md:p-8">
+                <h2 className="text-lg font-bold text-pastel-text mb-1">
+                  Firma Digital
+                </h2>
+                <p className="text-pastel-muted text-sm mb-4">
+                  Dibuja tu firma en el recuadro para aceptar el acuerdo.
+                </p>
+                <SignaturePad onChange={setSignature} width={400} height={160} />
+              </section>
+
+              {error && (
+                <div
+                  className="p-4 rounded-2xl text-sm"
+                  style={{
+                    background: "rgba(192,38,78,0.12)",
+                    border: "1px solid rgba(192,38,78,0.3)",
+                    color: "var(--bad)",
+                  }}
+                >
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting || !agreementAccepted || !signature}
+                className="btn btn-primary w-full justify-center text-base disabled:opacity-50"
+              >
+                {submitting ? "Creando cuenta..." : "Registrarse y Firmar"}
+              </button>
+            </motion.form>
+          </AnimatePresence>
+        </div>
+      </div>
+    );
+  }
+
+  // LOGIN PAGE (default view for aitrainer/crm/)
   return (
-    <div className="min-h-screen p-4 md:p-8">
-      <div className="max-w-3xl mx-auto">
-        <header className="text-center mb-8">
-          <img
-            src="https://bypsolutionsbpo.com/img/logo.png"
-            alt="ByP Solutions"
-            className="h-12 w-auto mx-auto mb-3"
-          />
-          <h1 className="text-2xl md:text-3xl font-extrabold grad-text">
-            Registro de Reclutador
-          </h1>
-          <p className="text-pastel-muted text-sm mt-1">
-            ByP Solutions · Alianza Comercial
-          </p>
-        </header>
-
-        {!HAS_SUPABASE && (
-          <div
-            className="mb-6 p-4 rounded-2xl text-sm"
-            style={{
-              background: "rgba(199,119,0,0.12)",
-              border: "1px solid rgba(199,119,0,0.3)",
-              color: "var(--warn)",
-            }}
-          >
-            Advertencia: Supabase no está configurado. Define VITE_SUPABASE_URL y
-            VITE_SUPABASE_ANON_KEY para enviar el registro.
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="max-w-md w-full">
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="glass-strong rounded-3xl p-10"
+        >
+          <div className="text-center mb-8">
+            <img
+              src="https://bypsolutionsbpo.com/img/logo.png"
+              alt="ByP Solutions"
+              className="h-14 w-auto mx-auto mb-4"
+            />
+            <h1 className="text-2xl font-extrabold grad-text mb-1">
+              Portal de Reclutadores
+            </h1>
+            <p className="text-pastel-muted text-sm">
+              ByP Solutions · Inicia sesión para continuar
+            </p>
           </div>
-        )}
 
-        <AnimatePresence>
-          <motion.form
-            onSubmit={handleSubmit}
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            className="space-y-6"
-          >
-            {/* Agreement panel */}
-            <section className="glass rounded-3xl p-6 md:p-8">
-              <h2 className="text-lg font-bold text-pastel-text mb-4">
-                Acuerdo de Alianza Comercial
-              </h2>
-              <div className="space-y-4 text-sm text-pastel-text/90 leading-relaxed">
-                {AGREEMENT_SECTIONS.map((s) => (
-                  <div key={s.title}>
-                    <h3 className="font-bold text-pastel-blue mb-1">{s.title}</h3>
-                    <p className="text-pastel-muted">{s.body}</p>
-                  </div>
-                ))}
-              </div>
+          {!HAS_SUPABASE && (
+            <div
+              className="mb-6 p-4 rounded-2xl text-sm"
+              style={{
+                background: "rgba(199,119,0,0.12)",
+                border: "1px solid rgba(199,119,0,0.3)",
+                color: "var(--warn)",
+              }}
+            >
+              Advertencia: Supabase no está configurado. Define VITE_SUPABASE_URL y
+              VITE_SUPABASE_ANON_KEY para iniciar sesión.
+            </div>
+          )}
 
-              <label className="flex items-start gap-3 mt-6 p-4 rounded-2xl bg-white/70 border border-pastel-blue/30 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={agreementAccepted}
-                  onChange={(e) => setAgreementAccepted(e.target.checked)}
-                  className="mt-1 w-5 h-5 accent-[#7257c7]"
-                />
-                <span className="text-sm font-semibold text-pastel-text">
-                  {ACCEPTANCE_LABEL}
-                </span>
-              </label>
-            </section>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="label block mb-1">Email</label>
+              <input
+                className="field"
+                type="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="tu@correo.com"
+                autoComplete="email"
+              />
+            </div>
+            <div>
+              <label className="label block mb-1">Contraseña</label>
+              <input
+                className="field"
+                type="password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Tu contraseña"
+                autoComplete="current-password"
+              />
+            </div>
 
-            {/* Form fields */}
-            <section className="glass rounded-3xl p-6 md:p-8 space-y-4">
-              <h2 className="text-lg font-bold text-pastel-text mb-2">
-                Tus datos
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="label block mb-1">Nombre completo *</label>
-                  <input
-                    className="field"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Tu nombre"
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">Email *</label>
-                  <input
-                    className="field"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="tu@correo.com"
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">Contraseña *</label>
-                  <input
-                    className="field"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    autoComplete="new-password"
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">Confirmar contraseña *</label>
-                  <input
-                    className="field"
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repite tu contraseña"
-                    autoComplete="new-password"
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">WhatsApp / Teléfono</label>
-                  <input
-                    className="field"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+1 ..."
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">Cédula / ID</label>
-                  <input
-                    className="field"
-                    value={idNumber}
-                    onChange={(e) => setIdNumber(e.target.value)}
-                    placeholder="Número de documento"
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">Capacidad de equipo (Puede modificarse más adelante)</label>
-                  <input
-                    className="field"
-                    type="number"
-                    min={1}
-                    value={teamCapacity}
-                    onChange={(e) => setTeamCapacity(Number(e.target.value))}
-                  />
-                </div>
-                <div>
-                  <label className="label block mb-1">Rol</label>
-                  <input
-                    className="field"
-                    value="Recruiter"
-                    disabled
-                    style={{ opacity: 0.7, cursor: "not-allowed" }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="label block mb-1">Dirección</label>
-                <input
-                  className="field"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Dirección completa"
-                />
-              </div>
-
-              <div>
-                <label className="label block mb-2">Método de pago</label>
-                <div className="flex flex-wrap gap-3 mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("binance")}
-                    className={
-                      "btn " +
-                      (paymentMethod === "binance"
-                        ? "btn-primary"
-                        : "btn-ghost")
-                    }
-                  >
-                    Binance Pay
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod("transferencia")}
-                    className={
-                      "btn " +
-                      (paymentMethod === "transferencia"
-                        ? "btn-primary"
-                        : "btn-ghost")
-                    }
-                  >
-                    Transferencia Bs. (Tasa Binance)
-                  </button>
-                </div>
-                {paymentMethod === "binance" ? (
-                  <input
-                    className="field"
-                    type="email"
-                    value={binanceEmail}
-                    onChange={(e) => setBinanceEmail(e.target.value)}
-                    placeholder="Email asociado a Binance Pay"
-                  />
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <input
-                      className="field"
-                      value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                      placeholder="Nombre del banco"
-                    />
-                    <input
-                      className="field"
-                      value={accountNumber}
-                      onChange={(e) => setAccountNumber(e.target.value)}
-                      placeholder="Número de cuenta"
-                    />
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* Signature */}
-            <section className="glass rounded-3xl p-6 md:p-8">
-              <h2 className="text-lg font-bold text-pastel-text mb-1">
-                Firma Digital
-              </h2>
-              <p className="text-pastel-muted text-sm mb-4">
-                Dibuja tu firma en el recuadro para aceptar el acuerdo.
-              </p>
-              <SignaturePad onChange={setSignature} width={400} height={160} />
-            </section>
-
-            {error && (
+            {loginError && (
               <div
                 className="p-4 rounded-2xl text-sm"
                 style={{
@@ -570,19 +712,31 @@ export default function App() {
                   color: "var(--bad)",
                 }}
               >
-                {error}
+                {loginError}
               </div>
             )}
 
             <button
               type="submit"
-              disabled={submitting || !agreementAccepted || !signature}
+              disabled={loginLoading}
               className="btn btn-primary w-full justify-center text-base disabled:opacity-50"
             >
-              {submitting ? "Creando cuenta..." : "Registrarse y Firmar"}
+              {loginLoading ? "Iniciando..." : "Iniciar Sesión"}
             </button>
-          </motion.form>
-        </AnimatePresence>
+          </form>
+
+          <div className="mt-6 pt-6 border-t border-pastel-blue/20 text-center">
+            <p className="text-pastel-muted text-xs mb-3">
+              ¿Eres un nuevo reclutador?
+            </p>
+            <a
+              href={`${window.location.pathname}?register=open`}
+              className="text-sm font-bold text-pastel-blue hover:underline"
+            >
+              Registrar como Reclutador →
+            </a>
+          </div>
+        </motion.div>
       </div>
     </div>
   );
