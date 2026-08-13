@@ -1,4 +1,4 @@
-import { QUIZ_KEYS, industries, teamSizes } from '@/data/constants';
+import { QUIZ_KEYS } from '@/data/constants';
 
 interface QuizStepViewProps {
   lang: string;
@@ -9,7 +9,7 @@ interface QuizStepViewProps {
   onBack: () => void;
 }
 
-export function QuizStepView({ lang, t, step, answers, onSelect, onBack }: QuizStepViewProps) {
+export function QuizStepView({ t, step, answers, onSelect, onBack }: QuizStepViewProps) {
   const icons = ['📧', '⚡', '🔧', '📱', '🤖', '📋', '🎯', '🤝', '🚀'];
   const key = QUIZ_KEYS[step];
   const opts = t(key + '.o');

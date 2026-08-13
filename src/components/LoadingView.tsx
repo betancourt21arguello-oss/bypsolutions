@@ -4,7 +4,7 @@ interface LoadingViewProps {
   loadingStep: number;
 }
 
-export function LoadingView({ lang, t, loadingStep }: LoadingViewProps) {
+export function LoadingView({ t, loadingStep }: LoadingViewProps) {
   const steps = [
     { key: 'loading.s1', threshold: 1 },
     { key: 'loading.s2', threshold: 2 },

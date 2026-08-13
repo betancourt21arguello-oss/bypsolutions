@@ -21,7 +21,7 @@ interface Candidate {
   [key: string]: unknown;
 }
 
-export function ResultsView({ lang, t, result, leadData, q7Index, onRestart, onForm }: ResultsViewProps) {
+export function ResultsView({ lang, t, result, q7Index, onRestart, onForm }: ResultsViewProps) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
 
   useEffect(() => {
@@ -32,7 +32,6 @@ export function ResultsView({ lang, t, result, leadData, q7Index, onRestart, onF
   const circumference = 2 * Math.PI * 45;
   const dashoffset = circumference - (score / 100) * circumference;
   const statusColors = { healthy: 'text-emerald-500', opportunity: 'text-amber-500', bottleneck: 'text-red-500' };
-  const statusBgs = { healthy: 'bg-emerald-50 border-emerald-200', opportunity: 'bg-amber-50 border-amber-200', bottleneck: 'bg-red-50 border-red-200' };
   const confetti = Array.from({ length: 20 }).map((_, i) => ({
     left: `${Math.random() * 100}%`,
     delay: `${Math.random() * 3}s`,

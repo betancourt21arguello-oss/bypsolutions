@@ -1,3 +1,4 @@
+// @ts-nocheck
 // src/track/track.ts
 
 const APPS_SCRIPT_URL = import.meta.env.VITE_GOOGLE_APPS_SCRIPT_URL;

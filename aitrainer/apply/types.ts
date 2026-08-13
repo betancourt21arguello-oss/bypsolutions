@@ -3,10 +3,6 @@ export type Lang = "es";
 export interface FormState {
   step0_accepted: boolean;
   step0_phone_model: string;
-  step0_device_photo_url: string | null;
-  step0_exif_model: string | null;
-  step0_exif_make: string | null;
-  exif_verified: boolean;
   step1_nda_accepted: boolean;
   step2_full_name: string;
   step2_id_number: string;
@@ -19,6 +15,9 @@ export interface FormState {
   step2_environment_type: "domestic" | "commercial" | "";
   step2_business_name: string;
   step2_referred_by: string;
+  step2_id_photo_url: string | null;
+  step2_hardware_status: "VERIFIED_EXIF" | "VERIFIED_UA" | "NEEDS_MANUAL_REVIEW" | "REJECTED_HARDWARE" | "";
+  step2_detected_model: string | null;
   step3_test_start_time: number | null;
   step3_test_responses: Record<number, number>;
   step3_test_duration: number | null;
@@ -46,8 +45,9 @@ export interface ApplicationPayload {
   business_name: string;
   referred_by: string;
   phone_model: string;
-  exif_verified: boolean;
-  device_photo_url: string | null;
+  id_photo_url: string | null;
+  hardware_status: string;
+  detected_model: string | null;
   signature_url: string | null;
   ip_address: string;
   user_agent: string;

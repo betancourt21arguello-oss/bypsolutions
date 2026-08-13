@@ -9,7 +9,6 @@ import {
   saveApplication,
   calculateIntegrityScore,
   validateDeviceModel,
-  readExifData,
   saveDigitalSignature,
 } from "./supabaseClient";
 import {
@@ -17,6 +16,9 @@ import {
   INTEGRITY_TEST_QUESTIONS,
   ALLOWED_DEVICE_MODELS,
 } from "./types";
+import HardwareValidatorID, {
+  HardwareValidatorResult,
+} from "./HardwareValidatorID";
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | "submitting" | "done" | "closed";
 
@@ -48,11 +50,6 @@ const I18N: Record<string, string> = {
     "Si, estoy utilizando el dispositivo que planeo utilizar en mi jornada de trabajo.",
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
-  deviceCaptureLabel: "Toma una foto del frente de tu dispositivo",
-  deviceCaptureHint:
-    "Usa la cámara para capturar una imagen clara del frente de tu dispositivo.",
-  deviceExifDetected: "Modelo detectado por la cámara:",
-  deviceExifManual: "O selecciona manualmente si la cámara no lo detectó:",
   deviceInvalid: "Este dispositivo no cumple con los requisitos mínimos (iPhone 12+, Samsung S22+, Pixel 6+).",
   ndaTitle: "Acuerdo de Confidencialidad (NDA)",
   ndaText: `ACUERDO DE CONFIDENCIALIDAD Y TÉRMINOS DE SERVICIO
@@ -125,10 +122,6 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
 const emptyForm = (): FormState => ({
   step0_accepted: false,
   step0_phone_model: "",
-  step0_device_photo_url: null,
-  step0_exif_model: null,
-  step0_exif_make: null,
-  exif_verified: false,
   step1_nda_accepted: false,
   step2_full_name: "",
   step2_id_number: "",
@@ -141,6 +134,9 @@ const emptyForm = (): FormState => ({
   step2_environment_type: "",
   step2_business_name: "",
   step2_referred_by: "",
+  step2_id_photo_url: null,
+  step2_hardware_status: "",
+  step2_detected_model: null,
   step3_test_start_time: null,
   step3_test_responses: {},
   step3_test_duration: null,
@@ -155,23 +151,13 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registrationWarning, setRegistrationWarning] = useState(false);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [devicePhotoFile, setDevicePhotoFile] = useState<File | null>(null);
   const [testStarted, setTestStarted] = useState(false);
   const [testTimer, setTestTimer] = useState(0);
-  const [exifLoading, setExifLoading] = useState(false);
-  const [exifModel, setExifModel] = useState<string | null>(null);
-  const [exifMake, setExifMake] = useState<string | null>(null);
-  const [manualModel, setManualModel] = useState("");
-  const [deviceValidation, setDeviceValidation] = useState<
-    "valid" | "invalid" | "unknown"
-  >("unknown");
   const [submitted, setSubmitted] = useState(false);
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const drawingRef = useRef(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -316,6 +302,10 @@ export default function App() {
       setError("Indica el nombre y rubro del negocio.");
       return false;
     }
+    if (form.step2_hardware_status === "REJECTED_HARDWARE") {
+      setStep("closed");
+      return false;
+    }
     return true;
   }, [form]);
 
@@ -420,49 +410,6 @@ export default function App() {
     if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
 
-  const handleDeviceFile = useCallback(async (file: File) => {
-    setExifLoading(true);
-    setPreviewUrl(URL.createObjectURL(file));
-    setDevicePhotoFile(file);
-    const exifData = await readExifData(file);
-    setExifModel(exifData.model || null);
-    setExifMake(exifData.make || null);
-
-    if (exifData && exifData.model) {
-      const v = validateDeviceModel(exifData.model);
-      if (v === "valid") {
-        setDeviceValidation("valid");
-        update({
-          step0_phone_model: exifData.model,
-          step0_exif_model: exifData.model,
-          step0_exif_make: exifData.make || null,
-          exif_verified: true,
-        });
-      } else {
-        // EXIF devolvió un valor, pero no es un dispositivo permitido → rechazar
-        setDeviceValidation("invalid");
-        setError(I18N.deviceInvalid);
-        setStep("closed");
-      }
-    } else {
-      // EXIF vacío o undefined (ej: iOS Safari recorta metadatos) → NO rechazar.
-      // Guardamos bandera oculta exif_verified: false; el candidato continúa con selección manual.
-      setDeviceValidation("unknown");
-      update({ exif_verified: false });
-    }
-    setExifLoading(false);
-  }, [manualModel, update, setError, setStep]);
-
-  const handleManualModelChange = useCallback((value: string) => {
-    setManualModel(value);
-    const v = validateDeviceModel(value);
-    setDeviceValidation(v);
-    if (v === "valid") {
-      // Selección manual: no está verificada por EXIF, mantener bandera en false
-      update({ step0_phone_model: value, exif_verified: false });
-    }
-  }, [update]);
-
   const startTest = useCallback(() => {
     setTestStarted(true);
     update({ step3_test_start_time: Date.now() });
@@ -545,8 +492,9 @@ export default function App() {
         business_name: form.step2_business_name || null,
         referred_by: form.step2_referred_by || null,
         phone_model: form.step0_phone_model,
-        exif_verified: form.exif_verified,
-        device_photo_url: form.step0_device_photo_url,
+        id_photo_url: form.step2_id_photo_url,
+        hardware_status: form.step2_hardware_status,
+        detected_model: form.step2_detected_model,
         signature_url: form.step4_signature_url,
         ip_address: form.ip_address,
         user_agent: form.user_agent,
@@ -556,9 +504,7 @@ export default function App() {
         created_at: new Date().toISOString(),
       };
 
-      await saveApplication(payload, {
-        devicePhoto: devicePhotoFile || undefined,
-      });
+      await saveApplication(payload);
 
       setSubmitted(true);
       setStep("done");
@@ -568,7 +514,7 @@ export default function App() {
     } finally {
       setSubmitting(false);
     }
-  }, [form, devicePhotoFile, update]);
+  }, [form, update]);
 
   const reset = useCallback(() => {
     setForm(emptyForm());
@@ -576,12 +522,6 @@ export default function App() {
     setSubmitted(false);
     setTestStarted(false);
     setTestTimer(0);
-    setPreviewUrl(null);
-    setDevicePhotoFile(null);
-    setExifModel(null);
-    setExifMake(null);
-    setManualModel("");
-    setDeviceValidation("unknown");
     setRegistrationWarning(false);
     setRegEmail("");
     setRegPassword("");
@@ -715,7 +655,7 @@ export default function App() {
                   <select
                     className="field"
                     value={form.step0_phone_model}
-                    onChange={(e) => handleManualModelChange(e.target.value)}
+                    onChange={(e) => update({ step0_phone_model: e.target.value })}
                   >
                     <option value="">{I18N.deviceSelectPh}</option>
                     {ALLOWED_DEVICE_MODELS.map((m) => (
@@ -725,65 +665,6 @@ export default function App() {
                     ))}
                     <option value="other">{I18N.deviceNotAdequate}</option>
                   </select>
-                </div>
-
-                <div>
-                  <label className="label block mb-2">
-                    {I18N.deviceCaptureLabel}
-                  </label>
-                  <p className="text-xs mb-2" style={{ color: "var(--muted)" }}>
-                    {I18N.deviceCaptureHint}
-                  </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleDeviceFile(f);
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="btn btn-primary w-full justify-center"
-                  >
-                    📸 Tomar Foto
-                  </button>
-                  {previewUrl && (
-                    <div
-                      className="mt-3 rounded-xl overflow-hidden border"
-                      style={{ borderColor: "var(--line)" }}
-                    >
-                      <img
-                        src={previewUrl}
-                        alt="Preview"
-                        className="w-full h-48 object-cover"
-                      />
-                    </div>
-                  )}
-                  {exifLoading && (
-                    <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
-                      Leyendo metadatos de la imagen...
-                    </p>
-                  )}
-                  {exifModel && (
-                    <p className="text-xs mt-2 font-medium" style={{ color: "var(--good)" }}>
-                      {I18N.deviceExifDetected} {exifMake} {exifModel}
-                    </p>
-                  )}
-                  {!exifModel && form.step0_phone_model && (
-                    <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
-                      {I18N.deviceExifManual}
-                    </p>
-                  )}
-                  {deviceValidation === "invalid" && (
-                    <p className="text-xs mt-2 font-medium" style={{ color: "var(--bad)" }}>
-                      {I18N.deviceInvalid}
-                    </p>
-                  )}
                 </div>
               </div>
             )}
@@ -927,6 +808,15 @@ export default function App() {
                   }
                 />
               </div>
+              <HardwareValidatorID
+                onChange={({ photoFile, hardware_status, detected_model }) => {
+                  update({
+                    step2_id_photo_url: photoFile ? URL.createObjectURL(photoFile) : null,
+                    step2_hardware_status: hardware_status,
+                    step2_detected_model: detected_model,
+                  });
+                }}
+              />
             </div>
           </div>
         )}

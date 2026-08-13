@@ -804,7 +804,7 @@ function Dropzone({
     <div>
       <div className="flex items-baseline justify-between mb-2">
         <div className="label">{label}</div>
-        {file && file !== false && (
+        {file !== false && file !== null && (
           <div className="flex items-center gap-3">
             <div className="text-xs text-emerald-400 mono truncate max-w-[140px]">✓ {file.name}</div>
             {onRemove && (
@@ -835,7 +835,7 @@ function Dropzone({
           onChange={(e) => handle(e.target.files?.[0] || null)}
         />
         <div className="text-3xl mb-2">{icon}</div>
-        <div className="text-sm font-semibold text-white">{file && file !== false ? file.name : ""}</div>
+        <div className="text-sm font-semibold text-white">{file !== false && file !== null ? file.name : ""}</div>
         {!file && <div className="text-sm text-zinc-300">{label}</div>}
         <div className="text-xs text-zinc-500 mt-1">{hint}</div>
       </div>

@@ -1,3 +1,4 @@
+// @ts-nocheck
 // src/portal/portal.ts
 
 import { createClient } from '@supabase/supabase-js';

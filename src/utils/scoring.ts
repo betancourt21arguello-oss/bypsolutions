@@ -1,5 +1,3 @@
-import { QUIZ_KEYS } from '@/data/constants';
-
 export interface ScoreResult {
   score: number;
   status: 'healthy' | 'opportunity' | 'bottleneck';

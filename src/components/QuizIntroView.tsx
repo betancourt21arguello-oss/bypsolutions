@@ -8,7 +8,7 @@ interface QuizIntroViewProps {
   onBack: () => void;
 }
 
-export function QuizIntroView({ lang, setLang, t, onSubmit, onBack }: QuizIntroViewProps) {
+export function QuizIntroView({ lang, t, onSubmit, onBack }: QuizIntroViewProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [industry, setIndustry] = useState('');

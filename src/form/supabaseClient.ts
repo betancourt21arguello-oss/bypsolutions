@@ -5,7 +5,7 @@ const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
 export const HAS_SUPABASE = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-export const supabase = HAS_SUPABASE ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : (null as any);
+export const supabase = HAS_SUPABASE ? createClient(SUPABASE_URL!, SUPABASE_ANON_KEY!) : (null as any);
 export { SUPABASE_ANON_KEY };
 
 export async function uploadFileToSupabase(file: File, bucketName: string, userId: string): Promise<string> {

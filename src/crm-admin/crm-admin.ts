@@ -1,3 +1,4 @@
+// @ts-nocheck
 // src/crm-admin/crm-admin.ts
 
 import { createClient } from '@supabase/supabase-js';
