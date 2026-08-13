@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../hooks/useAuth';
-import SignatureCanvas from './SignatureCanvas';
+import SignatureCanvas from '../components/SignatureCanvas';
 import { cn } from '../lib/utils';
 
 const REGISTER_SECRET = 'open';
 
 export default function RegisterScreen() {
-  const { signUp, loading, error } = useAuth();
+  const { signUp, saveContract, loading, error } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -64,6 +64,7 @@ export default function RegisterScreen() {
 
     const result = await signUp(fullName.trim(), email.trim(), password);
     if (result.ok) {
+      await saveContract(signature);
       setSuccess(true);
       setFullName('');
       setEmail('');

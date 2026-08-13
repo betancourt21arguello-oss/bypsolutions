@@ -1,5 +1,4 @@
 import { pgTable, uuid, text, integer, timestamp } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
 
 export const recruiters = pgTable("recruiters", {
   id: uuid("id").primaryKey(),
@@ -11,7 +10,3 @@ export const recruiters = pgTable("recruiters", {
 
 export type Recruiter = typeof recruiters.$inferSelect;
 export type NewRecruiter = typeof recruiters.$inferInsert;
-
-export const recruitersRelations = relations(recruiters, ({ many }) => ({
-  recruits: many,
-}));
