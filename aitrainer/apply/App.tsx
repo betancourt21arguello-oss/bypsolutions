@@ -1,16 +1,25 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import * as pdfjsLib from "pdfjs-dist";
-import * as mammoth from "mammoth";
-import { CheckCircle2 } from "lucide-react";
-import { supabase, uploadFileToSupabase, HAS_SUPABASE, signIn, getSession } from "./supabaseClient";
+import { useState, useEffect, useRef, useCallback } from "react";
+import clsx from "clsx";
+import {
+  supabase,
+  HAS_SUPABASE,
+  uploadFileToSupabase,
+  registerUser,
+  saveUserProfile,
+  saveApplication,
+  calculateIntegrityScore,
+  validateDeviceModel,
+  readExifData,
+  saveDigitalSignature,
+} from "./supabaseClient";
+import {
+  FormState,
+  INTEGRITY_TEST_QUESTIONS,
+  ALLOWED_DEVICE_MODELS,
+} from "./types";
 
-// ========== PDF.JS WORKER ==========
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
+type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
 
-// ========== I18N ==========
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
@@ -19,1447 +28,1045 @@ const I18N: Record<string, string> = {
   next: "Continuar",
   back: "Atrás",
   submit: "Enviar Solicitud",
-  submitting: "Enviando...",
   optional: "Opcional",
-  fastTrackTitle: "Solicitud Express",
-  fastTrackSub: "Sube tu CV o exportación de LinkedIn. El analizador lee tu archivo y pre-llena solo lo que puede extraer.",
-  dropCV: "Arrastra tu CV (PDF / DOCX) o haz clic para subir",
-  parsing: "Leyendo el texto de tu CV y extrayendo datos verificables del perfil...",
-  parsedOK: "Datos reales del CV extraídos. Revisa y ajusta a continuación.",
-  parseEmpty: "No se encontró texto legible. Si es un PDF escaneado, sube un PDF/DOCX con texto o llena el formulario manualmente.",
-  parseFilled: "Completado desde tu CV",
-  parseNoFields: "El archivo se pudo leer, pero no se encontraron campos de perfil compatibles. Completa el formulario manualmente.",
-  parseNoFile: "No se seleccionó ningún archivo.",
-  parsePdfLoad: "El lector de PDF no cargó. Actualiza la página e inténtalo de nuevo.",
-  parseDocxLoad: "El lector de DOCX no cargó. Actualiza la página e inténtalo de nuevo.",
-  parseOldDoc: "Los archivos .doc antiguos no se pueden leer de forma confiable en el navegador. Exporta tu CV como PDF o DOCX.",
-  parseUnsupported: "Tipo de archivo no compatible. Sube un CV en PDF, DOCX o TXT.",
-  skipParse: "Omitir y llenar manualmente",
-  hardGateTitle: "Filtros Eliminatorios",
-  hardGateSubtitle: "Requisitos técnicos mínimos para calificar en este rol",
-  profileTitle: "Perfil y Trazabilidad",
-  profileSubtitle: "Información personal y detalles de referencia",
-  logisticsTitle: "Logística y Ubicación",
-  logisticsSubtitle: "Dirección de entrega y detalles del entorno",
-  commitmentTitle: "Compromiso y Pagos",
-  commitmentSubtitle: "Disponibilidad de tiempo y preferencias de pago",
-  deviceType: "Tipo de Dispositivo",
-  deviceTypePh: "Selecciona tu modelo de dispositivo",
-  connectionType: "Tipo de Conexión",
-  connectionTypePh: "Selecciona tu tipo de conexión a internet",
-  uploadSpeed: "Velocidad de Subida",
-  uploadSpeedPh: "Ej: 100 Mbps, 1 Gbps",
-  uploadSpeedFile: "O sube una captura del test de velocidad",
-  idNumber: "Número de Cédula",
-  idNumberPh: "Ej: V-12345678",
-  recruiterAssigned: "Reclutador Asignado",
-  recruiterAssignedPh: "Auto-completado desde el enlace",
-  referredBy: "Referido Por",
-  referredByPh: "Quién te refirió? (opcional - gana $20 de bono)",
+  deviceDisclaimerTitle: "Aviso de Dispositivo",
+  deviceDisclaimerBody:
+    "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo.",
+  deviceQuestion: "¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
+  deviceSelectPh: "Selecciona tu modelo de dispositivo",
+  deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
+  deviceCaptureLabel: "Toma una foto del frente de tu dispositivo",
+  deviceCaptureHint:
+    "Usa la cámara para capturar una imagen clara del frente de tu dispositivo.",
+  deviceExifDetected: "Modelo detectado por la cámara:",
+  deviceExifManual: "O selecciona manualmente si la cámara no lo detectó:",
+  deviceInvalid: "Este dispositivo no cumple con los requisitos mínimos (iPhone 12+, Samsung S22+, Pixel 6+).",
+  ndaTitle: "Acuerdo de Confidencialidad (NDA)",
+  ndaText: `ACUERDO DE CONFIDENCIALIDAD Y TÉRMINOS DE SERVICIO
+
+Al registrarte como Entrenador de Visión Robótica e IA en ByP Solutions y Empowerlink BPO, aceptas los siguientes términos:
+
+1. CONFIDENCIALIDAD
+Te comprometes a no divulgar, reproducir ni utilizar fuera del proyecto cualquier información, datos, instrucciones o materiales proporcionados por ByP Solutions o sus clientes.
+
+2. PROPIEDAD INTELECTUAL
+Todo el trabajo generado (grabaciones, anotaciones, clasificaciones) es propiedad exclusiva de ByP Solutions y/o del cliente final.
+
+3. COMPROMISO DE CALIDAD
+Te obligas a seguir las instrucciones técnicas al pie de la letra, incluyendo formato, duración, resolución y cualquier estándar de captura definido.
+
+4. PAGOS
+Los pagos se realizan según la calidad y volumen aprobado. No se garantiza pago por trabajo rechazado por incumplimiento de estándares.
+
+5. PRIVACIDAD Y DATOS
+No capturarás ni almacenarás información personal sensible (rostros, documentos, datos financieros) durante las grabaciones.
+
+6. TERMINACIÓN
+ByP Solutions se reserva el derecho de suspender el acceso en cualquier momento sin previo aviso en caso de incumplimiento.
+
+Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas estos términos.`,
+  ndaCheckbox:
+    "He leído, entiendo y acepto los Términos y Condiciones, el Acuerdo de Confidencialidad (NDA) y las políticas de pago basadas en calidad establecidas por ByP Solutions y Empowerlink BPO.",
+  personalTitle: "Datos Personales",
   fullName: "Nombre Completo",
   fullNamePh: "ej. María Rodríguez",
+  idNumber: "Número de Cédula",
+  idNumberPh: "Ej: V-12345678",
+  whatsapp: "Número de WhatsApp",
+  whatsappPh: "+58 414 555 1234",
   email: "Correo Electrónico",
   emailPh: "tu@ejemplo.com",
-  whatsapp: "Número de WhatsApp",
   address: "Dirección Exacta",
   addressPh: "Ej: Calle Principal, Caracas, Venezuela",
-  referencePoint: "Punto de Referencia / Detalles de Entrega",
-  referencePointPh: "Puntos de referencia, instrucciones de entrega, etc.",
   environmentType: "Tipo de Entorno",
-  environmentTypePh: "Selecciona tu entorno de trabajo",
-  domesticEnv: "Entorno Doméstico (Rutinas de casa)",
-  commercialEnv: "Entorno Comercial / Negocio (B2B)",
+  domesticEnv: "Entorno Doméstico (Casa)",
+  commercialEnv: "Entorno Comercial / Negocio",
   businessName: "Nombre y Rubro del Negocio",
   businessNamePh: "Ej: Tienda el Sol - Retail",
-  paymentMethod: "Método de Pago Preferido",
-  paymentMethodPh: "Selecciona método de pago",
-  binancePay: "Binance Pay (USDT)",
-  zelle: "Zelle",
-  pagoMovil: "Pago Móvil",
-  timeCommitment: "Compromiso de Tiempo",
-  timeCommitmentLabel: "Confirmo que tengo disponibilidad para grabar entre 4 y 5 horas diarias para alcanzar la meta de 100 horas mensuales.",
-  privacyAcceptance: "Aceptación de Privacidad",
-  privacyAcceptanceLabel: "Entiendo que este rol requiere grabar en primera persona, evitando capturar rostros identificables, menores de edad o información financiera.",
-  pcSpecs: "Captura de Especificaciones del PC",
-  pcSpecsHint: "Sube una captura de pantalla de las especificaciones de tu PC.",
-  speedTest: "Captura del Test de Velocidad",
-  speedTestHint: "Sube una captura desde Speedtest.net mostrando tu velocidad de red.",
-  cvDoc: "CV / Documento Principal",
-  cvDocHint: "Sube tu CV o documento principal (PDF).",
-  uploadHere: "Haz clic o arrastra el archivo aquí",
-  yes: "Sí",
-  no: "No",
-  applicationSubmitted: "Solicitud Enviada",
-  applicationSubmittedMsg: "Tu solicitud ha sido enviada. Nuestro equipo de reclutamiento la revisará dentro de 3-5 días hábiles.",
+  referredBy: "Referido Por",
+  referredByPh: "Quién te refirió? (opcional)",
+  integrityTitle: "Test de Integridad",
+  integritySubtitle:
+    "Responde con sinceridad. Selecciona del 1 (Totalmente en desacuerdo) al 5 (Totalmente de acuerdo).",
+  testStart: "Iniciar Test",
+  testComplete: "Completar Test",
+  signatureTitle: "Firma Digital",
+  signatureInstruction:
+    "Firma en el recuadro blanco usando tu dedo o stylus.",
+  signatureClear: "Borrar",
+  signatureConfirm: "Confirmar Firma",
+  submitting: "Enviando solicitud...",
+  submittedTitle: "Solicitud Enviada",
+  submittedMsg:
+    "Tu solicitud ha sido enviada. Nuestro equipo de reclutamiento la revisará dentro de 3-5 días hábiles.",
   backHome: "Enviar otra solicitud",
-  hardGateFailed: "Solicitud No Aceptada",
-  hardGateFailedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
+  closedTitle: "Formulario Cerrado",
+  closedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
   fieldRequired: "Este campo es obligatorio",
   invalidEmail: "Ingresa un correo válido",
   invalidWhatsapp: "Debe comenzar con +58 seguido solo de números",
-  deviceTypeError: "El dispositivo debe ser iPhone 12+, Samsung S22+, o Pixel 6+",
-  connectionWarning: "Advertencia: Se recomienda Fibra Óptica. Tu solicitud puede ser rechazada automáticamente.",
-  footer: "© 2026 ByP Solutions · Talento Premium de Asistentes Virtuales",
-  loginTitle: "Acceso a Aplicación",
-  loginSubtitle: "Ingresa tu correo y contraseña para continuar",
-  loginEmail: "Correo Electrónico",
-  loginEmailPh: "tu@ejemplo.com",
-  loginPassword: "Contraseña",
-  loginButton: "Ingresar",
-  loginError: "Credenciales inválidas. Por favor, intenta de nuevo.",
+  registrationWarning:
+    "Ya existe una cuenta con este correo. Intenta con otro correo o contacta a tu reclutador.",
 };
 
-// ========== STATIC OPTIONS ==========
-const DEVICE_TYPES = ["iPhone 12+", "Samsung S22+", "Pixel 6+", "Other"];
-const CONNECTION_TYPES = ["Fibra Óptica", "Cable", "Móvil", "ADSL", "Otro"];
-const PAYMENT_METHODS = ["Binance Pay (USDT)", "Zelle", "Pago Móvil"];
+const emptyForm = (): FormState => ({
+  step0_accepted: false,
+  step0_phone_model: "",
+  step0_device_photo_url: null,
+  step0_exif_model: null,
+  step0_exif_make: null,
+  exif_verified: false,
+  step1_nda_accepted: false,
+  step2_full_name: "",
+  step2_id_number: "",
+  step2_whatsapp: "",
+  step2_email: "",
+  step2_address: "",
+  step2_address_components: "",
+  step2_lat: null,
+  step2_lng: null,
+  step2_environment_type: "",
+  step2_business_name: "",
+  step2_referred_by: "",
+  step3_test_start_time: null,
+  step3_test_responses: {},
+  step3_test_duration: null,
+  step4_signature_url: null,
+  ip_address: "",
+  user_agent: "",
+});
 
-// ========== UTIL ==========
-const cn = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(" ");
-const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const whatsappRx = /^\+58\d+$/;
+export default function App() {
+  const [step, setStep] = useState<Step>(0);
+  const [form, setForm] = useState<FormState>(emptyForm());
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [registrationWarning, setRegistrationWarning] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [devicePhotoFile, setDevicePhotoFile] = useState<File | null>(null);
+  const [testStarted, setTestStarted] = useState(false);
+  const [testTimer, setTestTimer] = useState(0);
+  const [exifLoading, setExifLoading] = useState(false);
+  const [exifModel, setExifModel] = useState<string | null>(null);
+  const [exifMake, setExifMake] = useState<string | null>(null);
+  const [manualModel, setManualModel] = useState("");
+  const [deviceValidation, setDeviceValidation] = useState<
+    "valid" | "invalid" | "unknown"
+  >("unknown");
+  const [submitted, setSubmitted] = useState(false);
 
-function parserError(code: string) {
-  const err = new Error(code);
-  (err as any).code = code;
-  return err;
-}
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const drawingRef = useRef(false);
+  const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-async function extractCvText(file: File): Promise<string> {
-  if (!file) throw parserError("parseNoFile");
-  const name = (file.name || "").toLowerCase();
-  const type = (file.type || "").toLowerCase();
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setForm((f) => ({ ...f, user_agent: ua }));
+    fetch("https://api.ipify.org?format=json")
+      .then((r) => r.json())
+      .then((d) => setForm((f) => ({ ...f, ip_address: d.ip || "" })))
+      .catch(() => {});
+  }, []);
 
-  if (name.endsWith(".pdf") || type.includes("pdf")) {
-    const data = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data }).promise;
-    const pages: string[] = [];
-    for (let pn = 1; pn <= pdf.numPages; pn++) {
-      const page = await pdf.getPage(pn);
-      const content = await page.getTextContent({});
-      let lastY: number | null = null;
-      let pageText = "";
-      for (const item of content.items) {
-        const curY = (item as any).transform ? (item as any).transform[5] : null;
-        if (lastY !== null && curY !== null) {
-          const dy = Math.abs(curY - lastY);
-          if (dy > 5) pageText += "\n";
-          else if (pageText.length > 0 && !pageText.endsWith("\n")) pageText += " ";
-        }
-        pageText += (item as any).str || "";
-        if (curY !== null) lastY = curY;
-      }
-      pages.push(pageText);
+  useEffect(() => {
+    if (testStarted) {
+      timerRef.current = setInterval(() => {
+        setTestTimer((t) => t + 1);
+      }, 1000);
     }
-    return pages.join("\n");
-  }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [testStarted]);
 
-  if (name.endsWith(".docx") || type.includes("wordprocessingml")) {
-    const arrayBuffer = await file.arrayBuffer();
-    const result = await mammoth.extractRawText({ arrayBuffer });
-    return result.value || "";
-  }
-
-  if (name.endsWith(".txt") || type.includes("text")) return await file.text();
-  if (name.endsWith(".doc")) throw parserError("parseOldDoc");
-  throw parserError("parseUnsupported");
-}
-
-function normalizeCvText(text: string) {
-  return (text || "")
-    .replace(/\u0000/g, " ")
-    .replace(/[\t\f\v]+/g, " ")
-    .replace(/\r/g, "\n")
-    .replace(/ {2,}/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function cleanCvLine(line: string) {
-  return (line || "").replace(/^[•*\-–—\s]+/, "").replace(/\s+/g, " ").trim();
-}
-
-function cvLines(text: string) {
-  return normalizeCvText(text).split("\n").map(cleanCvLine).filter(Boolean);
-}
-
-function isLikelySectionHeading(line: string) {
-  const l = line.toLowerCase().replace(/[:|]+$/g, "").trim();
-  return /^(summary|professional summary|profile|about me|objective|experience|work experience|professional experience|employment history|education|academic background|skills|technical skills|languages|certifications|projects|references|perfil|resumen|objetivo|experiencia|experiencia laboral|educacion|educación|formacion|formación|habilidades|idiomas|certificaciones|proyectos|referencias)$/.test(l);
-}
-
-function extractSection(lines: string[], startPatterns: RegExp[], stopPatterns: RegExp[]) {
-  const start = lines.findIndex((line) => startPatterns.some((rx) => rx.test(line)));
-  if (start === -1) return [];
-  const out: string[] = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (stopPatterns.some((rx) => rx.test(line)) || (isLikelySectionHeading(line) && out.length > 0)) break;
-    out.push(line);
-  }
-  return out;
-}
-
-function firstLikelyName(lines: string[]) {
-  const bad = /(resume|curriculum|vitae|cv|profile|summary|contact|email|phone|whatsapp|linkedin|portfolio|address|www\.|http|@)/i;
-  for (const line of lines.slice(0, 14)) {
-    const words = line.split(/\s+/).filter(Boolean);
-    if (line.length < 3 || line.length > 80 || words.length < 2 || words.length > 7) continue;
-    if (bad.test(line) || /\d/.test(line)) continue;
-    if (!/[A-Za-zÀ-ÿ]{2,}/.test(line)) continue;
-    const alphaWords = words.filter((w) => /^[A-Za-zÀ-ÿ.'-]+$/.test(w));
-    if (alphaWords.length >= 2) return line;
-  }
-  for (const line of lines.slice(0, 10)) {
-    const words = line.split(/\s+/).filter(Boolean);
-    if (bad.test(line) || /\d/.test(line)) continue;
-    const alphaWords = words.filter((w) => /^[A-Za-zÀ-ÿ.'-]+$/.test(w));
-    if (alphaWords.length >= 2 && alphaWords.length <= 5) {
-      const candidate = alphaWords.join(" ");
-      if (candidate.length >= 3 && candidate.length <= 50) return candidate;
-    }
-  }
-  const allWords = lines.slice(0, 6).join(" ").split(/\s+/).filter(Boolean);
-  const startAlpha = allWords.filter((w) => /^[A-Za-zÀ-ÿ.'-]+$/.test(w) && w.length >= 2);
-  if (startAlpha.length >= 2) return startAlpha.slice(0, 3).join(" ");
-  return "";
-}
-
-function extractSummary(lines: string[]) {
-  const stop = [/^(experience|work experience|professional experience|employment|education|skills|languages|certifications|projects|experiencia|educación|educacion|habilidades|idiomas|certificaciones|proyectos)\b/i];
-  const summaryLines = extractSection(lines, [/^(summary|professional summary|profile|about me|objective|perfil|resumen|objetivo)\b/i], stop);
-  const summary = summaryLines.join(" ").trim();
-  if (summary.length >= 50) return summary;
-  const intro: string[] = [];
-  for (const line of lines.slice(1, 18)) {
-    if (isLikelySectionHeading(line)) break;
-    if (emailRx.test(line) || /(phone|whatsapp|linkedin|portfolio|address|www\.|http)/i.test(line)) continue;
-    if (line.length > 25) intro.push(line);
-  }
-  const fallback = intro.join(" ").trim();
-  return fallback.length >= 50 ? fallback : "";
-}
-
-const durationRx = /((jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|ene|abr|ago|dic)[a-z.]*\s*)?((19|20)\d{2}|present|current|presente|actual).{0,28}(-|–|—|to|a|hasta).{0,28}((jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|ene|abr|ago|dic)[a-z.]*\s*)?((19|20)\d{2}|present|current|presente|actual)/i;
-const yearRx = /\b(19|20)\d{2}\b/;
-
-function splitRoleCompany(line: string) {
-  const separators = [/\s+at\s+/i, /\s+en\s+/i, /\s+@\s+/, /\s+[-–—|]\s+/];
-  for (const rx of separators) {
-    const parts = line.split(rx).map((x) => x.trim()).filter(Boolean);
-    if (parts.length >= 2) return { role: parts[0], company: parts.slice(1).join(" ") };
-  }
-  return null;
-}
-
-function extractExperience(lines: string[]) {
-  const stop = [/^(education|academic background|skills|languages|certifications|projects|references|educación|educacion|habilidades|idiomas|certificaciones|proyectos|referencias)\b/i];
-  const section = extractSection(lines, [/^(experience|work experience|professional experience|employment history|experiencia|experiencia laboral)\b/i], stop);
-  const entries: { company: string; role: string; duration: string }[] = [];
-  section.forEach((line, idx) => {
-    const durationMatch = line.match(durationRx);
-    if (!durationMatch) return;
-    const before = section.slice(Math.max(0, idx - 3), idx).map(cleanCvLine).filter((x) => x && !durationRx.test(x) && !/^[•*\-–—]/.test(x));
-    let duration = durationMatch[0].trim();
-    let role = "";
-    let company = "";
-    const sameLine = line.replace(durationMatch[0], "").replace(/[|,\-–—]+$/g, "").trim();
-    const splitSame = sameLine ? splitRoleCompany(sameLine) : null;
-    if (splitSame) {
-      role = splitSame.role;
-      company = splitSame.company;
-    } else if (sameLine && sameLine.length > 3) {
-      role = sameLine;
-    }
-    if (!role && before.length) {
-      const splitPrev = splitRoleCompany(before[before.length - 1]);
-      if (splitPrev) {
-        role = splitPrev.role;
-        company = splitPrev.company;
-      } else {
-        role = before[before.length - 1] || "";
-        company = before[before.length - 2] || "";
-      }
-    }
-    if (role || company || duration) entries.push({ company, role, duration });
-  });
-  return entries.slice(0, 5);
-}
-
-function extractEducation(lines: string[]) {
-  const stop = [/^(skills|languages|certifications|projects|experience|work experience|professional experience|habilidades|idiomas|certificaciones|proyectos|experiencia)\b/i];
-  const section = extractSection(lines, [/^(education|academic background|educación|educacion|formación|formacion)\b/i], stop);
-  const entries: { institution: string; degree: string; year: string }[] = [];
-  section.forEach((line, idx) => {
-    const yearMatch = line.match(yearRx);
-    if (!yearMatch) return;
-    const before = section.slice(Math.max(0, idx - 2), idx).map(cleanCvLine).filter(Boolean);
-    const afterYear = line.replace(yearMatch[0], "").replace(/[|,\-–—]+$/g, "").trim();
-    const degree = afterYear || before[before.length - 1] || "";
-    const institution = before.length > 1 ? before[before.length - 2] : before[0] || "";
-    entries.push({ institution, degree, year: yearMatch[0] });
-  });
-  if (!entries.length && section.length >= 2) {
-    entries.push({
-      institution: section[0] || "",
-      degree: section[1] || "",
-      year: (section.join(" ").match(yearRx) || [""])[0],
-    });
-  }
-  return entries.slice(0, 4);
-}
-
-function extractLanguagesFromCv(text: string) {
-  const found: { language: string; proficiency: string }[] = [];
-  const LANG_OPTIONS = ["English", "Spanish", "Portuguese", "French", "Italian", "German", "Chinese", "Tagalog"];
-  LANG_OPTIONS.forEach((language) => {
-    const rx = new RegExp(`\\b${language}\\b`, "i");
-    if (!rx.test(text)) return;
-    const idx = text.toLowerCase().indexOf(language.toLowerCase());
-    const nearby = text.slice(Math.max(0, idx - 60), idx + 90).toLowerCase();
-    let proficiency = "Conversational";
-    if (/native|nativo|mother tongue|lengua materna/.test(nearby)) proficiency = "Native";
-    else if (/fluent|fluido|advanced|avanzado|bilingual|biling/.test(nearby)) proficiency = "Fluent";
-    found.push({ language, proficiency });
-  });
-  return found;
-}
-
-function parseCvText(rawText: string) {
-  const text = normalizeCvText(rawText);
-  const lines = cvLines(text);
-  const email = (text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [""])[0];
-  const phone = (text.match(/(\+\d{1,3}[\s.-]?)?(\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{3,4}/) || [""])[0].trim();
-  return {
-    full_name: firstLikelyName(lines),
-    email,
-    whatsapp_num: phone.replace(/^\+\d{1,3}\s*/, ""),
-    summary: extractSummary(lines),
-    experience: extractExperience(lines),
-    education: extractEducation(lines),
-    languages: extractLanguagesFromCv(text),
-  };
-}
-
-// ========== TYPES ==========
-interface ExperienceEntry {
-  company: string;
-  role: string;
-  duration: string;
-}
-
-interface EducationEntry {
-  institution: string;
-  degree: string;
-  year: string;
-}
-
-interface LanguageEntry {
-  language: string;
-  proficiency: string;
-}
-
-type FileMap = {
-  cv: File | null;
-  pcSpecs: File | null;
-  speedTest: File | null;
-  primaryDoc: File | null;
-};
-
-interface FormState {
-  device_type: string;
-  connection_type: string;
-  upload_speed_text: string;
-  full_name: string;
-  id_number: string;
-  whatsapp: string;
-  email: string;
-  recruiter_id: string;
-  referred_by: string;
-  address: string;
-  address_components: string;
-  lat: number | null;
-  lng: number | null;
-  reference_point: string;
-  environment_type: string;
-  business_name: string;
-  payment_method: string;
-  time_commitment: boolean;
-  privacy_accepted: boolean;
-}
-
-// ========== SUB-COMPONENTS ==========
-function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className={cn("toggle", on && "on")} onClick={() => onChange(!on)} role="switch" aria-checked={on}>
-      <div className="knob" />
-    </div>
+  const update = useCallback(
+    (patch: Partial<FormState>) =>
+      setForm((f) => ({ ...f, ...patch })),
+    []
   );
-}
 
-function StepBar({ step, total, t }: { step: number; total: number; t: Record<string, string> }) {
-  const pct = (step / (total - 1)) * 100;
-  const stepKeys = ["hardGateTitle", "profileTitle", "logisticsTitle", "commitmentTitle"];
+  const initCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.strokeStyle = "#172033";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+  }, []);
+
+  const getCanvasPos = useCallback((canvas: HTMLCanvasElement, clientX: number, clientY: number) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  }, []);
+
+  const onCanvasPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = e.currentTarget;
+    initCanvas();
+    canvas.setPointerCapture(e.pointerId);
+    const pos = getCanvasPos(canvas, e.clientX, e.clientY);
+    drawingRef.current = true;
+    lastPosRef.current = pos;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    }
+  }, [initCanvas, getCanvasPos]);
+
+  const onCanvasPointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawingRef.current) return;
+    const canvas = e.currentTarget;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const pos = getCanvasPos(canvas, e.clientX, e.clientY);
+    const last = lastPosRef.current || pos;
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(pos.x, pos.y);
+    ctx.stroke();
+    lastPosRef.current = pos;
+  }, [getCanvasPos]);
+
+  const onCanvasPointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    drawingRef.current = false;
+    lastPosRef.current = null;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
+  }, []);
+
+  const validateStep0 = useCallback((): boolean => {
+    if (!form.step0_accepted) {
+      setError("Debes confirmar que usas el dispositivo de trabajo.");
+      return false;
+    }
+    if (!form.step0_phone_model) {
+      setError("Selecciona o captura un modelo de dispositivo.");
+      return false;
+    }
+    const v = validateDeviceModel(form.step0_phone_model);
+    if (v === "invalid") {
+      setError(I18N.deviceInvalid);
+      setStep("closed");
+      return false;
+    }
+    return true;
+  }, [form]);
+
+  const validateStep1 = useCallback((): boolean => {
+    if (!form.step1_nda_accepted) {
+      setError("Debes aceptar el acuerdo para continuar.");
+      return false;
+    }
+    return true;
+  }, [form]);
+
+  const validateStep2 = useCallback((): boolean => {
+    if (!form.step2_full_name.trim()) {
+      setError(I18N.fieldRequired);
+      return false;
+    }
+    if (!form.step2_id_number.trim()) {
+      setError(I18N.fieldRequired);
+      return false;
+    }
+    if (!form.step2_whatsapp.trim() || !form.step2_whatsapp.startsWith("+58")) {
+      setError(I18N.invalidWhatsapp);
+      return false;
+    }
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRe.test(form.step2_email)) {
+      setError(I18N.invalidEmail);
+      return false;
+    }
+    if (!form.step2_address.trim()) {
+      setError(I18N.fieldRequired);
+      return false;
+    }
+    if (!form.step2_environment_type) {
+      setError(I18N.fieldRequired);
+      return false;
+    }
+    if (
+      form.step2_environment_type === "commercial" &&
+      !form.step2_business_name.trim()
+    ) {
+      setError("Indica el nombre y rubro del negocio.");
+      return false;
+    }
+    return true;
+  }, [form]);
+
+  const validateStep3 = useCallback((): boolean => {
+    const responses = form.step3_test_responses;
+    if (Object.keys(responses).length < 10) {
+      setError("Responde las 10 preguntas antes de continuar.");
+      return false;
+    }
+    const result = calculateIntegrityScore(
+      responses,
+      form.step3_test_duration || 0
+    );
+    if (!result.passed) {
+      if (result.flags.includes("duration_too_short")) {
+        setError("El test es demasiado corto. Responde con calma.");
+      } else if (result.flags.includes("attention_check_failed")) {
+        setError(
+          "No respondiste la pregunta de verificación correctamente. Por favor responde con honestidad."
+        );
+      } else if (result.flags.some((f) => f.startsWith("red_flag"))) {
+        setError(
+          "El test detectó respuestas inconsistentes. Por favor responde con sinceridad."
+        );
+      } else {
+        setError("No aprobaste el test de integridad.");
+      }
+      return false;
+    }
+    return true;
+  }, [form]);
+
+  const validateStep4 = useCallback((): boolean => {
+    if (!form.step4_signature_url) {
+      setError("Firma el documento antes de continuar.");
+      return false;
+    }
+    return true;
+  }, [form]);
+
+  const next = useCallback(async () => {
+    setError(null);
+    if (step === 0) {
+      if (!validateStep0()) return;
+      setStep(1);
+    } else if (step === 1) {
+      if (!validateStep1()) return;
+      setStep(2);
+    } else if (step === 2) {
+      if (!validateStep2()) return;
+      setStep(3);
+    } else if (step === 3) {
+      if (!validateStep3()) return;
+      setStep(4);
+    } else if (step === 4) {
+      if (!validateStep4()) return;
+      await submitForm();
+    }
+  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, validateStep4]);
+
+  const back = useCallback(() => {
+    setError(null);
+    if (step > 0) setStep(((step as number) - 1) as Step);
+  }, [step]);
+
+  const handleDeviceFile = useCallback(async (file: File) => {
+    setExifLoading(true);
+    setPreviewUrl(URL.createObjectURL(file));
+    setDevicePhotoFile(file);
+    const exifData = await readExifData(file);
+    setExifModel(exifData.model || null);
+    setExifMake(exifData.make || null);
+
+    if (exifData && exifData.model) {
+      const v = validateDeviceModel(exifData.model);
+      if (v === "valid") {
+        setDeviceValidation("valid");
+        update({
+          step0_phone_model: exifData.model,
+          step0_exif_model: exifData.model,
+          step0_exif_make: exifData.make || null,
+          exif_verified: true,
+        });
+      } else {
+        // EXIF devolvió un valor, pero no es un dispositivo permitido → rechazar
+        setDeviceValidation("invalid");
+        setError(I18N.deviceInvalid);
+        setStep("closed");
+      }
+    } else {
+      // EXIF vacío o undefined (ej: iOS Safari recorta metadatos) → NO rechazar.
+      // Guardamos bandera oculta exif_verified: false; el candidato continúa con selección manual.
+      setDeviceValidation("unknown");
+      update({ exif_verified: false });
+    }
+    setExifLoading(false);
+  }, [manualModel, update, setError, setStep]);
+
+  const handleManualModelChange = useCallback((value: string) => {
+    setManualModel(value);
+    const v = validateDeviceModel(value);
+    setDeviceValidation(v);
+    if (v === "valid") {
+      // Selección manual: no está verificada por EXIF, mantener bandera en false
+      update({ step0_phone_model: value, exif_verified: false });
+    }
+  }, [update]);
+
+  const startTest = useCallback(() => {
+    setTestStarted(true);
+    update({ step3_test_start_time: Date.now() });
+  }, [update]);
+
+  const handleTestAnswer = useCallback((qId: number, value: number) => {
+    update({
+      step3_test_responses: { ...form.step3_test_responses, [qId]: value },
+    });
+  }, [form.step3_test_responses, update]);
+
+  const clearCanvas = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const rect = canvas.getBoundingClientRect();
+    ctx.clearRect(0, 0, rect.width, rect.height);
+  }, []);
+
+  const confirmSignature = useCallback(async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    initCanvas();
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((b) => resolve(b), "image/png");
+    });
+    if (!blob) {
+      setError("No se pudo capturar la firma.");
+      return;
+    }
+    try {
+      const url = await saveDigitalSignature(blob);
+      update({ step4_signature_url: url });
+    } catch (e: any) {
+      setError(e.message || "Error al guardar la firma.");
+    }
+  }, [initCanvas, update]);
+
+  const submitForm = useCallback(async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (form.step2_email && HAS_SUPABASE) {
+        const reg = await registerUser(
+          form.step2_email,
+          Math.random().toString(36).slice(2) + "TempPass1!"
+        );
+        if (reg.error === "already_exists") {
+          setRegistrationWarning(true);
+        } else if (reg.userId) {
+          await saveUserProfile({
+            id: reg.userId,
+            email: form.step2_email,
+            full_name: form.step2_full_name,
+            device_type:
+              form.step2_environment_type === "commercial"
+                ? "commercial"
+                : "domestic",
+            phone_model: form.step0_phone_model,
+            onboarding_step: 5,
+            created_at: new Date().toISOString(),
+          });
+        }
+      }
+
+      const responses = form.step3_test_responses;
+      const scoreResult = calculateIntegrityScore(
+        responses,
+        form.step3_test_duration || 0
+      );
+
+      const payload: Record<string, any> = {
+        full_name: form.step2_full_name,
+        id_number: form.step2_id_number,
+        whatsapp: form.step2_whatsapp,
+        email: form.step2_email,
+        address: form.step2_address,
+        address_components: form.step2_address_components,
+        lat: form.step2_lat,
+        lng: form.step2_lng,
+        environment_type: form.step2_environment_type,
+        business_name: form.step2_business_name || null,
+        referred_by: form.step2_referred_by || null,
+        phone_model: form.step0_phone_model,
+        exif_verified: form.exif_verified,
+        device_photo_url: form.step0_device_photo_url,
+        signature_url: form.step4_signature_url,
+        ip_address: form.ip_address,
+        user_agent: form.user_agent,
+        score_test: scoreResult.score,
+        status: scoreResult.passed ? "new" : "rejected",
+        rejection_reason: scoreResult.passed ? null : scoreResult.flags.join(", "),
+        created_at: new Date().toISOString(),
+      };
+
+      await saveApplication(payload, {
+        devicePhoto: devicePhotoFile || undefined,
+      });
+
+      setSubmitted(true);
+      setStep("done");
+    } catch (e: any) {
+      setError(e.message || "Error al enviar la solicitud.");
+      setStep(4);
+    } finally {
+      setSubmitting(false);
+    }
+  }, [form, devicePhotoFile, update]);
+
+  const reset = useCallback(() => {
+    setForm(emptyForm());
+    setStep(0);
+    setSubmitted(false);
+    setTestStarted(false);
+    setTestTimer(0);
+    setPreviewUrl(null);
+    setDevicePhotoFile(null);
+    setExifModel(null);
+    setExifMake(null);
+    setManualModel("");
+    setDeviceValidation("unknown");
+    setRegistrationWarning(false);
+    setError(null);
+    if (timerRef.current) clearInterval(timerRef.current);
+  }, []);
+
+  const totalSteps = 5;
+  const currentStepNum =
+    step === "submitting" || step === "done" || step === "closed"
+      ? totalSteps
+      : Number(step);
+
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between mb-3">
-        <div className="text-xs mono uppercase tracking-[0.2em] text-zinc-400">
-          {t.step} <span className="text-white font-bold">{String(step + 1).padStart(2, "0")}</span> {t.of} {String(total).padStart(2, "0")}
-        </div>
-        <div className="text-xs mono text-zinc-500">{Math.round(pct)}%</div>
-      </div>
-      <div className="pbar">
-        <div className="pbar-fill" style={{ width: `${pct}%` }} />
-      </div>
-      <div className="flex items-center justify-between mt-4 gap-2">
-        {Array.from({ length: total }).map((_, i) => (
-          <div key={i} className="flex-1 flex flex-col items-center gap-2">
+    <div className="min-h-screen pb-12">
+      <header className="pt-8 pb-4 px-5 text-center">
+        <h1 className="text-xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
+          {I18N.brand}
+        </h1>
+        <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+          {I18N.tagline}
+        </p>
+      </header>
+
+      {step !== "done" && step !== "closed" && (
+        <div className="flex items-center justify-center gap-2 px-6 mb-6">
+          {Array.from({ length: totalSteps }).map((_, i) => (
             <div
-              className={cn(
-                "step-dot w-2.5 h-2.5 rounded-full bg-white/15",
-                i === step && "step-active w-3 h-3",
-                i < step && "step-done",
+              key={i}
+              className={clsx(
+                "step-dot h-2 flex-1 max-w-[40px] rounded-full",
+                i < currentStepNum && "step-done",
+                i === currentStepNum && "step-active"
               )}
             />
-            <div
-              className={cn(
-                "text-[10px] uppercase tracking-wider hidden md:block",
-                i === step ? "text-white font-bold" : i < step ? "text-emerald-400" : "text-zinc-600",
-              )}
-            >
-              {t[stepKeys[i]]}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-  optional,
-}: {
-  label: string;
-  hint?: React.ReactNode;
-  error?: string;
-  children: React.ReactNode;
-  optional?: string;
-}) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="label">
-          {label}
-          {optional && <span className="ml-2 text-zinc-600 normal-case font-normal">({optional})</span>}
-        </label>
-        {hint && <span className="text-[11px] text-zinc-500">{hint}</span>}
-      </div>
-      {children}
-      {error && (
-        <div className="text-xs text-rose-400 flex items-center gap-1.5">
-          <span>⚠</span>
-          {error}
+          ))}
         </div>
       )}
-    </div>
-  );
-}
 
-function CardSelect({
-  active,
-  onClick,
-  title,
-  desc,
-  icon,
-}: {
-  active: boolean;
-  onClick: () => void;
-  title: string;
-  desc?: string;
-  icon?: string;
-}) {
-  return (
-    <div className={cn("card-select", active && "active")} onClick={onClick}>
-      <div className="flex items-start gap-3">
-        {icon && <div className="text-2xl">{icon}</div>}
-        <div className="flex-1">
-          <div className="font-bold text-white">{title}</div>
-          {desc && <div className="text-xs text-zinc-400 mt-1">{desc}</div>}
-        </div>
-        <div className={cn("w-5 h-5 rounded-full border-2", active ? "border-violet-400 bg-violet-400/30" : "border-white/20")}>
-          {active && <div className="w-full h-full rounded-full bg-gradient-to-br from-violet-400 to-cyan-300 scale-50" />}
-        </div>
-      </div>
-    </div>
-  );
-}
+      <main className="px-4 max-w-lg mx-auto">
+        {step === 0 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-1">
+              {I18N.deviceDisclaimerTitle}
+            </h2>
+            <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+              {I18N.deviceDisclaimerBody}
+            </p>
 
-function Dropzone({
-  label,
-  hint,
-  icon,
-  file,
-  onFile,
-  onRemove,
-  accept,
-}: {
-  label: string;
-  hint: string;
-  icon: string;
-  file: File | null | false;
-  onFile: (f: File) => void;
-  onRemove?: () => void;
-  accept: string;
-}) {
-  const [hover, setHover] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const handle = (f: File | null) => f && onFile(f);
-  return (
-    <div>
-      <div className="flex items-baseline justify-between mb-2">
-        <div className="label">{label}</div>
-        {file && file !== false && (
-          <div className="flex items-center gap-3">
-            <div className="text-xs text-emerald-400 mono truncate max-w-[140px]">✓ {file.name}</div>
-            {onRemove && (
+            <div className="space-y-3">
+              {[true, false].map((accepted) => (
+                <label
+                  key={String(accepted)}
+                  className="flex items-start gap-3 p-4 rounded-xl cursor-pointer"
+                  style={{
+                    background: "rgba(255,255,255,0.6)",
+                    border: "1px solid var(--line)",
+                  }}
+                >
+                  <input
+                    type="radio"
+                    name="device_accept"
+                    checked={form.step0_accepted === accepted}
+                    onChange={() => update({ step0_accepted: accepted })}
+                    className="mt-1 h-5 w-5 accent-[#7257c7]"
+                  />
+                  <span className="text-sm font-medium">
+                    {accepted ? I18N.deviceQuestion : "No, no estoy en el dispositivo de trabajo"}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            {form.step0_accepted && (
+              <div className="mt-5 space-y-4 fade-in">
+                <div>
+                  <label className="label block mb-2">
+                    {I18N.deviceSelectPh}
+                  </label>
+                  <select
+                    className="field"
+                    value={form.step0_phone_model}
+                    onChange={(e) => handleManualModelChange(e.target.value)}
+                  >
+                    <option value="">{I18N.deviceSelectPh}</option>
+                    {ALLOWED_DEVICE_MODELS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                    <option value="other">{I18N.deviceNotAdequate}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="label block mb-2">
+                    {I18N.deviceCaptureLabel}
+                  </label>
+                  <p className="text-xs mb-2" style={{ color: "var(--muted)" }}>
+                    {I18N.deviceCaptureHint}
+                  </p>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleDeviceFile(f);
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="btn btn-primary w-full justify-center"
+                  >
+                    📸 Tomar Foto
+                  </button>
+                  {previewUrl && (
+                    <div
+                      className="mt-3 rounded-xl overflow-hidden border"
+                      style={{ borderColor: "var(--line)" }}
+                    >
+                      <img
+                        src={previewUrl}
+                        alt="Preview"
+                        className="w-full h-48 object-cover"
+                      />
+                    </div>
+                  )}
+                  {exifLoading && (
+                    <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
+                      Leyendo metadatos de la imagen...
+                    </p>
+                  )}
+                  {exifModel && (
+                    <p className="text-xs mt-2 font-medium" style={{ color: "var(--good)" }}>
+                      {I18N.deviceExifDetected} {exifMake} {exifModel}
+                    </p>
+                  )}
+                  {!exifModel && form.step0_phone_model && (
+                    <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
+                      {I18N.deviceExifManual}
+                    </p>
+                  )}
+                  {deviceValidation === "invalid" && (
+                    <p className="text-xs mt-2 font-medium" style={{ color: "var(--bad)" }}>
+                      {I18N.deviceInvalid}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-3">{I18N.ndaTitle}</h2>
+            <div
+              className="rounded-xl p-4 text-xs leading-relaxed mb-4 overflow-y-auto"
+              style={{
+                background: "rgba(255,255,255,0.7)",
+                border: "1px solid var(--line)",
+                maxHeight: "50vh",
+              }}
+            >
+              <pre className="whitespace-pre-wrap font-sans">{I18N.ndaText}</pre>
+            </div>
+            <label
+              className="flex items-start gap-3 p-4 rounded-xl cursor-pointer"
+              style={{
+                background: "rgba(255,255,255,0.6)",
+                border: "1px solid var(--line)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={form.step1_nda_accepted}
+                onChange={(e) =>
+                  update({ step1_nda_accepted: e.target.checked })
+                }
+                className="mt-1 h-5 w-5 accent-[#7257c7]"
+              />
+              <span className="text-sm font-medium">{I18N.ndaCheckbox}</span>
+            </label>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-4">{I18N.personalTitle}</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="label block mb-1">{I18N.fullName}</label>
+                <input
+                  className="field"
+                  placeholder={I18N.fullNamePh}
+                  value={form.step2_full_name}
+                  onChange={(e) => update({ step2_full_name: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">{I18N.idNumber}</label>
+                <input
+                  className="field"
+                  placeholder={I18N.idNumberPh}
+                  value={form.step2_id_number}
+                  onChange={(e) => update({ step2_id_number: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">{I18N.whatsapp}</label>
+                <input
+                  className="field"
+                  placeholder={I18N.whatsappPh}
+                  value={form.step2_whatsapp}
+                  onChange={(e) => update({ step2_whatsapp: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">{I18N.email}</label>
+                <input
+                  className="field"
+                  type="email"
+                  placeholder={I18N.emailPh}
+                  value={form.step2_email}
+                  onChange={(e) => update({ step2_email: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">{I18N.address}</label>
+                <input
+                  className="field"
+                  placeholder={I18N.addressPh}
+                  value={form.step2_address}
+                  onChange={(e) => update({ step2_address: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-2">
+                  {I18N.environmentType}
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => update({ step2_environment_type: "domestic" })}
+                    className={clsx(
+                      "card-select text-center py-4 text-sm font-semibold",
+                      form.step2_environment_type === "domestic" && "active"
+                    )}
+                  >
+                    {I18N.domesticEnv}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update({ step2_environment_type: "commercial" })}
+                    className={clsx(
+                      "card-select text-center py-4 text-sm font-semibold",
+                      form.step2_environment_type === "commercial" && "active"
+                    )}
+                  >
+                    {I18N.commercialEnv}
+                  </button>
+                </div>
+              </div>
+              {form.step2_environment_type === "commercial" && (
+                <div className="fade-in">
+                  <label className="label block mb-1">{I18N.businessName}</label>
+                  <input
+                    className="field"
+                    placeholder={I18N.businessNamePh}
+                    value={form.step2_business_name}
+                    onChange={(e) =>
+                      update({ step2_business_name: e.target.value })
+                    }
+                  />
+                </div>
+              )}
+              <div>
+                <label className="label block mb-1">
+                  {I18N.referredBy}{" "}
+                  <span className="normal-case">({I18N.optional})</span>
+                </label>
+                <input
+                  className="field"
+                  placeholder={I18N.referredByPh}
+                  value={form.step2_referred_by}
+                  onChange={(e) =>
+                    update({ step2_referred_by: e.target.value })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-1">
+              {I18N.integrityTitle}
+            </h2>
+            <p className="text-xs mb-4" style={{ color: "var(--muted)" }}>
+              {I18N.integritySubtitle}
+            </p>
+
+            {!testStarted ? (
+              <div className="text-center py-8">
+                <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+                  Tienes aproximadamente 2 minutos. Responde con honestidad.
+                </p>
+                <button
+                  type="button"
+                  onClick={startTest}
+                  className="btn btn-primary px-8"
+                >
+                  {I18N.testStart}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--muted)" }}>
+                  <span>
+                    Tiempo: {Math.floor(testTimer / 60)}:
+                    {(testTimer % 60).toString().padStart(2, "0")}
+                  </span>
+                  <span>
+                    {Object.keys(form.step3_test_responses).length} /{" "}
+                    {INTEGRITY_TEST_QUESTIONS.length}
+                  </span>
+                </div>
+                {INTEGRITY_TEST_QUESTIONS.map((q, idx) => {
+                  const answered = form.step3_test_responses[q.id];
+                  return (
+                    <div
+                      key={q.id}
+                      className="p-4 rounded-xl"
+                      style={{
+                        background: "rgba(255,255,255,0.6)",
+                        border: "1px solid var(--line)",
+                      }}
+                    >
+                      <p className="text-sm font-medium mb-3">
+                        {idx + 1}. {q.text}
+                      </p>
+                      <div className="grid grid-cols-5 gap-2">
+                        {[1, 2, 3, 4, 5].map((val) => (
+                          <button
+                            key={val}
+                            type="button"
+                            onClick={() => handleTestAnswer(q.id, val)}
+                            className={clsx(
+                              "btn justify-center py-3 text-sm font-bold min-h-[48px]",
+                              answered === val
+                                ? "btn-primary"
+                                : "btn-ghost"
+                            )}
+                          >
+                            {val}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex justify-between text-[10px] mt-1 px-1" style={{ color: "var(--muted)" }}>
+                        <span>En desacuerdo</span>
+                        <span>De acuerdo</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-2">
+              {I18N.signatureTitle}
+            </h2>
+            <p className="text-xs mb-4" style={{ color: "var(--muted)" }}>
+              {I18N.signatureInstruction}
+            </p>
+            <div
+              className="rounded-xl overflow-hidden mb-3"
+              style={{ background: "#fff", border: "1px solid var(--line)" }}
+            >
+              <canvas
+                ref={canvasRef}
+                className="w-full touch-none"
+                style={{ height: "220px" }}
+                onPointerDown={onCanvasPointerDown}
+                onPointerMove={onCanvasPointerMove}
+                onPointerUp={onCanvasPointerUp}
+                onPointerLeave={onCanvasPointerUp}
+              />
+            </div>
+            <div className="flex gap-3">
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); onRemove(); }}
-                className="text-[11px] font-bold text-zinc-400 hover:text-white border border-white/10 rounded-full w-5 h-5 flex items-center justify-center leading-none"
-                title="Remove file"
+                onClick={clearCanvas}
+                className="btn btn-ghost flex-1 justify-center"
               >
-                ×
+                {I18N.signatureClear}
+              </button>
+              <button
+                type="button"
+                onClick={confirmSignature}
+                className="btn btn-primary flex-1 justify-center"
+              >
+                {I18N.signatureConfirm}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {(step === "submitting" || step === "done" || step === "closed") && (
+          <div className="glass rounded-2xl p-8 text-center fade-in">
+            <div className="text-5xl mb-4">
+              {step === "done" ? "✅" : "⚠️"}
+            </div>
+            <h2 className="text-xl font-bold mb-2">
+              {step === "done" ? I18N.submittedTitle : I18N.closedTitle}
+            </h2>
+            <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
+              {step === "done" ? I18N.submittedMsg : I18N.closedMsg}
+            </p>
+            {step === "done" && (
+              <button
+                onClick={reset}
+                className="btn btn-primary w-full justify-center"
+              >
+                {I18N.backHome}
               </button>
             )}
           </div>
         )}
-      </div>
-      <div
-        className={cn("dropzone", hover && "active")}
-        onDragOver={(e) => { e.preventDefault(); setHover(true); }}
-        onDragLeave={() => setHover(false)}
-        onDrop={(e) => { e.preventDefault(); setHover(false); handle(e.dataTransfer.files[0]); }}
-        onClick={() => inputRef.current?.click()}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          hidden
-          accept={accept}
-          onChange={(e) => handle(e.target.files?.[0] || null)}
-        />
-        <div className="text-3xl mb-2">{icon}</div>
-        <div className="text-sm font-semibold text-white">{file && file !== false ? file.name : ""}</div>
-        {!file && <div className="text-sm text-zinc-300">{label}</div>}
-        <div className="text-xs text-zinc-500 mt-1">{hint}</div>
-      </div>
-    </div>
-  );
-}
 
-// ========== MAIN APP ==========
-export default function FormApp() {
-  const t = I18N;
-  const [step, setStep] = useState(0);
-  const total = 4;
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
-  const [showError, setShowError] = useState<string | null>(null);
-  const [recruiterId, setRecruiterId] = useState<string>("");
-  const [connectionWarning, setConnectionWarning] = useState(false);
-  const [user, setUser] = useState<{ email?: string } | null>(null);
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [loggingIn, setLoggingIn] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setRecruiterId(params.get("rid") || "");
-  }, []);
-
-  useEffect(() => {
-    const checkSession = async () => {
-      const { session } = await getSession();
-      if (session?.user) {
-        setUser({ email: session.user.email ?? undefined });
-      }
-    };
-    checkSession();
-  }, []);
-
-  // ===== Form State =====
-  const [form, setForm] = useState<FormState>({
-    device_type: "",
-    connection_type: "",
-    upload_speed_text: "",
-    full_name: "",
-    id_number: "",
-    whatsapp: "",
-    email: "",
-    recruiter_id: "",
-    referred_by: "",
-    address: "",
-    address_components: "",
-    lat: null,
-    lng: null,
-    reference_point: "",
-    environment_type: "",
-    business_name: "",
-    payment_method: "",
-    time_commitment: false,
-    privacy_accepted: false,
-  });
-
-  // ===== Files =====
-  const [files, setFiles] = useState<FileMap>({ cv: null, pcSpecs: null, speedTest: null, primaryDoc: null });
-
-  // ===== Real CV parsing =====
-  const [parseState, setParseState] = useState<string>("idle");
-  const [parseMessage, setParseMessage] = useState("");
-
-  const startParse = useCallback(async (file: File | null) => {
-    if (!file) return;
-    setFiles((f) => ({ ...f, cv: file }));
-    setParseState("parsing");
-    setParseMessage("");
-    try {
-      const [rawText] = await Promise.all([extractCvText(file), new Promise((resolve) => setTimeout(resolve, 900))]);
-      const text = normalizeCvText(rawText);
-      if (text.length < 40) throw new Error(t.parseEmpty);
-      const parsed = parseCvText(text);
-      const filled: string[] = [];
-
-      setForm((f) => {
-        const next = { ...f };
-        if (!next.full_name && parsed.full_name) { next.full_name = parsed.full_name; filled.push(t.fullName); }
-        if (!next.email && parsed.email) { next.email = parsed.email; filled.push(t.email); }
-        if (!next.whatsapp && parsed.whatsapp_num) { next.whatsapp = "+58" + parsed.whatsapp_num.replace(/^\+58\s*/, ""); filled.push(t.whatsapp); }
-        return next;
-      });
-
-      if (filled.length) {
-        setParseMessage(`${t.parseFilled}: ${filled.join(", ")}.`);
-        setParseState("done");
-      } else {
-        setParseMessage(t.parseNoFields);
-        setParseState("error");
-      }
-    } catch (err: any) {
-      setParseMessage(t[(err as any).code] || err.message || t.parseEmpty);
-      setParseState("error");
-    }
-  }, [t]);
-
-  // ===== Helpers =====
-  const upd = (k: keyof FormState, v: any) => setForm((f) => ({ ...f, [k]: v }));
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError("");
-    setLoggingIn(true);
-    try {
-      const { error } = await signIn(loginEmail, loginPassword);
-      if (error) throw new Error(error.message || "Credenciales inválidas");
-      const { session } = await getSession();
-      if (session?.user) {
-        const email = session.user.email ?? loginEmail;
-        setUser({ email });
-        setForm((f) => ({ ...f, email }));
-      }
-    } catch (err: any) {
-      setLoginError(err.message || "Error al iniciar sesión");
-    } finally {
-      setLoggingIn(false);
-    }
-  };
-
-  // ===== Validation =====
-  const validateStep = () => {
-    const e: Record<string, string> = {};
-    if (step === 0) {
-      if (!form.device_type) e.device_type = t.fieldRequired;
-      else if (!DEVICE_TYPES.includes(form.device_type)) e.device_type = t.deviceTypeError;
-      if (!form.connection_type) e.connection_type = t.fieldRequired;
-      if (form.connection_type && form.connection_type !== "Fibra Óptica") {
-        setConnectionWarning(true);
-      } else {
-        setConnectionWarning(false);
-      }
-    }
-    if (step === 1) {
-      if (!form.full_name.trim()) e.full_name = t.fieldRequired;
-      if (!form.id_number.trim()) e.id_number = t.fieldRequired;
-      if (!form.whatsapp.trim()) e.whatsapp = t.fieldRequired;
-      else if (!whatsappRx.test(form.whatsapp.trim())) e.whatsapp = t.invalidWhatsapp;
-    }
-    if (step === 2) {
-      if (!form.address.trim()) e.address = t.fieldRequired;
-      if (!form.environment_type) e.environment_type = t.fieldRequired;
-      if (form.environment_type === "commercial" && !form.business_name.trim()) e.business_name = t.fieldRequired;
-    }
-    if (step === 3) {
-      if (!form.payment_method) e.payment_method = t.fieldRequired;
-      if (!form.time_commitment) e.time_commitment = t.fieldRequired;
-      if (!form.privacy_accepted) e.privacy_accepted = t.fieldRequired;
-    }
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  const next = () => {
-    if (!validateStep()) return;
-    setStep((s) => Math.min(total - 1, s + 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const back = () => {
-    setStep((s) => Math.max(0, s - 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const submit = async () => {
-    if (!validateStep()) {
-      setSubmitting(false);
-      return;
-    }
-
-    setSubmitting(true);
-
-    let pcSpecsUrl: string | null = null;
-    let speedTestUrl: string | null = null;
-    let cvUrl: string | null = null;
-    let primaryDocUrl: string | null = null;
-
-    if (HAS_SUPABASE) {
-      try {
-        const uid = recruiterId || "anonymous";
-        if (files.pcSpecs) pcSpecsUrl = await uploadFileToSupabase(files.pcSpecs, "applications", uid);
-        if (files.speedTest) speedTestUrl = await uploadFileToSupabase(files.speedTest, "applications", uid);
-        if (files.cv) cvUrl = await uploadFileToSupabase(files.cv, "applications", uid);
-        if (files.primaryDoc) primaryDocUrl = await uploadFileToSupabase(files.primaryDoc, "applications", uid);
-      } catch (uploadErr: any) {
-        console.error("Upload error:", uploadErr);
-        setShowError("File upload failed: " + (uploadErr.message || "Unknown error") + ". If you are behind a proxy/VPN, try disabling it.");
-        setSubmitting(false);
-        return;
-      }
-    }
-
-    const deviceValid = DEVICE_TYPES.includes(form.device_type);
-    const connectionValid = form.connection_type === "Fibra Óptica";
-    const status = deviceValid && connectionValid ? "pending_review" : "rejected";
-    const rejection_reason = !deviceValid ? "Hard gate: device" : !connectionValid ? "Hard gate: connection" : null;
-
-    const applicationPayload: any = {
-      device_type: form.device_type,
-      connection_type: form.connection_type,
-      upload_speed_text: form.upload_speed_text || null,
-      upload_speed_file_url: speedTestUrl,
-      full_name: form.full_name,
-      id_number: form.id_number,
-      whatsapp: form.whatsapp,
-      email: form.email,
-      recruiter_id: recruiterId || null,
-      referred_by: form.referred_by || null,
-      address: form.address,
-      address_components: form.address_components || null,
-      lat: form.lat,
-      lng: form.lng,
-      reference_point: form.reference_point || null,
-      environment_type: form.environment_type,
-      business_name: form.business_name || null,
-      payment_method: form.payment_method,
-      time_commitment: form.time_commitment,
-      privacy_accepted: form.privacy_accepted,
-      status,
-      rejection_reason,
-      notes: null,
-    };
-
-    const filePayload: any = {
-      application_id: null,
-      pc_specs_url: pcSpecsUrl,
-      speed_test_url: speedTestUrl,
-      cv_url: cvUrl,
-      primary_doc_url: primaryDocUrl,
-    };
-
-    try {
-      if (HAS_SUPABASE) {
-        const { data: appData, error: appError } = await supabase
-          .from("applications")
-          .insert([applicationPayload])
-          .select("id")
-          .single();
-
-        if (appError) throw appError;
-
-        const { error: fileError } = await supabase
-          .from("application_files")
-          .insert([{ ...filePayload, application_id: appData.id }]);
-
-        if (fileError) throw fileError;
-      } else {
-        await new Promise((r) => setTimeout(r, 1200));
-        console.log("[DEMO] application payload:", applicationPayload);
-        console.log("[DEMO] file payload:", filePayload);
-      }
-
-      if (status === "rejected") {
-        setShowError(t.hardGateFailedMsg);
-      } else {
-        setShowSuccess(true);
-      }
-    } catch (err: any) {
-      console.error(err);
-      setShowError(err.message || "Unknown error");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const resetAll = () => {
-    setShowSuccess(false);
-    setShowError(null);
-    setStep(0);
-    setForm({
-      device_type: "",
-      connection_type: "",
-      upload_speed_text: "",
-      full_name: "",
-      id_number: "",
-      whatsapp: "",
-      email: "",
-      recruiter_id: "",
-      referred_by: "",
-      address: "",
-      address_components: "",
-      lat: null,
-      lng: null,
-      reference_point: "",
-      environment_type: "",
-      business_name: "",
-      payment_method: "",
-      time_commitment: false,
-      privacy_accepted: false,
-    });
-    setFiles({ cv: null, pcSpecs: null, speedTest: null, primaryDoc: null });
-    setParseState("idle");
-    setParseMessage("");
-    setConnectionWarning(false);
-  };
-
-  if (showSuccess) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-5 relative">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse at center top, rgba(183,156,255,0.28), transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(154,215,229,0.22), transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(255,215,186,0.20), transparent 55%)",
-          }}
-        />
-        <div className="glass-strong rounded-3xl p-10 max-w-lg w-full text-center fade-in relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-400/10 pointer-events-none" />
-          <div className="relative">
-            <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-emerald-400 to-cyan-300 flex items-center justify-center text-4xl text-black font-bold mb-6 shadow-2xl">
-              ✓
-            </div>
-            <h2 className="text-3xl font-extrabold grad-text mb-3">{t.applicationSubmitted}</h2>
-            <p className="text-zinc-300 text-sm leading-relaxed mb-4">{t.applicationSubmittedMsg}</p>
-            <button onClick={resetAll} className="btn btn-ghost mt-3 w-full justify-center">
-              {t.backHome}
-            </button>
+        {error && (
+          <div
+            className="mt-4 p-4 rounded-xl text-sm"
+            style={{
+              background: "rgba(192,38,78,0.12)",
+              border: "1px solid rgba(192,38,78,0.3)",
+              color: "var(--bad)",
+            }}
+          >
+            {error}
           </div>
-        </div>
-      </div>
-    );
-  }
+        )}
 
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-5 relative">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse at center top, rgba(183,156,255,0.28), transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(154,215,229,0.22), transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(255,215,186,0.20), transparent 55%)",
-          }}
-        />
-        <div className="glass-strong rounded-3xl p-8 md:p-10 max-w-md w-full fade-in relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-400/10 pointer-events-none" />
-          <div className="relative">
-            <div className="flex justify-center mb-6">
-              <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-14 h-14 rounded-2xl object-cover ring-1 ring-white/15" />
-            </div>
-            <h2 className="text-2xl font-extrabold text-white text-center mb-1">{t.loginTitle}</h2>
-            <p className="text-zinc-400 text-sm text-center mb-8">{t.loginSubtitle}</p>
+        {registrationWarning && (
+          <div
+            className="mt-4 p-4 rounded-xl text-sm"
+            style={{
+              background: "rgba(199,119,0,0.12)",
+              border: "1px solid rgba(199,119,0,0.3)",
+              color: "var(--warn)",
+            }}
+          >
+            {I18N.registrationWarning}
+          </div>
+        )}
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">{t.loginEmail}</label>
-                <input
-                  type="email"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                  placeholder={t.loginEmailPh}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">{t.loginPassword}</label>
-                <input
-                  type="password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
-                  placeholder="••••••••"
-                  required
-                  minLength={6}
-                />
-              </div>
-              {loginError && (
-                <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-4 py-3">
-                  {loginError}
-                </div>
-              )}
+        {(step as number) >= 0 && (step as number) < 4 && (
+          <div
+            className="mt-8 pt-6 flex flex-col gap-3"
+            style={{ borderTop: "1px solid var(--line)" }}
+          >
+            <div className="flex items-center justify-between gap-4">
               <button
-                type="submit"
-                disabled={loggingIn}
-                className={cn(
-                  "w-full h-12 rounded-xl font-bold text-white transition-all",
-                  "bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
-                  "shadow-lg shadow-indigo-500/25"
+                onClick={back}
+                disabled={step === 0}
+                className={clsx(
+                  "btn btn-ghost",
+                  step === 0 && "opacity-40 pointer-events-none"
                 )}
               >
-                {loggingIn ? "Cargando..." : t.loginButton}
+                ← {I18N.back}
               </button>
-            </form>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen relative">
-      {/* Top decorative grid */}
-      <div
-        className="absolute inset-x-0 top-0 h-[420px] pointer-events-none opacity-40"
-        style={{ background: "radial-gradient(ellipse at center top, rgba(183,156,255,0.24), transparent 62%)" }}
-      />
-
-      {/* NAV */}
-      <header className="max-w-6xl mx-auto px-5 py-6 flex items-center justify-between relative z-10">
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <img
-              src="https://bypsolutionsbpo.com/img/logo.png"
-              alt="ByP Solutions"
-              className="w-11 h-11 rounded-xl object-cover ring-1 ring-white/15"
-            />
-            <div className="absolute -bottom-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-[#f8fafc]" />
-          </div>
-          <div>
-            <div className="font-extrabold tracking-tight text-white text-lg leading-tight">ByP Solutions</div>
-          <div className="text-[10px] mono uppercase tracking-[0.25em] text-zinc-500">
-               Red de Talento
+              <span className="text-xs mono" style={{ color: "var(--muted)" }}>
+                {I18N.step} {currentStepNum + 1} {I18N.of} {totalSteps}
+              </span>
+              <button
+                onClick={next}
+                disabled={submitting}
+                className={clsx(
+                  "btn btn-primary",
+                  submitting && "opacity-60 pointer-events-none"
+                )}
+              >
+                {submitting ? (
+                  <span className="animate-spin">◌</span>
+                ) : (
+                  <>
+                    {I18N.next} →
+                  </>
+                )}
+              </button>
             </div>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-        </div>
-      </header>
+        )}
 
-      {/* HERO */}
-      <section className="max-w-6xl mx-auto px-5 pt-4 pb-8 relative z-10">
-        <div className="flex items-center gap-2 mb-4">
-              <span className="chip">
-              <span className="relative w-2 h-2 bg-violet-400 rounded-full pulse-dot" />{" "}
-              Postulaciones abiertas
-            </span>
-          <span
-            className="chip"
-            style={{ background: "rgba(154,215,229,0.22)", borderColor: "rgba(8,121,143,0.18)", color: "#08798f" }}
+        {step === 4 && (
+          <div
+            className="mt-8 pt-6 flex flex-col gap-3"
+            style={{ borderTop: "1px solid var(--line)" }}
           >
-            Asistentes Virtuales
-          </span>
-        </div>
-        <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-[1.05] grad-text">
-          Únete al futuro del talento remoto.
-        </h1>
-        <p className="text-zinc-400 mt-4 max-w-2xl text-base md:text-lg">{t.tagline}.</p>
-      </section>
-
-      {/* MAIN FORM CARD */}
-      <main className="max-w-6xl mx-auto px-5 pb-24 relative z-10">
-        <div className="glass-strong rounded-3xl p-6 md:p-10 shadow-2xl">
-          <StepBar step={step} total={total} t={t} />
-
-          <div className="mt-10">
-            {/* STEP 0 — Hard Gates */}
-            {step === 0 && (
-              <div className="space-y-8 slide-in" key="step0">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
-                    ⚡
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-white">{t.hardGateTitle}</div>
-                    <div className="text-xs text-zinc-400">{t.hardGateSubtitle}</div>
-                  </div>
-                </div>
-
-                {connectionWarning && (
-                  <div className="glass rounded-xl p-4 flex gap-3 items-start text-xs text-amber-300 border-amber-500/30">
-                    <div className="text-lg mt-0.5">⚠️</div>
-                    <div>{t.connectionWarning}</div>
-                  </div>
-                )}
-
-                <div className="grid md:grid-cols-2 gap-6">
-                  <Field label={t.deviceType} error={errors.device_type}>
-                    <select className="field" value={form.device_type} onChange={(e) => upd("device_type", e.target.value)}>
-                      <option value="">— {t.deviceTypePh} —</option>
-                      {DEVICE_TYPES.map((d) => (
-                        <option key={d} value={d}>{d}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label={t.connectionType} error={errors.connection_type}>
-                    <select className="field" value={form.connection_type} onChange={(e) => { upd("connection_type", e.target.value); setConnectionWarning(e.target.value !== "Fibra Óptica"); }}>
-                      <option value="">— {t.connectionTypePh} —</option>
-                      {CONNECTION_TYPES.map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-
-                <Field label={t.uploadSpeed} optional={t.optional} hint={t.uploadSpeedFile}>
-                  <div className="space-y-3">
-                    <input
-                      className="field"
-                      placeholder={t.uploadSpeedPh}
-                      value={form.upload_speed_text}
-                      onChange={(e) => upd("upload_speed_text", e.target.value)}
-                    />
-                    <Dropzone
-                      label={t.speedTest}
-                      hint={t.speedTestHint}
-                      icon="📡"
-                      file={files.speedTest}
-                      onFile={(f) => setFiles((s) => ({ ...s, speedTest: f }))}
-                      onRemove={() => setFiles((s) => ({ ...s, speedTest: null }))}
-                      accept="image/*"
-                    />
-                  </div>
-                </Field>
-
-                <div className="glass rounded-xl p-4 flex gap-3 items-start text-xs text-zinc-400">
-                  <div className="text-xl">🔒</div>
-                  <div>
-                    Todas las cargas se cifran en tránsito y se utilizan únicamente para verificación. ByP Solutions nunca comparte tus datos con terceros.
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 1 — Perfil y Trazabilidad */}
-            {step === 1 && (
-              <div className="space-y-8 slide-in" key="step1">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
-                    👤
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-white">{t.profileTitle}</div>
-                    <div className="text-xs text-zinc-400">{t.profileSubtitle}</div>
-                  </div>
-                </div>
-
-                {/* FAST TRACK */}
-                <div className="relative">
-                  <div className="flex items-center gap-3 mb-2">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
-                      ⚡
-                    </div>
-                    <div>
-                      <div className="text-lg font-bold text-white">{t.fastTrackTitle}</div>
-                      <div className="text-xs text-zinc-400">{t.fastTrackSub}</div>
-                    </div>
-                  </div>
-                  <div className="relative scan-wrap rounded-2xl">
-                    <div
-                      className={cn("dropzone relative", parseState === "parsing" && "active")}
-                      onClick={() => {
-                        if (parseState !== "parsing") document.getElementById("cv-input")?.click();
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (e.dataTransfer.files[0]) startParse(e.dataTransfer.files[0]);
-                      }}
-                    >
-                      <input
-                        id="cv-input"
-                        type="file"
-                        hidden
-                        accept=".pdf,.doc,.docx,.txt"
-                        onChange={(e) => e.target.files?.[0] && startParse(e.target.files[0])}
-                      />
-                      {parseState === "idle" && (
-                        <div className="py-4">
-                          <div className="text-4xl mb-3">📄</div>
-                          <div className="font-semibold text-white">{t.dropCV}</div>
-                      <div className="text-xs text-zinc-500 mt-2 mono">
-                        PDF · DOCX · exportación de LinkedIn
-                      </div>
-                        </div>
-                      )}
-                      {parseState === "parsing" && (
-                        <>
-                          <div className="scan-line" />
-                          <div className="py-6">
-                            <div className="text-4xl mb-3 animate-pulse">🧠</div>
-                            <div className="font-semibold text-cyan-300">{t.parsing}</div>
-                            <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name || "resume.pdf"}</div>
-                          </div>
-                        </>
-                      )}
-                      {parseState === "done" && (
-                        <div className="py-4">
-                          <div className="flex items-center justify-center gap-3">
-                            <div>
-                              <div className="text-4xl mb-3">✨</div>
-                              <div className="font-semibold text-emerald-400">{t.parsedOK}</div>
-                              <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name}</div>
-                              {parseMessage && (
-                                <div className="text-xs text-zinc-400 mt-3 max-w-xl mx-auto">{parseMessage}</div>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => { setFiles((s) => ({ ...s, cv: null })); setParseState("idle"); setParseMessage(""); }}
-                              className="mt-4 text-xs font-bold text-zinc-500 hover:text-white border border-white/10 rounded-full w-6 h-6 flex items-center justify-center leading-none"
-                              title="Remove CV"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      {parseState === "error" && (
-                        <div className="py-4">
-                          <div className="flex items-center justify-center gap-3">
-                            <div>
-                              <div className="text-4xl mb-3">!</div>
-                              <div className="font-semibold text-rose-400">{parseMessage || t.parseEmpty}</div>
-                              <div className="text-xs text-zinc-500 mt-2 mono">{files.cv?.name}</div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => { setFiles((s) => ({ ...s, cv: null })); setParseState("idle"); setParseMessage(""); }}
-                              className="mt-4 text-xs font-bold text-zinc-500 hover:text-white border border-white/10 rounded-full w-6 h-6 flex items-center justify-center leading-none"
-                              title="Remove CV"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {parseState === "idle" && (
-                    <div className="text-center mt-3">
-                      <button
-                        className="text-xs text-zinc-500 hover:text-white transition"
-                        onClick={() => window.scrollTo({ top: 520, behavior: "smooth" })}
-                      >
-                        {t.skipParse} →
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-                  <div className="text-[10px] mono uppercase tracking-[0.25em] text-zinc-600">{t.profileTitle}</div>
-                  <div className="flex-1 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-6">
-                  <Field label={t.fullName} error={errors.full_name}>
-                    <input
-                      className="field"
-                      placeholder={t.fullNamePh}
-                      value={form.full_name}
-                      onChange={(e) => upd("full_name", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t.idNumber} error={errors.id_number}>
-                    <input
-                      className="field"
-                      placeholder={t.idNumberPh}
-                      value={form.id_number}
-                      onChange={(e) => upd("id_number", e.target.value)}
-                    />
-                  </Field>
-                </div>
-
-                <div className="max-w-md">
-                  <Field label={t.whatsapp} error={errors.whatsapp}>
-                    <input
-                      className="field"
-                      placeholder="+584121234567"
-                      value={form.whatsapp}
-                      onChange={(e) => upd("whatsapp", e.target.value)}
-                    />
-                  </Field>
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-6">
-                  <Field label={t.recruiterAssigned} optional={t.optional}>
-                    <input
-                      className="field"
-                      placeholder={t.recruiterAssignedPh}
-                      value={recruiterId}
-                      readOnly
-                    />
-                  </Field>
-                  <Field label={t.referredBy} optional={t.optional}>
-                    <input
-                      className="field"
-                      placeholder={t.referredByPh}
-                      value={form.referred_by}
-                      onChange={(e) => upd("referred_by", e.target.value)}
-                    />
-                  </Field>
-                </div>
-              </div>
-            )}
-
-            {/* STEP 2 — Logística y Ubicación */}
-            {step === 2 && (
-              <div className="space-y-8 slide-in" key="step2">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
-                    📍
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-white">{t.logisticsTitle}</div>
-                    <div className="text-xs text-zinc-400">{t.logisticsSubtitle}</div>
-                  </div>
-                </div>
-
-                <Field label={t.address} error={errors.address}>
-                  <input
-                    className="field"
-                    placeholder={t.addressPh}
-                    value={form.address}
-                    onChange={(e) => upd("address", e.target.value)}
-                  />
-                </Field>
-
-                <Field label={t.referencePoint} optional={t.optional}>
-                  <textarea
-                    className="field min-h-[100px] resize-none"
-                    placeholder={t.referencePointPh}
-                    value={form.reference_point}
-                    onChange={(e) => upd("reference_point", e.target.value)}
-                  />
-                </Field>
-
-                <Field label={t.environmentType} error={errors.environment_type}>
-                  <div className="grid md:grid-cols-2 gap-3">
-                    <CardSelect
-                      active={form.environment_type === "domestic"}
-                      onClick={() => upd("environment_type", "domestic")}
-                      icon="🏠"
-                      title={t.domesticEnv}
-                    />
-                    <CardSelect
-                      active={form.environment_type === "commercial"}
-                      onClick={() => upd("environment_type", "commercial")}
-                      icon="🏢"
-                      title={t.commercialEnv}
-                    />
-                  </div>
-                </Field>
-
-                {form.environment_type === "commercial" && (
-                  <div className="fade-in">
-                    <Field label={t.businessName} error={errors.business_name}>
-                      <input
-                        className="field"
-                        placeholder={t.businessNamePh}
-                        value={form.business_name}
-                        onChange={(e) => upd("business_name", e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* STEP 3 — Compromiso y Pagos */}
-            {step === 3 && (
-              <div className="space-y-8 slide-in" key="step3">
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-cyan-400 flex items-center justify-center text-sm font-bold text-black">
-                    💎
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-white">{t.commitmentTitle}</div>
-                    <div className="text-xs text-zinc-400">{t.commitmentSubtitle}</div>
-                  </div>
-                </div>
-
-                <Field label={t.paymentMethod} error={errors.payment_method}>
-                  <div className="grid md:grid-cols-3 gap-3">
-                    {PAYMENT_METHODS.map((pm) => (
-                      <div
-                        key={pm}
-                        onClick={() => upd("payment_method", pm)}
-                        className={cn("card-select text-center !p-4", form.payment_method === pm && "active")}
-                      >
-                        <div className="text-2xl mb-1">{pm === "Binance Pay (USDT)" ? "₿" : pm === "Zelle" ? "💳" : "📱"}</div>
-                        <div className="text-xs font-semibold">{pm}</div>
-                      </div>
-                    ))}
-                  </div>
-                </Field>
-
-                <div className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      id="time-commitment"
-                      checked={form.time_commitment}
-                      onChange={(e) => upd("time_commitment", e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-2 focus:ring-violet-400"
-                    />
-                    <label htmlFor="time-commitment" className="text-sm text-zinc-300 cursor-pointer">
-                      {t.timeCommitmentLabel}
-                    </label>
-                  </div>
-                  {errors.time_commitment && (
-                    <div className="text-xs text-rose-400 flex items-center gap-1.5">
-                      <span>⚠</span>
-                      {errors.time_commitment}
-                    </div>
-                  )}
-
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      id="privacy-acceptance"
-                      checked={form.privacy_accepted}
-                      onChange={(e) => upd("privacy_accepted", e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-slate-300 focus:ring-2 focus:ring-violet-400"
-                    />
-                    <label htmlFor="privacy-acceptance" className="text-sm text-zinc-300 cursor-pointer">
-                      {t.privacyAcceptanceLabel}
-                    </label>
-                  </div>
-                  {errors.privacy_accepted && (
-                    <div className="text-xs text-rose-400 flex items-center gap-1.5">
-                      <span>⚠</span>
-                      {errors.privacy_accepted}
-                    </div>
-                  )}
-                </div>
-
-                {/* File uploads */}
-                <div className="grid md:grid-cols-3 gap-5">
-                  <Dropzone
-                    label={t.pcSpecs}
-                    hint={t.pcSpecsHint}
-                    icon="🖥️"
-                    file={files.pcSpecs}
-                    onFile={(f) => setFiles((s) => ({ ...s, pcSpecs: f }))}
-                    onRemove={() => setFiles((s) => ({ ...s, pcSpecs: null }))}
-                    accept="image/*"
-                  />
-                  <Dropzone
-                    label={t.cvDoc}
-                    hint={t.cvDocHint}
-                    icon="📑"
-                    file={files.primaryDoc}
-                    onFile={(f) => setFiles((s) => ({ ...s, primaryDoc: f }))}
-                    onRemove={() => setFiles((s) => ({ ...s, primaryDoc: null }))}
-                    accept=".pdf,.doc,.docx"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* NAV BUTTONS */}
-          <div className="mt-10 pt-6 border-t border-white/5 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-4">
-              <button onClick={back} className={cn("btn btn-ghost", step === 0 && "opacity-40 pointer-events-none")}>
-                ← {t.back}
+              <button onClick={back} className="btn btn-ghost">
+                ← {I18N.back}
               </button>
-              <div className="text-[10px] mono text-zinc-600 hidden md:block">
-                Todos los campos están cifrados · Cumple GDPR
-              </div>
-              {step < total - 1 ? (
-                <button onClick={next} className="btn btn-primary">
-                  {t.next} →
-                </button>
-              ) : (
-                <button
-                  onClick={submit}
-                  disabled={submitting}
-                  className={cn("btn btn-primary")}
-                >
-                  {submitting ? (
-                    <>
-                      <span className="animate-spin">◌</span> {t.submitting}
-                    </>
-                  ) : (
-                    <>
-                      {t.submit} ✦
-                    </>
-                  )}
-                </button>
-              )}
+              <span className="text-xs mono" style={{ color: "var(--muted)" }}>
+                {I18N.step} {currentStepNum + 1} {I18N.of} {totalSteps}
+              </span>
+              <button
+                onClick={next}
+                disabled={submitting || !form.step4_signature_url}
+                className={clsx(
+                  "btn btn-primary",
+                  (submitting || !form.step4_signature_url) &&
+                    "opacity-40 pointer-events-none"
+                )}
+              >
+                {submitting ? (
+                  <span className="animate-spin">◌</span>
+                ) : (
+                  I18N.submit + " ✦"
+                )}
+              </button>
             </div>
           </div>
-        </div>
+        )}
 
-        <div className="text-center mt-8 text-xs text-zinc-600">{t.footer}</div>
+        <div className="text-center mt-6 text-[10px]" style={{ color: "var(--muted)" }}>
+          Todos los campos están cifrados · Cumple GDPR
+        </div>
       </main>
-
-      {/* ERROR MODAL */}
-      {showError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-          <div className="glass-strong rounded-3xl p-8 max-w-md w-full text-center fade-in border-rose-500/30">
-            <div className="w-16 h-16 mx-auto rounded-full bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-3xl mb-4">
-              ⚠
-            </div>
-            <h2 className="text-2xl font-bold text-white mb-2">{step === 0 && showError === t.hardGateFailedMsg ? t.hardGateFailed : t.errorTitle}</h2>
-            <p className="text-zinc-400 text-sm">{showError}</p>
-            <div className="mt-4 p-3 bg-black/40 rounded-lg text-xs mono text-rose-300 break-all text-left">
-              {showError}
-            </div>
-            <button
-              onClick={() => setShowError(null)}
-              className="btn btn-ghost mt-6 w-full justify-center"
-            >
-              {t.errorClose}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
