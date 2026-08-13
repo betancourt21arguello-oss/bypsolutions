@@ -10,8 +10,20 @@ const copies = [
 ];
 
 for (const [src, dst] of copies) {
-  try { mkdirSync(dirname(dst), { recursive: true }); } catch {}
-  try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
+  try {
+    const srcStat = fs.statSync(src);
+    const dstExists = fs.existsSync(dst);
+    if (dstExists) {
+      const dstStat = fs.statSync(dst);
+      // Skip copy if destination is newer than source (preserves build output)
+      if (dstStat.mtimeMs > srcStat.mtimeMs) {
+        console.log(`copy-for-deploy skip ${src}: destination is newer (preserving build output)`);
+        continue;
+      }
+    }
+    mkdirSync(dirname(dst), { recursive: true });
+    copyFileSync(src, dst);
+  } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
 }
 
 const aitrainerAssets = [
