@@ -10,6 +10,8 @@
 
 # CRM assets (CSS, JS, etc.) - most specific first
 /aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+/crm/assets/* /aitrainer/crm/assets/:splat 200
+/crm/* /aitrainer/crm/:splat 200
 
 # Reclutador routes
 /aitrainer/reclutador/* /aitrainer/reclutador/:splat 200
