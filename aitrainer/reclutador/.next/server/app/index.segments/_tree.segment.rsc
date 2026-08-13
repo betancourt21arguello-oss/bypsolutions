@@ -1,2 +1,2 @@
 :HL["/aitrainer/reclutador/_next/static/chunks/0bwha8cpilw_5.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}},"staleTime":300,"buildId":"Gcxb1MMwkbVgpfgXBCKK4"}
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}},"staleTime":300,"buildId":"55TidsSBtxXrhv-B-yKjC"}
