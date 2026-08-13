@@ -11,7 +11,6 @@ import {
   saveUserProfile,
   saveApplication,
   validateDeviceModel,
-  saveDigitalSignature,
 } from "./supabaseClient";
 import {
   FormState,
@@ -20,9 +19,9 @@ import {
 import HardwareValidatorID, {
   HardwareValidatorResult,
 } from "./HardwareValidatorID";
-import { getRecruiterFromQuery } from "./recruiters";
+import { getRecruiterFromQuery, getAllRecruiters, Recruiter } from "./recruiters";
 
-type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   googleMapsApiKey: "AIzaSyDmyZYgJ484fpqULE8KIwHrBhUq7NYH-Wk",
@@ -47,7 +46,6 @@ const I18N: Record<string, string> = {
   of: "de",
   next: "Continuar",
   back: "Atrás",
-  submit: "Enviar Solicitud",
   optional: "Opcional",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
   deviceDisclaimerBody:
@@ -101,11 +99,9 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   businessNamePh: "Ej: Tienda el Sol - Retail",
   referredBy: "Referido Por",
   referredByPh: "Quién te refirió? (opcional)",
-  signatureTitle: "Firma Digital",
-  signatureInstruction:
-    "Firma en el recuadro blanco usando tu dedo o stylus.",
-  signatureClear: "Borrar",
-  signatureConfirm: "Confirmar Firma",
+  teamSelectTitle: "Selecciona tu Equipo",
+  teamSelectInstruction: "Selecciona el equipo al que te estás uniendo.",
+  teamSelectPh: "Selecciona tu equipo / reclutador",
   submitting: "Enviando solicitud...",
   submittedTitle: "Solicitud Enviada",
   submittedMsg:
@@ -139,7 +135,6 @@ const emptyForm = (): FormState => ({
   step2_id_photo_url: null,
   step2_hardware_status: "",
   step2_detected_model: null,
-  step4_signature_url: null,
   ip_address: "",
   user_agent: "",
 });
@@ -156,10 +151,8 @@ export default function App() {
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
   const idPhotoFileRef = useRef<File | null>(null);
-
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawingRef = useRef(false);
-  const lastPosRef = useRef<{ x: number; y: number } | null>(null);
+  const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
+  const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -172,10 +165,18 @@ export default function App() {
 
   useEffect(() => {
     if (!HAS_SUPABASE || !supabase) return;
+    // Try to get recruiter from URL query
     getRecruiterFromQuery(supabase)
       .then((r) => {
-        if (r) setForm((f) => ({ ...f, step2_recruiter_id: r.id }));
+        if (r) {
+          setForm((f) => ({ ...f, step2_recruiter_id: r.id }));
+          setRecruiterSupUrl(r.Sup_URL || null);
+        }
       })
+      .catch(() => {});
+    // Load all recruiters for dropdown fallback
+    getAllRecruiters(supabase)
+      .then((recs) => setRecruiters(recs))
       .catch(() => {});
   }, []);
 
@@ -184,61 +185,6 @@ export default function App() {
       setForm((f) => ({ ...f, ...patch })),
     []
   );
-
-  const initCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
-    ctx.strokeStyle = "#172033";
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-  }, []);
-
-  const getCanvasPos = useCallback((canvas: HTMLCanvasElement, clientX: number, clientY: number) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: clientX - rect.left, y: clientY - rect.top };
-  }, []);
-
-  const onCanvasPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
-    const canvas = e.currentTarget;
-    initCanvas();
-    canvas.setPointerCapture(e.pointerId);
-    const pos = getCanvasPos(canvas, e.clientX, e.clientY);
-    drawingRef.current = true;
-    lastPosRef.current = pos;
-    const ctx = canvas.getContext("2d");
-    if (ctx) {
-      ctx.beginPath();
-      ctx.moveTo(pos.x, pos.y);
-    }
-  }, [initCanvas, getCanvasPos]);
-
-  const onCanvasPointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!drawingRef.current) return;
-    const canvas = e.currentTarget;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const pos = getCanvasPos(canvas, e.clientX, e.clientY);
-    const last = lastPosRef.current || pos;
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
-    ctx.lineTo(pos.x, pos.y);
-    ctx.stroke();
-    lastPosRef.current = pos;
-  }, [getCanvasPos]);
-
-  const onCanvasPointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
-    drawingRef.current = false;
-    lastPosRef.current = null;
-    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
-  }, []);
 
   const validateStep1 = useCallback((): boolean => {
     if (!form.step0_accepted) {
@@ -303,12 +249,9 @@ export default function App() {
       setStep("closed");
       return false;
     }
-    return true;
-  }, [form]);
-
-  const validateStep4 = useCallback((): boolean => {
-    if (!form.step4_signature_url) {
-      setError("Firma el documento antes de continuar.");
+    // Check if recruiter was detected from URL, if not require dropdown selection
+    if (!form.step2_recruiter_id) {
+      setError("Por favor, selecciona tu equipo de la lista.");
       return false;
     }
     return true;
@@ -350,58 +293,6 @@ export default function App() {
       setSubmitting(false);
     }
   }, [regEmail, regPassword, validateRegistration, update]);
-
-  const next = useCallback(async () => {
-    setError(null);
-    if (step === 0) {
-      await handleRegister();
-    } else if (step === 1) {
-      if (!validateStep1()) return;
-      setStep(2);
-    } else if (step === 2) {
-      if (!validateStep2()) return;
-      setStep(3);
-    } else if (step === 3) {
-      if (!validateStep3()) return;
-      setStep(4);
-    } else if (step === 4) {
-      if (!validateStep4()) return;
-      await submitForm();
-    }
-  }, [step, form, validateStep1, validateStep2, validateStep3, validateStep4, handleRegister]);
-
-  const back = useCallback(() => {
-    setError(null);
-    if ((step as number) > 0) setStep(((step as number) - 1) as Step);
-  }, [step]);
-
-  const clearCanvas = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    ctx.clearRect(0, 0, rect.width, rect.height);
-  }, []);
-
-  const confirmSignature = useCallback(async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    initCanvas();
-    const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((b) => resolve(b), "image/png");
-    });
-    if (!blob) {
-      setError("No se pudo capturar la firma.");
-      return;
-    }
-    try {
-      const url = await saveDigitalSignature(blob);
-      update({ step4_signature_url: url });
-    } catch (e: any) {
-      setError(e.message || "Error al guardar la firma.");
-    }
-  }, [initCanvas, update]);
 
   const onPlaceSelected = useCallback(() => {
     const ac = autocompleteRef.current;
@@ -500,7 +391,6 @@ export default function App() {
         id_photo_url: idPhotoUrl,
         hardware_status: form.step2_hardware_status,
         detected_model: form.step2_detected_model,
-        signature_url: form.step4_signature_url,
         ip_address: form.ip_address,
         user_agent: form.user_agent,
         created_at: new Date().toISOString(),
@@ -510,13 +400,42 @@ export default function App() {
 
       setSubmitted(true);
       setStep("done");
+
+      // Redirect to recruiter's Sup_URL if available
+      if (recruiterSupUrl) {
+        // Small delay to show success message before redirect
+        setTimeout(() => {
+          window.location.href = recruiterSupUrl;
+        }, 1500);
+      }
     } catch (e: any) {
       setError(e.message || "Error al enviar la solicitud.");
-      setStep(4);
+      setStep(3);
     } finally {
       setSubmitting(false);
     }
-  }, [form, update]);
+  }, [form, recruiterSupUrl]);
+
+  const next = useCallback(async () => {
+    setError(null);
+    if (step === 0) {
+      await handleRegister();
+    } else if (step === 1) {
+      if (!validateStep1()) return;
+      setStep(2);
+    } else if (step === 2) {
+      if (!validateStep2()) return;
+      setStep(3);
+    } else if (step === 3) {
+      if (!validateStep3()) return;
+      await submitForm();
+    }
+  }, [step, form, validateStep1, validateStep2, validateStep3, handleRegister, submitForm]);
+
+  const back = useCallback(() => {
+    setError(null);
+    if ((step as number) > 0) setStep(((step as number) - 1) as Step);
+  }, [step]);
 
   const reset = useCallback(() => {
     setForm(emptyForm());
@@ -530,11 +449,20 @@ export default function App() {
     idPhotoFileRef.current = null;
   }, []);
 
-  const totalSteps = 5;
+  const totalSteps = 4;
   const currentStepNum =
     step === "submitting" || step === "done" || step === "closed"
       ? totalSteps
       : Number(step);
+
+  // Handle recruiter selection from dropdown
+  const handleRecruiterSelect = useCallback((recruiterId: string) => {
+    const selected = recruiters.find((r) => r.id === recruiterId);
+    if (selected) {
+      update({ step2_recruiter_id: selected.id });
+      setRecruiterSupUrl(selected.Sup_URL || null);
+    }
+  }, [recruiters, update]);
 
   return (
     <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
@@ -860,47 +788,29 @@ export default function App() {
                   });
                 }}
               />
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div className="glass rounded-2xl p-5 fade-in">
-            <h2 className="text-lg font-bold mb-2">
-              {I18N.signatureTitle}
-            </h2>
-            <p className="text-xs mb-4" style={{ color: "var(--muted)" }}>
-              {I18N.signatureInstruction}
-            </p>
-            <div
-              className="rounded-xl overflow-hidden mb-3"
-              style={{ background: "#fff", border: "1px solid var(--line)" }}
-            >
-              <canvas
-                ref={canvasRef}
-                className="w-full touch-none"
-                style={{ height: "220px" }}
-                onPointerDown={onCanvasPointerDown}
-                onPointerMove={onCanvasPointerMove}
-                onPointerUp={onCanvasPointerUp}
-                onPointerLeave={onCanvasPointerUp}
-              />
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={clearCanvas}
-                className="btn btn-ghost flex-1 justify-center"
-              >
-                {I18N.signatureClear}
-              </button>
-              <button
-                type="button"
-                onClick={confirmSignature}
-                className="btn btn-primary flex-1 justify-center"
-              >
-                {I18N.signatureConfirm}
-              </button>
+              {/* Recruiter/Team dropdown - shown as fallback when URL doesn't detect recruiter */}
+              {!form.step2_recruiter_id && recruiters.length > 0 && (
+                <div className="fade-in">
+                  <label className="label block mb-1">
+                    {I18N.teamSelectTitle}
+                  </label>
+                  <p className="text-xs mb-2" style={{ color: "var(--muted)" }}>
+                    {I18N.teamSelectInstruction}
+                  </p>
+                  <select
+                    className="field"
+                    value={form.step2_recruiter_id || ""}
+                    onChange={(e) => handleRecruiterSelect(e.target.value)}
+                  >
+                    <option value="">{I18N.teamSelectPh}</option>
+                    {recruiters.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -953,7 +863,7 @@ export default function App() {
           </div>
         )}
 
-        {(step as number) >= 0 && (step as number) < 4 && (
+        {(step as number) >= 0 && (step as number) < totalSteps && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}
@@ -986,37 +896,6 @@ export default function App() {
                   <>
                     {step === 0 ? I18N.regContinue : I18N.next} →
                   </>
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {step === 4 && (
-          <div
-            className="mt-8 pt-6 flex flex-col gap-3"
-            style={{ borderTop: "1px solid var(--line)" }}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <button onClick={back} className="btn btn-ghost">
-                ← {I18N.back}
-              </button>
-              <span className="text-xs mono" style={{ color: "var(--muted)" }}>
-                {I18N.step} {currentStepNum + 1} {I18N.of} {totalSteps}
-              </span>
-              <button
-                onClick={next}
-                disabled={submitting || !form.step4_signature_url}
-                className={clsx(
-                  "btn btn-primary",
-                  (submitting || !form.step4_signature_url) &&
-                    "opacity-40 pointer-events-none"
-                )}
-              >
-                {submitting ? (
-                  <span className="animate-spin">◌</span>
-                ) : (
-                  I18N.submit + " ✦"
                 )}
               </button>
             </div>

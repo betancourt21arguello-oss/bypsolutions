@@ -19,7 +19,6 @@ export interface FormState {
   step2_id_photo_url: string | null;
   step2_hardware_status: "VERIFIED_EXIF" | "VERIFIED_UA" | "NEEDS_MANUAL_REVIEW" | "REJECTED_HARDWARE" | "";
   step2_detected_model: string | null;
-  step4_signature_url: string | null;
   ip_address: string;
   user_agent: string;
 }

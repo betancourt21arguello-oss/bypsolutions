@@ -4,6 +4,7 @@ export interface Recruiter {
   id: string;
   full_name: string;
   email: string;
+  Sup_URL?: string | null;
 }
 
 export async function getRecruiterFromQuery(
@@ -18,7 +19,7 @@ export async function getRecruiterFromQuery(
   try {
     const { data, error } = await supabase
       .from("recruiters")
-      .select("id, full_name, email")
+      .select("id, full_name, email, Sup_URL")
       .or(`full_name.eq."${reclutador}",email.eq."${reclutador}"`)
       .maybeSingle();
 
@@ -26,5 +27,23 @@ export async function getRecruiterFromQuery(
     return data as Recruiter | null;
   } catch {
     return null;
+  }
+}
+
+export async function getAllRecruiters(
+  supabase: SupabaseClient | null
+): Promise<Recruiter[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from("recruiters")
+      .select("id, full_name, email, Sup_URL")
+      .order("full_name");
+
+    if (error) return [];
+    return (data as Recruiter[]) || [];
+  } catch {
+    return [];
   }
 }
