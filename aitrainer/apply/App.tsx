@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import * as pdfjsLib from "pdfjs-dist";
 import * as mammoth from "mammoth";
 import { CheckCircle2 } from "lucide-react";
-import { supabase, uploadFileToSupabase, HAS_SUPABASE } from "./supabaseClient";
+import { supabase, uploadFileToSupabase, HAS_SUPABASE, signIn, getSession } from "./supabaseClient";
 
 // ========== PDF.JS WORKER ==========
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
@@ -11,189 +11,102 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 // ========== I18N ==========
-type Lang = "en" | "es";
-
-const I18N: Record<Lang, Record<string, string>> = {
-  en: {
-    brand: "ByP Solutions",
-    tagline: "Apply to join our elite virtual talent network",
-    step: "Step",
-    of: "of",
-    next: "Continue",
-    back: "Back",
-    submit: "Submit Application",
-    submitting: "Submitting...",
-    optional: "Optional",
-    fastTrackTitle: "Fast Track Application",
-    fastTrackSub: "Drop your CV or LinkedIn export. The parser reads your file and pre-fills only what it can extract.",
-    dropCV: "Drag & drop your CV (PDF / DOCX) or click to upload",
-    parsing: "Reading your CV text and extracting verified profile details...",
-    parsedOK: "Real CV data extracted. Review and refine below.",
-    parseEmpty: "No readable text was found. If this is a scanned PDF, upload a text-based PDF/DOCX or fill the form manually.",
-    parseFilled: "Filled from your CV",
-    parseNoFields: "The file was readable, but no matching profile fields were found. Please fill the form manually.",
-    parseNoFile: "No file selected.",
-    parsePdfLoad: "The PDF parser did not load. Please refresh and try again.",
-    parseDocxLoad: "The DOCX parser did not load. Please refresh and try again.",
-    parseOldDoc: "Older .doc files cannot be read reliably in the browser. Please export your CV as PDF or DOCX.",
-    parseUnsupported: "Unsupported file type. Please upload a PDF, DOCX, or TXT CV.",
-    skipParse: "Skip and fill manually",
-    hardGateTitle: "Hard Gates",
-    hardGateSubtitle: "Minimum technical requirements to qualify for this role",
-    profileTitle: "Profile & Traceability",
-    profileSubtitle: "Personal information and referral details",
-    logisticsTitle: "Logistics & Location",
-    logisticsSubtitle: "Delivery address and environment details",
-    commitmentTitle: "Commitment & Payments",
-    commitmentSubtitle: "Time commitment and payment preferences",
-    deviceType: "Device Type",
-    deviceTypePh: "Select your device model",
-    connectionType: "Connection Type",
-    connectionTypePh: "Select your internet connection type",
-    uploadSpeed: "Upload Speed",
-    uploadSpeedPh: "e.g. 100 Mbps, 1 Gbps",
-    uploadSpeedFile: "Or upload a speed test screenshot",
-    idNumber: "ID Number (Cédula)",
-    idNumberPh: "e.g. V-12345678",
-    recruiterAssigned: "Recruiter Assigned",
-    recruiterAssignedPh: "Auto-filled from link",
-    referredBy: "Referred By",
-    referredByPh: "Who referred you? (optional - earns $20 bonus)",
-    fullName: "Full Name",
-    fullNamePh: "e.g. Maria Rodriguez",
-    email: "Email Address",
-    emailPh: "you@example.com",
-    whatsapp: "WhatsApp Number",
-    address: "Exact Address",
-    addressPh: "Ej: Calle Principal, Caracas, Venezuela",
-    referencePoint: "Reference Point / Delivery Details",
-    referencePointPh: "Landmarks, delivery instructions, etc.",
-    environmentType: "Environment Type",
-    environmentTypePh: "Select your work environment",
-    domesticEnv: "Home Environment (Daily routines)",
-    commercialEnv: "Commercial / Business Environment (B2B)",
-    businessName: "Business Name & Industry",
-    businessNamePh: "e.g. Tienda el Sol - Retail",
-    paymentMethod: "Preferred Payment Method",
-    paymentMethodPh: "Select payment method",
-    binancePay: "Binance Pay (USDT)",
-    zelle: "Zelle",
-    pagoMovil: "Pago Móvil",
-    timeCommitment: "Time Commitment",
-    timeCommitmentLabel: "I confirm I have availability to record between 4 and 5 hours daily to reach the goal of 100 hours monthly.",
-    privacyAcceptance: "Privacy Acceptance",
-    privacyAcceptanceLabel: "I understand this role requires recording in first person, avoiding identifiable faces, minors, or financial information.",
-    pcSpecs: "PC Specs Screenshot",
-    pcSpecsHint: "Upload a screenshot of your PC specifications.",
-    speedTest: "Speed Test Screenshot",
-    speedTestHint: "Upload a screenshot from Speedtest.net showing your network speed.",
-    cvDoc: "CV / Primary Document",
-    cvDocHint: "Upload your CV or primary document (PDF).",
-    uploadHere: "Click or drop file here",
-    yes: "Yes",
-    no: "No",
-    applicationSubmitted: "Application Submitted",
-    applicationSubmittedMsg: "Your application has been submitted. Our recruitment team will review it within 3-5 business days.",
-    backHome: "Submit another application",
-    hardGateFailed: "Application Not Accepted",
-    hardGateFailedMsg: "Your application does not meet the minimum technical requirements for this role.",
-    fieldRequired: "This field is required",
-    invalidEmail: "Please enter a valid email",
-    invalidWhatsapp: "Must start with +58 followed by numbers only",
-    deviceTypeError: "Device must be iPhone 12+, Samsung S22+, or Pixel 6+",
-    connectionWarning: "Warning: Fibra Óptica is recommended. Your application may be automatically rejected.",
-    footer: "© 2026 ByP Solutions · Premium Virtual Assistant Talent",
-  },
-  es: {
-    brand: "ByP Solutions",
-    tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
-    step: "Paso",
-    of: "de",
-    next: "Continuar",
-    back: "Atrás",
-    submit: "Enviar Solicitud",
-    submitting: "Enviando...",
-    optional: "Opcional",
-    fastTrackTitle: "Solicitud Express",
-    fastTrackSub: "Sube tu CV o exportación de LinkedIn. El analizador lee tu archivo y pre-llena solo lo que puede extraer.",
-    dropCV: "Arrastra tu CV (PDF / DOCX) o haz clic para subir",
-    parsing: "Leyendo el texto de tu CV y extrayendo datos verificables del perfil...",
-    parsedOK: "Datos reales del CV extraídos. Revisa y ajusta a continuación.",
-    parseEmpty: "No se encontró texto legible. Si es un PDF escaneado, sube un PDF/DOCX con texto o llena el formulario manualmente.",
-    parseFilled: "Completado desde tu CV",
-    parseNoFields: "El archivo se pudo leer, pero no se encontraron campos de perfil compatibles. Completa el formulario manualmente.",
-    parseNoFile: "No se seleccionó ningún archivo.",
-    parsePdfLoad: "El lector de PDF no cargó. Actualiza la página e inténtalo de nuevo.",
-    parseDocxLoad: "El lector de DOCX no cargó. Actualiza la página e inténtalo de nuevo.",
-    parseOldDoc: "Los archivos .doc antiguos no se pueden leer de forma confiable en el navegador. Exporta tu CV como PDF o DOCX.",
-    parseUnsupported: "Tipo de archivo no compatible. Sube un CV en PDF, DOCX o TXT.",
-    skipParse: "Omitir y llenar manualmente",
-    hardGateTitle: "Filtros Eliminatorios",
-    hardGateSubtitle: "Requisitos técnicos mínimos para calificar en este rol",
-    profileTitle: "Perfil y Trazabilidad",
-    profileSubtitle: "Información personal y detalles de referencia",
-    logisticsTitle: "Logística y Ubicación",
-    logisticsSubtitle: "Dirección de entrega y detalles del entorno",
-    commitmentTitle: "Compromiso y Pagos",
-    commitmentSubtitle: "Disponibilidad de tiempo y preferencias de pago",
-    deviceType: "Tipo de Dispositivo",
-    deviceTypePh: "Selecciona tu modelo de dispositivo",
-    connectionType: "Tipo de Conexión",
-    connectionTypePh: "Selecciona tu tipo de conexión a internet",
-    uploadSpeed: "Velocidad de Subida",
-    uploadSpeedPh: "Ej: 100 Mbps, 1 Gbps",
-    uploadSpeedFile: "O sube una captura del test de velocidad",
-    idNumber: "Número de Cédula",
-    idNumberPh: "Ej: V-12345678",
-    recruiterAssigned: "Reclutador Asignado",
-    recruiterAssignedPh: "Auto-completado desde el enlace",
-    referredBy: "Referido Por",
-    referredByPh: "Quién te refirió? (opcional - gana $20 de bono)",
-    fullName: "Nombre Completo",
-    fullNamePh: "ej. María Rodríguez",
-    email: "Correo Electrónico",
-    emailPh: "tu@ejemplo.com",
-    whatsapp: "Número de WhatsApp",
-    address: "Dirección Exacta",
-    addressPh: "Ej: Calle Principal, Caracas, Venezuela",
-    referencePoint: "Punto de Referencia / Detalles de Entrega",
-    referencePointPh: "Puntos de referencia, instrucciones de entrega, etc.",
-    environmentType: "Tipo de Entorno",
-    environmentTypePh: "Selecciona tu entorno de trabajo",
-    domesticEnv: "Entorno Doméstico (Rutinas de casa)",
-    commercialEnv: "Entorno Comercial / Negocio (B2B)",
-    businessName: "Nombre y Rubro del Negocio",
-    businessNamePh: "Ej: Tienda el Sol - Retail",
-    paymentMethod: "Método de Pago Preferido",
-    paymentMethodPh: "Selecciona método de pago",
-    binancePay: "Binance Pay (USDT)",
-    zelle: "Zelle",
-    pagoMovil: "Pago Móvil",
-    timeCommitment: "Compromiso de Tiempo",
-    timeCommitmentLabel: "Confirmo que tengo disponibilidad para grabar entre 4 y 5 horas diarias para alcanzar la meta de 100 horas mensuales.",
-    privacyAcceptance: "Aceptación de Privacidad",
-    privacyAcceptanceLabel: "Entiendo que este rol requiere grabar en primera persona, evitando capturar rostros identificables, menores de edad o información financiera.",
-    pcSpecs: "Captura de Especificaciones del PC",
-    pcSpecsHint: "Sube una captura de pantalla de las especificaciones de tu PC.",
-    speedTest: "Captura del Test de Velocidad",
-    speedTestHint: "Sube una captura desde Speedtest.net mostrando tu velocidad de red.",
-    cvDoc: "CV / Documento Principal",
-    cvDocHint: "Sube tu CV o documento principal (PDF).",
-    uploadHere: "Haz clic o arrastra el archivo aquí",
-    yes: "Sí",
-    no: "No",
-    applicationSubmitted: "Solicitud Enviada",
-    applicationSubmittedMsg: "Tu solicitud ha sido enviada. Nuestro equipo de reclutamiento la revisará dentro de 3-5 días hábiles.",
-    backHome: "Enviar otra solicitud",
-    hardGateFailed: "Solicitud No Aceptada",
-    hardGateFailedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
-    fieldRequired: "Este campo es obligatorio",
-    invalidEmail: "Ingresa un correo válido",
-    invalidWhatsapp: "Debe comenzar con +58 seguido solo de números",
-    deviceTypeError: "El dispositivo debe ser iPhone 12+, Samsung S22+, o Pixel 6+",
-    connectionWarning: "Advertencia: Se recomienda Fibra Óptica. Tu solicitud puede ser rechazada automáticamente.",
-    footer: "© 2026 ByP Solutions · Talento Premium de Asistentes Virtuales",
-  },
+const I18N: Record<string, string> = {
+  brand: "ByP Solutions",
+  tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
+  step: "Paso",
+  of: "de",
+  next: "Continuar",
+  back: "Atrás",
+  submit: "Enviar Solicitud",
+  submitting: "Enviando...",
+  optional: "Opcional",
+  fastTrackTitle: "Solicitud Express",
+  fastTrackSub: "Sube tu CV o exportación de LinkedIn. El analizador lee tu archivo y pre-llena solo lo que puede extraer.",
+  dropCV: "Arrastra tu CV (PDF / DOCX) o haz clic para subir",
+  parsing: "Leyendo el texto de tu CV y extrayendo datos verificables del perfil...",
+  parsedOK: "Datos reales del CV extraídos. Revisa y ajusta a continuación.",
+  parseEmpty: "No se encontró texto legible. Si es un PDF escaneado, sube un PDF/DOCX con texto o llena el formulario manualmente.",
+  parseFilled: "Completado desde tu CV",
+  parseNoFields: "El archivo se pudo leer, pero no se encontraron campos de perfil compatibles. Completa el formulario manualmente.",
+  parseNoFile: "No se seleccionó ningún archivo.",
+  parsePdfLoad: "El lector de PDF no cargó. Actualiza la página e inténtalo de nuevo.",
+  parseDocxLoad: "El lector de DOCX no cargó. Actualiza la página e inténtalo de nuevo.",
+  parseOldDoc: "Los archivos .doc antiguos no se pueden leer de forma confiable en el navegador. Exporta tu CV como PDF o DOCX.",
+  parseUnsupported: "Tipo de archivo no compatible. Sube un CV en PDF, DOCX o TXT.",
+  skipParse: "Omitir y llenar manualmente",
+  hardGateTitle: "Filtros Eliminatorios",
+  hardGateSubtitle: "Requisitos técnicos mínimos para calificar en este rol",
+  profileTitle: "Perfil y Trazabilidad",
+  profileSubtitle: "Información personal y detalles de referencia",
+  logisticsTitle: "Logística y Ubicación",
+  logisticsSubtitle: "Dirección de entrega y detalles del entorno",
+  commitmentTitle: "Compromiso y Pagos",
+  commitmentSubtitle: "Disponibilidad de tiempo y preferencias de pago",
+  deviceType: "Tipo de Dispositivo",
+  deviceTypePh: "Selecciona tu modelo de dispositivo",
+  connectionType: "Tipo de Conexión",
+  connectionTypePh: "Selecciona tu tipo de conexión a internet",
+  uploadSpeed: "Velocidad de Subida",
+  uploadSpeedPh: "Ej: 100 Mbps, 1 Gbps",
+  uploadSpeedFile: "O sube una captura del test de velocidad",
+  idNumber: "Número de Cédula",
+  idNumberPh: "Ej: V-12345678",
+  recruiterAssigned: "Reclutador Asignado",
+  recruiterAssignedPh: "Auto-completado desde el enlace",
+  referredBy: "Referido Por",
+  referredByPh: "Quién te refirió? (opcional - gana $20 de bono)",
+  fullName: "Nombre Completo",
+  fullNamePh: "ej. María Rodríguez",
+  email: "Correo Electrónico",
+  emailPh: "tu@ejemplo.com",
+  whatsapp: "Número de WhatsApp",
+  address: "Dirección Exacta",
+  addressPh: "Ej: Calle Principal, Caracas, Venezuela",
+  referencePoint: "Punto de Referencia / Detalles de Entrega",
+  referencePointPh: "Puntos de referencia, instrucciones de entrega, etc.",
+  environmentType: "Tipo de Entorno",
+  environmentTypePh: "Selecciona tu entorno de trabajo",
+  domesticEnv: "Entorno Doméstico (Rutinas de casa)",
+  commercialEnv: "Entorno Comercial / Negocio (B2B)",
+  businessName: "Nombre y Rubro del Negocio",
+  businessNamePh: "Ej: Tienda el Sol - Retail",
+  paymentMethod: "Método de Pago Preferido",
+  paymentMethodPh: "Selecciona método de pago",
+  binancePay: "Binance Pay (USDT)",
+  zelle: "Zelle",
+  pagoMovil: "Pago Móvil",
+  timeCommitment: "Compromiso de Tiempo",
+  timeCommitmentLabel: "Confirmo que tengo disponibilidad para grabar entre 4 y 5 horas diarias para alcanzar la meta de 100 horas mensuales.",
+  privacyAcceptance: "Aceptación de Privacidad",
+  privacyAcceptanceLabel: "Entiendo que este rol requiere grabar en primera persona, evitando capturar rostros identificables, menores de edad o información financiera.",
+  pcSpecs: "Captura de Especificaciones del PC",
+  pcSpecsHint: "Sube una captura de pantalla de las especificaciones de tu PC.",
+  speedTest: "Captura del Test de Velocidad",
+  speedTestHint: "Sube una captura desde Speedtest.net mostrando tu velocidad de red.",
+  cvDoc: "CV / Documento Principal",
+  cvDocHint: "Sube tu CV o documento principal (PDF).",
+  uploadHere: "Haz clic o arrastra el archivo aquí",
+  yes: "Sí",
+  no: "No",
+  applicationSubmitted: "Solicitud Enviada",
+  applicationSubmittedMsg: "Tu solicitud ha sido enviada. Nuestro equipo de reclutamiento la revisará dentro de 3-5 días hábiles.",
+  backHome: "Enviar otra solicitud",
+  hardGateFailed: "Solicitud No Aceptada",
+  hardGateFailedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
+  fieldRequired: "Este campo es obligatorio",
+  invalidEmail: "Ingresa un correo válido",
+  invalidWhatsapp: "Debe comenzar con +58 seguido solo de números",
+  deviceTypeError: "El dispositivo debe ser iPhone 12+, Samsung S22+, o Pixel 6+",
+  connectionWarning: "Advertencia: Se recomienda Fibra Óptica. Tu solicitud puede ser rechazada automáticamente.",
+  footer: "© 2026 ByP Solutions · Talento Premium de Asistentes Virtuales",
+  loginTitle: "Acceso a Aplicación",
+  loginSubtitle: "Ingresa tu correo y contraseña para continuar",
+  loginEmail: "Correo Electrónico",
+  loginEmailPh: "tu@ejemplo.com",
+  loginPassword: "Contraseña",
+  loginButton: "Ingresar",
+  loginError: "Credenciales inválidas. Por favor, intenta de nuevo.",
 };
 
 // ========== STATIC OPTIONS ==========
@@ -484,25 +397,6 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
   );
 }
 
-function LangSwitch({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) {
-  return (
-    <div className="flex items-center gap-2 glass rounded-full p-1 pr-2">
-      <button
-        onClick={() => setLang("en")}
-        className={cn("px-3 py-1.5 rounded-full text-xs font-bold transition", lang === "en" ? "bg-white text-black" : "text-zinc-400 hover:text-white")}
-      >
-        EN
-      </button>
-      <button
-        onClick={() => setLang("es")}
-        className={cn("px-3 py-1.5 rounded-full text-xs font-bold transition", lang === "es" ? "bg-white text-black" : "text-zinc-400 hover:text-white")}
-      >
-        ES
-      </button>
-    </div>
-  );
-}
-
 function StepBar({ step, total, t }: { step: number; total: number; t: Record<string, string> }) {
   const pct = (step / (total - 1)) * 100;
   const stepKeys = ["hardGateTitle", "profileTitle", "logisticsTitle", "commitmentTitle"];
@@ -669,14 +563,7 @@ function Dropzone({
 
 // ========== MAIN APP ==========
 export default function FormApp() {
-  const [lang, setLang] = useState<Lang>(() => {
-    if (typeof navigator !== "undefined") {
-      const browserLang = (navigator.language || (navigator as any).userLanguage || "").toLowerCase();
-      if (browserLang.startsWith("es")) return "es";
-    }
-    return "en";
-  });
-  const t = I18N[lang];
+  const t = I18N;
   const [step, setStep] = useState(0);
   const total = 4;
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -685,10 +572,25 @@ export default function FormApp() {
   const [showError, setShowError] = useState<string | null>(null);
   const [recruiterId, setRecruiterId] = useState<string>("");
   const [connectionWarning, setConnectionWarning] = useState(false);
+  const [user, setUser] = useState<{ email?: string } | null>(null);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setRecruiterId(params.get("rid") || "");
+  }, []);
+
+  useEffect(() => {
+    const checkSession = async () => {
+      const { session } = await getSession();
+      if (session?.user) {
+        setUser({ email: session.user.email ?? undefined });
+      }
+    };
+    checkSession();
   }, []);
 
   // ===== Form State =====
@@ -757,6 +659,26 @@ export default function FormApp() {
   // ===== Helpers =====
   const upd = (k: keyof FormState, v: any) => setForm((f) => ({ ...f, [k]: v }));
 
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError("");
+    setLoggingIn(true);
+    try {
+      const { error } = await signIn(loginEmail, loginPassword);
+      if (error) throw new Error(error.message || "Credenciales inválidas");
+      const { session } = await getSession();
+      if (session?.user) {
+        const email = session.user.email ?? loginEmail;
+        setUser({ email });
+        setForm((f) => ({ ...f, email }));
+      }
+    } catch (err: any) {
+      setLoginError(err.message || "Error al iniciar sesión");
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
   // ===== Validation =====
   const validateStep = () => {
     const e: Record<string, string> = {};
@@ -775,8 +697,6 @@ export default function FormApp() {
       if (!form.id_number.trim()) e.id_number = t.fieldRequired;
       if (!form.whatsapp.trim()) e.whatsapp = t.fieldRequired;
       else if (!whatsappRx.test(form.whatsapp.trim())) e.whatsapp = t.invalidWhatsapp;
-      if (!form.email.trim()) e.email = t.fieldRequired;
-      else if (!emailRx.test(form.email)) e.email = t.invalidEmail;
     }
     if (step === 2) {
       if (!form.address.trim()) e.address = t.fieldRequired;
@@ -961,6 +881,73 @@ export default function FormApp() {
     );
   }
 
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-5 relative">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse at center top, rgba(183,156,255,0.28), transparent 60%), radial-gradient(ellipse at 80% 20%, rgba(154,215,229,0.22), transparent 55%), radial-gradient(ellipse at 20% 80%, rgba(255,215,186,0.20), transparent 55%)",
+          }}
+        />
+        <div className="glass-strong rounded-3xl p-8 md:p-10 max-w-md w-full fade-in relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 via-transparent to-cyan-400/10 pointer-events-none" />
+          <div className="relative">
+            <div className="flex justify-center mb-6">
+              <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-14 h-14 rounded-2xl object-cover ring-1 ring-white/15" />
+            </div>
+            <h2 className="text-2xl font-extrabold text-white text-center mb-1">{t.loginTitle}</h2>
+            <p className="text-zinc-400 text-sm text-center mb-8">{t.loginSubtitle}</p>
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">{t.loginEmail}</label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                  placeholder={t.loginEmailPh}
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">{t.loginPassword}</label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="w-full h-12 px-4 rounded-xl bg-slate-900/50 border border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
+                  placeholder="••••••••"
+                  required
+                  minLength={6}
+                />
+              </div>
+              {loginError && (
+                <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-4 py-3">
+                  {loginError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className={cn(
+                  "w-full h-12 rounded-xl font-bold text-white transition-all",
+                  "bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500",
+                  "disabled:opacity-50 disabled:cursor-not-allowed",
+                  "shadow-lg shadow-indigo-500/25"
+                )}
+              >
+                {loggingIn ? "Cargando..." : t.loginButton}
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen relative">
       {/* Top decorative grid */}
@@ -982,32 +969,31 @@ export default function FormApp() {
           </div>
           <div>
             <div className="font-extrabold tracking-tight text-white text-lg leading-tight">ByP Solutions</div>
-            <div className="text-[10px] mono uppercase tracking-[0.25em] text-zinc-500">
-              {lang === "en" ? "Talent Network" : "Red de Talento"}
+          <div className="text-[10px] mono uppercase tracking-[0.25em] text-zinc-500">
+               Red de Talento
             </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <LangSwitch lang={lang} setLang={setLang} />
         </div>
       </header>
 
       {/* HERO */}
       <section className="max-w-6xl mx-auto px-5 pt-4 pb-8 relative z-10">
         <div className="flex items-center gap-2 mb-4">
-          <span className="chip">
-            <span className="relative w-2 h-2 bg-violet-400 rounded-full pulse-dot" />{" "}
-            {lang === "en" ? "Now accepting applications" : "Postulaciones abiertas"}
-          </span>
+              <span className="chip">
+              <span className="relative w-2 h-2 bg-violet-400 rounded-full pulse-dot" />{" "}
+              Postulaciones abiertas
+            </span>
           <span
             className="chip"
             style={{ background: "rgba(154,215,229,0.22)", borderColor: "rgba(8,121,143,0.18)", color: "#08798f" }}
           >
-            {lang === "en" ? "Asistentes Virtuales" : "Asistentes Virtuales"}
+            Asistentes Virtuales
           </span>
         </div>
         <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-[1.05] grad-text">
-          {lang === "en" ? "Join the future of remote talent." : "Únete al futuro del talento remoto."}
+          Únete al futuro del talento remoto.
         </h1>
         <p className="text-zinc-400 mt-4 max-w-2xl text-base md:text-lg">{t.tagline}.</p>
       </section>
@@ -1080,9 +1066,7 @@ export default function FormApp() {
                 <div className="glass rounded-xl p-4 flex gap-3 items-start text-xs text-zinc-400">
                   <div className="text-xl">🔒</div>
                   <div>
-                    {lang === "en"
-                      ? "All uploads are encrypted in transit and used solely for verification purposes. ByP Solutions never shares your data with third parties."
-                      : "Todas las cargas se cifran en tránsito y se utilizan únicamente para verificación. ByP Solutions nunca comparte tus datos con terceros."}
+                    Todas las cargas se cifran en tránsito y se utilizan únicamente para verificación. ByP Solutions nunca comparte tus datos con terceros.
                   </div>
                 </div>
               </div>
@@ -1135,9 +1119,9 @@ export default function FormApp() {
                         <div className="py-4">
                           <div className="text-4xl mb-3">📄</div>
                           <div className="font-semibold text-white">{t.dropCV}</div>
-                          <div className="text-xs text-zinc-500 mt-2 mono">
-                            {lang === "en" ? "PDF · DOCX · LinkedIn export" : "PDF · DOCX · exportación de LinkedIn"}
-                          </div>
+                      <div className="text-xs text-zinc-500 mt-2 mono">
+                        PDF · DOCX · exportación de LinkedIn
+                      </div>
                         </div>
                       )}
                       {parseState === "parsing" && (
@@ -1230,22 +1214,13 @@ export default function FormApp() {
                   </Field>
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-6">
+                <div className="max-w-md">
                   <Field label={t.whatsapp} error={errors.whatsapp}>
                     <input
                       className="field"
                       placeholder="+584121234567"
                       value={form.whatsapp}
                       onChange={(e) => upd("whatsapp", e.target.value)}
-                    />
-                  </Field>
-                  <Field label={t.email} error={errors.email}>
-                    <input
-                      className="field"
-                      type="email"
-                      placeholder={t.emailPh}
-                      value={form.email}
-                      onChange={(e) => upd("email", e.target.value)}
                     />
                   </Field>
                 </div>
@@ -1434,7 +1409,7 @@ export default function FormApp() {
                 ← {t.back}
               </button>
               <div className="text-[10px] mono text-zinc-600 hidden md:block">
-                {lang === "en" ? "All fields are encrypted · GDPR compliant" : "Todos los campos están cifrados · Cumple GDPR"}
+                Todos los campos están cifrados · Cumple GDPR
               </div>
               {step < total - 1 ? (
                 <button onClick={next} className="btn btn-primary">
