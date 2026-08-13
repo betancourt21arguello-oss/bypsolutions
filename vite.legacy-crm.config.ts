@@ -8,6 +8,7 @@ const __dirname = path.dirname(__filename);
 
 export default defineConfig({
   plugins: [viteSingleFile()],
+  base: './',
   build: {
     emptyOutDir: false,
     rollupOptions: {

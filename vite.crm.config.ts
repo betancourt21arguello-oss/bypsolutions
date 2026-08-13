@@ -30,6 +30,7 @@ export default defineConfig({
       },
     } as any,
   ],
+  base: './',
   build: {
     emptyOutDir: false,
     outDir: "dist/aitrainer/crm",
