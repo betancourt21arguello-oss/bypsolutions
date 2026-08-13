@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { GoogleMap, LoadScript, Autocomplete, Marker } from "@react-google-maps/api";
 import clsx from "clsx";
 
-const GOOGLE_MAPS_LIBRARIES = ["places"];
+const GOOGLE_MAPS_LIBRARIES = ["places"] as any;
 import {
   supabase,
   HAS_SUPABASE,
@@ -155,6 +155,7 @@ export default function App() {
   const [regPassword, setRegPassword] = useState("");
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
+  const idPhotoFileRef = useRef<File | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
@@ -474,6 +475,14 @@ export default function App() {
         }
       }
 
+      // Upload ID photo to Supabase storage if available
+      let idPhotoUrl: string | null = null;
+      if (idPhotoFileRef.current) {
+        const ext = idPhotoFileRef.current.name.split(".").pop() || "jpg";
+        const photoPath = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        idPhotoUrl = await uploadFileToSupabase("applications", photoPath, idPhotoFileRef.current);
+      }
+
       const payload: Record<string, any> = {
         full_name: form.step2_full_name,
         id_number: form.step2_id_number,
@@ -488,7 +497,7 @@ export default function App() {
         referred_by: form.step2_referred_by || null,
         recruiter_id: form.step2_recruiter_id,
         phone_model: form.step0_phone_model,
-        id_photo_url: form.step2_id_photo_url,
+        id_photo_url: idPhotoUrl,
         hardware_status: form.step2_hardware_status,
         detected_model: form.step2_detected_model,
         signature_url: form.step4_signature_url,
@@ -518,6 +527,7 @@ export default function App() {
     setRegPassword("");
     setError(null);
     setMapCenter({ lat: 8.0, lng: -66.0 });
+    idPhotoFileRef.current = null;
   }, []);
 
   const totalSteps = 5;
@@ -842,6 +852,7 @@ export default function App() {
               </div>
               <HardwareValidatorID
                 onChange={({ photoFile, hardware_status, detected_model }) => {
+                  idPhotoFileRef.current = photoFile;
                   update({
                     step2_id_photo_url: photoFile ? URL.createObjectURL(photoFile) : null,
                     step2_hardware_status: hardware_status,

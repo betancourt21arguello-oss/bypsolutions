@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export interface Recruiter {
   id: string;
   full_name: string;
@@ -5,7 +7,7 @@ export interface Recruiter {
 }
 
 export async function getRecruiterFromQuery(
-  supabase: { from: (table: string) => { select: (cols: string) => { or: (cond: string) => { single: () => Promise<{ data: Recruiter | null }> } } } } | null
+  supabase: SupabaseClient | null
 ): Promise<Recruiter | null> {
   if (!supabase) return null;
 
@@ -14,13 +16,14 @@ export async function getRecruiterFromQuery(
   if (!reclutador) return null;
 
   try {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("recruiters")
       .select("id, full_name, email")
       .or(`full_name.eq."${reclutador}",email.eq."${reclutador}"`)
-      .single();
+      .maybeSingle();
 
-    return data;
+    if (error) return null;
+    return data as Recruiter | null;
   } catch {
     return null;
   }

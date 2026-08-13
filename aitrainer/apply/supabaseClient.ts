@@ -108,12 +108,12 @@ export async function saveApplication(
 
   if (files?.devicePhoto) {
     const ext = files.devicePhoto.name.split(".").pop() || "jpg";
-    const path = `applications/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
     devicePhotoUrl = await uploadFileToSupabase("applications", path, files.devicePhoto);
   }
 
   if (files?.signatureBlob) {
-    const path = `signatures/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
+    const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
     signatureUrl = await uploadFileToSupabase("signatures", path, files.signatureBlob as File);
   }
 
@@ -231,7 +231,7 @@ export function checkConnectionType(type: string): boolean {
 
 export async function saveDigitalSignature(blob: Blob): Promise<string> {
   const file = new File([blob], `signature_${Date.now()}.png`, { type: "image/png" });
-  const path = `signatures/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
+  const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`;
   return uploadFileToSupabase("signatures", path, file);
 }
 
