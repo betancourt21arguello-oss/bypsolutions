@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { GoogleMap, LoadScript, Autocomplete, Marker } from "@react-google-maps/api";
 import clsx from "clsx";
+
+const GOOGLE_MAPS_LIBRARIES = ["places"];
 import {
   supabase,
   HAS_SUPABASE,
@@ -24,18 +26,8 @@ type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   googleMapsApiKey: "AIzaSyDmyZYgJ484fpqULE8KIwHrBhUq7NYH-Wk",
-  addressValidation: "Validación de Dirección",
-  addressValidationDesc: "Por favor, valida tu dirección exacta en el mapa.",
-  addressValidationSuccess: "Dirección validada con éxito.",
-  addressValidationError: "No se pudo validar la dirección. Por favor, inténtalo de nuevo.",
-  validateAddress: "Validar Dirección",
-  addressNotFound: "Dirección no encontrada. Por favor, verifica la dirección ingresada.",
+   addressNotFound: "Dirección no encontrada. Por favor, verifica la dirección ingresada.",
   addressNotValid: "La dirección no es válida. Por favor, selecciona una dirección válida del mapa.",
-  addressValidated: "Dirección validada.",
-  addressNotValidated: "Dirección no validada.",
-  addressValidationPending: "Validación de dirección pendiente.",
-  addressValidationFailed: "Falló la validación de la dirección.",
-  addressValidationLoading: "Validando dirección...",
   addressPickFromMap: "También puedes escribir y elegir tu dirección en las sugerencias, o hacer clic en el mapa para seleccionar tu ubicación exacta.",
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
@@ -161,9 +153,7 @@ export default function App() {
   const [submitted, setSubmitted] = useState(false);
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
-  const [addressValidated, setAddressValidated] = useState(false);
-  const [addressValidationLoading, setAddressValidationLoading] = useState(false);
-  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -297,10 +287,6 @@ export default function App() {
       setError(I18N.fieldRequired);
       return false;
     }
-    if (!addressValidated) {
-      setError(I18N.addressNotValid);
-      return false;
-    }
     if (!form.step2_environment_type) {
       setError(I18N.fieldRequired);
       return false;
@@ -317,7 +303,7 @@ export default function App() {
       return false;
     }
     return true;
-  }, [form, addressValidated]);
+  }, [form]);
 
   const validateStep4 = useCallback((): boolean => {
     if (!form.step4_signature_url) {
@@ -416,41 +402,6 @@ export default function App() {
     }
   }, [initCanvas, update]);
 
-  const validateAddress = useCallback(async () => {
-    const address = form.step2_address.trim();
-    if (!address) {
-      setError(I18N.fieldRequired);
-      return;
-    }
-    setAddressValidationLoading(true);
-    setError(null);
-    try {
-      const apiKey = I18N.googleMapsApiKey;
-      const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${apiKey}`;
-      const response = await fetch(url);
-      const data = await response.json();
-      if (data.status === "OK" && data.results && data.results.length > 0) {
-        const result = data.results[0];
-        const location = result.geometry.location;
-        setMapCenter({ lat: location.lat, lng: location.lng });
-        update({
-          step2_lat: location.lat,
-          step2_lng: location.lng,
-          step2_address_components: JSON.stringify(result.address_components),
-        });
-        setAddressValidated(true);
-      } else {
-        setAddressValidated(false);
-        setError(I18N.addressNotFound);
-      }
-    } catch (e: any) {
-      setAddressValidated(false);
-      setError(e.message || I18N.addressValidationError);
-    } finally {
-      setAddressValidationLoading(false);
-    }
-  }, [form.step2_address, update]);
-
   const onPlaceSelected = useCallback(() => {
     const ac = autocompleteRef.current;
     if (!ac) return;
@@ -466,7 +417,6 @@ export default function App() {
       step2_lng: lng,
       step2_address_components: JSON.stringify(place.address_components || []),
     });
-    setAddressValidated(true);
   }, [form.step2_address, update]);
 
   const onMapClick = useCallback(
@@ -475,7 +425,6 @@ export default function App() {
       const lng = e.latLng?.lng();
       if (lat == null || lng == null) return;
       setMapCenter({ lat, lng });
-      setAddressValidationLoading(true);
       setError(null);
       try {
         const apiKey = I18N.googleMapsApiKey;
@@ -490,16 +439,11 @@ export default function App() {
             step2_lng: lng,
             step2_address_components: JSON.stringify(result.address_components),
           });
-          setAddressValidated(true);
         } else {
-          setAddressValidated(false);
           setError(I18N.addressNotFound);
         }
       } catch (err: any) {
-        setAddressValidated(false);
         setError(err.message || I18N.addressValidationError);
-      } finally {
-        setAddressValidationLoading(false);
       }
     },
     [update]
@@ -573,9 +517,7 @@ export default function App() {
     setRegEmail("");
     setRegPassword("");
     setError(null);
-    setAddressValidated(false);
-    setAddressValidationLoading(false);
-    setMapCenter(null);
+    setMapCenter({ lat: 8.0, lng: -66.0 });
   }, []);
 
   const totalSteps = 5;
@@ -585,7 +527,7 @@ export default function App() {
       : Number(step);
 
   return (
-    <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={["places"]}>
+    <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
     <div className="min-h-screen pb-12">
       <header className="pt-8 pb-4 px-5 text-center">
         <img
@@ -803,6 +745,7 @@ export default function App() {
                   options={{
                     types: ["address"],
                     fields: ["formatted_address", "geometry", "address_components"],
+                    componentRestrictions: { country: "VE" },
                   }}
                 >
                   <input
@@ -811,38 +754,12 @@ export default function App() {
                     value={form.step2_address}
                     onChange={(e) => {
                       update({ step2_address: e.target.value });
-                      setAddressValidated(false);
                     }}
                   />
                 </Autocomplete>
-                <button
-                  type="button"
-                  onClick={validateAddress}
-                  disabled={addressValidationLoading || !form.step2_address.trim()}
-                  className={clsx(
-                    "btn btn-primary w-full justify-center mt-2",
-                    (addressValidationLoading || !form.step2_address.trim()) &&
-                      "opacity-40 pointer-events-none"
-                  )}
-                >
-                  {addressValidationLoading
-                    ? I18N.addressValidationLoading
-                    : I18N.validateAddress}
-                </button>
                 <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
                   {I18N.addressPickFromMap}
                 </p>
-                {addressValidated ? (
-                  <p className="text-xs mt-2 font-medium" style={{ color: "var(--good)" }}>
-                    {I18N.addressValidated}
-                  </p>
-                ) : (
-                  form.step2_address.trim() && (
-                    <p className="text-xs mt-2 font-medium" style={{ color: "var(--warn)" }}>
-                      {I18N.addressNotValidated}
-                    </p>
-                  )
-                )}
                 {mapCenter && (
                   <div className="mt-3 rounded-xl overflow-hidden border cursor-crosshair" style={{ borderColor: "var(--line)" }}>
                     <GoogleMap
@@ -850,7 +767,19 @@ export default function App() {
                       center={mapCenter}
                       zoom={16}
                       onClick={onMapClick}
-                      options={{ disableDefaultUI: true, zoomControl: true }}
+                      options={{
+                        disableDefaultUI: true,
+                        zoomControl: true,
+                        restriction: {
+                          latLngBounds: {
+                            north: 12.5,
+                            south: 0.5,
+                            east: -59.8,
+                            west: -73.4,
+                          },
+                          strictBounds: true,
+                        },
+                      }}
                     >
                       <Marker position={mapCenter} />
                     </GoogleMap>
