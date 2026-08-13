@@ -725,17 +725,6 @@ export default function App() {
             </button>
           </form>
 
-          <div className="mt-6 pt-6 border-t border-pastel-blue/20 text-center">
-            <p className="text-pastel-muted text-xs mb-3">
-              ¿Eres un nuevo reclutador?
-            </p>
-            <a
-              href={`${window.location.pathname}?register=open`}
-              className="text-sm font-bold text-pastel-blue hover:underline"
-            >
-              Registrar como Reclutador →
-            </a>
-          </div>
         </motion.div>
       </div>
     </div>
