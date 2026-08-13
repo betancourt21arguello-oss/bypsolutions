@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 export interface RecruiterPayload {
   full_name: string;
   email: string;
+  password: string;
   phone?: string;
   id_number?: string;
   team_capacity?: number;
@@ -28,9 +29,31 @@ export async function submitRecruiter(
     return { ok: false, error: "Supabase no está configurado." };
   }
 
-  const id = crypto.randomUUID();
+  // 1. Create the Supabase Auth user first
+  const { data: authData, error: authError } = await supabase.auth.signUp({
+    email: payload.email,
+    password: payload.password,
+    options: {
+      data: {
+        full_name: payload.full_name,
+        role: payload.role ?? "recruiter",
+      },
+    },
+  });
+
+  if (authError) {
+    return { ok: false, error: authError.message };
+  }
+
+  if (!authData.user) {
+    return { ok: false, error: "No se pudo crear el usuario." };
+  }
+
+  const userId = authData.user.id;
+
+  // 2. Insert the recruiter profile using the auth user's ID
   const record = {
-    id,
+    id: userId,
     full_name: payload.full_name,
     email: payload.email,
     phone: payload.phone ?? null,
@@ -45,15 +68,23 @@ export async function submitRecruiter(
     created_at: new Date().toISOString(),
   };
 
-  const { data, error } = await supabase
+  const { error: insertError } = await supabase
     .from("recruiters")
-    .insert(record)
-    .select("*")
-    .single();
+    .insert(record);
 
-  if (error) {
-    return { ok: false, error: error.message };
+  if (insertError) {
+    return { ok: false, error: insertError.message };
   }
 
-  return { ok: true, id: data?.id ?? id };
+  // 3. Save the contract/signature if provided
+  if (payload.signature_url) {
+    await supabase.from("contracts").insert({
+      recruiter_id: userId,
+      signature_url: payload.signature_url,
+      ip_address: null,
+    });
+  }
+
+  // The user is now automatically logged in after signUp
+  return { ok: true, id: userId };
 }

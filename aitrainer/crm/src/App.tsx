@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { HAS_SUPABASE } from "./lib/supabase";
+import { HAS_SUPABASE, supabase } from "./lib/supabase";
 import { submitRecruiter } from "./lib/recruiters";
 import SignaturePad from "./components/SignaturePad";
 
@@ -36,12 +36,28 @@ const AGREEMENT_SECTIONS: { title: string; body: string }[] = [
 const ACCEPTANCE_LABEL =
   "Acepto los términos de esta alianza comercial, la estructura de pagos de ByP Solutions y las polítiques de confidencialidad aquí descritas.";
 
+interface RecruiterProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  team_capacity: number;
+}
+
 export default function App() {
   const params = new URLSearchParams(window.location.search);
   const open = params.get("register") === "open";
 
+  // Auth state
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const [loggedInUser, setLoggedInUser] = useState<{ id: string; email: string } | null>(null);
+  const [recruiterProfile, setRecruiterProfile] = useState<RecruiterProfile | null>(null);
+
+  // Form state
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [teamCapacity, setTeamCapacity] = useState(20);
@@ -59,6 +75,163 @@ export default function App() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Check for existing session on mount
+  useEffect(() => {
+    const checkSession = async () => {
+      if (!supabase) {
+        setSessionChecked(true);
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) {
+        setLoggedInUser({
+          id: data.session.user.id,
+          email: data.session.user.email ?? "",
+        });
+
+        // Load recruiter profile
+        const { data: profile } = await supabase
+          .from("recruiters")
+          .select("id, full_name, email, role, team_capacity")
+          .eq("id", data.session.user.id)
+          .maybeSingle();
+
+        if (profile) {
+          setRecruiterProfile(profile);
+        }
+      }
+      setSessionChecked(true);
+    };
+
+    checkSession();
+
+    // Listen for auth changes
+    let subscription: { unsubscribe: () => void } | undefined;
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange(
+        async (_event, session) => {
+          if (session?.user) {
+            setLoggedInUser({
+              id: session.user.id,
+              email: session.user.email ?? "",
+            });
+          } else {
+            setLoggedInUser(null);
+            setRecruiterProfile(null);
+          }
+        }
+      );
+      subscription = data.subscription;
+    }
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+      setLoggedInUser(null);
+      setRecruiterProfile(null);
+    }
+  };
+
+  // Loading state
+  if (!sessionChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="glass-strong max-w-md w-full rounded-3xl p-10 text-center">
+          <div className="w-12 h-12 border-4 border-pastel-blue border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-pastel-muted text-sm">Cargando...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Portal view for logged-in users
+  if (loggedInUser) {
+    return (
+      <div className="min-h-screen p-4 md:p-8">
+        <div className="max-w-3xl mx-auto">
+          <header className="flex items-center justify-between mb-8">
+            <div className="flex items-center gap-3">
+              <img
+                src="https://bypsolutionsbpo.com/img/logo.png"
+                alt="ByP Solutions"
+                className="h-10 w-auto"
+              />
+              <div>
+                <h1 className="text-lg font-extrabold text-pastel-text">
+                  Portal de Reclutador
+                </h1>
+                <p className="text-pastel-muted text-xs">ByP Solutions</p>
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="btn btn-ghost text-sm"
+            >
+              Cerrar Sesión
+            </button>
+          </header>
+
+          <div className="glass rounded-3xl p-6 md:p-8 mb-6">
+            <h2 className="text-lg font-bold text-pastel-text mb-4">
+              Bienvenido/a {recruiterProfile?.full_name || loggedInUser.email}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-2xl bg-white/70 border border-pastel-blue/30">
+                <div className="label mb-1">Email</div>
+                <div className="text-pastel-text font-semibold">
+                  {loggedInUser.email}
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/70 border border-pastel-blue/30">
+                <div className="label mb-1">Rol</div>
+                <div className="text-pastel-text font-semibold capitalize">
+                  {recruiterProfile?.role || "recruiter"}
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/70 border border-pastel-blue/30">
+                <div className="label mb-1">Capacidad de equipo</div>
+                <div className="text-pastel-text font-semibold">
+                  {recruiterProfile?.team_capacity ?? 20} agentes
+                </div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white/70 border border-pastel-blue/30">
+                <div className="label mb-1">Estado</div>
+                <div className="text-good font-semibold">✓ Activo</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass rounded-3xl p-6 md:p-8">
+            <h3 className="text-base font-bold text-pastel-text mb-3">
+              Próximos pasos
+            </h3>
+            <ul className="space-y-2 text-sm text-pastel-muted">
+              <li className="flex items-start gap-2">
+                <span className="text-good mt-0.5">✓</span>
+                Tu cuenta ha sido creada y tu sesión está activa.
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-pastel-blue mt-0.5">→</span>
+                El equipo de ByP Solutions revisará tu solicitud y se pondrá en contacto contigo.
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="text-pastel-blue mt-0.5">→</span>
+                Recibirás acceso completo al CRM de reclutadores una vez aprobada tu solicitud.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Registration form requires ?register=open
   if (!open) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
@@ -82,12 +255,17 @@ export default function App() {
         <div className="glass-strong max-w-md w-full rounded-3xl p-10 text-center">
           <div className="text-5xl mb-4">✅</div>
           <h1 className="text-xl font-extrabold text-pastel-text mb-2">
-            Solicitud enviada
+            Cuenta creada exitosamente
           </h1>
-          <p className="text-pastel-muted text-sm">
-            Hemos recibido tu registro. El equipo de ByP Solutions revisará tu
-            solicitud y se pondrá en contacto contigo.
+          <p className="text-pastel-muted text-sm mb-4">
+            Tu registro ha sido completado. Ya has iniciado sesión automáticamente.
           </p>
+          <button
+            onClick={() => window.location.reload()}
+            className="btn btn-primary w-full justify-center"
+          >
+            Ir al Portal
+          </button>
         </div>
       </div>
     );
@@ -99,6 +277,18 @@ export default function App() {
 
     if (!fullName.trim() || !email.trim()) {
       setError("Nombre completo y email son obligatorios.");
+      return;
+    }
+    if (!password.trim()) {
+      setError("La contraseña es obligatoria.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Las contraseñas no coinciden.");
       return;
     }
     if (!agreementAccepted) {
@@ -120,6 +310,7 @@ export default function App() {
       const result = await submitRecruiter({
         full_name: fullName.trim(),
         email: email.trim(),
+        password,
         phone: phone.trim() || undefined,
         id_number: idNumber.trim() || undefined,
         team_capacity: teamCapacity,
@@ -231,6 +422,28 @@ export default function App() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="tu@correo.com"
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">Contraseña *</label>
+                  <input
+                    className="field"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    autoComplete="new-password"
+                  />
+                </div>
+                <div>
+                  <label className="label block mb-1">Confirmar contraseña *</label>
+                  <input
+                    className="field"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repite tu contraseña"
+                    autoComplete="new-password"
                   />
                 </div>
                 <div>
@@ -368,7 +581,7 @@ export default function App() {
               disabled={submitting || !agreementAccepted || !signature}
               className="btn btn-primary w-full justify-center text-base disabled:opacity-50"
             >
-              {submitting ? "Enviando..." : "Enviar solicitud"}
+              {submitting ? "Creando cuenta..." : "Registrarse y Firmar"}
             </button>
           </motion.form>
         </AnimatePresence>
