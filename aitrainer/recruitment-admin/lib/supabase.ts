@@ -1,0 +1,197 @@
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const HAS_SUPABASE = Boolean(supabaseUrl && supabaseAnonKey);
+
+export const supabase = HAS_SUPABASE
+  ? createClient(supabaseUrl, supabaseAnonKey)
+  : null;
+
+export async function signIn(
+  email: string,
+  password: string
+): Promise<{ data: any; error: any }> {
+  if (!supabase) throw new Error("Supabase not configured");
+  return supabase.auth.signInWithPassword({ email, password });
+}
+
+export async function getSession(): Promise<{ data: any; error: any }> {
+  if (!supabase) throw new Error("Supabase not configured");
+  return supabase.auth.getSession();
+}
+
+export async function signOut(): Promise<void> {
+  if (!supabase) throw new Error("Supabase not configured");
+  await supabase.auth.signOut();
+}
+
+export async function getUserRole(): Promise<{ role: string | null; error: any }> {
+  if (!supabase) return { role: null, error: new Error("Supabase not configured") };
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return { role: null, error };
+  const { data: profile, error: profileError } = await supabase
+    .from("recruiters")
+    .select("role")
+    .eq("id", data.user.id)
+    .single();
+  if (profileError) return { role: null, error: profileError };
+  return { role: profile?.role ?? null, error: null };
+}
+
+export async function fetchGlobalSettings(): Promise<{ data: any; error: any }> {
+  if (!supabase) return { data: null, error: new Error("Supabase not configured") };
+  return supabase.from("global_settings").select("*").eq("id", 1).single();
+}
+
+export async function updateGlobalSettings(totalSpots: number): Promise<{ error: any }> {
+  if (!supabase) return { error: new Error("Supabase not configured") };
+  const { error } = await supabase
+    .from("global_settings")
+    .update({ total_spots: totalSpots })
+    .eq("id", 1);
+  return { error };
+}
+
+export async function fetchRecruits(filters?: {
+  recruiter_id?: string | null;
+  status?: string;
+  search?: string;
+}): Promise<{ data: any[]; error: any }> {
+  if (!supabase) return { data: [], error: new Error("Supabase not configured") };
+  let query = supabase.from("recruits").select("*");
+  if (filters?.recruiter_id !== undefined) {
+    if (filters.recruiter_id === null) {
+      query = query.is("recruiter_id", null);
+    } else {
+      query = query.eq("recruiter_id", filters.recruiter_id);
+    }
+  }
+  if (filters?.status) {
+    query = query.eq("status", filters.status);
+  }
+  if (filters?.search) {
+    query = query.or(`full_name.ilike.%${filters.search}%,email.ilike.%${filters.search}%`);
+  }
+  const { data, error } = await query.order("created_at", { ascending: false });
+  return { data: data ?? [], error };
+}
+
+export async function updateRecruit(
+  id: string,
+  updates: Record<string, any>
+): Promise<{ error: any }> {
+  if (!supabase) return { error: new Error("Supabase not configured") };
+  const { error } = await supabase.from("recruits").update(updates).eq("id", id);
+  return { error };
+}
+
+export async function assignRecruiterToRecruit(
+  recruitId: string,
+  recruiterId: string | null
+): Promise<{ error: any }> {
+  return updateRecruit(recruitId, { recruiter_id: recruiterId });
+}
+
+export async function fetchRecruiters(): Promise<{ data: any[]; error: any }> {
+  if (!supabase) return { data: [], error: new Error("Supabase not configured") };
+  const { data, error } = await supabase
+    .from("recruiters")
+    .select("id, full_name, email, team_capacity, role, created_at")
+    .order("full_name", { ascending: true });
+  return { data: data ?? [], error };
+}
+
+export async function createRecruiter(
+  fullName: string,
+  email: string,
+  teamCapacity: number,
+  role: string
+): Promise<{ data: any; error: any }> {
+  if (!supabase) return { data: null, error: new Error("Supabase not configured") };
+  const id = crypto.randomUUID();
+  const { data, error } = await supabase
+    .from("recruiters")
+    .insert({ id, full_name: fullName, email, team_capacity: teamCapacity, role })
+    .select("*")
+    .single();
+  return { data, error };
+}
+
+export async function updateRecruiter(
+  id: string,
+  updates: Record<string, any>
+): Promise<{ error: any }> {
+  if (!supabase) return { error: new Error("Supabase not configured") };
+  const { error } = await supabase.from("recruiters").update(updates).eq("id", id);
+  return { error };
+}
+
+export async function deleteRecruiter(
+  id: string
+): Promise<{ error: any }> {
+  if (!supabase) return { error: new Error("Supabase not configured") };
+  const { error } = await supabase.from("recruiters").delete().eq("id", id);
+  return { error };
+}
+
+export async function fetchAgents(filters?: {
+  recruiter_id?: string;
+  status?: string;
+}): Promise<{ data: any[]; error: any }> {
+  if (!supabase) return { data: [], error: new Error("Supabase not configured") };
+  let query = supabase.from("agents").select("*");
+  if (filters?.recruiter_id) {
+    query = query.eq("recruiter_id", filters.recruiter_id);
+  }
+  if (filters?.status) {
+    query = query.eq("status", filters.status);
+  }
+  const { data, error } = await query.order("created_at", { ascending: false });
+  return { data: data ?? [], error };
+}
+
+export async function fetchMetrics(): Promise<{ data: any; error: any }> {
+  if (!supabase) return { data: null, error: new Error("Supabase not configured") };
+  const { data, error } = await supabase.rpc("get_public_metrics");
+  return { data: data ?? null, error };
+}
+
+export async function approveRecruit(recruitId: string): Promise<{ agentId: string | null; error: any }> {
+  if (!supabase) return { agentId: null, error: new Error("Supabase not configured") };
+  const { data: recruit, error: recruitError } = await supabase
+    .from("recruits")
+    .select("id, full_name, email, phone_model, score_test, recruiter_id")
+    .eq("id", recruitId)
+    .single();
+  if (recruitError || !recruit) return { agentId: null, error: recruitError };
+  const agentId = crypto.randomUUID();
+  const { data: agent, error: agentError } = await supabase
+    .from("agents")
+    .insert({
+      id: agentId,
+      recruit_id: recruit.id,
+      recruiter_id: recruit.recruiter_id,
+      status: "active",
+      active_hours: 0,
+      has_headmount: false,
+    })
+    .select("id")
+    .single();
+  if (agentError) return { agentId: null, error: agentError };
+  await supabase.from("recruits").update({ status: "approved" }).eq("id", recruitId);
+  return { agentId: agent?.id ?? agentId, error: null };
+}
+
+export async function rejectRecruit(
+  recruitId: string,
+  reason?: string
+): Promise<{ error: any }> {
+  if (!supabase) return { error: new Error("Supabase not configured") };
+  const { error } = await supabase
+    .from("recruits")
+    .update({ status: "rejected", rejection_reason: reason || null })
+    .eq("id", recruitId);
+  return { error };
+}

@@ -5,12 +5,11 @@ ALTER TABLE recruiters ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'recr
 CREATE INDEX IF NOT EXISTS idx_recruiters_role ON recruiters(role);
 
 -- recruiters RLS: admin sees/edits all, recruiter sees own profile
-DROP POLICY IF EXISTS "recruiters_read_own" ON recruiters;
+DROP POLICY IF EXISTS "recruiter_own_profile" ON recruiters;
 CREATE POLICY "recruiters_read_own_or_admin"
   ON recruiters FOR SELECT TO authenticated
   USING (id = auth.uid() OR role = 'admin');
 
-DROP POLICY IF EXISTS "recruiters_write_own" ON recruiters;
 CREATE POLICY "recruiters_write_admin"
   ON recruiters FOR ALL TO authenticated
   USING (id = auth.uid() OR role = 'admin')
@@ -45,6 +44,7 @@ CREATE POLICY "agents_read_admin_or_own"
   );
 
 DROP POLICY IF EXISTS "agents_write_own" ON agents;
+DROP POLICY IF EXISTS "agents_update_own" ON agents;
 CREATE POLICY "agents_write_admin_or_own"
   ON agents FOR ALL TO authenticated
   USING (
