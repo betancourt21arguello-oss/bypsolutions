@@ -19,6 +19,7 @@ import {
 import HardwareValidatorID, {
   HardwareValidatorResult,
 } from "./HardwareValidatorID";
+import { getRecruiterFromQuery } from "./recruiters";
 
 type Step = 0 | 1 | 2 | 3 | 4 | 5 | "submitting" | "done" | "closed";
 
@@ -134,6 +135,7 @@ const emptyForm = (): FormState => ({
   step2_environment_type: "",
   step2_business_name: "",
   step2_referred_by: "",
+  step2_recruiter_id: null,
   step2_id_photo_url: null,
   step2_hardware_status: "",
   step2_detected_model: null,
@@ -169,6 +171,21 @@ export default function App() {
       .then((r) => r.json())
       .then((d) => setForm((f) => ({ ...f, ip_address: d.ip || "" })))
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getRecruiterFromQuery(supabase).then((recruiter) => {
+      if (cancelled || !recruiter) return;
+      setForm((f) => ({
+        ...f,
+        step2_referred_by: recruiter.full_name,
+        step2_recruiter_id: recruiter.id,
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -491,6 +508,7 @@ export default function App() {
         environment_type: form.step2_environment_type,
         business_name: form.step2_business_name || null,
         referred_by: form.step2_referred_by || null,
+        recruiter_id: form.step2_recruiter_id,
         phone_model: form.step0_phone_model,
         id_photo_url: form.step2_id_photo_url,
         hardware_status: form.step2_hardware_status,

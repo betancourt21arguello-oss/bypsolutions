@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { useCampaign } from './useCampaign';
+import { useAuth } from './useAuth';
 
 export interface Recruit {
   id: string;
@@ -16,7 +16,7 @@ export interface Recruit {
 export function useGlobalPool() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
-  const { recruiterId } = useCampaign();
+  const { recruiterId } = useAuth();
 
   const [pool, setPool] = useState<Recruit[]>([]);
   const [loading, setLoading] = useState(true);

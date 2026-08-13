@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { useCampaign } from './useCampaign';
+import { useAuth } from './useAuth';
 
 export interface PublicMetrics {
   rejected_candidates: number;
@@ -28,7 +28,7 @@ export interface RecruiterMetrics {
 export function useDashboard() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
-  const { recruiterId } = useCampaign();
+  const { recruiterId } = useAuth();
 
   const [publicMetrics, setPublicMetrics] = useState<PublicMetrics | null>(null);
   const [myMetrics, setMyMetrics] = useState<RecruiterMetrics | null>(null);

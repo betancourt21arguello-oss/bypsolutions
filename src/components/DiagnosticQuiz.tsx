@@ -12,7 +12,7 @@ import {
   Target,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { fetchMatchedCandidates, type MatchedCandidate } from '@/utils/supabase';
+import { fetchMatchedCandidates, type MatchedCandidate } from '../utils/supabase';
 
 type Lang = 'en' | 'es';
 type View = 'quiz-intro' | 'quiz-step' | 'loading' | 'results';

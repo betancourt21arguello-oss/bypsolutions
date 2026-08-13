@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { useCampaign } from './useCampaign';
+import { useAuth } from './useAuth';
 
 export interface TeamAgent {
   id: string;
@@ -17,7 +17,7 @@ type FilterTab = 'active' | 'at_risk' | 'inactive';
 export function useTeamManager() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
-  const { recruiterId } = useCampaign();
+  const { recruiterId } = useAuth();
 
   const [agents, setAgents] = useState<TeamAgent[]>([]);
   const [loading, setLoading] = useState(true);

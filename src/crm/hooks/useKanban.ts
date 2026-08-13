@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import type { Recruit } from './useGlobalPool';
-import { useCampaign } from './useCampaign';
+import { useAuth } from './useAuth';
 
 const COLUMNS = ['new', 'in_review', 'approved', 'rejected'] as const;
 export type KanbanColumn = typeof COLUMNS[number];
@@ -13,7 +13,7 @@ export interface KanbanData {
 export function useKanban() {
   if (!supabase) throw new Error('Supabase not configured');
   const db = supabase;
-  const { recruiterId } = useCampaign();
+  const { recruiterId } = useAuth();
 
   const [data, setData] = useState<KanbanData>({ new: [], in_review: [], approved: [], rejected: [] });
   const [loading, setLoading] = useState(true);

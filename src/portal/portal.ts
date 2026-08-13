@@ -12,18 +12,10 @@ try { db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
   catch(e){ console.warn('Supabase init error — usando datos demo.', e); }
 
 async function handleLogin() {
-  const email = $('authEmail')?.value.trim() || '';
-  const password = $('authPassword')?.value.trim() || '';
   const inputVal = $('campanaInput')?.value.trim() || '';
   const btn = $('loginBtn');
   const alertBox = $('loginAlert');
   const alertMsg = $('loginAlertMsg');
-
-  if (!email || !password) {
-    alertMsg.textContent = 'Por favor, ingresa tu correo y contraseña.';
-    alertBox.style.display = 'flex';
-    return;
-  }
 
   if (!inputVal) {
     alertMsg.textContent = 'Por favor, escribe el nombre de la campaña.';
@@ -36,16 +28,6 @@ async function handleLogin() {
   btn.innerHTML = '<span class="spinner spinner-sm"></span> Conectando...';
 
   try {
-    let session = null;
-    if (db) {
-      const { data, error } = await db.auth.signInWithPassword({
-        email,
-        password
-      });
-      if (error) throw new Error(error.message || 'Credenciales inválidas.');
-      session = data.session;
-    }
-
     const { data, error } = await db
       .from('registros')
       .select('id')

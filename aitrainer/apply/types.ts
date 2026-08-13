@@ -15,6 +15,7 @@ export interface FormState {
   step2_environment_type: "domestic" | "commercial" | "";
   step2_business_name: string;
   step2_referred_by: string;
+  step2_recruiter_id: string | null;
   step2_id_photo_url: string | null;
   step2_hardware_status: "VERIFIED_EXIF" | "VERIFIED_UA" | "NEEDS_MANUAL_REVIEW" | "REJECTED_HARDWARE" | "";
   step2_detected_model: string | null;
@@ -44,6 +45,7 @@ export interface ApplicationPayload {
   environment_type: string;
   business_name: string;
   referred_by: string;
+  recruiter_id: string | null;
   phone_model: string;
   id_photo_url: string | null;
   hardware_status: string;
