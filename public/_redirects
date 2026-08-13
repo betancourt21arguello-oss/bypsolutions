@@ -11,6 +11,10 @@
 # CRM assets (CSS, JS, etc.) - most specific first
 /aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
 
+# CRM Portal (real CRM with dashboard, kanban, team) served at /crm/portal/
+/crm/portal/assets/* /crm/portal/assets/:splat 200
+/crm/portal/* /crm/portal/index.html 200
+
 # CRM served at /crm/ — relative ../../assets resolves to /assets/ from /crm/
 /crm/assets/* /aitrainer/crm/assets/:splat 200
 /crm/* /aitrainer/crm/:splat 200

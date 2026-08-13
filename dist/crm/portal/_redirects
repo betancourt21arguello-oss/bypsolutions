@@ -1,0 +1,30 @@
+# CRM Reclutadores ByP Solutions - Redirect Rules
+# Asset routes MUST come BEFORE SPA catch-all rules
+# to prevent assets from being served as text/html
+
+# Media assets for aitrainer
+/aitrainer/media/* /aitrainer/media/:splat 200
+
+# CRM media assets
+/aitrainer/crm/media/* /aitrainer/crm/media/:splat 200
+
+# CRM assets (CSS, JS, etc.) - most specific first
+/aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+
+# CRM Portal (real CRM with dashboard, kanban, team) served at /crm/portal/
+/crm/portal/assets/* /crm/portal/assets/:splat 200
+/crm/portal/* /crm/portal/index.html 200
+
+# CRM served at /crm/ — relative ../../assets resolves to /assets/ from /crm/
+/crm/assets/* /aitrainer/crm/assets/:splat 200
+/crm/* /aitrainer/crm/:splat 200
+
+# Reclutador routes
+/aitrainer/reclutador/* /aitrainer/reclutador/:splat 200
+
+# SPA routing for /aitrainer client-side pages
+# MUST come after asset routes above
+/aitrainer /* /aitrainer/index.html 200
+
+# Root SPA routing (catch-all, must be last)
+/* /index.html 200

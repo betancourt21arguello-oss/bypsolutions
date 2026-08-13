@@ -170,21 +170,9 @@ export default function App() {
         return;
       }
 
-      // Load recruiter profile
-      const { data: profile } = await supabase
-        .from("recruiters")
-        .select("id, full_name, email, role, team_capacity")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (profile) {
-        setRecruiterProfile(profile);
-      }
-
-      setLoggedInUser({
-        id: data.user.id,
-        email: data.user.email ?? "",
-      });
+      // Redirect to the real CRM portal after successful login
+      window.location.href = "/crm/portal/";
+      return;
     } catch (err: any) {
       setLoginError(err?.message || "Error al iniciar sesión.");
     } finally {
@@ -298,7 +286,7 @@ export default function App() {
             Tu registro ha sido completado. Ya has iniciado sesión automáticamente.
           </p>
           <button
-            onClick={() => window.location.reload()}
+            onClick={() => { window.location.href = "/crm/portal/"; }}
             className="btn btn-primary w-full justify-center"
           >
             Ir al Portal
