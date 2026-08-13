@@ -30,7 +30,7 @@ export default defineConfig({
       },
     } as any,
   ],
-  base: './',
+  base: "https://bypsolutionsbpo.com/aitrainer/crm/",
   build: {
     emptyOutDir: false,
     outDir: "dist/aitrainer/crm",

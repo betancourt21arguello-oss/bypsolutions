@@ -38,7 +38,7 @@ const I18N: Record<string, string> = {
   addressValidationLoading: "Validando dirección...",
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
-  welcomeTitle: "¡Bienvenido a ByP Solutions!",
+  welcomeTitle: "¡Bienvenid@ a ByP Solutions!",
   welcomeSubtitle:
     "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
   welcomeInstruction:
