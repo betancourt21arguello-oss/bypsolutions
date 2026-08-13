@@ -30,7 +30,7 @@ export interface FormState {
 export interface IntegrityTestQuestion {
   id: number;
   text: string;
-  type: "positive" | "negative";
+  type: "positive" | "negative" | "attention" | "lie";
 }
 
 export interface ApplicationPayload {
@@ -74,14 +74,14 @@ export const ALLOWED_DEVICE_MODELS = [
 ];
 
 export const INTEGRITY_TEST_QUESTIONS: IntegrityTestQuestion[] = [
-  { id: 1, text: "Si una tarea de grabación me sale mal (ej: iluminación deficiente, corte del video), pero creo que el sistema no lo detectará, estaría tentado a enviarla de todas formas para ahorrar tiempo.", type: "negative" },
-  { id: 2, text: "Prefiero repetir una grabación 5 veces hasta que quede perfecta, antes que enviar una versión mediocre que cumpla apenas los requisitos mínimos.", type: "positive" },
-  { id: 3, text: "Si me doy cuenta de que la plataforma me pagó por error $30 adicionales por un video que nunca entregué, lo más inteligente sería no decir nada.", type: "negative" },
-  { id: 4, text: "En proyectos freelance anteriores, he exagerado ligeramente mis habilidades técnicas en el perfil para conseguir más trabajos.", type: "negative" },
-  { id: 5, text: "Si durante una grabación POV de mi cocina aparecen datos personales visibles (facturas, documentos), pero repetir la toma tomaría 20 minutos, enviaría el video original con los datos visibles.", type: "negative" },
-  { id: 6, text: "Para confirmar que estás leyendo las instrucciones detenidamente, selecciona la opción 'En desacuerdo' (opción 2) para esta pregunta.", type: "attention" },
-  { id: 7, text: "Si las instrucciones de grabación dicen 'realiza la tarea de forma natural' pero veo que otros colaboradores están simulando las acciones con el pie (sin usar las manos como se requiere), probablemente haría lo mismo para terminar más rápido.", type: "negative" },
-  { id: 8, text: "Muchas empresas de IA explotan a los trabajadores freelance pagando poco, por lo que es comprensible que un colaborador intente 'tomar atajos' si puede.", type: "negative" },
-  { id: 9, text: "Si una instrucción técnica dice 'graba a 30fps en resolución 1080p' pero mi dispositivo solo permite 720p, preferiría notificarlo antes de empezar, en lugar de enviar videos y esperar que funcione.", type: "positive" },
-  { id: 10, text: "He fingido entender instrucciones complejas en trabajos anteriores, porque preguntar me hacía ver incompetente.", type: "negative" },
+  { id: 1, text: "En ocasiones anteriores, cuando un sistema o cliente me ha pagado de más por error, he esperado a que ellos lo notaran en lugar de avisar yo primero.", type: "negative" },
+  { id: 2, text: "Si estoy grabando un video y noto que por error expuse un documento personal en el fondo, pero ya llevo horas grabando y el sistema raramente lo detecta, prefiero repetir la toma para proteger la privacidad de terceros antes que enviarla tal cual para ahorrar tiempo.", type: "positive" },
+  { id: 3, text: "Cuando las instrucciones de una tarea son ambiguas, usualmente procedo por mi cuenta y hago lo que creo correcto en lugar de pedir aclaraciones.", type: "negative" },
+  { id: 4, text: "En proyectos anteriores, he fingido entender instrucciones complejas porque preguntar me hacía ver incompetente.", type: "negative" },
+  { id: 5, text: "Si veo que otros colaboradores están simulando acciones para ahorrar tiempo, probablemente haría lo mismo si creo que no lo van a detectar.", type: "negative" },
+  { id: 6, text: "En mi experiencia, cuando una tarea toma mucho tiempo prefiero tomar atajos. Si has leído hasta aquí, para esta pregunta selecciona la opción 2.", type: "attention" },
+  { id: 7, text: "Si mi dispositivo solo permite grabar en 720p pero las instrucciones piden 1080p, preferiría notificar al equipo antes de enviar videos que no cumplen el estándar.", type: "positive" },
+  { id: 8, text: "Nunca en mi vida he exagerado mis habilidades en un perfil profesional para conseguir un trabajo.", type: "lie" },
+  { id: 9, text: "Si durante una grabación POV aparecen datos personales visibles en el fondo, pero repetir la toma tomaría 20 minutos, enviaría el video original para no perder mi tiempo.", type: "negative" },
+  { id: 10, text: "Si me ofrecieran un pago extra por enviar un video con errores de calidad que el sistema no detectaría, lo enviaría de todas formas para maximizar mis ganancias.", type: "negative" },
 ];

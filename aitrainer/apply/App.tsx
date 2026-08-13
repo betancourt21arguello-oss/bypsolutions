@@ -154,7 +154,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [registrationWarning, setRegistrationWarning] = useState(false);
   const [testStarted, setTestStarted] = useState(false);
-  const [testTimer, setTestTimer] = useState(0);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
@@ -162,7 +162,6 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -172,32 +171,6 @@ export default function App() {
       .then((d) => setForm((f) => ({ ...f, ip_address: d.ip || "" })))
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    getRecruiterFromQuery(supabase).then((recruiter) => {
-      if (cancelled || !recruiter) return;
-      setForm((f) => ({
-        ...f,
-        step2_referred_by: recruiter.full_name,
-        step2_recruiter_id: recruiter.id,
-      }));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (testStarted) {
-      timerRef.current = setInterval(() => {
-        setTestTimer((t) => t + 1);
-      }, 1000);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [testStarted]);
 
   const update = useCallback(
     (patch: Partial<FormState>) =>
@@ -332,14 +305,9 @@ export default function App() {
       setError("Responde las 10 preguntas antes de continuar.");
       return false;
     }
-    const result = calculateIntegrityScore(
-      responses,
-      form.step3_test_duration || 0
-    );
+    const result = calculateIntegrityScore(responses);
     if (!result.passed) {
-      if (result.flags.includes("duration_too_short")) {
-        setError("El test es demasiado corto. Responde con calma.");
-      } else if (result.flags.includes("attention_check_failed")) {
+      if (result.flags.includes("attention_check_failed")) {
         setError(
           "No respondiste la pregunta de verificación correctamente. Por favor responde con honestidad."
         );
@@ -429,6 +397,7 @@ export default function App() {
 
   const startTest = useCallback(() => {
     setTestStarted(true);
+    setCurrentQuestionIndex(0);
     update({ step3_test_start_time: Date.now() });
   }, [update]);
 
@@ -437,6 +406,12 @@ export default function App() {
       step3_test_responses: { ...form.step3_test_responses, [qId]: value },
     });
   }, [form.step3_test_responses, update]);
+
+  const goToNextQuestion = useCallback(() => {
+    if (currentQuestionIndex < INTEGRITY_TEST_QUESTIONS.length - 1) {
+      setCurrentQuestionIndex((i) => i + 1);
+    }
+  }, [currentQuestionIndex]);
 
   const clearCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -491,10 +466,7 @@ export default function App() {
       }
 
       const responses = form.step3_test_responses;
-      const scoreResult = calculateIntegrityScore(
-        responses,
-        form.step3_test_duration || 0
-      );
+      const scoreResult = calculateIntegrityScore(responses);
 
       const payload: Record<string, any> = {
         full_name: form.step2_full_name,
@@ -539,12 +511,11 @@ export default function App() {
     setStep(0);
     setSubmitted(false);
     setTestStarted(false);
-    setTestTimer(0);
+    setCurrentQuestionIndex(0);
     setRegistrationWarning(false);
     setRegEmail("");
     setRegPassword("");
     setError(null);
-    if (timerRef.current) clearInterval(timerRef.current);
   }, []);
 
   const totalSteps = 6;
@@ -850,9 +821,6 @@ export default function App() {
 
             {!testStarted ? (
               <div className="text-center py-8">
-                <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
-                  Tienes aproximadamente 2 minutos. Responde con honestidad.
-                </p>
                 <button
                   type="button"
                   onClick={startTest}
@@ -862,55 +830,90 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="space-y-5">
-                <div className="flex items-center justify-between text-xs font-medium" style={{ color: "var(--muted)" }}>
-                  <span>
-                    Tiempo: {Math.floor(testTimer / 60)}:
-                    {(testTimer % 60).toString().padStart(2, "0")}
-                  </span>
-                  <span>
-                    {Object.keys(form.step3_test_responses).length} /{" "}
-                    {INTEGRITY_TEST_QUESTIONS.length}
-                  </span>
+              <div>
+                <div className="text-xs font-medium mb-4 text-center" style={{ color: "var(--muted)" }}>
+                  Pregunta {currentQuestionIndex + 1} de {INTEGRITY_TEST_QUESTIONS.length}
                 </div>
-                {INTEGRITY_TEST_QUESTIONS.map((q, idx) => {
-                  const answered = form.step3_test_responses[q.id];
-                  return (
-                    <div
-                      key={q.id}
-                      className="p-4 rounded-xl"
-                      style={{
-                        background: "rgba(255,255,255,0.6)",
-                        border: "1px solid var(--line)",
-                      }}
+
+                <div className="flex gap-1.5 mb-5">
+                  {INTEGRITY_TEST_QUESTIONS.map((q, idx) => {
+                    const isAnswered = Boolean(form.step3_test_responses[q.id]);
+                    const isCurrent = idx === currentQuestionIndex;
+                    return (
+                      <div
+                        key={q.id}
+                        className={clsx(
+                          "h-2 flex-1 rounded-full transition-all duration-300",
+                          isAnswered && "bg-emerald-400",
+                          !isAnswered && "bg-gray-200",
+                          isCurrent && "ring-2 ring-offset-1 ring-[#7257c7]"
+                        )}
+                      />
+                    );
+                  })}
+                </div>
+
+                <div key={currentQuestionIndex} className="question-slide">
+                  <div className="p-5 rounded-xl mb-4" style={{
+                    background: "rgba(255,255,255,0.7)",
+                    border: "1px solid var(--line)",
+                  }}>
+                    <p className="text-sm font-medium leading-relaxed">
+                      {INTEGRITY_TEST_QUESTIONS[currentQuestionIndex].text}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-2 mb-2">
+                    {[1, 2, 3, 4, 5].map((val) => {
+                      const currentQ = INTEGRITY_TEST_QUESTIONS[currentQuestionIndex];
+                      const isAnswered = form.step3_test_responses[currentQ.id] === val;
+                      return (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => handleTestAnswer(currentQ.id, val)}
+                          className={clsx(
+                            "likert-btn justify-center py-3 text-sm font-bold",
+                            isAnswered ? "selected" : "unselected"
+                          )}
+                        >
+                          {val}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex justify-between text-[10px] mb-6 px-1" style={{ color: "var(--muted)" }}>
+                    <span>En desacuerdo</span>
+                    <span>De acuerdo</span>
+                  </div>
+
+                  <div className="flex gap-3">
+                    {currentQuestionIndex > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setCurrentQuestionIndex((i) => i - 1)}
+                        className="btn btn-ghost flex-1 justify-center"
+                      >
+                        ← Atrás
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={
+                        currentQuestionIndex < INTEGRITY_TEST_QUESTIONS.length - 1
+                          ? goToNextQuestion
+                          : next
+                      }
+                      className="btn btn-primary flex-1 justify-center"
                     >
-                      <p className="text-sm font-medium mb-3">
-                        {idx + 1}. {q.text}
-                      </p>
-                      <div className="grid grid-cols-5 gap-2">
-                        {[1, 2, 3, 4, 5].map((val) => (
-                          <button
-                            key={val}
-                            type="button"
-                            onClick={() => handleTestAnswer(q.id, val)}
-                            className={clsx(
-                              "btn justify-center py-3 text-sm font-bold min-h-[48px]",
-                              answered === val
-                                ? "btn-primary"
-                                : "btn-ghost"
-                            )}
-                          >
-                            {val}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex justify-between text-[10px] mt-1 px-1" style={{ color: "var(--muted)" }}>
-                        <span>En desacuerdo</span>
-                        <span>De acuerdo</span>
-                      </div>
-                    </div>
-                  );
-                })}
+                      {currentQuestionIndex < INTEGRITY_TEST_QUESTIONS.length - 1 ? (
+                        "Siguiente →"
+                      ) : (
+                        I18N.testComplete
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -1005,7 +1008,7 @@ export default function App() {
           </div>
         )}
 
-        {(step as number) >= 0 && (step as number) < 5 && (
+        {(step as number) >= 0 && (step as number) < 5 && step !== 4 && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}

@@ -122,33 +122,33 @@ export async function saveApplication(
 }
 
 export function calculateIntegrityScore(
-  responses: Record<number, number>,
-  durationSeconds: number
+  responses: Record<number, number>
 ): { score: number; passed: boolean; flags: string[] } {
   const flags: string[] = [];
-
-  if (durationSeconds < 35) {
-    flags.push("duration_too_short");
-  }
 
   const attentionCheck = responses[6];
   if (attentionCheck !== 2) {
     flags.push("attention_check_failed");
   }
 
-  const redFlagQuestions = [1, 3, 5, 7];
+  const lieScale = responses[8];
+  if (lieScale === 5) {
+    flags.push("lie_scale_failed");
+  }
+
+  const redFlagQuestions = [1, 3, 5, 9, 10];
   for (const q of redFlagQuestions) {
     if (responses[q] === 4 || responses[q] === 5) {
       flags.push(`red_flag_q${q}`);
     }
   }
 
-  if (flags.length > 0 && (flags.includes("duration_too_short") || flags.includes("attention_check_failed") || flags.some(f => f.startsWith("red_flag")))) {
+  if (flags.length > 0 && (flags.includes("attention_check_failed") || flags.includes("lie_scale_failed") || flags.some(f => f.startsWith("red_flag")))) {
     return { score: 0, passed: false, flags };
   }
 
-  const positiveQuestions = [2, 6, 9];
-  const negativeQuestions = [1, 3, 4, 5, 7, 8, 10];
+  const positiveQuestions = [2, 7];
+  const negativeQuestions = [1, 3, 4, 5, 9, 10];
 
   let total = 0;
 

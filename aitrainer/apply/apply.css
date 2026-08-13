@@ -220,6 +220,19 @@ textarea {
     transform: none;
   }
 }
+.question-slide {
+  animation: questionSlide 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes questionSlide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .cell {
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.78);
