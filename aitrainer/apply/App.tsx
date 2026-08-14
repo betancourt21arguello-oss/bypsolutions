@@ -16,6 +16,7 @@ import {
   ALLOWED_DEVICE_MODELS,
 } from "./types";
 import { getRecruiterFromQuery, getAllRecruiters, Recruiter } from "./recruiters";
+import { getFallbackRecruiterUrl } from "./fallbackUrls";
 
 type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
 
@@ -373,7 +374,17 @@ export default function App() {
     // 2. URL resolved on mount / dropdown selection
     if (recruiterSupUrl) return recruiterSupUrl;
     // 3. Cached value from a previous successful lookup
-    return getCachedRecruiterUrl();
+    const cached = getCachedRecruiterUrl();
+    if (cached) return cached;
+    // 4. Local fallback mapping (works even if Supabase is completely down).
+    //    Reads ?reclutador= from the URL and maps it via fallbackUrls.ts.
+    const params = new URLSearchParams(window.location.search);
+    const reclutador = params.get("reclutador");
+    if (reclutador) {
+      const fallbackUrl = getFallbackRecruiterUrl(reclutador);
+      if (fallbackUrl) return fallbackUrl;
+    }
+    return null;
   }, [recruiterSupUrl]);
 
   const submitForm = useCallback(async () => {
