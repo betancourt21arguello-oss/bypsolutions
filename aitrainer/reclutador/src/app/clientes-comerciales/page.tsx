@@ -218,7 +218,6 @@ export default function ClientesComerciales() {
             {[
               { t: "Te pagamos por cada hora aprobada, en dólares.", icon: "💵" },
               { t: "No cambias tu operación: se graba el trabajo que ya haces.", icon: "🔄" },
-              { t: "Nosotros ponemos las cámaras, la formación y los consentimientos.", icon: "🎥" },
               { t: "Reglas claras sobre qué entra y qué nunca entra en cámara.", icon: "📋" },
             ].map((c, i) => (
               <div key={i} className="flex items-start gap-3 rounded-xl border p-4" style={{ borderColor: "#E2E8F0" }}>
