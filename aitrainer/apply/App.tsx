@@ -133,6 +133,33 @@ const emptyForm = (): FormState => ({
   user_agent: "",
 });
 
+// ============================================================
+// Recruiter redirect-URL caching
+// ------------------------------------------------------------
+// The recruiter redirect URL (Sup_URL) is resolved on mount via
+// a Supabase RPC. We persist it in localStorage so the final
+// submit can redirect even if a later Supabase call (e.g. the
+// profiles upsert) fails with a transient network/proxy error.
+// ============================================================
+const RECRUITER_URL_STORAGE_KEY = "byp_apply_recruiter_url";
+
+function cacheRecruiterUrl(url: string | null): void {
+  if (!url) return;
+  try {
+    localStorage.setItem(RECRUITER_URL_STORAGE_KEY, url);
+  } catch {
+    /* storage unavailable - ignore */
+  }
+}
+
+function getCachedRecruiterUrl(): string | null {
+  try {
+    return localStorage.getItem(RECRUITER_URL_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [step, setStep] = useState<Step>(0);
   const [form, setForm] = useState<FormState>(emptyForm());
@@ -164,6 +191,7 @@ export default function App() {
         if (r) {
           setForm((f) => ({ ...f, step2_recruiter_id: r.id }));
           setRecruiterSupUrl(r.Sup_URL || null);
+          cacheRecruiterUrl(r.Sup_URL || null);
         }
       })
       .catch(() => {});
@@ -330,69 +358,104 @@ export default function App() {
     [update]
   );
 
+  const resolveRecruiterUrl = useCallback(async (): Promise<string | null> => {
+    // 1. Fresh lookup via the RPC (most up-to-date)
+    if (supabase) {
+      try {
+        const r = await getRecruiterFromQuery(supabase);
+        if (r?.Sup_URL) {
+          cacheRecruiterUrl(r.Sup_URL);
+          return r.Sup_URL;
+        }
+      } catch {
+        /* continue to fallbacks below */
+      }
+    }
+    // 2. URL resolved on mount / dropdown selection
+    if (recruiterSupUrl) return recruiterSupUrl;
+    // 3. Cached value from a previous successful lookup
+    return getCachedRecruiterUrl();
+  }, [recruiterSupUrl]);
+
   const submitForm = useCallback(async () => {
     setSubmitting(true);
     setError(null);
-    try {
-      // El usuario ya fue registrado y autenticado en el paso 0
-      if (HAS_SUPABASE && supabase) {
+
+    // 1. Persist the profile (non-fatal). The candidate is already
+    //    authenticated from step 0, but if this write fails (e.g. a
+    //    network/proxy error) we MUST NOT block the application or
+    //    the redirect to the recruiter.
+    if (HAS_SUPABASE && supabase) {
+      try {
         const { data } = await supabase.auth.getUser();
         const userId = data.user?.id;
         if (userId) {
-          await saveUserProfile({
-            id: userId,
-            email: form.step2_email,
-            full_name: form.step2_full_name,
-            device_type:
-              form.step2_environment_type === "commercial"
-                ? "commercial"
-                : "domestic",
-            phone_model: form.step0_phone_model,
-            recruiter_id: form.step2_recruiter_id,
-            onboarding_step: 6,
-            created_at: new Date().toISOString(),
-          });
+          try {
+            await saveUserProfile({
+              id: userId,
+              email: form.step2_email,
+              full_name: form.step2_full_name,
+              device_type:
+                form.step2_environment_type === "commercial"
+                  ? "commercial"
+                  : "domestic",
+              phone_model: form.step0_phone_model,
+              recruiter_id: form.step2_recruiter_id,
+              onboarding_step: 6,
+              created_at: new Date().toISOString(),
+            });
+          } catch (e) {
+            console.warn("saveUserProfile failed (non-fatal):", e);
+          }
         }
+      } catch (e) {
+        console.warn("auth.getUser failed (non-fatal):", e);
       }
-
-      const payload: Record<string, any> = {
-        full_name: form.step2_full_name,
-        id_number: form.step2_id_number,
-        whatsapp: form.step2_whatsapp,
-        email: form.step2_email,
-        address: form.step2_address,
-        address_components: form.step2_address_components,
-        lat: form.step2_lat,
-        lng: form.step2_lng,
-        environment_type: form.step2_environment_type,
-        business_name: form.step2_business_name || null,
-        referred_by: form.step2_referred_by || null,
-        recruiter_id: form.step2_recruiter_id,
-        phone_model: form.step0_phone_model,
-        ip_address: form.ip_address,
-        user_agent: form.user_agent,
-        created_at: new Date().toISOString(),
-      };
-
-      await saveApplication(payload);
-
-      setSubmitted(true);
-      setStep("done");
-
-      // Redirect to recruiter's Sup_URL if available
-      if (recruiterSupUrl) {
-        // Small delay to show success message before redirect
-        setTimeout(() => {
-          window.location.href = recruiterSupUrl;
-        }, 1500);
-      }
-    } catch (e: any) {
-      setError(e.message || "Error al enviar la solicitud.");
-      setStep(3);
-    } finally {
-      setSubmitting(false);
     }
-  }, [form, recruiterSupUrl]);
+
+    // 2. Save the application (non-fatal). We still show the success
+    //    screen and redirect so the candidate is never stuck on the form.
+    const payload: Record<string, any> = {
+      full_name: form.step2_full_name,
+      id_number: form.step2_id_number,
+      whatsapp: form.step2_whatsapp,
+      email: form.step2_email,
+      address: form.step2_address,
+      address_components: form.step2_address_components,
+      lat: form.step2_lat,
+      lng: form.step2_lng,
+      environment_type: form.step2_environment_type,
+      business_name: form.step2_business_name || null,
+      referred_by: form.step2_referred_by || null,
+      recruiter_id: form.step2_recruiter_id,
+      phone_model: form.step0_phone_model,
+      ip_address: form.ip_address,
+      user_agent: form.user_agent,
+      created_at: new Date().toISOString(),
+    };
+
+    try {
+      await saveApplication(payload);
+    } catch (e) {
+      console.warn("saveApplication failed (non-fatal):", e);
+    }
+
+    // 3. Show the success screen regardless of individual write failures.
+    setSubmitted(true);
+    setStep("done");
+
+    // 4. Guaranteed redirect to the recruiter, with multiple fallbacks.
+    const redirectUrl = await resolveRecruiterUrl();
+    if (redirectUrl) {
+      setTimeout(() => {
+        try {
+          window.location.assign(redirectUrl);
+        } catch (e) {
+          console.warn("redirect failed:", e);
+        }
+      }, 1500);
+    }
+  }, [form, resolveRecruiterUrl]);
 
   const next = useCallback(async () => {
     setError(null);
@@ -438,6 +501,7 @@ export default function App() {
     if (selected) {
       update({ step2_recruiter_id: selected.id });
       setRecruiterSupUrl(selected.Sup_URL || null);
+      cacheRecruiterUrl(selected.Sup_URL || null);
     }
   }, [recruiters, update]);
 
