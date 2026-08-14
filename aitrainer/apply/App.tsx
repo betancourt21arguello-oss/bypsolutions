@@ -245,10 +245,6 @@ export default function App() {
       setError("Indica el nombre y rubro del negocio.");
       return false;
     }
-    if (form.step2_hardware_status === "REJECTED_HARDWARE") {
-      setStep("closed");
-      return false;
-    }
     // Check if recruiter was detected from URL, if not require dropdown selection
     if (!form.step2_recruiter_id) {
       setError("Por favor, selecciona tu equipo de la lista.");

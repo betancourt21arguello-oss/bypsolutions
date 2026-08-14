@@ -124,18 +124,6 @@ export default function HardwareValidatorID({
     [processFile]
   );
 
-  if (hardwareStatus === "REJECTED_HARDWARE") {
-    return (
-      <div className="text-center py-8">
-        <div className="text-5xl mb-4">⚠️</div>
-        <h3 className="text-lg font-bold mb-2">Formulario Cerrado</h3>
-        <p className="text-sm" style={{ color: "var(--muted)" }}>
-          Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <div className="mt-5 space-y-4 fade-in">
       <div>
