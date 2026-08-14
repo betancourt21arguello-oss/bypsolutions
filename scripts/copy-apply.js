@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, rmSync } from "fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from "fs";
 import { dirname } from "path";
 
 // Moves the freshly-built dist/apply.html into dist/aitrainer/apply/index.html
@@ -22,6 +22,12 @@ try {
   rmSync(applyDst, { force: true });
   renameSync(applySrc, applyDst);
   console.log(`copy-apply: moved ${applySrc} -> ${applyDst}`);
+
+  // Also deploy the favicon alongside the page so the <link rel="icon"> resolves.
+  const faviconSrc = "aitrainer/favicon.ico";
+  const faviconDst = "dist/aitrainer/apply/favicon.ico";
+  copyFileSync(faviconSrc, faviconDst);
+  console.log(`copy-apply: copied ${faviconSrc} -> ${faviconDst}`);
 } catch (e) {
   console.error(`copy-apply failed:`, e.message);
   process.exit(1);

@@ -84,6 +84,8 @@ try {
   mkdirSync(dirname(applyDst), { recursive: true });
   rmSync(applyDst, { force: true });
   renameSync(applySrc, applyDst);
+  // Deploy the favicon alongside the apply page so the <link rel="icon"> resolves.
+  copyFileSync("aitrainer/favicon.ico", "dist/aitrainer/apply/favicon.ico");
 } catch (e) {
   console.warn(`copy-for-deploy apply:`, e.message);
 }
