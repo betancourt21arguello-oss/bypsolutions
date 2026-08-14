@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build:apply": "vite build --config vite.apply.config.ts && node scripts/copy-apply.js",
     "build:reclutador": "npm --prefix aitrainer/reclutador run build",
     "build:crm": "vite build --config vite.crm.config.ts",
     "build:crm-portal": "vite build --config vite.crm-portal.config.ts",

@@ -1,2 +1,9 @@
 .env
 node_modules
+
+# Intermediate single-file build outputs that are renamed into place by the
+# deploy copy scripts (e.g. dist/apply.html -> dist/aitrainer/apply/index.html).
+# Keep these out of the repo so a build can't be committed before the rename
+# step runs (which would leave the deployed page stale).
+dist/apply.html
+dist/form.html
