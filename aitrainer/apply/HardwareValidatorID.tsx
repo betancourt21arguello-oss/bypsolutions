@@ -1,5 +1,4 @@
 import { useState, useRef, useCallback } from "react";
-import clsx from "clsx";
 
 export type HardwareStatus =
   | "VERIFIED_EXIF"
@@ -44,12 +43,25 @@ function validateExif(model: string | undefined): HardwareStatus {
   if (!model) return "";
   if (isAllowedModel(model)) return "VERIFIED_EXIF";
   if (isLowEndModel(model)) return "REJECTED_HARDWARE";
-  return "REJECTED_HARDWARE";
+  // Unknown model (not in allowed list, not low-end) — could be a newer device.
+  // Fall back to UA validation instead of hard-rejecting.
+  return "NEEDS_MANUAL_REVIEW";
 }
 
 function validateUserAgent(ua: string): HardwareStatus {
   const normalized = ua.toLowerCase();
-  if (normalized.includes("iphone")) return "NEEDS_MANUAL_REVIEW";
+  // iPhone: check for iPhone model identifiers in UA (e.g., iPhone15,3 = iPhone 14 Pro)
+  if (normalized.includes("iphone")) {
+    // Extract iPhone model number from UA (e.g., "iPhone15,3", "iPhone16,1")
+    const iphoneMatch = ua.match(/iPhone(\d+)[,]/i);
+    if (iphoneMatch) {
+      const gen = parseInt(iphoneMatch[1], 10);
+      // iPhone 12+ = generation 13+ in UA (iPhone13 = iPhone 12, etc.)
+      if (gen >= 13) return "VERIFIED_UA";
+    }
+    return "NEEDS_MANUAL_REVIEW";
+  }
+  // Samsung: S22/S23/S24 all have SM-S9xx model numbers
   const highEndPatterns = ["sm-s9", "pixel 6", "pixel 7", "pixel 8", "pixel 9"];
   if (highEndPatterns.some((p) => normalized.includes(p))) return "VERIFIED_UA";
   if (LOW_END_KEYWORDS.some((kw) => normalized.includes(kw))) return "REJECTED_HARDWARE";
@@ -62,19 +74,19 @@ export default function HardwareValidatorID({
   onChange: (result: HardwareValidatorResult) => void;
 }) {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [hardwareStatus, setHardwareStatus] = useState<HardwareStatus>("");
   const [detectedModel, setDetectedModel] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exifNotFound, setExifNotFound] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processFile = useCallback(
     async (file: File) => {
       setLoading(true);
       setError(null);
+      setExifNotFound(false);
       setPhotoPreview(URL.createObjectURL(file));
-      setPhotoFile(file);
 
       let exifModel: string | undefined;
       try {
@@ -83,6 +95,12 @@ export default function HardwareValidatorID({
         exifModel = exifData?.Model;
       } catch {
         exifModel = undefined;
+      }
+
+      // If EXIF data is missing (common on mobile browsers which strip metadata),
+      // let the user know so they understand validation fell back to UA.
+      if (!exifModel) {
+        setExifNotFound(true);
       }
 
       let status = validateExif(exifModel);
@@ -166,11 +184,16 @@ export default function HardwareValidatorID({
             Validando dispositivo...
           </p>
         )}
-        {hardwareStatus && hardwareStatus !== "REJECTED_HARDWARE" && (
+        {hardwareStatus && (
           <p className="text-xs mt-2 font-medium" style={{ color: "var(--good)" }}>
             Estado: {hardwareStatus === "VERIFIED_EXIF" && "Verificado por cámara (EXIF)"}
             {hardwareStatus === "VERIFIED_UA" && "Verificado por dispositivo"}
             {hardwareStatus === "NEEDS_MANUAL_REVIEW" && "Pendiente de revisión manual"}
+          </p>
+        )}
+        {exifNotFound && (
+          <p className="text-xs mt-1" style={{ color: "var(--warn)" }}>
+            No se encontraron metadatos EXIF en la foto. La validación se realizó con los datos del dispositivo.
           </p>
         )}
         {detectedModel && (
