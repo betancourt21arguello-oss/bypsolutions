@@ -164,7 +164,7 @@ export default function ClientesComerciales() {
   const [employees, setEmployees] = useState(10);
   const [hours, setHours] = useState(100);
 
-  const ownerPay = employees * hours * 3;
+  const ownerPay = employees * hours * 2.5;
   const totalHours = employees * hours;
 
   return (
@@ -240,14 +240,14 @@ export default function ClientesComerciales() {
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl p-5 text-white" style={{ background: navy }}>
                 <p className="text-[12px] sm:text-xs tracking-wide opacity-70 font-semibold">AL DUEÑO DEL NEGOCIO</p>
-                <p className="mt-2 display text-3xl sm:text-4xl font-bold" style={{ color: gold }}>$3.00</p>
+                <p className="mt-2 display text-3xl sm:text-4xl font-bold" style={{ color: gold }}>$2.50</p>
                 <p className="mt-1 text-[13px] sm:text-sm opacity-85">por hora grabada y aprobada, por cada empleado. 100% para su empresa.</p>
               </div>
             </div>
 
             <div className="mt-5 rounded-xl p-5 text-[13px] sm:text-[14px] leading-relaxed" style={{ background: cream }}>
               <p className="font-bold" style={{ color: navy }}>Ejemplo real</p>
-              <p className="mt-2 text-slate-700">Si un negocio de manufactura tiene <b>10 empleados</b> y cada uno hace <b>100 horas</b> de grabaciones al mes, sería <b>$3,000</b> para el empresario por mes.</p>
+              <p className="mt-2 text-slate-700">Si un negocio de manufactura tiene <b>10 empleados</b> y cada uno hace <b>100 horas</b> de grabaciones al mes, sería <b>$2,500</b> para el empresario por mes.</p>
             </div>
           </div>
 
@@ -291,7 +291,7 @@ export default function ClientesComerciales() {
 
                 <div className="mt-4 space-y-2 text-[13px] sm:text-sm">
                   <div className="flex justify-between border-b border-white/15 pb-2">
-                    <span className="opacity-80">Dueño del negocio (${3}/h)</span>
+                    <span className="opacity-80">Dueño del negocio (${2.5}/h)</span>
                     <span className="font-bold" style={{ color: gold }}>${ownerPay.toLocaleString()}</span>
                   </div>
                 </div>
@@ -383,15 +383,6 @@ export default function ClientesComerciales() {
               </div>
             ))}
           </div>
-        </section>
-
-        {/* CTA */}
-        <section className="rounded-3xl p-7 sm:p-12 text-center text-white" style={{ background: `linear-gradient(135deg, ${navyDeep}, ${navy})` }}>
-          <h2 className="display text-xl sm:text-3xl font-bold">¿Su empresa hace alguna de estas tareas?</h2>
-          <p className="mx-auto mt-3 max-w-xl text-[14px] sm:text-[15px] opacity-85 leading-relaxed">
-            Postule su negocio. Evaluamos si sus tareas encajan con un proyecto activo y, si quedan seleccionados, su equipo graba lo que ya hace y su empresa cobra por cada hora aprobada.
-          </p>
-          <a href="#" className="mt-6 inline-block rounded-full px-7 py-3 text-sm font-bold" style={{ background: gold, color: navyDeep }}>Quiero postular mi empresa</a>
         </section>
 
         <p className="text-center text-[11px] sm:text-xs text-slate-400 pb-6">Bypsolutions BPO • Confidencial • Programa de Clientes Comerciales</p>
