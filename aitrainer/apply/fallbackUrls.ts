@@ -20,6 +20,7 @@ export const FALLBACK_RECRUITER_URLS: FallbackRecruiterUrl[] = [
     alias: "francisco",
     url: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-FRANCISCO",
   },
+{ alias: "carian", url: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-CARIAN" }
 ];
 
 export function getFallbackRecruiterUrl(alias: string): string | null {
