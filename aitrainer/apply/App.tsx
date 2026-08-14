@@ -16,9 +16,6 @@ import {
   FormState,
   ALLOWED_DEVICE_MODELS,
 } from "./types";
-import HardwareValidatorID, {
-  HardwareValidatorResult,
-} from "./HardwareValidatorID";
 import { getRecruiterFromQuery, getAllRecruiters, Recruiter } from "./recruiters";
 
 type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
@@ -132,9 +129,6 @@ const emptyForm = (): FormState => ({
   step2_business_name: "",
   step2_referred_by: "",
   step2_recruiter_id: null,
-  step2_id_photo_url: null,
-  step2_hardware_status: "",
-  step2_detected_model: null,
   ip_address: "",
   user_agent: "",
 });
@@ -150,7 +144,6 @@ export default function App() {
   const [regPassword, setRegPassword] = useState("");
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
-  const idPhotoFileRef = useRef<File | null>(null);
   const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
   const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
 
@@ -362,14 +355,6 @@ export default function App() {
         }
       }
 
-      // Upload ID photo to Supabase storage if available
-      let idPhotoUrl: string | null = null;
-      if (idPhotoFileRef.current) {
-        const ext = idPhotoFileRef.current.name.split(".").pop() || "jpg";
-        const photoPath = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-        idPhotoUrl = await uploadFileToSupabase("applications", photoPath, idPhotoFileRef.current);
-      }
-
       const payload: Record<string, any> = {
         full_name: form.step2_full_name,
         id_number: form.step2_id_number,
@@ -384,9 +369,6 @@ export default function App() {
         referred_by: form.step2_referred_by || null,
         recruiter_id: form.step2_recruiter_id,
         phone_model: form.step0_phone_model,
-        id_photo_url: idPhotoUrl,
-        hardware_status: form.step2_hardware_status,
-        detected_model: form.step2_detected_model,
         ip_address: form.ip_address,
         user_agent: form.user_agent,
         created_at: new Date().toISOString(),
@@ -442,7 +424,6 @@ export default function App() {
     setRegPassword("");
     setError(null);
     setMapCenter({ lat: 8.0, lng: -66.0 });
-    idPhotoFileRef.current = null;
   }, []);
 
   const totalSteps = 4;
@@ -673,6 +654,9 @@ export default function App() {
               </div>
               <div>
                 <label className="label block mb-1">{I18N.address}</label>
+                <p className="text-xs mt-1 mb-2" style={{ color: "var(--muted)" }}>
+                  Enviaremos el headmount (soporte para la cabeza) a esta dirección que nos indiques.
+                </p>
                 <Autocomplete
                   onLoad={(ac) => (autocompleteRef.current = ac)}
                   onPlaceChanged={onPlaceSelected}
@@ -774,16 +758,6 @@ export default function App() {
                   }
                 />
               </div>
-              <HardwareValidatorID
-                onChange={({ photoFile, hardware_status, detected_model }) => {
-                  idPhotoFileRef.current = photoFile;
-                  update({
-                    step2_id_photo_url: photoFile ? URL.createObjectURL(photoFile) : null,
-                    step2_hardware_status: hardware_status,
-                    step2_detected_model: detected_model,
-                  });
-                }}
-              />
               {/* Recruiter/Team dropdown - shown as fallback when URL doesn't detect recruiter */}
               {!form.step2_recruiter_id && recruiters.length > 0 && (
                 <div className="fade-in">

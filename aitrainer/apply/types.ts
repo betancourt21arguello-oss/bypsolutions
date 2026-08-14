@@ -16,9 +16,6 @@ export interface FormState {
   step2_business_name: string;
   step2_referred_by: string;
   step2_recruiter_id: string | null;
-  step2_id_photo_url: string | null;
-  step2_hardware_status: "VERIFIED_EXIF" | "VERIFIED_UA" | "NEEDS_MANUAL_REVIEW" | "REJECTED_HARDWARE" | "";
-  step2_detected_model: string | null;
   ip_address: string;
   user_agent: string;
 }
