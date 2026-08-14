@@ -160,6 +160,27 @@ function getCachedRecruiterUrl(): string | null {
   }
 }
 
+// ============================================================
+// JSONB-safe converter
+// ------------------------------------------------------------
+// Convierte un string JSON (p. ej. step2_address_components) en un valor
+// apto para una columna JSONB. Si el string está vacío o no es JSON válido
+// devuelve null. Esto evita que el INSERT/UPSERT falle con
+// "invalid input syntax for type json" cuando el usuario escribe la
+// dirección a mano sin elegir una sugerencia del autocompletar ni hacer
+// clic en el mapa (en ese caso step2_address_components queda en "").
+// ============================================================
+function toJsonbSafe(value: string | null | undefined): unknown {
+  if (!value || typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const [step, setStep] = useState<Step>(0);
   const [form, setForm] = useState<FormState>(emptyForm());
@@ -417,7 +438,16 @@ export default function App() {
                   phone_model: form.step0_phone_model,
                   recruiter_id: form.step2_recruiter_id,
                   onboarding_step: 6,
-                  created_at: new Date().toISOString(),
+                  // --- Datos completos del formulario (antes no se guardaban) ---
+                  id_number: form.step2_id_number || null,
+                  whatsapp: form.step2_whatsapp || null,
+                  address: form.step2_address || null,
+                  address_components: toJsonbSafe(form.step2_address_components),
+                  lat: form.step2_lat,
+                  lng: form.step2_lng,
+                  environment_type: form.step2_environment_type || null,
+                  business_name: form.step2_business_name || null,
+                  referred_by: form.step2_referred_by || null,
                 },
                 { onConflict: "id" }
               );
@@ -438,7 +468,7 @@ export default function App() {
       whatsapp: form.step2_whatsapp,
       email: form.step2_email,
       address: form.step2_address,
-      address_components: form.step2_address_components,
+      address_components: toJsonbSafe(form.step2_address_components),
       lat: form.step2_lat,
       lng: form.step2_lng,
       environment_type: form.step2_environment_type,
