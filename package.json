@@ -9,7 +9,7 @@
     "build:reclutador": "npm --prefix aitrainer/reclutador run build",
     "build:crm": "vite build --config vite.crm.config.ts",
     "build:crm-portal": "vite build --config vite.crm-portal.config.ts",
-    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.recruitment-admin.config.ts && npm run build:reclutador && node scripts/copy-for-deploy.js",
+    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.recruitment-admin.config.ts && node scripts/copy-for-deploy.js",
     "preview": "vite preview"
   },
   "dependencies": {

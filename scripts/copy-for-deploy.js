@@ -53,17 +53,20 @@ const reclutadorCandidates = [
 const reclutadorSrc = reclutadorCandidates.find((p) => existsSync(p));
 
 if (!reclutadorSrc) {
-  console.error(
-    `copy-for-deploy reclutador: no build output found (looked in ${reclutadorCandidates.join(", ")}).\n` +
-      `Run \`npm run build\` in aitrainer/reclutador first.`
+  // The reclutador (Next.js) app is built separately (its own `npm run build`)
+  // and its static output is committed under dist/aitrainer/reclutador/.
+  // The root CI build does NOT rebuild it (next isn't installed at the root),
+  // so skip the copy and preserve the committed output instead of failing.
+  console.warn(
+    `copy-for-deploy reclutador: no build output found (looked in ${reclutadorCandidates.join(", ")}). ` +
+      `Skipping copy and keeping the committed dist/aitrainer/reclutador/ output.`
   );
-  process.exit(1);
+} else {
+  rmSync(reclutadorDst, { force: true, recursive: true });
+  mkdirSync(dirname(reclutadorDst), { recursive: true });
+  cpSync(reclutadorSrc, reclutadorDst, { recursive: true });
+  console.log(`copy-for-deploy reclutador: copied from ${reclutadorSrc}`);
 }
-
-rmSync(reclutadorDst, { force: true, recursive: true });
-mkdirSync(dirname(reclutadorDst), { recursive: true });
-cpSync(reclutadorSrc, reclutadorDst, { recursive: true });
-console.log(`copy-for-deploy reclutador: copied from ${reclutadorSrc}`);
 
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
