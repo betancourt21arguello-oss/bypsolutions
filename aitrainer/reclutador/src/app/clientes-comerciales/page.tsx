@@ -164,8 +164,7 @@ export default function ClientesComerciales() {
   const [employees, setEmployees] = useState(10);
   const [hours, setHours] = useState(100);
 
-  const ownerPay = employees * hours * 2.5;
-  const supervisorPay = employees * hours * 0.5;
+  const ownerPay = employees * hours * 3;
   const totalHours = employees * hours;
 
   return (
@@ -235,25 +234,20 @@ export default function ClientesComerciales() {
           <div className="bg-white p-6 sm:p-8">
             <h2 className="display text-lg sm:text-2xl font-bold" style={{ color: navy }}>Modelo de pago</h2>
             <p className="mt-3 text-[14px] sm:text-[15px] text-slate-600 leading-relaxed">
-              Cada empleado que participe genera horas grabadas. La empresa dueña del negocio cobra por hora de persona; quien recluta y supervisa el negocio cobra una comisión por cada hora aprobada que ese negocio genere.
+              Cada empleado que participe genera horas grabadas. Toda la ganancia por esas horas va directamente al dueño del negocio: cobra por cada hora de persona aprobada que su empresa genere.
             </p>
 
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl p-5 text-white" style={{ background: navy }}>
                 <p className="text-[12px] sm:text-xs tracking-wide opacity-70 font-semibold">AL DUEÑO DEL NEGOCIO</p>
-                <p className="mt-2 display text-3xl sm:text-4xl font-bold" style={{ color: gold }}>$2.50</p>
-                <p className="mt-1 text-[13px] sm:text-sm opacity-85">por hora grabada y aprobada, por cada empleado.</p>
-              </div>
-              <div className="rounded-xl p-5 text-white" style={{ background: navyDeep }}>
-                <p className="text-[12px] sm:text-xs tracking-wide opacity-70 font-semibold">AL RECLUTADOR / SUPERVISOR</p>
-                <p className="mt-2 display text-3xl sm:text-4xl font-bold" style={{ color: gold }}>$0.50</p>
-                <p className="mt-1 text-[13px] sm:text-sm opacity-85">por cada hora aprobada que ese negocio genere.</p>
+                <p className="mt-2 display text-3xl sm:text-4xl font-bold" style={{ color: gold }}>$3.00</p>
+                <p className="mt-1 text-[13px] sm:text-sm opacity-85">por hora grabada y aprobada, por cada empleado. 100% para su empresa.</p>
               </div>
             </div>
 
             <div className="mt-5 rounded-xl p-5 text-[13px] sm:text-[14px] leading-relaxed" style={{ background: cream }}>
               <p className="font-bold" style={{ color: navy }}>Ejemplo real</p>
-              <p className="mt-2 text-slate-700">Si un negocio de manufactura tiene <b>10 empleados</b> y logras que cada uno haga <b>100 horas</b> de grabaciones al mes, sería <b>$2,500</b> para el empresario por mes y <b>$500</b> para ti.</p>
+              <p className="mt-2 text-slate-700">Si un negocio de manufactura tiene <b>10 empleados</b> y cada uno hace <b>100 horas</b> de grabaciones al mes, sería <b>$3,000</b> para el empresario por mes.</p>
             </div>
           </div>
 
@@ -297,12 +291,8 @@ export default function ClientesComerciales() {
 
                 <div className="mt-4 space-y-2 text-[13px] sm:text-sm">
                   <div className="flex justify-between border-b border-white/15 pb-2">
-                    <span className="opacity-80">Empresario (${2.5}/h)</span>
-                    <span className="font-bold">${ownerPay.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="opacity-80">Tu comisión (${0.5}/h)</span>
-                    <span className="font-bold" style={{ color: gold }}>${supervisorPay.toLocaleString()}</span>
+                    <span className="opacity-80">Dueño del negocio (${3}/h)</span>
+                    <span className="font-bold" style={{ color: gold }}>${ownerPay.toLocaleString()}</span>
                   </div>
                 </div>
                 <p className="mt-4 text-[11px] sm:text-xs opacity-60">Pagos mensuales, en dólares, por horas aprobadas.</p>
