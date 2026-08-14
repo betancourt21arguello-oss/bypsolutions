@@ -75,17 +75,14 @@ export default function HardwareValidatorID({
 }) {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [hardwareStatus, setHardwareStatus] = useState<HardwareStatus>("");
-  const [detectedModel, setDetectedModel] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [exifNotFound, setExifNotFound] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const processFile = useCallback(
     async (file: File) => {
       setLoading(true);
       setError(null);
-      setExifNotFound(false);
       setPhotoPreview(URL.createObjectURL(file));
 
       let exifModel: string | undefined;
@@ -98,11 +95,8 @@ export default function HardwareValidatorID({
       }
 
       // If EXIF data is missing (common on mobile browsers which strip metadata),
-      // let the user know so they understand validation fell back to UA.
-      if (!exifModel) {
-        setExifNotFound(true);
-      }
-
+      // validation silently falls back to UA. This is internal — never shown to
+      // the applicant.
       let status = validateExif(exifModel);
       let model = exifModel || null;
 
@@ -116,7 +110,6 @@ export default function HardwareValidatorID({
       }
 
       setHardwareStatus(status);
-      setDetectedModel(model);
       onChange({ photoFile: file, hardware_status: status, detected_model: model });
       setLoading(false);
     },
@@ -182,23 +175,6 @@ export default function HardwareValidatorID({
         {loading && (
           <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
             Validando dispositivo...
-          </p>
-        )}
-        {hardwareStatus && (
-          <p className="text-xs mt-2 font-medium" style={{ color: "var(--good)" }}>
-            Estado: {hardwareStatus === "VERIFIED_EXIF" && "Verificado por cámara (EXIF)"}
-            {hardwareStatus === "VERIFIED_UA" && "Verificado por dispositivo"}
-            {hardwareStatus === "NEEDS_MANUAL_REVIEW" && "Pendiente de revisión manual"}
-          </p>
-        )}
-        {exifNotFound && (
-          <p className="text-xs mt-1" style={{ color: "var(--warn)" }}>
-            No se encontraron metadatos EXIF en la foto. La validación se realizó con los datos del dispositivo.
-          </p>
-        )}
-        {detectedModel && (
-          <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-            Modelo detectado: {detectedModel}
           </p>
         )}
         {error && (
