@@ -8,7 +8,6 @@ import {
   HAS_SUPABASE,
   uploadFileToSupabase,
   registerAndLogin,
-  saveUserProfile,
   saveApplication,
   validateDeviceModel,
 } from "./supabaseClient";
@@ -391,21 +390,28 @@ export default function App() {
         const userId = data.user?.id;
         if (userId) {
           try {
-            await saveUserProfile({
-              id: userId,
-              email: form.step2_email,
-              full_name: form.step2_full_name,
-              device_type:
-                form.step2_environment_type === "commercial"
-                  ? "commercial"
-                  : "domestic",
-              phone_model: form.step0_phone_model,
-              recruiter_id: form.step2_recruiter_id,
-              onboarding_step: 6,
-              created_at: new Date().toISOString(),
-            });
+            // Write via supabase-js .upsert() so it sets the correct
+            // auth headers and applies the on_conflict=id upsert.
+            await supabase
+              .from("profiles")
+              .upsert(
+                {
+                  id: userId,
+                  email: form.step2_email,
+                  full_name: form.step2_full_name,
+                  device_type:
+                    form.step2_environment_type === "commercial"
+                      ? "commercial"
+                      : "domestic",
+                  phone_model: form.step0_phone_model,
+                  recruiter_id: form.step2_recruiter_id,
+                  onboarding_step: 6,
+                  created_at: new Date().toISOString(),
+                },
+                { onConflict: "id" }
+              );
           } catch (e) {
-            console.warn("saveUserProfile failed (non-fatal):", e);
+            console.warn("Profiles upsert failed (non-fatal):", e);
           }
         }
       } catch (e) {
