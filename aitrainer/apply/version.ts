@@ -5,7 +5,7 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
-export const APP_VERSION = "v1.0.4-20260814";
+export const APP_VERSION = "v1.0.4-20260814c";
 
 // Build timestamp (auto-generated, do not modify)
 export const BUILD_TIMESTAMP = new Date().toISOString();
