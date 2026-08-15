@@ -100,6 +100,7 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   teamSelectInstruction: "Selecciona el equipo al que te estás uniendo.",
   teamSelectPh: "Selecciona tu equipo / reclutador",
   submitting: "Enviando solicitud...",
+  redirecting: "Redirigiéndote a la siguiente etapa...",
   submittedTitle: "Solicitud Enviada",
   submittedMsg:
     "Tu solicitud ha sido enviada. Nuestro equipo de reclutamiento la revisará dentro de 3-5 días hábiles.",
@@ -492,9 +493,8 @@ export default function App() {
       console.warn("saveApplication failed (non-fatal):", e);
     }
 
-    // 3. Show the success screen regardless of individual write failures.
-    setSubmitted(true);
-    setStep("done");
+    // 3. Show the loading screen while we redirect to the recruiter.
+    setStep("submitting");
 
     // 4. Guaranteed redirect to the recruiter, with multiple fallbacks.
     const redirectUrl = await resolveRecruiterUrl();
@@ -571,7 +571,7 @@ export default function App() {
         </p>
       </header>
 
-      {step !== "done" && step !== "closed" && (
+      {step !== "submitting" && step !== "done" && step !== "closed" && (
         <div className="flex items-center justify-center gap-2 px-6 mb-6">
           {Array.from({ length: totalSteps }).map((_, i) => (
             <div
@@ -901,25 +901,41 @@ export default function App() {
           </div>
         )}
 
-        {(step === "submitting" || step === "done" || step === "closed") && (
+        {step === "submitting" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="text-5xl mb-4">
-              {step === "done" ? "✅" : "⚠️"}
+            <div className="flex flex-col items-center justify-center py-10">
+              <div className="relative w-16 h-16 mb-6">
+                <div
+                  className="absolute inset-0 rounded-full border-4"
+                  style={{ borderColor: "rgba(114,87,199,0.15)" }}
+                />
+                <div
+                  className="absolute inset-0 rounded-full border-4 border-transparent animate-spin"
+                  style={{ borderTopColor: "#7257c7", borderRightColor: "#9ad7e5" }}
+                />
+              </div>
+              <h2 className="text-xl font-bold mb-2 grad-text">
+                {I18N.submitting}
+              </h2>
+              <p className="text-sm" style={{ color: "var(--muted)" }}>
+                {I18N.redirecting}
+              </p>
+              <div className="mt-6 w-full max-w-[240px]">
+                <div className="pbar">
+                  <div className="pbar-fill" style={{ width: "100%" }} />
+                </div>
+              </div>
             </div>
-            <h2 className="text-xl font-bold mb-2">
-              {step === "done" ? I18N.submittedTitle : I18N.closedTitle}
-            </h2>
+          </div>
+        )}
+
+        {step === "closed" && (
+          <div className="glass rounded-2xl p-8 text-center fade-in">
+            <div className="text-5xl mb-4">⚠️</div>
+            <h2 className="text-xl font-bold mb-2">{I18N.closedTitle}</h2>
             <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
-              {step === "done" ? I18N.submittedMsg : I18N.closedMsg}
+              {I18N.closedMsg}
             </p>
-            {step === "done" && (
-              <button
-                onClick={reset}
-                className="btn btn-primary w-full justify-center"
-              >
-                {I18N.backHome}
-              </button>
-            )}
           </div>
         )}
 
