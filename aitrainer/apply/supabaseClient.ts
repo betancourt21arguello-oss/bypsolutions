@@ -123,14 +123,18 @@ export async function saveApplication(
     signature_url: signatureUrl,
   };
 
-  const { data, error } = await supabase
-    .from("recruits")
-    .insert(record)
-    .select("id")
-    .single();
+  // Usamos el RPC SECURITY DEFINER `submit_application` en lugar de un INSERT
+  // directo: el formulario navega como rol "anon" y RLS bloquearía el INSERT
+  // en recruits. El RPC se ejecuta como owner de la tabla y no pasa por RLS.
+  const { data, error } = await supabase.rpc("submit_application", {
+    p_data: record,
+  });
 
   if (error) throw error;
-  return data.id;
+  if (!data) {
+    throw new Error("El RPC submit_application no devolvió un id de registro.");
+  }
+  return data as string;
 }
 
 export function validateDeviceModel(model: string): "valid" | "invalid" | "unknown" {
