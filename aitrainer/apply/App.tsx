@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { GoogleMap, LoadScript, Autocomplete, Marker } from "@react-google-maps/api";
 import clsx from "clsx";
+import { ArrowRight, ExternalLink } from "lucide-react";
 
 const GOOGLE_MAPS_LIBRARIES = ["places"] as any;
 import {
   supabase,
   HAS_SUPABASE,
-  uploadFileToSupabase,
-  registerAndLogin,
   saveApplication,
   validateDeviceModel,
 } from "./supabaseClient";
@@ -15,14 +14,16 @@ import {
   FormState,
   ALLOWED_DEVICE_MODELS,
 } from "./types";
-import { getRecruiterFromQuery, getAllRecruiters, Recruiter } from "./recruiters";
+import { getRecruiterFromQuery } from "./recruiters";
 import { getFallbackRecruiterUrl } from "./fallbackUrls";
+import { VENEZUELA } from "./venezuela";
+import { ZOOM_OFFICES } from "./zoomOffices";
 
-type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   googleMapsApiKey: "AIzaSyDmyZYgJ484fpqULE8KIwHrBhUq7NYH-Wk",
-   addressNotFound: "Dirección no encontrada. Por favor, verifica la dirección ingresada.",
+  addressNotFound: "Dirección no encontrada. Por favor, verifica la dirección ingresada.",
   addressNotValid: "La dirección no es válida. Por favor, selecciona una dirección válida del mapa.",
   addressPickFromMap: "También puedes escribir y elegir tu dirección en las sugerencias, o hacer clic en el mapa para seleccionar tu ubicación exacta.",
   brand: "ByP Solutions",
@@ -30,25 +31,13 @@ const I18N: Record<string, string> = {
   welcomeTitle: "¡Bienvenid@ a ByP Solutions!",
   welcomeSubtitle:
     "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
-  welcomeInstruction:
-    "Para aplicar, por favor indica tu correo y una contraseña que quieras usar para acceder posteriormente al sistema de reclutamiento.",
-  regEmail: "Correo Electrónico",
-  regEmailPh: "tu@ejemplo.com",
-  regPassword: "Contraseña",
-  regPasswordPh: "Crea una contraseña segura",
-  regPasswordHint: "Mínimo 8 caracteres",
-  regContinue: "Comenzar mi aplicación",
-  regPasswordShort: "La contraseña debe tener al menos 8 caracteres.",
-  step: "Paso",
-  of: "de",
-  next: "Continuar",
-  back: "Atrás",
-  optional: "Opcional",
+  allianceNote: "Este es un proyecto en Alianza con EmpowerLink BPO",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
   deviceDisclaimerBody:
     "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo. ¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
   deviceYesOption:
     "Si, estoy utilizando el dispositivo que planeo utilizar en mi jornada de trabajo.",
+  deviceNoOption: "No, no estoy en el dispositivo de trabajo",
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
   deviceInvalid: "Este dispositivo no cumple con los requisitos mínimos (iPhone 12+, Samsung S22+, Pixel 6+).",
@@ -79,26 +68,33 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   ndaCheckbox:
     "He leído, entiendo y acepto los Términos y Condiciones, el Acuerdo de Confidencialidad (NDA) y las políticas de pago basadas en calidad establecidas por ByP Solutions y Empowerlink BPO.",
   personalTitle: "Datos Personales",
-  fullName: "Nombre Completo",
+  fullName: "Nombre y Apellido",
   fullNamePh: "ej. María Rodríguez",
-  idNumber: "Número de Cédula",
+  idNumber: "Cédula de Identidad",
   idNumberPh: "Ej: V-12345678",
-  whatsapp: "Número de WhatsApp",
+  whatsapp: "Teléfono de Contacto",
   whatsappPh: "+58 414 555 1234",
-  email: "Correo Electrónico",
-  emailPh: "tu@ejemplo.com",
-  address: "Dirección Exacta",
+  referredBy: "Referido Por",
+  referredByPh: "Quién te refirió? (opcional)",
+  locationTitle: "Ubicación",
+  address: "Dirección General",
   addressPh: "Ej: Calle Principal, Caracas, Venezuela",
+  estado: "Estado",
+  estadoPh: "Selecciona tu estado",
+  municipio: "Municipio",
+  municipioPh: "Selecciona tu municipio",
+  parroquia: "Parroquia",
+  parroquiaPh: "Selecciona tu parroquia",
   environmentType: "Tipo de Entorno",
   domesticEnv: "Entorno Doméstico (Casa)",
   commercialEnv: "Entorno Comercial / Negocio",
   businessName: "Nombre y Rubro del Negocio",
   businessNamePh: "Ej: Tienda el Sol - Retail",
-  referredBy: "Referido Por",
-  referredByPh: "Quién te refirió? (opcional)",
-  teamSelectTitle: "Selecciona tu Equipo",
-  teamSelectInstruction: "Selecciona el equipo al que te estás uniendo.",
-  teamSelectPh: "Selecciona tu equipo / reclutador",
+  zoomOfficeTitle: "Oficina de Retiro ZOOM",
+  zoomOfficeInstruction: "Selecciona la oficina ZOOM donde retirarás tu equipo de grabación (head mount).",
+  zoomOfficePh: "Selecciona tu oficina ZOOM",
+  summaryTitle: "Confirma tu contacto interno",
+  summarySubtitle: "Revisa tus datos antes de continuar al portal oficial de EmpowerLink.",
   submitting: "Enviando solicitud...",
   redirecting: "Redirigiéndote a la siguiente etapa...",
   submittedTitle: "Solicitud Enviada",
@@ -110,8 +106,12 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   fieldRequired: "Este campo es obligatorio",
   invalidEmail: "Ingresa un correo válido",
   invalidWhatsapp: "Debe comenzar con +58 seguido solo de números",
-  registrationWarning:
-    "Ya existe una cuenta con este correo. Intenta con otro correo o contacta a tu reclutador.",
+  step: "Paso",
+  of: "de",
+  next: "Continuar",
+  back: "Atrás",
+  optional: "Opcional",
+  saveAndContinue: "Guardar y Continuar a EmpowerLink",
 };
 
 const emptyForm = (): FormState => ({
@@ -126,6 +126,10 @@ const emptyForm = (): FormState => ({
   step2_address_components: "",
   step2_lat: null,
   step2_lng: null,
+  step2_estado: "",
+  step2_municipio: "",
+  step2_parroquia: "",
+  step2_zoom_office: "",
   step2_environment_type: "",
   step2_business_name: "",
   step2_referred_by: "",
@@ -136,15 +140,9 @@ const emptyForm = (): FormState => ({
 
 // ============================================================
 // Recruiter redirect-URL caching
-// ------------------------------------------------------------
-// The recruiter redirect URL (Sup_URL) is resolved on mount via
-// a Supabase RPC. We persist it in localStorage so the final
-// submit can redirect even if a later Supabase call (e.g. the
-// profiles upsert) fails with a transient network/proxy error.
 // ============================================================
 const RECRUITER_URL_STORAGE_KEY = "byp_apply_recruiter_url";
 
-// URL por defecto cuando no hay (o no es válido) ningún parámetro en la URL.
 const DEFAULT_RECRUITER_URL =
   "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA";
 
@@ -153,7 +151,7 @@ function cacheRecruiterUrl(url: string | null): void {
   try {
     localStorage.setItem(RECRUITER_URL_STORAGE_KEY, url);
   } catch {
-    /* storage unavailable - ignore */
+    /* ignore */
   }
 }
 
@@ -165,16 +163,6 @@ function getCachedRecruiterUrl(): string | null {
   }
 }
 
-// ============================================================
-// JSONB-safe converter
-// ------------------------------------------------------------
-// Convierte un string JSON (p. ej. step2_address_components) en un valor
-// apto para una columna JSONB. Si el string está vacío o no es JSON válido
-// devuelve null. Esto evita que el INSERT/UPSERT falle con
-// "invalid input syntax for type json" cuando el usuario escribe la
-// dirección a mano sin elegir una sugerencia del autocompletar ni hacer
-// clic en el mapa (en ese caso step2_address_components queda en "").
-// ============================================================
 function toJsonbSafe(value: string | null | undefined): unknown {
   if (!value || typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -191,13 +179,8 @@ export default function App() {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [registrationWarning, setRegistrationWarning] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [regEmail, setRegEmail] = useState("");
-  const [regPassword, setRegPassword] = useState("");
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
-  const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
   const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -211,7 +194,6 @@ export default function App() {
 
   useEffect(() => {
     if (!HAS_SUPABASE || !supabase) return;
-    // Try to get recruiter from URL query
     getRecruiterFromQuery(supabase)
       .then((r) => {
         if (r) {
@@ -221,19 +203,14 @@ export default function App() {
         }
       })
       .catch(() => {});
-    // Load all recruiters for dropdown fallback
-    getAllRecruiters(supabase)
-      .then((recs) => setRecruiters(recs))
-      .catch(() => {});
   }, []);
 
   const update = useCallback(
-    (patch: Partial<FormState>) =>
-      setForm((f) => ({ ...f, ...patch })),
+    (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch })),
     []
   );
 
-  const validateStep1 = useCallback((): boolean => {
+  const validateStep0 = useCallback((): boolean => {
     if (!form.step0_accepted) {
       setError("Debes confirmar que usas el dispositivo de trabajo.");
       return false;
@@ -251,7 +228,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep2 = useCallback((): boolean => {
+  const validateStep1 = useCallback((): boolean => {
     if (!form.step1_nda_accepted) {
       setError("Debes aceptar el acuerdo para continuar.");
       return false;
@@ -259,7 +236,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep3 = useCallback((): boolean => {
+  const validateStep2 = useCallback((): boolean => {
     if (!form.step2_full_name.trim()) {
       setError(I18N.fieldRequired);
       return false;
@@ -272,13 +249,24 @@ export default function App() {
       setError(I18N.invalidWhatsapp);
       return false;
     }
-    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRe.test(form.step2_email)) {
-      setError(I18N.invalidEmail);
-      return false;
-    }
+    return true;
+  }, [form]);
+
+  const validateStep3 = useCallback((): boolean => {
     if (!form.step2_address.trim()) {
       setError(I18N.fieldRequired);
+      return false;
+    }
+    if (!form.step2_estado) {
+      setError("Selecciona tu estado.");
+      return false;
+    }
+    if (!form.step2_municipio) {
+      setError("Selecciona tu municipio.");
+      return false;
+    }
+    if (!form.step2_parroquia) {
+      setError("Selecciona tu parroquia.");
       return false;
     }
     if (!form.step2_environment_type) {
@@ -292,50 +280,16 @@ export default function App() {
       setError("Indica el nombre y rubro del negocio.");
       return false;
     }
-    // Check if recruiter was detected from URL, if not require dropdown selection
-    if (!form.step2_recruiter_id) {
-      setError("Por favor, selecciona tu equipo de la lista.");
+    return true;
+  }, [form]);
+
+  const validateStep4 = useCallback((): boolean => {
+    if (!form.step2_zoom_office) {
+      setError("Selecciona tu oficina de retiro ZOOM.");
       return false;
     }
     return true;
   }, [form]);
-
-  const validateRegistration = useCallback((): boolean => {
-    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRe.test(regEmail)) {
-      setError(I18N.invalidEmail);
-      return false;
-    }
-    if (regPassword.length < 8) {
-      setError(I18N.regPasswordShort);
-      return false;
-    }
-    return true;
-  }, [regEmail, regPassword]);
-
-  const handleRegister = useCallback(async () => {
-    setError(null);
-    if (!validateRegistration()) return;
-    setSubmitting(true);
-    try {
-      const reg = await registerAndLogin(regEmail, regPassword);
-      if (reg.error === "already_exists") {
-        setRegistrationWarning(true);
-        return;
-      }
-      if (reg.error) {
-        setError(reg.error);
-        return;
-      }
-      // Guardamos el correo en el formulario y avanzamos al paso 1
-      update({ step2_email: regEmail });
-      setStep(1);
-    } catch (e: any) {
-      setError(e.message || "Error al crear tu cuenta.");
-    } finally {
-      setSubmitting(false);
-    }
-  }, [regEmail, regPassword, validateRegistration, update]);
 
   const onPlaceSelected = useCallback(() => {
     const ac = autocompleteRef.current;
@@ -378,14 +332,13 @@ export default function App() {
           setError(I18N.addressNotFound);
         }
       } catch (err: any) {
-        setError(err.message || I18N.addressValidationError);
+        setError(err.message || I18N.addressNotFound);
       }
     },
     [update]
   );
 
   const resolveRecruiterUrl = useCallback(async (): Promise<string | null> => {
-    // 1. Fresh lookup via the RPC (most up-to-date)
     if (supabase) {
       try {
         const r = await getRecruiterFromQuery(supabase);
@@ -394,23 +347,18 @@ export default function App() {
           return r.Sup_URL;
         }
       } catch {
-        /* continue to fallbacks below */
+        /* continue */
       }
     }
-    // 2. URL resolved on mount / dropdown selection
     if (recruiterSupUrl) return recruiterSupUrl;
-    // 3. Cached value from a previous successful lookup
     const cached = getCachedRecruiterUrl();
     if (cached) return cached;
-    // 4. Local fallback mapping (works even if Supabase is completely down).
-    //    Reads ?reclutador= from the URL and maps it via fallbackUrls.ts.
     const params = new URLSearchParams(window.location.search);
     const reclutador = params.get("reclutador");
     if (reclutador) {
       const fallbackUrl = getFallbackRecruiterUrl(reclutador);
       if (fallbackUrl) return fallbackUrl;
     }
-    // 5. No hay string o el string no es válido: usar URL por defecto.
     return DEFAULT_RECRUITER_URL;
   }, [recruiterSupUrl]);
 
@@ -418,65 +366,19 @@ export default function App() {
     setSubmitting(true);
     setError(null);
 
-    // 1. Persist the profile (non-fatal). The candidate is already
-    //    authenticated from step 0, but if this write fails (e.g. a
-    //    network/proxy error) we MUST NOT block the application or
-    //    the redirect to the recruiter.
-    if (HAS_SUPABASE && supabase) {
-      try {
-        const { data } = await supabase.auth.getUser();
-        const userId = data.user?.id;
-        if (userId) {
-          try {
-            // Write via supabase-js .upsert() so it sets the correct
-            // auth headers and applies the on_conflict=id upsert.
-            await supabase
-              .from("profiles")
-              .upsert(
-                {
-                  id: userId,
-                  email: form.step2_email,
-                  full_name: form.step2_full_name,
-                  device_type:
-                    form.step2_environment_type === "commercial"
-                      ? "commercial"
-                      : "domestic",
-                  phone_model: form.step0_phone_model,
-                  recruiter_id: form.step2_recruiter_id,
-                  onboarding_step: 6,
-                  // --- Datos completos del formulario (antes no se guardaban) ---
-                  id_number: form.step2_id_number || null,
-                  whatsapp: form.step2_whatsapp || null,
-                  address: form.step2_address || null,
-                  address_components: toJsonbSafe(form.step2_address_components),
-                  lat: form.step2_lat,
-                  lng: form.step2_lng,
-                  environment_type: form.step2_environment_type || null,
-                  business_name: form.step2_business_name || null,
-                  referred_by: form.step2_referred_by || null,
-                },
-                { onConflict: "id" }
-              );
-          } catch (e) {
-            console.warn("Profiles upsert failed (non-fatal):", e);
-          }
-        }
-      } catch (e) {
-        console.warn("auth.getUser failed (non-fatal):", e);
-      }
-    }
-
-    // 2. Save the application (non-fatal). We still show the success
-    //    screen and redirect so the candidate is never stuck on the form.
     const payload: Record<string, any> = {
       full_name: form.step2_full_name,
       id_number: form.step2_id_number,
       whatsapp: form.step2_whatsapp,
-      email: form.step2_email,
+      email: form.step2_email || null,
       address: form.step2_address,
       address_components: toJsonbSafe(form.step2_address_components),
       lat: form.step2_lat,
       lng: form.step2_lng,
+      estado: form.step2_estado,
+      municipio: form.step2_municipio,
+      parroquia: form.step2_parroquia,
+      zoom_office: form.step2_zoom_office,
       environment_type: form.step2_environment_type,
       business_name: form.step2_business_name || null,
       referred_by: form.step2_referred_by || null,
@@ -493,10 +395,8 @@ export default function App() {
       console.warn("saveApplication failed (non-fatal):", e);
     }
 
-    // 3. Show the loading screen while we redirect to the recruiter.
     setStep("submitting");
 
-    // 4. Guaranteed redirect to the recruiter, with multiple fallbacks.
     const redirectUrl = await resolveRecruiterUrl();
     if (redirectUrl) {
       setTimeout(() => {
@@ -512,7 +412,8 @@ export default function App() {
   const next = useCallback(async () => {
     setError(null);
     if (step === 0) {
-      await handleRegister();
+      if (!validateStep0()) return;
+      setStep(1);
     } else if (step === 1) {
       if (!validateStep1()) return;
       setStep(2);
@@ -521,9 +422,12 @@ export default function App() {
       setStep(3);
     } else if (step === 3) {
       if (!validateStep3()) return;
+      setStep(4);
+    } else if (step === 4) {
+      if (!validateStep4()) return;
       await submitForm();
     }
-  }, [step, form, validateStep1, validateStep2, validateStep3, handleRegister, submitForm]);
+  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, validateStep4, submitForm]);
 
   const back = useCallback(() => {
     setError(null);
@@ -533,29 +437,24 @@ export default function App() {
   const reset = useCallback(() => {
     setForm(emptyForm());
     setStep(0);
-    setSubmitted(false);
-    setRegistrationWarning(false);
-    setRegEmail("");
-    setRegPassword("");
     setError(null);
     setMapCenter({ lat: 8.0, lng: -66.0 });
   }, []);
 
-  const totalSteps = 4;
+  const totalSteps = 5;
   const currentStepNum =
     step === "submitting" || step === "done" || step === "closed"
       ? totalSteps
       : Number(step);
 
-  // Handle recruiter selection from dropdown
-  const handleRecruiterSelect = useCallback((recruiterId: string) => {
-    const selected = recruiters.find((r) => r.id === recruiterId);
-    if (selected) {
-      update({ step2_recruiter_id: selected.id });
-      setRecruiterSupUrl(selected.Sup_URL || null);
-      cacheRecruiterUrl(selected.Sup_URL || null);
-    }
-  }, [recruiters, update]);
+  // Derived data for cascading selects
+  const selectedEstado = VENEZUELA.find((e) => e.nombre === form.step2_estado);
+  const selectedMunicipio = selectedEstado?.municipios.find(
+    (m) => m.nombre === form.step2_municipio
+  );
+  const filteredZoomOffices = form.step2_estado
+    ? ZOOM_OFFICES.filter((o) => o.estado === form.step2_estado)
+    : ZOOM_OFFICES;
 
   return (
     <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
@@ -597,50 +496,21 @@ export default function App() {
               <p className="text-sm mt-2" style={{ color: "var(--muted)" }}>
                 {I18N.welcomeSubtitle}
               </p>
-            </div>
-            <p
-              className="text-sm mb-5 p-4 rounded-xl"
-              style={{
-                background: "rgba(183,156,255,0.12)",
-                border: "1px solid rgba(114,87,199,0.18)",
-                color: "var(--text)",
-              }}
-            >
-              {I18N.welcomeInstruction}
-            </p>
-            <div className="space-y-4">
-              <div>
-                <label className="label block mb-1">{I18N.regEmail}</label>
-                <input
-                  className="field"
-                  type="email"
-                  placeholder={I18N.regEmailPh}
-                  value={regEmail}
-                  onChange={(e) => setRegEmail(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label block mb-1">{I18N.regPassword}</label>
-                <input
-                  className="field"
-                  type="password"
-                  placeholder={I18N.regPasswordPh}
-                  value={regPassword}
-                  onChange={(e) => setRegPassword(e.target.value)}
-                />
-                <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-                  {I18N.regPasswordHint}
-                </p>
+              <div
+                className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold"
+                style={{
+                  background: "rgba(183,156,255,0.16)",
+                  border: "1px solid rgba(114,87,199,0.22)",
+                  color: "#44337a",
+                }}
+              >
+                🤝 {I18N.allianceNote}
               </div>
             </div>
-          </div>
-        )}
 
-        {step === 1 && (
-          <div className="glass rounded-2xl p-5 fade-in">
-            <h2 className="text-lg font-bold mb-1">
+            <h3 className="text-lg font-bold mb-1">
               {I18N.deviceDisclaimerTitle}
-            </h2>
+            </h3>
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
               {I18N.deviceDisclaimerBody}
             </p>
@@ -663,7 +533,7 @@ export default function App() {
                     className="mt-1 h-5 w-5 accent-[#7257c7]"
                   />
                   <span className="text-sm font-medium">
-                    {accepted ? I18N.deviceYesOption : "No, no estoy en el dispositivo de trabajo"}
+                    {accepted ? I18N.deviceYesOption : I18N.deviceNoOption}
                   </span>
                 </label>
               ))}
@@ -694,7 +564,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 1 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-3">{I18N.ndaTitle}</h2>
             <div
@@ -717,9 +587,7 @@ export default function App() {
               <input
                 type="checkbox"
                 checked={form.step1_nda_accepted}
-                onChange={(e) =>
-                  update({ step1_nda_accepted: e.target.checked })
-                }
+                onChange={(e) => update({ step1_nda_accepted: e.target.checked })}
                 className="mt-1 h-5 w-5 accent-[#7257c7]"
               />
               <span className="text-sm font-medium">{I18N.ndaCheckbox}</span>
@@ -727,7 +595,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 2 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.personalTitle}</h2>
             <div className="space-y-4">
@@ -759,15 +627,25 @@ export default function App() {
                 />
               </div>
               <div>
-                <label className="label block mb-1">{I18N.email}</label>
+                <label className="label block mb-1">
+                  {I18N.referredBy}{" "}
+                  <span className="normal-case">({I18N.optional})</span>
+                </label>
                 <input
                   className="field"
-                  type="email"
-                  placeholder={I18N.emailPh}
-                  value={form.step2_email}
-                  onChange={(e) => update({ step2_email: e.target.value })}
+                  placeholder={I18N.referredByPh}
+                  value={form.step2_referred_by}
+                  onChange={(e) => update({ step2_referred_by: e.target.value })}
                 />
               </div>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-4">{I18N.locationTitle}</h2>
+            <div className="space-y-4">
               <div>
                 <label className="label block mb-1">{I18N.address}</label>
                 <p className="text-xs mt-1 mb-2" style={{ color: "var(--muted)" }}>
@@ -786,9 +664,7 @@ export default function App() {
                     className="field"
                     placeholder={I18N.addressPh}
                     value={form.step2_address}
-                    onChange={(e) => {
-                      update({ step2_address: e.target.value });
-                    }}
+                    onChange={(e) => update({ step2_address: e.target.value })}
                   />
                 </Autocomplete>
                 <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
@@ -797,7 +673,7 @@ export default function App() {
                 {mapCenter && (
                   <div className="mt-3 rounded-xl overflow-hidden border cursor-crosshair" style={{ borderColor: "var(--line)" }}>
                     <GoogleMap
-                      mapContainerStyle={{ width: "100%", height: "260px" }}
+                      mapContainerStyle={{ width: "100%", height: "220px" }}
                       center={mapCenter}
                       zoom={16}
                       onClick={onMapClick}
@@ -820,10 +696,63 @@ export default function App() {
                   </div>
                 )}
               </div>
+
               <div>
-                <label className="label block mb-2">
-                  {I18N.environmentType}
-                </label>
+                <label className="label block mb-1">{I18N.estado}</label>
+                <select
+                  className="field"
+                  value={form.step2_estado}
+                  onChange={(e) =>
+                    update({ step2_estado: e.target.value, step2_municipio: "", step2_parroquia: "", step2_zoom_office: "" })
+                  }
+                >
+                  <option value="">{I18N.estadoPh}</option>
+                  {VENEZUELA.map((e) => (
+                    <option key={e.nombre} value={e.nombre}>
+                      {e.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="label block mb-1">{I18N.municipio}</label>
+                <select
+                  className="field"
+                  value={form.step2_municipio}
+                  disabled={!form.step2_estado}
+                  onChange={(e) =>
+                    update({ step2_municipio: e.target.value, step2_parroquia: "" })
+                  }
+                >
+                  <option value="">{I18N.municipioPh}</option>
+                  {selectedEstado?.municipios.map((m) => (
+                    <option key={m.nombre} value={m.nombre}>
+                      {m.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="label block mb-1">{I18N.parroquia}</label>
+                <select
+                  className="field"
+                  value={form.step2_parroquia}
+                  disabled={!form.step2_municipio}
+                  onChange={(e) => update({ step2_parroquia: e.target.value })}
+                >
+                  <option value="">{I18N.parroquiaPh}</option>
+                  {selectedMunicipio?.parroquias.map((p) => (
+                    <option key={p.nombre} value={p.nombre}>
+                      {p.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="label block mb-2">{I18N.environmentType}</label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -847,6 +776,7 @@ export default function App() {
                   </button>
                 </div>
               </div>
+
               {form.step2_environment_type === "commercial" && (
                 <div className="fade-in">
                   <label className="label block mb-1">{I18N.businessName}</label>
@@ -854,49 +784,75 @@ export default function App() {
                     className="field"
                     placeholder={I18N.businessNamePh}
                     value={form.step2_business_name}
-                    onChange={(e) =>
-                      update({ step2_business_name: e.target.value })
-                    }
+                    onChange={(e) => update({ step2_business_name: e.target.value })}
                   />
                 </div>
               )}
-              <div>
-                <label className="label block mb-1">
-                  {I18N.referredBy}{" "}
-                  <span className="normal-case">({I18N.optional})</span>
-                </label>
-                <input
-                  className="field"
-                  placeholder={I18N.referredByPh}
-                  value={form.step2_referred_by}
-                  onChange={(e) =>
-                    update({ step2_referred_by: e.target.value })
-                  }
-                />
-              </div>
-              {/* Recruiter/Team dropdown - shown as fallback when URL doesn't detect recruiter */}
-              {!form.step2_recruiter_id && recruiters.length > 0 && (
-                <div className="fade-in">
-                  <label className="label block mb-1">
-                    {I18N.teamSelectTitle}
-                  </label>
-                  <p className="text-xs mb-2" style={{ color: "var(--muted)" }}>
-                    {I18N.teamSelectInstruction}
-                  </p>
-                  <select
-                    className="field"
-                    value={form.step2_recruiter_id || ""}
-                    onChange={(e) => handleRecruiterSelect(e.target.value)}
-                  >
-                    <option value="">{I18N.teamSelectPh}</option>
-                    {recruiters.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.alias || r.full_name}
-                      </option>
-                    ))}
-                  </select>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-1">{I18N.zoomOfficeTitle}</h2>
+            <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+              {I18N.zoomOfficeInstruction}
+            </p>
+            <div>
+              <label className="label block mb-1">{I18N.zoomOfficeTitle}</label>
+              <select
+                className="field"
+                value={form.step2_zoom_office}
+                onChange={(e) => update({ step2_zoom_office: e.target.value })}
+              >
+                <option value="">{I18N.zoomOfficePh}</option>
+                {filteredZoomOffices.map((o, i) => (
+                  <option key={`${o.nombre}-${i}`} value={o.nombre}>
+                    {o.nombre} — {o.ciudad}
+                  </option>
+                ))}
+              </select>
+              {form.step2_zoom_office && (
+                <div
+                  className="mt-3 p-3 rounded-xl text-xs"
+                  style={{
+                    background: "rgba(183,156,255,0.12)",
+                    border: "1px solid rgba(114,87,199,0.18)",
+                    color: "var(--text)",
+                  }}
+                >
+                  {(() => {
+                    const office = filteredZoomOffices.find(
+                      (o) => o.nombre === form.step2_zoom_office
+                    );
+                    if (!office) return null;
+                    return (
+                      <>
+                        <p className="font-semibold">{office.nombre}</p>
+                        <p style={{ color: "var(--muted)" }}>{office.direccion}</p>
+                        <p style={{ color: "var(--muted)" }}>{office.ciudad}, {office.estado}</p>
+                        <p style={{ color: "var(--muted)" }}>📞 {office.telefono}</p>
+                      </>
+                    );
+                  })()}
                 </div>
               )}
+            </div>
+
+            <div className="mt-6 pt-4" style={{ borderTop: "1px solid var(--line)" }}>
+              <h3 className="text-sm font-bold mb-2">{I18N.summaryTitle}</h3>
+              <p className="text-xs mb-3" style={{ color: "var(--muted)" }}>
+                {I18N.summarySubtitle}
+              </p>
+              <div className="space-y-1 text-sm">
+                <p><span className="font-semibold">Nombre:</span> {form.step2_full_name}</p>
+                <p><span className="font-semibold">Cédula:</span> {form.step2_id_number}</p>
+                <p><span className="font-semibold">Teléfono:</span> {form.step2_whatsapp}</p>
+                <p><span className="font-semibold">Dirección:</span> {form.step2_address}</p>
+                <p><span className="font-semibold">Ubicación:</span> {form.step2_parroquia}, {form.step2_municipio}, {form.step2_estado}</p>
+                <p><span className="font-semibold">Entorno:</span> {form.step2_environment_type === "commercial" ? "Comercial" : "Doméstico"}</p>
+                <p><span className="font-semibold">Oficina ZOOM:</span> {form.step2_zoom_office}</p>
+              </div>
             </div>
           </div>
         )}
@@ -952,19 +908,6 @@ export default function App() {
           </div>
         )}
 
-        {registrationWarning && (
-          <div
-            className="mt-4 p-4 rounded-xl text-sm"
-            style={{
-              background: "rgba(199,119,0,0.12)",
-              border: "1px solid rgba(199,119,0,0.3)",
-              color: "var(--warn)",
-            }}
-          >
-            {I18N.registrationWarning}
-          </div>
-        )}
-
         {(step as number) >= 0 && (step as number) < totalSteps && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
@@ -994,9 +937,13 @@ export default function App() {
               >
                 {submitting ? (
                   <span className="animate-spin">◌</span>
+                ) : step === 4 ? (
+                  <>
+                    {I18N.saveAndContinue} <ExternalLink size={16} />
+                  </>
                 ) : (
                   <>
-                    {step === 0 ? I18N.regContinue : I18N.next} →
+                    {I18N.next} <ArrowRight size={16} />
                   </>
                 )}
               </button>

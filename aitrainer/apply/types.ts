@@ -12,6 +12,10 @@ export interface FormState {
   step2_address_components: string;
   step2_lat: number | null;
   step2_lng: number | null;
+  step2_estado: string;
+  step2_municipio: string;
+  step2_parroquia: string;
+  step2_zoom_office: string;
   step2_environment_type: "domestic" | "commercial" | "";
   step2_business_name: string;
   step2_referred_by: string;
