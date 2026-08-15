@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Acuerdo Preliminar de Participación · EmpowerLink AI & BYP Solutions BPO</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --ink: #101114;
+    --soft: #26282d;
+    --muted: #55585f;
+    --line: #101114;
+    --hair: #c9cace;
+  }
+
+  body {
+    background: #e8e8e6;
+    font-family: Georgia, 'Times New Roman', Times, serif;
+    color: var(--soft);
+    padding: 36px 14px;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .sheet {
+    width: 8.5in;
+    max-width: 100%;
+    margin: 0 auto;
+    background: #fff;
+    padding: 0.5in 0.65in 0.4in;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1), 0 18px 44px rgba(0,0,0,.12);
+    font-size: 13px;
+    line-height: 1.52;
+  }
+
+  /* ============ HEADER ============ */
+  .brands {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    padding-bottom: 10px;
+  }
+
+  .brand-cell {
+    flex: 1 1 0;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .brand-cell img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: block;
+  }
+
+  .brand-sep {
+    width: 1px;
+    background: #d6d6d3;
+  }
+
+  .doc-id {
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8px;
+    letter-spacing: .24em;
+    text-transform: uppercase;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .rule-double {
+    border-top: 2px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    height: 4px;
+    margin: 2px 0 12px;
+  }
+
+  /* ============ TITLE ============ */
+  h1 {
+    text-align: center;
+    font-size: 15px;
+    font-weight: bold;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .subtitle {
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8.5px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .fecha {
+    text-align: center;
+    font-size: 11.5px;
+    margin-top: 7px;
+    color: var(--ink);
+  }
+
+  .fecha strong { text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; }
+
+  /* ============ BODY ============ */
+  main { margin-top: 10px; text-align: justify; }
+
+  main p { margin-bottom: 7px; }
+
+  .parties { margin: 8px 0 9px; }
+
+  .parties p { margin-bottom: 4px; padding-left: 16px; text-indent: -16px; }
+
+  .label {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .clause { margin-top: 8px; }
+
+  .clause-head {
+    font-weight: bold;
+    color: var(--ink);
+    text-transform: uppercase;
+    font-size: 11.5px;
+    letter-spacing: .03em;
+  }
+
+  ul.terms {
+    margin: 3px 0 7px 16px;
+    list-style: none;
+  }
+
+  ul.terms li {
+    position: relative;
+    padding-left: 13px;
+    margin-bottom: 3px;
+    text-align: justify;
+  }
+
+  ul.terms li::before {
+    content: "—";
+    position: absolute;
+    left: 0;
+    color: var(--muted);
+  }
+
+  b, strong { color: var(--ink); }
+
+  /* ============ SIGNATURES ============ */
+  .signing-note {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--hair);
+    text-align: center;
+    font-style: italic;
+    color: var(--ink);
+  }
+
+  .signatures {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 44px;
+    page-break-inside: avoid;
+  }
+
+  .sig { text-align: center; }
+
+  .sig .line { border-top: 1px solid var(--line); margin: 0 6px 5px; }
+
+  .sig .who { font-weight: bold; color: var(--ink); font-size: 12px; }
+
+  .sig .detail { font-size: 10.5px; color: var(--muted); }
+
+  .sig .role {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 8px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* ============ FOOTER ============ */
+  footer {
+    margin-top: 18px;
+    border-top: 1px solid var(--hair);
+    padding-top: 6px;
+    text-align: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 7.5px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  /* ============ RESPONSIVE ============ */
+  @media (max-width: 640px) {
+    body { padding: 0; }
+    .sheet { padding: 26px 20px; box-shadow: none; }
+    .signatures { grid-template-columns: 1fr; gap: 20px; }
+  }
+
+  /* ============ PRINT: UNA HOJA LEGAL ============ */
+  @page { size: 8.5in 14in; margin: 0.45in 0.6in; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .sheet {
+      width: auto;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      font-size: 10pt;
+      line-height: 1.42;
+    }
+    .brand-cell { height: 46pt; }
+    main p { margin-bottom: 5pt; }
+    .clause { margin-top: 6pt; }
+    .signatures { margin-top: 20pt; }
+    footer { margin-top: 12pt; }
+    section, .signatures { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- ============ ENCABEZADO ============ -->
+  <div class="brands">
+    <div class="brand-cell">
+      <img src="https://empowerlinkbpo.com/logo.png" alt="EmpowerLink BPO" />
+    </div>
+    <div class="brand-sep"></div>
+    <div class="brand-cell">
+      <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" />
+    </div>
+  </div>
+  <div class="rule-double"></div>
+
+  <!-- ============ TÍTULO ============ -->
+  <h1>Acuerdo Preliminar de Participación</h1>
+  <div class="subtitle">Programa Empresarial · AI Data</div>
+  <div class="fecha"><strong>Fecha:</strong> 14 de agosto de 2026</div>
+
+  <!-- ============ CUERPO ============ -->
+  <main>
+    <p>Este acuerdo preliminar se celebra entre:</p>
+
+    <div class="parties">
+      <p><span class="label">La Empresa Recolectora:</span> <strong>EmpowerLink / BYP Solutions BPO.</strong></p>
+      <p><span class="label">El Socio Comercial:</span> <strong>Frank Osteicoechea</strong>, titular del documento de identidad <strong>C.I. 25.038.060</strong>, actuando en calidad de propietario de comercio en el sector de Construcción y oficios especializados.</p>
+    </div>
+
+    <p>El presente documento establece las condiciones iniciales para la colaboración entre las partes, orientada a la recolección de datos visuales del trabajo cotidiano del equipo del <strong>SOCIO COMERCIAL</strong>, con el fin de entrenar modelos de Inteligencia Artificial.</p>
+
+    <p class="clause"><span class="clause-head">1. Naturaleza de la Relación.</span> Este acuerdo se celebra única y exclusivamente con (<strong>EL SOCIO COMERCIAL</strong>). No existe relación laboral, contractual ni de subordinación entre EmpowerLink / BYP Solutions y los empleados o colaboradores del <strong>SOCIO COMERCIAL</strong>.</p>
+
+    <p class="clause"><span class="clause-head">2. Semana de Prueba y Capacitación.</span> La colaboración iniciará con una (1) semana de prueba estructurada bajo los siguientes términos:</p>
+    <ul class="terms">
+      <li>Durante esta semana, se capacitará al <strong>SOCIO COMERCIAL</strong> en el uso del programa y las metodologías de grabación.</li>
+      <li><strong>EL SOCIO COMERCIAL</strong> utilizará su propio dispositivo móvil para estas primeras grabaciones.</li>
+      <li>El equipo debe cumplir con los requisitos técnicos mínimos (iPhone 12 o superior, Samsung S22 o superior, Google Pixel 6 o superior).</li>
+      <li>Todas las horas grabadas y aprobadas durante esta semana de prueba serán pagadas, independientemente de si las partes deciden continuar con el programa posteriormente.</li>
+    </ul>
+
+    <p class="clause"><span class="clause-head">3. Compensación y Método de Pago.</span> <strong>LA EMPRESA RECOLECTORA</strong> pagará al <strong>SOCIO COMERCIAL</strong> la cantidad de <strong>$2.50 USD por cada hora de grabación aprobada</strong>. Para que una hora sea aprobada, debe cumplir estrictamente con los lineamientos de calidad (visibilidad de las manos en un 90%, correcta iluminación, encuadre adecuado, y ausencia absoluta de datos sensibles o rostros de terceros sin consentimiento). Los pagos se realizarán de manera directa y transparente al <strong>SOCIO COMERCIAL</strong> mediante la plataforma <strong>Binance</strong>.</p>
+
+    <p class="clause"><span class="clause-head">4. Equipos y Comodato (Post-Prueba).</span> Una vez superada la semana de prueba con resultados satisfactorios, y al renovarse la participación hacia el contrato definitivo, se acordará el suministro de dispositivos móviles para los empleados que el <strong>SOCIO COMERCIAL</strong> designe para la recolección. Estas condiciones se detallarán en el contrato final bajo las siguientes modalidades:</p>
+    <ul class="terms">
+      <li><strong>Comodato:</strong> Los dispositivos se entregan en calidad de préstamo y deberán ser devueltos al finalizar la relación comercial.</li>
+      <li><strong>Plan de Adquisición:</strong> Opcionalmente, se podrá acordar un plan para que <strong>EL SOCIO COMERCIAL</strong> adquiera los equipos pagándolos progresivamente con las mismas horas de grabación generadas. El costo de los equipos se transparentará al precio exacto del proveedor.</li>
+    </ul>
+
+    <p class="clause"><span class="clause-head">5. Compromiso de Volumen.</span> Al transicionar al acuerdo definitivo, <strong>EL SOCIO COMERCIAL</strong> se compromete a procurar un volumen operativo promedio de <strong>100 horas mensuales de grabación</strong> por cada persona/dispositivo asignado a la operación.</p>
+
+    <p class="clause"><span class="clause-head">6. Renovación y Cancelación.</span> Este acuerdo preliminar tiene como propósito generar confianza y validar la operatividad del modelo. Si durante o al término de la primera semana de prueba <strong>EL SOCIO COMERCIAL</strong> decide no continuar, el acuerdo se dará por terminado sin penalización alguna, procediendo al pago íntegro de su semana de prueba (horas aprobadas). Si la prueba resulta exitosa para ambas partes, se procederá a firmar el contrato definitivo, el cual tendrá una duración de <strong>un (1) mes</strong>, renovable automáticamente todos los meses hasta que <strong>EL SOCIO COMERCIAL</strong> o <strong>LA EMPRESA RECOLECTORA</strong> decida finalizar la operación.</p>
+
+  </main>
+
+  <!-- ============ FIRMAS ============ -->
+  <div class="signatures">
+    <div class="sig">
+      <div class="line"></div>
+      <div class="who">Frank Osteicoechea</div>
+      <div class="detail">C.I. 25.038.060</div>
+      <div class="role">El Socio Comercial</div>
+    </div>
+    <div class="sig">
+      <div class="line"></div>
+      <div class="who">RAUL BETANCOURT</div>
+      <div class="detail">C.I. 19.276.400</div>
+      <div class="role">La Empresa Recolectora</div>
+    </div>
+  </div>
+
+  <!-- ============ PIE ============ -->
+  <footer>
+    Confidencial &nbsp;·&nbsp; Programa de Clientes Comerciales &nbsp;·&nbsp; EmpowerLink AI & BYP Solutions BPO
+  </footer>
+
+</div>
+</body>
+</html>
