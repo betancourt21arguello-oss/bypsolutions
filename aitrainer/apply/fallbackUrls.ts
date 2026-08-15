@@ -20,8 +20,19 @@ export const FALLBACK_RECRUITER_URLS: FallbackRecruiterUrl[] = [
     alias: "francisco",
     url: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-FRANCISCO",
   },
-{ alias: "carian", url: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-CARIAN" }
+  {
+    alias: "carian",
+    url: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-CARIAN",
+  },
+  {
+    alias: "daniela",
+    url: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA",
+  },
 ];
+
+// Default redirect URL used when no valid recruiter is detected from the URL.
+export const DEFAULT_RECRUITER_URL =
+  "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA";
 
 export function getFallbackRecruiterUrl(alias: string): string | null {
   if (!alias) return null;

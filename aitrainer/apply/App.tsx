@@ -143,6 +143,10 @@ const emptyForm = (): FormState => ({
 // ============================================================
 const RECRUITER_URL_STORAGE_KEY = "byp_apply_recruiter_url";
 
+// URL por defecto cuando no hay (o no es válido) ningún parámetro en la URL.
+const DEFAULT_RECRUITER_URL =
+  "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA";
+
 function cacheRecruiterUrl(url: string | null): void {
   if (!url) return;
   try {
@@ -405,7 +409,8 @@ export default function App() {
       const fallbackUrl = getFallbackRecruiterUrl(reclutador);
       if (fallbackUrl) return fallbackUrl;
     }
-    return null;
+    // 5. No hay string o el string no es válido: usar URL por defecto.
+    return DEFAULT_RECRUITER_URL;
   }, [recruiterSupUrl]);
 
   const submitForm = useCallback(async () => {
