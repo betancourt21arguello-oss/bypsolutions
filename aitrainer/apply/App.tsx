@@ -389,12 +389,28 @@ export default function App() {
       created_at: new Date().toISOString(),
     };
 
+    // 1. Guardar en Supabase es OBLIGATORIO: si falla NO redirigimos.
+    //    El candidato se queda en el paso 4 y puede reintentar con el CTA.
     try {
-      await saveApplication(payload);
-    } catch (e) {
-      console.warn("saveApplication failed (non-fatal):", e);
+      const savedId: string | null = await saveApplication(payload);
+      if (!savedId) {
+        throw new Error("La solicitud se envió pero no se recibió confirmación de guardado.");
+      }
+    } catch (e: any) {
+      const detail =
+        e && typeof e.message === "string"
+          ? e.message.slice(0, 180)
+          : "error desconocido";
+      console.error("saveApplication failed:", e);
+      setSubmitting(false);
+      setError(
+        "No pudimos guardar tu solicitud. Verifica tu conexión a internet y vuelve a intentarlo. Detalle: " +
+          detail
+      );
+      return;
     }
 
+    // 2. Guardado exitoso: mostrar el loading screen mientras redirigimos.
     setStep("submitting");
 
     const redirectUrl = await resolveRecruiterUrl();
