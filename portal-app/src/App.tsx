@@ -13,7 +13,7 @@ import {
   Award,
 } from 'lucide-react';
 
-const BUILD_VERSION = '2026-08-16-6c1831c7';
+const BUILD_VERSION = '2026-08-16-59852dc0';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 
