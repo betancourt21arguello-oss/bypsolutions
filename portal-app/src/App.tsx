@@ -1269,14 +1269,38 @@ function MaterialsSection() {
     setExpandedCategory(expandedCategory === id ? null : id);
   };
 
+  const openFile = (item: MaterialItem) => {
+    if (!item.fileUrl) return;
+    const base = window.location.origin;
+    const absolute = item.fileUrl.startsWith('http') ? item.fileUrl : `${base}${item.fileUrl}`;
+    window.open(absolute, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyAndShare = async (item: MaterialItem) => {
+    const text = item.shareText || item.description || item.title;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // ignore clipboard errors
+    }
+    const encoded = encodeURIComponent(text);
+    window.open(`https://wa.me/?text=${encoded}`, '_blank', 'noopener,noreferrer');
+  };
+
   const handleItemClick = (item: MaterialItem) => {
     if (item.type === 'link' && item.url) {
       window.open(item.url, '_blank', 'noopener,noreferrer');
     } else if (item.type === 'file' && item.fileUrl) {
-      window.open(item.fileUrl, '_blank', 'noopener,noreferrer');
+      openFile(item);
     } else if (item.type === 'text') {
-      navigator.clipboard.writeText(item.description || item.title);
+      copyAndShare(item);
     }
+  };
+
+  const getActionLabel = (item: MaterialItem) => {
+    if (item.type === 'link') return 'Abrir';
+    if (item.type === 'file') return 'Abrir';
+    return 'Copiar y compartir';
   };
 
   return (
@@ -1285,33 +1309,46 @@ function MaterialsSection() {
         <div>
           <p className="overline">Materiales de difusión</p>
           <h2>Comparte y recluta</h2>
-          <p className="text-slate-500">Flyers, textos y enlaces listos para usar</p>
+          <p className="text-slate-500">Flyers, videos, textos y enlaces listos para usar</p>
         </div>
       </div>
 
-      <div className="mat-grid">
+      <div className="space-y-6">
         {materials.map((category) => (
-          <div key={category.id} className="mat glass">
-            <div className="ic" style={{ background: 'rgba(244,63,94,.14)' }}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="#FB7185" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <circle cx="9" cy="9" r="2" />
-                <path d="m21 15-4.35-4.35a1.5 1.5 0 0 0-2.12 0L5 20" />
-              </svg>
+          <div key={category.id} className="glass panel">
+            <div className="panel-head">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">{category.icon}</span>
+                <div>
+                  <b>{category.title}</b>
+                  <p className="text-xs text-slate-500 mt-0.5">{category.items.length} materiales</p>
+                </div>
+              </div>
             </div>
-            <b>{category.title}</b>
-            <p>{category.items[0]?.description || 'Material disponible para compartir'}</p>
-            <button
-              onClick={() => handleItemClick(category.items[0])}
-              className="btn-ghost"
-            >
-              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <path d="m7 10 5 5 5-5" />
-                <path d="M12 15V3" />
-              </svg>
-              Descargar
-            </button>
+            <div className="divide-y divide-slate-100">
+              {category.items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-4 py-3 last:border-b-0">
+                  <div className="min-w-0">
+                    <b className="block truncate">{item.title}</b>
+                    {item.description && (
+                      <p className="text-xs text-slate-500 truncate">{item.description}</p>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => handleItemClick(item)}
+                    className="btn-ghost shrink-0"
+                  >
+                    {item.type === 'text' && (
+                      <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                        <rect x="9" y="9" width="13" height="13" rx="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
+                    )}
+                    {getActionLabel(item)}
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </div>

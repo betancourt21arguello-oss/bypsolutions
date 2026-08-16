@@ -5,6 +5,7 @@ export interface MaterialItem {
   url?: string;
   fileUrl?: string;
   type: 'link' | 'file' | 'text';
+  shareText?: string;
 }
 
 export interface MaterialCategory {
@@ -26,6 +27,7 @@ export const materials: MaterialCategory[] = [
         description: 'Flyer oficial para compartir con candidatos',
         fileUrl: '/materials/flyer-bypsolutions.pdf',
         type: 'file',
+        shareText: 'Te comparto el flyer principal de ByP Solutions para postularte.',
       },
       {
         id: 'flyer-2',
@@ -33,6 +35,7 @@ export const materials: MaterialCategory[] = [
         description: 'Material específico para vacantes',
         fileUrl: '/materials/flyer-vacantes.pdf',
         type: 'file',
+        shareText: 'Te comparto info de las oportunidades laborales disponibles.',
       },
       {
         id: 'afiche-hogar',
@@ -40,6 +43,7 @@ export const materials: MaterialCategory[] = [
         description: 'Material gráfico para difusión modo hogar',
         fileUrl: '/materials/poste.png',
         type: 'file',
+        shareText: 'Te comparto el afiche modo hogar de ByP Solutions.',
       },
       {
         id: 'afiche-comercios',
@@ -47,6 +51,7 @@ export const materials: MaterialCategory[] = [
         description: 'Material gráfico para difusión comercios',
         fileUrl: '/materials/comerciales.png',
         type: 'file',
+        shareText: 'Te comparto el afiche de comercios y lista de actividades.',
       },
     ],
   },
@@ -61,6 +66,7 @@ export const materials: MaterialCategory[] = [
         description: 'Video para compartir con clientes comerciales',
         fileUrl: '/materials/comerciales.mp4',
         type: 'file',
+        shareText: 'Te comparto el video publicitario de ByP Solutions para comercios.',
       },
     ],
   },
@@ -74,12 +80,14 @@ export const materials: MaterialCategory[] = [
         title: 'Mensaje de invitación WhatsApp',
         description: 'Texto listo para enviar a candidatos potenciales',
         type: 'text',
+        shareText: 'Hola, te invito a conocer ByP Solutions, una excelente oportunidad laboral. ¿Te interesa?',
       },
       {
         id: 'copy-2',
         title: 'Descripción corta del programa',
         description: 'Párrafo para redes sociales o grupos',
         type: 'text',
+        shareText: 'ByP Solutions ofrece capacitación pagada, apoyo continuo y oportunidades reales de crecimiento en BPO.',
       },
     ],
   },
@@ -90,36 +98,18 @@ export const materials: MaterialCategory[] = [
     items: [
       {
         id: 'link-1',
-        title: 'Página oficial ByP Solutions',
-        url: 'https://bypsolutionsbpo.com',
-        type: 'link',
-      },
-      {
-        id: 'link-2',
-        title: 'Formulario de registro de candidatos',
-        url: 'https://bypsolutionsbpo.com/register',
-        type: 'link',
-      },
-      {
-        id: 'link-3',
-        title: 'Grupo de WhatsApp de reclutadores',
-        url: 'https://chat.whatsapp.com/example',
-        type: 'link',
-      },
-      {
-        id: 'link-4',
         title: 'Descripción del empleo (Agentes)',
         url: 'https://bypsolutionsbpo.com/aitrainer/',
         type: 'link',
       },
       {
-        id: 'link-5',
+        id: 'link-2',
         title: 'Manual de reclutador',
         url: 'https://bypsolutionsbpo.com/aitrainer/reclutador/',
         type: 'link',
       },
       {
-        id: 'link-6',
+        id: 'link-3',
         title: 'Brief informativo, clientes comerciales',
         url: 'https://bypsolutionsbpo.com/aitrainer/reclutador/clientes-comerciales',
         type: 'link',
