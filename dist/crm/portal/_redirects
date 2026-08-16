@@ -20,5 +20,9 @@
 # ---------- MEDIA (assets estáticos) ----------
 /aitrainer/media/* /aitrainer/media/:splat 200
 
+# ---------- PORTAL APP (Reclutadores) ----------
+/portal-app /portal-app/index.html 200
+/portal-app/* /portal-app/index.html 200
+
 # ---------- ROOT ----------
 /* /index.html 200

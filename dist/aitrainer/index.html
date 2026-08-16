@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<link rel="icon" type="image/x-icon" href="favicon.ico" />
 <title>Guía del Operador POV — ByP Solutions</title>
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://bypsolutionsbpo.com/aitrainer/" />
@@ -1530,7 +1531,7 @@ Tienes la disciplina para mantener un alto rendimiento documentando tu rutina di
             </div>
             <div class="tier-row">
               <span class="tier-label">Nivel 2 (Rendimiento)</span>
-              <span class="tier-calc"><strong>120h</strong> ➔ $2.50/h</span>
+              <span class="tier-calc"><strong>101h</strong> ➔ $2.50/h</span>
               <span class="tier-total"><strong>$300.00</strong></span>
             </div>
             <div class="tier-row highlight">
@@ -2375,13 +2376,13 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
 
     function getRate(hours) {
       if (hours >= 160) return 2.80;
-      if (hours >= 120) return 2.50;
+      if (hours >= 101) return 2.50;
       return 2.00;
     }
 
     function getTierLabel(hours) {
       if (hours >= 160) return 'Nivel 3 — $2.80/h';
-      if (hours >= 120) return 'Nivel 2 — $2.50/h';
+      if (hours >= 101) return 'Nivel 2 — $2.50/h';
       return 'Nivel 1 — $2.00/h';
     }
 

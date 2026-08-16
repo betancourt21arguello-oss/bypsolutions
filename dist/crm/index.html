@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CRM Reclutadores | ByP Solutions</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <title>CRM Reclutadores | ByP Solutions</title>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -346,89 +347,6 @@
       font: 700 12px 'Inter', sans-serif;
     }
   </style>
-  <script type="module" crossorigin>(function(){const s=document.createElement("link").relList;if(s&&s.supports&&s.supports("modulepreload"))return;for(const t of document.querySelectorAll('link[rel="modulepreload"]'))l(t);new MutationObserver(t=>{for(const n of t)if(n.type==="childList")for(const i of n.addedNodes)i.tagName==="LINK"&&i.rel==="modulepreload"&&l(i)}).observe(document,{childList:!0,subtree:!0});function a(t){const n={};return t.integrity&&(n.integrity=t.integrity),t.referrerPolicy&&(n.referrerPolicy=t.referrerPolicy),t.crossOrigin==="use-credentials"?n.credentials="include":t.crossOrigin==="anonymous"?n.credentials="omit":n.credentials="same-origin",n}function l(t){if(t.ep)return;t.ep=!0;const n=a(t);fetch(t.href,n)}})();const O="modulepreload",P=function(e,s){return new URL(e,s).href},k={},R=function(s,a,l){let t=Promise.resolve();if(a&&a.length>0){let d=function(h){return Promise.all(h.map(b=>Promise.resolve(b).then(y=>({status:"fulfilled",value:y}),y=>({status:"rejected",reason:y}))))};const i=document.getElementsByTagName("link"),o=document.querySelector("meta[property=csp-nonce]"),c=o?.nonce||o?.getAttribute("nonce");t=d(a.map(h=>{if(h=P(h,l),h in k)return;k[h]=!0;const b=h.endsWith(".css"),y=b?'[rel="stylesheet"]':"";if(l)for(let v=i.length-1;v>=0;v--){const C=i[v];if(C.href===h&&(!b||C.rel==="stylesheet"))return}else if(document.querySelector(`link[href="${h}"]${y}`))return;const g=document.createElement("link");if(g.rel=b?"stylesheet":O,b||(g.as="script"),g.crossOrigin="",g.href=h,c&&g.setAttribute("nonce",c),document.head.appendChild(g),b)return new Promise((v,C)=>{g.addEventListener("load",v),g.addEventListener("error",()=>C(new Error(`Unable to preload CSS for ${h}`)))})}))}function n(i){const o=new Event("vite:preloadError",{cancelable:!0});if(o.payload=i,window.dispatchEvent(o),!o.defaultPrevented)throw i}return t.then(i=>{for(const o of i||[])o.status==="rejected"&&n(o.reason);return s().catch(n)})},j="https://gqairkxdsezjodrlvsue.supabase.co",z="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk";let A="",$=null;try{const{createClient:e}=await R(async()=>{const{createClient:s}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");return{createClient:s}},void 0,import.meta.url);$=e(j,z)}catch(e){console.warn("Supabase init error — usando datos demo.",e)}const f={source:"pending",tab:"resumen",allData:[],filtered:[],charts:{}},r=e=>document.getElementById(e),u=e=>String(e??"").replace(/[&<>"]/g,s=>({"&":"&","<":"<",">":">",'"':'"',"'":"&#39;"})[s]),p=e=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2}).format(+e||0),m=e=>(+e||0).toFixed(2),E=e=>{if(!e)return"--";const s=new Date(e);return isNaN(s)?e:`${String(s.getUTCDate()).padStart(2,"0")}/${String(s.getUTCMonth()+1).padStart(2,"0")}/${s.getUTCFullYear()}`},B=(e,s=56)=>{const a=String(e||"--");return a.length>s?a.slice(0,s)+"…":a},D=e=>String(e||"?").split(" ").filter(Boolean).map(s=>s[0]).slice(0,2).join("").toUpperCase(),U=(e,s)=>{if(!s||!e)return u(e||"");const a=new RegExp(`(${s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")})`,"gi");return u(e).replace(a,"<mark>$1</mark>")};function T(e){r("dashAlertMsg").textContent=e,r("dashAlert").classList.add("show")}function N(){r("dashAlert").classList.remove("show")}function x(e){r("refreshBtn").disabled=e,r("refreshBtn").innerHTML=e?'<span class="spinner spinner-sm"></span> Actualizando':'<i class="fa-solid fa-rotate"></i> Actualizar'}function H(e){const s=r("liveDot");s.style.background=e?"var(--green)":"var(--rose)",r("updatedAt").textContent=new Intl.DateTimeFormat("es-ES",{hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date)}function q(e,s){f.source=e,document.querySelectorAll(".src-btn").forEach(n=>n.classList.remove("active")),s.classList.add("active");const a={pending:"Sin facturar",paid:"Facturados",all:"Mixto"},l={pending:"badge-blue",paid:"badge-green",all:"badge-lilac"},t=r("resumenTag");t.className="badge "+l[e],t.textContent=a[e],L()}function W(e,s){f.tab=e,document.querySelectorAll(".tab-btn").forEach(a=>{a.classList.remove("active"),a.setAttribute("aria-selected","false")}),s.classList.add("active"),s.setAttribute("aria-selected","true"),document.querySelectorAll(".tab-panel").forEach(a=>a.classList.remove("active")),r("tab-"+e).classList.add("active"),e==="graficos"&&I(f.filtered)}async function J(e){if(!$)return{data:[],usingDemo:!0};try{const{data:s,error:a}=await $.from("registros").select("*").eq("campana",e).order("fecha_iso",{ascending:!1});if(a)throw a;const l=s||[],{data:t,error:n}=await $.from("tarifas_agentes").select("*").eq("campana",e);if(n)throw n;const i=t||[],o={};return i.forEach(d=>{o[d.agente_id]=d.tarifa_hora}),{data:l.map(d=>({...d,tarifa_hora:o[d.agente_id]||0})),usingDemo:!1}}catch(s){return console.error("Error al obtener datos:",s),{data:[],usingDemo:!1}}}async function F(){N(),x(!0),["resumenWrap","detalleWrap","diaDWrap","agentesWrap"].forEach(e=>r(e).innerHTML='<div class="loading-wrap"><div class="spinner"></div>Cargando…</div>');try{const{data:e,usingDemo:s}=await J(A);f.allData=e.map(a=>({...a,monto:(parseFloat(a.horas)||0)*(parseFloat(a.tarifa_hora)||0)})),V(f.allData),L(),H(!0),s&&T("Mostrando datos de demostración. Conecta tu clave de Supabase para ver datos reales.")}catch(e){console.error(e),T("Error de conexión: "+(e.message||"desconocido")),H(!1)}finally{x(!1)}}function V(e){const s=r("fAgente"),a=s.value,l=[...new Map(e.map(t=>[t.agente_id||t.agente_nombre,t.agente_nombre])).entries()].sort((t,n)=>String(t[1]).localeCompare(String(n[1])));s.innerHTML='<option value="">Todos los agentes</option>'+l.map(([t,n])=>`<option value="${u(t)}">${u(n)}</option>`).join(""),s.value=a}function Y(){let e=[...f.allData];f.source==="pending"&&(e=e.filter(i=>!i.pagado)),f.source==="paid"&&(e=e.filter(i=>i.pagado));const s=r("fDesde").value,a=r("fHasta").value;s&&(e=e.filter(i=>(i.fecha_iso||i.fecha)>=s)),a&&(e=e.filter(i=>(i.fecha_iso||i.fecha)<=a));const l=r("fAgente").value;l&&(e=e.filter(i=>(i.agente_id||i.agente_nombre)===l));const t=r("fFactura").value.trim();t&&(e=e.filter(i=>String(i.factura_id||"").toLowerCase().includes(t.toLowerCase())));const n=r("fBuscar").value.trim();return n&&(e=e.filter(i=>String(i.descripcion||"").toLowerCase().includes(n.toLowerCase())||String(i.agente_nombre||"").toLowerCase().includes(n.toLowerCase()))),e}function L(){f.filtered=Y(),r("filterCount").textContent=f.filtered.length+" registros",r("countBadge").textContent=f.filtered.length+" registros",X(f.filtered),Z(f.filtered),G(f.filtered),Q(f.filtered),ee(f.filtered),f.tab==="graficos"&&I(f.filtered)}function K(){r("fDesde").value="",r("fHasta").value="",r("fAgente").value="",r("fFactura").value="",r("fBuscar").value="",L()}function X(e){const s=e.reduce((c,d)=>c+(+d.horas||0),0),a=e.reduce((c,d)=>c+(+d.monto||0),0),l=new Set(e.map(c=>c.agente_id||c.agente_nombre)),t=new Set(e.filter(c=>(+c.horas||0)>0).map(c=>c.agente_id||c.agente_nombre)),n=new Set(e.map(c=>c.factura_id).filter(Boolean)),i=e.filter(c=>c.pagado).length,o=e.filter(c=>!c.pagado).length;r("k-horas").textContent=m(s),r("k-regs").textContent=e.length,r("k-agentes").textContent=`${t.size}/${l.size}`,r("k-activos").textContent=t.size,r("k-facturas").textContent=n.size||i,r("k-facturas-sub").textContent=f.source==="all"?`${i} pagados, ${o} pend.`:f.source==="paid"?"registros pagados":"registros pendientes",r("k-total").textContent=p(a)}function Z(e){const s=r("resumenWrap");if(!e.length){s.innerHTML=w("fa-users","Sin registros para los filtros aplicados.");return}const a={};e.forEach(o=>{const c=o.agente_id||o.agente_nombre||"?";a[c]||(a[c]={nombre:o.agente_nombre||"—",horas:0,monto:0,tarifa:+o.tarifa_hora||0,dias:new Set,pagados:0,pendientes:0}),a[c].horas+=+o.horas||0,a[c].monto+=+o.monto||0,(o.fecha_iso||o.fecha)&&a[c].dias.add(o.fecha_iso||o.fecha),o.pagado?a[c].pagados++:a[c].pendientes++});const l=Object.values(a).sort((o,c)=>c.monto-o.monto),t=l.reduce((o,c)=>o+c.horas,0),n=l.reduce((o,c)=>o+c.monto,0),i=l.map(o=>`
-        <tr>
-          <td><div class="agent-cell"><div class="ava">${u(D(o.nombre))}</div><span class="bold">${u(o.nombre)}</span></div></td>
-          <td class="c">
-            ${o.pagados>0?`<span class="badge badge-green">${o.pagados} pag.</span> `:""}
-            ${o.pendientes>0?`<span class="badge badge-rose">${o.pendientes} pend.</span>`:""}
-          </td>
-          <td class="r num">${o.dias.size}</td>
-          <td class="r num">${m(o.horas)}</td>
-          <td class="r num">${m(o.horas/Math.max(o.dias.size,1))}</td>
-          <td class="r num">${p(o.tarifa)}</td>
-          <td class="r money">${p(o.monto)}</td>
-        </tr>`).join("");s.innerHTML=`
-        <table class="tbl">
-          <thead><tr>
-            <th>Agente</th><th class="c">Estado</th><th class="r">Días</th>
-            <th class="r">Horas Totales</th><th class="r">Promedio/Día</th><th class="r">Tarifa/Hora</th><th class="r">Costo Total</th>
-          </tr></thead>
-          <tbody>${i}
-            <tr class="tr-total">
-              <td colspan="3" class="bold">TOTAL GENERAL</td>
-              <td class="r num bold">${m(t)}</td><td></td><td></td>
-              <td class="r money">${p(n)}</td>
-            </tr>
-          </tbody>
-        </table>`}function G(e){const s=r("detalleWrap"),a=r("fBuscar").value.trim();if(!e.length){s.innerHTML=w("fa-receipt","Sin registros que coincidan.");return}const l=e.map(t=>{const n=t.pagado?'<span class="badge badge-green">Pagado</span>':'<span class="badge badge-rose">Pendiente</span>',i=t.factura_id?`<span class="badge badge-lemon">${u(t.factura_id)}</span>`:'<span class="dim">—</span>';return`<tr>
-          <td class="num dim">${u(E(t.fecha_iso||t.fecha))}</td>
-          <td><div class="agent-cell"><div class="ava">${u(D(t.agente_nombre))}</div>${u(t.agente_nombre||"—")}</div></td>
-          <td>${n}</td>
-          <td class="r num">${m(t.horas)}</td>
-          <td>${U(B(t.descripcion,60),a)}</td>
-          <td class="r num">${p(t.tarifa_hora)}</td>
-          <td class="r money">${p(t.monto)}</td>
-          <td>${i}</td>
-        </tr>`}).join("");s.innerHTML=`
-        <table class="tbl">
-          <thead><tr>
-            <th>Fecha</th><th>Agente</th><th>Estado</th><th class="r">Horas</th>
-            <th>Actividad</th><th class="r">Tarifa</th><th class="r">Costo</th><th>Tipo</th>
-          </tr></thead>
-          <tbody>${l}</tbody>
-        </table>`}function Q(e){const s=r("diaDWrap");if(!e.length){s.innerHTML=w("fa-calendar","Sin registros.");return}const a={};e.forEach(t=>{const n=t.fecha_iso||t.fecha||"?";a[n]||(a[n]={fecha:n,horas:0,monto:0,regs:0,agentes:new Set}),a[n].horas+=+t.horas||0,a[n].monto+=+t.monto||0,a[n].regs++,a[n].agentes.add(t.agente_nombre)});const l=Object.values(a).sort((t,n)=>n.fecha.localeCompare(t.fecha));s.innerHTML=`
-        <table class="tbl">
-          <thead><tr>
-            <th>Fecha</th><th class="r">Registros</th><th class="r">Agentes</th>
-            <th class="r">Horas</th><th class="r">Costo</th>
-          </tr></thead>
-          <tbody>
-            ${l.map(t=>`<tr>
-              <td class="num">${u(E(t.fecha))}</td>
-              <td class="r num">${t.regs}</td>
-              <td class="r num">${t.agentes.size}</td>
-              <td class="r num">${m(t.horas)}</td>
-              <td class="r money">${p(t.monto)}</td>
-            </tr>`).join("")}
-            <tr class="tr-total">
-              <td class="bold">TOTAL</td>
-              <td class="r bold">${l.reduce((t,n)=>t+n.regs,0)}</td>
-              <td></td>
-              <td class="r bold">${m(l.reduce((t,n)=>t+n.horas,0))}</td>
-              <td class="r money">${p(l.reduce((t,n)=>t+n.monto,0))}</td>
-            </tr>
-          </tbody>
-        </table>`}function ee(e){const s=r("agentesWrap");if(!e.length){s.innerHTML=w("fa-user-slash","Sin agentes en los filtros.");return}const a={};e.forEach(t=>{const n=t.agente_id||t.agente_nombre||"?";a[n]||(a[n]={id:t.agente_id||"—",nombre:t.agente_nombre||"—",horas:0,monto:0,tarifa:+t.tarifa_hora||0,dias:new Set,pagados:0,pend:0}),a[n].horas+=+t.horas||0,a[n].monto+=+t.monto||0,(t.fecha_iso||t.fecha)&&a[n].dias.add(t.fecha_iso||t.fecha),t.pagado?a[n].pagados++:a[n].pend++});const l=Object.values(a).sort((t,n)=>n.horas-t.horas);s.innerHTML=`
-        <table class="tbl">
-          <thead><tr>
-            <th>Agente</th><th>ID</th><th class="r">Días</th><th class="r">Horas</th>
-            <th class="r">Tarifa</th><th class="r">Costo Total</th><th class="c">Pagados</th><th class="c">Pendientes</th>
-          </tr></thead>
-          <tbody>
-            ${l.map(t=>`<tr>
-              <td><div class="agent-cell"><div class="ava">${u(D(t.nombre))}</div><span class="bold">${u(t.nombre)}</span></div></td>
-              <td class="dim">${u(t.id)}</td>
-              <td class="r num">${t.dias.size}</td>
-              <td class="r num">${m(t.horas)}</td>
-              <td class="r num">${p(t.tarifa)}</td>
-              <td class="r money">${p(t.monto)}</td>
-              <td class="c"><span class="badge badge-green">${t.pagados}</span></td>
-              <td class="c"><span class="badge badge-rose">${t.pend}</span></td>
-            </tr>`).join("")}
-          </tbody>
-        </table>`}const S=["#c4b5fd","#7dd3fc","#86efac","#fda4af","#fde68a","#a5f3fc","#d8b4fe","#fbcfe8"];function _(e){f.charts[e]&&(f.charts[e].destroy(),delete f.charts[e])}function I(e){const s={};e.forEach(d=>{const h=d.agente_nombre||"?";s[h]||(s[h]={horas:0,monto:0}),s[h].horas+=+d.horas||0,s[h].monto+=+d.monto||0});const a=Object.keys(s),l=a.map(d=>+s[d].horas.toFixed(2)),t=a.map(d=>+s[d].monto.toFixed(2)),n={};e.forEach(d=>{const h=E(d.fecha_iso||d.fecha);n[h]||(n[h]=0),n[h]+=+d.horas||0});const i=Object.keys(n).reverse(),o=i.map(d=>+n[d].toFixed(2)),c={responsive:!0,maintainAspectRatio:!1,plugins:{legend:{display:!1}},scales:{x:{grid:{color:"rgba(148,163,184,.15)"},ticks:{color:"#6b7a99",font:{size:11,family:"Inter"}}},y:{grid:{color:"rgba(148,163,184,.15)"},ticks:{color:"#6b7a99",font:{size:11,family:"Inter"}},beginAtZero:!0}}};_("chartHoras"),f.charts.chartHoras=new Chart(r("chartHoras"),{type:"bar",data:{labels:a,datasets:[{label:"Horas",data:l,backgroundColor:S.slice(0,a.length),borderRadius:10,borderSkipped:!1}]},options:{...c,plugins:{legend:{display:!1},tooltip:{callbacks:{label:d=>`${d.parsed.y.toFixed(2)} h`}}}}}),_("chartCosto"),f.charts.chartCosto=new Chart(r("chartCosto"),{type:"bar",data:{labels:a,datasets:[{label:"Costo",data:t,backgroundColor:S.slice(0,a.length).reverse(),borderRadius:10,borderSkipped:!1}]},options:{...c,plugins:{legend:{display:!1},tooltip:{callbacks:{label:d=>`$${d.parsed.y.toFixed(2)}`}}}}}),_("chartDia"),f.charts.chartDia=new Chart(r("chartDia"),{type:"line",data:{labels:i,datasets:[{label:"Horas/día",data:o,borderColor:"#7dd3fc",backgroundColor:"rgba(125,211,252,.15)",tension:.4,fill:!0,pointBackgroundColor:"#7dd3fc",pointRadius:5}]},options:{...c,plugins:{legend:{display:!1},tooltip:{callbacks:{label:d=>`${d.parsed.y.toFixed(2)} h`}}}}}),_("chartPie"),f.charts.chartPie=new Chart(r("chartPie"),{type:"doughnut",data:{labels:a,datasets:[{data:l,backgroundColor:S.slice(0,a.length),borderWidth:2,borderColor:"rgba(255,255,255,.9)"}]},options:{responsive:!0,maintainAspectRatio:!1,cutout:"62%",plugins:{legend:{display:!0,position:"right",labels:{color:"#6b7a99",font:{family:"Inter",size:12},padding:16,usePointStyle:!0}},tooltip:{callbacks:{label:d=>`${d.label}: ${d.parsed.toFixed(2)} h`}}}}})}function te(){const e=f.filtered;if(!e.length){alert("Sin datos para exportar.");return}const s=["Fecha","Agente","ID Agente","Descripcion","Horas","Tarifa/hora","Monto","Estado","Factura"],a=e.map(o=>[o.fecha_iso||o.fecha,o.agente_nombre||"",o.agente_id||"",`"${(o.descripcion||"").replace(/"/g,'""')}"`,o.horas,o.tarifa_hora,((+o.horas||0)*(+o.tarifa_hora||0)).toFixed(2),o.pagado?"Pagado":"Pendiente",o.factura_id||""].join(",")),l=[s.join(","),...a].join(`
-`),t=new Blob([l],{type:"text/csv;charset=utf-8;"}),n=URL.createObjectURL(t),i=Object.assign(document.createElement("a"),{href:n,download:`byp_portal_${A}_${new Date().toISOString().slice(0,10)}.csv`});document.body.appendChild(i),i.click(),document.body.removeChild(i),URL.revokeObjectURL(n)}function w(e,s){return`<div class="empty"><i class="fa-solid ${e}"></i>${u(s)}</div>`}async function M(){const e=r("campanaInput")?.value.trim()||"",s=r("loginBtn"),a=r("loginAlert"),l=r("loginAlertMsg");if(!e){l.textContent="Por favor, escribe el nombre de la campaña.",a.style.display="flex";return}a.style.display="none",s.disabled=!0,s.innerHTML='<span class="spinner spinner-sm"></span> Conectando...';try{const{data:t,error:n}=await $.from("registros").select("id").eq("campana",e).limit(1);if(n)throw n;t&&t.length>0?(A=e,r("loginScreen").style.display="none",r("appShell").style.display="flex",F()):(l.textContent="Campaña no encontrada o sin registros.",a.style.display="flex")}catch(t){console.error(t),l.textContent=t.message||"Error al conectar con el servidor.",a.style.display="flex"}finally{s.disabled=!1,s.innerHTML='<i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar'}}document.addEventListener("DOMContentLoaded",()=>{r("campanaInput")?.addEventListener("keypress",e=>{e.key==="Enter"&&M()}),["fDesde","fHasta","fAgente","fFactura","fBuscar"].forEach(e=>r(e)?.addEventListener("input",L)),window.handleLogin=M,window.setSource=q,window.setTab=W,window.loadDashboard=F,window.clearAllFilters=K,window.exportCSV=te});</script>
 </head>
 <body>
   <!-- PANTALLA DE ACCESO -->
@@ -644,5 +562,552 @@
   <footer class="footer">ByP Solutions © 2026 · Portal de Cliente · Vista solo lectura</footer>
 </div>
 
+  <script type="module">
+    const SUPABASE_URL = 'https://gqairkxdsezjodrlvsue.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
+    let CAMPANA = '';
+
+    let db = null;
+    try {
+      const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    } catch(e) {
+      console.warn('Supabase init error — usando datos demo.', e);
+    }
+
+    const S = {
+      source: 'pending',
+      tab:    'resumen',
+      allData:[],
+      filtered:[],
+      charts: {},
+    };
+
+    const $  = id => document.getElementById(id);
+    const esc= v => String(v??'').replace(/[&<>"]/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
+    const fmt$ = v => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2}).format(+v||0);
+    const fmtH = v => (+v||0).toFixed(2);
+    const fmtD = v => { if(!v)return'--'; const d=new Date(v); return isNaN(d)?v:`${String(d.getUTCDate()).padStart(2,'0')}/${String(d.getUTCMonth()+1).padStart(2,'0')}/${d.getUTCFullYear()}`; };
+    const trunc= (v,n=56) => { const t=String(v||'--'); return t.length>n?t.slice(0,n)+'…':t; };
+    const ini  = n => String(n||'?').split(' ').filter(Boolean).map(p=>p[0]).slice(0,2).join('').toUpperCase();
+    const hilight = (txt, q) => { if(!q||!txt) return esc(txt||''); const re=new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'); return esc(txt).replace(re,'<mark>$1</mark>'); };
+
+    function showAlert(msg){ $('dashAlertMsg').textContent=msg; $('dashAlert').classList.add('show'); }
+    function hideAlert()   { $('dashAlert').classList.remove('show'); }
+
+    function setLoading(on){
+      $('refreshBtn').disabled = on;
+      $('refreshBtn').innerHTML = on
+        ? '<span class="spinner spinner-sm"></span> Actualizando'
+        : '<i class="fa-solid fa-rotate"></i> Actualizar';
+    }
+
+    function setLiveDot(ok){
+      const d = $('liveDot');
+      d.style.background = ok ? 'var(--green)' : 'var(--rose)';
+      $('updatedAt').textContent = new Intl.DateTimeFormat('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date());
+    }
+
+    function setSource(src, btn){
+      S.source = src;
+      document.querySelectorAll('.src-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const labels = {pending:'Sin facturar', paid:'Facturados', all:'Mixto'};
+      const cls    = {pending:'badge-blue', paid:'badge-green', all:'badge-lilac'};
+      const el = $('resumenTag');
+      el.className = 'badge ' + cls[src];
+      el.textContent = labels[src];
+      applyFiltersAndRender();
+    }
+
+    function setTab(tab, btn){
+      S.tab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b=>{ b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+      btn.classList.add('active'); btn.setAttribute('aria-selected','true');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      $('tab-'+tab).classList.add('active');
+      if(tab==='graficos') renderCharts(S.filtered);
+    }
+
+    async function fetchRegistros(campana) {
+      if (!db) return { data: [], usingDemo: true };
+
+      try {
+        const { data: regs, error: regError } = await db
+          .from('registros')
+          .select('*')
+          .eq('campana', campana)
+          .order('fecha_iso', { ascending: false });
+
+        if (regError) throw regError;
+        const registros = regs || [];
+
+        const { data: tarifas, error: tarError } = await db
+          .from('tarifas_agentes')
+          .select('*')
+          .eq('campana', campana);
+
+        if (tarError) throw tarError;
+        const listaTarifas = tarifas || [];
+
+        const mapaTarifas = {};
+        listaTarifas.forEach(t => {
+          mapaTarifas[t.agente_id] = t.tarifa_hora;
+        });
+
+        const enriched = registros.map(r => ({
+          ...r,
+          tarifa_hora: mapaTarifas[r.agente_id] || 0
+        }));
+
+        return { data: enriched, usingDemo: false };
+
+      } catch (e) {
+        console.error('Error al obtener datos:', e);
+        return { data: [], usingDemo: false };
+      }
+    }
+
+    async function loadDashboard(){
+      hideAlert();
+      setLoading(true);
+      ['resumenWrap','detalleWrap','diaDWrap','agentesWrap'].forEach(id =>
+        $(id).innerHTML = '<div class="loading-wrap"><div class="spinner"></div>Cargando…</div>'
+      );
+
+      try {
+        const { data, usingDemo } = await fetchRegistros(CAMPANA);
+        S.allData = data.map(r => ({
+          ...r,
+          monto: (parseFloat(r.horas)||0) * (parseFloat(r.tarifa_hora)||0)
+        }));
+
+        populateAgenteFilter(S.allData);
+        applyFiltersAndRender();
+        setLiveDot(true);
+
+        if(usingDemo){
+          showAlert('Mostrando datos de demostración. Conecta tu clave de Supabase para ver datos reales.');
+        }
+      } catch(e){
+        console.error(e);
+        showAlert('Error de conexión: ' + (e.message||'desconocido'));
+        setLiveDot(false);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function populateAgenteFilter(rows){
+      const sel = $('fAgente');
+      const cur = sel.value;
+      const agentes = [...new Map(rows.map(r=>[r.agente_id||r.agente_nombre, r.agente_nombre])).entries()]
+        .sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+      sel.innerHTML = '<option value="">Todos los agentes</option>' +
+        agentes.map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('');
+      sel.value = cur;
+    }
+
+    function getFiltered(){
+      let rows = [...S.allData];
+
+      if(S.source==='pending') rows = rows.filter(r => !r.pagado);
+      if(S.source==='paid')    rows = rows.filter(r =>  r.pagado);
+
+      const desde = $('fDesde').value;
+      const hasta = $('fHasta').value;
+      if(desde) rows = rows.filter(r => (r.fecha_iso||r.fecha) >= desde);
+      if(hasta) rows = rows.filter(r => (r.fecha_iso||r.fecha) <= hasta);
+
+      const ag = $('fAgente').value;
+      if(ag) rows = rows.filter(r => (r.agente_id||r.agente_nombre) === ag);
+
+      const fac = $('fFactura').value.trim();
+      if(fac) rows = rows.filter(r => String(r.factura_id||'').toLowerCase().includes(fac.toLowerCase()));
+
+      const q = $('fBuscar').value.trim();
+      if(q) rows = rows.filter(r =>
+        String(r.descripcion||'').toLowerCase().includes(q.toLowerCase()) ||
+        String(r.agente_nombre||'').toLowerCase().includes(q.toLowerCase())
+      );
+
+      return rows;
+    }
+
+    function applyFiltersAndRender(){
+      S.filtered = getFiltered();
+      $('filterCount').textContent = S.filtered.length + ' registros';
+      $('countBadge').textContent  = S.filtered.length + ' registros';
+      renderKPIs(S.filtered);
+      renderResumen(S.filtered);
+      renderDetalle(S.filtered);
+      renderDiaDia(S.filtered);
+      renderAgentes(S.filtered);
+      if(S.tab==='graficos') renderCharts(S.filtered);
+    }
+
+    function clearAllFilters(){
+      $('fDesde').value=''; $('fHasta').value=''; $('fAgente').value='';
+      $('fFactura').value=''; $('fBuscar').value='';
+      applyFiltersAndRender();
+    }
+
+    function renderKPIs(rows){
+      const totalH = rows.reduce((s,r)=>s+(+r.horas||0),0);
+      const totalM = rows.reduce((s,r)=>s+(+r.monto||0),0);
+      const agAll  = new Set(rows.map(r=>r.agente_id||r.agente_nombre));
+      const agAct  = new Set(rows.filter(r=>(+r.horas||0)>0).map(r=>r.agente_id||r.agente_nombre));
+      const facturas= new Set(rows.map(r=>r.factura_id).filter(Boolean));
+      const pagados = rows.filter(r=>r.pagado).length;
+      const pendientes = rows.filter(r=>!r.pagado).length;
+
+      $('k-horas').textContent   = fmtH(totalH);
+      $('k-regs').textContent    = rows.length;
+      $('k-agentes').textContent = `${agAct.size}/${agAll.size}`;
+      $('k-activos').textContent = agAct.size;
+      $('k-facturas').textContent= facturas.size || pagados;
+      $('k-facturas-sub').textContent = S.source==='all' ? `${pagados} pagados, ${pendientes} pend.` : (S.source==='paid'?'registros pagados':'registros pendientes');
+      $('k-total').textContent   = fmt$(totalM);
+    }
+
+    function renderResumen(rows){
+      const wrap = $('resumenWrap');
+      if(!rows.length){ wrap.innerHTML = empty('fa-users','Sin registros para los filtros aplicados.'); return; }
+
+      const map = {};
+      rows.forEach(r=>{
+        const k = r.agente_id||r.agente_nombre||'?';
+        if(!map[k]) map[k]={ nombre:r.agente_nombre||'—', horas:0, monto:0, tarifa:+r.tarifa_hora||0, dias:new Set(), pagados:0, pendientes:0 };
+        map[k].horas += +r.horas||0;
+        map[k].monto += +r.monto||0;
+        if(r.fecha_iso||r.fecha) map[k].dias.add(r.fecha_iso||r.fecha);
+        if(r.pagado) map[k].pagados++; else map[k].pendientes++;
+      });
+
+      const agents = Object.values(map).sort((a,b)=>b.monto-a.monto);
+      const totH = agents.reduce((s,a)=>s+a.horas,0);
+      const totM = agents.reduce((s,a)=>s+a.monto,0);
+
+      const rows_html = agents.map(a=>`
+        <tr>
+          <td><div class="agent-cell"><div class="ava">${esc(ini(a.nombre))}</div><span class="bold">${esc(a.nombre)}</span></div></td>
+          <td class="c">
+            ${a.pagados>0   ? `<span class="badge badge-green">${a.pagados} pag.</span> ` : ''}
+            ${a.pendientes>0? `<span class="badge badge-rose">${a.pendientes} pend.</span>` : ''}
+          </td>
+          <td class="r num">${a.dias.size}</td>
+          <td class="r num">${fmtH(a.horas)}</td>
+          <td class="r num">${fmtH(a.horas/Math.max(a.dias.size,1))}</td>
+          <td class="r num">${fmt$(a.tarifa)}</td>
+          <td class="r money">${fmt$(a.monto)}</td>
+        </tr>`).join('');
+
+      wrap.innerHTML = `
+        <table class="tbl">
+          <thead><tr>
+            <th>Agente</th><th class="c">Estado</th><th class="r">Días</th>
+            <th class="r">Horas Totales</th><th class="r">Promedio/Día</th><th class="r">Tarifa/Hora</th><th class="r">Costo Total</th>
+          </tr></thead>
+          <tbody>${rows_html}
+            <tr class="tr-total">
+              <td colspan="3" class="bold">TOTAL GENERAL</td>
+              <td class="r num bold">${fmtH(totH)}</td><td></td><td></td>
+              <td class="r money">${fmt$(totM)}</td>
+            </tr>
+          </tbody>
+        </table>`;
+    }
+
+    function renderDetalle(rows){
+      const wrap = $('detalleWrap');
+      const q = $('fBuscar').value.trim();
+      if(!rows.length){ wrap.innerHTML = empty('fa-receipt','Sin registros que coincidan.'); return; }
+
+      const html = rows.map(r=>{
+        const tipo = r.pagado
+          ? '<span class="badge badge-green">Pagado</span>'
+          : '<span class="badge badge-rose">Pendiente</span>';
+        const fac = r.factura_id
+          ? `<span class="badge badge-lemon">${esc(r.factura_id)}</span>`
+          : '<span class="dim">—</span>';
+        return `<tr>
+          <td class="num dim">${esc(fmtD(r.fecha_iso||r.fecha))}</td>
+          <td><div class="agent-cell"><div class="ava">${esc(ini(r.agente_nombre))}</div>${esc(r.agente_nombre||'—')}</div></td>
+          <td>${tipo}</td>
+          <td class="r num">${fmtH(r.horas)}</td>
+          <td>${hilight(trunc(r.descripcion,60),q)}</td>
+          <td class="r num">${fmt$(r.tarifa_hora)}</td>
+          <td class="r money">${fmt$(r.monto)}</td>
+          <td>${fac}</td>
+        </tr>`;
+      }).join('');
+
+      wrap.innerHTML = `
+        <table class="tbl">
+          <thead><tr>
+            <th>Fecha</th><th>Agente</th><th>Estado</th><th class="r">Horas</th>
+            <th>Actividad</th><th class="r">Tarifa</th><th class="r">Costo</th><th>Tipo</th>
+          </tr></thead>
+          <tbody>${html}</tbody>
+        </table>`;
+    }
+
+    function renderDiaDia(rows){
+      const wrap = $('diaDWrap');
+      if(!rows.length){ wrap.innerHTML = empty('fa-calendar','Sin registros.'); return; }
+
+      const byDay = {};
+      rows.forEach(r=>{
+        const d = r.fecha_iso||r.fecha||'?';
+        if(!byDay[d]) byDay[d]={ fecha:d, horas:0, monto:0, regs:0, agentes:new Set() };
+        byDay[d].horas += +r.horas||0;
+        byDay[d].monto += +r.monto||0;
+        byDay[d].regs++;
+        byDay[d].agentes.add(r.agente_nombre);
+      });
+
+      const days = Object.values(byDay).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+
+      wrap.innerHTML = `
+        <table class="tbl">
+          <thead><tr>
+            <th>Fecha</th><th class="r">Registros</th><th class="r">Agentes</th>
+            <th class="r">Horas</th><th class="r">Costo</th>
+          </tr></thead>
+          <tbody>
+            ${days.map(d=>`<tr>
+              <td class="num">${esc(fmtD(d.fecha))}</td>
+              <td class="r num">${d.regs}</td>
+              <td class="r num">${d.agentes.size}</td>
+              <td class="r num">${fmtH(d.horas)}</td>
+              <td class="r money">${fmt$(d.monto)}</td>
+            </tr>`).join('')}
+            <tr class="tr-total">
+              <td class="bold">TOTAL</td>
+              <td class="r bold">${days.reduce((s,d)=>s+d.regs,0)}</td>
+              <td></td>
+              <td class="r bold">${fmtH(days.reduce((s,d)=>s+d.horas,0))}</td>
+              <td class="r money">${fmt$(days.reduce((s,d)=>s+d.monto,0))}</td>
+            </tr>
+          </tbody>
+        </table>`;
+    }
+
+    function renderAgentes(rows){
+      const wrap = $('agentesWrap');
+      if(!rows.length){ wrap.innerHTML = empty('fa-user-slash','Sin agentes en los filtros.'); return; }
+
+      const map = {};
+      rows.forEach(r=>{
+        const k = r.agente_id||r.agente_nombre||'?';
+        if(!map[k]) map[k]={ id:r.agente_id||'—', nombre:r.agente_nombre||'—', horas:0, monto:0,
+          tarifa:+r.tarifa_hora||0, dias:new Set(), pagados:0, pend:0 };
+        map[k].horas += +r.horas||0;
+        map[k].monto += +r.monto||0;
+        if(r.fecha_iso||r.fecha) map[k].dias.add(r.fecha_iso||r.fecha);
+        if(r.pagado) map[k].pagados++; else map[k].pend++;
+      });
+
+      const agents = Object.values(map).sort((a,b)=>b.horas-a.horas);
+
+      wrap.innerHTML = `
+        <table class="tbl">
+          <thead><tr>
+            <th>Agente</th><th>ID</th><th class="r">Días</th><th class="r">Horas</th>
+            <th class="r">Tarifa</th><th class="r">Costo Total</th><th class="c">Pagados</th><th class="c">Pendientes</th>
+          </tr></thead>
+          <tbody>
+            ${agents.map(a=>`<tr>
+              <td><div class="agent-cell"><div class="ava">${esc(ini(a.nombre))}</div><span class="bold">${esc(a.nombre)}</span></div></td>
+              <td class="dim">${esc(a.id)}</td>
+              <td class="r num">${a.dias.size}</td>
+              <td class="r num">${fmtH(a.horas)}</td>
+              <td class="r num">${fmt$(a.tarifa)}</td>
+              <td class="r money">${fmt$(a.monto)}</td>
+              <td class="c"><span class="badge badge-green">${a.pagados}</span></td>
+              <td class="c"><span class="badge badge-rose">${a.pend}</span></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    const CHART_COLORS = ['#c4b5fd','#7dd3fc','#86efac','#fda4af','#fde68a','#a5f3fc','#d8b4fe','#fbcfe8'];
+
+    function destroyChart(id){ if(S.charts[id]){ S.charts[id].destroy(); delete S.charts[id]; } }
+
+    function renderCharts(rows){
+      const agMap = {};
+      rows.forEach(r=>{
+        const k = r.agente_nombre||'?';
+        if(!agMap[k]) agMap[k]={ horas:0, monto:0 };
+        agMap[k].horas += +r.horas||0;
+        agMap[k].monto += +r.monto||0;
+      });
+      const agLabels = Object.keys(agMap);
+      const agHoras  = agLabels.map(k=>+agMap[k].horas.toFixed(2));
+      const agMontos = agLabels.map(k=>+agMap[k].monto.toFixed(2));
+
+      const dayMap = {};
+      rows.forEach(r=>{
+        const d = fmtD(r.fecha_iso||r.fecha);
+        if(!dayMap[d]) dayMap[d]=0;
+        dayMap[d] += +r.horas||0;
+      });
+      const dayLabels = Object.keys(dayMap).reverse();
+      const dayHoras  = dayLabels.map(k=>+dayMap[k].toFixed(2));
+
+      const defaults = {
+        responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ display:false } },
+        scales:{
+          x:{ grid:{ color:'rgba(148,163,184,.15)' }, ticks:{ color:'#6b7a99', font:{size:11,family:'Inter'} } },
+          y:{ grid:{ color:'rgba(148,163,184,.15)' }, ticks:{ color:'#6b7a99', font:{size:11,family:'Inter'} }, beginAtZero:true }
+        }
+      };
+
+      destroyChart('chartHoras');
+      S.charts.chartHoras = new Chart($('chartHoras'), {
+        type:'bar',
+        data:{ labels:agLabels, datasets:[{
+          label:'Horas', data:agHoras,
+          backgroundColor:CHART_COLORS.slice(0,agLabels.length),
+          borderRadius:10, borderSkipped:false,
+        }]},
+        options:{...defaults, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(2)} h`}}}}
+      });
+
+      destroyChart('chartCosto');
+      S.charts.chartCosto = new Chart($('chartCosto'), {
+        type:'bar',
+        data:{ labels:agLabels, datasets:[{
+          label:'Costo', data:agMontos,
+          backgroundColor:CHART_COLORS.slice(0,agLabels.length).reverse(),
+          borderRadius:10, borderSkipped:false,
+        }]},
+        options:{...defaults, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`$${c.parsed.y.toFixed(2)}`}}}}
+      });
+
+      destroyChart('chartDia');
+      S.charts.chartDia = new Chart($('chartDia'), {
+        type:'line',
+        data:{ labels:dayLabels, datasets:[{
+          label:'Horas/día', data:dayHoras,
+          borderColor:'#7dd3fc', backgroundColor:'rgba(125,211,252,.15)',
+          tension:.4, fill:true, pointBackgroundColor:'#7dd3fc', pointRadius:5,
+        }]},
+        options:{...defaults, plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.parsed.y.toFixed(2)} h`}}}}
+      });
+
+      destroyChart('chartPie');
+      S.charts.chartPie = new Chart($('chartPie'), {
+        type:'doughnut',
+        data:{ labels:agLabels, datasets:[{
+          data:agHoras, backgroundColor:CHART_COLORS.slice(0,agLabels.length),
+          borderWidth:2, borderColor:'rgba(255,255,255,.9)',
+        }]},
+        options:{
+          responsive:true, maintainAspectRatio:false,
+          cutout:'62%',
+          plugins:{
+            legend:{ display:true, position:'right',
+              labels:{ color:'#6b7a99', font:{family:'Inter',size:12}, padding:16, usePointStyle:true } },
+            tooltip:{ callbacks:{ label: c => `${c.label}: ${c.parsed.toFixed(2)} h` } }
+          }
+        }
+      });
+    }
+
+    function exportCSV(){
+      const rows = S.filtered;
+      if(!rows.length){ alert('Sin datos para exportar.'); return; }
+
+      const header = ['Fecha','Agente','ID Agente','Descripcion','Horas','Tarifa/hora','Monto','Estado','Factura'];
+      const lines  = rows.map(r=>[
+        r.fecha_iso||r.fecha,
+        r.agente_nombre||'',
+        r.agente_id||'',
+        `"${(r.descripcion||'').replace(/"/g,'""')}"`,
+        r.horas,
+        r.tarifa_hora,
+        ((+r.horas||0)*(+r.tarifa_hora||0)).toFixed(2),
+        r.pagado?'Pagado':'Pendiente',
+        r.factura_id||'',
+      ].join(','));
+
+      const csv  = [header.join(','), ...lines].join('\n');
+      const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+      const url  = URL.createObjectURL(blob);
+      const a    = Object.assign(document.createElement('a'), {
+        href:url, download:`byp_portal_${CAMPANA}_${new Date().toISOString().slice(0,10)}.csv`
+      });
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function empty(icon, msg){
+      return `<div class="empty"><i class="fa-solid ${icon}"></i>${esc(msg)}</div>`;
+    }
+
+    async function handleLogin() {
+      const inputVal = $('campanaInput')?.value.trim() || '';
+      const btn = $('loginBtn');
+      const alertBox = $('loginAlert');
+      const alertMsg = $('loginAlertMsg');
+
+      if (!inputVal) {
+        alertMsg.textContent = 'Por favor, escribe el nombre de la campaña.';
+        alertBox.style.display = 'flex';
+        return;
+      }
+
+      alertBox.style.display = 'none';
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner spinner-sm"></span> Conectando...';
+
+      try {
+        const { data, error } = await db
+          .from('registros')
+          .select('id')
+          .eq('campana', inputVal)
+          .limit(1);
+
+        if (error) throw error;
+
+        if (data && data.length > 0) {
+          CAMPANA = inputVal;
+          $('loginScreen').style.display = 'none';
+          $('appShell').style.display = 'flex';
+          loadDashboard();
+        } else {
+          alertMsg.textContent = 'Campaña no encontrada o sin registros.';
+          alertBox.style.display = 'flex';
+        }
+      } catch(e) {
+        console.error(e);
+        alertMsg.textContent = e.message || 'Error al conectar con el servidor.';
+        alertBox.style.display = 'flex';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Ingresar';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      $('campanaInput')?.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleLogin();
+      });
+
+      ['fDesde', 'fHasta', 'fAgente', 'fFactura', 'fBuscar'].forEach(id =>
+        $(id)?.addEventListener('input', applyFiltersAndRender)
+      );
+
+      window.handleLogin = handleLogin;
+      window.setSource = setSource;
+      window.setTab = setTab;
+      window.loadDashboard = loadDashboard;
+      window.clearAllFilters = clearAllFilters;
+      window.exportCSV = exportCSV;
+    });
+  </script>
 </body>
 </html>

@@ -85,7 +85,7 @@ loginForm.addEventListener("submit", async (e) => {
 
     // Check if user exists in recruiters table
     if (data.user) {
-      await fetchRecruiterData(data.user.id);
+      await showDashboard(data.user);
     } else {
       showError("Sesión iniciada pero sin datos de usuario");
     }
