@@ -103,7 +103,7 @@ export default function App() {
       ) : (
         <>
           <header
-            className={`hidden md:flex fixed inset-y-0 left-0 z-40 flex-col bg-white border-r border-slate-200 transition-all duration-200 ${
+            className={`hidden md:flex fixed inset-y-0 left-0 z-40 flex-col bg-white border-r border-slate-200 transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
             }`}
           >
@@ -127,7 +127,7 @@ export default function App() {
                 <button
                   key={item.id}
                   onClick={() => setSection(item.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
+                  className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
                     section === item.id
                       ? 'bg-rose-50 text-rose-700'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -142,7 +142,7 @@ export default function App() {
               <SidebarLeaderboard />
               <button
                 onClick={logout}
-                className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2 px-4'} py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors`}
               >
                 {sidebarCollapsed ? <span className="text-lg">🚪</span> : <span>Cerrar sesión</span>}
               </button>
@@ -150,7 +150,7 @@ export default function App() {
           </header>
 
           <main
-            className={`md:pl-64 transition-all duration-200 ${
+            className={`transition-all duration-200 ${
               sidebarCollapsed ? 'md:pl-20' : 'md:pl-64'
             } pb-24 md:pb-8`}
           >
@@ -506,7 +506,7 @@ function DashboardSection({ user }: DashboardProps) {
 
   if (loading || kpiLoading) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-5xl mx-auto space-y-4">
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="bg-white border border-slate-100 rounded-xl p-4 animate-pulse">
@@ -537,7 +537,7 @@ function DashboardSection({ user }: DashboardProps) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 animate-fade-in">
+    <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <KPICard icon={<Target className="w-4 h-4 text-rose-600" />} label="Leads activos" value={kpis.active} />
         <KPICard icon={<Clock className="w-4 h-4 text-rose-600" />} label="Reclamados hoy" value={kpis.dailyClaimed} />
@@ -573,15 +573,17 @@ function DashboardSection({ user }: DashboardProps) {
         {supUrl && (
           <div className="mb-8">
             <h4 className="font-medium text-sm mb-3 text-slate-900">Tu enlace de afiliado</h4>
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 font-mono text-sm text-slate-900 break-all">
-              {supUrl}
+            <div className="flex gap-2">
+              <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 font-mono text-sm text-slate-900 break-all">
+                {supUrl}
+              </div>
+              <button
+                onClick={copyToClipboard}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
+              >
+                {copied ? '¡Copiado!' : 'Copiar'}
+              </button>
             </div>
-            <button
-              onClick={copyToClipboard}
-              className="mt-4 w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition-all duration-200 active:scale-[0.98]"
-            >
-              {copied ? '¡Copiado!' : 'Copiar enlace'}
-            </button>
             <p className="text-slate-500 text-xs mt-3 leading-relaxed">
               Comparte este enlace para que tus candidatos creen su perfil en el sistema desde ese link de registro.
             </p>
@@ -667,8 +669,8 @@ function MaterialsSection() {
 function EmptyState({ icon, title, description, action }: { icon: string; title: string; description: string; action?: { label: string; onClick: () => void } }) {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-      <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center mb-4">
-        <span className="text-3xl text-slate-300">{icon}</span>
+      <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center mb-4">
+        <span className="text-3xl text-rose-500">{icon}</span>
       </div>
       <h3 className="text-lg font-medium text-slate-900 mb-1">{title}</h3>
       <p className="text-sm text-slate-500 max-w-sm mb-4">{description}</p>
@@ -769,7 +771,7 @@ function PoolSection({}: PoolProps) {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-5xl mx-auto space-y-4">
         {[1, 2, 3].map((i) => (
           <div key={i} className="bg-white border border-slate-100 rounded-xl p-4 animate-pulse">
             <div className="space-y-3">
@@ -784,7 +786,7 @@ function PoolSection({}: PoolProps) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto animate-fade-in">
+    <div className="max-w-5xl mx-auto animate-fade-in">
       <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
         <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Pool de Leads Disponibles</h3>
 
@@ -881,7 +883,7 @@ function ActiveLeadsSection() {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
+      <div className="max-w-5xl mx-auto space-y-4">
         {[1, 2, 3].map((i) => (
           <div key={i} className="bg-white border border-slate-100 rounded-xl p-4 animate-pulse">
             <div className="space-y-3">
@@ -896,7 +898,7 @@ function ActiveLeadsSection() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto animate-fade-in">
+    <div className="max-w-5xl mx-auto animate-fade-in">
       <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-xl font-bold text-slate-900 tracking-tight">Mis leads activos</h3>
@@ -1049,7 +1051,7 @@ function LeaderboardSection() {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm">
           <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
           <div className="space-y-3">
@@ -1072,7 +1074,7 @@ function LeaderboardSection() {
 
   if (leaders.length === 0) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm">
           <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
           <EmptyState
@@ -1086,7 +1088,7 @@ function LeaderboardSection() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-5xl mx-auto">
       <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm">
         <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
         <div className="space-y-3">
