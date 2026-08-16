@@ -223,8 +223,8 @@ export default function App() {
           toggleTheme={toggleTheme}
         />
       ) : (
-        <>
-          <header className={`sidebar hidden md:flex fixed inset-y-0 left-0 z-40 flex-col transition-all duration-200 overflow-x-hidden ${
+        <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] min-h-screen">
+          <header className={`sidebar hidden md:flex flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
             }`}>
             <div className="flex items-center justify-between px-4 h-14 border-b border-slate-100">
@@ -280,11 +280,7 @@ export default function App() {
             </div>
           </header>
 
-          <main
-            className={`transition-all duration-200 ${
-              sidebarCollapsed ? 'md:pl-20' : 'md:pl-64'
-            } pb-24 md:pb-8`}
-          >
+          <main className="relative min-h-screen">
             {/* Mobile Topbar */}
             <header className="topbar md:hidden">
               <div className="brand">
@@ -334,7 +330,7 @@ export default function App() {
               );
             })}
           </nav>
-        </>
+        </div>
       )}
     </div>
   );

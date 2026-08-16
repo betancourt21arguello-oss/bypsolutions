@@ -359,9 +359,6 @@ html[data-theme="light"] .aurora::after { opacity: .16; }
 
 /* Sidebar (desktop) */
 .sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
   height: 100vh;
   height: 100dvh;
   display: flex;
