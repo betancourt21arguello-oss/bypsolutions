@@ -1,17 +1,30 @@
 import { useState, useEffect } from 'react';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
+import { materials, type MaterialCategory, type MaterialItem } from './data/materials';
 
-type Section = 'login' | 'dashboard' | 'pool';
+type Section = 'dashboard' | 'pool' | 'active';
 
 const NAV_ITEMS = [
-  { id: 'login', label: 'Iniciar sesión', icon: '🔐' },
   { id: 'dashboard', label: 'Panel', icon: '📊' },
   { id: 'pool', label: 'Pool de Leads', icon: '📋' },
-];
+  { id: 'active', label: 'Mis leads activos', icon: '✅' },
+] as const;
+
+interface Ailead {
+  id: string;
+  name: string;
+  phone_number: string;
+  email: string;
+  device: string;
+  cid: string | null;
+  claimed_by: string | null;
+  claimed_at: string | null;
+  created_at: string;
+}
 
 export default function App() {
   const { isAuthenticated, user, loading, login, logout } = useSupabaseAuth();
-  const [section, setSection] = useState<Section>('login');
+  const [section, setSection] = useState<Section>('dashboard');
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
@@ -64,12 +77,12 @@ export default function App() {
 
       <main>
         {!isAuthenticated ? (
-          <LoginSection 
-            onLogin={handleLogin} 
-            error={loginError} 
-            onResetPassword={handleResetPassword} 
-            resetSent={resetSent} 
-            setResetSent={setResetSent} 
+          <LoginSection
+            onLogin={handleLogin}
+            error={loginError}
+            onResetPassword={handleResetPassword}
+            resetSent={resetSent}
+            setResetSent={setResetSent}
           />
         ) : (
           <div className="max-w-7xl mx-auto px-4 py-6">
@@ -77,7 +90,7 @@ export default function App() {
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => setSection(item.id as Section)}
+                  onClick={() => setSection(item.id)}
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
                     section === item.id
                       ? 'bg-rose text-white shadow-sm'
@@ -92,7 +105,7 @@ export default function App() {
 
             {section === 'dashboard' && <DashboardSection user={user} />}
             {section === 'pool' && <PoolSection />}
-            {section === 'login' && <LoginSection onLogin={handleLogin} error={loginError} />}
+            {section === 'active' && <ActiveLeadsSection />}
           </div>
         )}
       </main>
@@ -100,8 +113,8 @@ export default function App() {
   );
 }
 
-function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent }: { 
-  onLogin: (email: string, password: string) => void; 
+function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent }: {
+  onLogin: (email: string, password: string) => void;
   error: string;
   onResetPassword: (email: string) => void;
   resetSent: boolean;
@@ -207,9 +220,9 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                   <input type="checkbox" className="w-4 h-4 rounded border-border-2 text-rose focus:ring-rose focus:ring-offset-0" />
                   <span className="text-text-2">Recordarme</span>
                 </label>
-                <button 
-                  type="button" 
-                  onClick={() => setIsResetting(true)} 
+                <button
+                  type="button"
+                  onClick={() => setIsResetting(true)}
                   className="text-rose-2 hover:text-rose font-medium"
                 >
                   ¿Olvidaste tu contraseña?
@@ -244,9 +257,9 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                 Enviar enlace de recuperación
               </button>
 
-              <button 
-                type="button" 
-                onClick={() => { setIsResetting(false); setResetSent(false); }} 
+              <button
+                type="button"
+                onClick={() => { setIsResetting(false); setResetSent(false); }}
                 className="w-full text-sm text-text-2 hover:text-text font-medium py-2"
               >
                 Volver al inicio de sesión
@@ -269,7 +282,7 @@ interface DashboardProps {
 
 function DashboardSection({ user }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
-  const [affiliateLink, setAffiliateLink] = useState('');
+  const [supUrl, setSupUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
@@ -279,7 +292,7 @@ function DashboardSection({ user }: DashboardProps) {
       try {
         const { data, error } = await supabase
           .from('recruiters')
-          .select('full_name, email')
+          .select('full_name, Sup_URL')
           .eq('id', user.id)
           .single();
 
@@ -287,8 +300,7 @@ function DashboardSection({ user }: DashboardProps) {
 
         if (data) {
           setRecruiterName(data.full_name);
-          const link = `${window.location.origin}/register?ref=${user.id}`;
-          setAffiliateLink(link);
+          setSupUrl(data.Sup_URL || '');
         } else {
           setError('No encontrado en la tabla de reclutadores');
         }
@@ -303,7 +315,8 @@ function DashboardSection({ user }: DashboardProps) {
   }, [user.id]);
 
   const copyToClipboard = () => {
-    navigator.clipboard.writeText(affiliateLink).then(() => {
+    if (!supUrl) return;
+    navigator.clipboard.writeText(supUrl).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
@@ -344,55 +357,132 @@ function DashboardSection({ user }: DashboardProps) {
           </div>
         )}
 
-        <div>
-          <h4 className="font-medium text-sm mb-3 text-text">Tu enlace de afiliado</h4>
-          <div className="bg-background-2 border border-border rounded-xl p-4 font-mono text-sm text-text break-all">
-            {affiliateLink || 'Generando enlace...'}
+        {supUrl && (
+          <div className="mb-8">
+            <h4 className="font-medium text-sm mb-3 text-text">Tu enlace de afiliado</h4>
+            <div className="bg-background-2 border border-border rounded-xl p-4 font-mono text-sm text-text break-all">
+              {supUrl}
+            </div>
+            <button
+              onClick={copyToClipboard}
+              className="mt-4 w-full py-3 bg-rose hover:bg-rose-2 text-white font-semibold rounded-xl transition-all active:scale-[0.98]"
+            >
+              {copied ? '¡Copiado!' : 'Copiar enlace'}
+            </button>
+            <p className="text-text-2 text-xs mt-3 leading-relaxed">
+              Comparte este enlace para que tus candidatos creen su perfil en el sistema desde ese link de registro.
+            </p>
           </div>
-          <button
-            onClick={copyToClipboard}
-            disabled={!affiliateLink}
-            className="mt-4 w-full py-3 bg-rose hover:bg-rose-2 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-all active:scale-[0.98]"
-          >
-            {copied ? '¡Copiado!' : 'Copiar enlace'}
-          </button>
-          <p className="text-text-2 text-xs mt-3 leading-relaxed">
-            Comparte este enlace para que tus candidatos creen su perfil en el sistema desde ese link de registro.
-          </p>
-        </div>
+        )}
+
+        <MaterialsSection />
       </div>
     </div>
   );
 }
 
-interface PoolLead {
-  id: string;
-  full_name: string;
-  phone_model: string;
-  status: string;
-  score_test: number | null;
-  created_at: string;
+function MaterialsSection() {
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+
+  const toggleCategory = (id: string) => {
+    setExpandedCategory(expandedCategory === id ? null : id);
+  };
+
+  const handleItemClick = (item: MaterialItem) => {
+    if (item.type === 'link' && item.url) {
+      window.open(item.url, '_blank', 'noopener,noreferrer');
+    } else if (item.type === 'file' && item.fileUrl) {
+      window.open(item.fileUrl, '_blank', 'noopener,noreferrer');
+    } else if (item.type === 'text') {
+      navigator.clipboard.writeText(item.description || item.title);
+    }
+  };
+
+  return (
+    <div className="mt-8">
+      <h4 className="font-medium text-sm mb-4 text-text">Materiales</h4>
+      <div className="space-y-3">
+        {materials.map((category) => (
+          <div key={category.id} className="border border-border rounded-xl overflow-hidden">
+            <button
+              onClick={() => toggleCategory(category.id)}
+              className="w-full flex items-center justify-between p-4 bg-white hover:bg-background-2 transition-colors text-left"
+            >
+              <div className="flex items-center gap-3">
+                <span className="text-lg">{category.icon}</span>
+                <span className="font-medium text-sm text-text">{category.title}</span>
+              </div>
+              <svg
+                className={`w-5 h-5 text-text-2 transition-transform ${expandedCategory === category.id ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            {expandedCategory === category.id && (
+              <div className="border-t border-border bg-background-2/50">
+                {category.items.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => handleItemClick(item)}
+                    className="w-full text-left p-4 hover:bg-background-2 transition-colors border-b border-border last:border-b-0"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-text truncate">{item.title}</p>
+                        {item.description && (
+                          <p className="text-xs text-text-2 mt-1 line-clamp-2">{item.description}</p>
+                        )}
+                      </div>
+                      <span className="text-xs text-rose-2 font-medium whitespace-nowrap">
+                        {item.type === 'link' ? 'Abrir' : item.type === 'file' ? 'Descargar' : 'Copiar'}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
-function PoolSection() {
-  const [leads, setLeads] = useState<PoolLead[]>([]);
+function PoolSection({}: PoolProps) {
+  const [leads, setLeads] = useState<Ailead[]>([]);
   const [loading, setLoading] = useState(true);
   const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [error, setError] = useState('');
   const { user } = useSupabaseAuth();
 
   const fetchLeads = async () => {
     try {
-      const { data, error } = await supabase
-        .from('recruits')
+      const { data: leadsData, error: leadsError } = await supabase
+        .from('aileads')
         .select('*')
-        .is('recruiter_id', null)
+        .is('claimed_by', null)
         .order('created_at', { ascending: false })
-        .limit(20);
+        .limit(50);
 
-      if (error) throw error;
-      setLeads(data || []);
-    } catch (err) {
-      console.error('Error fetching leads:', err);
+      if (leadsError) throw leadsError;
+
+      const { data: recruitsData, error: recruitsError } = await supabase
+        .from('recruits')
+        .select('cid')
+        .not('cid', 'is', null);
+
+      if (recruitsError) {
+        console.warn('Could not fetch recruits cid for filtering:', recruitsError);
+      }
+
+      const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
+      const filteredLeads = (leadsData || []).filter((lead: Ailead) => !lead.cid || !usedCids.has(lead.cid));
+      setLeads(filteredLeads.slice(0, 20));
+    } catch (err: any) {
+      setError(err.message || 'Error al cargar leads');
     } finally {
       setLoading(false);
     }
@@ -405,37 +495,38 @@ function PoolSection() {
   const claimLead = async (leadId: string) => {
     setClaimingId(leadId);
     try {
-      const { error } = await supabase
+      const { data: claimedLeads, error: claimedError } = await supabase
+        .from('aileads')
+        .select('cid')
+        .eq('claimed_by', user?.id);
+
+      if (claimedError) throw claimedError;
+
+      const { data: recruitsData } = await supabase
         .from('recruits')
-        .update({ recruiter_id: user?.id })
+        .select('cid')
+        .not('cid', 'is', null);
+
+      const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
+      const activeCount = (claimedLeads || []).filter((lead: any) => !lead.cid || !usedCids.has(lead.cid)).length;
+
+      if (activeCount >= 5) {
+        setError('Ya tienes 5 leads activos. Espera a que se registren para reclamar más.');
+        setClaimingId(null);
+        return;
+      }
+
+      const { error } = await supabase
+        .from('aileads')
+        .update({ claimed_by: user?.id, claimed_at: new Date().toISOString() })
         .eq('id', leadId);
 
       if (error) throw error;
       fetchLeads();
     } catch (err: any) {
-      alert('Error al reclamar el lead: ' + err.message);
+      setError(err.message || 'Error al reclamar el lead');
     } finally {
       setClaimingId(null);
-    }
-  };
-
-  const getStatusClass = (status: string) => {
-    switch (status) {
-      case 'new': return 'bg-gray-100 text-gray-700';
-      case 'contacted': return 'bg-blue-100 text-blue-700';
-      case 'qualified': return 'bg-green-100 text-green-700';
-      case 'rejected': return 'bg-red-100 text-red-700';
-      default: return 'bg-gray-100 text-gray-700';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'new': return 'Nuevo';
-      case 'contacted': return 'Contactado';
-      case 'qualified': return 'Calificado';
-      case 'rejected': return 'Rechazado';
-      default: return status;
     }
   };
 
@@ -451,7 +542,13 @@ function PoolSection() {
     <div className="max-w-2xl mx-auto animate-fade-in">
       <div className="bg-white border border-border rounded-2xl p-6 sm:p-8 shadow-lg">
         <h3 className="text-xl font-bold text-text mb-6 tracking-tight">Pool de Leads Disponibles</h3>
-        
+
+        {error && (
+          <div className="bg-rose-soft border border-rose-line rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-2">{error}</p>
+          </div>
+        )}
+
         {leads.length === 0 ? (
           <p className="text-text-2 text-sm text-center py-8">No hay leads disponibles en este momento.</p>
         ) : (
@@ -460,15 +557,12 @@ function PoolSection() {
               <div key={lead.id} className="p-4 border border-border rounded-xl hover:bg-background-2 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-text truncate">{lead.full_name}</h4>
-                    <p className="text-xs text-text-2 mt-1">Teléfono: {lead.phone_model}</p>
-                    <p className="text-xs text-text-2">Puntuación test: {lead.score_test !== null ? lead.score_test : 'N/A'}</p>
-                    <p className="text-xs text-text-2">Fecha: {new Date(lead.created_at).toLocaleDateString()}</p>
+                    <h4 className="font-medium text-text truncate">{lead.name}</h4>
+                    <p className="text-xs text-text-2 mt-1">Teléfono: {lead.phone_number}</p>
+                    <p className="text-xs text-text-2">Email: {lead.email}</p>
+                    <p className="text-xs text-text-2">Dispositivo: {lead.device}</p>
                   </div>
                   <div className="flex sm:flex-col items-center sm:items-end gap-3">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusClass(lead.status)}`}>
-                      {getStatusText(lead.status)}
-                    </span>
                     <button
                       onClick={() => claimLead(lead.id)}
                       disabled={claimingId === lead.id}
@@ -476,6 +570,99 @@ function PoolSection() {
                     >
                       {claimingId === lead.id ? 'Reclamando...' : 'Reclamar Lead'}
                     </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ActiveLeadsSection() {
+  const [leads, setLeads] = useState<Ailead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const { user } = useSupabaseAuth();
+
+  const fetchActiveLeads = async () => {
+    try {
+      const { data: leadsData, error: leadsError } = await supabase
+        .from('aileads')
+        .select('*')
+        .eq('claimed_by', user?.id)
+        .order('claimed_at', { ascending: false })
+        .limit(50);
+
+      if (leadsError) throw leadsError;
+
+      const { data: recruitsData, error: recruitsError } = await supabase
+        .from('recruits')
+        .select('cid')
+        .not('cid', 'is', null);
+
+      if (recruitsError) {
+        console.warn('Could not fetch recruits cid for filtering:', recruitsError);
+      }
+
+      const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
+      const filteredLeads = (leadsData || []).filter((lead: Ailead) => !lead.cid || !usedCids.has(lead.cid));
+      setLeads(filteredLeads.slice(0, 20));
+    } catch (err: any) {
+      setError(err.message || 'Error al cargar leads activos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchActiveLeads();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="w-8 h-8 border-4 border-rose border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto animate-fade-in">
+      <div className="bg-white border border-border rounded-2xl p-6 sm:p-8 shadow-lg">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-xl font-bold text-text tracking-tight">Mis leads activos</h3>
+          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-soft text-rose-2">
+            {leads.length}/5 activos
+          </span>
+        </div>
+
+        {error && (
+          <div className="bg-rose-soft border border-rose-line rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-2">{error}</p>
+          </div>
+        )}
+
+        {leads.length === 0 ? (
+          <p className="text-text-2 text-sm text-center py-8">No tienes leads activos en este momento.</p>
+        ) : (
+          <div className="space-y-4">
+            {leads.map((lead) => (
+              <div key={lead.id} className="p-4 border border-border rounded-xl bg-background-2/50">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-text truncate">{lead.name}</h4>
+                    <p className="text-xs text-text-2 mt-1">Teléfono: {lead.phone_number}</p>
+                    <p className="text-xs text-text-2">Email: {lead.email}</p>
+                    <p className="text-xs text-text-2">Dispositivo: {lead.device}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-sage-soft text-sage-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-sage-2 animate-pulse" />
+                      Activo
+                    </span>
                   </div>
                 </div>
               </div>
