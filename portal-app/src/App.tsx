@@ -212,7 +212,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
       {!isAuthenticated ? (
         <LoginSection
           onLogin={handleLogin}
@@ -377,11 +377,12 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:grid md:grid-cols-2 relative">
+    <div className="relative min-h-screen">
       <div className="aurora" aria-hidden="true" />
       
-      <div className="flex items-center justify-center px-4 py-12 relative z-10">
-        <div className="w-full max-w-md animate-fade-in">
+      <div className="flex flex-col md:grid md:grid-cols-2 relative z-10 min-h-screen">
+        <div className="flex items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md animate-fade-in">
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 mb-4">
               <span className="text-2xl">👑</span>
