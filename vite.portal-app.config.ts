@@ -8,12 +8,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export default defineConfig({
+  root: path.resolve(__dirname, "portal-app"),
   plugins: [react(), tailwindcss()],
   base: "/portal-app/",
   publicDir: false,
   build: {
     emptyOutDir: false,
-    outDir: "dist/portal-app",
+    outDir: path.resolve(__dirname, "dist/portal-app"),
     rollupOptions: {
       input: path.resolve(__dirname, "portal-app/index.html"),
     },
