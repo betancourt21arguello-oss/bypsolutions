@@ -231,7 +231,7 @@ export default function App() {
               {!sidebarCollapsed && (
                 <div className="flex items-center gap-2">
                   <span className="text-xl">👑</span>
-                  <span className="font-bold text-base text-slate-900">Recruiters Portal</span>
+                  <span className="font-bold text-base" style={{ color: 'var(--text)' }}>Recruiters Portal</span>
                 </div>
               )}
               <button
