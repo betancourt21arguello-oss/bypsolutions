@@ -6,8 +6,8 @@ type Section = 'dashboard' | 'pool' | 'active';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Panel', icon: '📊' },
-  { id: 'pool', label: 'Pool de Leads', icon: '📋' },
-  { id: 'active', label: 'Mis leads activos', icon: '✅' },
+  { id: 'pool', label: 'Pool', icon: '📋' },
+  { id: 'active', label: 'Activos', icon: '✅' },
 ] as const;
 
 interface Ailead {
@@ -53,62 +53,85 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-rose-soft via-background to-background">
-        <div className="w-10 h-10 border-4 border-rose border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xl">👑</span>
-            <span className="font-bold text-lg text-text">Recruiters Portal</span>
-          </div>
-          {isAuthenticated && (
-            <button onClick={logout} className="text-sm font-medium text-rose-2 hover:text-rose transition-colors">
-              Cerrar sesión
-            </button>
-          )}
-        </div>
-      </header>
-
-      <main>
-        {!isAuthenticated ? (
-          <LoginSection
-            onLogin={handleLogin}
-            error={loginError}
-            onResetPassword={handleResetPassword}
-            resetSent={resetSent}
-            setResetSent={setResetSent}
-          />
-        ) : (
-          <div className="max-w-7xl mx-auto px-4 py-6">
-            <nav className="flex gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 no-scrollbar">
+    <div className="min-h-screen bg-slate-50">
+      {!isAuthenticated ? (
+        <LoginSection
+          onLogin={handleLogin}
+          error={loginError}
+          onResetPassword={handleResetPassword}
+          resetSent={resetSent}
+          setResetSent={setResetSent}
+        />
+      ) : (
+        <>
+          <header className="hidden md:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-white border-r border-slate-200">
+            <div className="flex items-center gap-2 px-6 h-14 border-b border-slate-100">
+              <span className="text-xl">👑</span>
+              <span className="font-bold text-base text-slate-900">Recruiters Portal</span>
+            </div>
+            <nav className="flex-1 p-4 space-y-1">
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => setSection(item.id)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-all ${
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors ${
                     section === item.id
-                      ? 'bg-rose text-white shadow-sm'
-                      : 'bg-white text-text-2 border border-border hover:border-rose hover:text-rose'
+                      ? 'bg-rose-50 text-rose-700'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
-                  <span>{item.icon}</span>
+                  <span className="text-lg">{item.icon}</span>
                   {item.label}
                 </button>
               ))}
             </nav>
+            <div className="p-4 border-t border-slate-100">
+              <button onClick={logout} className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors">
+                <span>Cerrar sesión</span>
+              </button>
+            </div>
+          </header>
 
-            {section === 'dashboard' && <DashboardSection user={user} />}
-            {section === 'pool' && <PoolSection />}
-            {section === 'active' && <ActiveLeadsSection />}
-          </div>
-        )}
-      </main>
+          <main className="md:pl-64 pb-24 md:pb-8">
+            <div className="max-w-7xl mx-auto px-4 py-6">
+              {section === 'dashboard' && <DashboardSection user={user} />}
+              {section === 'pool' && <PoolSection />}
+              {section === 'active' && <ActiveLeadsSection />}
+            </div>
+          </main>
+
+          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 flex justify-around items-center h-16 px-2">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setSection(item.id)}
+                className={`flex flex-col items-center justify-center gap-0.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors min-w-[64px] ${
+                  section === item.id
+                    ? 'text-rose-700'
+                    : 'text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                <span className="text-lg leading-none">{item.icon}</span>
+                <span className="text-[11px]">{item.label}</span>
+              </button>
+            ))}
+            <button
+              onClick={logout}
+              className="flex flex-col items-center justify-center gap-0.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-700 transition-colors min-w-[64px]"
+            >
+              <span className="text-lg leading-none">🚪</span>
+              <span className="text-[11px]">Salir</span>
+            </button>
+          </nav>
+        </>
+      )}
     </div>
   );
 }
@@ -136,141 +159,155 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
   };
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md animate-fade-in">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-rose-soft border border-rose-line mb-4">
-            <span className="text-2xl">👑</span>
+    <div className="min-h-screen flex flex-col md:grid md:grid-cols-2">
+      <div className="flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md animate-fade-in">
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 mb-4">
+              <span className="text-2xl">👑</span>
+            </div>
+            <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
+            <p className="text-slate-500">Inicia sesión en el Portal de Reclutadores</p>
           </div>
-          <h1 className="text-3xl font-bold text-text mb-2 tracking-tight">Bienvenido</h1>
-          <p className="text-text-2">Inicia sesión en el Portal de Reclutadores</p>
-        </div>
 
-        <div className="bg-white border border-border rounded-2xl p-6 sm:p-8 shadow-lg">
-          {error && (
-            <div className="bg-rose-soft border border-rose-line rounded-xl p-4 mb-6 flex items-start gap-3">
-              <svg className="w-5 h-5 text-rose-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-sm text-rose-2">{error}</p>
-            </div>
-          )}
-
-          {resetSent && (
-            <div className="bg-sage-soft border border-sage-line rounded-xl p-4 mb-6 flex items-start gap-3">
-              <svg className="w-5 h-5 text-sage-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              <p className="text-sm text-sage-2">Revisa tu correo para restablecer tu contraseña</p>
-            </div>
-          )}
-
-          {!isResetting ? (
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium mb-2 text-text">Correo electrónico</label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-3 pl-11 bg-background-2 border border-border-2 rounded-xl text-text placeholder-text-2 focus:outline-none focus:border-rose focus:ring-2 focus:ring-rose/10 transition-all"
-                    placeholder="tu@email.com"
-                    required
-                  />
-                  <svg className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-text-2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  </svg>
-                </div>
+          <div className="bg-white border border-slate-100 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-rose-900/10">
+            {error && (
+              <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-6 flex items-start gap-3">
+                <svg className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p className="text-sm text-rose-700">{error}</p>
               </div>
+            )}
 
-              <div>
-                <label className="block text-sm font-medium mb-2 text-text">Contraseña</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-3 pr-11 bg-background-2 border border-border-2 rounded-xl text-text placeholder-text-2 focus:outline-none focus:border-rose focus:ring-2 focus:ring-rose/10 transition-all"
-                    placeholder="••••••••"
-                    required
-                  />
+            {resetSent && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-6 flex items-start gap-3">
+                <svg className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+                <p className="text-sm text-slate-700">Revisa tu correo para restablecer tu contraseña</p>
+              </div>
+            )}
+
+            {!isResetting ? (
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-slate-900">Correo electrónico</label>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full px-4 py-3 pl-11 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                      placeholder="tu@email.com"
+                      required
+                    />
+                    <svg className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-slate-900">Contraseña</label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full px-4 py-3 pr-11 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                      placeholder="••••••••"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    >
+                      {showPassword ? (
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.292 4.292M3 3l18 18" />
+                        </svg>
+                      ) : (
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-sm">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" className="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 focus:ring-offset-0" />
+                    <span className="text-slate-500">Recordarme</span>
+                  </label>
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-2 hover:text-text p-1"
-                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                    onClick={() => setIsResetting(true)}
+                    className="text-rose-700 hover:text-rose-800 font-medium"
                   >
-                    {showPassword ? (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.292 4.292M3 3l18 18" />
-                      </svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.543 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
+                    ¿Olvidaste tu contraseña?
                   </button>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between text-sm">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input type="checkbox" className="w-4 h-4 rounded border-border-2 text-rose focus:ring-rose focus:ring-offset-0" />
-                  <span className="text-text-2">Recordarme</span>
-                </label>
+                <button type="submit" className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition-all duration-200 active:scale-[0.98]">
+                  Iniciar sesión
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleForgotPassword} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-slate-900">Correo electrónico</label>
+                  <div className="relative">
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full px-4 py-3 pl-11 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                      placeholder="tu@email.com"
+                      required
+                    />
+                    <svg className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-2">Te enviaremos un enlace para restablecer tu contraseña.</p>
+                </div>
+
+                <button type="submit" className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition-all duration-200 active:scale-[0.98]">
+                  Enviar enlace de recuperación
+                </button>
+
                 <button
                   type="button"
-                  onClick={() => setIsResetting(true)}
-                  className="text-rose-2 hover:text-rose font-medium"
+                  onClick={() => { setIsResetting(false); setResetSent(false); }}
+                  className="w-full text-sm text-slate-500 hover:text-slate-900 font-medium py-2 transition-colors"
                 >
-                  ¿Olvidaste tu contraseña?
+                  Volver al inicio de sesión
                 </button>
-              </div>
+              </form>
+            )}
+          </div>
 
-              <button type="submit" className="w-full py-3.5 bg-rose hover:bg-rose-2 text-white font-semibold rounded-xl transition-all active:scale-[0.98]">
-                Iniciar sesión
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleForgotPassword} className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium mb-2 text-text">Correo electrónico</label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-3 pl-11 bg-background-2 border border-border-2 rounded-xl text-text placeholder-text-2 focus:outline-none focus:border-rose focus:ring-2 focus:ring-rose/10 transition-all"
-                    placeholder="tu@email.com"
-                    required
-                  />
-                  <svg className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-text-2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <p className="text-xs text-text-2 mt-2">Te enviaremos un enlace para restablecer tu contraseña.</p>
-              </div>
-
-              <button type="submit" className="w-full py-3.5 bg-rose hover:bg-rose-2 text-white font-semibold rounded-xl transition-all active:scale-[0.98]">
-                Enviar enlace de recuperación
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { setIsResetting(false); setResetSent(false); }}
-                className="w-full text-sm text-text-2 hover:text-text font-medium py-2"
-              >
-                Volver al inicio de sesión
-              </button>
-            </form>
-          )}
+          <p className="text-center text-xs text-slate-400 mt-8">
+            © 2024 ByP Solutions. Todos los derechos reservados.
+          </p>
         </div>
+      </div>
 
-        <p className="text-center text-xs text-text-2 mt-8">
-          © 2024 ByP Solutions. Todos los derechos reservados.
-        </p>
+      <div className="hidden md:flex items-center justify-center bg-gradient-to-br from-rose-600 to-rose-700 p-8">
+        <div className="max-w-md text-center">
+          <div className="w-20 h-20 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-6">
+            <span className="text-4xl">👑</span>
+          </div>
+          <h2 className="text-3xl font-bold text-white mb-4">ByP Solutions</h2>
+          <p className="text-rose-100 text-lg leading-relaxed">
+            Gestiona tus leads, comparte enlaces de afiliado y haz crecer tu red de reclutamiento.
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -325,51 +362,51 @@ function DashboardSection({ user }: DashboardProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="w-8 h-8 border-4 border-rose border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-rose-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 animate-fade-in">
-      <div className="bg-white border border-border rounded-2xl p-6 sm:p-8 shadow-lg">
+      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
         <div className="flex items-center gap-4 mb-6">
-          <div className="w-14 h-14 rounded-full bg-rose-soft flex items-center justify-center flex-shrink-0">
-            <span className="text-rose-2 font-bold text-xl">
+          <div className="w-14 h-14 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center flex-shrink-0">
+            <span className="text-rose-600 font-bold text-xl">
               {recruiterName ? recruiterName.charAt(0).toUpperCase() : 'R'}
             </span>
           </div>
           <div className="min-w-0">
-            <h3 className="font-semibold text-lg text-text truncate">
+            <h3 className="font-semibold text-lg text-slate-900 truncate">
               {recruiterName ? `Hola, ${recruiterName}` : 'Cargando...'}
             </h3>
-            <p className="text-text-2 text-sm truncate">{user.email}</p>
+            <p className="text-slate-500 text-sm truncate">{user.email}</p>
           </div>
         </div>
 
-        <p className="text-text-2 text-sm mb-6">
+        <p className="text-slate-500 text-sm mb-6">
           Bienvenido al portal de reclutadores ByP Solutions
         </p>
 
         {error && (
-          <div className="bg-rose-soft border border-rose-line rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-2">{error}</p>
+          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-700">{error}</p>
           </div>
         )}
 
         {supUrl && (
           <div className="mb-8">
-            <h4 className="font-medium text-sm mb-3 text-text">Tu enlace de afiliado</h4>
-            <div className="bg-background-2 border border-border rounded-xl p-4 font-mono text-sm text-text break-all">
+            <h4 className="font-medium text-sm mb-3 text-slate-900">Tu enlace de afiliado</h4>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 font-mono text-sm text-slate-900 break-all">
               {supUrl}
             </div>
             <button
               onClick={copyToClipboard}
-              className="mt-4 w-full py-3 bg-rose hover:bg-rose-2 text-white font-semibold rounded-xl transition-all active:scale-[0.98]"
+              className="mt-4 w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl transition-all duration-200 active:scale-[0.98]"
             >
               {copied ? '¡Copiado!' : 'Copiar enlace'}
             </button>
-            <p className="text-text-2 text-xs mt-3 leading-relaxed">
+            <p className="text-slate-500 text-xs mt-3 leading-relaxed">
               Comparte este enlace para que tus candidatos creen su perfil en el sistema desde ese link de registro.
             </p>
           </div>
@@ -400,20 +437,20 @@ function MaterialsSection() {
 
   return (
     <div className="mt-8">
-      <h4 className="font-medium text-sm mb-4 text-text">Materiales</h4>
+      <h4 className="font-medium text-sm mb-4 text-slate-900">Materiales</h4>
       <div className="space-y-3">
         {materials.map((category) => (
-          <div key={category.id} className="border border-border rounded-xl overflow-hidden">
+          <div key={category.id} className="border border-slate-100 rounded-xl overflow-hidden bg-white">
             <button
               onClick={() => toggleCategory(category.id)}
-              className="w-full flex items-center justify-between p-4 bg-white hover:bg-background-2 transition-colors text-left"
+              className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors text-left"
             >
               <div className="flex items-center gap-3">
                 <span className="text-lg">{category.icon}</span>
-                <span className="font-medium text-sm text-text">{category.title}</span>
+                <span className="font-medium text-sm text-slate-900">{category.title}</span>
               </div>
               <svg
-                className={`w-5 h-5 text-text-2 transition-transform ${expandedCategory === category.id ? 'rotate-180' : ''}`}
+                className={`w-5 h-5 text-slate-400 transition-transform ${expandedCategory === category.id ? 'rotate-180' : ''}`}
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -422,21 +459,21 @@ function MaterialsSection() {
               </svg>
             </button>
             {expandedCategory === category.id && (
-              <div className="border-t border-border bg-background-2/50">
+              <div className="border-t border-slate-100 bg-slate-50/50">
                 {category.items.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => handleItemClick(item)}
-                    className="w-full text-left p-4 hover:bg-background-2 transition-colors border-b border-border last:border-b-0"
+                    className="w-full text-left p-4 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-b-0"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-text truncate">{item.title}</p>
+                        <p className="text-sm font-medium text-slate-900 truncate">{item.title}</p>
                         {item.description && (
-                          <p className="text-xs text-text-2 mt-1 line-clamp-2">{item.description}</p>
+                          <p className="text-xs text-slate-500 mt-1">{item.description}</p>
                         )}
                       </div>
-                      <span className="text-xs text-rose-2 font-medium whitespace-nowrap">
+                      <span className="text-xs text-rose-600 font-medium whitespace-nowrap">
                         {item.type === 'link' ? 'Abrir' : item.type === 'file' ? 'Descargar' : 'Copiar'}
                       </span>
                     </div>
@@ -450,6 +487,28 @@ function MaterialsSection() {
     </div>
   );
 }
+
+function EmptyState({ icon, title, description, action }: { icon: string; title: string; description: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+      <div className="w-16 h-16 rounded-full bg-slate-50 border border-slate-100 flex items-center justify-center mb-4">
+        <span className="text-3xl text-slate-300">{icon}</span>
+      </div>
+      <h3 className="text-lg font-medium text-slate-900 mb-1">{title}</h3>
+      <p className="text-sm text-slate-500 max-w-sm mb-4">{description}</p>
+      {action && (
+        <button
+          onClick={action.onClick}
+          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-xl transition-colors duration-200"
+        >
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface PoolProps {}
 
 function PoolSection({}: PoolProps) {
   const [leads, setLeads] = useState<Ailead[]>([]);
@@ -533,40 +592,44 @@ function PoolSection({}: PoolProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="w-8 h-8 border-4 border-rose border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-rose-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
-      <div className="bg-white border border-border rounded-2xl p-6 sm:p-8 shadow-lg">
-        <h3 className="text-xl font-bold text-text mb-6 tracking-tight">Pool de Leads Disponibles</h3>
+      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
+        <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Pool de Leads Disponibles</h3>
 
         {error && (
-          <div className="bg-rose-soft border border-rose-line rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-2">{error}</p>
+          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-700">{error}</p>
           </div>
         )}
 
         {leads.length === 0 ? (
-          <p className="text-text-2 text-sm text-center py-8">No hay leads disponibles en este momento.</p>
+          <EmptyState
+            icon="📋"
+            title="No hay leads disponibles"
+            description="El pool está vacío por el momento. Vuelve más tarde para ver nuevos leads."
+          />
         ) : (
           <div className="space-y-4">
             {leads.map((lead) => (
-              <div key={lead.id} className="p-4 border border-border rounded-xl hover:bg-background-2 transition-colors">
+              <div key={lead.id} className="p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-text truncate">{lead.name}</h4>
-                    <p className="text-xs text-text-2 mt-1">Teléfono: {lead.phone_number}</p>
-                    <p className="text-xs text-text-2">Email: {lead.email}</p>
-                    <p className="text-xs text-text-2">Dispositivo: {lead.device}</p>
+                    <h4 className="font-medium text-slate-900 truncate">{lead.name}</h4>
+                    <p className="text-xs text-slate-500 mt-1">Teléfono: {lead.phone_number}</p>
+                    <p className="text-xs text-slate-500">Email: {lead.email}</p>
+                    <p className="text-xs text-slate-500">Dispositivo: {lead.device}</p>
                   </div>
                   <div className="flex sm:flex-col items-center sm:items-end gap-3">
                     <button
                       onClick={() => claimLead(lead.id)}
                       disabled={claimingId === lead.id}
-                      className="px-4 py-2 bg-rose hover:bg-rose-2 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-xl transition-all active:scale-[0.98] whitespace-nowrap"
+                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-xl transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
                     >
                       {claimingId === lead.id ? 'Reclamando...' : 'Reclamar Lead'}
                     </button>
@@ -624,43 +687,47 @@ function ActiveLeadsSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="w-8 h-8 border-4 border-rose border-t-transparent rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-rose-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
-      <div className="bg-white border border-border rounded-2xl p-6 sm:p-8 shadow-lg">
+      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-text tracking-tight">Mis leads activos</h3>
-          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-soft text-rose-2">
+          <h3 className="text-xl font-bold text-slate-900 tracking-tight">Mis leads activos</h3>
+          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
             {leads.length}/5 activos
           </span>
         </div>
 
         {error && (
-          <div className="bg-rose-soft border border-rose-line rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-2">{error}</p>
+          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-700">{error}</p>
           </div>
         )}
 
         {leads.length === 0 ? (
-          <p className="text-text-2 text-sm text-center py-8">No tienes leads activos en este momento.</p>
+          <EmptyState
+            icon="✅"
+            title="No tienes leads activos"
+            description="Reclama leads del Pool para empezar a construir tu cartera."
+          />
         ) : (
           <div className="space-y-4">
             {leads.map((lead) => (
-              <div key={lead.id} className="p-4 border border-border rounded-xl bg-background-2/50">
+              <div key={lead.id} className="p-4 border border-slate-100 rounded-xl bg-slate-50/50">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-text truncate">{lead.name}</h4>
-                    <p className="text-xs text-text-2 mt-1">Teléfono: {lead.phone_number}</p>
-                    <p className="text-xs text-text-2">Email: {lead.email}</p>
-                    <p className="text-xs text-text-2">Dispositivo: {lead.device}</p>
+                    <h4 className="font-medium text-slate-900 truncate">{lead.name}</h4>
+                    <p className="text-xs text-slate-500 mt-1">Teléfono: {lead.phone_number}</p>
+                    <p className="text-xs text-slate-500">Email: {lead.email}</p>
+                    <p className="text-xs text-slate-500">Dispositivo: {lead.device}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-sage-soft text-sage-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-sage-2 animate-pulse" />
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse" />
                       Activo
                     </span>
                   </div>

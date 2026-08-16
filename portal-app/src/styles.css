@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #faf7f4;
-  --color-background-2: #f3eee9;
+  --color-background: #f8fafc;
+  --color-background-2: #f1f5f9;
   --color-surface: #ffffff;
-  --color-border: #ece6df;
-  --color-border-2: #e1d9d0;
-  --color-text: #2c2823;
-  --color-text-2: #6e655b;
-  --color-rose: #e07888;
-  --color-rose-2: #c86272;
-  --color-rose-soft: #fbeaed;
-  --color-rose-line: #f3c9d1;
-  --color-sage: #7aa56e;
-  --color-sage-2: #5c8a50;
-  --color-sage-soft: #eef5ec;
-  --color-sage-line: #cfe3c8;
-  --color-lavender: #9b8aae;
-  --color-lavender-soft: #f3f0fa;
-  --color-peach: #e6a070;
+  --color-border: #e2e8f0;
+  --color-border-2: #cbd5e1;
+  --color-text: #0f172a;
+  --color-text-2: #64748b;
+  --color-rose: #e11d48;
+  --color-rose-2: #be123c;
+  --color-rose-soft: #ffe4e6;
+  --color-rose-line: #fda4af;
+  --color-sage: #16a34a;
+  --color-sage-2: #15803d;
+  --color-sage-soft: #dcfce7;
+  --color-sage-line: #86efac;
+  --color-lavender: #7c3aed;
+  --color-lavender-soft: #ede9fe;
+  --color-peach: #f59e0b;
   --radius-sm: 10px;
 }
 
@@ -72,5 +72,5 @@ button, a, input {
 }
 .card-hover:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 15px -3px rgba(44,40,35,0.05), 0 4px 6px -2px rgba(44,40,35,0.025);
+  box-shadow: 0 4px 6px -2px rgba(15, 23, 42, 0.025), 0 10px 15px -3px rgba(15, 23, 42, 0.05);
 }
