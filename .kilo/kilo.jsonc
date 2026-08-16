@@ -1,4 +1,12 @@
 {
   "$schema": "https://app.kilo.ai/config.json",
-  "snapshot": false
+  "snapshot": false,
+  "mcp": {
+    "github.com/upstash/context7-mcp": {
+      "type": "local",
+      "command": ["C:\\nvm4w\\nodejs\\npx.cmd", "-y", "@upstash/context7-mcp"],
+      "enabled": true,
+      "timeout": 60000
+    }
+  }
 }
