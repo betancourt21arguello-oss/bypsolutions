@@ -167,7 +167,7 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>('light');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -230,7 +230,7 @@ export default function App() {
             <div className="flex items-center justify-between px-4 h-14 border-b border-slate-100">
               {!sidebarCollapsed && (
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">👑</span>
+                  <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-7 h-7 rounded-lg object-contain" />
                   <span className="font-bold text-base" style={{ color: 'var(--text)' }}>Recruiters Portal</span>
                 </div>
               )}
@@ -284,9 +284,7 @@ export default function App() {
             {/* Mobile Topbar */}
             <header className="topbar md:hidden">
               <div className="brand">
-                <div className="logo-mark" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l3.5-9 4 5 3-7 4.5 11"/><path d="M3 21h18"/></svg>
-                </div>
+                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="logo-mark" />
                 <b>ByP Solutions</b>
               </div>
               <div className="acts">
@@ -379,8 +377,8 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
         <div className="flex items-center justify-center px-4 py-12">
           <div className="w-full max-w-md animate-fade-in">
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 mb-4">
-              <span className="text-2xl">👑</span>
+            <div className="inline-flex items-center justify-center mb-4">
+              <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-16 h-16 object-contain" />
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
             <p className="text-slate-500">Inicia sesión en el <span className="grad-text" style={{fontWeight: 600}}>Portal de Reclutadores</span></p>
@@ -552,8 +550,8 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
 
       <div className="hidden md:flex items-center justify-center login-brand-panel p-8 relative">
         <div className="max-w-md text-center">
-          <div className="w-20 h-20 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-6">
-            <span className="text-4xl">👑</span>
+          <div className="mb-6">
+            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-20 h-20 object-contain mx-auto" />
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">ByP Solutions</h2>
           <p className="text-rose-100 text-lg leading-relaxed">
