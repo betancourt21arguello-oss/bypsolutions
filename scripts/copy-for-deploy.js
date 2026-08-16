@@ -26,6 +26,17 @@ for (const [src, dst] of copies) {
   } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
 }
 
+const portalAppPublicAssets = [
+  ["portal-app/public/materials/comerciales.mp4", "dist/portal-app/materials/comerciales.mp4"],
+  ["portal-app/public/materials/comerciales.png", "dist/portal-app/materials/comerciales.png"],
+  ["portal-app/public/materials/poste.png", "dist/portal-app/materials/poste.png"],
+];
+
+for (const [src, dst] of portalAppPublicAssets) {
+  try { mkdirSync(dirname(dst), { recursive: true }); } catch {}
+  try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
+}
+
 const aitrainerAssets = [
   ["aitrainer/media/GOODPRACTICE.png", "dist/aitrainer/media/GOODPRACTICE.png"],
   ["aitrainer/media/example_4.mp4", "dist/aitrainer/media/example_4.mp4"],

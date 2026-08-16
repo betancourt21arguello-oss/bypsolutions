@@ -1271,8 +1271,10 @@ function MaterialsSection() {
 
   const openFile = (item: MaterialItem) => {
     if (!item.fileUrl) return;
-    const base = window.location.origin;
-    const absolute = item.fileUrl.startsWith('http') ? item.fileUrl : `${base}${item.fileUrl}`;
+    const base = import.meta.env.BASE_URL || '/';
+    const absolute = item.fileUrl.startsWith('http')
+      ? item.fileUrl
+      : `${base}${item.fileUrl.replace(/^\//, '')}`;
     window.open(absolute, '_blank', 'noopener,noreferrer');
   };
 
