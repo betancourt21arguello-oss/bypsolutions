@@ -444,26 +444,37 @@ function DashboardSection({ user }: DashboardProps) {
           setError('No encontrado en la tabla de reclutadores');
         }
 
-        const { data: claimedLeads } = await supabase
+        const { data: claimedLeads, error: claimedError } = await supabase
           .from('aileads')
           .select('cid')
           .eq('claimed_by', user.id);
 
-        const { data: recruitsData } = await supabase
+        if (claimedError) {
+          console.warn('Failed to fetch claimed leads:', claimedError);
+        }
+
+        const { data: recruitsData, error: recruitsError } = await supabase
           .from('recruits')
-          .select('cid')
-          .not('cid', 'is', null);
+          .select('cid');
+
+        if (recruitsError) {
+          console.warn('Failed to fetch recruits:', recruitsError);
+        }
 
         const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
         const activeCount = (claimedLeads || []).filter((l: any) => !l.cid || !usedCids.has(l.cid)).length;
 
         const startOfDay = new Date();
         startOfDay.setHours(0, 0, 0, 0);
-        const { count: dailyCount } = await supabase
+        const { count: dailyCount, error: dailyError } = await supabase
           .from('aileads')
           .select('*', { count: 'exact', head: true })
           .eq('claimed_by', user.id)
           .gte('claimed_at', startOfDay.toISOString());
+
+        if (dailyError) {
+          console.warn('Failed to fetch daily claimed count:', dailyError);
+        }
 
         const claimedWithCid = (claimedLeads || []).filter((l: any) => l.cid);
         const convertedCount = claimedWithCid.filter((l: any) => usedCids.has(l.cid)).length;
@@ -693,8 +704,7 @@ function PoolSection({}: PoolProps) {
 
       const { data: recruitsData, error: recruitsError } = await supabase
         .from('recruits')
-        .select('cid')
-        .not('cid', 'is', null);
+        .select('cid');
 
       if (recruitsError) {
         console.warn('Could not fetch recruits cid for filtering:', recruitsError);
@@ -722,12 +732,17 @@ function PoolSection({}: PoolProps) {
         .select('cid')
         .eq('claimed_by', user?.id);
 
-      if (claimedError) throw claimedError;
+      if (claimedError) {
+        console.warn('Could not fetch claimed leads for cap check:', claimedError);
+      }
 
-      const { data: recruitsData } = await supabase
+      const { data: recruitsData, error: recruitsError } = await supabase
         .from('recruits')
-        .select('cid')
-        .not('cid', 'is', null);
+        .select('cid');
+
+      if (recruitsError) {
+        console.warn('Could not fetch recruits cid for cap check:', recruitsError);
+      }
 
       const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
       const activeCount = (claimedLeads || []).filter((lead: any) => !lead.cid || !usedCids.has(lead.cid)).length;
@@ -835,8 +850,7 @@ function ActiveLeadsSection() {
 
       const { data: recruitsData, error: recruitsError } = await supabase
         .from('recruits')
-        .select('cid')
-        .not('cid', 'is', null);
+        .select('cid');
 
       if (recruitsError) {
         console.warn('Could not fetch recruits cid for filtering:', recruitsError);
