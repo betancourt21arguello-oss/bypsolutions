@@ -22,20 +22,11 @@ export const materials: MaterialCategory[] = [
     icon: '🖼️',
     items: [
       {
-        id: 'flyer-1',
-        title: 'Flyer principal ByP Solutions',
-        description: 'Flyer oficial para compartir con candidatos',
-        fileUrl: 'materials/flyer-bypsolutions.pdf',
-        type: 'file',
-        shareText: 'Te comparto el flyer principal de ByP Solutions para postularte.',
-      },
-      {
-        id: 'flyer-2',
-        title: 'Flyer oportunidades laborales',
-        description: 'Material específico para vacantes',
-        fileUrl: 'materials/flyer-vacantes.pdf',
-        type: 'file',
-        shareText: 'Te comparto info de las oportunidades laborales disponibles.',
+        id: 'guia-capacitacion',
+        title: 'GUÍA VISUAL DE CAPACITACIÓN',
+        description: 'Guía visual para compartir con candidatos',
+        url: 'https://app.empowerlinkbpo.com/guia-visual-minute.pdf',
+        type: 'link',
       },
       {
         id: 'afiche-hogar',
