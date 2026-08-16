@@ -649,6 +649,12 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: { id: strin
   const maxCount = leaders[0]?.count || 1;
   const top3 = leaders.slice(0, 3);
 
+  const avatarStyles = [
+    { background: 'linear-gradient(135deg,#FBBF24,#F59E0B)' },
+    { background: 'linear-gradient(135deg,#C7CEDB,#8E99AD)' },
+    { background: 'linear-gradient(135deg,#E08D5A,#B96A3C)' },
+  ];
+
   return (
     <div className="panel glass">
       <div className="panel-head">
@@ -659,18 +665,13 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: { id: strin
         {top3.map((leader, index) => {
           const isCurrentUser = leader.id === currentUserId;
           const percentage = Math.round((leader.count / maxCount) * 100);
-          const avatarColors = [
-            'background:linear-gradient(135deg,#FBBF24,#F59E0B)',
-            'background:linear-gradient(135deg,#C7CEDB,#8E99AD)',
-            'background:linear-gradient(135deg,#E08D5A,#B96A3C)',
-          ];
 
           return (
             <div key={leader.id} className={`rank-row ${isCurrentUser ? 'me' : ''}`}>
               <span className="pos" style={{ color: index === 0 ? 'var(--gold)' : index === 1 ? 'var(--silver)' : 'var(--bronze)' }}>
                 {index + 1}
               </span>
-              <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', ...(avatarColors[index] as any) }}>
+              <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', ...avatarStyles[index] }}>
                 {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="meta">
