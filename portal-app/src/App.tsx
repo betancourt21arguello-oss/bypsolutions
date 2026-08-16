@@ -11,19 +11,27 @@ import {
   Clock,
   Target,
   Award,
+  LayoutDashboard,
+  Trophy,
+  FileText,
+  Sun,
+  Moon,
+  Link2,
+  Copy,
+  Search,
 } from 'lucide-react';
 
-const BUILD_VERSION = '2026-08-16-59852dc0';
+const BUILD_VERSION = '2026-08-16-1786895359929';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'active' | 'leaderboard';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'materials';
 
 const NAV_ITEMS = [
-  { id: 'dashboard', label: 'Panel', icon: '📊' },
-  { id: 'pool', label: 'Pool', icon: '📋' },
-  { id: 'active', label: 'Activos', icon: '✅' },
-  { id: 'leaderboard', label: 'Ranking', icon: '🏆' },
+  { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
+  { id: 'pool', label: 'Pool', icon: Users },
+  { id: 'leaderboard', label: 'Ranking', icon: Trophy },
+  { id: 'materials', label: 'Materiales', icon: FileText },
 ] as const;
 
 interface Ailead {
@@ -43,15 +51,115 @@ type LeadStatus = 'pending' | 'contacted' | 'registering' | 'completed' | 'no_re
 const STATUS_CYCLE: LeadStatus[] = ['pending', 'contacted', 'registering', 'completed', 'no_response'];
 
 const STATUS_CONFIG: Record<LeadStatus, { label: string; className: string }> = {
-  pending: { label: 'Pendiente', className: 'bg-slate-100 text-slate-700' },
-  contacted: { label: 'Contactado', className: 'bg-amber-100 text-amber-700' },
-  registering: { label: 'Registrando', className: 'bg-blue-100 text-blue-700' },
-  completed: { label: 'Completado', className: 'bg-emerald-100 text-emerald-700' },
-  no_response: { label: 'No responde', className: 'bg-red-100 text-red-700' },
+  pending: { label: 'Pendiente', className: 'chip amber' },
+  contacted: { label: 'Contactado', className: 'chip green' },
+  registering: { label: 'Registrando', className: 'chip blue' },
+  completed: { label: 'Completado', className: 'chip green' },
+  no_response: { label: 'No responde', className: 'chip rose' },
 };
 
 function getInitials(id: string): string {
   return `Recrutador ${id.slice(0, 4)}`;
+}
+
+function useActiveLeads(userId: string | undefined) {
+  const [leads, setLeads] = useState<Ailead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const fetchActiveLeads = async () => {
+      if (!userId) return;
+      try {
+        const { data: leadsData, error: leadsError } = await supabase
+          .from('aileads')
+          .select('*')
+          .eq('claimed_by', userId)
+          .order('claimed_at', { ascending: false })
+          .limit(50);
+
+        if (leadsError) throw leadsError;
+
+        const { data: recruitsData, error: recruitsError } = await supabase
+          .from('recruits')
+          .select('cid');
+
+        if (recruitsError) {
+          console.warn('Could not fetch recruits cid for filtering:', recruitsError);
+        }
+
+        const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
+        const filteredLeads = (leadsData || []).filter((lead: Ailead) => !lead.cid || !usedCids.has(lead.cid));
+        setLeads(filteredLeads.slice(0, 20));
+      } catch (err: any) {
+        setError(err.message || 'Error al cargar leads activos');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchActiveLeads();
+  }, [userId]);
+
+  return { leads, loading, error };
+}
+
+function useLeaderboard() {
+  const [leaders, setLeaders] = useState<{ id: string; name: string; count: number }[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLeaderboard = async () => {
+      try {
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        sevenDaysAgo.setHours(0, 0, 0, 0);
+
+        const { data: recruitsData, error: recruitsError } = await supabase
+          .from('recruits')
+          .select('recruiter_id, created_at')
+          .gte('created_at', sevenDaysAgo.toISOString())
+          .not('recruiter_id', 'is', null);
+
+        if (recruitsError) throw recruitsError;
+
+        const counts: Record<string, number> = {};
+        for (const r of recruitsData || []) {
+          if (r.recruiter_id) {
+            counts[r.recruiter_id] = (counts[r.recruiter_id] || 0) + 1;
+          }
+        }
+
+        const top = Object.entries(counts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([id, count]) => ({ id, count }));
+
+        const { data: recruitersData } = await supabase
+          .from('recruiters')
+          .select('id, full_name')
+          .in('id', top.map((l) => l.id));
+
+        const namesMap = new Map((recruitersData || []).map((r: any) => [r.id, r.full_name]));
+
+        const leaders = top.map((l) => ({
+          id: l.id,
+          name: namesMap.get(l.id) || getInitials(l.id),
+          count: l.count,
+        }));
+
+        setLeaders(leaders);
+      } catch (err: any) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchLeaderboard();
+  }, []);
+
+  return { leaders, loading };
 }
 
 export default function App() {
@@ -60,6 +168,15 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'dark' ? 'light' : 'dark');
+  };
 
   const handleLogin = async (email: string, password: string) => {
     setLoginError('');
@@ -103,14 +220,14 @@ export default function App() {
           onResetPassword={handleResetPassword}
           resetSent={resetSent}
           setResetSent={setResetSent}
+          theme={theme}
+          toggleTheme={toggleTheme}
         />
       ) : (
         <>
-          <header
-            className={`hidden md:flex fixed inset-y-0 left-0 z-40 flex-col bg-white border-r border-slate-200 transition-all duration-200 overflow-x-hidden ${
+          <header className={`sidebar hidden md:flex fixed inset-y-0 left-0 z-40 flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
-            }`}
-          >
+            }`}>
             <div className="flex items-center justify-between px-4 h-14 border-b border-slate-100">
               {!sidebarCollapsed && (
                 <div className="flex items-center gap-2">
@@ -126,30 +243,41 @@ export default function App() {
                 {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
               </button>
             </div>
-            <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-              {NAV_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setSection(item.id)}
-                  className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
-                    section === item.id
-                      ? 'bg-rose-50 text-rose-700'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <span className="text-lg">{item.icon}</span>
-                  {!sidebarCollapsed && <span>{item.label}</span>}
-                </button>
-              ))}
+            <nav className="nav flex-1 overflow-y-auto">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setSection(item.id)}
+                    className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
+                      section === item.id ? 'on' : ''
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                    {!sidebarCollapsed && <span>{item.label}</span>}
+                  </button>
+                );
+              })}
             </nav>
-            <div className="p-4 border-t border-slate-100 space-y-3">
+            <div className="border-t border-slate-100 space-y-3 p-4">
               <SidebarLeaderboard />
-              <button
-                onClick={logout}
-                className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2 px-4'} py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors`}
-              >
-                {sidebarCollapsed ? <span className="text-lg">🚪</span> : <span>Cerrar sesión</span>}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={toggleTheme}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                  aria-label="Cambiar tema"
+                >
+                  {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {!sidebarCollapsed && <span>{theme === 'dark' ? 'Claro' : 'Oscuro'}</span>}
+                </button>
+                <button
+                  onClick={logout}
+                  className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2 px-4'} py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors`}
+                >
+                  {sidebarCollapsed ? <span className="text-lg">🚪</span> : <span>Cerrar sesión</span>}
+                </button>
+              </div>
             </div>
           </header>
 
@@ -158,36 +286,54 @@ export default function App() {
               sidebarCollapsed ? 'md:pl-20' : 'md:pl-64'
             } pb-24 md:pb-8`}
           >
-            <div className="max-w-7xl mx-auto px-4 py-6">
+            {/* Mobile Topbar */}
+            <header className="topbar md:hidden">
+              <div className="brand">
+                <div className="logo-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l3.5-9 4 5 3-7 4.5 11"/><path d="M3 21h18"/></svg>
+                </div>
+                <b>ByP Solutions</b>
+              </div>
+              <div className="acts">
+                <button
+                  onClick={toggleTheme}
+                  className="icon-btn"
+                  aria-label="Cambiar tema"
+                >
+                  {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                </button>
+                <button
+                  onClick={logout}
+                  className="icon-btn"
+                  aria-label="Cerrar sesión"
+                >
+                  <ChevronRight className="w-5 h-5 rotate-180" />
+                </button>
+              </div>
+            </header>
+
+            <div className="max-w-5xl mx-auto px-4 py-6">
               {section === 'dashboard' && <DashboardSection user={user} />}
               {section === 'pool' && <PoolSection />}
-              {section === 'active' && <ActiveLeadsSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
+              {section === 'materials' && <MaterialsSection />}
             </div>
           </main>
 
-          <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 flex justify-around items-center h-16 px-2">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setSection(item.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors min-w-[64px] ${
-                  section === item.id
-                    ? 'text-rose-700'
-                    : 'text-slate-400 hover:text-slate-600'
-                }`}
-              >
-                <span className="text-lg leading-none">{item.icon}</span>
-                <span className="text-[11px]">{item.label}</span>
-              </button>
-            ))}
-            <button
-              onClick={logout}
-              className="flex flex-col items-center justify-center gap-0.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-700 transition-colors min-w-[64px]"
-            >
-              <span className="text-lg leading-none">🚪</span>
-              <span className="text-[11px]">Salir</span>
-            </button>
+          <nav className="bottom-nav md:hidden">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setSection(item.id)}
+                  className={`${section === item.id ? 'on' : ''}`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[11px]">{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </>
       )}
@@ -195,12 +341,14 @@ export default function App() {
   );
 }
 
-function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent }: {
+function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent, theme, toggleTheme }: {
   onLogin: (email: string, password: string) => void;
   error: string;
   onResetPassword: (email: string) => void;
   resetSent: boolean;
   setResetSent: (value: boolean) => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -229,18 +377,20 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:grid md:grid-cols-2">
-      <div className="flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen flex flex-col md:grid md:grid-cols-2 relative">
+      <div className="aurora" aria-hidden="true" />
+      
+      <div className="flex items-center justify-center px-4 py-12 relative z-10">
         <div className="w-full max-w-md animate-fade-in">
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-rose-50 border border-rose-100 mb-4">
               <span className="text-2xl">👑</span>
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
-            <p className="text-slate-500">Inicia sesión en el Portal de Reclutadores</p>
+            <p className="text-slate-500">Inicia sesión en el <span className="grad-text" style={{fontWeight: 600}}>Portal de Reclutadores</span></p>
           </div>
 
-          <div className="bg-white border border-slate-100 rounded-2xl p-6 sm:p-8 shadow-2xl shadow-rose-900/10">
+          <div className="login-card glass">
             {error && (
               <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-6 flex items-start gap-3">
                 <svg className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,37 +412,38 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
             {!isResetting ? (
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium mb-2 text-slate-900">Correo electrónico</label>
-                  <div className="relative">
+                  <label className="field-label">Correo electrónico</label>
+                  <div className="field-input-wrap">
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-4 py-3 pl-11 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                      className="field-input"
                       placeholder="tu@email.com"
                       required
                     />
-                    <svg className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    <svg className="field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <rect x="3" y="5" width="18" height="14" rx="3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="m3 7 9 6 9-6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-2 text-slate-900">Contraseña</label>
-                  <div className="relative">
+                  <label className="field-label">Contraseña</label>
+                  <div className="field-input-wrap">
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full px-4 py-3 pr-11 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                      className="field-input"
                       placeholder="••••••••"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                      className="field-icon-btn"
                       aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     >
                       {showPassword ? (
@@ -326,7 +477,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
+                  className="btn-primary"
                 >
                   {isSubmitting ? (
                     <>
@@ -334,25 +485,32 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                       Iniciando...
                     </>
                   ) : (
-                    'Iniciar sesión'
+                    <>
+                      Iniciar sesión
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 12h14" />
+                        <path d="m13 6 6 6-6 6" />
+                      </svg>
+                    </>
                   )}
                 </button>
               </form>
             ) : (
               <form onSubmit={handleForgotPassword} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium mb-2 text-slate-900">Correo electrónico</label>
-                  <div className="relative">
+                  <label className="field-label">Correo electrónico</label>
+                  <div className="field-input-wrap">
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-4 py-3 pl-11 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition-all"
+                      className="field-input"
                       placeholder="tu@email.com"
                       required
                     />
-                    <svg className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    <svg className="field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <rect x="3" y="5" width="18" height="14" rx="3" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                      <path d="m3 7 9 6 9-6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
                   </div>
                   <p className="text-xs text-slate-500 mt-2">Te enviaremos un enlace para restablecer tu contraseña.</p>
@@ -361,7 +519,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-2"
+                  className="btn-primary"
                 >
                   {isSubmitting ? (
                     <>
@@ -369,7 +527,13 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                       Enviando...
                     </>
                   ) : (
-                    'Enviar enlace de recuperación'
+                    <>
+                      Enviar enlace de recuperación
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M5 12h14" />
+                        <path d="m13 6 6 6-6 6" />
+                      </svg>
+                    </>
                   )}
                 </button>
 
@@ -390,7 +554,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
         </div>
       </div>
 
-      <div className="hidden md:flex items-center justify-center login-brand-panel p-8">
+      <div className="hidden md:flex items-center justify-center login-brand-panel p-8 relative">
         <div className="max-w-md text-center">
           <div className="w-20 h-20 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center mx-auto mb-6">
             <span className="text-4xl">👑</span>
@@ -405,20 +569,135 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
   );
 }
 
+interface KPICardProps {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  deltaUp?: { value: string };
+  deltaDown?: { value: string };
+  iconColor?: 'rose' | 'green' | 'blue' | 'amber';
+}
+
+function KPICard({ icon, label, value, deltaUp, deltaDown, iconColor = 'rose' }: KPICardProps) {
+  return (
+    <div className="kpi glass">
+      {(deltaUp || deltaDown) && (
+        <div className={`delta ${deltaDown ? 'down' : ''}`}>
+          {deltaDown ? (
+            <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 5v14" />
+              <path d="m19 12-7 7-7-7" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 19V5" />
+              <path d="m5 12 7-7 7 7" />
+            </svg>
+          )}
+          {deltaDown ? deltaDown.value : deltaUp!.value}
+        </div>
+      )}
+      <div className={`ic ${iconColor}`}>{icon}</div>
+      <div className="num">{value}</div>
+      <div className="lbl">{label}</div>
+    </div>
+  );
+}
+
 interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
 }
 
-function KPICard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function ActiveLeadsPreview({ leads }: { leads: Ailead[] }) {
+  const previewLeads = leads.slice(0, 4);
+
   return (
-    <div className="bg-white border border-slate-100 rounded-xl p-4 shadow-sm">
-      <div className="flex items-center gap-2 mb-2">
-        {icon}
-        <span className="text-xs font-medium text-slate-500">{label}</span>
+    <div className="panel glass">
+      <div className="panel-head">
+        <h3>Mis leads activos</h3>
+        <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+          {leads.length}/5 activos
+        </span>
       </div>
-      <p className="text-2xl font-bold text-slate-900">{value}</p>
+      {previewLeads.length === 0 ? (
+        <EmptyState
+          icon="✅"
+          title="No tienes leads activos"
+          description="Reclama leads del Pool para empezar a construir tu cartera."
+        />
+      ) : (
+        <div>
+          {previewLeads.map((lead, idx) => (
+            <div key={lead.id} className="lead">
+              <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+              <div className="meta">
+                <b>{lead.name}</b>
+                <span>{lead.device} · hace {getTimeAgo(lead.claimed_at)}</span>
+              </div>
+              <span className="chip green">Contactado</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+function TopRecruitersPreview({ leaders, currentUserId }: { leaders: { id: string; name: string; count: number }[]; currentUserId: string }) {
+  const maxCount = leaders[0]?.count || 1;
+  const top3 = leaders.slice(0, 3);
+
+  return (
+    <div className="panel glass">
+      <div className="panel-head">
+        <h3>Top reclutadores</h3>
+        <a href="#" onClick={(e) => e.preventDefault()} className="text-rose-400 hover:text-rose-300">Ranking →</a>
+      </div>
+      <div className="space-y-3">
+        {top3.map((leader, index) => {
+          const isCurrentUser = leader.id === currentUserId;
+          const percentage = Math.round((leader.count / maxCount) * 100);
+          const avatarColors = [
+            'background:linear-gradient(135deg,#FBBF24,#F59E0B)',
+            'background:linear-gradient(135deg,#C7CEDB,#8E99AD)',
+            'background:linear-gradient(135deg,#E08D5A,#B96A3C)',
+          ];
+
+          return (
+            <div key={leader.id} className={`rank-row ${isCurrentUser ? 'me' : ''}`}>
+              <span className="pos" style={{ color: index === 0 ? 'var(--gold)' : index === 1 ? 'var(--silver)' : 'var(--bronze)' }}>
+                {index + 1}
+              </span>
+              <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', ...(avatarColors[index] as any) }}>
+                {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+              </div>
+              <div className="meta">
+                <b>{leader.name}{isCurrentUser ? ' · Tú' : ''}</b>
+                <div className="prog"><i style={{ width: `${percentage}%` }} /></div>
+              </div>
+              <span className="pts">{leader.count}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function getTimeAgo(dateString: string | null): string {
+  if (!dateString) return 'desconocido';
+  const date = new Date(dateString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  
+  if (diffHours < 1) return 'hace unos min';
+  if (diffHours < 24) return `hace ${diffHours} h`;
+  if (diffDays < 7) return `hace ${diffDays} d`;
+  return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
 function DashboardSection({ user }: DashboardProps) {
@@ -429,6 +708,8 @@ function DashboardSection({ user }: DashboardProps) {
   const [error, setError] = useState('');
   const [kpis, setKpis] = useState({ active: 0, dailyClaimed: 0, converted: 0, pending: 0 });
   const [kpiLoading, setKpiLoading] = useState(true);
+  const { leads: activeLeads, loading: activeLoading } = useActiveLeads(user.id);
+  const { leaders } = useLeaderboard();
 
   useEffect(() => {
     const fetchData = async () => {
@@ -511,9 +792,9 @@ function DashboardSection({ user }: DashboardProps) {
   if (loading || kpiLoading) {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="kpis">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="bg-white border border-slate-100 rounded-xl p-4 animate-pulse">
+            <div key={i} className="kpi glass animate-pulse">
               <div className="space-y-3">
                 <div className="h-4 bg-slate-200 rounded w-1/2" />
                 <div className="h-8 bg-slate-200 rounded w-1/3" />
@@ -521,19 +802,10 @@ function DashboardSection({ user }: DashboardProps) {
             </div>
           ))}
         </div>
-        <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 animate-pulse">
-          <div className="space-y-4">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-slate-200" />
-              <div className="space-y-2 flex-1">
-                <div className="h-4 bg-slate-200 rounded w-1/3" />
-                <div className="h-3 bg-slate-200 rounded w-1/2" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="h-3 bg-slate-200 rounded w-full" />
-              <div className="h-3 bg-slate-200 rounded w-2/3" />
-            </div>
+        <div className="aff animate-pulse" style={{ background: 'var(--bg-2)' }}>
+          <div className="space-y-3">
+            <div className="h-4 bg-slate-200 rounded w-1/3" />
+            <div className="h-10 bg-slate-200 rounded w-full" />
           </div>
         </div>
       </div>
@@ -542,155 +814,80 @@ function DashboardSection({ user }: DashboardProps) {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <KPICard icon={<Target className="w-4 h-4 text-rose-600" />} label="Leads activos" value={kpis.active} />
-        <KPICard icon={<Clock className="w-4 h-4 text-rose-600" />} label="Reclamados hoy" value={kpis.dailyClaimed} />
-        <KPICard icon={<TrendingUp className="w-4 h-4 text-rose-600" />} label="Convertidos" value={kpis.converted} />
-        <KPICard icon={<Users className="w-4 h-4 text-rose-600" />} label="Pendientes" value={kpis.pending} />
+      <div className="page-head">
+        <div>
+          <p className="overline">Panel · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <h2>
+            Hola, {recruiterName ? recruiterName.split(' ')[0] : 'Reclutador'} <span className="grad-text">✦</span>
+          </h2>
+          <p className="text-slate-500">Tu red creció un 12% esta semana. ¡Sigue así!</p>
+        </div>
       </div>
 
-      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-14 h-14 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center flex-shrink-0">
-            <span className="text-rose-600 font-bold text-xl">
-              {recruiterName ? recruiterName.charAt(0).toUpperCase() : 'R'}
-            </span>
-          </div>
-          <div className="min-w-0">
-            <h3 className="font-semibold text-lg text-slate-900 truncate">
-              {recruiterName ? `Hola, ${recruiterName}` : 'Cargando...'}
-            </h3>
-            <p className="text-slate-500 text-sm truncate">{user.email}</p>
+      <div className="kpis">
+        <KPICard
+          icon={<Users className="w-5 h-5" />}
+          label="Leads activos"
+          value={kpis.active}
+          deltaUp={{ value: '12%' }}
+          iconColor="rose"
+        />
+        <KPICard
+          icon={<TrendingUp className="w-5 h-5" />}
+          label="Convertidos"
+          value={kpis.converted}
+          deltaUp={{ value: '8%' }}
+          iconColor="green"
+        />
+        <KPICard
+          icon={<Clock className="w-5 h-5" />}
+          label="Pendientes"
+          value={kpis.pending}
+          iconColor="blue"
+        />
+        <KPICard
+          icon={<Target className="w-5 h-5" />}
+          label="Reclamados hoy"
+          value={kpis.dailyClaimed}
+          deltaDown={{ value: '3%' }}
+          iconColor="amber"
+        />
+      </div>
+
+      {supUrl && (
+        <div className="aff">
+          <p className="overline">Tu enlace de afiliado</p>
+          <div className="aff-row">
+            <div className="aff-url">
+              <Link2 className="w-4 h-4" />
+              <span>{supUrl}</span>
+            </div>
+            <button
+              onClick={copyToClipboard}
+              className="btn-copy"
+            >
+              <Copy className="w-4 h-4" />
+              {copied ? '¡Copiado!' : 'Copiar enlace'}
+            </button>
           </div>
         </div>
+      )}
 
-        <p className="text-slate-500 text-sm mb-6">
-          Bienvenido al portal de reclutadores ByP Solutions
-        </p>
-
-        {error && (
-          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-700">{error}</p>
-          </div>
-        )}
-
-        {supUrl && (
-          <div className="mb-8">
-            <h4 className="font-medium text-sm mb-3 text-slate-900">Tu enlace de afiliado</h4>
-            <div className="flex gap-2">
-              <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 font-mono text-sm text-slate-900 break-all">
-                {supUrl}
-              </div>
-              <button
-                onClick={copyToClipboard}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
-              >
-                {copied ? '¡Copiado!' : 'Copiar'}
-              </button>
-            </div>
-            <p className="text-slate-500 text-xs mt-3 leading-relaxed">
-              Comparte este enlace para que tus candidatos creen su perfil en el sistema desde ese link de registro.
-            </p>
-          </div>
-        )}
-
-        <MaterialsSection />
+      <div className="dash-cols">
+        <ActiveLeadsPreview leads={activeLeads} />
+        <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
-    </div>
-  );
-}
 
-function MaterialsSection() {
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
-
-  const toggleCategory = (id: string) => {
-    setExpandedCategory(expandedCategory === id ? null : id);
-  };
-
-  const handleItemClick = (item: MaterialItem) => {
-    if (item.type === 'link' && item.url) {
-      window.open(item.url, '_blank', 'noopener,noreferrer');
-    } else if (item.type === 'file' && item.fileUrl) {
-      window.open(item.fileUrl, '_blank', 'noopener,noreferrer');
-    } else if (item.type === 'text') {
-      navigator.clipboard.writeText(item.description || item.title);
-    }
-  };
-
-  return (
-    <div className="mt-8">
-      <h4 className="font-medium text-sm mb-4 text-slate-900">Materiales</h4>
-      <div className="space-y-3">
-        {materials.map((category) => (
-          <div key={category.id} className="border border-slate-100 rounded-xl overflow-hidden bg-white">
-            <button
-              onClick={() => toggleCategory(category.id)}
-              className="w-full flex items-center justify-between p-4 hover:bg-slate-50 transition-colors text-left"
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-lg">{category.icon}</span>
-                <span className="font-medium text-sm text-slate-900">{category.title}</span>
-              </div>
-              <svg
-                className={`w-5 h-5 text-slate-400 transition-transform ${expandedCategory === category.id ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            {expandedCategory === category.id && (
-              <div className="border-t border-slate-100 bg-slate-50/50">
-                {category.items.map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => handleItemClick(item)}
-                    className="w-full text-left p-4 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-b-0"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-slate-900 truncate">{item.title}</p>
-                        {item.description && (
-                          <p className="text-xs text-slate-500 mt-1">{item.description}</p>
-                        )}
-                      </div>
-                      <span className="text-xs text-rose-600 font-medium whitespace-nowrap">
-                        {item.type === 'link' ? 'Abrir' : item.type === 'file' ? 'Descargar' : 'Copiar'}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function EmptyState({ icon, title, description, action }: { icon: string; title: string; description: string; action?: { label: string; onClick: () => void } }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-      <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center mb-4">
-        <span className="text-3xl text-rose-500">{icon}</span>
-      </div>
-      <h3 className="text-lg font-medium text-slate-900 mb-1">{title}</h3>
-      <p className="text-sm text-slate-500 max-w-sm mb-4">{description}</p>
-      {action && (
-        <button
-          onClick={action.onClick}
-          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium rounded-xl transition-colors duration-200"
-        >
-          {action.label}
-        </button>
+      {error && (
+        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
+          <p className="text-sm text-rose-700">{error}</p>
+        </div>
       )}
     </div>
   );
 }
 
-function PoolSection({}: PoolProps) {
+function PoolSection() {
   const [leads, setLeads] = useState<Ailead[]>([]);
   const [loading, setLoading] = useState(true);
   const [claimingId, setClaimingId] = useState<string | null>(null);
@@ -777,7 +974,7 @@ function PoolSection({}: PoolProps) {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="bg-white border border-slate-100 rounded-xl p-4 animate-pulse">
+          <div key={i} className="panel glass animate-pulse">
             <div className="space-y-3">
               <div className="h-4 bg-slate-200 rounded w-1/3" />
               <div className="h-3 bg-slate-200 rounded w-1/2" />
@@ -791,9 +988,15 @@ function PoolSection({}: PoolProps) {
 
   return (
     <div className="max-w-5xl mx-auto animate-fade-in">
-      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
-        <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Pool de Leads Disponibles</h3>
+      <div className="page-head">
+        <div>
+          <p className="overline">Pool de leads disponibles</p>
+          <h2>Reclama nuevos leads</h2>
+          <p className="text-slate-500">{leads.length} leads disponibles · se actualiza cada 15 min</p>
+        </div>
+      </div>
 
+      <div className="glass panel">
         {error && (
           <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
             <p className="text-sm text-rose-700">{error}</p>
@@ -807,74 +1010,48 @@ function PoolSection({}: PoolProps) {
             description="El pool está vacío por el momento. Vuelve más tarde para ver nuevos leads."
           />
         ) : (
-          <div className="space-y-4">
+          <div>
             {leads.map((lead) => (
-              <div key={lead.id} className="p-4 border border-slate-100 rounded-xl hover:bg-slate-50 transition-colors">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-slate-900 truncate">{lead.name}</h4>
-                    <p className="text-xs text-slate-500 mt-1">Teléfono: {lead.phone_number}</p>
-                    <p className="text-xs text-slate-500">Email: {lead.email}</p>
-                    <p className="text-xs text-slate-500">Dispositivo: {lead.device}</p>
-                  </div>
-                  <div className="flex sm:flex-col items-center sm:items-end gap-3">
-                    <button
-                      onClick={() => claimLead(lead.id)}
-                      disabled={claimingId === lead.id}
-                      className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-xl transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
-                    >
-                      {claimingId === lead.id ? 'Reclamando...' : 'Reclamar Lead'}
-                    </button>
-                  </div>
+              <div key={lead.id} className="lead">
+                <div className="av2 a">
+                  {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
+                <div className="meta">
+                  <b>{lead.name}</b>
+                  <span>{lead.device} · {getTimeAgo(lead.created_at)}</span>
+                </div>
+                <button
+                  onClick={() => claimLead(lead.id)}
+                  disabled={claimingId === lead.id}
+                  className="btn-ghost"
+                >
+                  {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
+                </button>
               </div>
             ))}
           </div>
         )}
+      </div>
+
+      <div className="glass panel mt-4">
+        <div className="empty">
+          <div className="orb">
+            <Search className="w-6 h-6" />
+          </div>
+          <b>¿Buscas más leads?</b>
+          <p>Comparte tu enlace de afiliado para atraer nuevos candidatos a tu red.</p>
+          <button className="btn-ghost" onClick={() => setSection('dashboard')}>
+            Ir a mi enlace
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
 function ActiveLeadsSection() {
-  const [leads, setLeads] = useState<Ailead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { leads, loading, error } = useActiveLeads(useSupabaseAuth().user?.id);
   const [leadStatuses, setLeadStatuses] = useState<Record<string, LeadStatus>>({});
-  const { user } = useSupabaseAuth();
-
-  const fetchActiveLeads = async () => {
-    try {
-      const { data: leadsData, error: leadsError } = await supabase
-        .from('aileads')
-        .select('*')
-        .eq('claimed_by', user?.id)
-        .order('claimed_at', { ascending: false })
-        .limit(50);
-
-      if (leadsError) throw leadsError;
-
-      const { data: recruitsData, error: recruitsError } = await supabase
-        .from('recruits')
-        .select('cid');
-
-      if (recruitsError) {
-        console.warn('Could not fetch recruits cid for filtering:', recruitsError);
-      }
-
-      const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
-      const filteredLeads = (leadsData || []).filter((lead: Ailead) => !lead.cid || !usedCids.has(lead.cid));
-      setLeads(filteredLeads.slice(0, 20));
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar leads activos');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchActiveLeads();
-  }, []);
 
   const cycleStatus = (leadId: string) => {
     setLeadStatuses((prev) => {
@@ -889,7 +1066,7 @@ function ActiveLeadsSection() {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="bg-white border border-slate-100 rounded-xl p-4 animate-pulse">
+          <div key={i} className="panel glass animate-pulse">
             <div className="space-y-3">
               <div className="h-4 bg-slate-200 rounded w-1/3" />
               <div className="h-3 bg-slate-200 rounded w-1/2" />
@@ -903,9 +1080,9 @@ function ActiveLeadsSection() {
 
   return (
     <div className="max-w-5xl mx-auto animate-fade-in">
-      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm transition-all hover:shadow-md">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-xl font-bold text-slate-900 tracking-tight">Mis leads activos</h3>
+      <div className="glass panel">
+        <div className="panel-head">
+          <h3>Mis leads activos</h3>
           <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
             {leads.length}/5 activos
           </span>
@@ -924,42 +1101,41 @@ function ActiveLeadsSection() {
             description="Reclama leads del Pool para empezar a construir tu cartera."
           />
         ) : (
-          <div className="space-y-4">
+          <div>
             {leads.map((lead) => {
               const status = leadStatuses[lead.id] || 'pending';
               return (
-                <div key={lead.id} className="p-4 border border-slate-100 rounded-xl bg-slate-50/50">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-slate-900 truncate">{lead.name}</h4>
-                      <p className="text-xs text-slate-500 mt-1">Teléfono: {lead.phone_number}</p>
-                      <p className="text-xs text-slate-500">Email: {lead.email}</p>
-                      <p className="text-xs text-slate-500">Dispositivo: {lead.device}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => cycleStatus(lead.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${STATUS_CONFIG[status].className}`}
-                      >
-                        {STATUS_CONFIG[status].label}
-                      </button>
-                      <a
-                        href={`https://wa.me/${lead.phone_number}?text=Hola%20${encodeURIComponent(lead.name)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                        aria-label="WhatsApp"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                      </a>
-                      <a
-                        href={`mailto:${lead.email}?subject=Seguimiento%20de%20lead`}
-                        className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                        aria-label="Email"
-                      >
-                        <Mail className="w-4 h-4" />
-                      </a>
-                    </div>
+                <div key={lead.id} className="lead">
+                  <div className="av2 a">
+                    {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="meta">
+                    <b>{lead.name}</b>
+                    <span>{lead.device} · {getTimeAgo(lead.claimed_at)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => cycleStatus(lead.id)}
+                      className={STATUS_CONFIG[status].className}
+                    >
+                      {STATUS_CONFIG[status].label}
+                    </button>
+                    <a
+                      href={`https://wa.me/${lead.phone_number}?text=Hola%20${encodeURIComponent(lead.name)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      aria-label="WhatsApp"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </a>
+                    <a
+                      href={`mailto:${lead.email}?subject=Seguimiento%20de%20lead`}
+                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      aria-label="Email"
+                    >
+                      <Mail className="w-4 h-4" />
+                    </a>
                   </div>
                 </div>
               );
@@ -971,64 +1147,6 @@ function ActiveLeadsSection() {
   );
 }
 
-function useLeaderboard() {
-  const [leaders, setLeaders] = useState<{ id: string; name: string; count: number }[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchLeaderboard = async () => {
-      try {
-        const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-        sevenDaysAgo.setHours(0, 0, 0, 0);
-
-        const { data: recruitsData, error: recruitsError } = await supabase
-          .from('recruits')
-          .select('recruiter_id, created_at')
-          .gte('created_at', sevenDaysAgo.toISOString())
-          .not('recruiter_id', 'is', null);
-
-        if (recruitsError) throw recruitsError;
-
-        const counts: Record<string, number> = {};
-        for (const r of recruitsData || []) {
-          if (r.recruiter_id) {
-            counts[r.recruiter_id] = (counts[r.recruiter_id] || 0) + 1;
-          }
-        }
-
-        const top = Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 3)
-          .map(([id, count]) => ({ id, count }));
-
-        const { data: recruitersData } = await supabase
-          .from('recruiters')
-          .select('id, full_name')
-          .in('id', top.map((l) => l.id));
-
-        const namesMap = new Map((recruitersData || []).map((r: any) => [r.id, r.full_name]));
-
-        const leaders = top.map((l) => ({
-          id: l.id,
-          name: namesMap.get(l.id) || getInitials(l.id),
-          count: l.count,
-        }));
-
-        setLeaders(leaders);
-      } catch (err: any) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchLeaderboard();
-  }, []);
-
-  return { leaders, loading };
-}
-
 function SidebarLeaderboard() {
   const { leaders, loading } = useLeaderboard();
 
@@ -1038,7 +1156,7 @@ function SidebarLeaderboard() {
     <div>
       <h4 className="text-xs font-medium text-slate-500 mb-2">Top Reclutadores</h4>
       <div className="space-y-2">
-        {leaders.map((leader, index) => (
+        {leaders.slice(0, 3).map((leader, index) => (
           <div key={leader.id} className="flex items-center gap-2">
             <span className="text-xs font-bold text-rose-600 w-4">#{index + 1}</span>
             <span className="text-xs text-slate-700 truncate flex-1">{leader.name}</span>
@@ -1056,7 +1174,7 @@ function LeaderboardSection() {
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto">
-        <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm">
+        <div className="glass panel">
           <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
           <div className="space-y-3">
             {[1, 2, 3].map((i) => (
@@ -1079,7 +1197,7 @@ function LeaderboardSection() {
   if (leaders.length === 0) {
     return (
       <div className="max-w-5xl mx-auto">
-        <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm">
+        <div className="glass panel">
           <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
           <EmptyState
             icon="🏆"
@@ -1091,27 +1209,150 @@ function LeaderboardSection() {
     );
   }
 
+  const maxCount = leaders[0]?.count || 1;
+  const top3 = leaders.slice(0, 3);
+  const rest = leaders.slice(3);
+
   return (
     <div className="max-w-5xl mx-auto">
-      <div className="bg-white border border-slate-100 rounded-xl p-6 sm:p-8 shadow-sm">
-        <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
-        <div className="space-y-3">
-          {leaders.map((leader, index) => (
-            <div key={leader.id} className="flex items-center gap-3 p-4 bg-slate-50 rounded-xl">
-              <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
-                {index + 1}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-slate-900 truncate">{leader.name}</p>
-                <p className="text-xs text-slate-500">{leader.count} conversiones esta semana</p>
-              </div>
-              {index === 0 && <Award className="w-5 h-5 text-amber-500" />}
-            </div>
-          ))}
+      <div className="page-head">
+        <div>
+          <p className="overline">Ranking semanal</p>
+          <h2>Reclutadores destacados</h2>
+          <p className="text-slate-500">Semana del 10 al 16 de agosto</p>
         </div>
+      </div>
+
+      <div className="glass panel">
+        <div className="podium">
+          {top3.map((leader, index) => {
+            const posClass = index === 0 ? 'p1' : index === 1 ? 'p2' : 'p3';
+            const avatarGradients = [
+              'background:linear-gradient(135deg,#FBBF24,#F59E0B)',
+              'background:linear-gradient(135deg,#C7CEDB,#8E99AD)',
+              'background:linear-gradient(135deg,#E08D5A,#B96A3C)',
+            ];
+
+            return (
+              <div key={leader.id} className={`pod ${posClass}`}>
+                <div className="avatar" style={index === 0 ? {} : { background: avatarGradients[index].replace('background:', '') as any }}>
+                  {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <b>{leader.name}</b>
+                <span>{leader.count} pts</span>
+                <div className="bar">{index + 1}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {rest.length > 0 && (
+        <div className="glass panel mt-4">
+          {rest.map((leader, idx) => {
+            const percentage = Math.round((leader.count / maxCount) * 100);
+            const avatarColors = [
+              'background:linear-gradient(135deg,#60A5FA,#3B82F6)',
+              'background:linear-gradient(135deg,#34D399,#059669)',
+              'background:linear-gradient(135deg,#A78BFA,#7C3AED)',
+            ];
+
+            return (
+              <div key={leader.id} className="rank-row">
+                <span className="pos">{idx + 4}</span>
+                <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', ...(avatarColors[idx % 3] as any) }}>
+                  {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="meta">
+                  <b>{leader.name}</b>
+                  <div className="prog"><i style={{ width: `${percentage}%` }} /></div>
+                </div>
+                <span className="pts">{leader.count}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MaterialsSection() {
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+
+  const toggleCategory = (id: string) => {
+    setExpandedCategory(expandedCategory === id ? null : id);
+  };
+
+  const handleItemClick = (item: MaterialItem) => {
+    if (item.type === 'link' && item.url) {
+      window.open(item.url, '_blank', 'noopener,noreferrer');
+    } else if (item.type === 'file' && item.fileUrl) {
+      window.open(item.fileUrl, '_blank', 'noopener,noreferrer');
+    } else if (item.type === 'text') {
+      navigator.clipboard.writeText(item.description || item.title);
+    }
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto animate-fade-in">
+      <div className="page-head">
+        <div>
+          <p className="overline">Materiales de difusión</p>
+          <h2>Comparte y recluta</h2>
+          <p className="text-slate-500">Flyers, textos y enlaces listos para usar</p>
+        </div>
+      </div>
+
+      <div className="mat-grid">
+        {materials.map((category) => (
+          <div key={category.id} className="mat glass">
+            <div className="ic" style={{ background: 'rgba(244,63,94,.14)' }}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="#FB7185" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <circle cx="9" cy="9" r="2" />
+                <path d="m21 15-4.35-4.35a1.5 1.5 0 0 0-2.12 0L5 20" />
+              </svg>
+            </div>
+            <b>{category.title}</b>
+            <p>{category.items[0]?.description || 'Material disponible para compartir'}</p>
+            <button
+              onClick={() => handleItemClick(category.items[0])}
+              className="btn-ghost"
+            >
+              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M12 15V3" />
+              </svg>
+              Descargar
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );
 }
 
-interface PoolProps {}
+function EmptyState({ icon, title, description, action }: { icon: string; title: string; description: string; action?: { label: string; onClick: () => void } }) {
+  return (
+    <div className="empty">
+      <div className="orb">
+        <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3-3" />
+        </svg>
+      </div>
+      <b>{title}</b>
+      <p>{description}</p>
+      {action && (
+        <button
+          onClick={action.onClick}
+          className="btn-ghost"
+        >
+          {action.label}
+        </button>
+      )}
+    </div>
+  );
+}
