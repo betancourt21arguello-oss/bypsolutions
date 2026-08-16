@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal de Reclutadores - ByP Solutions</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #faf7f4;
+      --bg-2: #f3eee9;
+      --surface: #ffffff;
+      --border: #ece6df;
+      --border-2: #e1d9d0;
+      --text: #2c2823;
+      --text-2: #6e655b;
+      --rose: #e07888;
+      --rose-2: #c86272;
+      --sage: #7aa56e;
+      --sage-2: #5c8a50;
+      --lavender: #9b8aae;
+      --lavender-soft: #f3f0fa;
+      --peach: #e6a070;
+      --shadow: 0 1px 3px rgba(44,40,35,0.05), 0 1px 2px rgba(44,40,35,0.04);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .header-brand img {
+      height: 34px;
+      width: auto;
+      border-radius: 7px;
+    }
+
+    .section-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--rose-2);
+      margin-bottom: 8px;
+    }
+    .section-label::before {
+      content: '';
+      width: 18px; height: 2px;
+      background: var(--rose);
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      font-size: clamp(1.2rem, 2.6vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    .section-subtitle {
+      font-size: 0.94rem;
+      color: var(--text-2);
+      margin-bottom: 0;
+      line-height: 1.65;
+    }
+
+    .btn-primary {
+      background: var(--rose);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 99px;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+
+    .input-field {
+      width: 100%;
+      padding: 12px 16px;
+      border: 1.5px solid var(--border-2);
+      border-radius: var(--radius-sm, 10px);
+      background: var(--bg-2);
+      color: var(--text);
+      font-size: 0.94rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--rose);
+      box-shadow: 0 0 0 3px rgba(224,120,136,0.12);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .affiliate-link {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      font-family: 'Inter', monospace;
+      word-break: break-all;
+    }
+
+    .success-msg {
+      background: var(--sage-soft);
+      border: 1px solid var(--sage-line);
+      color: var(--sage-2);
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+
+    .error-msg {
+      background: var(--rose-soft);
+      border: 1px solid var(--rose-line);
+      color: var(--rose-2);
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Header -->
+  <header class="border-b border-border bg-white/80 backdrop-blur-sm sticky top-0 z-40 background-bg">
+    <div class="container mx-auto px-4 h-16 flex items-center justify-between">
+      <a href="#" class="header-brand" aria-label="ByP Solutions">
+        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" />
+        <span class="font-bold text-xl">Recruiters Portal</span>
+      </a>
+      <div class="header-chip">
+        <span>Proyecto activo</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="min-h-screen">
+    <!-- Auth Section -->
+    <div id="authSection" class="reveal min-h-screen flex items-center justify-center px-4 py-12">
+      <div class="max-w-md w-full space-y-6">
+        <div class="text-center">
+          <div class="inline-block bg-rose-soft border border-rose-line rounded-full px-4 py-2 mb-4">
+            <span class="text-rose-2 text-sm font-medium">Bienvenido al Portal de Reclutadores</span>
+          </div>
+          <h2 class="section-title text-2xl font-bold mb-2">Inicia sesión</h2>
+          <p class="section-subtitle text-text-2 text-center max-w-md mx-auto">Accede con tu cuenta de Supabase</p>
+        </div>
+
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">Correo electrónico</label>
+            <input type="email" id="emailInput" class="input-field" placeholder="tu@email.com" required />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">Contraseña</label>
+            <input type="password" id="passwordInput" class="input-field" placeholder="••••••••" required />
+          </div>
+
+          <button type="submit" class="btn-primary w-full">Iniciar sesión</button>
+        </form>
+
+        <div id="loginError" class="error-msg hidden text-center">
+          <p>Correo o contraseña incorrectos. Por favor, inténtalo de nuevo.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Section (hidden by default until login) -->
+    <div id="dashboardSection" class="reveal min-h-screen hidden">
+      <div class="container mx-auto px-4 py-8 max-w-2xl">
+        <div class="card">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-rose-soft flex items-center justify-center">
+              <span class="text-rose-2 font-bold">R</span>
+            </div>
+            <div>
+              <h3 id="recruiterName" class="font-semibold text-lg">hola</h3>
+              <p id="recruiterEmail" class="text-text-2 text-sm opacity-70"></p>
+            </div>
+          </div>
+
+          <p class="text-text-2 text-sm mt-2">Bienvenido al portal de reclutadores ByP Solutions</p>
+
+          <div class="mt-6">
+            <h4 class="font-medium text-sm mb-2">Tu enlace de afiliado</h4>
+            <div class="affiliate-link" id="affiliateLink">
+              Generando enlace...
+            </div>
+            <button id="copyLinkBtn" class="btn-primary mt-3 w-full hidden">
+              Copiar enlace
+            </button>
+            <p class="text-text-2 text-xs mt-2">
+              Comparte este enlace para que tus candidatos creen su perfil en el sistema
+              desde ese link de registro.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    // Supabase configuration
+      const supabaseUrl = 'https://gqairkxdsezjodrlvsue.supabase.co';
+      const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
+
+      import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+    // DOM Elements
+    const authSection = document.getElementById('authSection');
+    const dashboardSection = document.getElementById('dashboardSection');
+    const loginForm = document.getElementById('loginForm');
+    const loginError = document.getElementById('loginError');
+    const recruiterName = document.getElementById('recruiterName');
+    const recruiterEmail = document.getElementById('recruiterEmail');
+    const affiliateLink = document.getElementById('affiliateLink');
+    const copyLinkBtn = document.getElementById('copyLinkBtn');
+
+    // Show/hide sections
+    function showDashboard(userData) {
+      authSection.classList.add('hidden');
+      dashboardSection.classList.remove('hidden');
+      
+      // Fetch recruiter data from database
+      fetchRecruiterData(userData.user.id);
+    }
+
+    async function fetchRecruiterData(uid) {
+      try {
+        const { data, error } = await supabase
+          .from('recruiters')
+          .select('full_name, email')
+          .eq('id', uid)
+          .single();
+
+        if (error) throw error;
+        
+        if (data) {
+          // Display recruiter name
+          recruiterName.textContent = `hola ${data.full_name}`;
+          recruiterEmail.textContent = data.email;
+          
+          // Generate affiliate link
+          generateAffiliateLink(uid);
+        } else {
+          showError('No encontrado en la tabla de reclutadores');
+        }
+      } catch (err) {
+        console.error('Error fetching recruiter:', err);
+        showError('Error al cargar datos del reclutador');
+      }
+    }
+
+    function generateAffiliateLink(uid) {
+      // Create the affiliate URL with the recruiter's UID as parameter
+      const baseUrl = window.location.origin + '/register?ref=' + uid;
+      affiliateLink.textContent = baseUrl;
+      copyLinkBtn.classList.remove('hidden');
+      
+      // Also set as copyable text
+      affiliateLink.dataset.url = baseUrl;
+    }
+
+    function showError(message) {
+      loginError.classList.remove('hidden');
+      loginError.textContent = message;
+    }
+
+    // Handle login
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const email = document.getElementById('emailInput').value;
+      const password = document.getElementById('passwordInput').value;
+      
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        
+        if (error) {
+          showError(error.message);
+          return;
+        }
+        
+        // Check if user exists in recruiters table
+        if (data.user) {
+          await fetchRecruiterData(data.user.id);
+        } else {
+          showError('Sesión iniciada pero sin datos de usuario');
+        }
+      } catch (err) {
+        showError('Error de conexión. Por favor, verifica tus credenciales.');
+      }
+    });
+
+    // Handle copy link
+    copyLinkBtn.addEventListener('click', () => {
+      const url = affiliateLink.dataset.url;
+      if (url) {
+        navigator.clipboard.writeText(url).then(() => {
+          copyLinkBtn.textContent = 'Copiado!';
+          setTimeout(() => copyLinkBtn.textContent = 'Copiar enlace', 2000);
+        });
+      }
+    });
+  </script>
+</body>
+</html>

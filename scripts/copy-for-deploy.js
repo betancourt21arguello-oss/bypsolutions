@@ -90,4 +90,13 @@ try {
   console.warn(`copy-for-deploy apply:`, e.message);
 }
 
+const portalAppSrc = "portal-app/public/index.html";
+const portalAppDst = "dist/portal-app/index.html";
+try {
+  mkdirSync(dirname(portalAppDst), { recursive: true });
+  copyFileSync(portalAppSrc, portalAppDst);
+} catch (e) {
+  console.warn(`copy-for-deploy portal-app:`, e.message);
+}
+
 console.log("Deploy assets prepared");
