@@ -1,95 +1,17 @@
 <!DOCTYPE html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico" />
-  <title>Portal de Reclutadores - ByP Solutions</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script type="module" crossorigin src="/portal-app/assets/index-BcPZXboy.js"></script>
-  <link rel="stylesheet" crossorigin href="/portal-app/assets/index-Drp8GVfc.css">
-</head>
-<body class="min-h-screen">
-
-  <!-- Header -->
-  <header class="border-b border-border bg-white/80 backdrop-blur-sm sticky top-0 z-40 background-bg">
-    <div class="container mx-auto px-4 h-16 flex items-center justify-between">
-      <a href="#" class="header-brand" aria-label="ByP Solutions">
-        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" />
-        <span class="font-bold text-xl">Recruiters Portal</span>
-      </a>
-      <div class="header-chip">
-        <span>Proyecto activo</span>
-      </div>
-    </div>
-  </header>
-
-  <main class="min-h-screen">
-    <!-- Auth Section -->
-    <div id="authSection" class="reveal min-h-screen flex items-center justify-center px-4 py-12">
-      <div class="max-w-md w-full space-y-6">
-        <div class="text-center">
-          <div class="inline-block bg-rose-soft border border-rose-line rounded-full px-4 py-2 mb-4">
-            <span class="text-rose-2 text-sm font-medium">Bienvenido al Portal de Reclutadores</span>
-          </div>
-          <h2 class="section-title text-2xl font-bold mb-2">Inicia sesión</h2>
-          <p class="section-subtitle text-text-2 text-center max-w-md mx-auto">Accede con tu cuenta de Supabase</p>
-        </div>
-
-        <form id="loginForm" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium mb-2">Correo electrónico</label>
-            <input type="email" id="emailInput" class="input-field" placeholder="tu@email.com" required />
-          </div>
-          <div>
-            <label class="block text-sm font-medium mb-2">Contraseña</label>
-            <input type="password" id="passwordInput" class="input-field" placeholder="••••••••" required />
-          </div>
-
-          <button type="submit" class="btn-primary w-full">Iniciar sesión</button>
-        </form>
-
-        <div id="loginError" class="error-msg hidden text-center">
-          <p>Correo o contraseña incorrectos. Por favor, inténtalo de nuevo.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Dashboard Section (hidden by default until login) -->
-    <div id="dashboardSection" class="reveal min-h-screen hidden">
-      <div class="container mx-auto px-4 py-8 max-w-2xl">
-        <div class="card">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-rose-soft flex items-center justify-center">
-              <span class="text-rose-2 font-bold">R</span>
-            </div>
-            <div>
-              <h3 id="recruiterName" class="font-semibold text-lg">hola</h3>
-              <p id="recruiterEmail" class="text-text-2 text-sm opacity-70"></p>
-            </div>
-          </div>
-
-          <p class="text-text-2 text-sm mt-2">Bienvenido al portal de reclutadores ByP Solutions</p>
-
-          <div class="mt-6">
-            <h4 class="font-medium text-sm mb-2">Tu enlace de afiliado</h4>
-            <div class="affiliate-link" id="affiliateLink">
-              Generando enlace...
-            </div>
-            <button id="copyLinkBtn" class="btn-primary mt-3 w-full hidden">
-              Copiar enlace
-            </button>
-            <p class="text-text-2 text-xs mt-2">
-              Comparte este enlace para que tus candidatos creen su perfil en el sistema
-              desde ese link de registro.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
-
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Portal de Reclutadores - ByP Solutions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="/portal-app/assets/index-CfAFOK9k.js"></script>
+    <link rel="stylesheet" crossorigin href="/portal-app/assets/index-Bf-dsEcF.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>

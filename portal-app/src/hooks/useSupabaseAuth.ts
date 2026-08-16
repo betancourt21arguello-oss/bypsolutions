@@ -1,11 +1,13 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 
-let supabase: ReturnType<typeof createClient>;
+let supabase: SupabaseClient;
 
 export function initSupabase(url: string, anonKey: string) {
   supabase = createClient(url, anonKey);
 }
+
+export { supabase };
 
 export function useSupabaseAuth() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -13,14 +15,12 @@ export function useSupabaseAuth() {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    // Get initial session
     supabase.auth.getSession().then(({ data }) => {
       setIsAuthenticated(!!data.session);
       setUser(data.session?.user ?? null);
       setLoading(false);
     });
 
-    // Listen for session changes
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       setIsAuthenticated(!!session);
       setUser(session?.user ?? null);
@@ -45,5 +45,12 @@ export function useSupabaseAuth() {
     setUser(null);
   };
 
-  return { isAuthenticated, user, loading, login, logout };
+  const resetPassword = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/login`,
+    });
+    if (error) throw error;
+  };
+
+  return { isAuthenticated, user, loading, login, logout, resetPassword };
 }
