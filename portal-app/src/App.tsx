@@ -18,7 +18,6 @@ import {
   Moon,
   Link2,
   Copy,
-  Search,
 } from 'lucide-react';
 
 const BUILD_VERSION = '2026-08-16-1786895359929';
@@ -567,6 +566,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
         </div>
       </div>
     </div>
+    </div>
   );
 }
 
@@ -1033,19 +1033,6 @@ function PoolSection() {
             ))}
           </div>
         )}
-      </div>
-
-      <div className="glass panel mt-4">
-        <div className="empty">
-          <div className="orb">
-            <Search className="w-6 h-6" />
-          </div>
-          <b>¿Buscas más leads?</b>
-          <p>Comparte tu enlace de afiliado para atraer nuevos candidatos a tu red.</p>
-          <button className="btn-ghost" onClick={() => setSection('dashboard')}>
-            Ir a mi enlace
-          </button>
-        </div>
       </div>
     </div>
   );
