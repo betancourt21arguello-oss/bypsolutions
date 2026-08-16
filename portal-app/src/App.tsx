@@ -13,6 +13,10 @@ import {
   Award,
 } from 'lucide-react';
 
+const BUILD_VERSION = '2026-08-16-6c1831c7';
+
+console.log(`[Portal App] Build: ${BUILD_VERSION}`);
+
 type Section = 'dashboard' | 'pool' | 'active' | 'leaderboard';
 
 const NAV_ITEMS = [
