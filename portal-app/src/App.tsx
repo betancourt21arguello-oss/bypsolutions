@@ -23,6 +23,7 @@ import {
 const BUILD_VERSION = '2026-08-16-1786895359929';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
+console.log('app version 2.5.2');
 
 type Section = 'dashboard' | 'pool' | 'leaderboard' | 'materials';
 
