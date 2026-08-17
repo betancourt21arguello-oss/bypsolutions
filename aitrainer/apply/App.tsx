@@ -468,13 +468,48 @@ export default function App() {
   const selectedMunicipio = selectedEstado?.municipios.find(
     (m) => m.nombre === form.step2_municipio
   );
+  const PROXIMITY_MAP: Record<string, string[]> = {
+    "Miranda|Sucre": ["Distrito Capital"],
+    "Miranda|Baruta": ["Distrito Capital"],
+    "Miranda|Chacao": ["Distrito Capital"],
+    "Miranda|El Hatillo": ["Distrito Capital"],
+    "Miranda|Guaicaipuro": ["Distrito Capital"],
+    "Vargas|La Guaira": ["Distrito Capital"],
+    "Vargas|Catia La Mar": ["Distrito Capital"],
+    "Vargas|Maiquetía": ["Distrito Capital"],
+    "Vargas|Caraballeda": ["Distrito Capital"],
+    "Vargas|Carayaca": ["Distrito Capital"],
+  };
+
   const filteredZoomOffices = form.step2_estado
-    ? ZOOM_OFFICES.filter((o) => o.estado === form.step2_estado)
+    ? (() => {
+        const proximityKey = form.step2_municipio
+          ? `${form.step2_estado}|${form.step2_municipio}`
+          : null;
+        const proximityEstados = proximityKey
+          ? PROXIMITY_MAP[proximityKey] || []
+          : [];
+
+        if (proximityEstados.length > 0) {
+          const sameEstado = ZOOM_OFFICES.filter(
+            (o) => o.estado === form.step2_estado
+          );
+          const proximityOffices = ZOOM_OFFICES.filter(
+            (o) =>
+              proximityEstados.includes(o.estado) &&
+              o.estado !== form.step2_estado
+          );
+          return [...sameEstado, ...proximityOffices];
+        }
+
+        return ZOOM_OFFICES.filter((o) => o.estado === form.step2_estado);
+      })()
     : ZOOM_OFFICES;
 
   return (
     <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
     <div className="min-h-screen pb-12">
+
       <header className="pt-8 pb-4 px-5 text-center">
         <img
           src="https://bypsolutionsbpo.com/img/logo.png"

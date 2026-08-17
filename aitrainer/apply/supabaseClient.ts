@@ -146,12 +146,20 @@ export function validateDeviceModel(model: string): "valid" | "invalid" | "unkno
     "iPhone 15",
     "iPhone 15 Pro",
     "iPhone 15 Pro Max",
+    "iPhone 16",
+    "iPhone 16 Pro",
+    "iPhone 16 Pro Max",
+    "iPhone 17",
+    "iPhone 17 Pro",
+    "iPhone 17 Pro Max",
     "Samsung Galaxy S22",
     "Samsung Galaxy S23",
     "Samsung Galaxy S24",
+    "Samsung Galaxy S25",
     "Google Pixel 6",
     "Google Pixel 7",
     "Google Pixel 8",
+    "Google Pixel 9",
   ];
   const normalized = model.trim();
   if (allowed.some(m => normalized.toLowerCase().includes(m.toLowerCase()))) {
