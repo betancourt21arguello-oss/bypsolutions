@@ -91,8 +91,9 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   businessName: "Nombre y Rubro del Negocio",
   businessNamePh: "Ej: Tienda el Sol - Retail",
   zoomOfficeTitle: "Oficina de Retiro ZOOM",
-  zoomOfficeInstruction: "Selecciona la oficina ZOOM donde retirarás tu equipo de grabación (head mount).",
-  zoomOfficePh: "Selecciona tu oficina ZOOM",
+  zoomOfficeInstruction: "Escribe la oficina ZOOM donde retirarás tu equipo de grabación (head mount).",
+  zoomOfficeLabel: "Escribe la oficina de ZOOM",
+  zoomOfficePh: "Escribe la oficina ZOOM...",
   summaryTitle: "Confirma tu contacto interno",
   summarySubtitle: "Revisa tus datos antes de continuar al portal oficial de EmpowerLink.",
   submitting: "Analizando solicitud, por favor espera...",
@@ -182,6 +183,9 @@ export default function App() {
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
   const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
+  const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
+  const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
+  const zoomOfficeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -203,6 +207,16 @@ export default function App() {
         }
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (zoomOfficeRef.current && !zoomOfficeRef.current.contains(event.target as Node)) {
+        setShowZoomOfficeOptions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   const update = useCallback(
@@ -505,6 +519,10 @@ export default function App() {
         return ZOOM_OFFICES.filter((o) => o.estado === form.step2_estado);
       })()
     : ZOOM_OFFICES;
+
+  const searchedZoomOffices = filteredZoomOffices.filter((o) =>
+    o.nombre.toLowerCase().includes(zoomOfficeSearch.toLowerCase())
+  );
 
   return (
     <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
@@ -849,20 +867,42 @@ export default function App() {
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
               {I18N.zoomOfficeInstruction}
             </p>
-            <div>
-              <label className="label block mb-1">{I18N.zoomOfficeTitle}</label>
-              <select
+            <div ref={zoomOfficeRef} className="relative">
+              <label className="label block mb-1">{I18N.zoomOfficeLabel}</label>
+              <input
                 className="field"
-                value={form.step2_zoom_office}
-                onChange={(e) => update({ step2_zoom_office: e.target.value })}
-              >
-                <option value="">{I18N.zoomOfficePh}</option>
-                {filteredZoomOffices.map((o, i) => (
-                  <option key={`${o.nombre}-${i}`} value={o.nombre}>
-                    {o.nombre} — {o.ciudad}
-                  </option>
-                ))}
-              </select>
+                placeholder={I18N.zoomOfficePh}
+                value={zoomOfficeSearch}
+                onChange={(e) => {
+                  setZoomOfficeSearch(e.target.value);
+                  setShowZoomOfficeOptions(true);
+                }}
+                onFocus={() => setShowZoomOfficeOptions(true)}
+              />
+              {showZoomOfficeOptions && zoomOfficeSearch && searchedZoomOffices.length > 0 && (
+                <div
+                  className="absolute z-10 mt-1 w-full bg-white border rounded-xl shadow-lg overflow-hidden"
+                  style={{ maxHeight: "240px", overflowY: "auto" }}
+                >
+                  {searchedZoomOffices.map((o, i) => (
+                    <div
+                      key={`${o.nombre}-${i}`}
+                      className="px-4 py-2.5 cursor-pointer hover:bg-gray-50 text-sm"
+                      style={{ borderBottom: "1px solid var(--line)" }}
+                      onClick={() => {
+                        update({ step2_zoom_office: o.nombre });
+                        setZoomOfficeSearch("");
+                        setShowZoomOfficeOptions(false);
+                      }}
+                    >
+                      <p className="font-medium">{o.nombre}</p>
+                      <p className="text-xs" style={{ color: "var(--muted)" }}>
+                        {o.ciudad}, {o.estado}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
               {form.step2_zoom_office && (
                 <div
                   className="mt-3 p-3 rounded-xl text-xs"
