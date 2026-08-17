@@ -40,8 +40,9 @@ $$;
 
 -- 2. Equipo RPC (returns team rows for the given supervisor)
 -- NOTE: parameter is TEXT because the client sends the auth user id as a string.
--- The equipo_empowerlink column is "supervisor_id" (not "supervisor"). We cast it
--- to text so the comparison works whether the column is text or uuid.
+-- The equipo_empowerlink column is "supervisor" (verified via schema introspection;
+-- "supervisor_id" does not exist). We cast it to text so the comparison works
+-- whether the column is text or uuid.
 -- Drop any prior version (e.g. with uuid param) so CREATE OR REPLACE can change the signature.
 DROP FUNCTION IF EXISTS public.get_equipo(uuid);
 CREATE OR REPLACE FUNCTION public.get_equipo(p_supervisor_id text)
@@ -58,9 +59,9 @@ SET search_path = public
 AS $$
 BEGIN
   RETURN QUERY
-  SELECT e.nombre, e.horas_aprobadas, e.no_aprobadas, e.supervisor_id::text, e.flag
+  SELECT e.nombre, e.horas_aprobadas, e.no_aprobadas, e.supervisor::text, e.flag
   FROM equipo_empowerlink e
-  WHERE e.supervisor_id::text = p_supervisor_id;
+  WHERE e.supervisor::text = p_supervisor_id;
 END;
 $$;
 
@@ -70,7 +71,7 @@ DROP POLICY IF EXISTS "supervisor_read_own_team" ON public.equipo_empowerlink;
 CREATE POLICY "supervisor_read_own_team"
   ON public.equipo_empowerlink
   FOR SELECT TO authenticated
-  USING (supervisor_id::text = auth.uid()::text);
+  USING (supervisor::text = auth.uid()::text);
 
 -- 4. Grant execution
 GRANT EXECUTE ON FUNCTION public.get_leaderboard() TO anon, authenticated;
