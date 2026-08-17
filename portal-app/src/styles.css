@@ -745,7 +745,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   .icon-btn:active { transform: scale(.92); }
   .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; }
 
-  .main { padding: 20px 16px 118px; }
+  .main { padding: 20px 16px calc(118px + env(safe-area-inset-bottom)); }
   .page-head h2 { font-size: 21px; }
   .page-head { margin-bottom: 18px; }
 
@@ -758,6 +758,10 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   .aff { padding: 17px; margin-bottom: 16px; }
   .aff-row { flex-direction: column; }
   .btn-copy { justify-content: center; min-height: 48px; }
+
+  .mat-row-actions { gap: 6px; }
+  .mat-row-actions .btn-ghost { padding: 7px 10px; font-size: 12px; min-height: 36px; gap: 4px; }
+  .mat-row-actions .btn-ghost svg { width: 14px; height: 14px; }
 
   .dash-cols { grid-template-columns: 1fr; }
   .panel { padding: 17px; }

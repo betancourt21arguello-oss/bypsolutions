@@ -102,8 +102,29 @@ export const materials: MaterialCategory[] = [
       {
         id: 'link-3',
         title: 'Brief informativo, clientes comerciales',
-        url: 'https://bypsolutionsbpo.com/aitrainer/reclutador/clientes-comerciales',
+        url: 'https://bypsolutionsbsp.com/aitrainer/reclutador/clientes-comerciales',
         type: 'link',
+      },
+    ],
+  },
+  {
+    id: 'app-grabacion',
+    title: 'App para grabar las tareas',
+    icon: '📱',
+    items: [
+      {
+        id: 'minute-data',
+        title: 'Minute Data',
+        description: 'Aplicación para grabar y gestionar tareas del equipo',
+        type: 'link',
+        url: 'https://play.google.com/store/apps/details?id=com.bakerdata.minute&pli=1',
+      },
+      {
+        id: 'minute-data-ios',
+        title: 'Minute Data',
+        description: 'Aplicación para grabar y gestionar tareas del equipo',
+        type: 'link',
+        url: 'https://apps.apple.com/us/app/minute-data/id6760918280',
       },
     ],
   },

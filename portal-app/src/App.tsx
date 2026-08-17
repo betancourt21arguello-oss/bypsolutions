@@ -110,18 +110,15 @@ function useLeaderboard() {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       try {
-        const sevenDaysAgo = new Date();
-        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-        sevenDaysAgo.setHours(0, 0, 0, 0);
-
+        // Fetch ALL recruits with recruiter_id (not just last 7 days)
         const { data: recruitsData, error: recruitsError } = await supabase
           .from('recruits')
-          .select('recruiter_id, created_at')
-          .gte('created_at', sevenDaysAgo.toISOString())
+          .select('recruiter_id')
           .not('recruiter_id', 'is', null);
 
         if (recruitsError) throw recruitsError;
 
+        // Count how many recruits each recruiter has
         const counts: Record<string, number> = {};
         for (const r of recruitsData || []) {
           if (r.recruiter_id) {
@@ -129,23 +126,21 @@ function useLeaderboard() {
           }
         }
 
-        const top = Object.entries(counts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 10)
-          .map(([id, count]) => ({ id, count }));
-
-        const { data: recruitersData } = await supabase
+        // Fetch ALL recruiters
+        const { data: recruitersData, error: recruitersError } = await supabase
           .from('recruiters')
-          .select('id, full_name')
-          .in('id', top.map((l) => l.id));
+          .select('id, full_name');
 
-        const namesMap = new Map((recruitersData || []).map((r: any) => [r.id, r.full_name]));
+        if (recruitersError) throw recruitersError;
 
-        const leaders = top.map((l) => ({
-          id: l.id,
-          name: namesMap.get(l.id) || getInitials(l.id),
-          count: l.count,
-        }));
+        // Build the full leaderboard: every recruiter with their recruit count (0 if none)
+        const leaders = (recruitersData || [])
+          .map((r: any) => ({
+            id: r.id,
+            name: r.full_name || getInitials(r.id),
+            count: counts[r.id] || 0,
+          }))
+          .sort((a, b) => b.count - a.count);
 
         setLeaders(leaders);
       } catch (err: any) {
@@ -159,6 +154,66 @@ function useLeaderboard() {
   }, []);
 
   return { leaders, loading };
+}
+
+interface EquipoMember {
+  nombre: string;
+  horas_aprobadas: string | null;
+  no_aprobadas: string | null;
+  supervisor: string | null;
+  flag: string | null;
+}
+
+function useEquipoEmpowerlink(recruiterId: string | undefined) {
+  const [team, setTeam] = useState<EquipoMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const fetchTeam = async () => {
+      if (!recruiterId) return;
+      try {
+        const { data, error } = await supabase
+          .from('equipo_empowerlink')
+          .select('nombre, horas_aprobadas, no_aprobadas, supervisor, flag')
+          .eq('supervisor', recruiterId);
+
+        if (error) throw error;
+        setTeam(data || []);
+      } catch (err: any) {
+        setError(err.message || 'Error al cargar equipo');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTeam();
+  }, [recruiterId]);
+
+  // Calculate totals
+  const totalHorasAprobadas = team.reduce((sum, member) => {
+    const val = parseFloat(member.horas_aprobadas || '0');
+    return sum + (isNaN(val) ? 0 : val);
+  }, 0);
+
+  const totalHorasNoAprobadas = team.reduce((sum, member) => {
+    const val = parseFloat(member.no_aprobadas || '0');
+    return sum + (isNaN(val) ? 0 : val);
+  }, 0);
+
+  // Members who have NOT reached 100 approved hours
+  const sin100Horas = team.filter((member) => {
+    const val = parseFloat(member.horas_aprobadas || '0');
+    return isNaN(val) || val < 100;
+  });
+
+  // Members who HAVE reached 100 approved hours
+  const con100Horas = team.filter((member) => {
+    const val = parseFloat(member.horas_aprobadas || '0');
+    return !isNaN(val) && val >= 100;
+  });
+
+  return { team, loading, error, totalHorasAprobadas, totalHorasNoAprobadas, sin100Horas, con100Horas };
 }
 
 export default function App() {
@@ -611,35 +666,40 @@ interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
 }
 
-function ActiveLeadsPreview({ leads }: { leads: Ailead[] }) {
-  const previewLeads = leads.slice(0, 4);
+function EquipoPreview({ team }: { team: EquipoMember[] }) {
+  const previewTeam = team.slice(0, 5);
 
   return (
     <div className="panel glass">
       <div className="panel-head">
-        <h3>Mis leads activos</h3>
+        <h3>Mi equipo</h3>
         <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-          {leads.length}/5 activos
+          {team.length} miembros
         </span>
       </div>
-      {previewLeads.length === 0 ? (
+      {previewTeam.length === 0 ? (
         <EmptyState
-          icon="✅"
-          title="No tienes leads activos"
-          description="Reclama leads del Pool para empezar a construir tu cartera."
+          icon="👥"
+          title="No tienes equipo"
+          description="Aún no hay miembros asignados a tu equipo."
         />
       ) : (
         <div>
-          {previewLeads.map((lead, idx) => (
-            <div key={lead.id} className="lead">
+          {previewTeam.map((member, idx) => (
+            <div key={member.nombre} className="lead">
               <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="meta">
-                <b>{lead.name}</b>
-                <span>{lead.device} · hace {getTimeAgo(lead.claimed_at)}</span>
+                <b>{member.nombre}</b>
+                <span>
+                  {member.horas_aprobadas ? `${member.horas_aprobadas} h aprobadas` : 'Sin horas aprobadas'}
+                  {member.flag ? ` · ${member.flag}` : ''}
+                </span>
               </div>
-              <span className="chip green">Contactado</span>
+              <span className={`chip ${member.horas_aprobadas ? 'green' : 'amber'}`}>
+                {member.horas_aprobadas ? 'Aprobado' : 'Pendiente'}
+              </span>
             </div>
           ))}
         </div>
@@ -710,10 +770,9 @@ function DashboardSection({ user }: DashboardProps) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
-  const [kpis, setKpis] = useState({ active: 0, dailyClaimed: 0, converted: 0, pending: 0 });
-  const [kpiLoading, setKpiLoading] = useState(true);
-  const { leads: activeLeads, loading: activeLoading } = useActiveLeads(user.id);
+  const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | null>(null);
   const { leaders } = useLeaderboard();
+  const { team, loading: teamLoading, error: teamError, totalHorasAprobadas, totalHorasNoAprobadas, sin100Horas, con100Horas } = useEquipoEmpowerlink(user.id);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -732,53 +791,10 @@ function DashboardSection({ user }: DashboardProps) {
         } else {
           setError('No encontrado en la tabla de reclutadores');
         }
-
-        const { data: claimedLeads, error: claimedError } = await supabase
-          .from('aileads')
-          .select('cid')
-          .eq('claimed_by', user.id);
-
-        if (claimedError) {
-          console.warn('Failed to fetch claimed leads:', claimedError);
-        }
-
-        const { data: recruitsData, error: recruitsError } = await supabase
-          .from('recruits')
-          .select('cid');
-
-        if (recruitsError) {
-          console.warn('Failed to fetch recruits:', recruitsError);
-        }
-
-        const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
-        const activeCount = (claimedLeads || []).filter((l: any) => !l.cid || !usedCids.has(l.cid)).length;
-
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-        const { count: dailyCount, error: dailyError } = await supabase
-          .from('aileads')
-          .select('*', { count: 'exact', head: true })
-          .eq('claimed_by', user.id)
-          .gte('claimed_at', startOfDay.toISOString());
-
-        if (dailyError) {
-          console.warn('Failed to fetch daily claimed count:', dailyError);
-        }
-
-        const claimedWithCid = (claimedLeads || []).filter((l: any) => l.cid);
-        const convertedCount = claimedWithCid.filter((l: any) => usedCids.has(l.cid)).length;
-
-        setKpis({
-          active: activeCount,
-          dailyClaimed: dailyCount || 0,
-          converted: convertedCount,
-          pending: activeCount,
-        });
       } catch (err: any) {
         setError(err.message || 'Error al cargar datos');
       } finally {
         setLoading(false);
-        setKpiLoading(false);
       }
     };
 
@@ -793,7 +809,7 @@ function DashboardSection({ user }: DashboardProps) {
     });
   };
 
-  if (loading || kpiLoading) {
+  if (loading || teamLoading) {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="kpis">
@@ -824,39 +840,119 @@ function DashboardSection({ user }: DashboardProps) {
           <h2>
             Hola, {recruiterName ? recruiterName.split(' ')[0] : 'Reclutador'} <span className="grad-text">✦</span>
           </h2>
-          <p className="text-slate-500">Tu red creció un 12% esta semana. ¡Sigue así!</p>
+          <p className="text-slate-500">Gestiona tu equipo y horas aprobadas.</p>
         </div>
       </div>
 
       <div className="kpis">
         <KPICard
           icon={<Users className="w-5 h-5" />}
-          label="Leads activos"
-          value={kpis.active}
-          deltaUp={{ value: '12%' }}
+          label="Mi equipo"
+          value={team.length}
           iconColor="rose"
         />
         <KPICard
           icon={<TrendingUp className="w-5 h-5" />}
-          label="Convertidos"
-          value={kpis.converted}
-          deltaUp={{ value: '8%' }}
+          label="Horas totales"
+          value={totalHorasAprobadas}
           iconColor="green"
         />
         <KPICard
           icon={<Clock className="w-5 h-5" />}
-          label="Pendientes"
-          value={kpis.pending}
+          label="Horas no aprobadas"
+          value={totalHorasNoAprobadas}
           iconColor="blue"
         />
-        <KPICard
-          icon={<Target className="w-5 h-5" />}
-          label="Reclamados hoy"
-          value={kpis.dailyClaimed}
-          deltaDown={{ value: '3%' }}
-          iconColor="amber"
-        />
+        <button
+          onClick={() => setShowDetail(showDetail === 'sin100' ? null : 'sin100')}
+          className="kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors"
+          style={{ borderColor: sin100Horas.length > 0 ? 'rgba(244,63,94,0.4)' : undefined }}
+        >
+          <div className="ic amber">
+            <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+            </svg>
+          </div>
+          <div className="num">{sin100Horas.length}</div>
+          <div className="lbl">Sin 100 horas</div>
+          {sin100Horas.length > 0 && (
+            <div className="delta" style={{ color: 'var(--accent-2)' }}>⚠</div>
+          )}
+        </button>
+        <button
+          onClick={() => setShowDetail(showDetail === 'con100' ? null : 'con100')}
+          className="kpi glass text-left cursor-pointer hover-border-green-400 transition-colors"
+          style={{ borderColor: con100Horas.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}
+        >
+          <div className="ic green">
+            <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </div>
+          <div className="num">{con100Horas.length}</div>
+          <div className="lbl">Con 100 horas</div>
+        </button>
       </div>
+
+      {showDetail === 'sin100' && sin100Horas.length > 0 && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Miembros sin 100 horas aprobadas</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+              {sin100Horas.length} miembros
+            </span>
+          </div>
+          <div>
+            {sin100Horas.map((member, idx) => (
+              <div key={member.nombre} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                  {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="meta">
+                  <b>{member.nombre}</b>
+                  <span>
+                    {member.horas_aprobadas ? `${member.horas_aprobadas} h aprobadas` : 'Sin horas aprobadas'}
+                    {member.no_aprobadas ? ` · ${member.no_aprobadas} h no aprobadas` : ''}
+                    {member.flag ? ` · ${member.flag}` : ''}
+                  </span>
+                </div>
+                <span className="chip amber">Faltan {100 - (parseFloat(member.horas_aprobadas || '0') || 0)} h</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showDetail === 'con100' && con100Horas.length > 0 && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Miembros con 100 horas aprobadas</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-green-50 text-green-700 border border-green-100">
+              {con100Horas.length} miembros
+            </span>
+          </div>
+          <div>
+            {con100Horas.map((member, idx) => (
+              <div key={member.nombre} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                  {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="meta">
+                  <b>{member.nombre}</b>
+                  <span>
+                    {member.horas_aprobadas ? `${member.horas_aprobadas} h aprobadas` : 'Sin horas aprobadas'}
+                    {member.no_aprobadas ? ` · ${member.no_aprobadas} h no aprobadas` : ''}
+                    {member.flag ? ` · ${member.flag}` : ''}
+                  </span>
+                </div>
+                <span className="chip green">✓ 100 h</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {supUrl && (
         <div className="aff">
@@ -878,13 +974,13 @@ function DashboardSection({ user }: DashboardProps) {
       )}
 
       <div className="dash-cols">
-        <ActiveLeadsPreview leads={activeLeads} />
+        <EquipoPreview team={team} />
         <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
 
-      {error && (
+      {(error || teamError) && (
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
-          <p className="text-sm text-rose-700">{error}</p>
+          <p className="text-sm text-rose-700">{error || teamError}</p>
         </div>
       )}
     </div>
@@ -1192,8 +1288,8 @@ function LeaderboardSection() {
           <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
           <EmptyState
             icon="🏆"
-            title="Sin datos esta semana"
-            description="Aún no hay reclutadores con conversiones en los últimos 7 días."
+            title="Sin datos"
+            description="Aún no hay reclutadores registrados."
           />
         </div>
       </div>
@@ -1208,9 +1304,9 @@ function LeaderboardSection() {
     <div className="max-w-5xl mx-auto">
       <div className="page-head">
         <div>
-          <p className="overline">Ranking semanal</p>
+          <p className="overline">Ranking de reclutadores</p>
           <h2>Reclutadores destacados</h2>
-          <p className="text-slate-500">Semana del 10 al 16 de agosto</p>
+          <p className="text-slate-500">Ordenados por cantidad de agentes reclutados</p>
         </div>
       </div>
 
@@ -1285,7 +1381,10 @@ function MaterialsSection() {
   };
 
   const copyAndShare = async (item: MaterialItem) => {
-    const text = item.shareText || item.description || item.title;
+    let text = item.shareText || item.description || item.title;
+    if (item.type === 'link' && item.url) {
+      text = `${text}\n${item.url}`;
+    }
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -1305,23 +1404,21 @@ function MaterialsSection() {
     }
   };
 
-  const getActionLabel = (item: MaterialItem) => {
-    if (item.type === 'link') return 'Abrir';
-    if (item.type === 'file') return 'Abrir';
-    return 'Copiar y compartir';
-  };
+  // App store links
+  const minuteDataAndroid = 'https://play.google.com/store/apps/details?id=com.bakerdata.minute&pli=1';
+  const minuteDataIOS = 'https://apps.apple.com/us/app/minute-data/id6760918280';
 
   return (
-    <div className="max-w-5xl mx-auto animate-fade-in">
+    <div className="max-w-5xl mx-auto animate-fade-in bg-slate-950">
       <div className="page-head">
         <div>
           <p className="overline">Materiales de difusión</p>
-          <h2>Comparte y recluta</h2>
-          <p className="text-slate-500">Flyers, videos, textos y enlaces listos para usar</p>
+          <h2 className="text-3xl font-bold tracking-tight">Comparte y recluta</h2>
+          <p className="text-slate-400">Flyers, videos, textos y enlaces listos para usar</p>
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-8">
         {materials.map((category) => (
           <div key={category.id} className="glass panel">
             <div className="panel-head">
@@ -1329,36 +1426,115 @@ function MaterialsSection() {
                 <span className="text-xl">{category.icon}</span>
                 <div>
                   <b>{category.title}</b>
-                  <p className="text-xs text-slate-500 mt-0.5">{category.items.length} materiales</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{category.items.length} materiales</p>
                 </div>
               </div>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-800">
               {category.items.map((item) => (
                 <div key={item.id} className="flex items-center justify-between gap-4 py-3 last:border-b-0">
                   <div className="min-w-0">
                     <b className="block truncate">{item.title}</b>
                     {item.description && (
-                      <p className="text-xs text-slate-500 truncate">{item.description}</p>
+                      <p className="text-xs text-slate-400 truncate">{item.description}</p>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleItemClick(item)}
-                    className="btn-ghost shrink-0"
-                  >
-                    {item.type === 'text' && (
+                  {item.type === 'text' ? (
+                    <button
+                      onClick={() => copyAndShare(item)}
+                      className="btn-ghost shrink-0"
+                      aria-label="Copiar y compartir por WhatsApp"
+                    >
                       <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
                         <rect x="9" y="9" width="13" height="13" rx="2" />
                         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                       </svg>
-                    )}
-                    {getActionLabel(item)}
-                  </button>
+                      Copiar y compartir
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 shrink-0 mat-row-actions">
+                      <button onClick={() => handleItemClick(item)} className="btn-ghost" aria-label="Abrir enlace">
+                        Abrir
+                      </button>
+                      <button onClick={() => copyAndShare(item)} className="btn-ghost" aria-label="Copiar y compartir por WhatsApp">
+                        <MessageCircle className="w-4 h-4" />
+                        Copiar y compartir
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         ))}
+
+        {/* App Download Section - Modern minimalist design */}
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3 className="text-xl font-semibold tracking-tight">App para grabar las tareas</h3>
+            <p className="text-sm text-slate-400">Aplicaciones recomendadas para gestión de tareas del equipo</p>
+          </div>
+          <div className="space-y-6">
+            <div>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400 w-5 h-5">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    <line x1="12" x2="12" y2="11" />
+                  </svg>
+                </div>
+                <div>
+                  <b className="text-base text-slate-100">Minute Data (Android)</b>
+                  <p className="text-xs text-slate-500">Aplicación para grabar y gestionar tareas del equipo</p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <a
+                  href={minuteDataAndroid}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 btn-primary text-sm font-medium flex items-center justify-center gap-2"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                    <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="11" r="3" />
+                  </svg>
+                  Google Play
+                </a>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400 w-5 h-5">
+                    <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="11" r="3" />
+                  </svg>
+                </div>
+                <div>
+                  <b className="text-base text-slate-100">Minute Data (iOS)</b>
+                  <p className="text-xs text-slate-500">Aplicación para grabar y gestionar tareas del equipo</p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <a
+                  href={minuteDataIOS}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 btn-primary text-sm font-medium flex items-center justify-center gap-2"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+                    <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="11" r="3" />
+                  </svg>
+                  App Store
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
