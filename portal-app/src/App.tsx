@@ -110,21 +110,33 @@ function useActiveLeads(userId: string | undefined) {
   return { leads, loading, error };
 }
 
+interface Leader {
+  id: string;
+  name: string;
+  score: number;
+  teamSize: number;
+  over100: number;
+  over150: number;
+}
+
 function useLeaderboard() {
-  const [leaders, setLeaders] = useState<{ id: string; name: string; count: number }[]>([]);
+  const [leaders, setLeaders] = useState<Leader[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchLeaderboard = async () => {
       try {
-        const { data, error } = await supabase.rpc('get_leaderboard');
+        const { data, error } = await supabase.rpc('get_ranking');
 
         if (error) throw error;
 
         const leaders = (data || []).map((r: any) => ({
           id: r.recruiter_id,
           name: r.recruiter_name || getInitials(r.recruiter_id),
-          count: Number(r.recruit_count) || 0,
+          score: Number(r.score) || 0,
+          teamSize: Number(r.team_size) || 0,
+          over100: Number(r.over_100) || 0,
+          over150: Number(r.over_150) || 0,
         }));
 
         setLeaders(leaders);
@@ -690,8 +702,16 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
   );
 }
 
-function TopRecruitersPreview({ leaders, currentUserId }: { leaders: { id: string; name: string; count: number }[]; currentUserId: string }) {
-  const maxCount = leaders[0]?.count || 1;
+function tierOf(score: number): { label: string; cls: string } {
+  if (score >= 60) return { label: 'Leyenda', cls: 'tier-legend' };
+  if (score >= 30) return { label: 'Élite', cls: 'tier-elite' };
+  if (score >= 12) return { label: 'Pro', cls: 'tier-pro' };
+  if (score > 0) return { label: 'Ascenso', cls: 'tier-rising' };
+  return { label: 'Novato', cls: 'tier-rookie' };
+}
+
+function TopRecruitersPreview({ leaders, currentUserId }: { leaders: Leader[]; currentUserId: string }) {
+  const maxScore = leaders[0]?.score || 1;
   const top3 = leaders.slice(0, 3);
 
   const avatarStyles = [
@@ -709,7 +729,8 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: { id: strin
       <div className="space-y-3">
         {top3.map((leader, index) => {
           const isCurrentUser = leader.id === currentUserId;
-          const percentage = Math.round((leader.count / maxCount) * 100);
+          const percentage = Math.max(6, Math.round((leader.score / maxScore) * 100));
+          const tier = tierOf(leader.score);
 
           return (
             <div key={leader.id} className={`rank-row ${isCurrentUser ? 'me' : ''}`}>
@@ -721,9 +742,13 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: { id: strin
               </div>
               <div className="meta">
                 <b>{leader.name}{isCurrentUser ? ' · Tú' : ''}</b>
+                <div className="sub">
+                  <span className={`tier ${tier.cls}`}>{tier.label}</span>
+                  <span className="dim">{leader.teamSize} en equipo</span>
+                </div>
                 <div className="prog"><i style={{ width: `${percentage}%` }} /></div>
               </div>
-              <span className="pts">{leader.count}</span>
+              <span className="pts">{leader.score}<small>pts</small></span>
             </div>
           );
         })}
@@ -1229,7 +1254,7 @@ function SidebarLeaderboard() {
           <div key={leader.id} className="flex items-center gap-2">
             <span className="text-xs font-bold text-rose-600 w-4">#{index + 1}</span>
             <span className="text-xs text-slate-700 truncate flex-1">{leader.name}</span>
-            <span className="text-xs text-slate-500">{leader.count}</span>
+            <span className="text-xs text-slate-500">{leader.score} pts</span>
           </div>
         ))}
       </div>
@@ -1278,7 +1303,7 @@ function LeaderboardSection() {
     );
   }
 
-  const maxCount = leaders[0]?.count || 1;
+  const maxCount = leaders[0]?.score || 1;
   const top3 = leaders.slice(0, 3);
   const rest = leaders.slice(3);
 
@@ -1288,7 +1313,9 @@ function LeaderboardSection() {
         <div>
           <p className="overline">Ranking de reclutadores</p>
           <h2>Reclutadores destacados</h2>
-          <p className="text-slate-500">Ordenados por cantidad de agentes reclutados</p>
+          <p className="text-slate-500">
+            Puntos por equipo y horas: 1 por persona · +2 sobre 100 h · +5 sobre 150 h
+          </p>
         </div>
       </div>
 
@@ -1301,6 +1328,7 @@ function LeaderboardSection() {
               'background:linear-gradient(135deg,#C7CEDB,#8E99AD)',
               'background:linear-gradient(135deg,#E08D5A,#B96A3C)',
             ];
+            const tier = tierOf(leader.score);
 
             return (
               <div key={leader.id} className={`pod ${posClass}`}>
@@ -1308,7 +1336,8 @@ function LeaderboardSection() {
                   {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
                 <b>{leader.name}</b>
-                <span>{leader.count} pts</span>
+                <span className={`tier ${tier.cls}`}>{tier.label}</span>
+                <span className="score">{leader.score} pts</span>
                 <div className="bar">{index + 1}</div>
               </div>
             );
@@ -1319,12 +1348,13 @@ function LeaderboardSection() {
       {rest.length > 0 && (
         <div className="glass panel mt-4">
           {rest.map((leader, idx) => {
-            const percentage = Math.round((leader.count / maxCount) * 100);
+            const percentage = Math.max(4, Math.round((leader.score / maxCount) * 100));
             const avatarColors = [
               'background:linear-gradient(135deg,#60A5FA,#3B82F6)',
               'background:linear-gradient(135deg,#34D399,#059669)',
               'background:linear-gradient(135deg,#A78BFA,#7C3AED)',
             ];
+            const tier = tierOf(leader.score);
 
             return (
               <div key={leader.id} className="rank-row">
@@ -1334,9 +1364,13 @@ function LeaderboardSection() {
                 </div>
                 <div className="meta">
                   <b>{leader.name}</b>
+                  <div className="sub">
+                    <span className={`tier ${tier.cls}`}>{tier.label}</span>
+                    <span className="dim">{leader.teamSize} equipo · {leader.over100}·100h · {leader.over150}·150h</span>
+                  </div>
                   <div className="prog"><i style={{ width: `${percentage}%` }} /></div>
                 </div>
-                <span className="pts">{leader.count}</span>
+                <span className="pts">{leader.score}<small>pts</small></span>
               </div>
             );
           })}
