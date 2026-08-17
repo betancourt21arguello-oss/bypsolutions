@@ -18,6 +18,12 @@ import {
   Moon,
   Link2,
   Copy,
+  Image,
+  Video,
+  ClipboardList,
+  Smartphone,
+  ExternalLink,
+  MessageSquare,
 } from 'lucide-react';
 
 const BUILD_VERSION = '2026-08-16-1786895359929';
@@ -1365,6 +1371,20 @@ function LeaderboardSection() {
   );
 }
 
+const MATERIAL_CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  flyers: Image,
+  videos: Video,
+  'text-copy': ClipboardList,
+  links: Link2,
+  'app-grabacion': Smartphone,
+};
+
+const MATERIAL_ITEM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  link: ExternalLink,
+  file: FileText,
+  text: MessageSquare,
+};
+
 function MaterialsSection() {
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
@@ -1410,132 +1430,132 @@ function MaterialsSection() {
   const minuteDataIOS = 'https://apps.apple.com/us/app/minute-data/id6760918280';
 
   return (
-    <div className="max-w-5xl mx-auto animate-fade-in bg-slate-950">
-      <div className="page-head">
+    <div className="max-w-5xl mx-auto animate-fade-in matsec">
+      <div className="mat-head">
+        <span className="mat-head-badge">
+          <FileText className="w-6 h-6" />
+        </span>
         <div>
           <p className="overline">Materiales de difusión</p>
-          <h2 className="text-3xl font-bold tracking-tight">Comparte y recluta</h2>
-          <p className="text-slate-400">Flyers, videos, textos y enlaces listos para usar</p>
+          <h2 className="mat-title">Comparte y recluta</h2>
+          <p className="mat-sub">Flyers, videos, textos y enlaces listos para usar</p>
         </div>
       </div>
 
-      <div className="space-y-8">
-        {materials.map((category) => (
-          <div key={category.id} className="glass panel">
-            <div className="panel-head">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">{category.icon}</span>
-                <div>
-                  <b>{category.title}</b>
-                  <p className="text-xs text-slate-400 mt-0.5">{category.items.length} materiales</p>
+      <div className="mat-stack">
+        {materials.map((category) => {
+          const CatIcon = MATERIAL_CATEGORY_ICONS[category.id] || FileText;
+          return (
+            <section key={category.id} className="matcat">
+              <header className="matcat-head">
+                <span className="mat-ic">
+                  <CatIcon className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="matcat-title">{category.title}</h3>
+                  <span className="mat-chip">{category.items.length} materiales</span>
                 </div>
-              </div>
-            </div>
-            <div className="divide-y divide-slate-800">
-              {category.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-4 py-3 last:border-b-0">
-                  <div className="min-w-0">
-                    <b className="block truncate">{item.title}</b>
-                    {item.description && (
-                      <p className="text-xs text-slate-400 truncate">{item.description}</p>
-                    )}
-                  </div>
-                  {item.type === 'text' ? (
-                    <button
-                      onClick={() => copyAndShare(item)}
-                      className="btn-ghost shrink-0"
-                      aria-label="Copiar y compartir por WhatsApp"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                        <rect x="9" y="9" width="13" height="13" rx="2" />
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                      </svg>
-                      Copiar y compartir
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-2 shrink-0 mat-row-actions">
-                      <button onClick={() => handleItemClick(item)} className="btn-ghost" aria-label="Abrir enlace">
-                        Abrir
-                      </button>
-                      <button onClick={() => copyAndShare(item)} className="btn-ghost" aria-label="Copiar y compartir por WhatsApp">
-                        <MessageCircle className="w-4 h-4" />
-                        Copiar y compartir
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
+              </header>
 
-        {/* App Download Section - Modern minimalist design */}
-        <div className="glass panel">
-          <div className="panel-head">
-            <h3 className="text-xl font-semibold tracking-tight">App para grabar las tareas</h3>
-            <p className="text-sm text-slate-400">Aplicaciones recomendadas para gestión de tareas del equipo</p>
-          </div>
-          <div className="space-y-6">
-            <div>
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400 w-5 h-5">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    <line x1="12" x2="12" y2="11" />
-                  </svg>
-                </div>
-                <div>
-                  <b className="text-base text-slate-100">Minute Data (Android)</b>
-                  <p className="text-xs text-slate-500">Aplicación para grabar y gestionar tareas del equipo</p>
-                </div>
+              <div className="mat-grid">
+                {category.items.map((item) => {
+                  const ItemIcon = MATERIAL_ITEM_ICONS[item.type] || FileText;
+                  return (
+                    <article key={item.id} className="matcard">
+                      <div className="matcard-top">
+                        <span className="matcard-ic">
+                          <ItemIcon className="w-4 h-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <b className="matcard-title">{item.title}</b>
+                          {item.description && (
+                            <p className="matcard-desc">{item.description}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="matcard-actions">
+                        {item.type === 'text' ? (
+                          <button
+                            onClick={() => copyAndShare(item)}
+                            className="btn-mat-ghost flex-1"
+                            aria-label="Copiar y compartir por WhatsApp"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            Copiar y compartir
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleItemClick(item)}
+                              className="btn-mat-primary flex-1"
+                              aria-label="Abrir enlace"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                              Abrir
+                            </button>
+                            <button
+                              onClick={() => copyAndShare(item)}
+                              className="btn-mat-ghost"
+                              aria-label="Copiar y compartir por WhatsApp"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-              <div className="flex gap-2">
-                <a
-                  href={minuteDataAndroid}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 btn-primary text-sm font-medium flex items-center justify-center gap-2"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                    <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
-                    <circle cx="12" cy="11" r="3" />
-                  </svg>
-                  Google Play
-                </a>
-              </div>
-            </div>
+            </section>
+          );
+        })}
 
-            <div>
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-lg bg-slate-800 flex items-center justify-center flex-shrink-0">
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-slate-400 w-5 h-5">
-                    <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
-                    <circle cx="12" cy="11" r="3" />
-                  </svg>
-                </div>
-                <div>
-                  <b className="text-base text-slate-100">Minute Data (iOS)</b>
-                  <p className="text-xs text-slate-500">Aplicación para grabar y gestionar tareas del equipo</p>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <a
-                  href={minuteDataIOS}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 btn-primary text-sm font-medium flex items-center justify-center gap-2"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-                    <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
-                    <circle cx="12" cy="11" r="3" />
-                  </svg>
-                  App Store
-                </a>
-              </div>
+        {/* App Download Section */}
+        <section className="matcat">
+          <header className="matcat-head">
+            <span className="mat-ic">
+              <Smartphone className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="matcat-title">App para grabar las tareas</h3>
+              <span className="mat-chip">Minute Data</span>
             </div>
+          </header>
+
+          <div className="mat-app-row">
+            <a
+              href={minuteDataAndroid}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-mat-store"
+            >
+              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+                <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="11" r="3" />
+              </svg>
+              <span>
+                <small>Disponible en</small>
+                Google Play
+              </span>
+            </a>
+            <a
+              href={minuteDataIOS}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-mat-store"
+            >
+              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+                <path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z" />
+                <path d="M10 2c1 .5 2 2 2 5" />
+              </svg>
+              <span>
+                <small>Disponible en</small>
+                App Store
+              </span>
+            </a>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
