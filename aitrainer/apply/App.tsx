@@ -91,9 +91,13 @@ Al marcar la casilla y continuar, confirmas que has leído, entendido y aceptas 
   businessName: "Nombre y Rubro del Negocio",
   businessNamePh: "Ej: Tienda el Sol - Retail",
   zoomOfficeTitle: "Oficina de Retiro ZOOM",
-  zoomOfficeInstruction: "Escribe la oficina ZOOM donde retirarás tu equipo de grabación (head mount).",
+  zoomOfficeInstruction: "Indica la oficina ZOOM donde retirarás tu equipo de grabación (head mount). Puedes escribirla o seleccionarla de la lista.",
+  zoomOfficeModeWrite: "Escribe la oficina de ZOOM",
+  zoomOfficeModeSelect: "Selecciona la oficina de Zoom",
   zoomOfficeLabel: "Escribe la oficina de ZOOM",
   zoomOfficePh: "Escribe la oficina ZOOM...",
+  zoomOfficeSelectLabel: "Selecciona la oficina de Zoom",
+  zoomOfficeSelectPh: "Selecciona tu oficina de Zoom",
   summaryTitle: "Confirma tu contacto interno",
   summarySubtitle: "Revisa tus datos antes de continuar al portal oficial de EmpowerLink.",
   submitting: "Analizando solicitud, por favor espera...",
@@ -185,6 +189,7 @@ export default function App() {
   const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
   const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
+  const [zoomOfficeMode, setZoomOfficeMode] = useState<"write" | "select">("write");
   const zoomOfficeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -867,43 +872,93 @@ export default function App() {
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
               {I18N.zoomOfficeInstruction}
             </p>
-            <div ref={zoomOfficeRef} className="relative">
-              <label className="label block mb-1">{I18N.zoomOfficeLabel}</label>
-              <input
-                className="field"
-                placeholder={I18N.zoomOfficePh}
-                value={zoomOfficeSearch}
-                onChange={(e) => {
-                  setZoomOfficeSearch(e.target.value);
-                  setShowZoomOfficeOptions(true);
+
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomOfficeMode("write");
+                  update({ step2_zoom_office: "" });
                 }}
-                onFocus={() => setShowZoomOfficeOptions(true)}
-              />
-              {showZoomOfficeOptions && zoomOfficeSearch && searchedZoomOffices.length > 0 && (
-                <div
-                  className="absolute z-10 mt-1 w-full bg-white border rounded-xl shadow-lg overflow-hidden"
-                  style={{ maxHeight: "240px", overflowY: "auto" }}
+                className={clsx(
+                  "card-select text-center py-3 text-sm font-semibold",
+                  zoomOfficeMode === "write" && "active"
+                )}
+              >
+                ✍️ {I18N.zoomOfficeModeWrite}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomOfficeMode("select");
+                  update({ step2_zoom_office: "" });
+                }}
+                className={clsx(
+                  "card-select text-center py-3 text-sm font-semibold",
+                  zoomOfficeMode === "select" && "active"
+                )}
+              >
+                📋 {I18N.zoomOfficeModeSelect}
+              </button>
+            </div>
+
+            {zoomOfficeMode === "write" ? (
+              <div ref={zoomOfficeRef} className="relative">
+                <label className="label block mb-1">{I18N.zoomOfficeLabel}</label>
+                <input
+                  className="field"
+                  placeholder={I18N.zoomOfficePh}
+                  value={zoomOfficeSearch}
+                  onChange={(e) => {
+                    setZoomOfficeSearch(e.target.value);
+                    setShowZoomOfficeOptions(true);
+                  }}
+                  onFocus={() => setShowZoomOfficeOptions(true)}
+                />
+                {showZoomOfficeOptions && zoomOfficeSearch && searchedZoomOffices.length > 0 && (
+                  <div
+                    className="absolute z-10 mt-1 w-full bg-white border rounded-xl shadow-lg overflow-hidden"
+                    style={{ maxHeight: "240px", overflowY: "auto" }}
+                  >
+                    {searchedZoomOffices.map((o, i) => (
+                      <div
+                        key={`${o.nombre}-${i}`}
+                        className="px-4 py-2.5 cursor-pointer hover:bg-gray-50 text-sm"
+                        style={{ borderBottom: "1px solid var(--line)" }}
+                        onClick={() => {
+                          update({ step2_zoom_office: o.nombre });
+                          setZoomOfficeSearch("");
+                          setShowZoomOfficeOptions(false);
+                        }}
+                      >
+                        <p className="font-medium">{o.nombre}</p>
+                        <p className="text-xs" style={{ color: "var(--muted)" }}>
+                          {o.ciudad}, {o.estado}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <label className="label block mb-1">{I18N.zoomOfficeSelectLabel}</label>
+                <select
+                  className="field"
+                  value={form.step2_zoom_office}
+                  onChange={(e) => update({ step2_zoom_office: e.target.value })}
                 >
-                  {searchedZoomOffices.map((o, i) => (
-                    <div
-                      key={`${o.nombre}-${i}`}
-                      className="px-4 py-2.5 cursor-pointer hover:bg-gray-50 text-sm"
-                      style={{ borderBottom: "1px solid var(--line)" }}
-                      onClick={() => {
-                        update({ step2_zoom_office: o.nombre });
-                        setZoomOfficeSearch("");
-                        setShowZoomOfficeOptions(false);
-                      }}
-                    >
-                      <p className="font-medium">{o.nombre}</p>
-                      <p className="text-xs" style={{ color: "var(--muted)" }}>
-                        {o.ciudad}, {o.estado}
-                      </p>
-                    </div>
+                  <option value="">{I18N.zoomOfficeSelectPh}</option>
+                  {filteredZoomOffices.map((o, i) => (
+                    <option key={`${o.nombre}-${i}`} value={o.nombre}>
+                      {o.nombre} — {o.ciudad}, {o.estado}
+                    </option>
                   ))}
-                </div>
-              )}
-              {form.step2_zoom_office && (
+                </select>
+              </div>
+            )}
+
+            {form.step2_zoom_office && (
                 <div
                   className="mt-3 p-3 rounded-xl text-xs"
                   style={{
@@ -928,7 +983,6 @@ export default function App() {
                   })()}
                 </div>
               )}
-            </div>
 
             <div className="mt-6 pt-4" style={{ borderTop: "1px solid var(--line)" }}>
               <h3 className="text-sm font-bold mb-2">{I18N.summaryTitle}</h3>
