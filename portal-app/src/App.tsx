@@ -117,37 +117,15 @@ function useLeaderboard() {
   useEffect(() => {
     const fetchLeaderboard = async () => {
       try {
-        // Fetch ALL recruits with recruiter_id (not just last 7 days)
-        const { data: recruitsData, error: recruitsError } = await supabase
-          .from('recruits')
-          .select('recruiter_id')
-          .not('recruiter_id', 'is', null);
+        const { data, error } = await supabase.rpc('get_leaderboard');
 
-        if (recruitsError) throw recruitsError;
+        if (error) throw error;
 
-        // Count how many recruits each recruiter has
-        const counts: Record<string, number> = {};
-        for (const r of recruitsData || []) {
-          if (r.recruiter_id) {
-            counts[r.recruiter_id] = (counts[r.recruiter_id] || 0) + 1;
-          }
-        }
-
-        // Fetch ALL recruiters
-        const { data: recruitersData, error: recruitersError } = await supabase
-          .from('recruiters')
-          .select('id, full_name');
-
-        if (recruitersError) throw recruitersError;
-
-        // Build the full leaderboard: every recruiter with their recruit count (0 if none)
-        const leaders = (recruitersData || [])
-          .map((r: any) => ({
-            id: r.id,
-            name: r.full_name || getInitials(r.id),
-            count: counts[r.id] || 0,
-          }))
-          .sort((a, b) => b.count - a.count);
+        const leaders = (data || []).map((r: any) => ({
+          id: r.recruiter_id,
+          name: r.recruiter_name || getInitials(r.recruiter_id),
+          count: Number(r.recruit_count) || 0,
+        }));
 
         setLeaders(leaders);
       } catch (err: any) {
@@ -180,10 +158,7 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     const fetchTeam = async () => {
       if (!recruiterId) return;
       try {
-        const { data, error } = await supabase
-          .from('equipo_empowerlink')
-          .select('nombre, horas_aprobadas, no_aprobadas, supervisor, flag')
-          .eq('supervisor', recruiterId);
+        const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
 
         if (error) throw error;
         setTeam(data || []);
@@ -1425,10 +1400,6 @@ function MaterialsSection() {
     }
   };
 
-  // App store links
-  const minuteDataAndroid = 'https://play.google.com/store/apps/details?id=com.bakerdata.minute&pli=1';
-  const minuteDataIOS = 'https://apps.apple.com/us/app/minute-data/id6760918280';
-
   return (
     <div className="max-w-5xl mx-auto animate-fade-in matsec">
       <div className="mat-head">
@@ -1510,52 +1481,6 @@ function MaterialsSection() {
             </section>
           );
         })}
-
-        {/* App Download Section */}
-        <section className="matcat">
-          <header className="matcat-head">
-            <span className="mat-ic">
-              <Smartphone className="w-5 h-5" />
-            </span>
-            <div className="min-w-0">
-              <h3 className="matcat-title">App para grabar las tareas</h3>
-              <span className="mat-chip">Minute Data</span>
-            </div>
-          </header>
-
-          <div className="mat-app-row">
-            <a
-              href={minuteDataAndroid}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-mat-store"
-            >
-              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-                <path d="M22 11v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h7l2-3h2l2 3h7a2 2 0 0 1 2 2z" />
-                <circle cx="12" cy="11" r="3" />
-              </svg>
-              <span>
-                <small>Disponible en</small>
-                Google Play
-              </span>
-            </a>
-            <a
-              href={minuteDataIOS}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-mat-store"
-            >
-              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-                <path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z" />
-                <path d="M10 2c1 .5 2 2 2 5" />
-              </svg>
-              <span>
-                <small>Disponible en</small>
-                App Store
-              </span>
-            </a>
-          </div>
-        </section>
       </div>
     </div>
   );
