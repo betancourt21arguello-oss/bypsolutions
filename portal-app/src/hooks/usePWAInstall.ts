@@ -9,7 +9,6 @@ export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [showInstallPrompt, setShowInstallPrompt] = useState(false);
 
   useEffect(() => {
     // Detect mobile device (UA + touch capability)
@@ -28,16 +27,16 @@ export function usePWAInstall() {
     setIsInstalled(isStandalone);
 
     const handleBeforeInstallPrompt = (e: Event) => {
+      // Capture the event so we can trigger the prompt later from a USER GESTURE
+      // (a click on the custom "Instalar" button). Calling prompt() here would throw
+      // NotAllowedError because beforeinstallprompt is not a user gesture.
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      // Automatically show the install prompt when available
-      setShowInstallPrompt(true);
     };
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      setShowInstallPrompt(false);
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -49,22 +48,7 @@ export function usePWAInstall() {
     };
   }, []);
 
-  // Auto-prompt on mount if we have a deferred prompt and are on mobile
-  useEffect(() => {
-    if (isMobile && deferredPrompt && !isInstalled && showInstallPrompt) {
-      const promptAndHandle = async () => {
-        await deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
-        if (choice.outcome === 'accepted') {
-          setIsInstalled(true);
-        }
-        setDeferredPrompt(null);
-        setShowInstallPrompt(false);
-      };
-      promptAndHandle();
-    }
-  }, [isMobile, deferredPrompt, isInstalled, showInstallPrompt]);
-
+  // Only invoked from a click handler (user gesture) — required by the browser.
   const promptInstall = async () => {
     if (!deferredPrompt) return;
     await deferredPrompt.prompt();
@@ -74,14 +58,12 @@ export function usePWAInstall() {
       setIsInstalled(true);
     }
     setDeferredPrompt(null);
-    setShowInstallPrompt(false);
   };
 
   return {
     canInstall: isMobile && !!deferredPrompt && !isInstalled,
     isInstalled,
     isMobile,
-    showInstallPrompt,
     promptInstall,
   };
 }

@@ -783,6 +783,9 @@ function DashboardSection({ user }: DashboardProps) {
   const { leaders } = useLeaderboard();
   const { team, loading: teamLoading, error: teamError, totalHorasAprobadas, totalHorasNoAprobadas, sin100Horas, con100Horas } = useEquipoEmpowerlink(user.id);
 
+  const flaggedMembers = team.filter((m) => !!(m.flag && m.flag.trim()));
+  const hasFlags = flaggedMembers.length > 0;
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -852,6 +855,39 @@ function DashboardSection({ user }: DashboardProps) {
           <p className="text-slate-500">Gestiona tu equipo y horas aprobadas.</p>
         </div>
       </div>
+
+      {team.length > 0 && (
+        <div className="status-banner glass animate-fade-in">
+          <div className="status-row">
+            <span className="status-icon">{hasFlags ? '⚠️' : '✓'}</span>
+            <div>
+              <p className="overline">Estado del equipo</p>
+              <span className={`status-pill ${hasFlags ? 'pendiente' : 'aprobado'}`}>
+                {hasFlags ? 'Pendiente' : 'Aprobado'}
+              </span>
+            </div>
+          </div>
+
+          {hasFlags && (
+            <div className="urgent-alert" role="alert" aria-live="assertive">
+              <div className="urgent-alert-head">
+                <span className="urgent-dot" />
+                <strong>Atención inmediata requerida</strong>
+                <span className="urgent-count">{flaggedMembers.length}</span>
+              </div>
+              <ul className="urgent-list">
+                {flaggedMembers.map((m) => (
+                  <li key={m.nombre} className="urgent-item">
+                    <span className="urgent-name">{m.nombre}</span>
+                    <span className="urgent-flag">{m.flag}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="urgent-foot">Estos elementos deben resolverse cuanto antes, sin excepción.</p>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="kpis">
         <KPICard
