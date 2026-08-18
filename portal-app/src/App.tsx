@@ -1361,7 +1361,7 @@ function LeaderboardSection() {
             return (
               <div key={leader.id} className="rank-row">
                 <span className="pos">{idx + 4}</span>
-                <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', ...(avatarColors[idx % 3] as any) }}>
+                <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', background: avatarColors[idx % 3].replace('background:', '') }}>
                   {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="meta">
