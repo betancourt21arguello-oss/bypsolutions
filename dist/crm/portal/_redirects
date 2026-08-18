@@ -24,5 +24,11 @@
 /portal-app /portal-app/index.html 200
 /portal-app/* /portal-app/index.html 200
 
+# ---------- AITRAINER - APPLY FORM ----------
+/aitrainer/apply/* /aitrainer/apply/index.html 200
+
+# ---------- AITRAINER - FORM ----------
+/form/* /form/index.html 200
+
 # ---------- ROOT ----------
 /* /index.html 200
