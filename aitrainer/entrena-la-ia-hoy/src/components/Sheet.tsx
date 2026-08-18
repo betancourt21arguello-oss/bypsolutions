@@ -1,14 +1,10 @@
-import { useEffect, useState } from "react";
 import { ArrowUpRight, LiveDot } from "./ui";
 
 const DOSSIER_URL = "https://bypsolutionsbpo.com/aitrainer/";
 
 export default function Sheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [loaded, setLoaded] = useState(false);
-
   useEffect(() => {
     if (!open) return;
-    setLoaded(false);
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -64,22 +60,21 @@ export default function Sheet({ open, onClose }: { open: boolean; onClose: () =>
 
           {/* contenido */}
           <div className="relative flex-1 bg-ink2">
-            {!loaded && (
-              <div className="absolute inset-0 grid place-items-center">
-                <div className="text-center">
-                  <span className="mx-auto block size-8 animate-spin rounded-full border-2 border-cream/20 border-t-signal" />
-                  <p className="mt-3 font-mono text-[10px] tracking-[0.22em] text-cream/60">
-                    CARGANDO DOSSIER…
-                  </p>
-                </div>
+            <div className="absolute inset-0 grid place-items-center">
+              <div className="text-center">
+                <p className="font-mono text-[10px] tracking-[0.22em] text-cream/60">
+                  EL DOSSIER SE ABRE EN UNA PESTAÑA SEPARADA
+                </p>
+                <a
+                  href={DOSSIER_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-signal bg-paper px-4 py-2 font-mono text-[10px] tracking-[0.14em] text-ink transition-colors hover:bg-signal hover:text-paper"
+                >
+                  ABRIR EN PESTAÑA <ArrowUpRight />
+                </a>
               </div>
-            )}
-            <iframe
-              src={DOSSIER_URL}
-              title="Dossier del puesto — Agente de recolección de video POV"
-              className="h-full w-full border-0 bg-white"
-              onLoad={() => setLoaded(true)}
-            />
+            </div>
           </div>
 
           {/* pie */}
@@ -93,7 +88,7 @@ export default function Sheet({ open, onClose }: { open: boolean; onClose: () =>
               ABRIR EN PESTAÑA <ArrowUpRight />
             </a>
             <span className="hidden font-mono text-[9px] tracking-[0.14em] text-faint sm:inline">
-              DESLIZA DENTRO DEL PANEL · ESC PARA CERRAR
+              ESC PARA CERRAR
             </span>
           </div>
         </div>

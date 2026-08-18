@@ -101,4 +101,11 @@ try {
   console.warn(`copy-for-deploy apply:`, e.message);
 }
 
+try {
+  mkdirSync("dist/aitrainer/entrena-la-ia-hoy", { recursive: true });
+  copyFileSync("favicon.ico", "dist/aitrainer/entrena-la-ia-hoy/favicon.ico");
+} catch (e) {
+  console.warn(`copy-for-deploy entrena-la-ia-hoy favicon:`, e.message);
+}
+
 console.log("Deploy assets prepared");
