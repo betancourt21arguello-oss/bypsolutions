@@ -40,9 +40,53 @@ function faviconPlugin() {
   };
 }
 
+// Copy PWA assets (manifest, service worker, icons) to the build output.
+// publicDir is disabled, so these must be copied manually.
+function pwaAssetsPlugin() {
+  const pwaSrc = path.resolve(__dirname, "portal-app/public");
+  let outDir = "";
+  return {
+    name: "portal-pwa-assets",
+    configResolved(cfg) {
+      outDir = cfg.build.outDir;
+    },
+    closeBundle() {
+      if (!outDir) return;
+      const copyFile = (src, dest) => {
+        if (!fs.existsSync(src)) return;
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.copyFileSync(src, dest);
+      };
+      const copyDir = (srcDir, destDir) => {
+        if (!fs.existsSync(srcDir)) return;
+        fs.mkdirSync(destDir, { recursive: true });
+        for (const entry of fs.readdirSync(srcDir)) {
+          const srcPath = path.join(srcDir, entry);
+          const destPath = path.join(destDir, entry);
+          if (fs.statSync(srcPath).isDirectory()) {
+            copyDir(srcPath, destPath);
+          } else {
+            fs.copyFileSync(srcPath, destPath);
+          }
+        }
+      };
+
+      // Manifest + service worker
+      copyFile(path.join(pwaSrc, "manifest.webmanifest"), path.join(outDir, "manifest.webmanifest"));
+      copyFile(path.join(pwaSrc, "sw.js"), path.join(outDir, "sw.js"));
+
+      // PWA icons (android + ios)
+      const iconsSrc = path.join(pwaSrc, "materials/iconspwa");
+      const iconsDest = path.join(outDir, "icons");
+      copyDir(path.join(iconsSrc, "android"), path.join(iconsDest, "android"));
+      copyDir(path.join(iconsSrc, "ios"), path.join(iconsDest, "ios"));
+    },
+  };
+}
+
 export default defineConfig({
   root: path.resolve(__dirname, "portal-app"),
-  plugins: [react(), tailwindcss(), faviconPlugin()],
+  plugins: [react(), tailwindcss(), faviconPlugin(), pwaAssetsPlugin()],
   base: "/portal-app/",
   publicDir: false,
   build: {

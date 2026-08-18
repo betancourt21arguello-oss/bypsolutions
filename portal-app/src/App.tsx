@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
+import { InstallPWA } from './components/InstallPWA';
 import { materials, type MaterialCategory, type MaterialItem } from './data/materials';
 import {
   ChevronLeft,
@@ -261,6 +262,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
+      <InstallPWA />
       {!isAuthenticated ? (
         <LoginSection
           onLogin={handleLogin}
