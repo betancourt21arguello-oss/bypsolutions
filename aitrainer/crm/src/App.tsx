@@ -81,6 +81,8 @@ export default function App() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [accountApproved, setAccountApproved] = useState(false);
+
   // Check for existing session on mount
   useEffect(() => {
     const checkSession = async () => {
@@ -135,6 +137,24 @@ export default function App() {
       subscription?.unsubscribe();
     };
   }, []);
+
+  // Auto-redirect: after 10s on the portal, show "Cuenta Aprobada" and go to portal-app
+  useEffect(() => {
+    if (!loggedInUser) return;
+
+    const showTimer = window.setTimeout(() => {
+      setAccountApproved(true);
+    }, 10000);
+
+    const redirectTimer = window.setTimeout(() => {
+      window.location.href = "https://bypsolutionsbpo.com/portal-app/";
+    }, 12000);
+
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(redirectTimer);
+    };
+  }, [loggedInUser]);
 
   const handleLogout = async () => {
     if (supabase) {
@@ -253,6 +273,19 @@ export default function App() {
             <h3 className="text-base font-bold text-pastel-text mb-3">
               Próximos pasos
             </h3>
+
+            {accountApproved && (
+              <div
+                className="mb-4 p-4 rounded-2xl text-center font-bold text-base"
+                style={{
+                  background: "rgba(34,153,84,0.14)",
+                  border: "1px solid rgba(34,153,84,0.4)",
+                  color: "var(--good)",
+                }}
+              >
+                Cuenta Aprobada
+              </div>
+            )}
             <ul className="space-y-2 text-sm text-pastel-muted">
               <li className="flex items-start gap-2">
                 <span className="text-good mt-0.5">✓</span>
