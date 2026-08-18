@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowUpRight, LiveDot } from "./ui";
 
 const DOSSIER_URL = "https://bypsolutionsbpo.com/aitrainer/";
