@@ -1,0 +1,3 @@
+[     160ms] [LOG] [Portal App] Build: 2026-08-16-1786895359929 @ http://localhost:4173/portal-app/assets/index-0PhMuf8x.js:35
+[     161ms] [LOG] app version 2.5.4 @ http://localhost:4173/portal-app/assets/index-0PhMuf8x.js:35
+[     286ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://localhost:4173/portal-app/:0

@@ -1,0 +1,26 @@
+- generic [ref=f3e5]:
+  - generic [ref=f3e7]:
+    - generic [ref=f3e8]:
+      - img "ByP Solutions" [ref=f3e11]
+      - heading "Bienvenido" [level=1] [ref=f3e12]
+      - paragraph [ref=f3e13]: Inicia sesión en el Portal de Reclutadores
+    - generic [ref=f3e15]:
+      - generic [ref=f3e16]:
+        - generic [ref=f3e17]: Correo electrónico
+        - textbox "tu@email.com" [ref=f3e19]
+      - generic [ref=f3e20]:
+        - generic [ref=f3e21]: Contraseña
+        - generic [ref=f3e22]:
+          - textbox "••••••••" [ref=f3e23]
+          - button "Mostrar contraseña" [ref=f3e24] [cursor=pointer]
+      - generic [ref=f3e28]:
+        - generic [ref=f3e29] [cursor=pointer]:
+          - checkbox "Recordarme" [ref=f3e30]
+          - generic [ref=f3e31]: Recordarme
+        - button "¿Olvidaste tu contraseña?" [ref=f3e32] [cursor=pointer]
+      - button "Iniciar sesión" [ref=f3e33] [cursor=pointer]
+    - paragraph [ref=f3e36]: © 2024 ByP Solutions. Todos los derechos reservados.
+  - generic [ref=f3e38]:
+    - img "ByP Solutions" [ref=f3e41]
+    - heading "ByP Solutions" [level=2] [ref=f3e42]
+    - paragraph [ref=f3e43]: Gestiona tus leads, comparte enlaces de afiliado y haz crecer tu red de reclutamiento.
