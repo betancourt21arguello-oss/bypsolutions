@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import TopBar from "./components/TopBar";
+import Hero from "./components/Hero";
+import AdVideo from "./components/AdVideo";
+import JobDetails from "./components/JobDetails";
+import LeadForm from "./components/LeadForm";
+import Sheet from "./components/Sheet";
+import { ArrowRight, LiveDot, Ticker } from "./components/ui";
+import { useLiveCount } from "./hooks";
+import { cn } from "./utils/cn";
+
+const TICKER_ITEMS = [
+  "COCINAR",
+  "LIMPIAR",
+  "ORGANIZAR",
+  "DOBLAR ROPA",
+  "FREGAR PLATOS",
+  "COCER PASTA",
+  "PELAR VERDURAS",
+  "PLANCHAR",
+  "ORDENAR",
+  "GUARDAR COMPRA",
+];
+
+export default function App() {
+  const [dossier, setDossier] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [past, setPast] = useState(false);
+  const { count } = useLiveCount();
+
+  useEffect(() => {
+    const onScroll = () => setPast(window.scrollY > 620);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const openDossier = () => setDossier(true);
+  const showBar = past && !submitted;
+
+  return (
+    <div id="top" className="min-h-screen">
+      <div aria-hidden="true" className="noise-overlay" />
+
+      <TopBar />
+
+      <main>
+        <Hero count={count} onDossier={openDossier} />
+        <Ticker items={TICKER_ITEMS} />
+        <AdVideo />
+        <JobDetails onDossier={openDossier} />
+        <LeadForm onSubmitted={() => setSubmitted(true)} onDossier={openDossier} />
+      </main>
+
+      <footer className="bg-ink text-cream">
+        <div className="mx-auto max-w-6xl px-4 py-10">
+          <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="font-display text-lg font-bold">
+                ByP<span className="text-signal">/</span>Solutions
+              </p>
+              <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-cream/50">
+                OPERADORES IA · VENEZUELA
+              </p>
+              <a
+                href="mailto:contacto@bysolutions.com"
+                className="mt-3 inline-block font-mono text-[11px] text-cream/70 underline decoration-cream/30 underline-offset-4 transition-colors hover:text-cream"
+              >
+                contacto@bysolutions.com
+              </a>
+            </div>
+            <div className="flex flex-col items-start gap-2.5 font-mono text-[10px] tracking-[0.14em] text-cream/45 sm:items-end">
+              <button
+                type="button"
+                onClick={openDossier}
+                className="underline decoration-cream/30 underline-offset-4 transition-colors hover:text-cream"
+              >
+                DOSSIER DEL PUESTO ↗
+              </button>
+              <span>GUÍA DEL OPERADOR POV · v1.0</span>
+              <span>© {new Date().getFullYear()} BYP SOLUTIONS · DERECHOS RESERVADOS</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* barra CTA fija (mobile) */}
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 bg-ink pb-[env(safe-area-inset-bottom)] shadow-[0_-14px_40px_-18px_rgba(23,19,11,0.7)] transition-transform duration-500",
+          showBar ? "translate-y-0" : "translate-y-full",
+        )}
+      >
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <span className="flex min-w-0 items-center gap-2 font-mono text-[10px] tracking-[0.12em] text-cream/70">
+            <LiveDot />
+            <span className="truncate">
+              {count != null
+                ? `${count.toLocaleString("es-VE")} PERSONAS YA EN EL EQUIPO`
+                : "PROYECTO ACTIVO · VENEZUELA"}
+            </span>
+          </span>
+          <a
+            href="#formulario"
+            className="group inline-flex shrink-0 items-center gap-2 rounded-md bg-signal px-4 py-2.5 font-display text-[13px] font-semibold text-cream transition-colors hover:bg-signaldeep active:scale-[0.98]"
+          >
+            Aplicar ahora <ArrowRight className="size-3.5" />
+          </a>
+        </div>
+      </div>
+
+      <Sheet open={dossier} onClose={() => setDossier(false)} />
+    </div>
+  );
+}
