@@ -31,11 +31,15 @@ export default defineConfig({
     } as any,
   ],
   base: "https://bypsolutionsbpo.com/aitrainer/crm/",
+  publicDir: path.resolve(__dirname, "aitrainer/media"),
   build: {
     emptyOutDir: false,
     outDir: "dist/aitrainer/crm",
     rollupOptions: {
       input: path.resolve(__dirname, "aitrainer/crm/index.html"),
+      output: {
+        assetFileNames: "assets/[name].[ext]",
+      },
     },
   },
   resolve: {
