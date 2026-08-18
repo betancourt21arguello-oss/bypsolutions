@@ -36,14 +36,16 @@ export interface LeadPayload {
   fit_score: number;
 }
 
-/** Cuenta registros únicos (nombre = PK) en equipo_empowerlink. */
+/** Cuenta registros únicos (nombre = PK) en equipo_empowerlink.
+ *  Usa la RPC pública get_equipo_count() (SECURITY DEFINER) porque la tabla
+ *  tiene RLS habilitado y el sitio web consulta con la clave anon: un SELECT
+ *  directo devolvería 0 por la política supervisor_read_own_team. La RPC solo
+ *  expone el número, nunca las filas subyacentes. */
 export async function countEquipo(): Promise<number | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("equipo_empowerlink")
-    .select("nombre", { head: true, count: "exact" });
+  const { data, error } = await supabase.rpc("get_equipo_count");
   if (error) throw new Error(error.message);
-  return ((data as unknown as { count?: number } | null)?.count ?? 0);
+  return typeof data === "number" ? data : 0;
 }
 
 /** Guarda la solicitud en "formulario-aitrainer". */
