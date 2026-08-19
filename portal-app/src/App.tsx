@@ -69,6 +69,15 @@ function getInitials(id: string): string {
   return `Recrutador ${id.slice(0, 4)}`;
 }
 
+// A member's `flag` is considered "blocking" (renders as Pendiente / red alert)
+// only when it is a non-empty value that is NOT the informational
+// "datos bancarios" note. An empty flag, or "datos bancarios", means the
+// member is fine and should show as Aprobado (green).
+function isBlockingFlag(flag: string | null): boolean {
+  if (!flag || !flag.trim()) return false;
+  return flag.trim().toLowerCase() !== 'datos bancarios';
+}
+
 function useActiveLeads(userId: string | undefined) {
   const [leads, setLeads] = useState<Ailead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -693,8 +702,8 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
                   {member.flag ? ` · ${member.flag}` : ''}
                 </span>
               </div>
-              <span className={`chip ${member.horas_aprobadas ? 'green' : 'amber'}`}>
-                {member.horas_aprobadas ? 'Aprobado' : 'Pendiente'}
+              <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
+                {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
               </span>
             </div>
           ))}
@@ -783,7 +792,7 @@ function DashboardSection({ user }: DashboardProps) {
   const { leaders } = useLeaderboard();
   const { team, loading: teamLoading, error: teamError, totalHorasAprobadas, totalHorasNoAprobadas, sin100Horas, con100Horas } = useEquipoEmpowerlink(user.id);
 
-  const flaggedMembers = team.filter((m) => !!(m.flag && m.flag.trim()));
+  const flaggedMembers = team.filter((m) => isBlockingFlag(m.flag));
   const hasFlags = flaggedMembers.length > 0;
 
   useEffect(() => {
