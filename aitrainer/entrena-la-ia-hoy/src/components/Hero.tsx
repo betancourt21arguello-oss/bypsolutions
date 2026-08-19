@@ -1,7 +1,7 @@
 ﻿import { useCountUp, useScramble } from "../hooks";
 import { ArrowRight, ArrowUpRight, CornerTicks, LiveDot, Reveal, Tag } from "./ui";
 
-const TITLE = "Ingreso constante entrenando IA: tu rutina diaria, grabada en primera persona";
+const TITLE = "Proyecto Remoto de Recolección de Datos: Operador de Data Entry Visual (IA)";
 
 const CHIPS = ["$200–$448 / MES", "HEADMOUNT GRATIS", "≈ 6 H AL DÍA", "100% REMOTO · VENEZUELA"];
 
@@ -25,6 +25,10 @@ export default function Hero({
         <h1 className="mt-4 font-display text-[2.3rem] font-bold leading-[1.04] tracking-tight sm:text-5xl lg:text-[3.4rem]">
           {title}
         </h1>
+
+        <p className="text-base font-medium text-mute sm:text-lg">
+          Participa en un estudio operativo capturando rutinas en primera persona. Tus métricas de video entrenan a la próxima generación de robótica doméstica
+        </p>
 
         <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-mute sm:text-base">
           Buscamos personas <strong className="font-semibold text-ink">serias y constantes</strong> para

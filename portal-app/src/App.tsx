@@ -473,8 +473,8 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
           <div className="w-full max-w-md animate-fade-in">
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center mb-4">
-              <div className="w-20 h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden">
-                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-16 h-16 object-contain" />
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden">
+                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
               </div>
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
@@ -648,8 +648,8 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
       <div className="hidden md:flex items-center justify-center login-brand-panel p-8 relative">
         <div className="max-w-md text-center">
           <div className="mb-6">
-            <div className="w-24 h-24 rounded-2xl bg-white flex items-center justify-center overflow-hidden mx-auto">
-              <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-20 h-20 object-contain" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden mx-auto">
+              <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">ByP Solutions</h2>
