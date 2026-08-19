@@ -24,6 +24,8 @@ import {
   ClipboardList,
   Smartphone,
   ExternalLink,
+  ChevronDown,
+  HelpCircle,
   MessageSquare,
 } from 'lucide-react';
 
@@ -142,31 +144,40 @@ function useActiveLeads(userId: string | undefined) {
 interface Leader {
   id: string;
   name: string;
+  shortName: string;
   score: number;
   teamSize: number;
   over100: number;
   over150: number;
+  positionChange: number;
 }
 
-function useLeaderboard() {
+function useLeaderboard(period: string = 'global') {
   const [leaders, setLeaders] = useState<Leader[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchLeaderboard = async () => {
       try {
-        const { data, error } = await supabase.rpc('get_ranking');
+        const { data, error } = await supabase.rpc('get_ranking', { p_period: period });
 
         if (error) throw error;
 
-        const leaders = (data || []).map((r: any) => ({
-          id: r.recruiter_id,
-          name: r.recruiter_name || getInitials(r.recruiter_id),
-          score: Number(r.score) || 0,
-          teamSize: Number(r.team_size) || 0,
-          over100: Number(r.over_100) || 0,
-          over150: Number(r.over_150) || 0,
-        }));
+        const leaders = (data || []).map((r: any) => {
+          const full = r.recruiter_name || '';
+          const parts = full.trim().split(/\s+/);
+          const short = parts.length >= 2 ? `${parts[0]} ${parts[1]}` : full;
+          return {
+            id: r.recruiter_id,
+            name: full,
+            shortName: short,
+            score: Number(r.score) || 0,
+            teamSize: Number(r.team_size) || 0,
+            over100: Number(r.over_100) || 0,
+            over150: Number(r.over_150) || 0,
+            positionChange: Number(r.position_change) || 0,
+          };
+        });
 
         setLeaders(leaders);
       } catch (err: any) {
@@ -177,7 +188,7 @@ function useLeaderboard() {
     };
 
     fetchLeaderboard();
-  }, []);
+  }, [period]);
 
   return { leaders, loading };
 }
@@ -736,7 +747,6 @@ function tierOf(score: number): { label: string; cls: string } {
   if (score >= 60) return { label: 'Leyenda', cls: 'tier-legend' };
   if (score >= 30) return { label: 'Élite', cls: 'tier-elite' };
   if (score >= 12) return { label: 'Pro', cls: 'tier-pro' };
-  if (score > 0) return { label: 'Ascenso', cls: 'tier-rising' };
   return { label: 'Novato', cls: 'tier-rookie' };
 }
 
@@ -884,7 +894,7 @@ function DashboardSection({ user }: DashboardProps) {
         </div>
       </div>
 
-      {team.length > 0 && (
+      {team.length > 0 && hasFlags && (
         <div className="status-banner glass animate-fade-in">
           <div className="status-row">
             <span className="status-icon">{hasFlags ? '⚠️' : '✓'}</span>
@@ -1317,7 +1327,16 @@ function SidebarLeaderboard() {
 }
 
 function LeaderboardSection() {
-  const { leaders, loading } = useLeaderboard();
+  const [period, setPeriod] = useState('global');
+  const [showRules, setShowRules] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { leaders, loading } = useLeaderboard(period);
+
+  const periods: { key: string; label: string }[] = [
+    { key: 'weekly', label: 'Semanal' },
+    { key: 'monthly', label: 'Mensual' },
+    { key: 'global', label: 'Global' },
+  ];
 
   if (loading) {
     return (
@@ -1357,42 +1376,85 @@ function LeaderboardSection() {
     );
   }
 
-  const maxCount = leaders[0]?.score || 1;
   const top3 = leaders.slice(0, 3);
   const rest = leaders.slice(3);
+
+  const smartName = (name: string): string => {
+    const parts = name.trim().split(/\s+/);
+    return parts.length >= 2 ? `${parts[0]} ${parts[1]}` : name;
+  };
 
   return (
     <div className="max-w-5xl mx-auto">
       <div className="page-head">
         <div>
           <p className="overline">Ranking de reclutadores</p>
-          <h2>Reclutadores destacados</h2>
-          <p className="text-slate-500">
-            Puntos por equipo y horas: 1 por persona · +2 sobre 100 h · +5 sobre 150 h
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <h2>Reclutadores destacados</h2>
+            <button
+              onClick={() => setShowRules(true)}
+              className="info-icon-btn"
+              aria-label="Ver reglas de puntuación"
+              title="Cómo se calculan los puntos"
+            >
+              <HelpCircle style={{ width: 16, height: 16 }} />
+            </button>
+          </div>
+        </div>
+        <div className="period-pills">
+          {periods.map(p => (
+            <button
+              key={p.key}
+              className={`period-pill ${period === p.key ? 'active' : ''}`}
+              onClick={() => setPeriod(p.key)}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
+
+      {showRules && (
+        <div className="bottom-sheet-overlay" onClick={() => setShowRules(false)}>
+          <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
+            <div className="bottom-sheet-handle" />
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Cómo se calculan los puntos</h3>
+            <ul style={{ fontSize: 13.5, lineHeight: 1.7, paddingLeft: 18, color: 'var(--text-2)' }}>
+              <li><strong style={{ color: 'var(--text)' }}>+1 punto</strong> por cada persona en tu equipo</li>
+              <li><strong style={{ color: 'var(--text)' }}>+2 puntos</strong> extra por persona con ≥ 100 h aprobadas</li>
+              <li><strong style={{ color: 'var(--text)' }}>+5 puntos</strong> extra por persona con ≥ 150 h aprobadas</li>
+            </ul>
+            <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 14 }}>
+              Ejemplo: un miembro con 150 h = 1 + 2 + 5 = <strong style={{ color: 'var(--text)' }}>8 puntos</strong>
+            </p>
+            <button className="bottom-sheet-close" onClick={() => setShowRules(false)}>Cerrar</button>
+          </div>
+        </div>
+      )}
 
       <div className="glass panel">
         <div className="podium">
           {top3.map((leader, index) => {
+            const visualOrder = index === 0 ? 1 : index === 1 ? 0 : 2;
             const posClass = index === 0 ? 'p1' : index === 1 ? 'p2' : 'p3';
-            const avatarGradients = [
-              'background:linear-gradient(135deg,#FBBF24,#F59E0B)',
-              'background:linear-gradient(135deg,#C7CEDB,#8E99AD)',
-              'background:linear-gradient(135deg,#E08D5A,#B96A3C)',
-            ];
             const tier = tierOf(leader.score);
+            const change = leader.positionChange;
+            let changeIndicator: React.ReactNode = null;
+            if (change > 0) changeIndicator = <span className="movement up">▲{change}</span>;
+            else if (change < 0) changeIndicator = <span className="movement down">▼{Math.abs(change)}</span>;
+            else changeIndicator = <span className="movement same">—</span>;
 
             return (
               <div key={leader.id} className={`pod ${posClass}`}>
-                <div className="avatar" style={index === 0 ? {} : { background: avatarGradients[index].replace('background:', '') as any }}>
-                  {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                <div className={`podium-card pos-${visualOrder}`}>
+                  <div className="podium-avatar" data-pos={visualOrder}>
+                    {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <b className="podium-name">{smartName(leader.name)}</b>
+                  <span className={`tier ${tier.cls}`}>{tier.label}</span>
+                  <span className="podium-score">{leader.score}<small>pts</small></span>
+                  {changeIndicator}
                 </div>
-                <b>{leader.name}</b>
-                <span className={`tier ${tier.cls}`}>{tier.label}</span>
-                <span className="score">{leader.score} pts</span>
-                <div className="bar">{index + 1}</div>
               </div>
             );
           })}
@@ -1400,31 +1462,42 @@ function LeaderboardSection() {
       </div>
 
       {rest.length > 0 && (
-        <div className="glass panel mt-4">
+        <div className="glass panel mt-4 rank-list">
           {rest.map((leader, idx) => {
-            const percentage = Math.max(4, Math.round((leader.score / maxCount) * 100));
-            const avatarColors = [
-              'background:linear-gradient(135deg,#60A5FA,#3B82F6)',
-              'background:linear-gradient(135deg,#34D399,#059669)',
-              'background:linear-gradient(135deg,#A78BFA,#7C3AED)',
-            ];
             const tier = tierOf(leader.score);
+            const change = leader.positionChange;
+            let changeIndicator: React.ReactNode = null;
+            if (change > 0) changeIndicator = <span className="movement up">▲{change}</span>;
+            else if (change < 0) changeIndicator = <span className="movement down">▼{Math.abs(change)}</span>;
+            else changeIndicator = <span className="movement same">—</span>;
+
+            const isExpanded = expandedId === leader.id;
 
             return (
-              <div key={leader.id} className="rank-row">
-                <span className="pos">{idx + 4}</span>
-                <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', background: avatarColors[idx % 3].replace('background:', '') }}>
+              <div key={leader.id} className={`rank-row ${isExpanded ? 'expanded' : ''}`}>
+                <span className="pos-col">
+                  <span className="pos-num">{idx + 4}</span>
+                  {changeIndicator}
+                </span>
+                <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', flexShrink: 0,
+                  background: 'linear-gradient(135deg,#60A5FA,#3B82F6)' }}>
                   {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
-                <div className="meta">
-                  <b>{leader.name}</b>
-                  <div className="sub">
-                    <span className={`tier ${tier.cls}`}>{tier.label}</span>
-                    <span className="dim">{leader.teamSize} equipo · {leader.over100}·100h · {leader.over150}·150h</span>
+                <div className="rank-meta" onClick={() => setExpandedId(isExpanded ? null : leader.id)}>
+                  <div className="rank-main">
+                    <b className="rank-name">{smartName(leader.name)}</b>
+                    <span className="pts-inline">{leader.score}<small>pts</small></span>
                   </div>
-                  <div className="prog"><i style={{ width: `${percentage}%` }} /></div>
+                  {isExpanded && (
+                    <div className="rank-detail">
+                      <span className={`tier ${tier.cls}`}>{tier.label}</span>
+                      <span className="dim">{leader.teamSize} equipo · {leader.over100}·100h · {leader.over150}·150h</span>
+                    </div>
+                  )}
                 </div>
-                <span className="pts">{leader.score}<small>pts</small></span>
+                <button className="expand-btn" onClick={() => setExpandedId(isExpanded ? null : leader.id)} aria-label={isExpanded ? 'Cerrar detalle' : 'Ver detalle'}>
+                  <ChevronDown style={{ width: 14, height: 14, transition: 'transform .2s', transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)' }} />
+                </button>
               </div>
             );
           })}
