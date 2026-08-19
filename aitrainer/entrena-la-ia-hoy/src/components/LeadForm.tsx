@@ -208,13 +208,13 @@ export default function LeadForm({
       <Reveal>
         <div className="max-w-2xl">
           <Tag>03 · FICHA DE CANDIDATO</Tag>
-          <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Completa tu solicitud — 60 segundos
-          </h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-mute">
-            Esta ficha califica a los dos: nos adelanta el trabajo y te ahorra una entrevista en
-            vacío. Sé honesto — cada respuesta cuenta.
-          </p>
+           <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
+             Preselección técnica — 60 segundos
+           </h2>
+           <p className="mt-3 text-[15px] leading-relaxed text-mute">
+             Esta preselección califica a los dos: nos adelanta el trabajo y te ahorra una entrevista en
+             vacío. Sé honesto — cada respuesta cuenta.
+           </p>
           <button
             type="button"
             onClick={onDossier}
@@ -258,9 +258,9 @@ export default function LeadForm({
               </p>
               <h3 className="mt-2 font-display text-2xl font-bold">¡Solicitud enviada!</h3>
               <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-mute">
-                Un <strong className="font-semibold text-ink">reclutador te contactará pronto</strong>{" "}
-                por WhatsApp para agendar tu entrevista y los siguientes pasos. Mantén tu WhatsApp
-                activo: la llamada puede llegar hoy mismo.
+                Un <strong className="font-semibold text-ink">reclutador te contactará por WhatsApp</strong>{" "}
+                en las próximas horas para continuar con tu preselección. Mantén tu WhatsApp activo:
+                el seguimiento es ágil y la llamada puede llegar hoy mismo.
               </p>
               <div className="mx-auto mt-6 max-w-sm rounded-md border border-line bg-paper/70 p-4 text-left">
                 <p className="font-mono text-[10px] tracking-[0.18em] text-mute">¿QUÉ SIGUE?</p>
@@ -414,11 +414,11 @@ export default function LeadForm({
 
               {/* 03 · Micro-compromiso */}
               <div className="space-y-4">
-                <SectionLabel
-                  n="03"
-                  title="Micro-compromiso"
-                  sub="Este es un rol continuo que requiere dedicación. ¿Tienes la disposición y el tiempo para grabar un mínimo de 100 horas al mes (aprox. 3 a 4 horas diarias)?"
-                />
+              <SectionLabel
+                n="03"
+                title="Micro-compromiso"
+                sub="Este rol continuo exige dedicación fija. La mayoría de los operadores cumplen con la meta mensual. ¿Tienes la disponibilidad para grabar 100 horas al mes (≈ 6 h diarias de lunes a viernes)?"
+              />
                 <div
                   id="field-dispo"
                   role="radiogroup"
@@ -428,7 +428,7 @@ export default function LeadForm({
                   {(
                     [
                       { id: "si" as Dispo, main: "Sí, tengo el tiempo y el compromiso.", sub: "Rol continuo · meta 100 h/mes" },
-                      { id: "ocasional" as Dispo, main: "No estoy seguro / solo busco algo ocasional.", sub: "Sin meta semanal fija" },
+                      { id: "ocasional" as Dispo, main: "No, solo busco algo ocasional y sin meta fija.", sub: "Perfil no apto para esta preselección" },
                     ]
                   ).map((o) => (
                     <label key={o.id} className="opt">
@@ -528,7 +528,7 @@ export default function LeadForm({
                     </span>
                   ) : (
                     <>
-                      Enviar solicitud y agendar entrevista <ArrowRight />
+                      Enviar preselección <ArrowRight />
                     </>
                   )}
                 </button>

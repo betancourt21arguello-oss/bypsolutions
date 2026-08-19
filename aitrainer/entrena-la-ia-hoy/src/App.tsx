@@ -56,18 +56,21 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-4 py-10">
           <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="font-display text-lg font-bold">
-                ByP<span className="text-signal">/</span>Solutions
-              </p>
-              <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-cream/50">
-                OPERADORES IA · VENEZUELA
-              </p>
-              <a
-                href="mailto:contacto@bysolutions.com"
-                className="mt-3 inline-block font-mono text-[11px] text-cream/70 underline decoration-cream/30 underline-offset-4 transition-colors hover:text-cream"
-              >
-                contacto@bysolutions.com
-              </a>
+          <p className="font-display text-lg font-bold">
+            ByP<span className="text-signal">/</span>Solutions
+          </p>
+          <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-cream/50">
+            OPERADORES IA · VENEZUELA
+          </p>
+          <p className="mt-2 font-mono text-[10px] tracking-[0.14em] text-cream/45">
+            Alianza operativa con Empowerlink BPO
+          </p>
+          <a
+            href="mailto:contacto@bysolutions.com"
+            className="mt-3 inline-block font-mono text-[11px] text-cream/70 underline decoration-cream/30 underline-offset-4 transition-colors hover:text-cream"
+          >
+            contacto@bysolutions.com
+          </a>
             </div>
             <div className="flex flex-col items-start gap-2.5 font-mono text-[10px] tracking-[0.14em] text-cream/45 sm:items-end">
               <button
@@ -104,7 +107,7 @@ export default function App() {
             href="#formulario"
             className="group inline-flex shrink-0 items-center gap-2 rounded-md bg-signal px-4 py-2.5 font-display text-[13px] font-semibold text-cream transition-colors hover:bg-signaldeep active:scale-[0.98]"
           >
-            Aplicar ahora <ArrowRight className="size-3.5" />
+            Enviar preselección <ArrowRight className="size-3.5" />
           </a>
         </div>
       </div>

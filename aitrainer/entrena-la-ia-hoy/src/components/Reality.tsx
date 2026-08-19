@@ -196,11 +196,41 @@ export default function Reality() {
           </div>
         </Reveal>
 
+        {/* Beneficios concretos de pasar el filtro */}
+        <Reveal delay={100} className="mt-8">
+          <div className="max-w-3xl rounded-lg border border-live/30 bg-live/5 p-5">
+            <h3 className="mb-3 font-display text-lg font-semibold text-live">
+              Lo que ganas al pasar la preselección
+            </h3>
+            <ul className="space-y-2.5 text-[13px] leading-snug text-cream/80">
+              <li className="flex items-start gap-2">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 size-3.5 shrink-0 text-live" aria-hidden="true">
+                  <path d="M2.5 8.5l3.5 3.5 7.5-8" />
+                </svg>
+                <span>Pago puntual por hora validada, sin retrasos ni pretextos.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 size-3.5 shrink-0 text-live" aria-hidden="true">
+                  <path d="M2.5 8.5l3.5 3.5 7.5-8" />
+                </svg>
+                <span>Supervisión técnica directa y feedback continuo para que mejores tu score.</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 size-3.5 shrink-0 text-live" aria-hidden="true">
+                  <path d="M2.5 8.5l3.5 3.5 7.5-8" />
+                </svg>
+                <span>Comunidad de operadores activa: resolución de dudas, tips y mejores prácticas.</span>
+              </li>
+            </ul>
+          </div>
+        </Reveal>
+
         {/* Cierre: confirmación de autoselección */}
         <Reveal delay={120} className="mt-10 text-center">
           <p className="max-w-2xl text-center text-[15px] leading-relaxed text-cream/60">
             Si después de leer esto el rol te sigue pareciendo razonable, eres exactamente el
-            perfil que buscamos: alguien que entra con los ojos abiertos y se queda.
+            perfil que buscamos. Esta preselección es el primer paso para integrarte a un equipo
+            élite de operadores: no es un trámite, es el inicio de una selección.
           </p>
         </Reveal>
       </div>

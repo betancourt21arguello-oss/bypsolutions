@@ -108,6 +108,17 @@ export default function WhyWePay() {
           </p>
         </div>
       </Reveal>
+
+      {/* Dato de escala */}
+      <Reveal delay={120} className="mt-6">
+        <div className="max-w-3xl rounded-lg border border-line bg-cream/60 px-6 py-5">
+          <p className="font-display text-lg font-semibold leading-snug text-ink">
+            Escala real · Procesamos miles de horas de video al mes para entrenar modelos de visión
+            de IA de clientes globales. Cada minuto validado se empaqueta y se factura a
+            desarrolladores de IA que necesitan datos de alta precisión.
+          </p>
+        </div>
+      </Reveal>
     </section>
   );
 }
