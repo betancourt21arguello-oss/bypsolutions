@@ -1123,12 +1123,13 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   .page-head h2 { font-size: 21px; }
   .page-head { margin-bottom: 18px; }
 
-  .kpis { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
-  .kpi { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
-  .kpi .delta { display: none; }
-  .kpi .ic { width: 30px; height: 30px; margin-bottom: 0; flex-shrink: 0; border-radius: 9px; }
-  .kpi .ic svg { width: 15px; height: 15px; }
-  .kpi .num { font-size: 18px; line-height: 1; }
+  .kpis { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .kpis::-webkit-scrollbar { display: none; }
+  .kpi { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; }
+  .kpi .delta { position: static; top: auto; right: auto; display: inline; font-size: 12px; margin-left: 2px; line-height: 1; }
+  .kpi .ic { width: 24px; height: 24px; margin-bottom: 0; flex-shrink: 0; border-radius: 8px; }
+  .kpi .ic svg { width: 13px; height: 13px; }
+  .kpi .num { font-size: 15px; line-height: 1; }
   .kpi .lbl { display: none; }
 
   .aff { padding: 17px; margin-bottom: 16px; }
@@ -1214,10 +1215,6 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   }
   .icon-btn-desk:hover { color: var(--text); border-color: var(--border-strong); }
   .icon-btn-desk svg { width: 17px; height: 17px; stroke: currentColor; }
-}
-
-@media (max-width: 540px) {
-  .kpis { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 380px) {
