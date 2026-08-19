@@ -274,8 +274,8 @@ export default function App() {
           toggleTheme={toggleTheme}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] min-h-screen">
-          <header className={`sidebar hidden md:flex flex-col transition-all duration-200 overflow-x-hidden ${
+        <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] min-h-screen">
+          <header className={`sidebar hidden lg:flex flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
             }`}>
             <div className="flex items-center justify-between px-4 h-14 border-b border-slate-100">
@@ -335,7 +335,7 @@ export default function App() {
 
           <main className="relative min-h-screen">
             {/* Mobile Topbar */}
-            <header className="topbar md:hidden">
+            <header className="topbar lg:hidden">
               <div className="brand">
                 <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
                   <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
@@ -368,7 +368,7 @@ export default function App() {
             </div>
           </main>
 
-          <nav className="bottom-nav md:hidden">
+          <nav className="bottom-nav lg:hidden">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               return (
