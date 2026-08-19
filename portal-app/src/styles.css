@@ -1119,7 +1119,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   .icon-btn:active { transform: scale(.92); }
   .icon-btn svg { width: 18px; height: 18px; stroke: currentColor; }
 
-  .main { padding: 20px 16px calc(118px + env(safe-area-inset-bottom)); }
+  main { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
   .page-head h2 { font-size: 21px; }
   .page-head { margin-bottom: 18px; }
 
