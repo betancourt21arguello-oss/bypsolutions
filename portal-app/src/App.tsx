@@ -53,6 +53,25 @@ interface Ailead {
   created_at: string;
 }
 
+// Envíos del formulario de aitrainer que aparecen en el Pool del portal.
+// "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
+interface FormularioAitrainerLead {
+  id: string;
+  nombre: string | null;
+  whatsapp: string | null;
+  dispositivo: string | null;
+  disponibilidad_100h: string | null;
+  confirmo_venezuela: boolean | null;
+  confirmo_fibra: boolean | null;
+  confirmo_calidad: boolean | null;
+  confirmo_sin_caras: boolean | null;
+  confirmo_headmount: boolean | null;
+  fit_score: number | null;
+  claimed_by: string | null;
+  claimed_at: string | null;
+  created_at: string | null;
+}
+
 type LeadStatus = 'pending' | 'contacted' | 'registering' | 'completed' | 'no_response';
 
 const STATUS_CYCLE: LeadStatus[] = ['pending', 'contacted', 'registering', 'completed', 'no_response'];
@@ -1042,16 +1061,18 @@ function DashboardSection({ user }: DashboardProps) {
 }
 
 function PoolSection() {
-  const [leads, setLeads] = useState<Ailead[]>([]);
+  const [leads, setLeads] = useState<FormularioAitrainerLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const { user } = useSupabaseAuth();
 
+  // El Pool ahora lee los envíos del formulario de aitrainer desde Supabase
+  // (tabla "formulario-aitrainer"), no de aileads.
   const fetchLeads = async () => {
     try {
       const { data: leadsData, error: leadsError } = await supabase
-        .from('aileads')
+        .from('formulario-aitrainer')
         .select('*')
         .is('claimed_by', null)
         .order('created_at', { ascending: false })
@@ -1059,17 +1080,7 @@ function PoolSection() {
 
       if (leadsError) throw leadsError;
 
-      const { data: recruitsData, error: recruitsError } = await supabase
-        .from('recruits')
-        .select('cid');
-
-      if (recruitsError) {
-        console.warn('Could not fetch recruits cid for filtering:', recruitsError);
-      }
-
-      const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
-      const filteredLeads = (leadsData || []).filter((lead: Ailead) => !lead.cid || !usedCids.has(lead.cid));
-      setLeads(filteredLeads.slice(0, 20));
+      setLeads((leadsData || []) as FormularioAitrainerLead[]);
     } catch (err: any) {
       setError(err.message || 'Error al cargar leads');
     } finally {
@@ -1082,37 +1093,28 @@ function PoolSection() {
   }, []);
 
   const claimLead = async (leadId: string) => {
+    if (!user?.id) return;
     setClaimingId(leadId);
     try {
-      const { data: claimedLeads, error: claimedError } = await supabase
-        .from('aileads')
-        .select('cid')
-        .eq('claimed_by', user?.id);
+      // Límite de 5 leads activos reclamados por reclutador.
+      const { count, error: countError } = await supabase
+        .from('formulario-aitrainer')
+        .select('id', { count: 'exact', head: true })
+        .eq('claimed_by', user.id);
 
-      if (claimedError) {
-        console.warn('Could not fetch claimed leads for cap check:', claimedError);
+      if (countError) {
+        console.warn('Could not count claimed leads:', countError);
       }
 
-      const { data: recruitsData, error: recruitsError } = await supabase
-        .from('recruits')
-        .select('cid');
-
-      if (recruitsError) {
-        console.warn('Could not fetch recruits cid for cap check:', recruitsError);
-      }
-
-      const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
-      const activeCount = (claimedLeads || []).filter((lead: any) => !lead.cid || !usedCids.has(lead.cid)).length;
-
-      if (activeCount >= 5) {
+      if ((count || 0) >= 5) {
         setError('Ya tienes 5 leads activos. Espera a que se registren para reclamar más.');
         setClaimingId(null);
         return;
       }
 
       const { error } = await supabase
-        .from('aileads')
-        .update({ claimed_by: user?.id, claimed_at: new Date().toISOString() })
+        .from('formulario-aitrainer')
+        .update({ claimed_by: user.id, claimed_at: new Date().toISOString() })
         .eq('id', leadId);
 
       if (error) throw error;
@@ -1165,24 +1167,29 @@ function PoolSection() {
           />
         ) : (
           <div>
-            {leads.map((lead) => (
-              <div key={lead.id} className="lead">
-                <div className="av2 a">
-                  {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+            {leads.map((lead) => {
+              const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+              return (
+                <div key={lead.id} className="lead">
+                  <div className="av2 a">
+                    {initials || '??'}
+                  </div>
+                  <div className="meta">
+                    <b>{lead.nombre || 'Sin nombre'}</b>
+                    <span>
+                      {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => claimLead(lead.id)}
+                    disabled={claimingId === lead.id}
+                    className="btn-ghost"
+                  >
+                    {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
+                  </button>
                 </div>
-                <div className="meta">
-                  <b>{lead.name}</b>
-                  <span>{lead.device} · {getTimeAgo(lead.created_at)}</span>
-                </div>
-                <button
-                  onClick={() => claimLead(lead.id)}
-                  disabled={claimingId === lead.id}
-                  className="btn-ghost"
-                >
-                  {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
