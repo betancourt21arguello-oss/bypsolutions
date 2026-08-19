@@ -27,6 +27,7 @@ import {
   ChevronDown,
   HelpCircle,
   MessageSquare,
+  Phone,
 } from 'lucide-react';
 
 const BUILD_VERSION = '2026-08-16-1786895359929';
@@ -1075,10 +1076,11 @@ function PoolSection() {
   const [loading, setLoading] = useState(true);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [claimedLeads, setClaimedLeads] = useState<FormularioAitrainerLead[]>([]);
+  const [claimedLoading, setClaimedLoading] = useState(true);
+  const [claimedError, setClaimedError] = useState('');
   const { user } = useSupabaseAuth();
 
-  // El Pool ahora lee los envíos del formulario de aitrainer desde Supabase
-  // (tabla "formulario-aitrainer"), no de aileads.
   const fetchLeads = async () => {
     try {
       const { data: leadsData, error: leadsError } = await supabase
@@ -1098,15 +1100,41 @@ function PoolSection() {
     }
   };
 
+  const fetchClaimedLeads = async () => {
+    if (!user?.id) {
+      setClaimedLoading(false);
+      return;
+    }
+    try {
+      const { data: claimedData, error: claimedFetchError } = await supabase
+        .from('formulario-aitrainer')
+        .select('*')
+        .eq('claimed_by', user.id)
+        .order('claimed_at', { ascending: false })
+        .limit(50);
+
+      if (claimedFetchError) throw claimedFetchError;
+
+      setClaimedLeads((claimedData || []) as FormularioAitrainerLead[]);
+    } catch (err: any) {
+      setClaimedError(err.message || 'Error al cargar leads reclamados');
+    } finally {
+      setClaimedLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchLeads();
   }, []);
+
+  useEffect(() => {
+    fetchClaimedLeads();
+  }, [user?.id]);
 
   const claimLead = async (leadId: string) => {
     if (!user?.id) return;
     setClaimingId(leadId);
     try {
-      // Límite de 5 leads activos reclamados por reclutador.
       const { count, error: countError } = await supabase
         .from('formulario-aitrainer')
         .select('id', { count: 'exact', head: true })
@@ -1129,6 +1157,7 @@ function PoolSection() {
 
       if (error) throw error;
       fetchLeads();
+      fetchClaimedLeads();
     } catch (err: any) {
       setError(err.message || 'Error al reclamar el lead');
     } finally {
@@ -1136,24 +1165,8 @@ function PoolSection() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="panel glass animate-pulse">
-            <div className="space-y-3">
-              <div className="h-4 bg-slate-200 rounded w-1/3" />
-              <div className="h-3 bg-slate-200 rounded w-1/2" />
-              <div className="h-3 bg-slate-200 rounded w-1/4" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-5xl mx-auto animate-fade-in">
+    <div className="max-w-5xl mx-auto animate-fade-in space-y-8">
       <div className="page-head">
         <div>
           <p className="overline">Pool de leads disponibles</p>
@@ -1169,7 +1182,19 @@ function PoolSection() {
           </div>
         )}
 
-        {leads.length === 0 ? (
+        {loading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="panel glass animate-pulse">
+                <div className="space-y-3">
+                  <div className="h-4 bg-slate-200 rounded w-1/3" />
+                  <div className="h-3 bg-slate-200 rounded w-1/2" />
+                  <div className="h-3 bg-slate-200 rounded w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : leads.length === 0 ? (
           <EmptyState
             icon="📋"
             title="No hay leads disponibles"
@@ -1197,6 +1222,78 @@ function PoolSection() {
                   >
                     {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
                   </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="glass panel">
+        <div className="panel-head">
+          <h3>Mis leads reclamados</h3>
+          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+            {claimedLeads.length}/5 activos
+          </span>
+        </div>
+
+        {claimedError && (
+          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-700">{claimedError}</p>
+          </div>
+        )}
+
+        {claimedLoading ? (
+          <div className="space-y-4">
+            {[1, 2].map((i) => (
+              <div key={i} className="panel glass animate-pulse">
+                <div className="space-y-3">
+                  <div className="h-4 bg-slate-200 rounded w-1/3" />
+                  <div className="h-3 bg-slate-200 rounded w-1/2" />
+                  <div className="h-3 bg-slate-200 rounded w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : claimedLeads.length === 0 ? (
+          <EmptyState
+            icon="✅"
+            title="No tienes leads reclamados"
+            description="Reclama leads del Pool para empezar a construir tu cartera."
+          />
+        ) : (
+          <div>
+            {claimedLeads.map((lead) => {
+              const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+              return (
+                <div key={lead.id} className="lead">
+                  <div className="av2 a">
+                    {initials || '??'}
+                  </div>
+                  <div className="meta">
+                    <b>{lead.nombre || 'Sin nombre'}</b>
+                    <span>
+                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'} · {getTimeAgo(lead.claimed_at)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`tel:${lead.whatsapp}`}
+                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      aria-label="Llamar"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </a>
+                    <a
+                      href={`https://wa.me/${lead.whatsapp}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      aria-label="WhatsApp"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </a>
+                  </div>
                 </div>
               );
             })}
