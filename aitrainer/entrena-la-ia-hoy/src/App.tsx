@@ -56,6 +56,11 @@ export default function App() {
         <div className="mx-auto max-w-6xl px-4 py-10">
           <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
             <div>
+              <img
+                src="https://bypsolutionsbpo.com/img/logo.png"
+                alt="ByP Solutions"
+                className="mb-3 size-10 object-contain"
+              />
           <p className="font-display text-lg font-bold">
             ByP<span className="text-signal">/</span>Solutions
           </p>
@@ -66,10 +71,10 @@ export default function App() {
             Alianza operativa con Empowerlink BPO
           </p>
           <a
-            href="mailto:contacto@bysolutions.com"
+            href="mailto:contacto@byposolutionsbpo.com"
             className="mt-3 inline-block font-mono text-[11px] text-cream/70 underline decoration-cream/30 underline-offset-4 transition-colors hover:text-cream"
           >
-            contacto@bysolutions.com
+            contacto@byposolutionsbpo.com
           </a>
             </div>
             <div className="flex flex-col items-start gap-2.5 font-mono text-[10px] tracking-[0.14em] text-cream/45 sm:items-end">
@@ -80,7 +85,7 @@ export default function App() {
               >
                 DOSSIER DEL PUESTO ↗
               </button>
-              <span>GUÍA DEL OPERADOR POV · v1.0</span>
+              <span>GUÍA DEL OPERADOR POV · v2.5</span>
               <span>© {new Date().getFullYear()} BYP SOLUTIONS · DERECHOS RESERVADOS</span>
             </div>
           </div>
