@@ -6,6 +6,7 @@ export interface MaterialItem {
   fileUrl?: string;
   type: 'link' | 'file' | 'text';
   shareText?: string;
+  store?: 'google-play' | 'apple-app-store';
 }
 
 export interface MaterialCategory {
@@ -115,16 +116,18 @@ export const materials: MaterialCategory[] = [
       {
         id: 'minute-data',
         title: 'Minute Data',
-        description: 'Aplicación para grabar y gestionar tareas del equipo',
+        description: 'Disponible en Google Play',
         type: 'link',
         url: 'https://play.google.com/store/apps/details?id=com.bakerdata.minute&pli=1',
+        store: 'google-play',
       },
       {
         id: 'minute-data-ios',
         title: 'Minute Data',
-        description: 'Aplicación para grabar y gestionar tareas del equipo',
+        description: 'Disponible en App Store',
         type: 'link',
         url: 'https://apps.apple.com/us/app/minute-data/id6760918280',
+        store: 'apple-app-store',
       },
     ],
   },

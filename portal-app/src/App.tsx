@@ -28,9 +28,12 @@ import {
   HelpCircle,
   MessageSquare,
   Phone,
+  Download,
 } from 'lucide-react';
+import { BorderBeam } from './components/magicui/border-beam';
+import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
 
-const BUILD_VERSION = '2026-08-16-1786895359929';
+const BUILD_VERSION = '2026-08-19-magic-ui-whatsapp-download';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log('app version 2.5.5');
@@ -1618,6 +1621,52 @@ const MATERIAL_ITEM_ICONS: Record<string, React.ComponentType<{ className?: stri
   text: MessageSquare,
 };
 
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className}>
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+    </svg>
+  );
+}
+
+function AppStoreBadge({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-2 rounded-xl border border-[var(--m-border)] bg-white px-3 py-2 shadow-sm transition hover:border-[var(--m-accent)]"
+    >
+      <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6 text-[var(--m-accent-deep)]">
+        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.56-1.69-2.48-2.95-7-1.2-10.09 1.22-2.15 3.41-3.48 5.76-3.55 1.73-.05 3.35 1.14 4.4 1.14 1.03 0 2.94-1.42 4.96-1.2.64.03 2.45.26 3.62 2.01-.09.06-2.17 1.27-2.15 3.8 0 2.89 2.61 4.1 2.8 4.13.25.06 1.82 1.19 0 0zM12.03 4.15c.74-1.1 1.24-2.63.64-4.27-1.06 0-2.32.71-3.06 1.57-.67.79-1.25 2.04-.55 3.28 1.24 1.2 3.25.83 2.97-.58z" />
+      </svg>
+      <div className="leading-none">
+        <span className="block text-[9px] uppercase tracking-wide text-[var(--m-text-3)]">Download on the</span>
+        <span className="block text-xs font-semibold text-[var(--m-text)]">App Store</span>
+      </div>
+    </a>
+  );
+}
+
+function GooglePlayBadge({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-2 rounded-xl border border-[var(--m-border)] bg-white px-3 py-2 shadow-sm transition hover:border-[var(--m-accent)]"
+    >
+      <svg viewBox="0 0 24 24" fill="currentColor" className="h-6 w-6 text-[var(--m-accent-deep)]">
+        <path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 01-.61-.92V2.734a1 1 0 01.609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.302 2.302a1 1 0 010 1.38l-2.302 2.302L15.196 12l2.502-2.491zM5.864 2.658L16.8 8.99l-2.302 2.302-8.634-8.634z" />
+      </svg>
+      <div className="leading-none">
+        <span className="block text-[9px] uppercase tracking-wide text-[var(--m-text-3)]">GET IT ON</span>
+        <span className="block text-xs font-semibold text-[var(--m-text)]">Google Play</span>
+      </div>
+    </a>
+  );
+}
+
 function MaterialsSection() {
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
@@ -1625,19 +1674,41 @@ function MaterialsSection() {
     setExpandedCategory(expandedCategory === id ? null : id);
   };
 
-  const openFile = (item: MaterialItem) => {
+  const downloadMedia = (item: MaterialItem) => {
     if (!item.fileUrl) return;
     const base = import.meta.env.BASE_URL || '/';
     const absolute = item.fileUrl.startsWith('http')
       ? item.fileUrl
       : `${base}${item.fileUrl.replace(/^\//, '')}`;
-    window.open(absolute, '_blank', 'noopener,noreferrer');
+
+    const link = document.createElement('a');
+    link.href = absolute;
+    link.download = item.title || 'download';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const openLink = (item: MaterialItem) => {
+    if (item.type === 'link' && item.url) {
+      window.open(item.url, '_blank', 'noopener,noreferrer');
+    } else if (item.type === 'file' && item.fileUrl) {
+      downloadMedia(item);
+    }
   };
 
   const copyAndShare = async (item: MaterialItem) => {
     let text = item.shareText || item.description || item.title;
     if (item.type === 'link' && item.url) {
       text = `${text}\n${item.url}`;
+    } else if (item.type === 'file' && item.fileUrl) {
+      const base = import.meta.env.BASE_URL || '/';
+      const absolute = item.fileUrl.startsWith('http')
+        ? item.fileUrl
+        : `${base}${item.fileUrl.replace(/^\//, '')}`;
+      text = `${text}\n${absolute}`;
     }
     try {
       await navigator.clipboard.writeText(text);
@@ -1648,97 +1719,110 @@ function MaterialsSection() {
     window.open(`https://wa.me/?text=${encoded}`, '_blank', 'noopener,noreferrer');
   };
 
-  const handleItemClick = (item: MaterialItem) => {
-    if (item.type === 'link' && item.url) {
-      window.open(item.url, '_blank', 'noopener,noreferrer');
-    } else if (item.type === 'file' && item.fileUrl) {
-      openFile(item);
-    } else if (item.type === 'text') {
-      copyAndShare(item);
-    }
-  };
-
   return (
-    <div className="max-w-5xl mx-auto animate-fade-in matsec">
-      <div className="mat-head">
-        <span className="mat-head-badge">
-          <FileText className="w-6 h-6" />
-        </span>
-        <div>
-          <p className="overline">Materiales de difusión</p>
-          <h2 className="mat-title">Comparte y recluta</h2>
-          <p className="mat-sub">Flyers, videos, textos y enlaces listos para usar</p>
+    <div className="max-w-5xl mx-auto animate-fade-in matsec relative overflow-hidden">
+      <AnimatedGridPattern
+        numSquares={20}
+        maxOpacity={0.06}
+        duration={5}
+        repeatDelay={1}
+        className="inset-x-0 inset-y-[-20%] h-[140%]"
+      />
+      <div className="relative z-10">
+        <div className="mat-head">
+          <span className="mat-head-badge">
+            <FileText className="w-6 h-6" />
+          </span>
+          <div>
+            <p className="overline">Materiales de difusión</p>
+            <h2 className="mat-title">Comparte y recluta</h2>
+            <p className="mat-sub">Flyers, videos, textos y enlaces listos para usar</p>
+          </div>
         </div>
-      </div>
 
-      <div className="mat-stack">
-        {materials.map((category) => {
-          const CatIcon = MATERIAL_CATEGORY_ICONS[category.id] || FileText;
-          return (
-            <section key={category.id} className="matcat">
-              <header className="matcat-head">
-                <span className="mat-ic">
-                  <CatIcon className="w-5 h-5" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="matcat-title">{category.title}</h3>
-                  <span className="mat-chip">{category.items.length} materiales</span>
-                </div>
-              </header>
+        <div className="mat-stack">
+          {materials.map((category) => {
+            const CatIcon = MATERIAL_CATEGORY_ICONS[category.id] || FileText;
+            return (
+              <section key={category.id} className="matcat">
+                <header className="matcat-head">
+                  <span className="mat-ic">
+                    <CatIcon className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="matcat-title">{category.title}</h3>
+                    <span className="mat-chip">{category.items.length} materiales</span>
+                  </div>
+                </header>
 
-              <div className="mat-grid">
-                {category.items.map((item) => {
-                  const ItemIcon = MATERIAL_ITEM_ICONS[item.type] || FileText;
-                  return (
-                    <article key={item.id} className="matcard">
-                      <div className="matcard-top">
-                        <span className="matcard-ic">
-                          <ItemIcon className="w-4 h-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <b className="matcard-title">{item.title}</b>
-                          {item.description && (
-                            <p className="matcard-desc">{item.description}</p>
-                          )}
+                <div className="mat-grid">
+                  {category.items.map((item) => {
+                    const isStoreBadge = item.store === 'google-play' || item.store === 'apple-app-store';
+                    const ItemIcon = MATERIAL_ITEM_ICONS[item.type] || FileText;
+                    return (
+                      <article key={item.id} className="matcard relative">
+                        <BorderBeam duration={4} size={200} className="from-transparent via-[var(--m-accent)] to-transparent" />
+                        <div className="matcard-top">
+                          <span className="matcard-ic">
+                            {isStoreBadge ? (
+                              item.store === 'google-play' ? (
+                                <GooglePlayBadge url={item.url || '#'} />
+                              ) : (
+                                <AppStoreBadge url={item.url || '#'} />
+                              )
+                            ) : (
+                              <ItemIcon className="w-4 h-4" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <b className="matcard-title">{item.title}</b>
+                            {item.description && (
+                              <p className="matcard-desc">{item.description}</p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                      <div className="matcard-actions">
-                        {item.type === 'text' ? (
-                          <button
-                            onClick={() => copyAndShare(item)}
-                            className="btn-mat-ghost flex-1"
-                            aria-label="Copiar y compartir por WhatsApp"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                            Copiar y compartir
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => handleItemClick(item)}
-                              className="btn-mat-primary flex-1"
-                              aria-label="Abrir enlace"
-                            >
-                              <ExternalLink className="w-4 h-4" />
-                              Abrir
-                            </button>
+                        <div className="matcard-actions">
+                          {item.type === 'text' ? (
                             <button
                               onClick={() => copyAndShare(item)}
-                              className="btn-mat-ghost"
+                              className="btn-mat-ghost flex-1"
                               aria-label="Copiar y compartir por WhatsApp"
                             >
-                              <MessageCircle className="w-4 h-4" />
+                              <WhatsAppIcon className="w-4 h-4" />
+                              Copiar y compartir
                             </button>
-                          </>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => openLink(item)}
+                                className="btn-mat-primary flex-1"
+                                aria-label={item.type === 'file' ? 'Descargar' : 'Abrir enlace'}
+                              >
+                                {item.type === 'file' ? (
+                                  <Download className="w-4 h-4" />
+                                ) : (
+                                  <ExternalLink className="w-4 h-4" />
+                                )}
+                                {item.type === 'file' ? 'Descargar' : 'Abrir'}
+                              </button>
+                              <button
+                                onClick={() => copyAndShare(item)}
+                                className="btn-mat-ghost"
+                                aria-label="Copiar y compartir por WhatsApp"
+                              >
+                                <WhatsAppIcon className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

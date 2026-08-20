@@ -1151,6 +1151,8 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 }
 
 .matcard {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1177,6 +1179,11 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   border: 1px solid var(--m-border);
   color: var(--m-accent-deep);
   flex-shrink: 0;
+}
+.matcard-ic a,
+.matcard-ic svg {
+  width: 100%;
+  height: 100%;
 }
 .matcard-ic svg { width: 18px; height: 18px; stroke: currentColor; }
 .matcard-title {
