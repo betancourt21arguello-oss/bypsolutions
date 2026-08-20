@@ -1096,6 +1096,7 @@ function PoolSection() {
   const [disqualifyReason, setDisqualifyReason] = useState('');
   const [disqualifying, setDisqualifying] = useState(false);
   const { user } = useSupabaseAuth();
+  const [recruitsWhatsappSet, setRecruitsWhatsappSet] = useState<Set<string>>(new Set());
 
   const fetchLeads = async () => {
     try {
@@ -1109,7 +1110,7 @@ function PoolSection() {
 
       if (leadsError) throw leadsError;
 
-      setLeads((leadsData || []) as FormularioAitrainerLead[]);
+      setLeads(filterOutRecruitedLeads((leadsData || []) as FormularioAitrainerLead[]));
     } catch (err: any) {
       setError(err.message || 'Error al cargar leads');
     } finally {
@@ -1133,7 +1134,7 @@ function PoolSection() {
 
       if (claimedFetchError) throw claimedFetchError;
 
-      setClaimedLeads((claimedData || []) as FormularioAitrainerLead[]);
+      setClaimedLeads(filterOutRecruitedLeads((claimedData || []) as FormularioAitrainerLead[]));
     } catch (err: any) {
       setClaimedError(err.message || 'Error al cargar leads reclamados');
     } finally {
@@ -1152,13 +1153,44 @@ function PoolSection() {
 
       if (disqualifiedFetchError) throw disqualifiedFetchError;
 
-      setDisqualifiedLeads((disqualifiedData || []) as FormularioAitrainerLead[]);
+      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedData || []) as FormularioAitrainerLead[]));
     } catch (err: any) {
       setDisqualifiedError(err.message || 'Error al cargar leads descalificados');
     } finally {
       setDisqualifiedLoading(false);
     }
   };
+
+  const fetchRecruitsWhatsapp = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('recruits')
+        .select('whatsapp');
+
+      if (error) {
+        console.warn('Could not fetch recruits whatsapp for filtering:', error);
+        return;
+      }
+
+      const whatsappValues = (data || [])
+        .map((r: any) => r.whatsapp)
+        .filter(Boolean) as string[];
+      setRecruitsWhatsappSet(new Set(whatsappValues));
+    } catch (err) {
+      console.warn('Error fetching recruits whatsapp:', err);
+    }
+  };
+
+  const filterOutRecruitedLeads = <T extends { whatsapp: string | null }>(
+    leads: T[]
+  ): T[] => {
+    if (recruitsWhatsappSet.size === 0) return leads;
+    return leads.filter((lead) => !lead.whatsapp || !recruitsWhatsappSet.has(lead.whatsapp));
+  };
+
+  useEffect(() => {
+    fetchRecruitsWhatsapp();
+  }, []);
 
   useEffect(() => {
     fetchLeads();
