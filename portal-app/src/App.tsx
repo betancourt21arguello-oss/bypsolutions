@@ -1936,7 +1936,7 @@ function MaterialsSection() {
     const base = import.meta.env.BASE_URL || '/';
     const absolute = item.fileUrl.startsWith('http')
       ? item.fileUrl
-      : `${base}${item.fileUrl.replace(/^\//, '')}`;
+      : `${window.location.origin}${base}${item.fileUrl.replace(/^\//, '')}`;
 
     const link = document.createElement('a');
     link.href = absolute;
@@ -1964,7 +1964,7 @@ function MaterialsSection() {
       const base = import.meta.env.BASE_URL || '/';
       const absolute = item.fileUrl.startsWith('http')
         ? item.fileUrl
-        : `${base}${item.fileUrl.replace(/^\//, '')}`;
+        : `${window.location.origin}${base}${item.fileUrl.replace(/^\//, '')}`;
       text = `${text}\n${absolute}`;
     }
     try {
