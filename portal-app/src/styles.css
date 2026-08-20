@@ -1530,3 +1530,20 @@ html[data-theme="light"] .pwa-install-banner {
     bottom: 24px;
   }
 }
+
+/* ============ MAGIC UI (CSS-only fallbacks, no motion dependency) ============ */
+@keyframes border-beam {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+.magic-border-beam {
+  animation: border-beam var(--beam-duration, 6s) linear infinite;
+}
+
+@keyframes grid-square-pulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: var(--max-opacity, 0.06); }
+}
+.magic-grid-square {
+  animation: grid-square-pulse var(--dur, 5s) ease-in-out infinite;
+}

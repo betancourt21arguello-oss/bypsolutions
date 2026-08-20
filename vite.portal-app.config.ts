@@ -97,8 +97,9 @@ export default defineConfig({
     },
   },
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
-      "@": path.resolve(__dirname, "portal-app/src"),
+      '@': path.resolve(__dirname, 'portal-app/src'),
     },
   },
 });
