@@ -61,7 +61,7 @@ export function usePWAInstall() {
   };
 
   return {
-    canInstall: isMobile && !!deferredPrompt && !isInstalled,
+    canInstall: !!deferredPrompt && !isInstalled,
     isInstalled,
     isMobile,
     promptInstall,

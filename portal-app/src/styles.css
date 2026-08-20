@@ -1074,6 +1074,9 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   align-items: center;
   gap: 16px;
   margin-bottom: 26px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 16px 20px;
 }
 .mat-head-badge {
   width: 54px;

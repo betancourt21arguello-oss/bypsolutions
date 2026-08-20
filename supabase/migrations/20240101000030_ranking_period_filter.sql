@@ -85,10 +85,12 @@ BEGIN
   ORDER BY r.rnk;
 
   -- 3. Persist current snapshot (replace previous for this period)
-  DELETE FROM ranking_snapshots WHERE period = v_period_filter;
-
   INSERT INTO ranking_snapshots (period, recruiter_id, position, score)
-  SELECT v_period_filter, id, rnk, score FROM ranked;
+  SELECT v_period_filter, id, rnk, score FROM ranked
+  ON CONFLICT (period, recruiter_id) DO UPDATE SET
+    position = EXCLUDED.position,
+    score = EXCLUDED.score,
+    created_at = now();
 
   DROP TABLE IF EXISTS tmp_prev_snap;
 END;
