@@ -29,6 +29,7 @@ import {
   MessageSquare,
   Phone,
   Download,
+  Trash2,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -76,6 +77,11 @@ interface FormularioAitrainerLead {
   claimed_by: string | null;
   claimed_at: string | null;
   created_at: string | null;
+  disqualified: boolean | null;
+  disqualified_at: string | null;
+  disqualified_by: string | null;
+  disqualified_by_email: string | null;
+  disqualification_reason: string | null;
 }
 
 type LeadStatus = 'pending' | 'contacted' | 'registering' | 'completed' | 'no_response';
@@ -1082,6 +1088,13 @@ function PoolSection() {
   const [claimedLeads, setClaimedLeads] = useState<FormularioAitrainerLead[]>([]);
   const [claimedLoading, setClaimedLoading] = useState(true);
   const [claimedError, setClaimedError] = useState('');
+  const [disqualifiedLeads, setDisqualifiedLeads] = useState<FormularioAitrainerLead[]>([]);
+  const [disqualifiedLoading, setDisqualifiedLoading] = useState(true);
+  const [disqualifiedError, setDisqualifiedError] = useState('');
+  const [disqualifyTargetId, setDisqualifyTargetId] = useState<string | null>(null);
+  const [disqualifyStep, setDisqualifyStep] = useState<'confirm' | 'reason'>('confirm');
+  const [disqualifyReason, setDisqualifyReason] = useState('');
+  const [disqualifying, setDisqualifying] = useState(false);
   const { user } = useSupabaseAuth();
 
   const fetchLeads = async () => {
@@ -1089,6 +1102,7 @@ function PoolSection() {
       const { data: leadsData, error: leadsError } = await supabase
         .from('formulario-aitrainer')
         .select('*')
+        .eq('disqualified', false)
         .is('claimed_by', null)
         .order('created_at', { ascending: false })
         .limit(50);
@@ -1113,6 +1127,7 @@ function PoolSection() {
         .from('formulario-aitrainer')
         .select('*')
         .eq('claimed_by', user.id)
+        .eq('disqualified', false)
         .order('claimed_at', { ascending: false })
         .limit(50);
 
@@ -1126,6 +1141,25 @@ function PoolSection() {
     }
   };
 
+  const fetchDisqualifiedLeads = async () => {
+    try {
+      const { data: disqualifiedData, error: disqualifiedFetchError } = await supabase
+        .from('formulario-aitrainer')
+        .select('*')
+        .eq('disqualified', true)
+        .order('disqualified_at', { ascending: false })
+        .limit(50);
+
+      if (disqualifiedFetchError) throw disqualifiedFetchError;
+
+      setDisqualifiedLeads((disqualifiedData || []) as FormularioAitrainerLead[]);
+    } catch (err: any) {
+      setDisqualifiedError(err.message || 'Error al cargar leads descalificados');
+    } finally {
+      setDisqualifiedLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchLeads();
   }, []);
@@ -1134,6 +1168,10 @@ function PoolSection() {
     fetchClaimedLeads();
   }, [user?.id]);
 
+  useEffect(() => {
+    fetchDisqualifiedLeads();
+  }, []);
+
   const claimLead = async (leadId: string) => {
     if (!user?.id) return;
     setClaimingId(leadId);
@@ -1141,7 +1179,8 @@ function PoolSection() {
       const { count, error: countError } = await supabase
         .from('formulario-aitrainer')
         .select('id', { count: 'exact', head: true })
-        .eq('claimed_by', user.id);
+        .eq('claimed_by', user.id)
+        .eq('disqualified', false);
 
       if (countError) {
         console.warn('Could not count claimed leads:', countError);
@@ -1166,6 +1205,147 @@ function PoolSection() {
     } finally {
       setClaimingId(null);
     }
+  };
+
+  const disqualifyLead = async (leadId: string, reason: string) => {
+    if (!user?.id) return;
+    setDisqualifying(true);
+    try {
+      const { error } = await supabase
+        .from('formulario-aitrainer')
+        .update({
+          disqualified: true,
+          disqualified_at: new Date().toISOString(),
+          disqualified_by: user.id,
+          disqualified_by_email: user.email,
+          disqualification_reason: reason,
+          claimed_by: null,
+          claimed_at: null,
+        })
+        .eq('id', leadId);
+
+      if (error) throw error;
+      fetchLeads();
+      fetchClaimedLeads();
+      fetchDisqualifiedLeads();
+    } catch (err: any) {
+      setError(err.message || 'Error al descalificar el lead');
+    } finally {
+      setDisqualifying(false);
+      setDisqualifyTargetId(null);
+      setDisqualifyStep('confirm');
+      setDisqualifyReason('');
+    }
+  };
+
+  const openDisqualifyConfirm = (leadId: string) => {
+    setDisqualifyTargetId(leadId);
+    setDisqualifyStep('confirm');
+    setDisqualifyReason('');
+  };
+
+  const closeDisqualifyOverlay = () => {
+    setDisqualifyTargetId(null);
+    setDisqualifyStep('confirm');
+    setDisqualifyReason('');
+  };
+
+  const handleDisqualifySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disqualifyTargetId || !disqualifyReason.trim()) return;
+    disqualifyLead(disqualifyTargetId, disqualifyReason.trim());
+  };
+
+  const isDisqualifyOpen = disqualifyTargetId !== null;
+
+  const renderDisqualifyOverlay = () => {
+    if (!isDisqualifyOpen) return null;
+
+    const lead = [...leads, ...claimedLeads, ...disqualifiedLeads].find(l => l.id === disqualifyTargetId);
+
+    if (disqualifyStep === 'confirm') {
+      return (
+        <div className="bottom-sheet-overlay" onClick={closeDisqualifyOverlay}>
+          <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
+            <div className="bottom-sheet-handle" />
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Descalificar lead</h3>
+            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-2)', marginBottom: 16 }}>
+              ¿Estás seguro que quieres descalificar y eliminar este lead permanentemente? Esta acción no se puede deshacer.
+            </p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                onClick={closeDisqualifyOverlay}
+                className="bottom-sheet-close"
+                style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => setDisqualifyStep('reason')}
+                className="bottom-sheet-close"
+                style={{ background: 'var(--accent)', flex: 1 }}
+              >
+                Continuar
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="bottom-sheet-overlay" onClick={closeDisqualifyOverlay}>
+        <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
+          <div className="bottom-sheet-handle" />
+          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Razón de descalificación</h3>
+          <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
+            {lead?.nombre || 'Este lead'}
+          </p>
+          <form onSubmit={handleDisqualifySubmit}>
+            <textarea
+              value={disqualifyReason}
+              onChange={e => setDisqualifyReason(e.target.value)}
+              placeholder="Ej: Lead duplicado, datos falsos, no califica..."
+              rows={3}
+              required
+              style={{
+                width: '100%',
+                padding: '12px 14px',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--border)',
+                borderRadius: 12,
+                color: 'var(--text)',
+                fontSize: 14,
+                outline: 'none',
+                resize: 'vertical',
+                fontFamily: 'inherit',
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button
+                type="button"
+                onClick={closeDisqualifyOverlay}
+                className="bottom-sheet-close"
+                style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }}
+                disabled={disqualifying}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="bottom-sheet-close"
+                style={{ background: 'var(--accent)', flex: 1 }}
+                disabled={disqualifying || !disqualifyReason.trim()}
+              >
+                {disqualifying ? 'Descalificando...' : 'Descalificar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -1218,13 +1398,23 @@ function PoolSection() {
                       {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
                     </span>
                   </div>
-                  <button
-                    onClick={() => claimLead(lead.id)}
-                    disabled={claimingId === lead.id}
-                    className="btn-ghost"
-                  >
-                    {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => claimLead(lead.id)}
+                      disabled={claimingId === lead.id}
+                      className="btn-ghost"
+                    >
+                      {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
+                    </button>
+                    <button
+                      onClick={() => openDisqualifyConfirm(lead.id)}
+                      className="p-2.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      aria-label="Descalificar lead"
+                      title="Descalificar lead"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -1296,6 +1486,14 @@ function PoolSection() {
                     >
                       <MessageCircle className="w-4 h-4" />
                     </a>
+                    <button
+                      onClick={() => openDisqualifyConfirm(lead.id)}
+                      className="p-2.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      aria-label="Descalificar lead"
+                      title="Descalificar lead"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );
@@ -1303,6 +1501,65 @@ function PoolSection() {
           </div>
         )}
       </div>
+
+      <div className="glass panel">
+        <div className="panel-head">
+          <h3>Descalificados</h3>
+        </div>
+
+        {disqualifiedError && (
+          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
+            <p className="text-sm text-rose-700">{disqualifiedError}</p>
+          </div>
+        )}
+
+        {disqualifiedLoading ? (
+          <div className="space-y-4">
+            {[1, 2].map((i) => (
+              <div key={i} className="panel glass animate-pulse">
+                <div className="space-y-3">
+                  <div className="h-4 bg-slate-200 rounded w-1/3" />
+                  <div className="h-3 bg-slate-200 rounded w-1/2" />
+                  <div className="h-3 bg-slate-200 rounded w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : disqualifiedLeads.length === 0 ? (
+          <EmptyState
+            icon="🗑️"
+            title="Sin leads descalificados"
+            description="Aún no se ha descalificado ningún lead."
+          />
+        ) : (
+          <div>
+            {disqualifiedLeads.map((lead) => {
+              const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+              return (
+                <div key={lead.id} className="lead">
+                  <div className="av2 a" style={{ background: 'linear-gradient(135deg,#F43F5E,#FB7185)' }}>
+                    {initials || '??'}
+                  </div>
+                  <div className="meta">
+                    <b>{lead.nombre || 'Sin nombre'}</b>
+                    <span>
+                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'}
+                    </span>
+                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
+                      Razón: {lead.disqualification_reason || 'Sin razón especificada'}
+                    </span>
+                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>
+                      Descalificado por {lead.disqualified_by_email || 'desconocido'} · {getTimeAgo(lead.disqualified_at)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {renderDisqualifyOverlay()}
     </div>
   );
 }
