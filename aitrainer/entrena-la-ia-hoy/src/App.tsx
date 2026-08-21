@@ -83,9 +83,9 @@ export default function App() {
                 onClick={openDossier}
                 className="underline decoration-cream/30 underline-offset-4 transition-colors hover:text-cream"
               >
-                DOSSIER DEL PUESTO ↗
+                DOSSIER DEL PROYECTO ↗
               </button>
-              <span>GUÍA DEL OPERADOR POV · v2.5</span>
+              <span>GUÍA DEL PARTICIPANTE POV · v2.5</span>
               <span>© {new Date().getFullYear()} BYP SOLUTIONS · DERECHOS RESERVADOS</span>
             </div>
           </div>

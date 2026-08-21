@@ -23,7 +23,7 @@ export default function AdVideo() {
       <div className="relative mx-auto max-w-4xl px-4">
         <Reveal>
           <div className="flex items-center justify-between gap-3">
-            <Tag className="text-signal">TRANSMISIÓN 01 · VÍDEO DE RECLUTAMIENTO</Tag>
+            <Tag className="text-signal">TRANSMISIÓN 01 · VÍDEO DEL PROYECTO</Tag>
             <span className="flex items-center gap-2 font-mono text-[10px] tabular-nums text-cream/60">
               <span className="rec-dot size-2 rounded-full bg-signal" />
               REC {tc}

@@ -1,9 +1,9 @@
 ﻿import { useCountUp, useScramble } from "../hooks";
 import { ArrowRight, ArrowUpRight, CornerTicks, LiveDot, Reveal, Tag } from "./ui";
 
-const TITLE = "Proyecto Remoto de Recolección de Datos: Operador de Data Entry Visual (IA)";
+const TITLE = "Proyecto Remoto de Recolección de Datos: Participante de Captura Visual (IA)";
 
-const CHIPS = ["$200–$448 / MES", "HEADMOUNT GRATIS", "≈ 6 H AL DÍA", "100% REMOTO · VENEZUELA"];
+const CHIPS = ["DESDE $2.00 / HORA APROBADA", "HEADMOUNT GRATIS", "SIN JORNADA MÍNIMA", "100% REMOTO · VENEZUELA"];
 
 export default function Hero({
   count,
@@ -19,7 +19,7 @@ export default function Hero({
     <section className="mx-auto max-w-6xl px-4 pb-12 pt-10 sm:pb-16 sm:pt-14">
       <div className="max-w-3xl">
         <Tag className="flex items-center gap-2.5">
-          <LiveDot /> [ RECLUTAMIENTO EN VIVO · PRIMERA PERSONA ]
+          <LiveDot /> [ CONVOCATORIA EN VIVO · PRIMERA PERSONA ]
         </Tag>
 
         <h1 className="mt-4 font-display text-[2.3rem] font-bold leading-[1.04] tracking-tight sm:text-5xl lg:text-[3.4rem]">
@@ -27,14 +27,14 @@ export default function Hero({
         </h1>
 
         <p className="text-base font-medium text-mute sm:text-lg">
-          Participa en un estudio operativo capturando rutinas en primera persona. Tus métricas de video entrenan a la próxima generación de robótica doméstica
+          Participa en un programa operativo capturando rutinas en primera persona. Tus métricas de video entrenan a la próxima generación de robótica doméstica
         </p>
 
         <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-mute sm:text-base">
           Buscamos personas <strong className="font-semibold text-ink">serias y constantes</strong> para
           documentar sus rutinas diarias en video (limpiar, cocinar, organizar). Te enviamos el
-          headmount sin costo; tú pones el tiempo, un teléfono compatible y el compromiso de 100 h/mes
-          (≈ 6 h diarias, lunes a viernes).
+          headmount sin costo; tú pones el tiempo, un teléfono compatible y decides cuánto participar
+          para escalar tus ingresos mediante bonos de volumen.
         </p>
 
         <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -49,7 +49,7 @@ export default function Hero({
             onClick={onDossier}
             className="group inline-flex items-center justify-center gap-2 rounded-md border border-ink/25 px-6 py-4 font-display text-[15px] font-semibold text-ink transition-all duration-300 hover:border-ink hover:bg-cream active:scale-[0.98]"
           >
-            Dossier del puesto <ArrowUpRight />
+            Dossier del proyecto <ArrowUpRight />
           </button>
           <p className="text-[11px] font-mono tracking-[0.12em] text-mute">
             Alianza operativa con <span className="text-signal">Empowerlink BPO</span>
@@ -79,7 +79,7 @@ export default function Hero({
           <p className="mt-4 border-t border-cream/15 pt-3 font-mono text-[10px] tracking-[0.14em] text-cream/40">
             {count == null
               ? "SIN SEÑAL · SINCRONIZANDO CON EL SERVIDOR…"
-              : "FUENTE: REGISTRO OPERATIVO DEL EQUIPO · ACTUALIZACIÓN AUTOMÁTICA"}
+                : "FUENTE: REGISTRO OPERATIVO DEL PROYECTO · ACTUALIZACIÓN AUTOMÁTICA"}
           </p>
         </div>
       </Reveal>

@@ -43,17 +43,17 @@ const CONF_ITEMS: { key: keyof ConfState; label: string }[] = [
   {
     key: "cal",
     label:
-      "Confirmo que tengo disponibilidad para grabar actividades al menos 100 horas al mes (≈ 6 h diarias de lunes a viernes).",
+      "Confirmo mi interés en participar activamente, entendiendo que no hay una jornada mínima obligatoria, pero que la compensación y bonos dependerán de mi volumen de horas aprobadas.",
   },
   {
     key: "car",
     label:
-      "Entiendo que solo se pagan los minutos aprobados por la IA: los videos con errores de encuadre, luz o edición no se remuneran.",
+      "Entiendo que solo se compensan los minutos aprobados por la IA: los videos con errores de encuadre, luz o edición no se remuneran.",
   },
   {
     key: "hm",
     label:
-      "Acepto que ningún rostro debe aparecer en los videos (ni el mío, ni reflejos, ni fotos de personas) y que el headmount se porta varias horas al día.",
+      "Acepto que ningún rostro debe aparecer en los videos (ni el mío, ni reflejos, ni fotos de personas) y que el headmount se porta durante las sesiones de grabación.",
   },
 ];
 
@@ -177,8 +177,8 @@ export default function LeadForm({
         dispositivo: DEVICE_LABEL[dispositivo ?? "otro"],
         disponibilidad_100h:
           dispo === "si"
-            ? "Sí, tengo el tiempo y el compromiso"
-            : "No estoy seguro / solo busco algo ocasional",
+            ? "Sí, tengo el tiempo para participar y apuntar a los bonos de volumen"
+            : "No, solo busco algo ocasional y esporádico",
         confirmo_venezuela: conf.ve,
         confirmo_fibra: conf.fib,
         confirmo_calidad: conf.cal,
@@ -207,20 +207,20 @@ export default function LeadForm({
     <section id="formulario" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-16 sm:py-24">
       <Reveal>
         <div className="max-w-2xl">
-          <Tag>03 · FICHA DE CANDIDATO</Tag>
+          <Tag>03 · FICHA DE PARTICIPANTE</Tag>
            <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">
              Preselección técnica — 60 segundos
            </h2>
            <p className="mt-3 text-[15px] leading-relaxed text-mute">
-             Esta preselección califica a los dos: nos adelanta el trabajo y te ahorra una entrevista en
-             vacío. Sé honesto — cada respuesta cuenta.
+              Esta preselección califica a los dos: nos adelanta el trabajo y te ahorra una llamada en
+              vacío. Sé honesto — cada respuesta cuenta.
            </p>
           <button
             type="button"
             onClick={onDossier}
             className="group mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.1em] text-signaldeep underline decoration-signal/40 underline-offset-4 transition-colors hover:decoration-signal"
           >
-            ¿DUDAS? LEER EL DOSSIER COMPLETO DEL PUESTO <ArrowUpRight />
+            ¿DUDAS? LEER EL DOSSIER COMPLETO DEL PROYECTO <ArrowUpRight />
           </button>
         </div>
       </Reveal>
@@ -412,12 +412,12 @@ export default function LeadForm({
 
               <div className="border-t border-linesoft" />
 
-              {/* 03 · Micro-compromiso */}
+              {/* 03 · Interés de participación */}
               <div className="space-y-4">
               <SectionLabel
                 n="03"
-                title="Micro-compromiso"
-                sub="Este rol continuo exige dedicación fija. La mayoría de los operadores cumplen con la meta mensual. ¿Tienes la disponibilidad para grabar 100 horas al mes (≈ 6 h diarias de lunes a viernes)?"
+                title="Interés de participación"
+                sub="Este proyecto recompensa el volumen. La mayoría de los participantes maximizan sus ingresos alcanzando los niveles superiores de horas aprobadas. ¿Tienes la disponibilidad e interés para participar activamente y apuntar a los bonos de volumen?"
               />
                 <div
                   id="field-dispo"
@@ -427,8 +427,8 @@ export default function LeadForm({
                 >
                   {(
                     [
-                      { id: "si" as Dispo, main: "Sí, tengo el tiempo y el compromiso.", sub: "Rol continuo · meta 100 h/mes" },
-                      { id: "ocasional" as Dispo, main: "No, solo busco algo ocasional y sin meta fija.", sub: "Perfil no apto para esta preselección" },
+                      { id: "si" as Dispo, main: "Sí, tengo el tiempo para participar y apuntar a los bonos de volumen.", sub: "Proyecto continuo · Tú decides cuánto grabar" },
+                      { id: "ocasional" as Dispo, main: "No, solo busco algo ocasional y esporádico.", sub: "Perfil no apto para esta preselección" },
                     ]
                   ).map((o) => (
                     <label key={o.id} className="opt">
@@ -533,7 +533,7 @@ export default function LeadForm({
                   )}
                 </button>
                 <p className="text-center font-mono text-[9px] tracking-[0.12em] text-faint">
-                  TUS DATOS SE USAN EXCLUSIVAMENTE PARA EL PROCESO DE RECLUTAMIENTO · AL ENVIAR
+                  TUS DATOS SE USAN EXCLUSIVAMENTE PARA EL PROCESO DE INCORPORACIÓN · AL ENVIAR
                   ACEPTAS SER CONTACTADO POR WHATSAPP
                 </p>
               </div>

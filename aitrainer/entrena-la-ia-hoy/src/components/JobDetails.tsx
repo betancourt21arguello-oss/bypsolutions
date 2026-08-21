@@ -5,9 +5,9 @@ const IMG_MISSION =
   "https://images.pexels.com/photos/9788573/pexels-photo-9788573.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200";
 
 const TIERS = [
-  { n: "NIVEL 1", label: "Meta mínima", meta: "100 H · $2.00/H", total: "$200.00", top: false },
-  { n: "NIVEL 2", label: "Rendimiento", meta: "101 H · $2.50/H", total: "$300.00", top: false },
-  { n: "NIVEL 3", label: "Full-time", meta: "160 H+ · $2.80/H", total: "$448.00", top: true },
+  { n: "NIVEL INICIAL", label: "Participación base", meta: "0–100 H · $2.00/H", total: "$200.00", top: false },
+  { n: "NIVEL DE VOLUMEN", label: "Rendimiento", meta: "101–159 H · $2.50/H", total: "$300.00", top: false },
+  { n: "NIVEL SUPERIOR", label: "Alto volumen", meta: "160 H+ · $2.80/H", total: "$448.00", top: true },
 ];
 
 function IconHeadmount() {
@@ -56,13 +56,13 @@ const CARDS: { icon: ReactNode; title: string; text: string }[] = [
   },
   {
     icon: <IconRemote />,
-    title: "100% remoto, con estructura",
-    text: "Tú gestionas tu tiempo, pero con disciplina: la meta es 100 horas aprobadas al mes.",
+    title: "100% remoto y flexible",
+    text: "Tú decides cuánto participar. Los niveles de compensación e incentivos dependen directamente del volumen de datos aprobados que alcances.",
   },
   {
     icon: <IconSupervisor />,
-    title: "Capacitación + supervisor",
-    text: "Capacitación inicial incluida y acompañamiento técnico durante todo el rol.",
+    title: "Capacitación + soporte técnico",
+    text: "Capacitación inicial incluida y acompañamiento técnico y de control de calidad durante tu participación.",
   },
   {
     icon: <IconPrivacy />,
@@ -72,10 +72,10 @@ const CARDS: { icon: ReactNode; title: string; text: string }[] = [
 ];
 
 const STEPS = [
-  { t: "Completa esta ficha", d: "60 segundos. Nos dice si encajas en el rol." },
-  { t: "Entrevista por WhatsApp", d: "Un reclutador te llama para verificar detalles." },
+  { t: "Completa esta ficha", d: "60 segundos. Nos dice si encajas en el proyecto." },
+  { t: "Contacto por WhatsApp", d: "Un coordinador te llama para verificar detalles técnicos." },
   { t: "Recibe tu headmount", d: "Lo enviamos a tu domicilio, sin costo." },
-  { t: "Grabas y cobras", d: "Subes tus clips y recibes tu pago mensual." },
+  { t: "Grabas y recibes compensación", d: "Subes tus clips y recibes el pago mensual por tus horas aprobadas." },
 ];
 
 function Check() {
@@ -92,7 +92,7 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
       <Reveal>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Tag>01 · EL PUESTO</Tag>
+            <Tag>01 · LA PARTICIPACIÓN</Tag>
             <h2 className="mt-3 max-w-xl font-display text-3xl font-bold tracking-tight sm:text-4xl">
               Tu mirada es el dato que entrena a la IA
             </h2>
@@ -126,7 +126,7 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
           </div>
           <div className="p-6 sm:p-8">
             <h3 className="font-display text-xl font-semibold">
-              Agente de recolección de video POV
+              Participante de recolección de video POV
             </h3>
             <p className="mt-3 text-sm leading-relaxed text-mute">
               Grabas videos en primera persona de tu rutina diaria — cocinar, limpiar, organizar —
@@ -157,7 +157,7 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
         <div className="relative overflow-hidden rounded-lg bg-ink p-6 text-cream sm:p-8">
           <CornerTicks className="text-cream/40" />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Tag className="text-signal">COMPENSACIÓN ESCALONADA</Tag>
+            <Tag className="text-signal">COMPENSACIÓN POR VOLUMEN APROBADO</Tag>
             <span className="font-mono text-[10px] tracking-[0.18em] text-cream/50">
               PAGO MENSUAL
             </span>
@@ -185,7 +185,7 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
                   </p>
                   {t.top && (
                     <span className="mt-1 inline-block rounded-sm bg-signal px-1.5 py-0.5 font-mono text-[8px] tracking-[0.16em] text-cream">
-                      TARIFA MÁXIMA
+                      BONO BYP INCLUIDO
                     </span>
                   )}
                 </div>
@@ -193,7 +193,7 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
             ))}
           </div>
           <p className="mt-4 font-mono text-[10px] leading-relaxed tracking-[0.08em] text-cream/45">
-            + BONOS POR REFERIDOS, PERMANENCIA Y KPIs DE CALIDAD · SOLO SE PAGAN MINUTOS APROBADOS
+             + BONOS POR REFERIDOS, PERMANENCIA Y KPIs DE CALIDAD · SOLO SE COMPENSAN MINUTOS APROBADOS
             POR LA IA (CALIDAD ESTRICTA)
           </p>
         </div>
@@ -235,7 +235,7 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
       <Reveal delay={80} className="mt-12">
         <div className="flex flex-col items-start justify-between gap-4 rounded-lg bg-ink p-6 text-cream sm:flex-row sm:items-center">
           <p className="max-w-md font-display text-lg font-semibold leading-snug">
-            ¿Tienes el teléfono y las horas?
+            ¿Tienes el teléfono y el interés?
             <span className="text-signal"> Pongámonos en marcha.</span>
           </p>
           <a

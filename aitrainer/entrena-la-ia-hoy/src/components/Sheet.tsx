@@ -24,7 +24,7 @@ export default function Sheet({ open, onClose }: { open: boolean; onClose: () =>
       className="fixed inset-0 z-[100]"
       role="dialog"
       aria-modal="true"
-      aria-label="Dossier completo del puesto"
+      aria-label="Dossier completo del proyecto"
     >
       <button
         type="button"
@@ -40,7 +40,7 @@ export default function Sheet({ open, onClose }: { open: boolean; onClose: () =>
               <LiveDot />
               <div className="min-w-0">
                 <p className="truncate font-mono text-[10px] tracking-[0.16em]">
-                  DOSSIER · AGENTE DE RECOLECCIÓN DE VIDEO POV
+                  DOSSIER · PARTICIPANTE DE RECOLECCIÓN DE VIDEO POV
                 </p>
                 <p className="truncate font-mono text-[9px] text-mute">
                   bypsolutionsbpo.com/aitrainer
