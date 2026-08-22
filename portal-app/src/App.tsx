@@ -757,7 +757,7 @@ function tierOf(score: number): { label: string; cls: string } {
   if (score >= 60) return { label: 'Leyenda', cls: 'tier-legend' };
   if (score >= 30) return { label: 'Élite', cls: 'tier-elite' };
   if (score >= 12) return { label: 'Pro', cls: 'tier-pro' };
-  return { label: 'Novato', cls: 'tier-rookie' };
+  return { label: 'Miembro', cls: 'tier-rookie' };
 }
 
 function TopRecruitersPreview({ leaders, currentUserId }: { leaders: Leader[]; currentUserId: string }) {
