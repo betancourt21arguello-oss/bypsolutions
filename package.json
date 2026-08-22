@@ -11,7 +11,8 @@
     "build:portal-app": "vite build --config vite.portal-app.config.ts",
     "build:crm-portal": "vite build --config vite.crm-portal.config.ts",
     "build:entrena-la-ia-hoy": "vite build --config vite.entrena-la-ia-hoy.config.ts",
-    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && node scripts/copy-for-deploy.js",
+    "build:bps-el-aicap-2608": "vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts",
+    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && node scripts/copy-for-deploy.js",
     "preview": "vite preview"
   },
   "dependencies": {
