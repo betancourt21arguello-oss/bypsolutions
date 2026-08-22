@@ -289,7 +289,8 @@ export function SectionRaci() {
         <Callout tone="brand" title="Nota de gobernanza">
           La decisión de transición entre Stage-Gates es <strong>aprobada por EmpowerLink</strong> sobre la
           recomendación formal del Project Manager de ByP Solutions. Ninguna cohorte avanza sin evidencia
-          documental de calidad, conformidad legal y trazabilidad de pagos.
+          documental de calidad, conformidad legal y trazabilidad de pagos. El canal B2B crece
+          orgánicamente; no existen cuotas mensuales de adquisición ni fuerza comercial masiva.
         </Callout>
       </Body>
     </Sheet>

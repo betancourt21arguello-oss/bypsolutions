@@ -18,12 +18,15 @@ import {
   Th,
 } from "../components/primitives";
 import {
+  bypControls,
+  bypNoControls,
   docControl,
   gates,
+  hardwareCapacity,
   hardwareRows,
-  mandateSteps,
   meta,
   objectives,
+  paymentSteps,
   procurementOptions,
   scopeIn,
   scopeOut,
@@ -303,6 +306,133 @@ export function SectionCharter() {
           </div>
         </div>
 
+        {/* 1.3b · Control vs. No Control */}
+        <div>
+          <SubTitle n="1.3b" hint="marco de compromisos">
+            Lo que ByP controla vs. lo que no controla
+          </SubTitle>
+          <Prose className="mb-4">
+            La distinción entre lo que ByP Solutions controla directamente y lo que depende del entorno
+            es fundamental para definir los compromisos contractuales. ByP gestiona y es responsable de la
+            capacidad productiva dentro de los factores bajo su control; la velocidad de incorporación de
+            comercios B2B queda fuera de su control directo.
+          </Prose>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="avoid-break overflow-hidden rounded-xl border border-mint-200">
+              <div className="flex items-center gap-2 border-b border-mint-200 bg-mint-100 px-4 py-2.5">
+                <CheckIcon className="h-3.5 w-3.5 text-mint-700" />
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-mint-700">
+                  Lo que ByP controla
+                </p>
+              </div>
+              <ul className="space-y-2.5 bg-white px-4 py-4">
+                {bypControls.map((s) => (
+                  <li key={s} className="flex gap-2.5 text-[12.7px] leading-relaxed text-ink-700">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-mint-600" />
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="avoid-break overflow-hidden rounded-xl border border-amber-soft-200">
+              <div className="flex items-center gap-2 border-b border-amber-soft-200 bg-amber-soft-100 px-4 py-2.5">
+                <CrossIcon className="h-3.5 w-3.5 text-amber-soft-600" />
+                <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-amber-soft-600">
+                  Lo que ByP NO controla
+                </p>
+              </div>
+              <ul className="space-y-2.5 bg-white px-4 py-4">
+                {bypNoControls.map((s) => (
+                  <li key={s} className="flex gap-2.5 text-[12.7px] leading-relaxed text-ink-700">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-soft-600" />
+                    {s}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {/* 1.3c · Hardware como unidad de capacidad */}
+        <div>
+          <SubTitle n="1.3c" hint="unidad de crecimiento">
+            Hardware como unidad de capacidad productiva
+          </SubTitle>
+          <Prose className="mb-4">
+            Cada unidad de captura desplegada (1 celular + 1 headmount) representa una capacidad
+            productiva mensual orientativa de <strong className="font-semibold text-brand-800">~100 horas aprobadas</strong>,
+            sujeto a disponibilidad de actividad elegible, continuidad operativa, calidad y aprobación
+            del dato por EmpowerLink.
+            Un sitio comercial podrá albergar múltiples unidades de captura, sujeto a aprobación
+            y disponibilidad de hardware por parte del Sponsor, lo que permite escalar la producción
+            sin necesidad de multiplicar establecimientos.
+          </Prose>
+          <TableWrap>
+            <table className="w-full min-w-[320px] border-collapse">
+              <thead>
+                <tr>
+                  <Th className="w-[50%]">Unidades de captura activas</Th>
+                  <Th className="w-[50%]" align="center">Capacidad productiva orientativa</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {hardwareCapacity.map((h) => (
+                  <tr key={h.units} className="bg-white">
+                    <Td className="tabular font-semibold text-brand-900 text-center">{h.units}</Td>
+                    <Td align="center">
+                      <Pill tone="mint">{h.hours}</Pill>
+                    </Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+          <div className="avoid-break mt-5 overflow-hidden rounded-xl border border-brand-200">
+            <div className="border-b border-brand-200 bg-brand-100/70 px-4 py-2.5">
+              <p className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-brand-800">
+                Protocolo de utilización por unidad de captura
+              </p>
+            </div>
+            <table className="w-full border-collapse">
+              <thead>
+                <tr>
+                  <Th className="w-[30%]">Nivel</Th>
+                  <Th className="w-[25%]">Horas / mes</Th>
+                  <Th className="w-[45%]">Acción</Th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="bg-mint-100/40">
+                  <Td><Pill tone="mint">🟢 Objetivo operativo</Pill></Td>
+                  <Td className="tabular font-semibold text-mint-700">≥ 100 h/mes</Td>
+                  <Td className="text-ink-700">Sin acción. Producción dentro de parámetros.</Td>
+                </tr>
+                <tr className="bg-amber-soft-100/40">
+                  <Td><Pill tone="gold">🟡 Zona de revisión</Pill></Td>
+                  <Td className="tabular font-semibold text-amber-soft-600">60 – 99 h/mes</Td>
+                  <Td className="text-ink-700">Análisis de causa raíz y optimización operativa.</Td>
+                </tr>
+                <tr className="bg-rose-soft-100/40">
+                  <Td><Pill tone="rose">🔴 Zona de reasignación</Pill></Td>
+                  <Td className="tabular font-semibold text-rose-soft-600">&lt; 60 h/mes</Td>
+                  <Td className="text-ink-700">Reubicación del hardware a otro agente o sitio con capacidad productiva demostrada.</Td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <Callout tone="brand" title="Compromiso de ByP Solutions">
+            No comprometemos un número fijo de nuevos sitios B2B por mes. ByP Solutions se compromete
+            a gestionar la operación con un objetivo productivo orientativo de ~100 horas aprobadas
+            mensuales por unidad de captura activa, sujeto a disponibilidad de actividad elegible,
+            continuidad operativa, calidad y aprobación del dato por EmpowerLink. Adicionalmente:
+            desarrollo progresivo del canal; activación únicamente de sitios que cumplan los requisitos;
+            calidad y cumplimiento documental; administración del hardware entregado; reporte mensual
+            de utilización; reemplazo/reasignación cuando un equipo permanezca subutilizado; y
+            crecimiento progresivo conforme exista capacidad real de incorporación.
+          </Callout>
+        </div>
+
         {/* 1.4 */}
         <div>
           <SubTitle n="1.4">Enfoque de dirección y ciclo de vida</SubTitle>
@@ -358,7 +488,7 @@ export function SectionProcurement() {
       <SectionHeader
         num="2"
         title="Plan de Adquisiciones y Estructura Legal de Pagos"
-        subtitle="Resolución del conflicto jurídico-operativo entre el régimen de Hábeas Data colombiano y la práctica mercantil venezolana mediante el Modelo de Mandato."
+        subtitle="Resolución del conflicto jurídico-operativo entre el régimen de Hábeas Data colombiano y la práctica mercantil venezolana mediante el Modelo de Pago Escindido (Bifurcado)."
       />
       <Body className="space-y-10">
         {/* 2.1 */}
@@ -370,68 +500,63 @@ export function SectionProcurement() {
               La Ley de Protección de Datos Personales de Colombia exige que la compensación por la captura
               de datos sea recibida de forma directa y trazable por el titular de la información (el
               trabajador). En contraste, el mercado venezolano presenta empresas con esquemas laborales
-              informales donde el propietario exige centralizar el pago de su establecimiento.
+              informales donde el propietario exige centralizar el pago de su establecimiento. Un modelo
+              donde el dueño intermediara el pago del trabajador creaba un riesgo inaceptable bajo Hábeas Data.
             </Callout>
             <Callout tone="mint" title="La solución PMI">
               <strong className="font-semibold text-mint-700">
-                Modelo de Mandato de Gestión de Compensación por Datos:
+                Modelo de Pago Escindido (Bifurcado):
               </strong>{" "}
-              un esquema triangulado que preserva la trazabilidad individual del titular del dato sin
-              romper la práctica comercial local ni generar vínculo laboral.
+              EmpowerLink paga directamente al propietario B2B (fee de locación) y a los agentes B2C.
+              ByP Solutions paga directamente a cada capturador B2B en cuenta propia. El propietario
+              <strong> nunca toca ni intermedia</strong> el dinero del trabajador, eliminando el riesgo
+              de retención y garantizando trazabilidad individual bajo Hábeas Data.
             </Callout>
           </div>
 
-          {/* Diagrama de flujo de pagos */}
+          {/* Diagrama de flujo de pagos escindidos */}
           <div className="avoid-break mt-6 rounded-2xl border border-brand-200 bg-gradient-to-b from-brand-50/70 to-white px-5 py-7 sm:px-8">
             <p className="mb-5 text-center text-[10.5px] font-semibold uppercase tracking-[0.16em] text-brand-500">
-              Flujo de compensación triangulada
+              Flujo de pago escindido (bifurcado)
             </p>
 
             <div className="mx-auto max-w-md">
-              <FlowNode title="EmpowerLink BPO" subtitle="Sponsor · Comprador del dato" tone="brand" />
-            </div>
-            <ArrowDown label="Pago consolidado por sitio · USD 2.00 / hora aprobada" />
-            <div className="mx-auto max-w-md">
-              <FlowNode title="ByP Solutions" subtitle="Contratista integrador · PMO" tone="lilac" />
+              <FlowNode title="EmpowerLink BPO" subtitle="Sponsor · Pago directo" tone="brand" />
             </div>
 
-            <div className="mt-1 flex justify-center">
+            <div className="mt-2 flex justify-center">
               <div className="flex w-full max-w-2xl items-start">
-                <div className="flex-1">
-                  <ArrowDown />
-                </div>
-                <div className="flex-1">
-                  <ArrowDown />
-                </div>
+                <div className="flex-1"><ArrowDown /></div>
+                <div className="flex-1"><ArrowDown /></div>
               </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.12em] text-brand-500">
-                  Componente A
+                  Canal B2C
                 </p>
-                <p className="text-center text-[11.5px] leading-snug text-ink-500">
-                  Gestión de infraestructura, custodia y supervisión
-                </p>
-                <FlowNode
-                  title="Propietario del comercio"
-                  subtitle="Subcontratista · custodio de hardware"
-                  tone="gold"
-                />
+                <FlowNode title="Agentes B2C" subtitle="Pago directo · USD 2.00–2.50/h" tone="mint" />
               </div>
               <div className="space-y-2">
                 <p className="text-center text-[10.5px] font-semibold uppercase tracking-[0.12em] text-brand-500">
-                  Componente B
+                  Canal B2B · Fee de locación
                 </p>
-                <p className="text-center text-[11.5px] leading-snug text-ink-500">
-                  Dispersión de compensación por uso de datos personales
-                </p>
-                <FlowNode
-                  title="Empleados / capturadores"
-                  subtitle="Titulares del dato"
-                  tone="mint"
-                />
+                <FlowNode title="Propietario del comercio" subtitle="Fee locación + custodia + supervisión" tone="gold" />
+              </div>
+            </div>
+
+            <div className="mt-5 border-t border-brand-200 pt-5">
+              <p className="mb-3 text-center text-[10.5px] font-semibold uppercase tracking-[0.16em] text-lilac-600">
+                ByP Solutions · dispersión de compensación
+              </p>
+              <div className="mx-auto max-w-md">
+                <FlowNode title="ByP Solutions" subtitle="PMO · Dispersión directa" tone="lilac" />
+              </div>
+              <ArrowDown />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FlowNode title="Capturadores B2B" subtitle="Compensación por datos · cuenta propia" tone="mint" />
+                <FlowNode title="Agentes B2C" subtitle="Bonos voluntarios (≥ Nivel Destacado)" tone="mint" />
               </div>
             </div>
           </div>
@@ -439,10 +564,10 @@ export function SectionProcurement() {
           {/* Mecánica */}
           <div className="mt-6">
             <p className="mb-3 text-[12.5px] font-semibold tracking-tight text-brand-900">
-              Mecánica operativa del modelo de mandato
+              Mecánica operativa del modelo de pago escindido
             </p>
             <div className="space-y-3">
-              {mandateSteps.map((s) => (
+              {paymentSteps.map((s) => (
                 <div
                   key={s.n}
                   className="avoid-break flex gap-4 rounded-xl border border-brand-200 bg-white p-4"
@@ -453,15 +578,6 @@ export function SectionProcurement() {
                   <div>
                     <p className="text-[13px] font-semibold tracking-tight text-brand-900">{s.title}</p>
                     <p className="mt-1 text-[12.7px] leading-relaxed text-ink-700">{s.text}</p>
-                    {s.sub ? (
-                      <ul className="mt-2.5 space-y-1.5 border-l-2 border-brand-150 pl-3.5">
-                        {s.sub.map((x) => (
-                          <li key={x} className="text-[12.4px] leading-relaxed text-ink-500">
-                            {x}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
                   </div>
                 </div>
               ))}

@@ -26,7 +26,6 @@ export const docControl = [
 export type TocItem = { id: string; num: string; title: string; short: string };
 
 export const toc: TocItem[] = [
-  { id: "portada", num: "—", title: "Portada e Índice", short: "Portada" },
   { id: "charter", num: "1", title: "Project Charter (Acta de Constitución)", short: "Project Charter" },
   { id: "procurement", num: "2", title: "Plan de Adquisiciones y Estructura Legal de Pagos", short: "Adquisiciones y Pagos" },
   { id: "risks", num: "3", title: "Registro Integrado de Riesgos", short: "Registro de Riesgos" },
@@ -50,32 +49,34 @@ export const objectives = [
   },
   {
     n: "03",
-    title: "Desarrollo del Canal B2B",
-    text: "Documentar 2 casos de éxito liderados por supervisores (Día 60) antes de desplegar hasta 10 vendedores comerciales, alcanzando entre 60 y 100 sitios comerciales activos al día 120.",
-    tag: "60–100 sitios",
+    title: "Desarrollo Orgánico del Canal B2B",
+    text: "Desarrollar progresivamente el canal B2B mediante incorporación orgánica y controlada de sitios comerciales, sin establecer cuotas mensuales rígidas de adquisición. El ritmo de incorporación estará determinado por la disponibilidad real de establecimientos elegibles, validación jurídica, capacidad operativa y calidad de los datos.",
+    tag: "Orgánico",
   },
   {
     n: "04",
-    title: "Volumen y Productividad",
-    text: "Entregar volumen mensual de horas aprobadas basado en un rendimiento orientativo de 100 h/agente/mes, impulsado por incentivos voluntarios hacia tramos de 120 h–160 h/mes.",
-    tag: "100 h/mes",
+    title: "Capacidad Productiva por Unidad de Captura",
+    text: "Gestionar la operación con un objetivo productivo orientativo de aproximadamente 100 horas aprobadas por unidad de captura activa (1 celular + 1 headmount), como referencia de capacidad productiva para unidades activas, sujeto a disponibilidad de actividad elegible, continuidad operativa, calidad y aprobación del dato por EmpowerLink. Cada sitio comercial podrá albergar múltiples unidades de captura, sujeto a aprobación y disponibilidad de hardware por parte del Sponsor.",
+    tag: "~100 h/unidad",
   },
   {
     n: "05",
     title: "Conformidad Legal Dual",
-    text: "Implementar la estructura legal de Mandato de Gestión de Compensación por Datos aceptada por Colombia (Hábeas Data) y Venezuela (practicidad mercantil/laboral) previa al inicio de producción en Gate 1.",
+    text: "Implementar la estructura legal de Pago Escindido (Bifurcado) aceptada por Colombia (Hábeas Data) y Venezuela (practicidad mercantil/laboral) previa al inicio de producción en Gate 1.",
     tag: "CO + VE",
   },
 ];
 
 export const scopeIn = [
   "Reclutamiento, onboarding y validación técnica local (B2C y B2B).",
-  "Estructura de pago consolidado/triangulado B2B (Modelo de Mandato).",
+  "Estructura de pago escindido/bifurcado B2B (Modelo de Pago Escindido).",
   "Administración del esquema de Comodato de Hardware (celulares + headmounts).",
+  "Múltiples unidades de captura por sitio comercial (1 comercio = 1 o más celulares/headmounts).",
   "Capacitación técnica bajo la metodología «Minute Data Baker Data».",
   "Custodia de autorizaciones de datos personales (Consent Forms).",
   "Trazabilidad por unidad de hora aprobada / agente / sitio / equipo.",
   "Ejecución del Plan de Incentivos Voluntarios financiado por ByP Solutions.",
+  "Dispersión directa de compensación a empleados/capturadores B2B por parte de ByP.",
 ];
 
 export const scopeOut = [
@@ -83,6 +84,38 @@ export const scopeOut = [
   "Revisión final, auditoría técnica y aprobación/rechazo del dato (EmpowerLink).",
   "Adquisición de propiedad de hardware (EmpowerLink mantiene la propiedad legal).",
   "Relación laboral directa con agentes B2C o trabajadores B2B (inexistente).",
+  "Cuota mensual rígida de adquisición de comercios B2B (no aplicable).",
+];
+
+export const bypControls = [
+  "Reclutamiento y selección de agentes y validadores.",
+  "Validación técnica y documental de cada sitio.",
+  "Capacitación y certificación «Minute Data Baker Data».",
+  "Activación de sitios y agentes.",
+  "Supervisión y control de calidad del dato.",
+  "Administración del hardware en comodato.",
+  "Utilización y trazabilidad de equipos.",
+  "Producción mensual por unidad de captura.",
+];
+
+export const bypNoControls = [
+  "Cuántos comercios aceptan participar.",
+  "Cuándo un propietario acepta incorporarse.",
+  "Tiempo de negociación con cada establecimiento.",
+  "Condiciones particulares de cada comercio.",
+  "Disponibilidad de trabajadores en cada sitio.",
+  "Entorno regulatorio local.",
+  "Riesgo reputacional de captación masiva.",
+  "Velocidad sostenible de expansión en el mercado.",
+];
+
+export const hardwareCapacity = [
+  { units: "1", hours: "~100 h/mes" },
+  { units: "5", hours: "~500 h/mes" },
+  { units: "10", hours: "~1.000 h/mes" },
+  { units: "20", hours: "~2.000 h/mes" },
+  { units: "50", hours: "~5.000 h/mes" },
+  { units: "100", hours: "~10.000 h/mes" },
 ];
 
 export const gates = [
@@ -96,41 +129,42 @@ export const gates = [
     code: "Gate 1",
     day: "Día 60",
     title: "Blindaje y Pilotos B2B",
-    items: ["50 agentes B2C activos", "2 pilotos B2B documentados", "Blindaje legal CO / VE"],
+    items: ["50 agentes B2C activos", "≥ 2 pilotos B2B documentados", "Blindaje legal CO / VE"],
   },
   {
     code: "Gate 2",
     day: "Día 90",
-    title: "Despliegue Comercial",
-    items: ["60–80 agentes B2C", "2–5 vendedores B2B", "30–50 sitios B2B activos"],
+    title: "Expansión Orgánica",
+    items: ["60–80 agentes B2C", "Expansión orgánica B2B", "Hardware como unidad de capacidad"],
   },
   {
     code: "Gate 3",
     day: "Día 120",
     title: "Línea Base de Operación",
-    items: ["80–100 agentes B2C", "Hasta 10 vendedores B2B", "60–100 sitios B2B activos"],
+    items: ["Hasta 100 agentes B2C", "Crecimiento B2B según mercado", "Capacidad productiva validada"],
   },
 ];
 
-export const mandateSteps = [
+export const paymentSteps = [
   {
     n: "1",
-    title: "Consentimiento Informado Directo",
-    text: "Cada empleado suscribe una autorización individual explícita a favor de EmpowerLink para el procesamiento de sus datos personales.",
+    title: "EmpowerLink paga directamente a agentes B2C y propietarios B2B",
+    text: "EmpowerLink realiza el pago base directamente: a cada agente B2C por horas aprobadas, y al propietario B2B por concepto de fee de locación, custodia de hardware y supervisión del sitio.",
   },
   {
     n: "2",
-    title: "Subcontrato B2B ByP ↔ Propietario",
-    text: "El propietario actúa como responsable de la infraestructura del sitio. El contrato desglosa el pago recibido de ByP en dos rubros diferenciados y auditables.",
-    sub: [
-      "Rubro A · Fee Empresarial: compensación al propietario por uso de espacio, electricidad, supervisión y custodia del hardware.",
-      "Rubro B · Compensación de Datos: monto recibido bajo mandato para su entrega inmediata a los empleados capturadores.",
-    ],
+    title: "ByP Solutions dispersa compensación directamente a empleados/capturadores B2B",
+    text: "ByP Solutions recibe de EmpowerLink el componente de compensación por datos correspondiente a cada capturador, y lo transfiere directamente a la cuenta personal del empleado (vía Pago Móvil, transferencia bancaria o cripto). El propietario nunca toca ni intermedia el dinero del trabajador.",
   },
   {
     n: "3",
-    title: "Exención de Responsabilidad Laboral",
-    text: "ByP y EmpowerLink no establecen vínculo de dependencia laboral. La relación entre el propietario y sus empleados se rige por los usos y acuerdos locales de Venezuela.",
+    title: "ByP Solutions dispersa bonos voluntarios a agentes B2C",
+    text: "Los bonos voluntarios por tramos de productividad (Nivel Destacado en adelante) son pagados directamente por ByP Solutions a cada agente B2C que los alcance, sin intermediarios.",
+  },
+  {
+    n: "4",
+    title: "Separación total de flujos · El propietario nunca toca el dinero del empleado",
+    text: "El Modelo de Pago Escindido garantiza trazabilidad individual bajo Hábeas Data (Colombia) y elimina el riesgo de que el propietario retenga la compensación de sus trabajadores. Cada capturador recibe su pago en cuenta propia.",
   },
 ];
 
@@ -149,7 +183,7 @@ export const procurementOptions: ProcurementOption[] = [
   {
     code: "Opción A",
     name: "Pago Consolidado Directo a Dueño",
-    mechanism: "ByP paga el 100 % al propietario sin mandato explícito.",
+    mechanism: "ByP paga el 100 % al propietario sin desglose ni dispersión al trabajador.",
     viability: "Alta",
     risk: "Muy Alto — falta de trazabilidad Hábeas Data (CO)",
     riskLevel: "high",
@@ -158,9 +192,9 @@ export const procurementOptions: ProcurementOption[] = [
   },
   {
     code: "Opción B",
-    name: "Pago Individual Directo a Empleados",
-    mechanism: "EmpowerLink o ByP pagan individualmente a cada empleado.",
-    viability: "Nula en VE",
+    name: "Pago Individual Directo de EmpowerLink a Empleados",
+    mechanism: "EmpowerLink paga individualmente a cada empleado B2B.",
+    viability: "Baja en VE",
     risk: "Alto — rechazo absoluto de los propietarios",
     riskLevel: "high",
     decision: "Inviable",
@@ -168,10 +202,10 @@ export const procurementOptions: ProcurementOption[] = [
   },
   {
     code: "Opción C",
-    name: "Mandato de Gestión y Triangulación",
-    mechanism: "Contrato de mandato con desglose explícito (infraestructura vs. datos).",
+    name: "Pago Escindido (Bifurcado)",
+    mechanism: "EmpowerLink paga al propietario (fee locación). ByP paga directamente al empleado (compensación por datos). Flujos separados; el dueño nunca toca el dinero del trabajador.",
     viability: "Alta",
-    risk: "Bajo — mitigado con auditorías y consent forms",
+    risk: "Bajo — trazabilidad Hábeas Data completa y separación de flujos",
     riskLevel: "low",
     decision: "Aprobado",
     state: "approved",
@@ -265,13 +299,13 @@ export const risks: Risk[] = [
   },
   {
     id: "R13",
-    risk: "Rechazo de EmpowerLink al modelo de pago B2B triangulado",
+    risk: "Rechazo de EmpowerLink al modelo de pago B2B bifurcado",
     category: "Procurement",
-    p: 3,
+    p: 2,
     i: 3,
     strategy: "Negociar",
     response:
-      "Dictamen legal conjunto CO-VE sobre el modelo de Mandato. Presentar Opción C como única vía operativa viable.",
+      "Dictamen legal conjunto CO-VE sobre el Modelo de Pago Escindido. Presentar Opción C como la única que garantiza trazabilidad individual Hábeas Data y elimina el riesgo de retención de pagos por el propietario.",
     owner: "PM / Legal",
     trigger: "Objeción formal de la Dirección Jurídica del Sponsor.",
   },
@@ -289,15 +323,15 @@ export const risks: Risk[] = [
   },
   {
     id: "R9",
-    risk: "Despliegue comercial B2B prematuro sin casos de éxito",
+    risk: "Despliegue B2B prematuro sin validación completa del modelo",
     category: "Comercial",
     p: 2,
     i: 3,
     strategy: "Evitar",
     response:
-      "Prohibir contratación de fuerza de ventas hasta documentar y calibrar ≥ 2 pilotos exitosos operados por supervisores.",
-    owner: "Director Comercial",
-    trigger: "Presión de escalamiento previo a Gate 1.",
+      "Prohibir expansión B2B hasta documentar y calibrar ≥ 2 pilotos exitosos. El canal B2B crece orgánicamente, sin cuotas de adquisición ni fuerza comercial masiva.",
+    owner: "PM (ByP)",
+    trigger: "Presión de escalamiento B2B previo a Gate 1.",
   },
   {
     id: "R11",
@@ -307,9 +341,9 @@ export const risks: Risk[] = [
     i: 3,
     strategy: "Mitigar",
     response:
-      "Reasignación de hardware si un sitio o agente no alcanza un promedio mínimo de 60 h/mes tras 30 días de activación.",
+      "Protocolo de tres niveles: ≥ 100 h/mes → Objetivo operativo (sin acción). 60–99 h/mes → Zona de revisión: análisis de causa raíz y optimización. < 60 h/mes → Zona de reasignación: reubicación del hardware a otro agente o sitio con capacidad productiva demostrada.",
     owner: "Ops Lead",
-    trigger: "Reporte de utilización de hardware < 60 %.",
+    trigger: "Reporte mensual de utilización por unidad de captura.",
   },
   {
     id: "R12",
@@ -327,17 +361,17 @@ export const risks: Risk[] = [
     id: "R14",
     risk: "Propietario B2B retiene la compensación de sus empleados",
     category: "Financiero",
-    p: 2,
+    p: 1,
     i: 2,
-    strategy: "Transferir",
+    strategy: "Evitar",
     response:
-      "Cláusula de rescisión inmediata en el Subcontrato B2B + canal confidencial de denuncias para capturadores.",
-    owner: "Legal / Auditoría",
-    trigger: "Reclamo directo o deserción masiva en un sitio B2B.",
+      "Modelo de Pago Escindido: ByP paga directamente al empleado en cuenta propia. El propietario nunca intermediar el flujo de compensación por datos. Riesgo residual mínimo.",
+    owner: "ByP Solutions",
+    trigger: "Reclamo directo o deserción masiva en un sitio B2B (riesgo residual).",
   },
   {
     id: "R6",
-    risk: "Productividad B2C por debajo del objetivo (baja adopción)",
+    risk: "Productividad B2C por debajo del orientativo (~100 h/unidad/mes)",
     category: "Recursos",
     p: 2,
     i: 2,
@@ -367,7 +401,7 @@ export const raciGroups: {
   {
     phase: "Fase 0 · Iniciación y Legal",
     rows: [
-      { activity: "Validar modelo de Mandato de Pago B2B", values: ["A", "C", "I", "I", "R", "C"] },
+      { activity: "Validar modelo de Pago Escindido B2B", values: ["A", "C", "I", "I", "R", "C"] },
       { activity: "Suscripción del Acuerdo Marco Principal", values: ["A", "R", "I", "I", "C", "C"] },
       { activity: "Especificaciones Técnicas del Dato", values: ["A/R", "I", "I", "I", "I", "I"] },
     ],
@@ -399,16 +433,16 @@ export const raciGroups: {
   {
     phase: "Fase 4 · Gestiones Financieras",
     rows: [
-      { activity: "Pago por hora aprobada a ByP", values: ["A/R", "I", "I", "I", "I", "I"] },
-      { activity: "Dispersión de pago a agentes B2C", values: ["I", "A/R", "I", "C", "I", "I"] },
-      { activity: "Pago consolidado y mandato B2B", values: ["I", "A/R", "C", "I", "I", "I"] },
-      { activity: "Entrega de compensación a empleados B2B", values: ["I", "I", "A/R", "C", "I", "I"] },
+      { activity: "Pago por hora aprobada a agentes B2C (EmpowerLink)", values: ["A/R", "I", "I", "C", "I", "I"] },
+      { activity: "Pago de fee de locación a propietario B2B (EmpowerLink)", values: ["A/R", "I", "C", "I", "I", "I"] },
+      { activity: "Dispersión de compensación a capturadores B2B (ByP)", values: ["I", "A/R", "I", "C", "I", "I"] },
+      { activity: "Dispersión de bonos voluntarios B2C (ByP)", values: ["I", "A/R", "I", "C", "I", "I"] },
     ],
   },
 ];
 
 export const incentiveTiers = [
-  { level: "Nivel Base", hours: "0 – 99 horas", empowerRate: "USD 2.00 / hora", bypBonus: "Tarifa base estándar · sin bono", calc: "USD 2.00 / hora", accent: "brand" },
+  { level: "Nivel Base", hours: "0 – 99 horas", empowerRate: "USD 2.00 / hora", bypBonus: "Tarifa base · sin bono", calc: "USD 2.00 / hora", accent: "brand" },
   { level: "Nivel Cumplimiento", hours: "100 – 119 horas", empowerRate: "USD 2.50 / hora", bypBonus: "Sin bono de ByP", calc: "USD 2.50 / hora", accent: "brand" },
   { level: "Nivel Destacado", hours: "120 – 139 horas", empowerRate: "USD 2.50 / hora", bypBonus: "+ $[X] · Partner de Calidad", calc: "USD 2.50 / hora + $[X]", accent: "mint" },
   { level: "Nivel Alto Rendimiento", hours: "140 – 159 horas", empowerRate: "USD 2.50 / hora", bypBonus: "+ $[Y] · High Performer", calc: "USD 2.50 / hora + $[Y]", accent: "mint" },
@@ -427,169 +461,21 @@ export const kpiB2C = [
   { label: "Agentes activos en el mes", value: "[ # ]", hint: "Meta: [ # target ]" },
   { label: "Total horas capturadas", value: "[ # h ]", hint: "Volumen bruto de captura" },
   { label: "Horas aprobadas por EmpowerLink", value: "[ # h ]", hint: "% Aprobación: [ % ]" },
-  { label: "Promedio horas / agente", value: "[ # h ]", hint: "Referencia: 100 h/mes" },
+  { label: "Promedio horas / agente", value: "[ # h ]", hint: "Referencia orientativa: ~100 h/mes" },
   { label: "Agentes en tramo voluntario ≥ 120 h", value: "[ # ]", hint: "[ % ] de la fuerza B2C" },
 ];
 
 export const kpiB2B = [
-  { label: "Sitios comerciales activos", value: "[ # ]", hint: "Meta: [ # target ]" },
+  { label: "Sitios comerciales activos", value: "[ # ]", hint: "Crecimiento orgánico · sin cuota" },
   { label: "Nuevas activaciones certificadas", value: "[ # ]", hint: "Con acta de activación" },
-  { label: "Horas aprobadas canal B2B", value: "[ # h ]", hint: "Consolidado por sitio" },
+  { label: "Unidades de captura B2B activas", value: "[ # ]", hint: "Celulares + headmounts desplegados" },
+  { label: "Horas aprobadas canal B2B", value: "[ # h ]", hint: "Consolidado por unidad de captura" },
   { label: "Cumplimiento de Consent Forms", value: "100 %", hint: "Obligatorio · no negociable" },
-  { label: "Equipos en comodato desplegados", value: "[ # ] / [ # ]", hint: "Celulares / Headmounts" },
 ];
 
 export const gateChecklist = [
   "Tasa de aprobación de datos ≥ [ % ] definido",
   "Auditoría de autorizaciones de datos al 100 %",
-  "Trazabilidad de pagos por Mandato sin incidencias legales",
+  "Trazabilidad de pagos por Pago Escindido sin incidencias legales",
   "Rendimiento de hardware en comodato dentro de parámetros",
-];
-
-export const slides = [
-  {
-    n: 1,
-    title: "Portada",
-    kicker: "Apertura",
-    bullets: [
-      "Escalamiento Controlado — Operación Venezuela BPO",
-      "Estrategia de expansión dual (B2C / B2B), gobernanza y mitigación de riesgos",
-      "Presentado por ByP Solutions (PMO) para EmpowerLink BPO",
-    ],
-  },
-  {
-    n: 2,
-    title: "Enfoque de Dirección de Proyectos (PMBOK 7)",
-    kicker: "Marco",
-    bullets: [
-      "Principio guía: escalamiento controlado por cohortes vs. crecimiento abrupto",
-      "Mitigación de riesgos como motor operativo: protección del CapEx en equipos",
-      "Filosofía: resultados sostenibles a largo plazo mediante gobernanza estricta",
-    ],
-  },
-  {
-    n: 3,
-    title: "Objetivos Estratégicos y Línea Base",
-    kicker: "Objetivos",
-    bullets: [
-      "Meta 120 días: 100 agentes B2C + 60–100 sitios B2B activos",
-      "Criterio de pago: 100 % orientado a horas aprobadas por EmpowerLink",
-      "Garantía de calidad: Stage-Gates no negociables en días 30, 60, 90 y 120",
-    ],
-  },
-  {
-    n: 4,
-    title: "Canal B2B y Resolución Legal de Pagos",
-    kicker: "Legal",
-    bullets: [
-      "Conflicto: Hábeas Data (Colombia) vs. prácticas informales (Venezuela)",
-      "Solución: Modelo de Mandato de Gestión de Compensación por Datos",
-      "Triangulación: pago consolidado a ByP → fee infraestructura + compensación al titular",
-    ],
-  },
-  {
-    n: 5,
-    title: "Hardware en Comodato y Capacitación",
-    kicker: "Operación",
-    bullets: [
-      "Propiedad legal: 100 % EmpowerLink BPO — custodia: propietario del comercio",
-      "Programa de formación: metodología «Minute Data Baker Data» (6 módulos)",
-      "Requisito de activación: certificación técnica + autorizaciones de datos",
-    ],
-  },
-  {
-    n: 6,
-    title: "Ciclo de Vida y Stage-Gates",
-    kicker: "Gobernanza",
-    bullets: [
-      "Roadmap visual de Fase 0 a Fase 3",
-      "Regla de transición: cero avance con desvíos en calidad o pagos",
-      "Vendedores desplegados solo tras 2 casos de éxito B2B",
-    ],
-  },
-  {
-    n: 7,
-    title: "Registro de Riesgos Críticos (Top 5)",
-    kicker: "Riesgos",
-    bullets: [
-      "R1 laboral Venezuela: modelo a resultados sin control horario",
-      "R13 rechazo esquema B2B: validación jurídica del Mandato",
-      "R5 caída de calidad: detención automática de cohortes",
-      "R2 cadena de suministro HW: SLA de entrega previa",
-      "R15 Hábeas Data: auditoría al 100 % de Consent Forms",
-    ],
-  },
-  {
-    n: 8,
-    title: "Plan de Incentivos Voluntarios (B2C)",
-    kicker: "Productividad",
-    bullets: [
-      "Motivación sin subordinación: bonos por tramos (120 h – 160 h+)",
-      "Financiamiento: 100 % cubierto por ByP Solutions",
-      "Regla legal: cero sanciones a agentes en nivel base",
-    ],
-  },
-  {
-    n: 9,
-    title: "Matriz de Gobernanza (RACI simplificada)",
-    kicker: "Roles",
-    bullets: [
-      "EmpowerLink: aprobación de datos, propiedad de hardware y pago base",
-      "ByP Solutions: operaciones, PMO, reclutamiento, formación y dispersión B2B",
-      "Propietario del comercio: custodia de hardware y gestión interna",
-    ],
-  },
-  {
-    n: 10,
-    title: "Confirmaciones Requeridas para Gate 0",
-    kicker: "Cierre",
-    bullets: [
-      "Lista de bloqueadores contractuales (tarifas, SLA de hardware, hora aprobada)",
-      "Aprobación formal del Project Charter y dictámenes legales",
-      "Autorización para inicio del piloto con 20 agentes B2C",
-    ],
-  },
-];
-
-export const approvals = [
-  {
-    n: "01",
-    title: "Prevalencia Contractual",
-    text: "Confirmación escrita de que el modelo flexible de operaciones acordado para Venezuela prevalece sobre los manuales estándar de BPO.",
-  },
-  {
-    n: "02",
-    title: "Estructura Tarifaria Base",
-    text: "Confirmación de tarifas por hora aprobada: USD 1.00 (canal B2C individual) y USD 2.00 (canal B2B comercial).",
-  },
-  {
-    n: "03",
-    title: "Tarifa de Intermediación y Dispersión B2B",
-    text: "Acuerdo sobre la tarifa fija o porcentual asignada a ByP por la administración del esquema de Mandato B2B.",
-  },
-  {
-    n: "04",
-    title: "Definición de «Hora Aprobada»",
-    text: "Documento anexo con criterios técnicos de aceptación, tolerancias, tiempo máximo de revisión (SLA de EmpowerLink) y calendario de pago.",
-  },
-  {
-    n: "05",
-    title: "Política de Hardware",
-    text: "Emisión del procedimiento para manejo de pérdidas, robos, daños fortuitos y reposición de equipos en comodato.",
-  },
-  {
-    n: "06",
-    title: "Calendario de Cohortes",
-    text: "Aprobación formal de las metas de crecimiento por Stage-Gates (días 30, 60, 90 y 120).",
-  },
-  {
-    n: "07",
-    title: "Compensación de Activación Comercial",
-    text: "Fijación del incentivo o fee por cada sitio B2B prospectado, auditado y activado exitosamente.",
-  },
-  {
-    n: "08",
-    title: "Validación Legal del Mandato",
-    text: "Dictamen favorable de las firmas legales de Colombia y Venezuela autorizando la estructura contractual de pagos B2B.",
-  },
 ];
