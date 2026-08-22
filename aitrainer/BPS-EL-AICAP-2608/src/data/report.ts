@@ -26,6 +26,7 @@ export const docControl = [
 export type TocItem = { id: string; num: string; title: string; short: string };
 
 export const toc: TocItem[] = [
+  { id: "portada", num: "—", title: "Portada e Índice", short: "Portada" },
   { id: "charter", num: "1", title: "Project Charter (Acta de Constitución)", short: "Project Charter" },
   { id: "procurement", num: "2", title: "Plan de Adquisiciones y Estructura Legal de Pagos", short: "Adquisiciones y Pagos" },
   { id: "risks", num: "3", title: "Registro Integrado de Riesgos", short: "Registro de Riesgos" },
