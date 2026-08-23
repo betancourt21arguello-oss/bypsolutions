@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
 import { materials, type MaterialCategory, type MaterialItem } from './data/materials';
@@ -1296,7 +1297,7 @@ function PoolSection() {
     const lead = [...leads, ...claimedLeads, ...disqualifiedLeads].find(l => l.id === disqualifyTargetId);
 
     if (disqualifyStep === 'confirm') {
-      return (
+      return createPortal(
         <div className="bottom-sheet-overlay" onClick={closeDisqualifyOverlay}>
           <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
             <div className="bottom-sheet-handle" />
@@ -1323,11 +1324,12 @@ function PoolSection() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       );
     }
 
-    return (
+    return createPortal(
       <div className="bottom-sheet-overlay" onClick={closeDisqualifyOverlay}>
         <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
           <div className="bottom-sheet-handle" />
@@ -1376,7 +1378,8 @@ function PoolSection() {
             </div>
           </form>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   };
 
