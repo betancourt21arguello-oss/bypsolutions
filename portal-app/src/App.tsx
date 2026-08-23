@@ -1298,9 +1298,8 @@ function PoolSection() {
 
     if (disqualifyStep === 'confirm') {
       return createPortal(
-        <div className="bottom-sheet-overlay" onClick={closeDisqualifyOverlay}>
-          <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
-            <div className="bottom-sheet-handle" />
+        <div className="confirm-overlay" onClick={closeDisqualifyOverlay}>
+          <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Descalificar lead</h3>
             <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-2)', marginBottom: 16 }}>
               ¿Estás seguro que quieres descalificar y eliminar este lead permanentemente? Esta acción no se puede deshacer.
@@ -1330,9 +1329,8 @@ function PoolSection() {
     }
 
     return createPortal(
-      <div className="bottom-sheet-overlay" onClick={closeDisqualifyOverlay}>
-        <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
-          <div className="bottom-sheet-handle" />
+      <div className="confirm-overlay" onClick={closeDisqualifyOverlay}>
+        <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
           <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Razón de descalificación</h3>
           <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
             {lead?.nombre || 'Este lead'}

@@ -890,6 +890,31 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 }
 .bottom-sheet-close:hover { opacity: .88; }
 
+/* Confirm dialog (centered, top) */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.5);
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  animation: fadeIn .18s ease;
+  overflow-y: auto;
+}
+.confirm-dialog {
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  padding: 20px;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 10vh;
+  box-shadow: var(--shadow);
+  animation: fadeIn .18s ease;
+}
+
 /* Movement indicators */
 .movement {
   font-size: 10px;
