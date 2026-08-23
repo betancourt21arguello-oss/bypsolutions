@@ -914,6 +914,10 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   box-shadow: var(--shadow);
   animation: fadeIn .18s ease;
 }
+.disqualified-list-box {
+  max-height: 250px;
+  overflow-y: auto;
+}
 
 /* Movement indicators */
 .movement {

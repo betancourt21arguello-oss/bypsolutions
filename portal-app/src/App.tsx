@@ -1565,7 +1565,7 @@ function PoolSection() {
             description="Aún no se ha descalificado ningún lead."
           />
         ) : (
-          <div>
+          <div className="disqualified-list-box">
             {disqualifiedLeads.map((lead) => {
               const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
               return (
