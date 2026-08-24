@@ -7,6 +7,12 @@
       "command": ["C:\\nvm4w\\nodejs\\npx.cmd", "-y", "@upstash/context7-mcp"],
       "enabled": true,
       "timeout": 60000
+    },
+    "chrome-devtools": {
+      "type": "local",
+      "command": ["C:\\nvm4w\\nodejs\\npx.cmd", "-y", "chrome-devtools-mcp@latest", "--slim", "--headless"],
+      "enabled": true,
+      "timeout": 60000
     }
   }
 }
