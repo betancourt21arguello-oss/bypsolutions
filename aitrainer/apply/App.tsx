@@ -19,7 +19,7 @@ import { getFallbackRecruiterUrl } from "./fallbackUrls";
 import { VENEZUELA } from "./venezuela";
 import { ZOOM_OFFICES } from "./zoomOffices";
 
-type Step = 0 | 1 | 2 | 3 | 4 | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   googleMapsApiKey: "AIzaSyDmyZYgJ484fpqULE8KIwHrBhUq7NYH-Wk",
@@ -41,312 +41,6 @@ const I18N: Record<string, string> = {
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
   deviceInvalid: "Este dispositivo no cumple con los requisitos mínimos (iPhone 12+, Samsung S22+, Pixel 6+).",
-  ndaTitle: "Acuerdo de Participación y Confidencialidad",
-  ndaText: `# ACUERDO DE PARTICIPACIÓN REMUNERADA EN PROGRAMA DE RECOPILACIÓN DE DATOS, CONFIDENCIALIDAD Y USO DE INFORMACIÓN
-
-**Entre:**
-
-**ByP Solutions**, en adelante **"ByP"**, actuando como entidad de reclutamiento, coordinación y apoyo operativo del proyecto,
-
-**EmpowerLink BPO**, en adelante **"EmpowerLink"**, y/o las entidades o clientes autorizados que participan en el proyecto,
-
-y la persona que acepta electrónicamente este documento, en adelante **"el Participante"**.
-
-El Participante declara haber leído y comprendido los siguientes términos antes de incorporarse al programa.
-
----
-
-## 1. NATURALEZA DEL PROGRAMA
-
-El Participante entiende que el presente acuerdo regula su incorporación a un **programa remunerado de recopilación de datos audiovisuales para investigación, desarrollo, evaluación y entrenamiento de sistemas de inteligencia artificial, visión computacional y robótica**.
-
-La participación consiste principalmente en realizar determinadas actividades cotidianas u operativas y registrar dichas actividades mediante un dispositivo de captura de vídeo conforme a las especificaciones técnicas suministradas para el proyecto.
-
-Los datos recopilados podrán ser utilizados para desarrollar, evaluar, entrenar, probar o mejorar sistemas de inteligencia artificial y tecnologías relacionadas, de acuerdo con las condiciones del proyecto y las autorizaciones correspondientes.
-
----
-
-## 2. PARTICIPACIÓN LIBRE Y NO EXCLUSIVA
-
-La participación en el programa es de carácter voluntario.
-
-El Participante:
-
-* decide libremente cuándo y cuánto participar;
-* no está obligado a realizar una cantidad mínima de horas mensuales;
-* no está obligado a mantener un horario diario determinado;
-* puede decidir no realizar sesiones de recopilación;
-* puede interrumpir su participación, sujeto únicamente a las obligaciones pendientes de confidencialidad, propiedad intelectual y entrega de datos ya recopilados;
-* no adquiere exclusividad respecto de ByP, EmpowerLink o el proyecto;
-* puede participar en otros proyectos o actividades lícitas que considere convenientes.
-
-Las referencias a determinados volúmenes mensuales de participación tienen únicamente finalidad informativa y pueden utilizarse para determinar niveles de compensación o incentivos del proyecto. **No constituyen una jornada laboral ni una obligación mínima de participación.**
-
----
-
-## 3. NATURALEZA DE LA COMPENSACIÓN
-
-El Participante entiende que la compensación económica del programa está vinculada a la **participación efectivamente realizada y a la aceptación de los datos recopilados conforme a los criterios de calidad establecidos para el proyecto**.
-
-No existe garantía de una cantidad mensual determinada.
-
-Los datos, vídeos o sesiones que no cumplan los requisitos técnicos, de seguridad, privacidad o calidad establecidos para el proyecto podrán ser rechazados y, en consecuencia, no generar compensación por la parte rechazada.
-
-El Participante declara comprender que el tiempo dedicado a una grabación no garantiza por sí mismo que dicha grabación sea aceptada.
-
----
-
-## 4. COMPENSACIÓN PRINCIPAL DE EMPOWERLINK
-
-La compensación principal correspondiente a la participación aprobada será gestionada por **EmpowerLink**, de acuerdo con las condiciones de pago vigentes para el proyecto.
-
-Como referencia, el proyecto podrá establecer diferentes niveles de compensación según el volumen mensual de horas o datos aprobados.
-
-Los niveles comunicados al Participante podrán incluir:
-
-* **Nivel inicial:** hasta USD 2.00 por hora aprobada.
-* **Nivel de volumen:** hasta USD 2.50 por hora aprobada, sujeto al cumplimiento de los criterios y umbrales establecidos por EmpowerLink.
-* **Otros niveles o condiciones:** podrán ser comunicados por escrito antes de aplicarse.
-
-La tarifa aplicable será la correspondiente al nivel efectivamente alcanzado y aprobado conforme a las reglas comunicadas para el proyecto.
-
-EmpowerLink será responsable de la compensación principal que corresponda al Participante conforme a las condiciones del proyecto.
-
----
-
-## 5. BONIFICACIONES INDEPENDIENTES DE BYP SOLUTIONS
-
-ByP Solutions podrá, de manera independiente de la compensación principal de EmpowerLink, establecer **programas de bonificación o incentivos** destinados a reconocer determinados resultados, volumen, calidad, permanencia, referidos u otros objetivos comerciales u operativos.
-
-Estas bonificaciones:
-
-* no forman parte de la compensación principal pagada por EmpowerLink;
-* están sujetas a las condiciones específicas comunicadas por ByP;
-* pueden modificarse, suspenderse o finalizarse para futuras participaciones;
-* solamente se generan cuando se cumplen las condiciones específicas del programa correspondiente.
-
-Como ejemplo, ByP podrá ofrecer un bono adicional asociado a determinados niveles de participación aprobada.
-
-Cuando se encuentre vigente un programa de bono de volumen de **USD 0.30 por hora aprobada para participantes que alcancen 160 horas aprobadas**, las condiciones exactas de dicho bono serán comunicadas al Participante antes de su aplicación.
-
-Los bonos por referidos serán igualmente considerados **incentivos independientes de ByP Solutions** y estarán sujetos a las reglas específicas del programa de referidos vigente en el momento correspondiente.
-
----
-
-## 6. NO GARANTÍA DE INGRESOS
-
-El Participante reconoce expresamente que:
-
-* no existe un salario mensual garantizado;
-* no existe una cantidad mínima garantizada de horas;
-* no existe una cantidad mínima garantizada de ingresos;
-* la participación puede variar de un mes a otro;
-* los datos pueden ser rechazados por razones de calidad;
-* las condiciones económicas pueden variar entre proyectos;
-* cualquier cifra publicada como referencia de ingresos depende del volumen efectivamente realizado y aprobado y de las condiciones vigentes.
-
----
-
-## 7. CRITERIOS DE CALIDAD
-
-El Participante se compromete a cumplir las instrucciones técnicas proporcionadas para cada proyecto.
-
-Entre otros aspectos, podrán establecerse requisitos relativos a:
-
-* resolución;
-* orientación de cámara;
-* encuadre;
-* iluminación;
-* estabilidad;
-* duración;
-* posición del dispositivo;
-* visibilidad de las manos;
-* actividad realizada;
-* ausencia de edición no autorizada;
-* ausencia de personas no autorizadas;
-* ausencia de información confidencial.
-
-ByP y/o EmpowerLink podrán rechazar datos que no cumplan los requisitos establecidos.
-
-El Participante reconoce que la revisión y aprobación de los datos constituye un requisito técnico del programa.
-
----
-
-## 8. PRIVACIDAD Y PROHIBICIÓN DE CAPTURA DE INFORMACIÓN SENSIBLE
-
-El Participante deberá tomar todas las medidas razonables para evitar la captura accidental o deliberada de información que no sea necesaria para el proyecto.
-
-Está prohibido registrar deliberadamente:
-
-* rostros de personas no autorizadas;
-* conversaciones privadas;
-* documentos personales;
-* documentos financieros;
-* contraseñas;
-* números de tarjetas;
-* pantallas con información confidencial;
-* información médica;
-* información de clientes;
-* información empresarial confidencial;
-* secretos comerciales;
-* cualquier otro contenido expresamente prohibido por las instrucciones del proyecto.
-
-Si durante una grabación aparece accidentalmente información no autorizada, el Participante deberá detener la grabación cuando sea posible y reportar el incidente siguiendo el procedimiento indicado por el proyecto.
-
----
-
-## 9. GRABACIÓN EN VIVIENDAS O INSTALACIONES DE TERCEROS
-
-Cuando la recopilación se realice en una vivienda, negocio, establecimiento o instalación perteneciente a un tercero, el Participante deberá contar con la autorización correspondiente para realizar la actividad y la grabación.
-
-El Participante no podrá ingresar a una propiedad privada ni realizar grabaciones en áreas restringidas sin autorización.
-
-Cuando el proyecto requiera autorización de una empresa o propietario, dicha autorización deberá obtenerse antes de comenzar la recopilación.
-
----
-
-## 10. CONFIDENCIALIDAD
-
-El Participante se obliga a mantener estricta confidencialidad respecto de toda información no pública a la que tenga acceso como consecuencia de su participación.
-
-Esto incluye, entre otros:
-
-* instrucciones internas;
-* información sobre clientes;
-* procesos operativos;
-* materiales de capacitación;
-* credenciales;
-* enlaces privados;
-* sistemas;
-* software;
-* información comercial;
-* precios no públicos;
-* información sobre otros participantes;
-* datos recopilados;
-* archivos audiovisuales;
-* documentación técnica;
-* información sobre proyectos futuros.
-
-El Participante no podrá copiar, publicar, vender, distribuir, compartir ni utilizar dicha información fuera de los fines autorizados del proyecto.
-
-Esta obligación continuará después de finalizar la participación.
-
----
-
-## 11. PROPIEDAD Y USO DE LOS DATOS RECOPILADOS
-
-El Participante reconoce que las grabaciones, fotografías, anotaciones, clasificaciones, metadatos y demás materiales producidos específicamente para el proyecto podrán ser utilizados por ByP, EmpowerLink y/o sus clientes o proveedores autorizados para los fines establecidos en el proyecto.
-
-En la medida permitida por la legislación aplicable, el Participante autoriza el uso, reproducción, almacenamiento, procesamiento, análisis, modificación técnica y transferencia de los materiales entregados para dichos fines.
-
-El Participante no podrá reutilizar, vender, publicar o distribuir los materiales recopilados para el proyecto sin autorización escrita.
-
----
-
-## 12. PROHIBICIÓN DE REPRESENTACIÓN
-
-El Participante no está autorizado para representar a ByP Solutions, EmpowerLink ni a ningún cliente del proyecto frente a terceros, salvo autorización expresa.
-
-El Participante no podrá:
-
-* firmar contratos en nombre de ByP o EmpowerLink;
-* comprometer comercialmente a dichas entidades;
-* ofrecer precios;
-* realizar declaraciones públicas en nombre del proyecto;
-* compartir información confidencial con terceros.
-
----
-
-## 13. BONOS POR REFERIDOS
-
-ByP Solutions podrá ofrecer incentivos por referir nuevos participantes.
-
-Los bonos de referidos serán pagados únicamente cuando se cumplan las condiciones establecidas por ByP para el programa correspondiente.
-
-La existencia, cantidad y condiciones de dichos bonos podrán variar entre campañas o proyectos.
-
-Un referido no genera automáticamente derecho a un bono.
-
----
-
-## 14. EQUIPOS Y DISPOSITIVOS
-
-Cuando el proyecto suministre un headmount, soporte u otro equipo, el Participante deberá utilizarlo de acuerdo con las instrucciones proporcionadas y conservarlo razonablemente.
-
-El equipo suministrado continúa siendo propiedad de su propietario correspondiente cuando así se indique expresamente.
-
-Al finalizar la participación, el Participante deberá devolver cualquier equipo que deba ser recuperado, conforme a las instrucciones recibidas.
-
----
-
-## 15. SEGURIDAD
-
-El Participante se compromete a no realizar actividades peligrosas únicamente con el propósito de generar datos.
-
-No deberá colocar el dispositivo de captura en situaciones que puedan provocar lesiones personales, daños materiales o riesgos innecesarios.
-
-La recopilación de datos deberá realizarse únicamente dentro de condiciones razonablemente seguras.
-
----
-
-## 16. FINALIZACIÓN DE LA PARTICIPACIÓN
-
-El Participante puede dejar de participar en el programa.
-
-ByP y/o EmpowerLink también podrán suspender o finalizar el acceso del Participante al proyecto cuando exista:
-
-* incumplimiento de las reglas;
-* incumplimiento de los criterios de calidad;
-* violación de confidencialidad;
-* uso indebido de los sistemas;
-* captura de información prohibida;
-* fraude;
-* falsificación de datos;
-* manipulación de grabaciones;
-* comportamiento abusivo;
-* incumplimiento de las instrucciones de seguridad;
-* cualquier otra conducta incompatible con las condiciones del proyecto.
-
-La finalización de la participación no elimina las obligaciones de confidencialidad, privacidad y uso autorizado de los datos que ya hayan sido recopilados.
-
----
-
-## 17. RELACIÓN ENTRE LAS PARTES
-
-El presente documento describe las condiciones de participación en el programa y no pretende crear una relación distinta de la que corresponda conforme a la legislación aplicable.
-
-Las partes reconocen que la denominación utilizada en este documento no prevalece sobre la realidad de la relación jurídica si la legislación aplicable determina otra cosa.
-
-Ninguna disposición de este acuerdo pretende renunciar anticipadamente a derechos que sean legalmente irrenunciables.
-
----
-
-## 18. RESPONSABILIDAD SOBRE INFORMACIÓN PROPORCIONADA
-
-El Participante declara que la información proporcionada durante el proceso de registro y preselección es verdadera y actualizada.
-
-El Participante deberá informar cualquier cambio que pueda afectar su capacidad para cumplir las condiciones técnicas del proyecto.
-
----
-
-## 19. ACEPTACIÓN ELECTRÓNICA
-
-Al marcar la casilla de aceptación, completar el proceso de incorporación o firmar electrónicamente este documento, el Participante declara que:
-
-1. ha leído el presente acuerdo;
-2. comprende la naturaleza del programa;
-3. comprende que no existe una cantidad mínima obligatoria de horas de participación;
-4. comprende que la compensación depende de la participación y de la aprobación de los datos;
-5. comprende la diferencia entre la compensación principal de EmpowerLink y los bonos independientes que pueda ofrecer ByP Solutions;
-6. acepta las obligaciones de confidencialidad;
-7. acepta las reglas de privacidad y seguridad;
-8. autoriza el tratamiento y uso de los datos recopilados conforme a las condiciones del proyecto;
-9. se compromete a cumplir las instrucciones técnicas aplicables;
-10. confirma que ha tenido la oportunidad de formular preguntas antes de aceptar.
-
-**Acepto el Acuerdo de Participación Remunerada en Programa de Recopilación de Datos, las condiciones de confidencialidad, las políticas de privacidad, los criterios de calidad y las condiciones de compensación e incentivos vigentes para el proyecto.**`,
-  ndaCheckbox:
-    "He leído, entiendo y acepto el Acuerdo de Participación Remunerada en Programa de Recopilación de Datos, las condiciones de confidencialidad, las políticas de privacidad, los criterios de calidad y las condiciones de compensación e incentivos vigentes para el proyecto.",
   personalTitle: "Datos Personales",
   fullName: "Nombre y Apellido",
   fullNamePh: "ej. María Rodríguez",
@@ -402,7 +96,6 @@ Al marcar la casilla de aceptación, completar el proceso de incorporación o fi
 const emptyForm = (): FormState => ({
   step0_accepted: false,
   step0_phone_model: "",
-  step1_nda_accepted: false,
   step2_full_name: "",
   step2_id_number: "",
   step2_whatsapp: "",
@@ -528,14 +221,6 @@ export default function App() {
   }, [form]);
 
   const validateStep1 = useCallback((): boolean => {
-    if (!form.step1_nda_accepted) {
-      setError("Debes aceptar el acuerdo para continuar.");
-      return false;
-    }
-    return true;
-  }, [form]);
-
-  const validateStep2 = useCallback((): boolean => {
     if (!form.step2_full_name.trim()) {
       setError(I18N.fieldRequired);
       return false;
@@ -551,7 +236,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep3 = useCallback((): boolean => {
+  const validateStep2 = useCallback((): boolean => {
     if (!form.step2_address.trim()) {
       setError(I18N.fieldRequired);
       return false;
@@ -582,7 +267,7 @@ export default function App() {
     return true;
   }, [form]);
 
-  const validateStep4 = useCallback((): boolean => {
+  const validateStep3 = useCallback((): boolean => {
     if (!form.step2_zoom_office) {
       setError("Selecciona tu oficina de retiro ZOOM.");
       return false;
@@ -737,12 +422,9 @@ export default function App() {
       setStep(3);
     } else if (step === 3) {
       if (!validateStep3()) return;
-      setStep(4);
-    } else if (step === 4) {
-      if (!validateStep4()) return;
       await submitForm();
     }
-  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, validateStep4, submitForm]);
+  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, submitForm]);
 
   const back = useCallback(() => {
     setError(null);
@@ -756,7 +438,7 @@ export default function App() {
     setMapCenter({ lat: 8.0, lng: -66.0 });
   }, []);
 
-  const totalSteps = 5;
+  const totalSteps = 4;
   const currentStepNum =
     step === "submitting" || step === "done" || step === "closed"
       ? totalSteps
@@ -920,37 +602,6 @@ export default function App() {
 
         {step === 1 && (
           <div className="glass rounded-2xl p-5 fade-in">
-            <h2 className="text-lg font-bold mb-3">{I18N.ndaTitle}</h2>
-            <div
-              className="rounded-xl p-4 text-xs leading-relaxed mb-4 overflow-y-auto"
-              style={{
-                background: "rgba(255,255,255,0.7)",
-                border: "1px solid var(--line)",
-                maxHeight: "50vh",
-              }}
-            >
-              <pre className="whitespace-pre-wrap font-sans">{I18N.ndaText}</pre>
-            </div>
-            <label
-              className="flex items-start gap-3 p-4 rounded-xl cursor-pointer"
-              style={{
-                background: "rgba(255,255,255,0.6)",
-                border: "1px solid var(--line)",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={form.step1_nda_accepted}
-                onChange={(e) => update({ step1_nda_accepted: e.target.checked })}
-                className="mt-1 h-5 w-5 accent-[#7257c7]"
-              />
-              <span className="text-sm font-medium">{I18N.ndaCheckbox}</span>
-            </label>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.personalTitle}</h2>
             <div className="space-y-4">
               <div>
@@ -996,7 +647,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 2 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.locationTitle}</h2>
             <div className="space-y-4">
@@ -1146,7 +797,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 3 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">{I18N.zoomOfficeTitle}</h2>
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
@@ -1362,7 +1013,7 @@ export default function App() {
               >
                 {submitting ? (
                   <span className="animate-spin">◌</span>
-                ) : step === 4 ? (
+                ) : step === 3 ? (
                   <>
                     {I18N.saveAndContinue} <ExternalLink size={16} />
                   </>

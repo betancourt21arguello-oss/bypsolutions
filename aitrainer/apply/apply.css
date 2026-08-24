@@ -579,26 +579,6 @@ input[type="range"]::-moz-range-thumb {
   color: #172033;
 }
 
-/* NDA scrollable block */
-.nda-scroll {
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
-  max-height: 50vh;
-  overflow-y: auto;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text);
-}
-.nda-scroll::-webkit-scrollbar {
-  width: 4px;
-}
-.nda-scroll::-webkit-scrollbar-thumb {
-  background: rgba(114, 87, 199, 0.25);
-  border-radius: 999px;
-}
-
 /* Likert scale */
 .likert-btn {
   min-height: 48px;

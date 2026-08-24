@@ -3,7 +3,6 @@ export type Lang = "es";
 export interface FormState {
   step0_accepted: boolean;
   step0_phone_model: string;
-  step1_nda_accepted: boolean;
   step2_full_name: string;
   step2_id_number: string;
   step2_whatsapp: string;
