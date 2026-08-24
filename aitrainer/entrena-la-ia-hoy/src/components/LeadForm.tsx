@@ -128,6 +128,7 @@ export default function LeadForm({
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ ref: string; at: Date } | null>(null);
+  const [disqualified, setDisqualified] = useState<{ ref: string; at: Date } | null>(null);
 
   const clearError = (key: string) =>
     setErrors((prev) => {
@@ -145,8 +146,8 @@ export default function LeadForm({
     if (digits.length < 9 || digits.length > 15)
       e.whatsapp = "Ingresa un número de WhatsApp válido (ej. +58 412 000 0000).";
     if (!dispositivo) e.dispositivo = "Selecciona una opción.";
-    if (!dispo) e.dispo = "Selecciona una opción.";
-    if (!Object.values(conf).every(Boolean))
+    if (!dispo && dispositivo !== "otro") e.dispo = "Selecciona una opción.";
+    if (!Object.values(conf).every(Boolean) && dispositivo !== "otro")
       e.conf = "Para continuar, confirma cada uno de los 5 puntos.";
     return e;
   };
@@ -163,6 +164,7 @@ export default function LeadForm({
     }
     setSending(true);
     const refId = `AITR-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const isDisq = dispositivo === "otro";
     const compatible =
       dispositivo === "iphone12" || dispositivo === "s22" || dispositivo === "pixel6";
     const confirmed = Object.values(conf).filter(Boolean).length;
@@ -185,8 +187,18 @@ export default function LeadForm({
         confirmo_sin_caras: conf.car,
         confirmo_headmount: conf.hm,
         fit_score: fitScore,
+        ...(isDisq
+          ? {
+              disqualified: true,
+              disqualified_at: new Date().toISOString(),
+              disqualified_by: null,
+              disqualified_by_email: null,
+              disqualification_reason: "No tiene dispositivo compatible",
+            }
+          : {}),
       });
-      setSent({ ref: refId, at: new Date() });
+      if (isDisq) setDisqualified({ ref: refId, at: new Date() });
+      else setSent({ ref: refId, at: new Date() });
       onSubmitted();
       cardRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
     } catch {
@@ -232,7 +244,71 @@ export default function LeadForm({
         >
           <CornerTicks className="text-ink/25" />
 
-          {sent ? (
+          {sent || disqualified ? (
+            disqualified ? (
+            /* ── ESTADO: DESCALIFICADO (sin hardware compatible) ── */
+            <div className="py-4 text-center">
+              <svg className="mx-auto size-16" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+                <circle
+                  className="check-circle"
+                  cx="28"
+                  cy="28"
+                  r="25"
+                  stroke="var(--color-live)"
+                  strokeWidth="2.5"
+                />
+                <path
+                  className="check-path"
+                  d="M17 29.5l8 8 14-16"
+                  stroke="var(--color-live)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <p className="mt-5 font-mono text-[10px] tracking-[0.22em] text-mute">
+                SEÑAL RECIBIDA · REF {disqualified.ref}
+              </p>
+              <h3 className="mt-2 font-display text-2xl font-bold">Gracias por tu interés</h3>
+              <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-mute">
+                Por el momento necesitamos que tengas el hardware específico para aplicar, pero por
+                favor regístrate a nuestra base de datos de talento y te avisaremos cuando haya una
+                vacante disponible para ti.
+              </p>
+              <div className="mx-auto mt-6 max-w-sm">
+                <a
+                  href="https://bypsolutionsbpo.com/form/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center justify-center gap-2 rounded-md bg-signal px-6 py-3.5 font-display text-sm font-semibold text-cream shadow-[0_14px_34px_-14px_rgba(236,74,13,0.7)] transition-all hover:bg-signaldeep active:scale-[0.98]"
+                >
+                  Registrate acá <ArrowUpRight />
+                </a>
+              </div>
+              <p className="mt-4 font-mono text-[10px] tabular-nums text-faint">
+                REGISTRADO · {disqualified.at.toLocaleDateString("es-VE")} ·{" "}
+                {disqualified.at.toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })}
+              </p>
+              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" })
+                  }
+                  className="rounded-md border border-ink/25 px-5 py-3 font-display text-sm font-semibold transition-all hover:border-ink active:scale-[0.98]"
+                >
+                  Volver al inicio
+                </button>
+                <button
+                  type="button"
+                  onClick={onDossier}
+                  className="group inline-flex items-center justify-center gap-2 rounded-md bg-ink px-5 py-3 font-display text-sm font-semibold text-cream transition-all hover:bg-signal active:scale-[0.98]"
+                >
+                  Revisar el dossier <ArrowUpRight />
+                </button>
+              </div>
+            </div>
+            ) : sent ? (
             /* ── ESTADO: ENVIADO ─────────────────────────── */
             <div className="py-4 text-center">
               <svg className="mx-auto size-16" viewBox="0 0 56 56" fill="none" aria-hidden="true">
@@ -302,7 +378,8 @@ export default function LeadForm({
                 </button>
               </div>
             </div>
-          ) : (
+            )
+          : null ) : (
             /* ── ESTADO: FORMULARIO ───────────────────────── */
             <form noValidate onSubmit={onSubmit} className="space-y-8">
               {/* 01 · Contacto */}

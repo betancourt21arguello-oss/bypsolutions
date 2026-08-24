@@ -34,6 +34,11 @@ export interface LeadPayload {
   confirmo_sin_caras: boolean;
   confirmo_headmount: boolean;
   fit_score: number;
+  disqualified?: boolean;
+  disqualified_at?: string | null;
+  disqualified_by?: string | null;
+  disqualified_by_email?: string | null;
+  disqualification_reason?: string | null;
 }
 
 /** Cuenta registros únicos (nombre = PK) en equipo_empowerlink.
