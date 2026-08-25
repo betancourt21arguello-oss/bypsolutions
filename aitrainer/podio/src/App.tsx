@@ -11,6 +11,7 @@ import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
 import HallOfFame from "./components/HallOfFame";
 import CellWar from "./components/CellWar";
+import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal } from "./utils/neon";
 
@@ -322,6 +323,15 @@ export default function App() {
             {members.length > 0 && (
               <section>
                 <CellWar members={members} />
+              </section>
+            )}
+
+            {recruits.length > 0 && referralStats.length > 0 && (
+              <section>
+                <ReferralLeaderboard
+                  referralStats={referralStats}
+                  allRecruits={recruits}
+                />
               </section>
             )}
           </>
