@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Zap, Swords, Flame, Trophy, TrendingUp, Sparkles } from "lucide-react";
 import { EquipoMember } from "../types";
+import { nombreCorto } from "../utils/neon";
 
 interface DuelArenaProps {
   members: EquipoMember[];
@@ -103,7 +104,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
             >
               {availableOptionsA.map((m) => (
                 <option key={m.nombre} value={m.nombre}>
-                  {m.nombre} ({m.flag || "👤"})
+                  {nombreCorto(m.nombre)}
                 </option>
               ))}
             </select>
@@ -114,12 +115,12 @@ export default function DuelArena({ members }: DuelArenaProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-zinc-200">{memberA.nombre}</span>
+                    <span className="text-sm font-bold text-zinc-200">{nombreCorto(memberA.nombre)}</span>
                     {hoursA >= hoursB && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                   </div>
                   <span className="text-[10px] text-zinc-500 font-mono block">Supervisor: {memberA.supervisor || "N/A"}</span>
                 </div>
-                <span className="text-xl">{memberA.flag || "🎯"}</span>
+                <span className="text-xl">🎯</span>
               </div>
 
               {/* Stat Bar */}
@@ -171,7 +172,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
             >
               {availableOptionsB.map((m) => (
                 <option key={m.nombre} value={m.nombre}>
-                  {m.nombre} ({m.flag || "👤"})
+                  {nombreCorto(m.nombre)}
                 </option>
               ))}
             </select>
@@ -182,12 +183,12 @@ export default function DuelArena({ members }: DuelArenaProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-zinc-200">{memberB.nombre}</span>
+                    <span className="text-sm font-bold text-zinc-200">{nombreCorto(memberB.nombre)}</span>
                     {hoursB >= hoursA && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                   </div>
                   <span className="text-[10px] text-zinc-500 font-mono block">Supervisor: {memberB.supervisor || "N/A"}</span>
                 </div>
-                <span className="text-xl">{memberB.flag || "🎯"}</span>
+                <span className="text-xl">🎯</span>
               </div>
 
               {/* Stat Bar */}

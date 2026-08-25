@@ -17,6 +17,17 @@ export default defineConfig({
     {
       name: "fix-podio-html-output",
       writeBundle() {
+        // Copy the site favicon next to the built index.html so the
+        // <link rel="icon"> resolves when served from /aitrainer/podio/.
+        try {
+          fs.mkdirSync(path.resolve(__dirname, "dist/aitrainer/podio"), { recursive: true });
+          fs.copyFileSync(
+            path.resolve(__dirname, "favicon.ico"),
+            path.resolve(__dirname, "dist/aitrainer/podio/favicon.ico")
+          );
+        } catch (e) {
+          console.warn("\n[fix-podio-html-output] favicon copy failed:", e);
+        }
         try {
           const nestedDir = path.resolve(__dirname, "dist/aitrainer/podio/aitrainer");
           const src = path.resolve(nestedDir, "podio/index.html");

@@ -142,3 +142,15 @@ export function getNextUnlock(horas: number): {
 
 export const fmt = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
+
+/**
+ * Nombre corto para mostrar: primer nombre completo + inicial del segundo nombre.
+ * Ej: "Gerson Rodríguez"                    -> "Gerson R"
+ *     "Leandra victoria Hernández"          -> "Leandra v"
+ *     "Keisy Alexandra Palacios Guilarte"   -> "Keisy A"
+ */
+export function nombreCorto(nombre: string): string {
+  const parts = (nombre || "").trim().split(/\s+/);
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[1].charAt(0)}`;
+}

@@ -1,6 +1,7 @@
 import { Crown, Zap, Flame, Star } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getVisualLevelColor } from "../utils/compensation";
+import { nombreCorto } from "../utils/neon";
 
 interface AgentRankCardProps {
   member: EquipoMember;
@@ -19,8 +20,8 @@ export default function AgentRankCard({
   const horas = parseHours(member.horas_aprobadas);
   const visual = getVisualLevelColor(horas);
 
-  // Short display name (2 words max on small mobile)
-  const shortName = member.nombre;
+  // Short display name (primer nombre + inicial del segundo)
+  const shortName = nombreCorto(member.nombre);
 
   // Level mini badge icon
   const getLevelIcon = () => {
@@ -71,11 +72,6 @@ export default function AgentRankCard({
           }`}
         >
           {member.nombre.substring(0, 2).toUpperCase()}
-          {member.flag && (
-            <span className="absolute -bottom-0.5 -right-0.5 text-[11px]">
-              {member.flag}
-            </span>
-          )}
         </div>
 
         {/* CENTRO: Nombre corto y nombre del Supervisor en texto diminuto (text-xs text-gray-400) */}

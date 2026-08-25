@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, Clock } from "lucide-react";
 import { ReferralStat } from "../types";
+import { nombreCorto } from "../utils/neon";
 
 interface ReferralMiniCardsProps {
   referralStats: ReferralStat[];
@@ -75,7 +76,7 @@ export default function ReferralMiniCards({
       >
         {displayRecruits.map((recruit) => {
           const ok = (recruit.horas_aprobadas_mock || 0) >= 100;
-          const name = recruit.full_name.split(" ").slice(0, 2).join(" ");
+          const name = nombreCorto(recruit.full_name);
           return (
             <motion.div
               key={recruit.id}

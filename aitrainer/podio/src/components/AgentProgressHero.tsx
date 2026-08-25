@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { ChevronDown, Cpu, Sparkles } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
-import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
 
 interface AgentProgressHeroProps {
   member: EquipoMember;
@@ -26,7 +26,7 @@ export default function AgentProgressHero({
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pagoHoras + refInfo.bonus;
   const pct = Math.min(100, (horas / 160) * 100);
-  const shortName = member.nombre.split(" ")[0];
+  const shortName = nombreCorto(member.nombre);
 
   return (
     <motion.div
@@ -51,7 +51,7 @@ export default function AgentProgressHero({
           >
             {allMembers.map((m) => (
               <option key={m.nombre} value={m.nombre}>
-                {m.nombre}
+                {nombreCorto(m.nombre)}
               </option>
             ))}
           </select>
@@ -79,7 +79,7 @@ export default function AgentProgressHero({
 
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-black tracking-tight text-slate-900 leading-tight">
-            Hola, {shortName} {member.flag || "🤖"}
+            Hola, {shortName} 🤖
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5 truncate">
             Célula {member.supervisor || "Comunidad ByP"} · Androide IA

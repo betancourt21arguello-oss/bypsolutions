@@ -1,7 +1,6 @@
 import { motion } from "framer-motion";
-import confetti from "canvas-confetti";
 import { EquipoMember, ReferralStat } from "../types";
-import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
 
 interface PodiumSpotlightProps {
   members: EquipoMember[];
@@ -38,16 +37,6 @@ export default function PodiumSpotlight({
   const second = rankedByTotalIncome[1] || null;
   const third = rankedByTotalIncome[2] || null;
 
-  const triggerCelebrate = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    confetti({
-      particleCount: 65,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ["#F59E0B", "#0284C7", "#8B5CF6", "#10B981"],
-    });
-  };
-
   const renderCard = (
     item: (typeof rankedByTotalIncome)[number] | null,
     place: 1 | 2 | 3,
@@ -56,7 +45,7 @@ export default function PodiumSpotlight({
     if (!item) return null;
     const { member, horas, pagoHoras, refBonus, refCount, ingresoTotal } = item;
     const lvl = getNeonLevel(horas);
-    const shortName = member.nombre.split(" ").slice(0, 2).join(" ");
+    const shortName = nombreCorto(member.nombre);
 
     const placeStyles = {
       1: {
@@ -106,18 +95,11 @@ export default function PodiumSpotlight({
           </motion.span>
         )}
 
-        {/* Top: Badge + bandera */}
-        <div className="flex items-center justify-between">
+        {/* Top: Badge de posición */}
+        <div className="flex items-center">
           <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${placeStyles.pill}`}>
             {placeStyles.badge}
           </span>
-          <button
-            onClick={triggerCelebrate}
-            className="text-base hover:scale-125 transition-transform"
-            title="Celebrar logro"
-          >
-            {member.flag || "⚡"}
-          </button>
         </div>
 
         {/* Centro: Avatar + Nombre */}

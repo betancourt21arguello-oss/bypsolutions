@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Crown, ChevronDown, CheckCircle2, XCircle, Users } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
-import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
 
 interface HallOfFameProps {
   members: EquipoMember[];
@@ -98,7 +98,7 @@ export default function HallOfFame({
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-black text-slate-900 truncate">
-              {leader.member.nombre} {leader.member.flag}
+              {nombreCorto(leader.member.nombre)}
             </div>
             <div className="text-xs text-slate-500">
               Célula {leader.member.supervisor || "Comunidad ByP"} · #1 en Ingresos
@@ -200,7 +200,7 @@ export default function HallOfFame({
                       isMe ? "text-blue-900" : "text-slate-800"
                     }`}
                   >
-                    {item.member.nombre}{" "}
+                    {nombreCorto(item.member.nombre)}{" "}
                     {isMe && (
                       <span className="text-[9.5px] font-black text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded-full ml-1">
                         TÚ
