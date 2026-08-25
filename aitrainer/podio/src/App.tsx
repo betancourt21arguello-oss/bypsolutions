@@ -14,6 +14,10 @@ import CellWar from "./components/CellWar";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal } from "./utils/neon";
+import applyUrlsData from "./data/applyUrls.json";
+
+// Mapa de nombre de agente → URL de referencia del formulario apply
+const applyUrls = applyUrlsData as Record<string, string>;
 
 /**
  * Lógica de rutas:
@@ -216,6 +220,43 @@ export default function App() {
                         </p>
                       </div>
                     </div>
+
+                    {/* COMPARTE ESTE LINK PARA REFERIR */}
+                    {(() => {
+                      const myUrl = applyUrls[targetAgent.nombre];
+                      if (!myUrl) return null;
+                      return (
+                        <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-blue-50 p-3.5 space-y-2">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-blue-700 flex items-center gap-1.5">
+                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                            </svg>
+                            Comparte este link para referir
+                          </p>
+                          <p className="text-[11px] text-slate-600 leading-snug font-medium">
+                            Refiere y gana, por cada usuario que se registre con tu link,
+                            ganarás $20 una vez tu referido haya hecho sus primeras 100 horas de video aprobadas.
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <input
+                              readOnly
+                              value={myUrl}
+                              onFocus={(e) => e.target.select()}
+                              className="w-full min-w-0 bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-[10px] font-mono text-slate-700 focus:outline-none"
+                            />
+                            <button
+                              onClick={() => {
+                                navigator.clipboard?.writeText(myUrl).catch(() => {});
+                              }}
+                              className="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black hover:bg-blue-700 active:scale-95 transition-all"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                     {(() => {
                       const firstName = targetAgent.nombre.split(" ")[0].toLowerCase();
                       const myStat = referralStats.find(
