@@ -1,0 +1,126 @@
+{
+  "mcpServers": {
+    "context7-mcp": {
+      "command": "C:\\nvm4w\\nodejs\\npx.cmd",
+      "args": [
+        "-y",
+        "@upstash/context7-mcp"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "resolve-library-id",
+        "query-docs"
+      ]
+    },
+    "browser-tools-mcp": {
+      "command": "C:\\nvm4w\\nodejs\\npx.cmd",
+      "args": [
+        "-y",
+        "@agentdeskai/browser-tools-mcp@latest"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "getConsoleLogs",
+        "getConsoleErrors",
+        "getNetworkLogs",
+        "getNetworkErrors",
+        "getSelectedElement",
+        "getPageInfo",
+        "getConnectionStatus",
+        "takeScreenshot",
+        "refreshBrowser",
+        "getBrowserStorage",
+        "wipeLogs",
+        "runAccessibilityAudit",
+        "runPerformanceAudit",
+        "runSEOAudit",
+        "runBestPracticesAudit",
+        "browser_tab_list",
+        "listBrowserTabs",
+        "getPage"
+      ]
+    },
+    "magic-mcp": {
+      "command": "C:\\nvm4w\\nodejs\\npx.cmd",
+      "args": [
+        "-y",
+        "@21st-dev/magic@latest"
+      ],
+      "env": {
+        "API_KEY_21ST": "21st_sk_c93d54f3c6447fab5b518f5fbc4bb07bc47dfbbe86a33d7d63fef855bc88c687"
+      },
+      "disabled": false,
+      "autoApprove": [
+        "get_inspiration",
+        "search",
+        "search_picker",
+        "record_inspiration_feedback",
+        "search_logo",
+        "get_component",
+        "get_theme",
+        "list_bookmarks",
+        "bookmark",
+        "list_bookmark_lists",
+        "get_bookmark_list",
+        "create_bookmark_list",
+        "add_to_list",
+        "list_teams",
+        "list_team_libraries",
+        "list_team_lists",
+        "list_team_components",
+        "get_usage",
+        "generate",
+        "get_generation",
+        "iterate_generation",
+        "get_take",
+        "edit_component",
+        "submit_component",
+        "withdraw_component",
+        "resubmit_component",
+        "remove_component_from_catalog",
+        "delete_component",
+        "edit_theme",
+        "delete_theme",
+        "edit_template",
+        "delete_template",
+        "get_profile",
+        "edit_profile",
+        "upload_profile_media"
+      ]
+    },
+    "pollinations-mcp": {
+      "command": "C:\\nvm4w\\nodejs\\npx.cmd",
+      "args": [
+        "-y",
+        "@pollinations/mcp"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "generateImageUrl",
+        "generateImage",
+        "generateImageBatch",
+        "generateVideo",
+        "generateVideoUrl",
+        "describeImage",
+        "analyzeVideo",
+        "listImageModels",
+        "generateText",
+        "chatCompletion",
+        "listTextModels",
+        "webSearch",
+        "getPricing",
+        "respondAudio",
+        "sayText",
+        "listAudioVoices",
+        "transcribeAudio",
+        "setApiKey",
+        "getKeyInfo",
+        "clearApiKey",
+        "getBalance",
+        "getUsage",
+        "listQuests",
+        "listBrowserTabs"
+      ]
+    }
+  }
+}

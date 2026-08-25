@@ -1,0 +1,138 @@
+import { ReferralStat } from "../types";
+
+export interface LightLevel {
+  key: "off" | "cyan" | "violet" | "gold";
+  name: string;
+  tag: string;
+  rate: number;
+  hex: string;
+  hexSoft: string;
+  text: string;
+  border: string;
+  bgSoft: string;
+  cardBg: string;
+  barGradient: string;
+  badge: string;
+}
+
+export function getNeonLevel(horas: number): LightLevel {
+  if (horas >= 160) {
+    return {
+      key: "gold",
+      name: "ÉLITE",
+      tag: "Matriz Entrenada al 100%",
+      rate: 2.8,
+      hex: "#F59E0B",
+      hexSoft: "rgba(245,158,11,0.18)",
+      text: "text-amber-700",
+      border: "border-amber-200",
+      bgSoft: "bg-amber-50",
+      cardBg: "bg-gradient-to-b from-amber-50/80 to-white",
+      barGradient: "from-amber-400 via-yellow-400 to-orange-400",
+      badge: "bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-200",
+    };
+  }
+  if (horas >= 140) {
+    return {
+      key: "violet",
+      name: "NIVEL 2+",
+      tag: "Núcleo Holográfico",
+      rate: 2.5,
+      hex: "#8B5CF6",
+      hexSoft: "rgba(139,92,246,0.16)",
+      text: "text-violet-700",
+      border: "border-violet-200",
+      bgSoft: "bg-violet-50",
+      cardBg: "bg-gradient-to-b from-violet-50/80 to-white",
+      barGradient: "from-violet-500 via-indigo-400 to-purple-500",
+      badge: "bg-violet-600 text-white shadow-sm shadow-violet-200",
+    };
+  }
+  if (horas >= 100) {
+    return {
+      key: "cyan",
+      name: "NIVEL 1",
+      tag: "Visores Encendidos",
+      rate: horas >= 101 ? 2.5 : 2.0,
+      hex: "#0284C7",
+      hexSoft: "rgba(2,132,199,0.14)",
+      text: "text-blue-700",
+      border: "border-blue-200",
+      bgSoft: "bg-blue-50",
+      cardBg: "bg-gradient-to-b from-blue-50/80 to-white",
+      barGradient: "from-blue-500 via-sky-400 to-cyan-500",
+      badge: "bg-blue-600 text-white shadow-sm shadow-blue-200",
+    };
+  }
+  return {
+    key: "off",
+    name: "EN CARGA",
+    tag: "Bot en Reposo",
+    rate: 0,
+    hex: "#64748B",
+    hexSoft: "rgba(100,116,139,0.12)",
+    text: "text-slate-600",
+    border: "border-slate-200",
+    bgSoft: "bg-slate-100",
+    cardBg: "bg-white",
+    barGradient: "from-slate-300 to-slate-400",
+    badge: "bg-slate-200 text-slate-700",
+  };
+}
+
+export function getPago(horas: number): number {
+  if (horas >= 160) return horas * 2.8;
+  if (horas >= 101) return horas * 2.5;
+  if (horas >= 100) return horas * 2.0;
+  return 0;
+}
+
+/**
+ * Calcula el bono por referidos ($20 por cada referido que supere 100h)
+ * emparejando el nombre del agente con la tabla de referralStats
+ */
+export function getReferralBonus(nombre: string, referralStats: ReferralStat[]): {
+  bonus: number;
+  count: number;
+} {
+  const firstName = nombre.split(" ")[0].toLowerCase();
+  const matched = referralStats.find(
+    (s) =>
+      nombre.toLowerCase().includes(s.referrerName.split(" ")[0].toLowerCase()) ||
+      s.referrerName.toLowerCase().includes(firstName)
+  );
+  if (!matched) return { bonus: 0, count: 0 };
+  return {
+    bonus: matched.bonusTotal,
+    count: matched.referidosCalificados,
+  };
+}
+
+/**
+ * Ingreso total = Pago por Horas + Bono Referidos
+ */
+export function getIngresoTotal(horas: number, nombre: string, referralStats: ReferralStat[]): number {
+  return getPago(horas) + getReferralBonus(nombre, referralStats).bonus;
+}
+
+export function getNextUnlock(horas: number): {
+  nextAt: number | null;
+  nextRate: number | null;
+  faltan: number;
+  extraGain: number;
+} {
+  const hoy = getPago(horas);
+  if (horas < 100) {
+    return { nextAt: 100, nextRate: 2.0, faltan: 100 - horas, extraGain: 100 * 2.0 - hoy };
+  }
+  if (horas < 101) {
+    return { nextAt: 101, nextRate: 2.5, faltan: 101 - horas, extraGain: 101 * 2.5 - hoy };
+  }
+  if (horas < 160) {
+    return { nextAt: 160, nextRate: 2.8, faltan: 160 - horas, extraGain: 160 * 2.8 - hoy };
+  }
+  return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
+}
+
+export const fmt = (n: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);

@@ -12,7 +12,8 @@
     "build:crm-portal": "vite build --config vite.crm-portal.config.ts",
     "build:entrena-la-ia-hoy": "vite build --config vite.entrena-la-ia-hoy.config.ts",
     "build:bps-el-aicap-2608": "vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts",
-    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && node scripts/copy-for-deploy.js",
+    "build:podio": "vite build --config vite.podio.config.ts",
+    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && node scripts/copy-for-deploy.js",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "@splinetool/react-spline": "^4.1.0",
     "@splinetool/runtime": "^1.12.98",
     "@supabase/supabase-js": "^2.109.0",
+    "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "exif-js": "^2.3.0",
     "framer-motion": "^12.42.2",
@@ -32,6 +34,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.1.17",
+    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "22.19.17",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
