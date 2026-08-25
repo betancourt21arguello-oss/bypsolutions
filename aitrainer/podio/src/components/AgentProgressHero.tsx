@@ -1,22 +1,18 @@
 import { motion } from "framer-motion";
-import { ChevronDown, Cpu, Sparkles } from "lucide-react";
+import { Cpu, Sparkles } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
-import { getNeonLevel, getPago, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
 
 interface AgentProgressHeroProps {
   member: EquipoMember;
-  allMembers: EquipoMember[];
   referralStats: ReferralStat[];
-  onSelectMember: (name: string) => void;
   onCelebrate: () => void;
 }
 
 export default function AgentProgressHero({
   member,
-  allMembers,
   referralStats,
-  onSelectMember,
   onCelebrate,
 }: AgentProgressHeroProps) {
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
@@ -26,7 +22,6 @@ export default function AgentProgressHero({
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pagoHoras + refInfo.bonus;
   const pct = Math.min(100, (horas / 160) * 100);
-  const shortName = nombreCorto(member.nombre);
 
   return (
     <motion.div
@@ -41,22 +36,8 @@ export default function AgentProgressHero({
         style={{ backgroundColor: lvl.hex }}
       />
 
-      {/* Top: Selector de Vista de Agente + Ingreso Total */}
-      <div className="relative z-10 flex items-center justify-between gap-3 mb-3">
-        <div className="relative inline-flex items-center">
-          <select
-            value={member.nombre}
-            onChange={(e) => onSelectMember(e.target.value)}
-            className="appearance-none bg-blue-50/80 hover:bg-blue-100/70 text-slate-800 font-bold text-xs rounded-full pl-3.5 pr-8 py-2 cursor-pointer focus:outline-none border border-blue-200 transition-colors"
-          >
-            {allMembers.map((m) => (
-              <option key={m.nombre} value={m.nombre}>
-                {nombreCorto(m.nombre)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 w-3.5 h-3.5 text-blue-600" />
-        </div>
+      {/* Top: Ingreso Total */}
+      <div className="relative z-10 flex items-center justify-end gap-3 mb-3">
 
         <button
           onClick={onCelebrate}
@@ -79,7 +60,7 @@ export default function AgentProgressHero({
 
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-black tracking-tight text-slate-900 leading-tight">
-            Hola, {shortName} 🤖
+            Hola, {member.nombre.split(" ")[0]} 🤖
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5 truncate">
             Célula {member.supervisor || "Comunidad ByP"} · Androide IA

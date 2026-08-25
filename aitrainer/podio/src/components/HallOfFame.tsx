@@ -148,6 +148,7 @@ export default function HallOfFame({
 
       {/* LISTA APILADA (CERO TABLAS) */}
       <motion.div
+        key={expanded ? "expanded" : "collapsed"}
         variants={listVariants}
         initial="hidden"
         whileInView="show"

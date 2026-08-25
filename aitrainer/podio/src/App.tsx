@@ -11,7 +11,7 @@ import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
 import HallOfFame from "./components/HallOfFame";
 import CellWar from "./components/CellWar";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal } from "./utils/neon";
 
 /**
@@ -191,17 +191,92 @@ export default function App() {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Volver al podio
                 </button>
-                <section>
+<section>
                   <AgentProgressHero
                     member={targetAgent}
-                    allMembers={members}
                     referralStats={referralStats}
-                    onSelectMember={openAgent}
                     onCelebrate={celebrate}
                   />
                 </section>
                 <section>
                   <NextUnlockModule member={targetAgent} />
+                </section>
+{/* REFERIDOS DE ESTE AGENTE */}
+                <section>
+                  <div className="rounded-3xl bg-white border border-blue-100 p-5 shadow-[0_4px_24px_-10px_rgba(2,132,199,0.1)] space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-black text-slate-900">Mis Referidos</h3>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                          +$20 por cada referido que alcance 100h
+                        </p>
+                      </div>
+                    </div>
+                    {(() => {
+                      const firstName = targetAgent.nombre.split(" ")[0].toLowerCase();
+                      const myStat = referralStats.find(
+                        (s) =>
+                          s.referrerName.toLowerCase() === targetAgent.nombre.toLowerCase() ||
+                          s.referrerName.toLowerCase().includes(firstName)
+                      );
+                      if (!myStat || myStat.referidos.length === 0) {
+                        return (
+                          <div className="py-4 text-center">
+                            <p className="text-xs text-slate-400 italic">
+                              Este agente no ha referido a nadie aún.
+                            </p>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="space-y-2">
+                          {myStat.referidos.map((recruit) => {
+                            const hrs = recruit.horas_aprobadas_mock || 0;
+                            const califica = hrs >= 100;
+                            const parts = (recruit.full_name || "").trim().split(/\s+/);
+                            const shortName = parts.length === 1 ? parts[0] : parts[0] + " " + parts[1].charAt(0);
+                            return (
+                              <div key={recruit.id} className={"flex items-center justify-between rounded-2xl px-4 py-3 border transition-all " + (califica ? "bg-emerald-50/80 border-emerald-200" : "bg-white border-slate-100")}>
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className={"w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 " + (califica ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500")}>
+                                    {shortName.charAt(0).toUpperCase()}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-slate-800 truncate">{shortName}</div>
+                                    <div className="flex items-center gap-1.5 mt-0.5">
+                                      <div className="h-1.5 w-16 rounded-full bg-slate-100 overflow-hidden">
+                                        <div className={"h-full rounded-full transition-all " + (califica ? "bg-emerald-500" : "bg-blue-400")} style={{ width: Math.min(100, hrs) + "%" }} />
+                                      </div>
+                                      <span className="text-[10px] font-mono font-bold text-slate-500">{hrs.toFixed(0)}h</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="shrink-0">
+                                  {califica ? (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-700 text-[9px] font-black">
+                                      <CheckCircle className="w-3 h-3" />+$20
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-400 text-[9px] font-bold">
+                                      <Clock className="w-3 h-3" />{Math.max(0, 100 - hrs).toFixed(0)}h
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div className="pt-1 text-center">
+                            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-500 bg-slate-50 rounded-full px-3 py-1.5 border border-slate-200">
+                              +${myStat.bonusTotal} · {myStat.referidosCalificados} de {myStat.totalReferidos} calificados
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 </section>
               </>
             ) : (
