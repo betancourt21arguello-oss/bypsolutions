@@ -14,7 +14,7 @@ import {
   FormState,
   ALLOWED_DEVICE_MODELS,
 } from "./types";
-import { getRecruiterFromQuery } from "./recruiters";
+import { getRecruiterFromQuery, getReferrerFromQuery, searchRecruits, Recruit } from "./recruiters";
 import { getFallbackRecruiterUrl } from "./fallbackUrls";
 import { VENEZUELA } from "./venezuela";
 import { ZOOM_OFFICES } from "./zoomOffices";
@@ -111,6 +111,7 @@ const emptyForm = (): FormState => ({
   step2_environment_type: "",
   step2_business_name: "",
   step2_referred_by: "",
+  step2_refer_id: null,
   step2_recruiter_id: null,
   ip_address: "",
   user_agent: "",
@@ -164,6 +165,10 @@ export default function App() {
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
   const [zoomOfficeMode, setZoomOfficeMode] = useState<"write" | "select">("write");
   const zoomOfficeRef = useRef<HTMLDivElement>(null);
+  const [referrerSearch, setReferrerSearch] = useState("");
+  const [showReferrerOptions, setShowReferrerOptions] = useState(false);
+  const [referrerResults, setReferrerResults] = useState<Recruit[]>([]);
+  const referrerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -185,12 +190,26 @@ export default function App() {
         }
       })
       .catch(() => {});
+    getReferrerFromQuery(supabase)
+      .then((r) => {
+        if (r) {
+          setForm((f) => ({
+            ...f,
+            step2_referred_by: r.full_name,
+            step2_refer_id: r.id,
+          }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (zoomOfficeRef.current && !zoomOfficeRef.current.contains(event.target as Node)) {
         setShowZoomOfficeOptions(false);
+      }
+      if (referrerRef.current && !referrerRef.current.contains(event.target as Node)) {
+        setShowReferrerOptions(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -366,6 +385,7 @@ export default function App() {
       environment_type: form.step2_environment_type,
       business_name: form.step2_business_name || null,
       referred_by: form.step2_referred_by || null,
+      refer_id: form.step2_refer_id || null,
       recruiter_id: form.step2_recruiter_id,
       phone_model: form.step0_phone_model,
       ip_address: form.ip_address,
@@ -631,7 +651,7 @@ export default function App() {
                   onChange={(e) => update({ step2_whatsapp: e.target.value })}
                 />
               </div>
-              <div>
+              <div ref={referrerRef} className="relative">
                 <label className="label block mb-1">
                   {I18N.referredBy}{" "}
                   <span className="normal-case">({I18N.optional})</span>
@@ -640,8 +660,40 @@ export default function App() {
                   className="field"
                   placeholder={I18N.referredByPh}
                   value={form.step2_referred_by}
-                  onChange={(e) => update({ step2_referred_by: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    update({ step2_referred_by: value, step2_refer_id: null });
+                    setReferrerSearch(value);
+                    setShowReferrerOptions(true);
+                    searchRecruits(supabase, value)
+                      .then(setReferrerResults)
+                      .catch(() => setReferrerResults([]));
+                  }}
+                  onFocus={() => {
+                    if (referrerSearch.trim()) setShowReferrerOptions(true);
+                  }}
                 />
+                {showReferrerOptions && referrerSearch.trim() && referrerResults.length > 0 && (
+                  <div
+                    className="absolute z-10 mt-1 w-full bg-white border rounded-xl shadow-lg overflow-hidden"
+                    style={{ maxHeight: "240px", overflowY: "auto" }}
+                  >
+                    {referrerResults.map((r, i) => (
+                      <div
+                        key={`${r.id}-${i}`}
+                        className="px-4 py-2.5 cursor-pointer hover:bg-gray-50 text-sm"
+                        style={{ borderBottom: "1px solid var(--line)" }}
+                        onClick={() => {
+                          update({ step2_referred_by: r.full_name, step2_refer_id: r.id });
+                          setReferrerSearch("");
+                          setShowReferrerOptions(false);
+                        }}
+                      >
+                        <p className="font-medium">{r.full_name}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

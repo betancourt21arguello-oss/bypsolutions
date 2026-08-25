@@ -18,6 +18,7 @@ export interface FormState {
   step2_environment_type: "domestic" | "commercial" | "";
   step2_business_name: string;
   step2_referred_by: string;
+  step2_refer_id: string | null;
   step2_recruiter_id: string | null;
   ip_address: string;
   user_agent: string;
