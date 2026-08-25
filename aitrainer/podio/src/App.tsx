@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import confetti from "canvas-confetti";
 import { EquipoMember, Recruit } from "./types";
 import {
@@ -11,18 +11,38 @@ import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
 import HallOfFame from "./components/HallOfFame";
 import CellWar from "./components/CellWar";
-import ReferralMiniCards from "./components/ReferralMiniCards";
+import { ArrowLeft } from "lucide-react";
 import { getIngresoTotal } from "./utils/neon";
+
+/**
+ * Lógica de rutas:
+ *  - Sin ?agente=...    → vista general: Podio Top 3 + Salón de la Fama + Guerra de Células
+ *  - Con ?agente=NOMBRE → vista individual del agente (AgentProgressHero + NextUnlockModule)
+ * Las URLs de cada agente están listadas en aitrainer/podio/agent-urls.txt
+ */
+function readAgentFromUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search).get("agente");
+  return q ? decodeURIComponent(q) : null;
+}
 
 export default function App() {
   const [members, setMembers] = useState<EquipoMember[]>([]);
   const [recruits, setRecruits] = useState<Recruit[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorEnv, setErrorEnv] = useState<string | null>(null);
-  const [selectedAgentName, setSelectedAgentName] = useState<string>("");
-  const [selectedSupervisor, setSelectedSupervisor] = useState<string>("all");
+  const [agentFromUrl, setAgentFromUrl] = useState<string | null>(() =>
+    readAgentFromUrl()
+  );
 
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
+
+  // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
+  useEffect(() => {
+    const onPop = () => setAgentFromUrl(readAgentFromUrl());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -40,7 +60,6 @@ export default function App() {
 
       const refStats = computeReferralStats(liveRecruits, liveMembers);
 
-      // Ordenar por INGRESO TOTAL (horas + bono referidos)
       const sorted = [...liveMembers].sort(
         (a, b) =>
           getIngresoTotal(parseHours(b.horas_aprobadas), b.nombre, refStats) -
@@ -49,9 +68,6 @@ export default function App() {
 
       setMembers(sorted);
       setRecruits(liveRecruits);
-      if (sorted.length > 0) {
-        setSelectedAgentName((prev) => prev || sorted[0].nombre);
-      }
     } catch (err: any) {
       console.error("Error conectando con Supabase:", err);
       setErrorEnv(
@@ -74,23 +90,25 @@ export default function App() {
 
   const referralStats = computeReferralStats(recruits, members);
 
-  const activeAgent =
-    members.find((m) => m.nombre === selectedAgentName) || members[0];
+  const openAgent = (name: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("agente", name);
+    window.history.pushState({}, "", url.toString());
+    setAgentFromUrl(name);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  };
 
-  // Pastillas filtro supervisor
-  const supervisorsList = Array.from(
-    new Set(
-      members
-        .map((m) => m.supervisor?.trim())
-        .filter((sup): sup is string => Boolean(sup))
-    )
-  );
+  const backToPodium = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("agente");
+    window.history.pushState({}, "", url.toString());
+    setAgentFromUrl(null);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  };
 
-  const filteredMembers = members.filter(
-    (m) =>
-      selectedSupervisor === "all" ||
-      (m.supervisor || "Comunidad ByP").trim() === selectedSupervisor
-  );
+  const targetAgent = agentFromUrl
+    ? members.find((m) => m.nombre === agentFromUrl) || null
+    : null;
 
   if (loading) {
     return (
@@ -106,14 +124,12 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F6F9FF] text-slate-800 font-sans pb-16 selection:bg-blue-100">
-      {/* Resplandor pastel ambiental claro */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
         <div className="absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full bg-blue-200/25 blur-[100px]" />
         <div className="absolute top-1/3 -right-24 w-[360px] h-[360px] rounded-full bg-violet-200/20 blur-[100px]" />
         <div className="absolute bottom-0 left-1/4 w-[450px] h-[450px] rounded-full bg-sky-200/25 blur-[110px]" />
       </div>
 
-      {/* HEADER LOGO: FONDO BLANCO PURO (SIN BOTÓN SUPABASE) */}
       <header className="sticky top-0 z-40 bg-white border-b border-blue-100 shadow-xs">
         <div className="max-w-[560px] mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -136,7 +152,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* CONTENEDOR MÓVIL CENTRADO (Mobile-First max-w 560px) */}
       <div className="relative max-w-[560px] mx-auto px-4 pt-4 space-y-6">
         {errorEnv && (
           <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
@@ -147,8 +162,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ESTADO VACÍO EXPLÍCITO: si Supabase no devuelve filas (RLS/conexión),
-            la página nunca debe quedar en blanco silenciosamente */}
         {!errorEnv && members.length === 0 && (
           <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center space-y-2 shadow-xs">
             <p className="text-sm font-black text-slate-800">
@@ -167,96 +180,78 @@ export default function App() {
           </div>
         )}
 
-        {/* 1. LO PRIMERO AL CARGAR: PODIO TOP 3 POR INGRESOS TOTALES (SIN TEXTO EXTRA) */}
-        {members.length > 0 && (
-          <section>
-            <PodiumSpotlight
-              members={members}
-              referralStats={referralStats}
-              onSelectAgent={setSelectedAgentName}
-            />
-          </section>
+        {agentFromUrl ? (
+          <>
+            {targetAgent ? (
+              <>
+                <button
+                  onClick={backToPodium}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-full px-3 py-1.5 transition-colors shadow-xs"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Volver al podio
+                </button>
+                <section>
+                  <AgentProgressHero
+                    member={targetAgent}
+                    allMembers={members}
+                    referralStats={referralStats}
+                    onSelectMember={openAgent}
+                    onCelebrate={celebrate}
+                  />
+                </section>
+                <section>
+                  <NextUnlockModule member={targetAgent} />
+                </section>
+              </>
+            ) : (
+              <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center space-y-2 shadow-xs">
+                <p className="text-sm font-black text-slate-800">
+                  Agente no encontrado
+                </p>
+                <p className="text-xs text-slate-500 leading-relaxed break-all">
+                  No existe ningún miembro con el nombre "{agentFromUrl}" en el equipo.
+                </p>
+                <button
+                  onClick={backToPodium}
+                  className="mt-1 px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 active:scale-95 transition-all"
+                >
+                  Volver al podio
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {members.length > 0 && (
+              <section>
+                <PodiumSpotlight
+                  members={members}
+                  referralStats={referralStats}
+                  onSelectAgent={openAgent}
+                />
+              </section>
+            )}
+
+            {members.length > 0 && (
+              <section>
+                <HallOfFame
+                  members={members}
+                  currentAgentName=""
+                  referralStats={referralStats}
+                  onSelectAgent={openAgent}
+                />
+              </section>
+            )}
+
+            {members.length > 0 && (
+              <section>
+                <CellWar members={members} />
+              </section>
+            )}
+          </>
         )}
 
-        {/* 2. LUEGO LOS DATOS INDIVIDUALES: RobotAvatar animado + Sincronización del Androide */}
-        {activeAgent && (
-          <section>
-            <AgentProgressHero
-              member={activeAgent}
-              allMembers={members}
-              referralStats={referralStats}
-              onSelectMember={setSelectedAgentName}
-              onCelebrate={celebrate}
-            />
-          </section>
-        )}
-
-        {/* 3. MI PRÓXIMO DESBLOQUEO (Comparador Hoy vs Potencial 160h) */}
-        {activeAgent && (
-          <section>
-            <NextUnlockModule member={activeAgent} />
-          </section>
-        )}
-
-        {/* FILTRO RÁPIDO DE CÉLULAS/SUPERVISORES */}
-        {supervisorsList.length > 0 && (
-          <section className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-            <button
-              onClick={() => setSelectedSupervisor("all")}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition-all ${
-                selectedSupervisor === "all"
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:border-blue-200"
-              }`}
-            >
-              Todos ({members.length})
-            </button>
-            {supervisorsList.map((sup) => (
-              <button
-                key={sup}
-                onClick={() => setSelectedSupervisor(sup)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition-all ${
-                  selectedSupervisor === sup
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "bg-white text-slate-600 border border-slate-200 hover:border-blue-200"
-                }`}
-              >
-                Célula {sup.split(" ")[0]}
-              </button>
-            ))}
-          </section>
-        )}
-
-        {/* 4. SALÓN DE LA FAMA & MÉRITOS DEL #1 POR INGRESOS */}
-        {filteredMembers.length > 0 && activeAgent && (
-          <section>
-            <HallOfFame
-              members={filteredMembers}
-              currentAgentName={activeAgent.nombre}
-              referralStats={referralStats}
-              onSelectAgent={setSelectedAgentName}
-            />
-          </section>
-        )}
-
-        {/* 5. GUERRA DE CÉLULAS (2 barras por equipo: % 101h+ y volumen total) */}
-        {members.length > 0 && (
-          <section>
-            <CellWar members={members} />
-          </section>
-        )}
-
-        {/* 6. REFERIDOS MINI-CARDS SIMPLIFICADAS */}
-        {activeAgent && (
-          <section>
-            <ReferralMiniCards
-              referralStats={referralStats}
-              currentAgentName={activeAgent.nombre}
-            />
-          </section>
-        )}
-
-        {/* FOOTER */}
         <footer className="pt-2 pb-6 text-center">
           <p className="text-[10px] font-bold text-slate-400">
             Comunidad ByP • Robot Androide Gamificado • Conectado a Supabase
