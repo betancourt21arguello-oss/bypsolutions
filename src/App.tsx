@@ -30,7 +30,7 @@ import Marketplace from './components/Marketplace';
 import MobileLanding from './components/MobileLanding';
 import DiagnosticQuiz from './components/DiagnosticQuiz';
 import { Spotlight } from './components/ui/spotlight';
-import { SplineScene } from './components/ui/splite';
+import Robot from './components/Robot';
 import { Marquee } from './components/ui/marquee';
 import { NumberTicker } from './components/ui/number-ticker';
 import { BorderBeam } from './components/ui/border-beam';
@@ -367,10 +367,7 @@ function App() {
 
               <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2, duration: 0.6 }} className="relative h-[420px] lg:h-[520px] rounded-[2rem] overflow-hidden border border-slate-200 bg-white shadow-2xl shadow-slate-200/50">
                 <Spotlight className="-top-20 left-0 md:left-40 md:-top-10" size={320} />
-                <SplineScene
-                  scene="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode"
-                  className="w-full h-full"
-                />
+                <Robot />
               </motion.div>
             </div>
           </section>
