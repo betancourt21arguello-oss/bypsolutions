@@ -170,6 +170,26 @@ export default function App() {
           </div>
         )}
 
+        {/* ESTADO VACÍO EXPLÍCITO: si Supabase no devuelve filas (RLS/conexión),
+            la página nunca debe quedar en blanco silenciosamente */}
+        {!errorEnv && members.length === 0 && (
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center space-y-2 shadow-xs">
+            <p className="text-sm font-black text-slate-800">
+              No hay datos disponibles
+            </p>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              No se pudo cargar el equipo desde Supabase. Puede ser un problema
+              temporal de conexión o de permisos de lectura (RLS).
+            </p>
+            <button
+              onClick={loadData}
+              className="mt-1 px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 active:scale-95 transition-all"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
         {/* 1. LO PRIMERO AL CARGAR: PODIO TOP 3 POR INGRESOS TOTALES (SIN TEXTO EXTRA) */}
         {members.length > 0 && (
           <section>
