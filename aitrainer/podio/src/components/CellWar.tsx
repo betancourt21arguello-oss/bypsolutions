@@ -17,8 +17,14 @@ interface CellStat {
 export default function CellWar({ members }: CellWarProps) {
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
 
+  // Filtrar miembros sin supervisor asignado
+  const filteredMembers = members.filter((m) => {
+    const sup = (m.supervisor || "").trim().toLowerCase();
+    return sup && !sup.includes("sin supervisor");
+  });
+
   const groups: Record<string, EquipoMember[]> = {};
-  members.forEach((m) => {
+  filteredMembers.forEach((m) => {
     const sup = (m.supervisor || "Comunidad ByP").trim();
     (groups[sup] = groups[sup] || []).push(m);
   });

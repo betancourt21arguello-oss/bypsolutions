@@ -311,6 +311,83 @@
     50% { opacity:0.4; transform:scale(0.55); }
   }
 
+  /* ── APPLY BUTTON (HEADER) ── */
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-apply {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--rose);
+    color: #fff;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    border-radius: 99px;
+    padding: 7px 16px;
+    transition: transform 0.2s var(--ease), box-shadow 0.2s, background 0.2s;
+    box-shadow: 0 2px 10px rgba(224,120,136,0.35);
+    white-space: nowrap;
+  }
+  .btn-apply:hover {
+    background: var(--rose-2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(224,120,136,0.45);
+  }
+  .btn-apply svg { transition: transform 0.2s var(--ease); }
+  .btn-apply:hover svg { transform: translateX(2px); }
+
+  /* ── CTA SECTION ── */
+  .cta-section {
+    margin: 10px 0 6px;
+    background: linear-gradient(135deg, var(--rose-soft) 0%, #fbeef2 100%);
+    border: 1px solid var(--rose-line);
+    border-radius: var(--radius);
+    padding: 30px 22px;
+    text-align: center;
+    box-shadow: var(--shadow-md);
+  }
+  .cta-section .cta-title {
+    font-size: clamp(1.2rem, 3vw, 1.6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--rose-2);
+    margin-bottom: 6px;
+  }
+  .cta-section .cta-sub {
+    font-size: 0.92rem;
+    color: var(--text-2);
+    margin: 0 auto 18px;
+    max-width: 480px;
+    line-height: 1.6;
+  }
+  .cta-section .cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--rose);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+    border-radius: 99px;
+    padding: 13px 30px;
+    transition: transform 0.2s var(--ease), box-shadow 0.2s, background 0.2s;
+    box-shadow: 0 4px 16px rgba(224,120,136,0.4);
+  }
+  .cta-section .cta-btn:hover {
+    background: var(--rose-2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(224,120,136,0.5);
+  }
+  .cta-section .cta-btn svg { transition: transform 0.2s var(--ease); }
+  .cta-section .cta-btn:hover svg { transform: translateX(3px); }
+
   /* ── JOB GRID ── */
   .job-grid {
     display: grid;
@@ -1429,9 +1506,15 @@
         <span class="brand-sub">Operadores IA · Venezuela</span>
       </div>
     </a>
-    <div class="header-chip" aria-label="Proyecto activo">
-      <span class="pulse"></span>
-      Proyecto activo
+    <div class="header-actions">
+      <div class="header-chip" aria-label="Proyecto activo">
+        <span class="pulse"></span>
+        Proyecto activo
+      </div>
+      <a class="btn-apply" href="https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/" target="_blank" rel="noopener">
+        Aplica hoy
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </a>
     </div>
   </div>
 </header>
@@ -2246,6 +2329,21 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
     </table>
   </div>
 </section>
+
+  <!-- ═══════════════ CTA — APLICA HOY ═══════════════ -->
+  <section class="section reveal">
+    <div class="cta-section">
+      <h2 class="cta-title">¿Listo para entrenar a la IA del futuro?</h2>
+      <p class="cta-sub">
+        Forma parte del equipo ByP Solutions. Completa tu postulación hoy mismo y
+        comienza a generar ingresos en dólares desde la comodidad de tu hogar.
+      </p>
+      <a class="cta-btn" href="https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/" target="_blank" rel="noopener">
+        Aplica hoy
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </a>
+    </div>
+  </section>
 
 </div><!-- /container -->
 
