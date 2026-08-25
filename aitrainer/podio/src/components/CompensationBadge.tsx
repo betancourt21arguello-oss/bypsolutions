@@ -45,7 +45,7 @@ export default function CompensationBadge({ horas, size = "md", showPayment = tr
             <div className={`text-slate-500 font-medium ${sizeClasses.sub} leading-tight mt-0.5`}>{info.subLabel}</div>
           </div>
         </div>
-        {showPayment && info.level > 0 && (
+        {showPayment && (
           <div className="text-right">
             <div className={`${info.color.text} font-black ${sizeClasses.payment} leading-none`}>{formatCurrency(info.payment)}</div>
             <div className="text-[9px] text-slate-500 font-mono mt-0.5">${info.rate.toFixed(2)}/h</div>
@@ -55,24 +55,14 @@ export default function CompensationBadge({ horas, size = "md", showPayment = tr
 
       {showProgress && (
         <div className="mt-2.5">
-          {info.level === 0 ? (
+          {info.level === 1 ? (
             <>
               <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
                 <span>{horas.toFixed(1)}h / {info.nextLevelAt}h</span>
-                <span>{info.hoursToNext.toFixed(1)}h restantes</span>
-              </div>
-              <div className="h-1.5 bg-white rounded-full overflow-hidden border border-slate-100">
-                <div className="h-full bg-gradient-to-r from-blue-400 to-sky-400 rounded-full transition-all duration-700" style={{ width: `${info.progressPercent}%` }} />
-              </div>
-            </>
-          ) : info.level === 1 ? (
-            <>
-              <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
-                <span>Nivel 1 completo • {horas.toFixed(1)}h</span>
-                <span className="text-blue-600 font-bold">+{(info.hoursToNext).toFixed(1)}h → Nivel 2</span>
+                <span className="text-blue-600 font-bold">{info.hoursToNext.toFixed(1)}h → $2.50/h</span>
               </div>
               <div className="h-1.5 bg-white rounded-full overflow-hidden border border-blue-100">
-                <div className="h-full bg-blue-500 rounded-full" style={{ width: `100%` }} />
+                <div className="h-full bg-gradient-to-r from-blue-400 to-sky-400 rounded-full transition-all duration-700" style={{ width: `${info.progressPercent}%` }} />
               </div>
             </>
           ) : info.level === 2 ? (

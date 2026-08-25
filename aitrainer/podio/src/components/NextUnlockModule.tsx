@@ -5,10 +5,9 @@ import { getNeonLevel, getNextUnlock, getPago, fmt } from "../utils/neon";
 
 interface NextUnlockModuleProps {
   member: EquipoMember;
-  onSimulate160: () => void;
 }
 
-export default function NextUnlockModule({ member, onSimulate160 }: NextUnlockModuleProps) {
+export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
   const horas = parseHours(member.horas_aprobadas);
   const lvl = getNeonLevel(horas);
@@ -95,19 +94,15 @@ export default function NextUnlockModule({ member, onSimulate160 }: NextUnlockMo
           </span>
         </div>
 
-        <button
-          onClick={onSimulate160}
-          className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 text-center hover:scale-[1.02] active:scale-95 transition-transform cursor-pointer shadow-xs"
-          title="Simular alcanzar 160h"
-        >
+        <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 p-3.5 text-center shadow-xs">
           <span className="block text-[9px] font-black uppercase tracking-widest text-amber-700 flex items-center justify-center gap-1">
             <TrendingUp className="w-3 h-3" /> Potencial 160h
           </span>
           <span className="block text-lg font-black font-mono text-amber-800 mt-1">
             {fmt(potencial160)}
           </span>
-          <span className="text-[10px] text-amber-600 font-medium">toca para simular 🎉</span>
-        </button>
+          <span className="text-[10px] text-amber-600 font-medium">al llegar a 160h ($2.80/h)</span>
+        </div>
       </div>
     </motion.div>
   );

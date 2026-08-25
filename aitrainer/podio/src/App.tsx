@@ -72,29 +72,6 @@ export default function App() {
     });
   };
 
-  const simulate160 = () => {
-    const shoot = (x: number) =>
-      confetti({
-        particleCount: 65,
-        angle: x === 0 ? 60 : 120,
-        spread: 65,
-        origin: { x, y: 0.7 },
-        colors: ["#F59E0B", "#FBBF24", "#F97316", "#0284C7"],
-      });
-    shoot(0);
-    shoot(1);
-    setTimeout(
-      () =>
-        confetti({
-          particleCount: 95,
-          spread: 100,
-          origin: { y: 0.5 },
-          colors: ["#F59E0B", "#FDE047"],
-        }),
-      350
-    );
-  };
-
   const referralStats = computeReferralStats(recruits, members);
 
   const activeAgent =
@@ -214,10 +191,10 @@ export default function App() {
           </section>
         )}
 
-        {/* 3. MI PRÓXIMO DESBLOQUEO (Comparador Hoy vs Potencial 160h + Simulación Confeti) */}
+        {/* 3. MI PRÓXIMO DESBLOQUEO (Comparador Hoy vs Potencial 160h) */}
         {activeAgent && (
           <section>
-            <NextUnlockModule member={activeAgent} onSimulate160={simulate160} />
+            <NextUnlockModule member={activeAgent} />
           </section>
         )}
 

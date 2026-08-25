@@ -53,53 +53,31 @@ export function getMotivationalCopy(horas: number): string {
     const remaining = (160 - horas).toFixed(1);
     return `¡Estás a solo ${remaining}h de desbloquear el Nivel Élite ($2.80/h)! 🔥`;
   }
-  if (horas >= 100) {
+  if (horas > 100) {
     const remaining = (160 - horas).toFixed(1);
-    return `¡Nivel superado! Faltan ${remaining}h para la meta Élite de 160h ⚡`;
+    return `¡Tarifa $2.50/h activa! Faltan ${remaining}h para la meta Élite de 160h ⚡`;
   }
-  const remaining = (100 - horas).toFixed(1);
-  return `¡Faltan ${remaining}h para desbloquear la Meta Mínima de $2.00/h! 🌱`;
+  const remaining = (101 - horas).toFixed(1);
+  return `¡Ganas $${(horas * 2).toFixed(2)} hoy! Faltan ${remaining}h para subir a $2.50/h 🚀`;
 }
 
 export function getCompensationInfo(horasAprobadas: number): CompensationInfo {
   const horas = Math.max(0, horasAprobadas);
   const visual = getVisualLevelColor(horas);
 
-  if (horas < 100) {
-    return {
-      level: 0,
-      label: "En Camino",
-      subLabel: "Meta 100h",
-      rate: 0,
-      payment: 0,
-      horas,
-      nextLevelAt: 100,
-      progressPercent: Math.min(100, (horas / 100) * 100),
-      hoursToNext: 100 - horas,
-      emoji: "🌱",
-      color: {
-        bg: "bg-slate-50",
-        border: "border-slate-200",
-        text: "text-slate-600",
-        badgeBg: "bg-slate-200",
-        glow: "",
-        gradient: visual.gradient,
-      },
-    };
-  }
-
-  if (horas >= 100 && horas < 101) {
+  // TARIFA BASE: todos cobran $2.00/h mientras tengan 100h o menos producidas
+  if (horas <= 100) {
     return {
       level: 1,
-      label: "Nivel 1",
+      label: "Base",
       subLabel: "$2.00/h",
       rate: 2.0,
       payment: horas * 2.0,
       horas,
       nextLevelAt: 101,
-      progressPercent: 100,
-      hoursToNext: 101 - horas,
-      emoji: "⭐",
+      progressPercent: Math.min(100, (horas / 100) * 100),
+      hoursToNext: Math.max(0, 101 - horas),
+      emoji: "🌱",
       color: {
         bg: "bg-blue-50",
         border: "border-blue-200",
@@ -111,7 +89,8 @@ export function getCompensationInfo(horasAprobadas: number): CompensationInfo {
     };
   }
 
-  if (horas >= 101 && horas < 160) {
+  // TARIFA MEDIA: más de 100h y menos de 160h → $2.50/h
+  if (horas < 160) {
     return {
       level: 2,
       label: horas >= 140 ? "Nivel 2+" : "Nivel 2",
@@ -120,7 +99,7 @@ export function getCompensationInfo(horasAprobadas: number): CompensationInfo {
       payment: horas * 2.5,
       horas,
       nextLevelAt: 160,
-      progressPercent: Math.min(100, ((horas - 101) / (160 - 101)) * 100),
+      progressPercent: Math.min(100, ((horas - 100) / (160 - 100)) * 100),
       hoursToNext: 160 - horas,
       emoji: horas >= 140 ? "🔥" : "🚀",
       color: {

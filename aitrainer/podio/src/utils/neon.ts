@@ -53,7 +53,7 @@ export function getNeonLevel(horas: number): LightLevel {
       key: "cyan",
       name: "NIVEL 1",
       tag: "Visores Encendidos",
-      rate: horas >= 101 ? 2.5 : 2.0,
+      rate: horas > 100 ? 2.5 : 2.0,
       hex: "#0284C7",
       hexSoft: "rgba(2,132,199,0.14)",
       text: "text-blue-700",
@@ -67,8 +67,8 @@ export function getNeonLevel(horas: number): LightLevel {
   return {
     key: "off",
     name: "EN CARGA",
-    tag: "Bot en Reposo",
-    rate: 0,
+    tag: "Bot en Reposo · Tarifa base $2.00/h",
+    rate: 2.0,
     hex: "#64748B",
     hexSoft: "rgba(100,116,139,0.12)",
     text: "text-slate-600",
@@ -80,11 +80,20 @@ export function getNeonLevel(horas: number): LightLevel {
   };
 }
 
+/**
+ * Tarifa por hora según las horas producidas:
+ *   100h o menos        → $2.00/h
+ *   más de 100h a 159h  → $2.50/h
+ *   160h o más          → $2.80/h
+ */
+export function getRate(horas: number): number {
+  if (horas >= 160) return 2.8;
+  if (horas > 100) return 2.5;
+  return 2.0;
+}
+
 export function getPago(horas: number): number {
-  if (horas >= 160) return horas * 2.8;
-  if (horas >= 101) return horas * 2.5;
-  if (horas >= 100) return horas * 2.0;
-  return 0;
+  return horas * getRate(horas);
 }
 
 /**
@@ -122,10 +131,7 @@ export function getNextUnlock(horas: number): {
   extraGain: number;
 } {
   const hoy = getPago(horas);
-  if (horas < 100) {
-    return { nextAt: 100, nextRate: 2.0, faltan: 100 - horas, extraGain: 100 * 2.0 - hoy };
-  }
-  if (horas < 101) {
+  if (horas <= 100) {
     return { nextAt: 101, nextRate: 2.5, faltan: 101 - horas, extraGain: 101 * 2.5 - hoy };
   }
   if (horas < 160) {
