@@ -14,10 +14,7 @@ import CellWar from "./components/CellWar";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal } from "./utils/neon";
-import applyUrlsData from "./data/applyUrls.json";
-
-// Mapa de nombre de agente → URL de referencia del formulario apply
-const applyUrls = applyUrlsData as Record<string, string>;
+import { supabase } from "./supabase";
 
 /**
  * Lógica de rutas:
@@ -39,6 +36,8 @@ export default function App() {
   const [agentFromUrl, setAgentFromUrl] = useState<string | null>(() =>
     readAgentFromUrl()
   );
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [shareUrlLoading, setShareUrlLoading] = useState(false);
 
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
 
@@ -114,6 +113,31 @@ export default function App() {
   const targetAgent = agentFromUrl
     ? members.find((m) => m.nombre === agentFromUrl) || null
     : null;
+
+  // Obtener link de referido en runtime via RPC (fallback al JSON estatico)
+  useEffect(() => {
+    if (!targetAgent) { setShareUrl(null); return; }
+    setShareUrlLoading(true);
+    const loadUrl = async () => {
+      try {
+        if (!supabase) throw new Error("no supabase");
+        const { data, error } = await supabase.rpc("get_apply_url", { p_member_name: targetAgent.nombre });
+        if (error || !data?.[0]?.apply_url) throw new Error("rpc no result");
+        setShareUrl(data[0].apply_url);
+      } catch {
+        try {
+          const mod = await import("./data/applyUrls.json");
+          const map = mod.default as Record<string, string>;
+          setShareUrl(map[targetAgent.nombre] ?? null);
+        } catch {
+          setShareUrl(null);
+        }
+      } finally {
+        setShareUrlLoading(false);
+      }
+    };
+    loadUrl();
+  }, [targetAgent]);
 
   if (loading) {
     return (
@@ -223,7 +247,15 @@ export default function App() {
 
                     {/* COMPARTE ESTE LINK PARA REFERIR */}
                     {(() => {
-                      const myUrl = applyUrls[targetAgent.nombre];
+                      if (shareUrlLoading) {
+                        return (
+                          <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-blue-50 p-3.5 space-y-2 animate-pulse">
+                            <div className="h-3 w-48 bg-blue-200/60 rounded-full" />
+                            <div className="h-8 w-full bg-blue-200/40 rounded-lg" />
+                          </div>
+                        );
+                      }
+                      const myUrl = shareUrl;
                       if (!myUrl) return null;
                       return (
                         <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-blue-50 p-3.5 space-y-2">
