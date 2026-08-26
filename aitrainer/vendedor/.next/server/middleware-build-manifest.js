@@ -7,9 +7,9 @@ globalThis.__BUILD_MANIFEST = {
     "static/chunks/03~yq9q893hmn.js"
   ],
   "lowPriorityFiles": [
-    "static/PBZPPG2ga2Qpeg4iRWVza/_buildManifest.js",
-    "static/PBZPPG2ga2Qpeg4iRWVza/_ssgManifest.js",
-    "static/PBZPPG2ga2Qpeg4iRWVza/_clientMiddlewareManifest.js"
+    "static/FyPE27dZYWelbty1A8ft0/_buildManifest.js",
+    "static/FyPE27dZYWelbty1A8ft0/_ssgManifest.js",
+    "static/FyPE27dZYWelbty1A8ft0/_clientMiddlewareManifest.js"
   ],
   "rootMainFiles": [
     "static/chunks/11qk_vpw_zwkf.js",
