@@ -79,6 +79,25 @@ if (!reclutadorSrc) {
   console.log(`copy-for-deploy reclutador: copied from ${reclutadorSrc}`);
 }
 
+const vendedorDst = "dist/aitrainer/vendedor";
+const vendedorCandidates = [
+  "aitrainer/vendedor/out",
+  "aitrainer/vendedor/dist/aitrainer/vendedor",
+];
+const vendedorSrc = vendedorCandidates.find((p) => existsSync(p));
+
+if (!vendedorSrc) {
+  console.warn(
+    `copy-for-deploy vendedor: no build output found (looked in ${vendedorCandidates.join(", ")}). ` +
+      `Skipping copy and keeping the committed dist/aitrainer/vendedor/ output.`
+  );
+} else {
+  rmSync(vendedorDst, { force: true, recursive: true });
+  mkdirSync(dirname(vendedorDst), { recursive: true });
+  cpSync(vendedorSrc, vendedorDst, { recursive: true });
+  console.log(`copy-for-deploy vendedor: copied from ${vendedorSrc}`);
+}
+
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
 try {
