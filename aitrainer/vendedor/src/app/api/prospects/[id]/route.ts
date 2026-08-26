@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { prospectNotes, prospects } from "@/db/schema";
 import { TARIFAS, ETAPAS } from "@/lib/comision";
 
+export const dynamic = "force-static";
+export const revalidate = 0;
 
 async function recompute(id: number) {
   const [row] = await db.select().from(prospects).where(eq(prospects.id, id));

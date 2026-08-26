@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { prospectNotes, prospects, type NewProspect } from "@/db/schema";
 import { TARIFAS } from "@/lib/comision";
 
+export const dynamic = "force-static";
+export const revalidate = 0;
 
 const DEMO: NewProspect[] = [
   {

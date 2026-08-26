@@ -1,6 +1,8 @@
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
 
+export const dynamic = "force-static";
+export const revalidate = 0;
 
 export async function GET() {
   try {
