@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { quizAttempts } from "@/db/schema";
 import { EXAMEN } from "@/lib/contenido";
 
-export const dynamic = "force-dynamic";
 
 export async function GET() {
   const rows = await db
