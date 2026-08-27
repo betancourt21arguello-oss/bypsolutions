@@ -2367,9 +2367,9 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
   'use strict';
 
   // ── DYNAMIC "APLICA HOY" REDIRECT ─────────────────────────────────
-  // Lee ?reclutador=<alias> y redirige el botón de postulación al
-  // formulario de postulación con ese alias. El formulario (apply) es
-  // quien resuelve luego el destino final del reclutador.
+  // Lee ?reclutador=<alias> o los códigos cortos ?r001..?r004 y redirige
+  // el botón de postulación al formulario con ese alias. El formulario
+  // (apply) es quien resuelve luego el destino final del reclutador.
   //   - alias válido  -> https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=<alias>
   //   - sin parámetro -> https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
   //   - alias inválido-> https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
@@ -2380,13 +2380,31 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
       daniela: "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=daniela",
       doris: "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=doris"
     };
+    var SHORT_CODES = {
+      r001: "daniela",
+      r002: "carian",
+      r003: "francisco",
+      r004: "doris"
+    };
     var DEFAULT_APPLY_URL = "https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/";
 
-    function getApplyUrl() {
+    function getRecruiterAlias() {
       var params = new URLSearchParams(window.location.search);
-      var reclutador = (params.get("reclutador") || "").trim().toLowerCase();
-      if (reclutador && RECRUITER_URLS[reclutador]) {
-        return RECRUITER_URLS[reclutador];
+      // Códigos cortos (?r001, ?r002, ?r003, ?r004)
+      var codes = Object.keys(SHORT_CODES);
+      for (var i = 0; i < codes.length; i++) {
+        if (params.has(codes[i])) {
+          return SHORT_CODES[codes[i]];
+        }
+      }
+      // Alias completo (?reclutador=francisco)
+      return (params.get("reclutador") || "").trim().toLowerCase();
+    }
+
+    function getApplyUrl() {
+      var alias = getRecruiterAlias();
+      if (alias && RECRUITER_URLS[alias]) {
+        return RECRUITER_URLS[alias];
       }
       return DEFAULT_APPLY_URL;
     }
