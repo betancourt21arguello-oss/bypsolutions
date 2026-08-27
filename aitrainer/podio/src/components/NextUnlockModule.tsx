@@ -65,7 +65,7 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
             <span className="text-blue-700 font-extrabold">{unlock.faltan.toFixed(1)}h</span> para
             ganar{" "}
             <span className="text-emerald-600 font-extrabold">+{fmt(unlock.extraGain)}</span>{" "}
-            extra este mes!{" "}
+            este mes!{" "}
             <span className="text-slate-500 font-semibold">
               (tarifa ${unlock.nextRate?.toFixed(2)}/h)
             </span>
