@@ -2366,6 +2366,38 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
 (function() {
   'use strict';
 
+  // ── DYNAMIC "APLICA HOY" REDIRECT ─────────────────────────────────
+  // Lee ?reclutador=<alias> y redirige el botón de postulación al URL
+  // del reclutador correspondiente. Mapeo espejo de
+  // `apply/fallbackUrls.ts` (FALLBACK_RECRUITER_URLS): mantenlos en sync.
+  //   - alias válido  -> URL del reclutador
+  //   - sin parámetro -> https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
+  //   - alias inválido-> https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
+  (function() {
+    var RECRUITER_URLS = {
+      francisco: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-FRANCISCO",
+      carian: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-CARIAN",
+      daniela: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA",
+      doris: "https://app.empowerlinkbpo.com/validacion.html?org=DORIS"
+    };
+    var DEFAULT_APPLY_URL = "https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/";
+
+    function getApplyUrl() {
+      var params = new URLSearchParams(window.location.search);
+      var reclutador = (params.get("reclutador") || "").trim().toLowerCase();
+      if (reclutador && RECRUITER_URLS[reclutador]) {
+        return RECRUITER_URLS[reclutador];
+      }
+      return DEFAULT_APPLY_URL;
+    }
+
+    var applyUrl = getApplyUrl();
+    var links = document.querySelectorAll("a.btn-apply, a.cta-btn");
+    for (var i = 0; i < links.length; i++) {
+      links[i].setAttribute("href", applyUrl);
+    }
+  })();
+
   // ── HEADER SCROLL SHADOW ──────────────────────────────────────────
   var header = document.getElementById('siteHeader');
   window.addEventListener('scroll', function() {
