@@ -2367,18 +2367,18 @@ Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos discipli
   'use strict';
 
   // ── DYNAMIC "APLICA HOY" REDIRECT ─────────────────────────────────
-  // Lee ?reclutador=<alias> y redirige el botón de postulación al URL
-  // del reclutador correspondiente. Mapeo espejo de
-  // `apply/fallbackUrls.ts` (FALLBACK_RECRUITER_URLS): mantenlos en sync.
-  //   - alias válido  -> URL del reclutador
+  // Lee ?reclutador=<alias> y redirige el botón de postulación al
+  // formulario de postulación con ese alias. El formulario (apply) es
+  // quien resuelve luego el destino final del reclutador.
+  //   - alias válido  -> https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=<alias>
   //   - sin parámetro -> https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
   //   - alias inválido-> https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
   (function() {
     var RECRUITER_URLS = {
-      francisco: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-FRANCISCO",
-      carian: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-CARIAN",
-      daniela: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA",
-      doris: "https://app.empowerlinkbpo.com/validacion.html?org=DORIS"
+      francisco: "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=francisco",
+      carian: "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=carian",
+      daniela: "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=daniela",
+      doris: "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=doris"
     };
     var DEFAULT_APPLY_URL = "https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/";
 
