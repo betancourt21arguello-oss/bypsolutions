@@ -13,7 +13,7 @@ const AGREEMENT_SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "2. Estructura de Compensación",
-    body: "ByP compensa al Reclutador según el siguiente esquema: (a) Salario Base de $200 USD mensuales por célula activa administrada; (b) Bono por Agente de $15 USD por agente aprobado y activado; (c) Bono de Excelencia de $0.15 USD por hora facturada por cada agente que supere los umbrales de calidad; y (d) Bono de Célula Élite de $50 USD cuando una célula completa mantenga métricas de excelencia sostenidas. Los pagos se liquidan según la facturación validada por ByP.",
+    body: "ByP compensa al Reclutador según el siguiente esquema: $0.15 por hora de video aprobada del total de su cartera de agentes activos mensual. Calculado del 1 de cada mes al ultimo dia de mes. Y $0.50 por hora aprobada en clientes comerciales",
   },
   {
     title: "3. Responsabilidades y Filtros",
