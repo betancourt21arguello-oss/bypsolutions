@@ -35,10 +35,10 @@ import {
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
 
-const BUILD_VERSION = '2026-08-19-magic-ui-whatsapp-download';
+const BUILD_VERSION = '2026-08-29-v3.1';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
-console.log('app version 2.5.5');
+console.log('app version 3.1');
 
 type Section = 'dashboard' | 'pool' | 'leaderboard' | 'materials';
 
