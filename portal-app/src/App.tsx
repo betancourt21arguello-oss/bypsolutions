@@ -101,6 +101,18 @@ function getInitials(id: string): string {
   return `Recrutador ${id.slice(0, 4)}`;
 }
 
+/** Redondea un string opcional de horas a 2 decimales, ej: "20.35" */
+function formatHours(val: string | null): string {
+  const num = parseFloat(val || '0');
+  return isNaN(num) ? '0.00' : num.toFixed(2);
+}
+
+const PODIO_BASE = 'https://bypsolutionsbpo.com/aitrainer/podio/';
+
+function podioUrl(name: string): string {
+  return `${PODIO_BASE}?agente=${encodeURIComponent(name)}`;
+}
+
 // A member's `flag` is considered "blocking" (renders as Pendiente / red alert)
 // only when it is a non-empty value that is NOT the informational
 // "datos bancarios" note. An empty flag, or "datos bancarios", means the
@@ -235,16 +247,16 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     fetchTeam();
   }, [recruiterId]);
 
-  // Calculate totals
-  const totalHorasAprobadas = team.reduce((sum, member) => {
+  // Calculate totals (rounded to 2 decimals)
+  const totalHorasAprobadas = Number(team.reduce((sum, member) => {
     const val = parseFloat(member.horas_aprobadas || '0');
     return sum + (isNaN(val) ? 0 : val);
-  }, 0);
+  }, 0).toFixed(2));
 
-  const totalHorasNoAprobadas = team.reduce((sum, member) => {
+  const totalHorasNoAprobadas = Number(team.reduce((sum, member) => {
     const val = parseFloat(member.no_aprobadas || '0');
     return sum + (isNaN(val) ? 0 : val);
-  }, 0);
+  }, 0).toFixed(2));
 
   // Members who have NOT reached 100 approved hours
   const sin100Horas = team.filter((member) => {
@@ -737,9 +749,11 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
                 {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="meta">
-                <b>{member.nombre}</b>
+                <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                  <b>{member.nombre}</b>
+                </a>
                 <span>
-                  {member.horas_aprobadas ? `${member.horas_aprobadas} h aprobadas` : 'Sin horas aprobadas'}
+                  {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
                   {member.flag ? ` · ${member.flag}` : ''}
                 </span>
               </div>
@@ -1009,14 +1023,16 @@ function DashboardSection({ user }: DashboardProps) {
                   {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="meta">
-                  <b>{member.nombre}</b>
+                  <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                    <b>{member.nombre}</b>
+                  </a>
                   <span>
-                    {member.horas_aprobadas ? `${member.horas_aprobadas} h aprobadas` : 'Sin horas aprobadas'}
-                    {member.no_aprobadas ? ` · ${member.no_aprobadas} h no aprobadas` : ''}
+                    {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
+                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
                     {member.flag ? ` · ${member.flag}` : ''}
                   </span>
                 </div>
-                <span className="chip amber">Faltan {100 - (parseFloat(member.horas_aprobadas || '0') || 0)} h</span>
+                <span className="chip amber">Faltan {(100 - (parseFloat(member.horas_aprobadas || '0') || 0)).toFixed(2)} h</span>
               </div>
             ))}
           </div>
@@ -1038,10 +1054,12 @@ function DashboardSection({ user }: DashboardProps) {
                   {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="meta">
-                  <b>{member.nombre}</b>
+                  <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                    <b>{member.nombre}</b>
+                  </a>
                   <span>
-                    {member.horas_aprobadas ? `${member.horas_aprobadas} h aprobadas` : 'Sin horas aprobadas'}
-                    {member.no_aprobadas ? ` · ${member.no_aprobadas} h no aprobadas` : ''}
+                    {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
+                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
                     {member.flag ? ` · ${member.flag}` : ''}
                   </span>
                 </div>
