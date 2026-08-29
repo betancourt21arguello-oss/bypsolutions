@@ -31,7 +31,7 @@ async function fetchRecruiterData(uid) {
   try {
     const { data, error } = await supabase
       .from("recruiters")
-      .select("full_name, email")
+      .select("full_name, email, alias")
       .eq("id", uid)
       .single();
 
@@ -43,7 +43,7 @@ async function fetchRecruiterData(uid) {
       recruiterEmail.textContent = data.email;
 
       // Generate affiliate link
-      generateAffiliateLink(uid);
+      generateAffiliateLink(data.alias || uid);
     } else {
       showError("No encontrado en la tabla de reclutadores");
     }
@@ -53,9 +53,9 @@ async function fetchRecruiterData(uid) {
   }
 }
 
-function generateAffiliateLink(uid) {
-  // Create the affiliate URL with the recruiter's UID as parameter
-  const baseUrl = window.location.origin + "/register?ref=" + uid;
+function generateAffiliateLink(alias) {
+  // Create the affiliate URL with the recruiter's alias as parameter
+  const baseUrl = "https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=" + encodeURIComponent(alias);
   affiliateLink.textContent = baseUrl;
   copyLinkBtn.classList.remove("hidden");
 

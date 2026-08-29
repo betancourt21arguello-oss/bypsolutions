@@ -840,7 +840,7 @@ function DashboardSection({ user }: DashboardProps) {
       try {
         const { data, error } = await supabase
           .from('recruiters')
-          .select('full_name, Sup_URL')
+          .select('full_name, alias')
           .eq('id', user.id)
           .single();
 
@@ -848,7 +848,11 @@ function DashboardSection({ user }: DashboardProps) {
 
         if (data) {
           setRecruiterName(data.full_name);
-          setSupUrl(data.Sup_URL || '');
+          if (data.alias) {
+            setSupUrl(`https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=${encodeURIComponent(data.alias)}`);
+          } else {
+            setSupUrl('');
+          }
         } else {
           setError('No encontrado en la tabla de reclutadores');
         }
