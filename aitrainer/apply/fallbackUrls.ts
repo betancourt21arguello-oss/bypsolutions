@@ -31,6 +31,8 @@ export const FALLBACK_RECRUITER_URLS: FallbackRecruiterUrl[] = [
    { alias: "doris", url: "https://app.empowerlinkbpo.com/validacion.html?org=DORIS" },
  { alias: "david", url: "https://app.empowerlinkbpo.com/validacion.html?org=DAVID" }
 
+{ alias: "paola", url: "https://app.empowerlinkbpo.com/validacion.html?org=PAOLA" }
+
 ];
 
 // Default redirect URL used when no valid recruiter is detected from the URL.
