@@ -4,6 +4,7 @@ import { HAS_SUPABASE, supabase } from "./lib/supabase";
 import { submitRecruiter } from "./lib/recruiters";
 import SignaturePad from "./components/SignaturePad";
 
+// paola-crm-v2 — 2026-08-31
 const AGREEMENT_VERSION = "2026-08";
 
 const AGREEMENT_SECTIONS: { title: string; body: string }[] = [
