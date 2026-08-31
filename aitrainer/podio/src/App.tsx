@@ -4,6 +4,7 @@ import { EquipoMember, Recruit } from "./types";
 import {
   fetchMembersFromSupabase,
   fetchRecruitsFromSupabase,
+  cleanupReferrals,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
@@ -67,6 +68,9 @@ export default function App() {
     setErrorEnv(null);
 
     try {
+      // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
+      await cleanupReferrals();
+
       const [liveMembers, liveRecruits] = await Promise.all([
         fetchMembersFromSupabase(),
         fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),

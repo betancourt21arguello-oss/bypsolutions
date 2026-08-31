@@ -310,7 +310,7 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
 }
 
 export default function App() {
-  const { isAuthenticated, user, loading, login, logout } = useSupabaseAuth();
+  const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
   const [section, setSection] = useState<Section>('dashboard');
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
@@ -371,7 +371,8 @@ export default function App() {
           theme={theme}
           toggleTheme={toggleTheme}
         />
-      ) : (
+      ) : role === 'supervisor' ? (
+        /* ── SUPERVISOR: dashboard completo (actual) ── */
         <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] min-h-screen">
           <header className={`sidebar hidden lg:flex flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
@@ -482,6 +483,9 @@ export default function App() {
             })}
           </nav>
         </div>
+      ) : (
+        /* ── RECLUTADOR: dashboard limitado ── */
+        <RecruiterDashboard user={user} onLogout={logout} theme={theme} toggleTheme={toggleTheme} />
       )}
     </div>
   );
@@ -2234,6 +2238,236 @@ function EmptyState({ icon, title, description, action }: { icon: string; title:
           {action.label}
         </button>
       )}
+    </div>
+  );
+}
+/* ═══════════════════════════════════════════════════════════════════════
+   RECLUTADOR: dashboard limitado (solo afiliado + referidos)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+interface RecruitReferido {
+  id: string;
+  full_name: string;
+  horas: number;
+  status: 'pending' | 'completed';
+  created_at?: string;
+}
+
+function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
+  user: any;
+  onLogout: () => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
+}) {
+  const [referidos, setReferidos] = useState<RecruitReferido[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const recruiterAlias = user?.email?.split('@')[0] ?? user?.id?.slice(0, 8) ?? 'ref';
+  const affiliateLink = `https://bypsolutionsbpo.com/aitrainer/apply?reclutador=${encodeURIComponent(recruiterAlias)}`;
+
+const loadReferidos = async () => {
+    if (!user?.id) return;
+    setLoading(true);
+    try {
+      await supabase.rpc('cleanup_completed_referrals').catch(() => {});
+      const { data: recruitsData, error: recruitsError } = await supabase
+        .from('recruits')
+        .select('id, full_name, created_at')
+        .eq('refer_id', user.id);
+      if (recruitsError) throw recruitsError;
+      const { data: equipoData, error: equipoError } = await supabase
+        .rpc('get_podio_equipo');
+      if (equipoError) throw equipoError;
+      const horasMap = new Map<string, number>();
+      (equipoData || []).forEach((m: any) => {
+        const h = parseFloat(m.horas_aprobadas || '0') || 0;
+        horasMap.set((m.nombre || '').trim().toLowerCase(), h);
+      });
+      const mapped: RecruitReferido[] = (recruitsData || []).map((r: any) => {
+        const horas = horasMap.get((r.full_name || '').trim().toLowerCase()) || 0;
+        return { id: r.id, full_name: r.full_name || 'Sin nombre', horas, status: horas >= 100 ? 'completed' : 'pending', created_at: r.created_at };
+      });
+      setReferidos(mapped);
+    } catch (err: any) {
+      setError(err.message || 'Error al cargar referidos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const con100h = referidos.filter(r => r.status === 'completed');
+  const sin100h = referidos.filter(r => r.status === 'pending');
+
+  const copyAffiliate = () => {
+    navigator.clipboard?.writeText(affiliateLink).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2200);
+  };
+  useEffect(() => {
+    loadReferidos();
+  }, [user?.id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg)' }}>
+        <div className="w-10 h-10 border-4 border-rose-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
+      {/* Mobile Topbar */}
+      <header className="topbar lg:hidden">
+        <div className="brand">
+          <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
+            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+          </div>
+          <b>ByP Solutions</b>
+        </div>
+        <div className="acts">
+          <button onClick={toggleTheme} className="icon-btn" aria-label="Cambiar tema">
+            {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+          <button onClick={onLogout} className="icon-btn" aria-label="Cerrar sesión">
+            <ChevronRight className="w-5 h-5 rotate-180" />
+          </button>
+        </div>
+{/* Desktop minimal header */}
+      <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
+            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+          </div>
+          <span className="font-bold text-lg" style={{ color: 'var(--text)' }}>Portal de Afiliados</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-sm" style={{ color: 'var(--text-2)' }}>{user?.email || 'Reclutador'}</span>
+          <button onClick={toggleTheme} className="icon-btn" aria-label="Cambiar tema">
+            {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+          <button onClick={onLogout} className="btn-ghost !py-2 !px-4 !text-xs">
+            <ChevronRight className="w-4 h-4 rotate-180" />
+            Cerrar sesión
+          </button>
+        </div>
+      </header>
+      </header>
+<main className="max-w-3xl mx-auto px-4 py-8 pb-28 lg:pb-16">
+        {/* ── Tu enlace de afiliado ── */}
+        <div className="aff" style={{ marginBottom: 24 }}>
+          <p className="overline">Tu enlace de afiliado</p>
+          <div className="aff-row">
+            <div className="aff-url">
+              <Link2 className="w-4 h-4" style={{ stroke: 'var(--text-3)' }} />
+              <span>{affiliateLink}</span>
+            </div>
+            <button className="btn-copy" onClick={copyAffiliate}>
+              <Copy className="w-4 h-4" />
+              {copied ? '¡Copiado!' : 'Copiar enlace'}
+            </button>
+          </div>
+        </div>
+
+        {/* ── KPIs ── */}
+        <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="glass kpi" style={{ borderColor: con100h.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}>
+            <div className="ic green">
+              <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </div>
+            <div className="num">{con100h.length}</div>
+            <div className="lbl">Referidos que han hecho 100 horas</div>
+          </div>
+          <div className="glass kpi" style={{ borderColor: sin100h.length > 0 ? 'rgba(251,191,36,0.4)' : undefined }}>
+            <div className="ic amber">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="num">{sin100h.length}</div>
+            <div className="lbl">Referidos que aún no llegan a 100 horas</div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="glass panel mb-4" style={{ borderColor: 'rgba(244,63,94,0.3)' }}>
+            <p className="text-sm text-rose-600">{error}</p>
+          </div>
+        )}
+{/* ── Lista de referidos ── */}
+        {referidos.length === 0 ? (
+          <div className="glass panel">
+            <div className="empty">
+              <div className="orb">
+                <Users className="w-7 h-7" style={{ stroke: 'var(--accent-2)' }} />
+              </div>
+              <b>Aún no tienes referidos</b>
+              <p>Comparte tu enlace de afiliado para que nuevos candidatos se registren con tu referencia.</p>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Completados (≥100h) */}
+            {con100h.length > 0 && (
+              <div className="glass panel" style={{ marginBottom: 14 }}>
+                <div className="panel-head">
+                  <h3 style={{ color: 'var(--green)' }}>✓ Completaron 100 horas</h3>
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-green-50 text-green-700 border border-green-100">
+                    {con100h.length}
+                  </span>
+                </div>
+                <div>
+                  {con100h.map((r, idx) => (
+                    <div key={r.id} className="lead">
+                      <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                        {(r.full_name || '??').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="meta">
+                        <b>{r.full_name}</b>
+                        <span>{formatHours(String(r.horas))} h aprobadas</span>
+                      </div>
+                      <span className="chip green">Completado</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+{/* Pendientes (<100h) */}
+            {sin100h.length > 0 && (
+              <div className="glass panel">
+                <div className="panel-head">
+                  <h3 style={{ color: 'var(--amber)' }}>⏳ Rumbo a 100 horas</h3>
+                  <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+                    {sin100h.length}
+                  </span>
+                </div>
+                <div>
+                  {sin100h.map((r, idx) => {
+                    const pct = Math.min(100, (r.horas / 100) * 100);
+                    return (
+                      <div key={r.id} className="lead">
+                        <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                          {(r.full_name || '??').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="meta">
+                          <b>{r.full_name}</b>
+                          <span>{formatHours(String(r.horas))} h de 100 h</span>
+                          <div className="prog" style={{ marginTop: 4 }}>
+                            <i style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                        <span className="chip amber">{r.horas >= 99 ? 'Casi listo' : 'En progreso'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

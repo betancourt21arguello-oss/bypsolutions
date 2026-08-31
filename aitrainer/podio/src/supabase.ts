@@ -10,6 +10,23 @@ export const supabase =
     ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : null;
 
+/**
+ * Limpia la tabla recruits: cuando un referido alcanza ≥100 horas aprobadas
+ * en equipo_empowerlink, se ponen refer_id y referred_by en NULL. Esto hace
+ * que el referido "se complete" y ya no aparezca en el tracker del referidor.
+ * Idempotente — no rompe nada si ya fue ejecutado antes.
+ */
+export const cleanupReferrals = async (): Promise<void> => {
+  if (!supabase) return;
+  try {
+    const { error } = await supabase.rpc("cleanup_completed_referrals");
+    if (error) console.warn("[podio] cleanup_completed_referrals RPC:", error.message);
+  } catch (e) {
+    // La RPC puede no existir aún — no bloqueamos la carga
+    console.warn("[podio] cleanup_completed_referrals no disponible:", e);
+  }
+};
+
 // IMPORTANTE: equipo_empowerlink y recruits tienen RLS cuya única política
 // SELECT es para usuarios `authenticated`. Este dashboard público consulta con
 // la clave anon (sin sesión), por lo que un .from() directo devuelve [] sin

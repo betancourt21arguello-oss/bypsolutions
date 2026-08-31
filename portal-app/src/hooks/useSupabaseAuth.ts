@@ -12,18 +12,47 @@ export { supabase };
 export function useSupabaseAuth() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [user, setUser] = useState<any>(null);
+  const [role, setRole] = useState<'supervisor' | 'reclutador' | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+
+  /** Consulta el rol del usuario en la tabla recruiters */
+  const fetchRole = async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('recruiters')
+        .select('role')
+        .eq('id', userId)
+        .single();
+      if (error) throw error;
+      setRole(data?.role ?? 'reclutador');
+    } catch {
+      // Si falla la consulta (p.ej. usuario sin perfil), por defecto reclutador
+      setRole('reclutador');
+    }
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      const sessionUser = data.session?.user ?? null;
       setIsAuthenticated(!!data.session);
-      setUser(data.session?.user ?? null);
+      setUser(sessionUser);
+      if (sessionUser) {
+        fetchRole(sessionUser.id);
+      } else {
+        setRole(null);
+      }
       setLoading(false);
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      const sessionUser = session?.user ?? null;
       setIsAuthenticated(!!session);
-      setUser(session?.user ?? null);
+      setUser(sessionUser);
+      if (sessionUser) {
+        fetchRole(sessionUser.id);
+      } else {
+        setRole(null);
+      }
       setLoading(false);
     });
 
@@ -52,5 +81,5 @@ export function useSupabaseAuth() {
     if (error) throw error;
   };
 
-  return { isAuthenticated, user, loading, login, logout, resetPassword };
+  return { isAuthenticated, user, role, loading, login, logout, resetPassword };
 }
