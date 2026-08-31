@@ -81,12 +81,13 @@ export default function SectorDetail() {
       <div className="bg-white rounded-2xl border border-blue-100/50 p-6 mb-4">
         <h2 className="font-bold text-gray-900 text-lg mb-4 flex items-center gap-2">
           <Clock className="w-5 h-5 text-blue-500" />
-          Turno Modelo (Ejemplo)
+          {sector.shiftTitle ?? 'Turno Modelo (Ejemplo)'}
         </h2>
         <div className="space-y-2">
           {sector.shiftExample.map((item, i) => {
-            const isBreak = item.block.toLowerCase().includes('descanso') || item.block.toLowerCase().includes('sin cámara');
-            const isClose = item.block.toLowerCase().includes('cierre');
+            const blockLower = item.block.toLowerCase();
+            const isBreak = blockLower.includes('descanso') || blockLower.includes('sin cámara') || blockLower.includes('pausa');
+            const isClose = blockLower.includes('cierre');
             return (
               <div
                 key={i}
