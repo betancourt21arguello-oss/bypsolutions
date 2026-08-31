@@ -36,6 +36,29 @@ const AGREEMENT_SECTIONS: { title: string; body: string }[] = [
 const ACCEPTANCE_LABEL =
   "Acepto los términos de esta alianza comercial, la estructura de pagos de ByP Solutions y las polítiques de confidencialidad aquí descritas.";
 
+// ── Paola referral-only variant (/?register=paola) ──
+const PAOLA_AGREEMENT_SECTIONS: { title: string; body: string }[] = [
+  {
+    title: "1. Objeto y Objetivo",
+    body: "Nuestra expectativa es que nos ayudes a la identificación, filtrado y vinculación de candidatos a participar en el proyecto para recolección de datos para agentes de inteligencia artificial.",
+  },
+  {
+    title: "2. Estructura de Compensación",
+    body: "Ofrecemos una comisión de $20.00 por cada agente que nos refieras. Este monto se paga una vez el agente haya completado sus primeras 100 horas de grabación. La fecha de corte es el 30 de cada mes, y se paga los primeros 7 días del mes.",
+  },
+  {
+    title: "3. Responsabilidades y Filtros",
+    body: "Se solicita que le expliques a la persona interesada los elementos básicos de sus responsabilidades. Necesitamos que cada uno de tus referidos muestre un compromiso de al menos entregarnos 100 horas de grabación. También es importante que le menciones su estructura de pago. Y que le compartas tu link de afiliados: https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=paola",
+  },
+  {
+    title: "4. Aceptación y Arranque",
+    body: "Al registrarte con el formulario a continuación, obtendrás acceso a un tracker donde podrás ver quiénes se han registrado con tu link, quiénes fueron rechazados y quiénes aprobados. Además podrás ver la cantidad de horas que han hecho. Al llegar a las 100 horas, obtendrás tu pago de $20 por referido.",
+  },
+];
+
+const PAOLA_ACCEPTANCE_LABEL =
+  "Al marcar la casilla de aceptación y firmar digitalmente, confirmas haber leído, comprendido y aceptado todos los términos de esta alianza comercial, la estructura de pagos y las políticas de confidencialidad aquí descritas, y autorizas el inicio de la relación comercial con ByP Solutions.";
+
 interface RecruiterProfile {
   id: string;
   full_name: string;
@@ -46,7 +69,18 @@ interface RecruiterProfile {
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
-  const isRegisterMode = params.get("register") === "open";
+  const registerMode = params.get("register");
+  const isRegisterMode = registerMode === "open" || registerMode === "paola";
+  const isPaolaVariant = registerMode === "paola";
+  const variantLabel = isPaolaVariant ? "paola" : "open";
+
+  // Pick the right agreement per variant
+  const currentAgreementSections = isPaolaVariant
+    ? PAOLA_AGREEMENT_SECTIONS
+    : AGREEMENT_SECTIONS;
+  const currentAcceptanceLabel = isPaolaVariant
+    ? PAOLA_ACCEPTANCE_LABEL
+    : ACCEPTANCE_LABEL;
 
   // Auth state
   const [sessionChecked, setSessionChecked] = useState(false);
@@ -329,7 +363,7 @@ export default function App() {
     );
   }
 
-  // Registration form (only with ?register=open)
+  // Registration form (/?register=open or /?register=paola)
   if (isRegisterMode) {
     const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -365,22 +399,28 @@ export default function App() {
           ? { method: "binance", binance_email: binanceEmail }
           : { method: "transferencia", bank_name: bankName, account_number: accountNumber };
 
+      const payload: any = {
+        full_name: fullName.trim(),
+        email: email.trim(),
+        password,
+        phone: phone.trim() || undefined,
+        id_number: idNumber.trim() || undefined,
+        role,
+        payment_info,
+        agreement_accepted: true,
+        signature_url: signature,
+        agreement_text_version: `${AGREEMENT_VERSION}-${variantLabel}`,
+      };
+
+      // Paola variant: no team_capacity or address
+      if (!isPaolaVariant) {
+        payload.team_capacity = teamCapacity;
+        payload.address = address.trim() || undefined;
+      }
+
       setSubmitting(true);
       try {
-        const result = await submitRecruiter({
-          full_name: fullName.trim(),
-          email: email.trim(),
-          password,
-          phone: phone.trim() || undefined,
-          id_number: idNumber.trim() || undefined,
-          team_capacity: teamCapacity,
-          role,
-          address: address.trim() || undefined,
-          payment_info,
-          agreement_accepted: true,
-          signature_url: signature,
-          agreement_text_version: AGREEMENT_VERSION,
-        });
+        const result = await submitRecruiter(payload);
         if (!result.ok) {
           setError(result.error || "No se pudo enviar la solicitud.");
           return;
@@ -417,10 +457,12 @@ export default function App() {
 
           <header className="text-center mb-8">
             <h1 className="text-2xl md:text-3xl font-extrabold grad-text">
-              Registro de Reclutador
+              {isPaolaVariant ? "Registro de referidos" : "Registro de Reclutador"}
             </h1>
             <p className="text-pastel-muted text-sm mt-1">
-              ByP Solutions · Alianza Comercial
+              {isPaolaVariant
+                ? "Gracias, Paola, por tu contribución en referirnos personas interesadas en participar en el estudio de recopilación de datos para inteligencia artificial."
+                : "ByP Solutions · Alianza Comercial"}
             </p>
           </header>
 
@@ -449,10 +491,20 @@ export default function App() {
               {/* Agreement panel */}
               <section className="glass rounded-3xl p-6 md:p-8">
                 <h2 className="text-lg font-bold text-pastel-text mb-4">
-                  Acuerdo de Alianza Comercial
+                  {isPaolaVariant
+                    ? "Acuerdo de Alianza Comercial"
+                    : "Acuerdo de Alianza Comercial"}
                 </h2>
+
+                {isPaolaVariant && (
+                  <p className="text-pastel-muted text-sm mb-4 leading-relaxed">
+                    Para nosotros en ByP Solutions es un honor, privilegio y
+                    placer contar con tu contribución.
+                  </p>
+                )}
+
                 <div className="space-y-4 text-sm text-pastel-text/90 leading-relaxed">
-                  {AGREEMENT_SECTIONS.map((s) => (
+                  {currentAgreementSections.map((s) => (
                     <div key={s.title}>
                       <h3 className="font-bold text-pastel-blue mb-1">{s.title}</h3>
                       <p className="text-pastel-muted">{s.body}</p>
@@ -468,7 +520,7 @@ export default function App() {
                     className="mt-1 w-5 h-5 accent-[#7257c7]"
                   />
                   <span className="text-sm font-semibold text-pastel-text">
-                    {ACCEPTANCE_LABEL}
+                    {currentAcceptanceLabel}
                   </span>
                 </label>
               </section>
@@ -538,16 +590,18 @@ export default function App() {
                       placeholder="Número de documento"
                     />
                   </div>
-                  <div>
-                    <label className="label block mb-1">Capacidad de equipo (Puede modificarse más adelante)</label>
-                    <input
-                      className="field"
-                      type="number"
-                      min={1}
-                      value={teamCapacity}
-                      onChange={(e) => setTeamCapacity(Number(e.target.value))}
-                    />
-                  </div>
+                  {!isPaolaVariant && (
+                    <div>
+                      <label className="label block mb-1">Capacidad de equipo (Puede modificarse más adelante)</label>
+                      <input
+                        className="field"
+                        type="number"
+                        min={1}
+                        value={teamCapacity}
+                        onChange={(e) => setTeamCapacity(Number(e.target.value))}
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="label block mb-1">Rol</label>
                     <input
@@ -559,6 +613,7 @@ export default function App() {
                   </div>
                 </div>
 
+                {!isPaolaVariant && (
                 <div>
                   <label className="label block mb-1">Dirección</label>
                   <input
@@ -568,6 +623,7 @@ export default function App() {
                     placeholder="Dirección completa"
                   />
                 </div>
+                )}
 
                 <div>
                   <label className="label block mb-2">Método de pago</label>
