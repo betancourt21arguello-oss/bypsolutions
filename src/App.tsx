@@ -29,6 +29,7 @@ import { cn } from './lib/utils';
 import Marketplace from './components/Marketplace';
 import MobileLanding from './components/MobileLanding';
 import DiagnosticQuiz from './components/DiagnosticQuiz';
+import ActivitiesCatalog from './components/ActivitiesCatalog';
 import { Spotlight } from './components/ui/spotlight';
 import Robot from './components/Robot';
 import { Marquee } from './components/ui/marquee';
@@ -39,7 +40,7 @@ import { BentoGrid, BentoGridItem } from './components/ui/bento-grid';
 type Lang = 'en' | 'es';
 
 interface Content {
-  nav: { works: string; why: string; pricing: string; audit: string };
+  nav: { works: string; why: string; pricing: string; audit: string; activities: string };
   hero: { badge: string; h1: string; p: string; cta: string; fomo: string };
   configurator: { h2: string; p: string; btn: string };
   thesis: { h2: string; p: string; cols: { title: string; desc: string }[] };
@@ -64,7 +65,7 @@ interface Content {
 
 const translations: Record<Lang, Content> = {
   en: {
-    nav: { works: 'How It Works', why: 'Why Us', pricing: 'Pricing', audit: 'Get Your Free Audit' },
+    nav: { works: 'How It Works', why: 'Why Us', pricing: 'Pricing', audit: 'Get Your Free Audit', activities: 'Activities Catalog' },
     hero: {
       badge: 'ByP Solutions | Executive AI Departments',
       h1: 'Stop managing tasks. Start leading with purpose.',
@@ -152,7 +153,7 @@ const translations: Record<Lang, Content> = {
     },
   },
   es: {
-    nav: { works: 'Cómo Funciona', why: 'Por Qué Nosotros', pricing: 'Precios', audit: 'Obtén tu Auditoría' },
+    nav: { works: 'Cómo Funciona', why: 'Por Qué Nosotros', pricing: 'Precios', audit: 'Obtén tu Auditoría', activities: 'Catálogo de Actividades' },
     hero: {
       badge: 'ByP Solutions | Departamentos Ejecutivos IA',
       h1: 'Deja de gestionar tareas. Empieza a liderar con propósito.',
@@ -321,6 +322,7 @@ function App() {
                 <a href="#process" className="hover:text-slate-900 transition-colors">{t.nav.works}</a>
                 <a href="#why-choose" className="hover:text-slate-900 transition-colors">{t.nav.why}</a>
                 <a href="#marketplace" className="hover:text-slate-900 transition-colors">{t.nav.pricing}</a>
+                <a href="#actividades" className="hover:text-slate-900 transition-colors">{t.nav.activities}</a>
               </div>
               <div className="flex items-center bg-slate-100 rounded-full p-1 text-[10px] font-bold">
                 <button onClick={() => setLang('en')} className={cn('px-3 py-1.5 rounded-full transition-all', lang === 'en' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500')}>EN</button>
@@ -511,6 +513,9 @@ function App() {
               </div>
             </div>
           </section>
+          {/* ===== ACTIVITIES CATALOG ===== */}
+          <ActivitiesCatalog />
+
         </main>
 
         {/* ===== FOOTER ===== */}
