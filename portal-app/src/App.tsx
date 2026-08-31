@@ -2271,7 +2271,7 @@ const loadReferidos = async () => {
     if (!user?.id) return;
     setLoading(true);
     try {
-      await supabase.rpc('cleanup_completed_referrals').catch(() => {});
+      try { await supabase.rpc('cleanup_completed_referrals'); } catch {}
       const { data: recruitsData, error: recruitsError } = await supabase
         .from('recruits')
         .select('id, full_name, created_at')
