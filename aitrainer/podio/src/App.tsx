@@ -28,6 +28,16 @@ function readAgentFromUrl(): string | null {
   return q ? decodeURIComponent(q) : null;
 }
 
+/**
+ * Los registros cuyo nombre es un placeholder "Asesor Comercial" (p. ej.
+ * "Asesor Comercial 001", "Asesor Comercial 002") NO participan en el podio:
+ * no aparecen en el podio, salón de la fama, guerra de células ni en los
+ * referidos, y su URL individual muestra "Agente no encontrado".
+ */
+function isAsesorComercial(nombre: string | null | undefined): boolean {
+  return !!nombre && nombre.trim().toLowerCase().startsWith("asesor comercial");
+}
+
 export default function App() {
   const [members, setMembers] = useState<EquipoMember[]>([]);
   const [recruits, setRecruits] = useState<Recruit[]>([]);
@@ -62,16 +72,24 @@ export default function App() {
         fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
       ]);
 
-      const refStats = computeReferralStats(liveRecruits, liveMembers);
+      // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
+      const podioMembers = liveMembers.filter(
+        (m) => !isAsesorComercial(m.nombre)
+      );
+      const podioRecruits = liveRecruits.filter(
+        (r) => !isAsesorComercial(r.full_name)
+      );
 
-      const sorted = [...liveMembers].sort(
+      const refStats = computeReferralStats(podioRecruits, podioMembers);
+
+      const sorted = [...podioMembers].sort(
         (a, b) =>
           getIngresoTotal(parseHours(b.horas_aprobadas), b.nombre, refStats) -
           getIngresoTotal(parseHours(a.horas_aprobadas), a.nombre, refStats)
       );
 
       setMembers(sorted);
-      setRecruits(liveRecruits);
+      setRecruits(podioRecruits);
     } catch (err: any) {
       console.error("Error conectando con Supabase:", err);
       setErrorEnv(

@@ -1,0 +1,13 @@
+
+> portal-app@1.0.0 build
+> vite build
+
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 1858 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                 [39m[1m[2m  1.67 kB[22m[1m[22m[2m │ gzip:   0.66 kB[22m
+[2mdist/[22m[35massets/index-C3C-cj9w.css  [39m[1m[2m 70.14 kB[22m[1m[22m[2m │ gzip:  13.62 kB[22m
+[2mdist/[22m[36massets/index-BnhBY5bB.js   [39m[1m[2m460.80 kB[22m[1m[22m[2m │ gzip: 130.25 kB[22m
+[32m✓ built in 32.94s[39m

@@ -122,6 +122,19 @@ function isBlockingFlag(flag: string | null): boolean {
   return flag.trim().toLowerCase() !== 'datos bancarios';
 }
 
+// Los miembros cuyo nombre es un placeholder "Asesor Comercial" (p. ej.
+// "Asesor Comercial 001") no forman parte de "Mi equipo": se listan aparte
+// en su propia sección "Asesores Comerciales activos" y solo con su número.
+function isAsesorComercial(nombre: string | null | undefined): boolean {
+  return !!nombre && nombre.trim().toLowerCase().startsWith('asesor comercial');
+}
+
+// "Asesor Comercial 001" → "001". Si no tiene número, devuelve el nombre tal cual.
+function asesorShortName(nombre: string): string {
+  const match = nombre.trim().match(/(\d+)\s*$/);
+  return match ? match[1] : nombre.trim();
+}
+
 function useActiveLeads(userId: string | undefined) {
   const [leads, setLeads] = useState<Ailead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -247,30 +260,53 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     fetchTeam();
   }, [recruiterId]);
 
-  // Calculate totals (rounded to 2 decimals)
-  const totalHorasAprobadas = Number(team.reduce((sum, member) => {
+  // Los placeholders "Asesor Comercial 001/002/..." no forman parte de
+  // "Mi equipo": se listan aparte en la sección "Asesores Comerciales
+  // activos" mostrando únicamente su número (001, 002, ...).
+  const regularTeam = team.filter((m) => !isAsesorComercial(m.nombre));
+  const asesoresComerciales = team
+    .filter((m) => isAsesorComercial(m.nombre))
+    .sort((a, b) => {
+      const na = parseInt(asesorShortName(a.nombre), 10) || 0;
+      const nb = parseInt(asesorShortName(b.nombre), 10) || 0;
+      return na - nb || a.nombre.localeCompare(b.nombre);
+    });
+
+  // Calculate totals (rounded to 2 decimals) — solo el equipo regular;
+  // las horas de los asesores comerciales se muestran en su propia sección.
+  const totalHorasAprobadas = Number(regularTeam.reduce((sum, member) => {
     const val = parseFloat(member.horas_aprobadas || '0');
     return sum + (isNaN(val) ? 0 : val);
   }, 0).toFixed(2));
 
-  const totalHorasNoAprobadas = Number(team.reduce((sum, member) => {
+  const totalHorasNoAprobadas = Number(regularTeam.reduce((sum, member) => {
     const val = parseFloat(member.no_aprobadas || '0');
     return sum + (isNaN(val) ? 0 : val);
   }, 0).toFixed(2));
 
   // Members who have NOT reached 100 approved hours
-  const sin100Horas = team.filter((member) => {
+  const sin100Horas = regularTeam.filter((member) => {
     const val = parseFloat(member.horas_aprobadas || '0');
     return isNaN(val) || val < 100;
   });
 
   // Members who HAVE reached 100 approved hours
-  const con100Horas = team.filter((member) => {
+  const con100Horas = regularTeam.filter((member) => {
     const val = parseFloat(member.horas_aprobadas || '0');
     return !isNaN(val) && val >= 100;
   });
 
-  return { team, loading, error, totalHorasAprobadas, totalHorasNoAprobadas, sin100Horas, con100Horas };
+  return {
+    team,
+    regularTeam,
+    asesoresComerciales,
+    loading,
+    error,
+    totalHorasAprobadas,
+    totalHorasNoAprobadas,
+    sin100Horas,
+    con100Horas,
+  };
 }
 
 export default function App() {
@@ -844,9 +880,18 @@ function DashboardSection({ user }: DashboardProps) {
   const [error, setError] = useState('');
   const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | null>(null);
   const { leaders } = useLeaderboard();
-  const { team, loading: teamLoading, error: teamError, totalHorasAprobadas, totalHorasNoAprobadas, sin100Horas, con100Horas } = useEquipoEmpowerlink(user.id);
+  const {
+    regularTeam,
+    asesoresComerciales,
+    loading: teamLoading,
+    error: teamError,
+    totalHorasAprobadas,
+    totalHorasNoAprobadas,
+    sin100Horas,
+    con100Horas,
+  } = useEquipoEmpowerlink(user.id);
 
-  const flaggedMembers = team.filter((m) => isBlockingFlag(m.flag));
+  const flaggedMembers = regularTeam.filter((m) => isBlockingFlag(m.flag));
   const hasFlags = flaggedMembers.length > 0;
 
   useEffect(() => {
@@ -923,7 +968,7 @@ function DashboardSection({ user }: DashboardProps) {
         </div>
       </div>
 
-      {team.length > 0 && hasFlags && (
+      {regularTeam.length > 0 && hasFlags && (
         <div className="status-banner glass animate-fade-in">
           <div className="status-row">
             <span className="status-icon">{hasFlags ? '⚠️' : '✓'}</span>
@@ -960,7 +1005,7 @@ function DashboardSection({ user }: DashboardProps) {
         <KPICard
           icon={<Users className="w-5 h-5" />}
           label="Mi equipo"
-          value={team.length}
+          value={regularTeam.length}
           iconColor="rose"
         />
         <KPICard
@@ -1090,9 +1135,39 @@ function DashboardSection({ user }: DashboardProps) {
       )}
 
       <div className="dash-cols">
-        <EquipoPreview team={team} />
+        <EquipoPreview team={regularTeam} />
         <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
+
+      {asesoresComerciales.length > 0 && (
+        <div className="panel glass">
+          <div className="panel-head">
+            <h3>Asesores Comerciales activos</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+              {asesoresComerciales.length} activos
+            </span>
+          </div>
+          <div>
+            {asesoresComerciales.map((member, idx) => (
+              <div key={member.nombre} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
+                <div className="meta">
+                  {/* Los asesores comerciales no aparecen en el podio, por eso no enlazan a él. */}
+                  <b>{asesorShortName(member.nombre)}</b>
+                  <span>
+                    {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
+                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
+                    {member.flag ? ` · ${member.flag}` : ''}
+                  </span>
+                </div>
+                <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
+                  {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {(error || teamError) && (
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
