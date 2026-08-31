@@ -6,8 +6,8 @@
 --   The ranking function used a single ON clause joining equipo_empowerlink
 --   only by suppervisot_id::text = recruiters.id::text. This meant that
 --   recruiters (role = 'reclutador') who don't appear as supervisors in
---   equipo_empowerlink — but ARE referenced via the "fuente" column
---   (which stores their alias) — were excluded from the ranking and got
+--   equipo_empowerlink -- but ARE referenced via the "fuente" column
+--   (which stores their alias) -- were excluded from the ranking and got
 --   zero points.
 --
 -- Fix:
@@ -16,13 +16,65 @@
 --     - Recruiters match via LOWER(TRIM(fuente)) = LOWER(TRIM(alias)).
 --   This ensures each role only counts members assigned through its
 --   own mechanism.
---
--- Example:
---   equipo_empowerlink row ({ nombre: "Juan", horas_aprobadas: "120",
---     suppervisot_id: NULL, fuente: "david" }) will now count for the
---     recruiter whose recruiters.alias = 'david'.
+--   Also adds created_at and fuente to equipo_empowerlink (idempotent),
+--   and creates ranking_snapshots if missing, because previous migrations
+--   may not have been applied to this database.
 -- ============================================================================
 
+-- 0a. Ensure created_at column exists on equipo_empowerlink (idempotent)
+ALTER TABLE IF EXISTS public.equipo_empowerlink
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now();
+
+-- Backfill existing NULLs from updated_at
+UPDATE public.equipo_empowerlink
+SET created_at = COALESCE(updated_at, now())
+WHERE created_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_equipo_empowerlink_created_at
+  ON public.equipo_empowerlink(created_at);
+
+-- 0b. Ensure fuente column exists (idempotent)
+ALTER TABLE IF EXISTS public.equipo_empowerlink
+  ADD COLUMN IF NOT EXISTS fuente text;
+
+CREATE INDEX IF NOT EXISTS idx_equipo_empowerlink_fuente
+  ON public.equipo_empowerlink(fuente);
+
+-- 0c. Ensure ranking_snapshots table exists (idempotent)
+CREATE TABLE IF NOT EXISTS public.ranking_snapshots (
+  period        text      NOT NULL,
+  recruiter_id  uuid      NOT NULL,
+  position      integer   NOT NULL,
+  score         bigint    NOT NULL,
+  created_at    timestamptz DEFAULT now(),
+  PRIMARY KEY (period, recruiter_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ranking_snapshots_period
+  ON public.ranking_snapshots(period);
+
+ALTER TABLE IF EXISTS public.ranking_snapshots ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "anon_read_ranking_snapshots" ON public.ranking_snapshots;
+CREATE POLICY "anon_read_ranking_snapshots"
+  ON public.ranking_snapshots
+  FOR SELECT TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "service_insert_ranking_snapshots" ON public.ranking_snapshots;
+CREATE POLICY "service_insert_ranking_snapshots"
+  ON public.ranking_snapshots
+  FOR INSERT TO service_role
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "service_update_ranking_snapshots" ON public.ranking_snapshots;
+CREATE POLICY "service_update_ranking_snapshots"
+  ON public.ranking_snapshots
+  FOR UPDATE TO service_role
+  USING (true);
+
+-- 0d. Drop old function to ensure clean state
+DROP FUNCTION IF EXISTS public.get_ranking(text);
 CREATE OR REPLACE FUNCTION public.get_ranking(p_period text DEFAULT 'global')
 RETURNS TABLE (
   recruiter_id    uuid,
@@ -42,21 +94,22 @@ DECLARE
 BEGIN
   v_period_filter := lower(trim(p_period));
 
-  -- 1. Capture previous snapshot (before overwriting) so we can compute position_change
-  CREATE TEMP TABLE IF NOT EXISTS tmp_prev_snap AS
-  SELECT recruiter_id, position AS prev_pos
-  FROM ranking_snapshots
-  WHERE period = v_period_filter;
+  -- 1. Capture previous snapshot to compute position_change
+  DROP TABLE IF EXISTS tmp_prev_snap;
+  CREATE TEMP TABLE tmp_prev_snap AS
+  SELECT s.recruiter_id, s.position AS prev_pos
+  FROM ranking_snapshots s
+  WHERE s.period = v_period_filter;
 
-  -- 2. Compute current ranking with optional date filter
-  RETURN QUERY
+  -- 2. Materialize current ranking into a TEMP table
+  --    (the CTE "ranked" is only visible within a single SQL statement,
+  --     so we persist it in tmp_curr_rank to reuse later)
+  DROP TABLE IF EXISTS tmp_curr_rank;
+  CREATE TEMP TABLE tmp_curr_rank AS
   WITH ranked AS (
     SELECT
       r.id,
       r.full_name,
-      -- Count on nombre (PK, NOT NULL) instead of suppervisot_id because rows
-      -- matching a recruiter via "fuente" typically have suppervisot_id NULL
-      -- (the sync trigger only works when supervisor is a UUID).
       COUNT(e.nombre)::bigint                                              AS team_size,
       COUNT(e.nombre) FILTER (WHERE e.h >= 100)::bigint                    AS over_100,
       COUNT(e.nombre) FILTER (WHERE e.h >= 150)::bigint                    AS over_150,
@@ -79,52 +132,57 @@ BEGIN
     FROM recruiters r
     LEFT JOIN (
       SELECT
-        nombre,
-        suppervisot_id,
-        fuente,  -- ← needed for the recruiter alias match
+        eq.nombre,
+        eq.suppervisot_id,
+        eq.fuente,
         CASE
-          WHEN horas_aprobadas IS NOT NULL
-               AND horas_aprobadas ~ '^[0-9]+(\.[0-9]+)?$'
-          THEN horas_aprobadas::numeric
+          WHEN eq.horas_aprobadas IS NOT NULL
+               AND eq.horas_aprobadas ~ '^[0-9]+(\.[0-9]+)?$'
+          THEN eq.horas_aprobadas::numeric
           ELSE 0
         END AS h
-      FROM equipo_empowerlink
+      FROM equipo_empowerlink eq
       WHERE
         CASE v_period_filter
-          WHEN 'weekly'  THEN created_at >= now() - interval '7 days'
-          WHEN 'monthly' THEN created_at >= now() - interval '1 month'
+          WHEN 'weekly'  THEN eq.created_at >= now() - interval '7 days'
+          WHEN 'monthly' THEN eq.created_at >= now() - interval '1 month'
           ELSE true
         END
     ) e ON (
-      -- Solo supervisores: match por UUID en suppervisot_id
       (r.role = 'supervisor'  AND e.suppervisot_id::text = r.id::text)
       OR
-      -- Solo reclutadores: match por alias en la columna fuente
       (r.role = 'reclutador'  AND LOWER(TRIM(e.fuente)) = LOWER(TRIM(r.alias)))
     )
     GROUP BY r.id, r.full_name
   )
-  SELECT
-    r.id,
-    r.full_name,
-    r.team_size,
-    r.over_100,
-    r.over_150,
-    r.score,
-    COALESCE(p.prev_pos - r.rnk, 0)::integer AS position_change
-  FROM ranked r
-  LEFT JOIN tmp_prev_snap p ON p.recruiter_id = r.id
-  ORDER BY r.rnk;
+  SELECT r.id, r.full_name, r.team_size, r.over_100, r.over_150, r.score, r.rnk
+  FROM ranked r;
 
-  -- 3. Persist current snapshot (replace previous for this period)
+  -- 3. Return the ranking with position_change
+  RETURN QUERY
+  SELECT
+    cr.id,
+    cr.full_name,
+    cr.team_size,
+    cr.over_100,
+    cr.over_150,
+    cr.score,
+    COALESCE(p.prev_pos - cr.rnk, 0)::integer AS position_change
+  FROM tmp_curr_rank cr
+  LEFT JOIN tmp_prev_snap p ON p.recruiter_id = cr.id
+  ORDER BY cr.rnk;
+
+  -- 4. Persist current snapshot (reuse tmp_curr_rank)
   INSERT INTO ranking_snapshots (period, recruiter_id, position, score)
-  SELECT v_period_filter, id, rnk, score FROM ranked
+  SELECT v_period_filter, cr.id, cr.rnk, cr.score
+  FROM tmp_curr_rank cr
   ON CONFLICT (period, recruiter_id) DO UPDATE SET
     position = EXCLUDED.position,
     score = EXCLUDED.score,
     created_at = now();
 
   DROP TABLE IF EXISTS tmp_prev_snap;
+  DROP TABLE IF EXISTS tmp_curr_rank;
 END;
 $$;
 
