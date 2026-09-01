@@ -1,21 +1,17 @@
 import { db } from "@/db";
 import { leads } from "@/db/schema";
 import { getSector } from "@/lib/catalog";
+import { MOTIVATIONS } from "@/lib/quiz-content";
 import { scoreLead, type Situation } from "@/lib/scoring";
 import { desc } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
 const SITUATIONS = new Set(["idle", "saturated", "unsure"]);
+const MOTIVATION_IDS = new Set(MOTIVATIONS.map((item) => item.id));
 
 function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
-function clampInt(value: unknown, min: number, max: number, fallback: number) {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, Math.floor(parsed)));
 }
 
 export async function GET() {
@@ -35,57 +31,84 @@ export async function POST(request: Request) {
   const ownerName = String(payload.ownerName ?? "").trim();
   const email = String(payload.email ?? "").trim().toLowerCase();
   const businessName = String(payload.businessName ?? "").trim();
-  const rif = String(payload.rif ?? "").trim();
-  const businessAddress = String(payload.businessAddress ?? "").trim();
+  const rif = String(payload.rif ?? "").trim().toUpperCase();
+  const address = String(payload.address ?? "").trim();
   const motivation = String(payload.motivation ?? "").trim();
   const situation = String(payload.situation ?? "");
   const sector = String(payload.sector ?? "");
   const activities = Array.isArray(payload.activities)
     ? payload.activities.map((item) => String(item)).filter(Boolean)
     : [];
-  const workers = clampInt(payload.workers, 1, 500, 1);
-  const hoursPerWorker = clampInt(payload.hoursPerWorker, 0, 300, 0);
-  const voluntaryCommitment = payload.voluntaryCommitment === true;
+  const workerCount = Number(payload.workerCount);
+  const hoursPerWorker = Number(payload.hoursPerWorker);
+  const guaranteesVoluntary = payload.guaranteesVoluntary === true;
   const guaranteesAuthenticity = payload.guaranteesAuthenticity === true;
 
-  if (ownerName.length < 2) {
-    return Response.json({ error: "Ingrese el nombre del propietario" }, { status: 400 });
-  }
-  if (!isValidEmail(email)) {
-    return Response.json({ error: "Ingrese un correo válido" }, { status: 400 });
+  if (ownerName.length < 3) {
+    return Response.json({ error: "Ingresa el nombre completo del propietario" }, { status: 400 });
   }
   if (businessName.length < 2) {
-    return Response.json({ error: "Ingrese el nombre comercial del negocio" }, { status: 400 });
+    return Response.json({ error: "Ingresa el nombre comercial del negocio" }, { status: 400 });
   }
-  if (rif.length < 2) {
-    return Response.json({ error: "Ingrese el RIF comercial del negocio" }, { status: 400 });
+  if (rif.length < 5) {
+    return Response.json({ error: "Ingresa un RIF comercial válido" }, { status: 400 });
   }
-  if (businessAddress.length < 5) {
-    return Response.json({ error: "Ingrese la dirección del negocio" }, { status: 400 });
+  if (address.length < 8) {
+    return Response.json({ error: "Ingresa la dirección del negocio" }, { status: 400 });
   }
-  if (motivation.length < 10) {
-    return Response.json({ error: "Cuéntenos qué le motiva a postular con nosotros (mínimo 10 caracteres)" }, { status: 400 });
+  if (!isValidEmail(email)) {
+    return Response.json({ error: "Ingresa un correo válido" }, { status: 400 });
+  }
+  if (!MOTIVATION_IDS.has(motivation as (typeof MOTIVATIONS)[number]["id"])) {
+    return Response.json({ error: "Selecciona qué te motiva a postular" }, { status: 400 });
   }
   if (!SITUATIONS.has(situation)) {
-    return Response.json({ error: "Seleccione una situación válida" }, { status: 400 });
+    return Response.json({ error: "Selecciona una situación válida" }, { status: 400 });
   }
-  const sectorInfo = getSector(sector);
-  if (!sectorInfo) {
-    return Response.json({ error: "Seleccione un sector válido" }, { status: 400 });
+  if (!getSector(sector)) {
+    return Response.json({ error: "Selecciona un sector válido" }, { status: 400 });
+  }
+  if (!Number.isFinite(workerCount) || workerCount < 1) {
+    return Response.json({ error: "Indica cuántas personas realizan las tareas" }, { status: 400 });
+  }
+  if (!Number.isFinite(hoursPerWorker) || hoursPerWorker < 1) {
+    return Response.json({ error: "Indica las horas mensuales por persona" }, { status: 400 });
   }
 
-  const validActivityIds = new Set(sectorInfo.activities.map((item) => item.id));
-  const cleanActivities = activities.filter((id) => validActivityIds.has(id));
+  const estimatedHours = Math.round(workerCount * hoursPerWorker);
+  const estimatedRevenue = estimatedHours * 3;
 
   const score = scoreLead({
     situation: situation as Situation,
     sector,
-    activities: cleanActivities,
-    workers,
-    hoursPerWorker,
-    voluntaryCommitment,
+    activities,
+    estimatedHours,
+    guaranteesVoluntary,
     guaranteesAuthenticity,
   });
+
+  const answers = {
+    ownerName,
+    email,
+    businessName,
+    rif,
+    address,
+    motivation,
+    situation,
+    sector,
+    activities,
+    workerCount,
+    hoursPerWorker,
+    estimatedHours,
+    estimatedRevenue,
+    hasVolume: score.hasVolume,
+    guaranteesVoluntary,
+    guaranteesAuthenticity,
+    fitScore: score.fitScore,
+    qualified: score.qualified,
+    status: score.status,
+    failReason: score.failReason,
+  };
 
   const [lead] = await db
     .insert(leads)
@@ -94,24 +117,29 @@ export async function POST(request: Request) {
       email,
       businessName,
       rif,
-      businessAddress,
+      address,
       motivation,
       situation,
       sector,
-      activities: cleanActivities,
-      workers,
+      activities,
+      workerCount,
       hoursPerWorker,
-      totalHours: score.totalHours,
-      estimatedMonthlyUsd: score.estimatedMonthlyUsd,
+      estimatedHours,
+      estimatedRevenue,
       hasVolume: score.hasVolume,
-      voluntaryCommitment,
+      guaranteesVoluntary,
       guaranteesAuthenticity,
       fitScore: score.fitScore,
       qualified: score.qualified,
       status: score.status,
       failReason: score.failReason,
+      answers,
     })
     .returning();
+
+  const sectorInfo = getSector(sector);
+  const motivationLabel =
+    MOTIVATIONS.find((item) => item.id === motivation)?.label ?? motivation;
 
   return Response.json({
     id: lead.id,
@@ -119,14 +147,12 @@ export async function POST(request: Request) {
     fitScore: score.fitScore,
     status: score.status,
     failReason: score.failReason,
-    criteria: score.criteria,
-    totalHours: score.totalHours,
-    estimatedMonthlyUsd: score.estimatedMonthlyUsd,
     ownerName: lead.ownerName,
     businessName: lead.businessName,
-    rif: lead.rif,
-    email: lead.email,
-    sector: sectorInfo.name,
+    sector: sectorInfo?.name ?? sector,
     sectorId: sector,
+    estimatedHours,
+    estimatedRevenue,
+    motivation: motivationLabel,
   });
 }

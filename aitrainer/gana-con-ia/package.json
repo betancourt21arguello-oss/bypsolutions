@@ -4,10 +4,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node -e \"const fs=require('fs');const path=require('path');const src=path.resolve('out');const dst=path.resolve(path.join('..','dist'));const sub='aitrainer/gana-con-ia';const target=path.join(dst,sub);if(fs.existsSync(target))fs.rmSync(target,{recursive:true});fs.mkdirSync(target,{recursive:true});fs.cpSync(src,target,{recursive:true})\"",
-    "build:pages-subdir": "npm run build && node -e \"const fs=require('fs');const path=require('path');const src=path.resolve('out');const dst=path.resolve(path.join('..','dist'));const sub='aitrainer/gana-con-ia';const target=path.join(dst,sub);if(fs.existsSync(target))fs.rmSync(target,{recursive:true});fs.mkdirSync(target,{recursive:true});fs.cpSync(src,target,{recursive:true})\"",
     "start": "next start",
-    "deploy": "npm run build && npx wrangler pages deploy dist --project-name=byp-solutions",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

@@ -10,9 +10,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Evalúe si su empresa califica | ByP Solutions",
+  title: "Verifica si tu empresa califica | ByP Solutions",
   description:
-    "Convierta parte del trabajo real de su empresa en nuevos ingresos: $3 USD por cada hora grabada y aprobada. Participación voluntaria, sin cambiar su operación y sin inversión inicial en dispositivos.",
+    "Descubre en 60 segundos si tu operación califica para generar $3 USD por hora documentando el trabajo que ya haces. Celulares en comodato si tu Fit es 90% o más.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
