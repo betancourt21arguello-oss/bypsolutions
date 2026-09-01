@@ -1,0 +1,37 @@
+# ============================================================
+# ByP Solutions - Redirect Rules Simplificados
+# ============================================================
+
+# ---------- INVOICE ----------
+/invoice/* /invoice/index.html 200
+
+# ---------- TRACK ----------
+/track/* /track/index.html 200
+
+# ---------- CRM PORTAL (Cliente) ----------
+/crm/* /crm/index.html 200
+
+# ---------- AITRAINER - CRM Reclutadores ----------
+# Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
+/aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+# SPA fallback: todo lo demás redirige a index.html
+/aitrainer/crm/* /aitrainer/crm/index.html 200
+
+# ---------- AITRAINER - Reclutador (Next.js export) ----------
+/aitrainer/reclutador/* /aitrainer/reclutador/index.html 200
+
+# ---------- MEDIA (assets estáticos) ----------
+/aitrainer/media/* /aitrainer/media/:splat 200
+
+# ---------- PORTAL APP (Reclutadores) ----------
+/portal-app /portal-app/index.html 200
+/portal-app/* /portal-app/index.html 200
+
+# ---------- AITRAINER - APPLY FORM ----------
+/aitrainer/apply/* /aitrainer/apply/index.html 200
+
+# ---------- AITRAINER - FORM ----------
+/form/* /form/index.html 200
+
+# ---------- ROOT ----------
+/* /index.html 200
