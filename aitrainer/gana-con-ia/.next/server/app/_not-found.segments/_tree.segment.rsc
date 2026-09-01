@@ -1,2 +1,2 @@
-:HL["/aitrainer/gana-con-ia/_next/static/chunks/131mbcpmzn63-.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"/_not-found","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"uBdhVVj8zDNdW1Z0T3_fU"}
+:HL["/aitrainer/gana-con-ia/_next/static/chunks/07y.c.4yp--5g.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"/_not-found","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"I5BdKD47wQXC-XLt5Yqhn"}

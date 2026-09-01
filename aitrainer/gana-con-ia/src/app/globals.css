@@ -17,7 +17,7 @@ body {
 }
 
 body {
-  font-family: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   color: var(--ink);
   background: var(--ice);
 }
