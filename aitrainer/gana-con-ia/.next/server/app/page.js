@@ -1,0 +1,13 @@
+var R=require("../chunks/ssr/[turbopack]_runtime.js")("server/app/page.js")
+R.c("server/chunks/ssr/[root-of-the-server]__11b8.rg._.js")
+R.c("server/chunks/ssr/0jq-_next_dist_esm_build_templates_app-page_0b9k644.js")
+R.c("server/chunks/ssr/[root-of-the-server]__0inkxou._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__0ibe66.._.js")
+R.c("server/chunks/ssr/[root-of-the-server]__055ktgi._.js")
+R.c("server/chunks/ssr/0jq-_next_dist_client_components_03whcx1._.js")
+R.c("server/chunks/ssr/0jq-_next_dist_client_components_builtin_forbidden_0qoannh.js")
+R.c("server/chunks/ssr/0jq-_next_dist_client_components_builtin_unauthorized_042pr2x.js")
+R.c("server/chunks/ssr/0jq-_next_dist_client_components_builtin_global-error_07zi1ik.js")
+R.c("server/chunks/ssr/aitrainer_gana-con-ia__next-internal_server_app_page_actions_07s.js-.js")
+R.m(65494)
+module.exports=R.m(65494).exports

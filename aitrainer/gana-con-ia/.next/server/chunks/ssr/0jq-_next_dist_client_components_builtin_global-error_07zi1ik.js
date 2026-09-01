@@ -1,0 +1,3 @@
+module.exports=[90213,(a,b,c)=>{let{createClientModuleProxy:d}=a.r(30107);a.n(d("[project]/aitrainer/gana-con-ia/node_modules/next/dist/client/components/builtin/global-error.js <module evaluation>"))},92440,(a,b,c)=>{let{createClientModuleProxy:d}=a.r(30107);a.n(d("[project]/aitrainer/gana-con-ia/node_modules/next/dist/client/components/builtin/global-error.js"))},48918,a=>{"use strict";a.i(90213);var b=a.i(92440);a.n(b)},58150,a=>{a.n(a.i(48918))}];
+
+//# sourceMappingURL=0jq-_next_dist_client_components_builtin_global-error_07zi1ik.js.map
