@@ -1,5 +1,14 @@
 {
-  "name": "react-vite-tailwind",
+  "name": "crm-byp-solutions",
+  "description": "CRM Bypass Solutions - Proyecto principal con módulos Vite y Next.js",
+  "version": "2.0.0",
+  "homepage": "https://crm.byp.solutions",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/crm-byp-solutions/crm.git"
+  },
+  "author": "CRM Bypass Solutions Team <dev@crmbyp.com>",
+  "license": "MIT",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -15,9 +24,10 @@
     "build:crm-portal": "vite build --config vite.crm-portal.config.ts",
     "build:entrena-la-ia-hoy": "vite build --config vite.entrena-la-ia-hoy.config.ts",
     "build:bps-el-aicap-2608": "vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts",
+    "build:gana-con-ia": "npm --prefix aitrainer/gana-con-ia run build",
     "build:podio": "vite build --config vite.podio.config.ts",
-    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js",
-    "preview": "vite preview"
+    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && npm --prefix aitrainer/gana-con-ia run build && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js",
+    "preview": "vite preview && npm --prefix aitrainer/gana-con-ia run start"
   },
   "dependencies": {
     "@react-google-maps/api": "^2.20.8",
