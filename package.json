@@ -25,6 +25,7 @@
     "build:entrena-la-ia-hoy": "vite build --config vite.entrena-la-ia-hoy.config.ts",
     "build:bps-el-aicap-2608": "vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts",
     "build:gana-con-ia": "npm --prefix aitrainer/gana-con-ia run build",
+    "deploy:gana-con-ia": "npm --prefix aitrainer/gana-con-ia run deploy",
     "build:podio": "vite build --config vite.podio.config.ts",
     "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && npm --prefix aitrainer/gana-con-ia run build && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js",
     "preview": "vite preview && npm --prefix aitrainer/gana-con-ia run start"

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { SECTORS, TOTAL_ACTIVITIES, getSector, type SectorId } from "@/lib/catalog";
 import {
@@ -11,6 +11,8 @@ import {
   type MotivationId,
 } from "@/lib/quiz-content";
 import type { FailReason, Situation } from "@/lib/scoring";
+import { scoreLead } from "@/lib/scoring";
+import { persistLead } from "@/lib/lead-submit";
 import {
   ArrowLeft,
   ArrowRight,
@@ -34,6 +36,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+// Static export lives under /aitrainer/gana-con-ia â€” prefix raw asset URLs.
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 type Step =
   | "landing"
@@ -72,7 +77,7 @@ const QUESTION_STEPS: Step[] = [
 
 const ANALYZE_ITEMS = [
   "Revisando compatibilidad de sector y actividades",
-  "Calculando volumen mensual y estimación de pago",
+  "Calculando volumen mensual y estimaciÃ³n de pago",
   "Validando compromiso de voluntariedad",
   "Confirmando autenticidad y protocolo de privacidad",
 ];
@@ -161,15 +166,15 @@ export function QuizApp() {
       return;
     }
     if (address.trim().length < 8) {
-      setError("Ingresa la dirección del negocio.");
+      setError("Ingresa la direcciÃ³n del negocio.");
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError("Ingresa un correo electrónico válido.");
+      setError("Ingresa un correo electrÃ³nico vÃ¡lido.");
       return;
     }
     if (!motivation) {
-      setError("Selecciona qué te motiva a postular.");
+      setError("Selecciona quÃ© te motiva a postular.");
       return;
     }
     if (!situation || !sector || voluntary === null || authenticity === null) {
@@ -181,49 +186,61 @@ export function QuizApp() {
     setError("");
     setStep("analyzing");
 
-    try {
-      const response = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ownerName: ownerName.trim(),
-          email: email.trim(),
-          businessName: businessName.trim(),
-          rif: rif.trim(),
-          address: address.trim(),
-          motivation,
-          situation,
-          sector,
-          activities,
-          workerCount,
-          hoursPerWorker,
-          guaranteesVoluntary: voluntary,
-          guaranteesAuthenticity: authenticity,
-        }),
+    // Scoring runs client-side: this app is exported as a static site
+    // (Cloudflare Pages) with no server API available.
+    const estimatedHours = Math.round(workerCount * hoursPerWorker);
+    const estimatedRevenue = estimatedHours * 3;
+
+    const score = scoreLead({
+      situation: situation as Situation,
+      sector,
+      activities,
+      estimatedHours,
+      guaranteesVoluntary: voluntary === true,
+      guaranteesAuthenticity: authenticity === true,
+    });
+
+    // Best-effort persistence of the lead into Supabase. If it fails
+    // (e.g. RLS policy not applied yet), we still show the result so the
+    // quiz funnel is never blocked.
+    void persistLead({
+      ownerName: ownerName.trim(),
+      email: email.trim(),
+      businessName: businessName.trim(),
+      rif: rif.trim(),
+      address: address.trim(),
+      motivation,
+      situation,
+      sector,
+      activities,
+      workerCount,
+      hoursPerWorker,
+      estimatedHours,
+      estimatedRevenue,
+      hasVolume: score.hasVolume,
+      guaranteesVoluntary: voluntary === true,
+      guaranteesAuthenticity: authenticity === true,
+      fitScore: score.fitScore,
+      qualified: score.qualified,
+      status: score.status,
+      failReason: score.failReason,
+    }).catch((err) => console.warn("[gana-con-ia] lead persist failed:", err));
+
+    window.setTimeout(() => {
+      const sectorInfo = getSector(sector);
+      setResult({
+        qualified: score.qualified,
+        fitScore: score.fitScore,
+        failReason: score.failReason,
+        ownerName: ownerName.trim(),
+        businessName: businessName.trim(),
+        sector: sectorInfo?.name ?? sector,
+        estimatedHours,
+        estimatedRevenue,
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || "No pudimos verificar tu calificación.");
-      }
-      window.setTimeout(() => {
-        setResult({
-          qualified: data.qualified,
-          fitScore: data.fitScore,
-          failReason: data.failReason,
-          ownerName: data.ownerName,
-          businessName: data.businessName,
-          sector: data.sector,
-          estimatedHours: data.estimatedHours,
-          estimatedRevenue: data.estimatedRevenue,
-        });
-        setStep("result");
-        setSubmitting(false);
-      }, 3400);
-    } catch (err) {
+      setStep("result");
       setSubmitting(false);
-      setStep("contact");
-      setError(err instanceof Error ? err.message : "Intenta de nuevo en un momento.");
-    }
+    }, 3400);
   }
 
   function back() {
@@ -254,11 +271,11 @@ export function QuizApp() {
       </div>
 
       <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-        <img src="/brand/logo.png" alt="ByP Solutions" className="h-10 w-auto sm:h-12" />
+        <img src={`${basePath}/brand/logo.png`} alt="ByP Solutions" className="h-10 w-auto sm:h-12" />
         {showProgress ? (
           <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-medium text-[#3d6d82] shadow-sm ring-1 ring-[#c5e4ef]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Evaluación de compatibilidad
+            EvaluaciÃ³n de compatibilidad
           </div>
         ) : (
           <p className="hidden text-sm text-[#4f7c8f] sm:block">Entrena la IA del futuro</p>
@@ -275,7 +292,7 @@ export function QuizApp() {
                 className="inline-flex items-center gap-1 text-[#3d6d82] hover:text-[#14313e]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Atrás
+                AtrÃ¡s
               </button>
               <span>
                 Paso {Math.min(progressIndex + 1, QUESTION_STEPS.length)} de {QUESTION_STEPS.length}
@@ -446,7 +463,7 @@ function Landing({ onStart }: { onStart: () => void }) {
           Convierta parte del trabajo real de su empresa en nuevos ingresos.
         </h1>
         <p className="mt-5 max-w-xl text-base leading-relaxed text-[#3d5f6e] sm:text-lg">
-          Su equipo ya realiza tareas valiosas todos los días. Determinadas actividades pueden grabarse
+          Su equipo ya realiza tareas valiosas todos los dÃ­as. Determinadas actividades pueden grabarse
           para contribuir al desarrollo de inteligencia artificial y generar{" "}
           <strong className="font-semibold text-[#1a4254]">$3 USD por cada hora aprobada</strong> para su empresa.
         </p>
@@ -454,7 +471,7 @@ function Landing({ onStart }: { onStart: () => void }) {
         <div className="mt-6 grid max-w-lg grid-cols-3 gap-3">
           {[
             { k: "$3 USD", v: "por hora aprobada" },
-            { k: "Sin inversión", v: "equipos en comodato" },
+            { k: "Sin inversiÃ³n", v: "equipos en comodato" },
             { k: String(TOTAL_ACTIVITIES), v: "actividades compatibles" },
           ].map((item) => (
             <div key={item.k} className="rounded-2xl bg-white/70 px-3 py-3 text-center ring-1 ring-[#cfe6ef]">
@@ -473,15 +490,15 @@ function Landing({ onStart }: { onStart: () => void }) {
           <ArrowRight className="h-4 w-4" />
         </button>
         <p className="mt-3 text-sm text-[#5a7c8c]">
-          Evaluación breve. Sin inversión inicial. Participación voluntaria de los trabajadores.
+          EvaluaciÃ³n breve. Sin inversiÃ³n inicial. ParticipaciÃ³n voluntaria de los trabajadores.
         </p>
       </div>
 
       <div className="rise-delay relative">
         <div className="overflow-hidden rounded-[28px] shadow-[0_30px_60px_rgba(20,70,90,0.18)] ring-1 ring-white/70">
           <img
-            src="/images/hero-hands.jpg"
-            alt="Manos trabajando en una rutina real de producción"
+            src={`${basePath}/images/hero-hands.jpg`}
+            alt="Manos trabajando en una rutina real de producciÃ³n"
             className="h-[420px] w-full object-cover"
           />
         </div>
@@ -490,7 +507,7 @@ function Landing({ onStart }: { onStart: () => void }) {
             Solo integramos empresas honestas, con trabajo real.
           </p>
           <p className="mt-1 text-sm text-[#4f7c8f]">
-            Sin cambiar la operación. Sin presionar al personal. Con reglas por escrito.
+            Sin cambiar la operaciÃ³n. Sin presionar al personal. Con reglas por escrito.
           </p>
         </div>
       </div>
@@ -584,7 +601,7 @@ function RevealStep({
         onClick={onContinue}
         className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1a4254] px-5 py-3 text-sm font-semibold text-white hover:bg-[#14313e]"
       >
-        Continuar la evaluación
+        Continuar la evaluaciÃ³n
         <ArrowRight className="h-4 w-4" />
       </button>
     </ScreenShell>
@@ -603,11 +620,11 @@ function SituationStep({
   return (
     <ScreenShell
       kicker="El gancho"
-      title="Su fábrica o negocio produce algo más que servicios diarios: produce datos operativos."
-      body="La industria de inteligencia artificial paga por grabaciones reales de trabajo manual. Antes de revelar cómo, necesitamos entender su operación."
+      title="Su fÃ¡brica o negocio produce algo mÃ¡s que servicios diarios: produce datos operativos."
+      body="La industria de inteligencia artificial paga por grabaciones reales de trabajo manual. Antes de revelar cÃ³mo, necesitamos entender su operaciÃ³n."
     >
       <p className="mb-3 text-sm font-medium text-[#1a4254]">
-        ¿Qué situación describe mejor su operación actual?
+        Â¿QuÃ© situaciÃ³n describe mejor su operaciÃ³n actual?
       </p>
       <div className="space-y-3">
         <ChoiceButton
@@ -620,7 +637,7 @@ function SituationStep({
           active={selected === "saturated" || flash === "saturated"}
           onClick={() => onPick("saturated")}
         >
-          Estamos saturados de trabajo, pero buscamos nuevas líneas de ingreso.
+          Estamos saturados de trabajo, pero buscamos nuevas lÃ­neas de ingreso.
         </ChoiceButton>
         <ChoiceButton
           active={selected === "unsure" || flash === "unsure"}
@@ -644,11 +661,11 @@ function SectorStep({
 }) {
   return (
     <ScreenShell
-      kicker="$3 USD por hora · se pagan a la empresa"
+      kicker="$3 USD por hora Â· se pagan a la empresa"
       title="Evaluamos si las actividades de su sector son compatibles con un proyecto activo."
-      body="El pago llega al propietario. Usted decide cómo compensar a los trabajadores que participen de forma voluntaria."
+      body="El pago llega al propietario. Usted decide cÃ³mo compensar a los trabajadores que participen de forma voluntaria."
     >
-      <p className="mb-3 text-sm font-medium text-[#1a4254]">¿A qué sector pertenece su negocio?</p>
+      <p className="mb-3 text-sm font-medium text-[#1a4254]">Â¿A quÃ© sector pertenece su negocio?</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {SECTORS.map((item) => {
           const active = selected === item.id || flash === item.id;
@@ -697,7 +714,7 @@ function ActivitiesStep({
       body="Marque las rutinas que su equipo ya realiza. No hay que inventar nada: se graba el trabajo real, de principio a fin."
     >
       <p className="mb-3 text-sm font-medium text-[#1a4254]">
-        ¿Cuáles de estas actividades ya ocurren en su operación?
+        Â¿CuÃ¡les de estas actividades ya ocurren en su operaciÃ³n?
       </p>
       <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
         {items.map((item) => {
@@ -737,7 +754,7 @@ function ActivitiesStep({
       >
         {selected.length > 0
           ? `Continuar con ${selected.length} actividad${selected.length === 1 ? "" : "es"}`
-          : "Ninguna de estas · continuar"}
+          : "Ninguna de estas Â· continuar"}
         <ArrowRight className="h-4 w-4" />
       </button>
     </ScreenShell>
@@ -766,11 +783,11 @@ function VolumeStep({
   return (
     <ScreenShell
       kicker="Volumen mensual"
-      title="¿Cuánto trabajo real ocurre en su empresa cada mes?"
-      body="Para que el programa sea viable necesitamos al menos 100 horas mensuales de tareas rutinarias entre todo el equipo. Con una sola persona también funciona: 100 horas aprobadas = $300 USD, suficiente para cubrir parte del alquiler."
+      title="Â¿CuÃ¡nto trabajo real ocurre en su empresa cada mes?"
+      body="Para que el programa sea viable necesitamos al menos 100 horas mensuales de tareas rutinarias entre todo el equipo. Con una sola persona tambiÃ©n funciona: 100 horas aprobadas = $300 USD, suficiente para cubrir parte del alquiler."
     >
       <p className="mb-2 text-sm font-medium text-[#1a4254]">
-        ¿Cuántas personas realizan estas tareas de forma rutinaria?
+        Â¿CuÃ¡ntas personas realizan estas tareas de forma rutinaria?
       </p>
       <div className="mb-6 flex flex-wrap gap-2">
         {WORKER_OPTIONS.map((value) => (
@@ -790,7 +807,7 @@ function VolumeStep({
       </div>
 
       <p className="mb-2 text-sm font-medium text-[#1a4254]">
-        ¿Cuántas horas al mes dedica cada persona a estas tareas?
+        Â¿CuÃ¡ntas horas al mes dedica cada persona a estas tareas?
       </p>
       <div className="mb-6 flex flex-wrap gap-2">
         {HOUR_OPTIONS.map((value) => (
@@ -811,31 +828,31 @@ function VolumeStep({
 
       <div className="rounded-2xl bg-[#eaf6fb] p-5 ring-1 ring-[#cfe6ef]">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4f9dbb]">
-          Estimación para su empresa
+          EstimaciÃ³n para su empresa
         </p>
         <p className="mt-2 text-3xl font-semibold text-[#14313e]">
           {formatUsd(estimatedRevenue)}
           <span className="text-base font-medium text-[#4f7c8f]"> / mes</span>
         </p>
         <p className="mt-2 text-sm text-[#3d5f6e]">
-          {workerCount} {workerCount === 1 ? "persona" : "personas"} × {hoursPerWorker} h ={" "}
-          {estimatedHours} horas al mes × $3 USD
+          {workerCount} {workerCount === 1 ? "persona" : "personas"} Ã— {hoursPerWorker} h ={" "}
+          {estimatedHours} horas al mes Ã— $3 USD
         </p>
         <p
           className={`mt-3 text-sm font-semibold ${hasVolume ? "text-[#1f7a5c]" : "text-[#9a5b2c]"}`}
         >
           {hasVolume
-            ? "Supera el mínimo de 100 h/mes"
-            : "Por debajo del mínimo de 100 h/mes"}
+            ? "Supera el mÃ­nimo de 100 h/mes"
+            : "Por debajo del mÃ­nimo de 100 h/mes"}
         </p>
         <p className="mt-2 text-xs leading-relaxed text-[#5a7c8c]">
-          Monto bruto si todas las horas se aprueban. El resultado real depende del número de
-          participantes, las horas generadas y la aprobación final del material.
+          Monto bruto si todas las horas se aprueban. El resultado real depende del nÃºmero de
+          participantes, las horas generadas y la aprobaciÃ³n final del material.
         </p>
       </div>
 
       <p className="mt-4 text-sm leading-relaxed text-[#4a6d7c]">
-        Estas horas ya ocurren en su operación cada mes. Sin documentar, no generan ningún ingreso adicional.
+        Estas horas ya ocurren en su operaciÃ³n cada mes. Sin documentar, no generan ningÃºn ingreso adicional.
       </p>
 
       <button
@@ -861,13 +878,13 @@ function VoluntaryStep({
 }) {
   return (
     <ScreenShell
-      kicker="Regla fundamental · Filtro de confianza"
-      title="Esta es la regla que más empresas no pueden cumplir."
-      body="La participación de los trabajadores debe ser voluntaria. Nadie puede ser obligado, presionado, sancionado ni evaluado laboralmente por participar o no. La recolección de datos es independiente de la evaluación laboral ordinaria."
+      kicker="Regla fundamental Â· Filtro de confianza"
+      title="Esta es la regla que mÃ¡s empresas no pueden cumplir."
+      body="La participaciÃ³n de los trabajadores debe ser voluntaria. Nadie puede ser obligado, presionado, sancionado ni evaluado laboralmente por participar o no. La recolecciÃ³n de datos es independiente de la evaluaciÃ³n laboral ordinaria."
     >
       <div className="mb-5 overflow-hidden rounded-2xl">
         <img
-          src="/images/head-mount.jpg"
+          src={`${basePath}/images/head-mount.jpg`}
           alt="Trabajador grabando en primera persona con soporte manos libres"
           className="h-40 w-full object-cover"
         />
@@ -875,27 +892,27 @@ function VoluntaryStep({
       <div className="mb-5 space-y-2 rounded-2xl bg-[#eaf6fb] p-4 text-sm text-[#3d6d82]">
         <p className="flex items-start gap-2">
           <Users className="mt-0.5 h-4 w-4 shrink-0 text-[#4f9dbb]" />
-          Participar, no participar o dejar de hacerlo según las condiciones establecidas.
+          Participar, no participar o dejar de hacerlo segÃºn las condiciones establecidas.
         </p>
         <p className="flex items-start gap-2">
           <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#4f9dbb]" />
-          Recibir la compensación que usted acuerde con quienes participen.
+          Recibir la compensaciÃ³n que usted acuerde con quienes participen.
         </p>
         <p className="flex items-start gap-2">
           <Ban className="mt-0.5 h-4 w-4 shrink-0 text-[#c07848]" />
-          Prohibido: obligar, presionar, sancionar o usar la participación para ascensos, permanencia o medidas disciplinarias.
+          Prohibido: obligar, presionar, sancionar o usar la participaciÃ³n para ascensos, permanencia o medidas disciplinarias.
         </p>
       </div>
       <p className="mb-3 text-sm font-medium text-[#1a4254]">
-        ¿Se compromete a que la participación sea voluntaria y separada de la evaluación laboral de su personal?
+        Â¿Se compromete a que la participaciÃ³n sea voluntaria y separada de la evaluaciÃ³n laboral de su personal?
       </p>
       <div className="space-y-3">
         <ChoiceButton
           active={selected === true || flash === "true"}
           onClick={() => onPick(true)}
-          hint="Este compromiso queda por escrito en el acuerdo de integración."
+          hint="Este compromiso queda por escrito en el acuerdo de integraciÃ³n."
         >
-          Sí, me comprometo. Nadie será obligado a participar.
+          SÃ­, me comprometo. Nadie serÃ¡ obligado a participar.
         </ChoiceButton>
         <ChoiceButton
           active={selected === false || flash === "false"}
@@ -919,14 +936,14 @@ function PrivacyStep({
 }) {
   return (
     <ScreenShell
-      kicker="Trabajo real · Privacidad estricta"
-      title="Solo se graban las manos, las herramientas y el área autorizada."
-      body="Nunca rostros de clientes, pantallas con datos, documentos ni áreas privadas. Y solo cuentan las horas reales: no buscamos actuaciones. Cada grabación pasa por validación antes de aprobarse y pagarse."
+      kicker="Trabajo real Â· Privacidad estricta"
+      title="Solo se graban las manos, las herramientas y el Ã¡rea autorizada."
+      body="Nunca rostros de clientes, pantallas con datos, documentos ni Ã¡reas privadas. Y solo cuentan las horas reales: no buscamos actuaciones. Cada grabaciÃ³n pasa por validaciÃ³n antes de aprobarse y pagarse."
     >
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         <div className="overflow-hidden rounded-2xl">
           <img
-            src="/images/hands-privacy.jpg"
+            src={`${basePath}/images/hands-privacy.jpg`}
             alt="Encuadre de manos y mesa de trabajo"
             className="h-36 w-full object-cover"
           />
@@ -934,11 +951,11 @@ function PrivacyStep({
         <div className="space-y-2 rounded-2xl bg-[#eaf6fb] p-4 text-xs text-[#3d6d82]">
           <p className="flex items-start gap-2">
             <Hand className="mt-0.5 h-4 w-4 shrink-0 text-[#4f9dbb]" />
-            Sí: manos, herramientas, materiales, el área autorizada y la secuencia completa de la tarea.
+            SÃ­: manos, herramientas, materiales, el Ã¡rea autorizada y la secuencia completa de la tarea.
           </p>
           <p className="flex items-start gap-2">
             <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-[#c07848]" />
-            Nunca: rostros, datos personales o financieros, contraseñas, documentos, contratos ni zonas privadas.
+            Nunca: rostros, datos personales o financieros, contraseÃ±as, documentos, contratos ni zonas privadas.
           </p>
           <p className="flex items-start gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4f9dbb]" />
@@ -947,14 +964,14 @@ function PrivacyStep({
         </div>
       </div>
       <p className="mb-3 text-sm font-medium text-[#1a4254]">
-        ¿Garantiza que las tareas grabadas serán reales y útiles para su empresa, respetando las reglas de privacidad acordadas por escrito?
+        Â¿Garantiza que las tareas grabadas serÃ¡n reales y Ãºtiles para su empresa, respetando las reglas de privacidad acordadas por escrito?
       </p>
       <div className="space-y-3">
         <ChoiceButton
           active={selected === true || flash === "true"}
           onClick={() => onPick(true)}
         >
-          Sí, garantizo autenticidad y privacidad.
+          SÃ­, garantizo autenticidad y privacidad.
         </ChoiceButton>
         <ChoiceButton
           active={selected === false || flash === "false"}
@@ -1006,9 +1023,9 @@ function ContactStep({
 }) {
   return (
     <ScreenShell
-      kicker="Evaluación final"
-      title="Si su empresa es compatible, así funciona el programa."
-      body="Solo integramos empresas que cumplen los criterios de volumen, voluntariedad, autenticidad y privacidad. Ingrese sus datos para correr la evaluación de compatibilidad."
+      kicker="EvaluaciÃ³n final"
+      title="Si su empresa es compatible, asÃ­ funciona el programa."
+      body="Solo integramos empresas que cumplen los criterios de volumen, voluntariedad, autenticidad y privacidad. Ingrese sus datos para correr la evaluaciÃ³n de compatibilidad."
     >
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         {[
@@ -1025,12 +1042,12 @@ function ContactStep({
           {
             icon: Video,
             title: "Equipos en comodato",
-            text: "Según disponibilidad y proyecto, mediante contrato privado. Sin inversión inicial.",
+            text: "SegÃºn disponibilidad y proyecto, mediante contrato privado. Sin inversiÃ³n inicial.",
           },
           {
             icon: ShieldCheck,
             title: "Contrato de 6 meses",
-            text: "Con posibilidad de renovación.",
+            text: "Con posibilidad de renovaciÃ³n.",
           },
         ].map((item) => (
           <div key={item.title} className="rounded-2xl bg-[#eaf6fb] p-4">
@@ -1043,10 +1060,10 @@ function ContactStep({
 
       <div className="mb-6 rounded-2xl bg-white p-4 ring-1 ring-[#cfe6ef]">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#4f9dbb]">
-          Estimación para su empresa
+          EstimaciÃ³n para su empresa
         </p>
         <p className="mt-1 text-lg font-semibold text-[#14313e]">
-          {estimatedHours} h/mes ≈ {formatUsd(estimatedRevenue)}/mes
+          {estimatedHours} h/mes â‰ˆ {formatUsd(estimatedRevenue)}/mes
         </p>
         <p className="text-xs text-[#5a7c8c]">bruto, si se aprueban</p>
       </div>
@@ -1058,7 +1075,7 @@ function ContactStep({
             value={ownerName}
             onChange={(e) => onName(e.target.value)}
             className="w-full rounded-2xl border border-[#d7e7ee] bg-white py-3 pl-10 pr-4 text-sm outline-none ring-[#b7dff0] focus:ring-2"
-            placeholder="Ej: Juan Carlos Pérez"
+            placeholder="Ej: Juan Carlos PÃ©rez"
           />
         </Field>
 
@@ -1068,7 +1085,7 @@ function ContactStep({
             value={businessName}
             onChange={(e) => onBusiness(e.target.value)}
             className="w-full rounded-2xl border border-[#d7e7ee] bg-white py-3 pl-10 pr-4 text-sm outline-none ring-[#b7dff0] focus:ring-2"
-            placeholder="Ej: Panadería El Sol"
+            placeholder="Ej: PanaderÃ­a El Sol"
           />
         </Field>
 
@@ -1082,7 +1099,7 @@ function ContactStep({
         </Field>
 
         <label className="block text-sm font-medium text-[#1a4254]">
-          Dirección del negocio
+          DirecciÃ³n del negocio
           <span className="relative mt-1.5 block">
             <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#7aa3b4]" />
             <textarea
@@ -1095,7 +1112,7 @@ function ContactStep({
           </span>
         </label>
 
-        <Field label="Correo electrónico">
+        <Field label="Correo electrÃ³nico">
           <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7aa3b4]" />
           <input
             type="email"
@@ -1108,7 +1125,7 @@ function ContactStep({
 
         <div>
           <p className="mb-2 text-sm font-medium text-[#1a4254]">
-            ¿Qué te motiva a postular con nosotros?
+            Â¿QuÃ© te motiva a postular con nosotros?
           </p>
           <div className="space-y-2">
             {MOTIVATIONS.map((item) => (
@@ -1132,12 +1149,12 @@ function ContactStep({
         disabled={submitting}
         className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1a4254] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#14313e] disabled:opacity-60"
       >
-        Verificar mi calificación ahora
+        Verificar mi calificaciÃ³n ahora
         <BadgeCheck className="h-4 w-4" />
       </button>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-[#5a7c8c]">
         <Lock className="h-3.5 w-3.5" />
-        Usamos sus datos únicamente para la evaluación y el contacto de integración.
+        Usamos sus datos Ãºnicamente para la evaluaciÃ³n y el contacto de integraciÃ³n.
       </p>
     </ScreenShell>
   );
@@ -1160,7 +1177,7 @@ function AnalyzingStep({ tick }: { tick: number }) {
           <div className="analyzing-ring h-10 w-10 rounded-full border-2 border-[#cfe6ef] border-t-[#4f9dbb]" />
         </div>
         <h2 className="mt-5 text-2xl font-semibold text-[#14313e]">
-          Corriendo evaluación de compatibilidad
+          Corriendo evaluaciÃ³n de compatibilidad
         </h2>
         <p className="mt-2 text-sm text-[#4f7c8f]">
           Contrastamos volumen, voluntariedad, autenticidad y sector con los proyectos activos.
@@ -1204,33 +1221,33 @@ function ResultStep({
       <section className="rise mx-auto max-w-2xl">
         <article className="quiz-card overflow-hidden rounded-[28px]">
           <img
-            src="/images/qualify-success.jpg"
+            src={`${basePath}/images/qualify-success.jpg`}
             alt="Equipo celular listo para comodato"
             className="h-48 w-full object-cover"
           />
           <div className="p-6 sm:p-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f6ee] px-3 py-1 text-xs font-semibold text-[#1f7a5c]">
               <BadgeCheck className="h-3.5 w-3.5" />
-              Fit {result.fitScore}% · Compatible con el programa
+              Fit {result.fitScore}% Â· Compatible con el programa
             </span>
             <h2 className="mt-4 text-2xl font-semibold leading-tight text-[#14313e] sm:text-3xl">
               {result.ownerName}, {result.businessName} califica.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-[#3d5f6e]">
-              Su operación en <strong>{result.sector}</strong> cumple volumen, voluntariedad, autenticidad
-              y privacidad. Estimación: {result.estimatedHours} h/mes ≈ {formatUsd(result.estimatedRevenue)}
+              Su operaciÃ³n en <strong>{result.sector}</strong> cumple volumen, voluntariedad, autenticidad
+              y privacidad. EstimaciÃ³n: {result.estimatedHours} h/mes â‰ˆ {formatUsd(result.estimatedRevenue)}
               /mes brutos si las horas se aprueban.
             </p>
             <p className="mt-3 text-[15px] leading-relaxed text-[#3d5f6e]">
-              Revise su correo: le enviaremos el catálogo de actividades y el enlace para agendar la
-              llamada de integración, donde el protocolo queda por escrito.
+              Revise su correo: le enviaremos el catÃ¡logo de actividades y el enlace para agendar la
+              llamada de integraciÃ³n, donde el protocolo queda por escrito.
             </p>
             <button
               type="button"
               onClick={onReset}
               className="mt-6 text-sm font-medium text-[#4f7c8f] underline-offset-2 hover:underline"
             >
-              Verificar otra operación
+              Verificar otra operaciÃ³n
             </button>
           </div>
         </article>
@@ -1240,28 +1257,28 @@ function ResultStep({
 
   const waitCopy =
     result.failReason === "voluntary"
-      ? "El programa exige participación voluntaria, separada de la evaluación laboral. Sin ese compromiso no podemos integrar a su empresa."
+      ? "El programa exige participaciÃ³n voluntaria, separada de la evaluaciÃ³n laboral. Sin ese compromiso no podemos integrar a su empresa."
       : result.failReason === "auth"
         ? "Solo aceptamos trabajo real, con privacidad estricta y sin fingir actividades."
         : result.failReason === "activities"
-          ? "No identificamos actividades de nuestro catálogo en su operación actual. Le contactaremos si se abren proyectos compatibles."
+          ? "No identificamos actividades de nuestro catÃ¡logo en su operaciÃ³n actual. Le contactaremos si se abren proyectos compatibles."
           : "El volumen estimado no alcanza las 100 horas mensuales recomendadas para el programa. Le mantendremos en contacto si se abren proyectos para operaciones de menor escala.";
 
   return (
     <section className="rise mx-auto max-w-2xl">
       <article className="quiz-card overflow-hidden rounded-[28px]">
         <img
-          src="/images/waitlist.jpg"
-          alt="Operación en lista de contacto"
+          src={`${basePath}/images/waitlist.jpg`}
+          alt="OperaciÃ³n en lista de contacto"
           className="h-48 w-full object-cover"
         />
         <div className="p-6 sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6ee] px-3 py-1 text-xs font-semibold text-[#9a5b2c]">
             <TriangleAlert className="h-3.5 w-3.5" />
-            Fit {result.fitScore}% · Lista de contacto
+            Fit {result.fitScore}% Â· Lista de contacto
           </span>
           <h2 className="mt-4 text-2xl font-semibold leading-tight text-[#14313e] sm:text-3xl">
-            Gracias por su interés, {result.ownerName}.
+            Gracias por su interÃ©s, {result.ownerName}.
           </h2>
           <p className="mt-3 text-[15px] leading-relaxed text-[#3d5f6e]">{waitCopy}</p>
           <p className="mt-3 text-[15px] leading-relaxed text-[#3d5f6e]">

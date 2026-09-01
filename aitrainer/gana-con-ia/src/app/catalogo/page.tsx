@@ -3,6 +3,8 @@ import { TOTAL_ACTIVITIES } from "@/lib/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 export const metadata: Metadata = {
   title: "Catálogo de actividades | ByP Solutions",
   description:
@@ -15,7 +17,7 @@ export default function CatalogPage() {
       <div className="mx-auto max-w-5xl">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-3">
-            <img src="/brand/logo.png" alt="ByP Solutions" className="h-10 w-auto sm:h-12" />
+            <img src={`${basePath}/brand/logo.png`} alt="ByP Solutions" className="h-10 w-auto sm:h-12" />
           </Link>
           <Link
             href="/"

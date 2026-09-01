@@ -30,8 +30,14 @@ export const leads = pgTable("leads", {
   qualified: boolean("qualified").notNull(),
   status: text("status").notNull(),
   failReason: text("fail_reason"),
+  callDay: text("call_day"),
+  callWindow: text("call_window"),
+  phone: text("phone"),
   answers: jsonb("answers").$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
 });
