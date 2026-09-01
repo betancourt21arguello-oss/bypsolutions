@@ -1,0 +1,1041 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - link "ByP Solutions — Ir al inicio" [ref=e4] [cursor=pointer]:
+        - /url: "#"
+        - img "ByP Solutions" [ref=e5]
+        - generic [ref=e6]:
+          - generic [ref=e7]: ByP Solutions
+          - generic [ref=e8]: Operadores IA · Venezuela
+      - generic [ref=e9]:
+        - generic "Proyecto activo" [ref=e10]
+        - link "Aplica hoy" [ref=e12] [cursor=pointer]:
+          - /url: https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
+  - generic [ref=e15]:
+    - generic [ref=e16]:
+      - generic [ref=e17]: Descripción del empleo
+      - heading "Agente de Recolección de Video POV" [level=2] [ref=e18]
+      - paragraph [ref=e19]: Tienes la disciplina para mantener un alto rendimiento documentando tu rutina diaria? Buscamos operadores comprometidos para un rol de alta exigencia.
+      - paragraph [ref=e20]:
+        - text: En
+        - strong [ref=e21]: ByP Solutions
+        - text: contamos con un proyecto de vanguardia para entrenar modelos de
+        - strong [ref=e22]: Inteligencia Artificial
+        - text: y visión computacional. Te invitamos a unirte a nuestro equipo en Venezuela como
+        - strong [ref=e23]: Agente de Recolección de Video POV
+        - text: .
+      - generic [ref=e24]:
+        - generic [ref=e25]:
+          - heading "★ Tu misión" [level=3] [ref=e26]:
+            - generic [ref=e27]: ★
+            - text: Tu misión
+          - list [ref=e28]:
+            - listitem [ref=e29]:
+              - strong [ref=e30]: Graba videos en primera persona (POV)
+              - text: realizando actividades cotidianas de tu rutina diaria, utilizando tu
+              - strong [ref=e31]: smartphone
+              - text: .
+            - listitem [ref=e32]:
+              - text: Estos videos son
+              - strong [ref=e33]: fundamentales para entrenar a la IA y a los robots domésticos
+              - text: a comprender y replicar tareas del hogar. Tu perspectiva es el dato que necesitamos.
+        - generic [ref=e34]:
+          - heading "01 Tus responsabilidades" [level=3] [ref=e35]:
+            - generic [ref=e36]: "01"
+            - text: Tus responsabilidades
+          - list [ref=e37]:
+            - listitem [ref=e38]:
+              - strong [ref=e39]: Graba videos de alta calidad
+              - text: siguiendo los protocolos específicos de encuadre e iluminación que te indicaremos.
+            - listitem [ref=e40]:
+              - strong [ref=e41]: Cumple con los estándares técnicos
+              - text: de calidad y duración establecidos por el proyecto.
+            - listitem [ref=e42]:
+              - strong [ref=e43]: Sube el material a nuestra plataforma
+              - text: de manera regular y organizada.
+            - listitem [ref=e44]:
+              - strong [ref=e45]: Mantén comunicación con nuestro equipo de control de calidad.
+              - text: Estamos para ayudarte en cualquier duda.
+        - generic [ref=e46]:
+          - heading "02 Requisitos indispensables" [level=3] [ref=e47]:
+            - generic [ref=e48]: "02"
+            - text: Requisitos indispensables
+          - list [ref=e49]:
+            - listitem [ref=e50]:
+              - strong [ref=e51]: Residencia en Venezuela.
+            - listitem [ref=e52]:
+              - strong [ref=e53]: Smartphone compatible
+              - text: "con cámara ultra gran angular: iPhone 12 o superior, Samsung Galaxy S22 o superior, o Google Pixel 6 o superior."
+            - listitem [ref=e54]:
+              - strong [ref=e55]: Conexión a internet de fibra óptica
+              - text: estable, con buena velocidad de subida.
+            - listitem [ref=e56]:
+              - strong [ref=e57]: Disponibilidad de 6 horas diarias de lunes a viernes
+              - text: (mínimo 101 horas al mes).
+            - listitem [ref=e58]:
+              - strong [ref=e59]: Ser responsable, detallista,
+              - text: capaz de seguir instrucciones precisas y con buen manejo de tecnología.
+            - listitem [ref=e60]:
+              - strong [ref=e61]: "Resistencia física y constancia:"
+              - text: Portar el soporte de cabeza (headmount) durante varias horas requiere adaptación física. Este es un trabajo continuo y mecánico, no un hobby ocasional
+        - generic [ref=e62]:
+          - heading "✓ Lo que ofrecemos y exigimos" [level=3] [ref=e63]:
+            - generic [ref=e64]: ✓
+            - text: Lo que ofrecemos y exigimos
+          - list [ref=e65]:
+            - listitem [ref=e66]:
+              - strong [ref=e67]: "Autonomía con responsabilidad:"
+              - text: Trabajo 100% remoto. Tú gestionas tu tiempo, pero exigimos disciplina para cumplir las metas mensuales.
+            - listitem [ref=e68]:
+              - strong [ref=e69]: "Compensación escalonada (Pago Mensual):"
+              - text: "Tu esfuerzo continuo se premia. A mayor volumen de horas, mayor es tu tarifa por hora:"
+              - generic [ref=e70]:
+                - generic [ref=e71]:
+                  - generic [ref=e72]: Nivel 1 (Meta Mínima)
+                  - generic [ref=e73]:
+                    - strong [ref=e74]: 100h
+                    - text: ➔ $2.00/h
+                  - strong [ref=e76]: $200.00
+                - generic [ref=e77]:
+                  - generic [ref=e78]: Nivel 2 (Rendimiento)
+                  - generic [ref=e79]:
+                    - strong [ref=e80]: 101h
+                    - text: ➔ $2.50/h
+                  - strong [ref=e82]: $300.00
+                - generic [ref=e83]:
+                  - generic [ref=e84]: Nivel 3 (Full-Time)
+                  - generic [ref=e85]:
+                    - strong [ref=e86]: 160h+
+                    - text: ➔ $2.80/h
+                  - strong [ref=e88]: $448.00
+              - generic [ref=e92]:
+                - strong [ref=e93]: "Calidad estricta:"
+                - text: Solo se pagan los minutos aprobados por la Inteligencia Artificial. Los videos rechazados por incumplir las reglas de iluminación, edición o encuadre no suman a tus horas totales ni serán remunerados.
+            - listitem [ref=e94]:
+              - strong [ref=e95]: "Bonos adicionales:"
+              - text: Bonificación por referidos efectivos, permanencia mensual y cumplimiento de KPIs de calidad.
+            - listitem [ref=e96]:
+              - strong [ref=e97]: "Capacitación y soporte:"
+              - text: Capacitación inicial incluida y acompañamiento técnico constante por parte de tu supervisor.
+            - listitem [ref=e98]:
+              - strong [ref=e99]: "Oportunidad de crecimiento:"
+              - text: Posibilidad de escalar a roles de supervisión interna según tu desempeño operativo.
+            - listitem [ref=e100]:
+              - strong [ref=e101]: "Hardware provisto:"
+              - text: El soporte de cabeza (headmount) lo enviamos sin costo a tu domicilio.
+    - generic [ref=e102]:
+      - generic [ref=e103]: Calculadora de ingresos
+      - heading "Diseña tu salario mensual" [level=2] [ref=e104]
+      - paragraph [ref=e105]: Ajusta los parámetros y descubre cuánto puedes ganar. Los valores se actualizan en tiempo real.
+      - generic [ref=e106]:
+        - generic [ref=e107]:
+          - generic [ref=e108]: $
+          - generic [ref=e109]:
+            - generic [ref=e110]: Simulador de ingresos
+            - generic [ref=e111]: Compensación escalonada + bonos
+        - generic [ref=e112]:
+          - generic [ref=e113]:
+            - generic [ref=e114]:
+              - generic [ref=e115]: Horas mensuales
+              - generic [ref=e116]:
+                - slider "Horas mensuales" [ref=e117]: "120"
+                - generic [ref=e118]: 120h
+              - generic [ref=e119]: Nivel 2 — $2.50/h
+              - generic [ref=e120]: Mínimo 100h · Máximo 160h · Saltos de 10h
+            - generic [ref=e121]:
+              - generic [ref=e122]: Referidos efectivos
+              - spinbutton "Referidos efectivos" [ref=e123]: "0"
+              - generic [ref=e124]: $20.00 por cada referido que cumpla sus primeras 100h*
+            - generic [ref=e125] [cursor=pointer]:
+              - generic [ref=e126]:
+                - text: Bono de Excelencia
+                - generic [ref=e127]: Permanencia + Calidad (95% aprobación IA) = $20.00*
+              - generic [ref=e128]:
+                - checkbox "Bono de Excelencia Permanencia + Calidad (95% aprobación IA) = $20.00*"
+          - generic [ref=e130]:
+            - generic [ref=e131]:
+              - generic [ref=e132]: Tarifa por hora
+              - generic [ref=e133]: $2.50
+            - generic [ref=e134]:
+              - generic [ref=e135]: Ingreso base
+              - generic [ref=e136]: $300.00
+            - generic [ref=e137]:
+              - generic [ref=e138]: Referidos
+              - generic [ref=e139]: $0.00
+            - generic [ref=e140]:
+              - generic [ref=e141]: Bono de excelencia
+              - generic [ref=e142]: $0.00
+            - generic [ref=e143]:
+              - generic [ref=e144]: Potencial mensual
+              - generic [ref=e145]: $300.00
+        - generic [ref=e146]:
+          - strong [ref=e147]: "Importante:"
+          - text: Cálculo estimado basado en horas 100% aprobadas por la IA. Los videos rechazados por calidad no suman horas facturables.
+          - strong [ref=e148]: "*"
+          - text: Los bonos están sujetos a las condiciones de validación descritas en la guía.
+    - generic [ref=e149]:
+      - generic [ref=e150]: Referencia visual
+      - heading "¿Cómo se ve un buen clip?" [level=2] [ref=e151]
+      - paragraph [ref=e152]: Observa estos videos de ejemplo para entender el nivel de calidad esperado en grabaciones POV.
+      - generic [ref=e153]:
+        - generic [ref=e154] [cursor=pointer]:
+          - img "Ejemplo 1 — Video POV de ejemplo" [ref=e155]
+          - generic "Reproducir video"
+          - generic [ref=e157]: "1"
+          - generic [ref=e158]: Ejemplo 1
+        - generic [ref=e160] [cursor=pointer]:
+          - img "Ejemplo 2 — Video POV de ejemplo" [ref=e161]
+          - generic "Reproducir video"
+          - generic [ref=e163]: "2"
+          - generic [ref=e164]: Ejemplo 2
+        - generic [ref=e166] [cursor=pointer]:
+          - img "Ejemplo 3 — Video POV de ejemplo" [ref=e167]
+          - generic "Reproducir video"
+          - generic [ref=e169]: "3"
+          - generic [ref=e170]: Ejemplo 3
+        - generic [ref=e172] [cursor=pointer]:
+          - img "Ejemplo 4 — Video POV de ejemplo" [ref=e173]
+          - generic "Reproducir video"
+          - generic [ref=e175]: "4"
+          - generic [ref=e176]: Ejemplo 4
+      - paragraph
+    - generic [ref=e178]:
+      - generic [ref=e179]:
+        - generic [ref=e180]: "01"
+        - generic [ref=e181]:
+          - generic [ref=e182]: Objetivo del proyecto
+          - heading "¿Para qué se utilizan estos videos?" [level=2] [ref=e183]
+      - paragraph [ref=e184]: Recopilamos videos en primera persona de actividades domésticas cotidianas en entornos residenciales reales. Estos videos entrenamos robots humanoides e inteligencias artificiales para comprender y replicar tareas del hogar de forma autónoma.
+      - generic [ref=e189]:
+        - 'heading "Privacidad garantizada: Las caras no deben ser visibles" [level=3] [ref=e190]'
+        - paragraph [ref=e191]: Ninguna cara debe aparecer en los videos. Esto incluye tu rostro, reflejos en espejos y fotografías o imágenes de personas. La privacidad es fundamental.
+    - generic [ref=e192]:
+      - generic [ref=e193]:
+        - generic [ref=e194]: "03"
+        - generic [ref=e195]:
+          - generic [ref=e196]: Estructura de la Jornada Diaria
+          - heading "08:00 - 16:00 · Cumplimiento de 6 horas efectivas" [level=2] [ref=e197]
+      - paragraph [ref=e198]: Para alcanzar la meta de productividad sin sufrir agotamiento, exigimos disciplina. Te presentamos el esquema de distribución diaria óptimo diseñado para garantizar tus horas sin abrumarte.
+      - table [ref=e200]:
+        - rowgroup [ref=e201]:
+          - row [ref=e202]:
+            - columnheader "Hora" [ref=e203]
+            - columnheader "Bloque de Tareas" [ref=e204]
+            - columnheader "Grabación y Cortes" [ref=e205]
+            - columnheader "Gestión de Energía (Sin Teléfono)" [ref=e206]
+        - rowgroup [ref=e207]:
+          - row [ref=e208]:
+            - cell "08:00 - 09:00" [ref=e209]
+            - 'cell "Arranque: Cambiar sábanas y hacer la cama, Preparar café, Alimentación de mascotas." [ref=e211]'
+            - cell "2 videos (15 min c/u)" [ref=e213]
+            - cell "30 min de desayuno sin equipo." [ref=e215]
+          - row [ref=e217]:
+            - cell "09:00 - 10:30" [ref=e218]
+            - 'cell "Limpieza Profunda: Limpiar el baño, Vaciar y cargar el lavavajillas, Revisión del refrigerador y despensa." [ref=e220]'
+            - cell "3 videos (20 min c/u)" [ref=e222]
+            - cell "10 min de descanso visual y cervical." [ref=e224]
+          - row [ref=e226]:
+            - cell "10:30 - 11:30" [ref=e227]
+            - 'cell "Organización: Clasificación de correspondencia, Recoger y organizar juguetes, Ajustar herrajes de gabinetes." [ref=e229]'
+            - cell "2 videos (25 min c/u)" [ref=e231]
+            - cell "10 min de estiramiento de cuello." [ref=e233]
+          - row [ref=e235]:
+            - cell "11:30 - 12:30" [ref=e236]
+            - 'cell "Preparación de Alimentos: Panadería (amasar/extender masa), Preparar un Sándwich o Ensalada." [ref=e238]'
+            - cell "3 videos (15 min c/u)" [ref=e240]
+            - cell "15 min de descanso tras amasar." [ref=e242]
+          - row [ref=e244]:
+            - cell "12:30 - 13:30" [ref=e245]
+            - cell "Almuerzo y Desconexión" [ref=e247]
+            - cell "0 videos" [ref=e249]
+            - cell "60 min libres para comer y descansar." [ref=e251]
+          - row [ref=e253]:
+            - cell "13:30 - 15:00" [ref=e254]
+            - 'cell "Mantenimiento y Exterior: Barrer el porche, Regar plantas de interior, Arrancar malezas a mano." [ref=e256]'
+            - cell "4 videos (15 min c/u)" [ref=e258]
+            - cell "15 min para hidratación y postura." [ref=e260]
+          - row [ref=e262]:
+            - cell "15:00 - 16:00" [ref=e263]
+            - 'cell "Cierre del Día: Limpiar la caja de arena de gatos, Sacar la basura, Guardar compras o insumos." [ref=e265]'
+            - cell "2 videos (20 min c/u)" [ref=e267]
+            - cell "Fin del turno; remoción definitiva del equipo." [ref=e269]
+      - generic [ref=e271]:
+        - generic [ref=e272]:
+          - generic [ref=e273]: 🏖️
+          - 'heading "Fin de Semana: Proyectos de Exterior y Mantenimiento Mayor (5 horas diarias)" [level=3] [ref=e274]'
+          - list [ref=e275]:
+            - listitem [ref=e276]:
+              - strong [ref=e277]: "Sábado Mañana — Exteriores y Vehículos:"
+              - text: Lavado a presión (Pressure-Wash), Lavado y detallado de auto, Verificar presión de neumáticos.
+              - emphasis [ref=e278]: 6 videos (15-20 min c/u). Quitarse el arnés al cambiar las boquillas de agua o al mover el auto para liberar tensión cervical.
+            - listitem [ref=e279]:
+              - strong [ref=e280]: "Sábado Tarde — Mantenimiento Preventivo:"
+              - text: Limpieza de canaletas (Gutter Cleaning), Reparar y pintar paredes (interiores).
+              - emphasis [ref=e281]: 4 videos (15 min c/u). Cortes obligatorios al bajar de la escalera o mientras seca la masilla/pintura.
+            - listitem [ref=e282]:
+              - strong [ref=e283]: "Domingo Mañana — Transformación del Jardín:"
+              - text: Mantenimiento completo (césped), Rastrillado y embolsado de hojas, Esparcir Mantillo.
+              - emphasis [ref=e284]: "6 videos (15 min c/u). Grabar por etapas: un video cortando, otro bordeando, otro embolsando. Hidratación entre tomas."
+            - listitem [ref=e285]:
+              - strong [ref=e286]: "Domingo Tarde — Preparación Semanal:"
+              - text: Limpieza profunda de electrodomésticos, Desempacar y acomodar (herramientas de fin de semana).
+              - emphasis [ref=e287]: 4 videos (20 min c/u). Descanso visual y de cuello mientras los productos de limpieza hacen efecto en el horno o nevera.
+        - generic [ref=e288]:
+          - generic [ref=e289]: 🧠
+          - heading "Impacto Directo en la Calidad de Vida" [level=3] [ref=e290]
+          - list [ref=e291]:
+            - listitem [ref=e292]:
+              - strong [ref=e293]: "Paz mental por entorno:"
+              - text: Vivir en una casa donde los gabinetes no chirrían, el pasto está podado y el lavavajillas no se acumula, reduce drásticamente el estrés visual y la ansiedad diaria.
+            - listitem [ref=e294]:
+              - strong [ref=e295]: "Sentido de competencia:"
+              - text: Tareas que el usuario promedio suele evitar (como cambiar cabezales de ducha o limpiar canaletas) se convierten en victorias diarias documentadas, fomentando la autoconfianza y la independencia.
+            - listitem [ref=e296]:
+              - strong [ref=e297]: "Salud física activa:"
+              - text: Reemplazar el sedentarismo por movimientos funcionales constantes (estirarse para colgar cortinas, caminar al podar o agacharse en el jardín) mejora la movilidad sin llegar al agotamiento de un trabajo físico extremo.
+            - listitem [ref=e298]:
+              - strong [ref=e299]: "Fricción eliminada:"
+              - text: Al tener que grabar obligatoriamente, la excusa de "lo hago mañana" desaparece, erradicando la procrastinación.
+    - generic [ref=e300]:
+      - generic [ref=e301]:
+        - generic [ref=e302]: "04"
+        - generic [ref=e303]:
+          - generic [ref=e304]: Lista de actividades permitidas
+          - heading "¿Dónde puedes grabar?" [level=2] [ref=e305]
+      - paragraph [ref=e306]: El entorno debe ser una vivienda. Puede ser tu casa o la de un familiar o amigo, siempre que cumpla con los requisitos mínimos.
+      - generic [ref=e307]:
+        - generic [ref=e308]:
+          - generic [ref=e309]: 🍳
+          - heading "Cocina" [level=3] [ref=e310]
+          - paragraph [ref=e311]: Con electrodomésticos y utensilios visibles.
+        - generic [ref=e312]:
+          - generic [ref=e313]: 🛏️
+          - heading "Dormitorio" [level=3] [ref=e314]
+          - paragraph [ref=e315]: Ordenado, con ropa de cama y muebles en buen estado.
+        - generic [ref=e316]:
+          - generic [ref=e317]: 🛋️
+          - heading "Sala / Living" [level=3] [ref=e318]
+          - paragraph [ref=e319]: Con muebles, objetos decorativos y sofás.
+        - generic [ref=e320]:
+          - generic [ref=e321]: 🚿
+          - heading "Baño" [level=3] [ref=e322]
+          - paragraph [ref=e323]: Con productos de higiene y accesorios de uso diario.
+      - generic [ref=e324]:
+        - heading "Actividades por categoría" [level=3] [ref=e325]
+        - generic [ref=e326]:
+          - generic [ref=e327]:
+            - generic [ref=e328]: 🪑
+            - heading "Armado de muebles" [level=3] [ref=e329]
+            - paragraph [ref=e330]:
+              - strong [ref=e331]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e332]: Ensamblar muebles o artículos similares a partir de sus piezas, usando herrajes y herramientas.
+          - generic [ref=e333]:
+            - generic [ref=e334]: 🐱
+            - heading "Limpiar la caja de arena de gatos" [level=3] [ref=e335]
+            - paragraph [ref=e336]:
+              - strong [ref=e337]: "Categoría:"
+              - text: Mascotas y Animales
+            - paragraph [ref=e338]: Retirar los desechos de la caja de arena, agregar arena limpia y desechar los residuos adecuadamente.
+          - generic [ref=e339]:
+            - generic [ref=e340]: 🚗
+            - heading "Organizar el garaje" [level=3] [ref=e341]
+            - paragraph [ref=e342]:
+              - strong [ref=e343]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e344]: Clasificar herramientas, cajas o artículos de temporada en un garaje o área de almacenamiento.
+          - generic [ref=e345]:
+            - generic [ref=e346]: 🚿
+            - heading "Lavado a presión (Pressure-Wash)" [level=3] [ref=e347]
+            - paragraph [ref=e348]:
+              - strong [ref=e349]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e350]: Lavar a presión un patio, entrada para autos o caminería para eliminar la suciedad y las manchas.
+          - generic [ref=e351]:
+            - generic [ref=e352]: 🛒
+            - heading "Guardar las compras del supermercado" [level=3] [ref=e353]
+            - paragraph [ref=e354]:
+              - strong [ref=e355]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e356]: Desempacar las compras y colocar cada artículo en su lugar correcto, como la despensa, nevera o alacena.
+          - generic [ref=e357]:
+            - generic [ref=e358]: ☕
+            - heading "Preparar café / Reabastecer la estación" [level=3] [ref=e359]
+            - paragraph [ref=e360]:
+              - strong [ref=e361]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e362]: Preparar café u otra bebida y restablecer la estación — rellenar los suministros y limpiar derrames.
+          - generic [ref=e363]:
+            - generic [ref=e364]: 🧳
+            - heading "Cargar el auto para un viaje" [level=3] [ref=e365]
+            - paragraph [ref=e366]:
+              - strong [ref=e367]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e368]: Reunir las bolsas, cargar el maletero, organizar el asiento trasero, empacar un portaequipajes.
+          - generic [ref=e369]:
+            - generic [ref=e370]: 🍸
+            - heading "Montaje de Estación de Bebidas" [level=3] [ref=e371]
+            - paragraph [ref=e372]:
+              - strong [ref=e373]: "Categoría:"
+              - text: Eventos y Reuniones en Casa
+            - paragraph [ref=e374]: Preparar una barra o estación de bebidas con vasos, botellas, hielo y mezcladores para una reunión.
+          - generic [ref=e375]:
+            - generic [ref=e376]: ⛽
+            - heading "Verificar y agregar aceite" [level=3] [ref=e377]
+            - paragraph [ref=e378]:
+              - strong [ref=e379]: "Categoría:"
+              - text: Cuidado del Vehículo Personal
+            - paragraph [ref=e380]: Verificar el nivel de aceite de motor con la varilla de medición en un motor frío y agregar si es necesario.
+          - generic [ref=e381]:
+            - generic [ref=e382]: 🧼
+            - heading "Limpieza profunda de electrodomésticos" [level=3] [ref=e383]
+            - paragraph [ref=e384]:
+              - strong [ref=e385]: "Categoría:"
+              - text: Orden y Limpieza
+            - paragraph [ref=e386]: Limpiar el interior del horno, descalcificar la cafetera, limpiar el interior de la nevera o lavavajillas.
+          - generic [ref=e387]:
+            - generic [ref=e388]: 🪑
+            - heading "Acomodo de Muebles de Patio" [level=3] [ref=e389]
+            - paragraph [ref=e390]:
+              - strong [ref=e391]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e392]: Organizar los muebles del patio/balcón en una disposición para sentarse y limpiar la superficie.
+          - generic [ref=e393]:
+            - generic [ref=e394]: 🥪
+            - heading "Preparar un Sándwich o Ensalada" [level=3] [ref=e395]
+            - paragraph [ref=e396]:
+              - strong [ref=e397]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e398]: Armar un sándwich, ensalada o plato con los ingredientes preparados y presentarlo en un plato.
+          - generic [ref=e399]:
+            - generic [ref=e400]: 🚙
+            - heading "Lavado y detallado de auto" [level=3] [ref=e401]
+            - paragraph [ref=e402]:
+              - strong [ref=e403]: "Categoría:"
+              - text: Cuidado del Vehículo Personal
+            - paragraph [ref=e404]: Lavar el exterior, secar, aspirar el interior, limpiar el tablero y las superficies, y limpiar las ventanas.
+          - generic [ref=e405]:
+            - generic [ref=e406]: 🔧
+            - heading "Cambiar una llanta (gato)" [level=3] [ref=e407]
+            - paragraph [ref=e408]:
+              - strong [ref=e409]: "Categoría:"
+              - text: Cuidado del Vehículo Personal
+            - paragraph [ref=e410]: Levantar el vehículo con el gato, retirar la llanta ponchada, colocar la de repuesto y apretar los pernos.
+          - generic [ref=e411]:
+            - generic [ref=e412]: 🛏️
+            - heading "Cambiar sábanas y hacer la cama" [level=3] [ref=e413]
+            - paragraph [ref=e414]:
+              - strong [ref=e415]: "Categoría:"
+              - text: Orden y Limpieza
+            - paragraph [ref=e416]: "Quitar y rehacer la cama: colocar sábanas limpias, meter el edredón en su funda y arreglar las almohadas."
+          - generic [ref=e417]:
+            - generic [ref=e418]: 💨
+            - heading "Verificar presión de neumáticos" [level=3] [ref=e419]
+            - paragraph [ref=e420]:
+              - strong [ref=e421]: "Categoría:"
+              - text: Cuidado del Vehículo Personal
+            - paragraph [ref=e422]: Revisar la presión de cada neumático con un medidor y agregar aire para ajustar al nivel recomendado.
+          - generic [ref=e423]:
+            - generic [ref=e424]: 🧊
+            - heading "Revisión del refrigerador y despensa" [level=3] [ref=e425]
+            - paragraph [ref=e426]:
+              - strong [ref=e427]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e428]: Saca todo, limpia los estantes, desecha los artículos vencidos y vuelve a ordenar los alimentos.
+          - generic [ref=e429]:
+            - generic [ref=e430]: 🌿
+            - heading "Mantenimiento completo" [level=3] [ref=e431]
+            - paragraph [ref=e432]:
+              - strong [ref=e433]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e434]: Cortar el césped, bordearlo, soplar las recortes, arrancar malezas y regar las plantas del jardín.
+          - generic [ref=e435]:
+            - generic [ref=e436]: 🧹
+            - heading "Limpieza de canaletas (Gutter Cleaning)" [level=3] [ref=e437]
+            - paragraph [ref=e438]:
+              - strong [ref=e439]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e440]: Limpiar las hojas y desechos de las canaletas y bajantes, y lavarlas con agua.
+          - generic [ref=e441]:
+            - generic [ref=e442]: 🖼️
+            - heading "Colgar cuadros y espejos" [level=3] [ref=e443]
+            - paragraph [ref=e444]:
+              - strong [ref=e445]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e446]: Medir las paredes, ubicar los montantes, taladrar y colgar varias piezas en todo el espacio.
+          - generic [ref=e447]:
+            - generic [ref=e448]: 🪟
+            - heading "Colgar cortinas en una habitación" [level=3] [ref=e449]
+            - paragraph [ref=e450]:
+              - strong [ref=e451]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e452]: Pasar las cortinas por las argollas o ganchos, montar la barra y colgar las cortinas en la ventana.
+          - generic [ref=e453]:
+            - generic [ref=e454]: 🎄
+            - heading "Decoración festiva / navideña" [level=3] [ref=e455]
+            - paragraph [ref=e456]:
+              - strong [ref=e457]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e458]: Recuperar los contenedores del almacenamiento, desempacar las decoraciones, armar el árbol y colocar luces.
+          - generic [ref=e459]:
+            - generic [ref=e460]: 🍂
+            - heading "Rastrillado y embolsado de hojas" [level=3] [ref=e461]
+            - paragraph [ref=e462]:
+              - strong [ref=e463]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e464]: Rastrilla las hojas caídas en montones y mételas en bolsas para su recolección.
+          - generic [ref=e465]:
+            - generic [ref=e466]: 🍽️
+            - heading "Cargar el lavavajillas" [level=3] [ref=e467]
+            - paragraph [ref=e468]:
+              - strong [ref=e469]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e470]: Toma los platos sucios y colócalos en el lavavajillas para limpiarlos. Una vez lleno, agrega el detergente.
+          - generic [ref=e471]:
+            - generic [ref=e472]: ✉️
+            - heading "Clasificación de correspondencia" [level=3] [ref=e473]
+            - paragraph [ref=e474]:
+              - strong [ref=e475]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e476]: Clasificar la correspondencia y los paquetes entrantes, abrir y distribuir los avisos o facturas por lugar.
+          - generic [ref=e477]:
+            - generic [ref=e478]: 📦
+            - heading "Empacar una habitación" [level=3] [ref=e479]
+            - paragraph [ref=e480]:
+              - strong [ref=e481]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e482]: Reúne cajas y materiales de empaque, envuelve y empaca todos los objetos de una habitación para moverla o guardarla.
+          - generic [ref=e483]:
+            - generic [ref=e484]: 🧳
+            - heading "Hacer la maleta" [level=3] [ref=e485]
+            - paragraph [ref=e486]:
+              - strong [ref=e487]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e488]: Colocar la ropa, enrollar y doblar las prendas, empacar artículos de tocador y accesorios en una maleta.
+          - generic [ref=e489]:
+            - generic [ref=e490]: 🎉
+            - heading "Limpieza después de la fiesta" [level=3] [ref=e491]
+            - paragraph [ref=e492]:
+              - strong [ref=e493]: "Categoría:"
+              - text: Eventos y Reuniones en Casa
+            - paragraph [ref=e494]: Retire las decoraciones, elimine la basura del área del evento y retire los platos y vasos sucios.
+          - generic [ref=e495]:
+            - generic [ref=e496]: 🎪
+            - heading "Preparación y desmontaje de eventos" [level=3] [ref=e497]
+            - paragraph [ref=e498]:
+              - strong [ref=e499]: "Categoría:"
+              - text: Eventos y Reuniones en Casa
+            - paragraph [ref=e500]: Prepara tu hogar para una fiesta o reunión de principio a fin, y luego limpia y restaura el orden.
+          - generic [ref=e501]:
+            - generic [ref=e502]: 🎨
+            - heading "Reparar y pintar paredes" [level=3] [ref=e503]
+            - paragraph [ref=e504]:
+              - strong [ref=e505]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e506]: Rellenar y lijar los agujeros o abolladuras de una pared, luego aplicar imprimación y pintura.
+          - generic [ref=e507]:
+            - generic [ref=e508]: 🐾
+            - heading "Rutina de cuidado de mascotas" [level=3] [ref=e509]
+            - paragraph [ref=e510]:
+              - strong [ref=e511]: "Categoría:"
+              - text: Mascotas y Animales
+            - paragraph [ref=e512]: Cepillar, bañar, limpiar el área o jaula de la mascota y reponer alimentos y suministros frescos.
+          - generic [ref=e513]:
+            - generic [ref=e514]: 🍽️
+            - heading "Alimentación de mascotas" [level=3] [ref=e515]
+            - paragraph [ref=e516]:
+              - strong [ref=e517]: "Categoría:"
+              - text: Mascotas y Animales
+            - paragraph [ref=e518]: Llena el plato de comida y renueva el agua limpia para una mascota. Lavar el plato si es necesario.
+          - generic [ref=e519]:
+            - generic [ref=e520]: 🏊
+            - heading "Limpieza de piscina (retirar residuos)" [level=3] [ref=e521]
+            - paragraph [ref=e522]:
+              - strong [ref=e523]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e524]: Retirar hojas y residuos de la superficie de la piscina con una red y vaciar el skimmer.
+          - generic [ref=e525]:
+            - generic [ref=e526]: 🌱
+            - heading "Arrancar malezas a mano" [level=3] [ref=e527]
+            - paragraph [ref=e528]:
+              - strong [ref=e529]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e530]: Arrancar las malezas de los jardines y bordes a mano o con una horquilla de jardinería.
+          - generic [ref=e531]:
+            - generic [ref=e532]: ⛽
+            - heading "Cargar Gasolina" [level=3] [ref=e533]
+            - paragraph [ref=e534]:
+              - strong [ref=e535]: "Categoría:"
+              - text: Mandados
+            - paragraph [ref=e536]: Cargar gasolina en la gasolinera, y limpiar el interior del auto o el parabrisas mientras se llena.
+          - generic [ref=e537]:
+            - generic [ref=e538]: 💡
+            - heading "Cambio de Focos y Baterías" [level=3] [ref=e539]
+            - paragraph [ref=e540]:
+              - strong [ref=e541]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e542]: Recorrer las habitaciones reemplazando focos quemados y cambiando las pilas de controles o sensores.
+          - generic [ref=e543]:
+            - generic [ref=e544]: 🚿
+            - heading "Reemplazar cabezal de ducha" [level=3] [ref=e545]
+            - paragraph [ref=e546]:
+              - strong [ref=e547]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e548]: Cerrar el paso del agua, desenroscar el cabezal de ducha o aireador viejo, instalar el nuevo y verificar fugas.
+          - generic [ref=e549]:
+            - generic [ref=e550]: 🍴
+            - heading "Poner la mesa" [level=3] [ref=e551]
+            - paragraph [ref=e552]:
+              - strong [ref=e553]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e554]: Colocar los platos, cubiertos, vasos y servilletas en sus posiciones correctas para una comida.
+          - generic [ref=e555]:
+            - generic [ref=e556]: ❄️
+            - heading "Palear nieve (Shoveling Snow)" [level=3] [ref=e557]
+            - paragraph [ref=e558]:
+              - strong [ref=e559]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e560]: Limpiar la nieve de entradas de autos, caminerías, escalones y accesos usando una pala para nieve.
+          - generic [ref=e561]:
+            - generic [ref=e562]: ♻️
+            - heading "Separar reciclables en contenedores" [level=3] [ref=e563]
+            - paragraph [ref=e564]:
+              - strong [ref=e565]: "Categoría:"
+              - text: Orden y Limpieza
+            - paragraph [ref=e566]: Separar los materiales reciclables en los contenedores correctos según el tipo de material (plástico, vidrio, papel).
+          - generic [ref=e567]:
+            - generic [ref=e568]: 🌿
+            - heading "Esparcir Mantillo" [level=3] [ref=e569]
+            - paragraph [ref=e570]:
+              - strong [ref=e571]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e572]: Palear y esparcir mantillo u otro material similar de manera uniforme sobre el suelo de jardines o macetas.
+          - generic [ref=e573]:
+            - generic [ref=e574]: 🪵
+            - heading "Apilar leña" [level=3] [ref=e575]
+            - paragraph [ref=e576]:
+              - strong [ref=e577]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e578]: Apilar leña partida en una pila o rejilla ordenada y estable para su almacenamiento y secado.
+          - generic [ref=e579]:
+            - generic [ref=e580]: 🧹
+            - heading "Barrer el porche (Sweep the porch)" [level=3] [ref=e581]
+            - paragraph [ref=e582]:
+              - strong [ref=e583]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e584]: Barrer la suciedad y desechos del porche, patio o terraza usando una escoba y recoger los restos.
+          - generic [ref=e585]:
+            - generic [ref=e586]: 🗑️
+            - heading "Sacar la basura" [level=3] [ref=e587]
+            - paragraph [ref=e588]:
+              - strong [ref=e589]: "Categoría:"
+              - text: Orden y Limpieza
+            - paragraph [ref=e590]: Retirar la bolsa de basura llena del contenedor, llevarla al basurero exterior y reemplazar la bolsa.
+          - generic [ref=e591]:
+            - generic [ref=e592]: 🔧
+            - heading "Ajustar herrajes de gabinetes" [level=3] [ref=e593]
+            - paragraph [ref=e594]:
+              - strong [ref=e595]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e596]: Aprieta y ajusta bisagras, manijas y perillas sueltas en gabinetes y puertas de la cocina o baño.
+          - generic [ref=e597]:
+            - generic [ref=e598]: 🧸
+            - heading "Recoger y organizar juguetes" [level=3] [ref=e599]
+            - paragraph [ref=e600]:
+              - strong [ref=e601]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e602]: Recoger los juguetes dispersos y devolverlos a sus cajas, estantes y lugares de almacenamiento designados.
+          - generic [ref=e603]:
+            - generic [ref=e604]: ✂️
+            - heading "Recortar seto / podar árboles" [level=3] [ref=e605]
+            - paragraph [ref=e606]:
+              - strong [ref=e607]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e608]: Recortar y dar forma a un seto o árbol con tijeras de mano y recoger los recortes resultantes.
+          - generic [ref=e609]:
+            - generic [ref=e610]: 🍽️
+            - heading "Vaciar el lavavajillas y guardar" [level=3] [ref=e611]
+            - paragraph [ref=e612]:
+              - strong [ref=e613]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e614]: Retirar los platos limpios del lavavajillas y devolver cada artículo a su gabinete o cajón correspondiente.
+          - generic [ref=e615]:
+            - generic [ref=e616]: 📦
+            - heading "Desempacar y acomodar" [level=3] [ref=e617]
+            - paragraph [ref=e618]:
+              - strong [ref=e619]: "Categoría:"
+              - text: Organización y Almacenamiento
+            - paragraph [ref=e620]: Trae las cajas, desempaca, arma los muebles, cuelga los artículos y deja la habitación lista para usar.
+          - generic [ref=e621]:
+            - generic [ref=e622]: 🐕
+            - heading "Pasear al perro" [level=3] [ref=e623]
+            - paragraph [ref=e624]:
+              - strong [ref=e625]: "Categoría:"
+              - text: Mascotas y Animales
+            - paragraph [ref=e626]: Lleva al perro a su paseo habitual. Trae la correa y las bolsas para desechos, siguiendo la ruta normal.
+          - generic [ref=e627]:
+            - generic [ref=e628]: 🌱
+            - heading "Regar plantas de interior (Water Houseplants)" [level=3] [ref=e629]
+            - paragraph [ref=e630]:
+              - strong [ref=e631]: "Categoría:"
+              - text: Mantenimiento del Hogar y Proyectos
+            - paragraph [ref=e632]: Regar las plantas de interior al nivel adecuado y limpiar los drenajes o quitar las hojas caídas.
+          - generic [ref=e633]:
+            - generic [ref=e634]: 🥖
+            - heading "Panadería - amasar/extender" [level=3] [ref=e635]
+            - paragraph [ref=e636]:
+              - strong [ref=e637]: "Categoría:"
+              - text: Cocina, Preparación de Alimentos y Vajilla
+            - paragraph [ref=e638]: Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear o cocinar.
+          - generic [ref=e639]:
+            - generic [ref=e640]: 🚿
+            - heading "Limpiar el baño" [level=3] [ref=e641]
+            - paragraph [ref=e642]:
+              - strong [ref=e643]: "Categoría:"
+              - text: Orden y Limpieza
+            - paragraph [ref=e644]: Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y reponer toallas.
+          - generic [ref=e645]:
+            - generic [ref=e646]: 🚗
+            - heading "Limpieza del interior del auto" [level=3] [ref=e647]
+            - paragraph [ref=e648]:
+              - strong [ref=e649]: "Categoría:"
+              - text: Cuidado del Vehículo Personal
+            - paragraph [ref=e650]: "Realiza una limpieza y organización del interior de un auto, de principio a fin: aspirado, trapos, organizado."
+          - generic [ref=e651]:
+            - generic [ref=e652]: 🌻
+            - heading "Jardinería" [level=3] [ref=e653]
+            - paragraph [ref=e654]:
+              - strong [ref=e655]: "Categoría:"
+              - text: Exterior y Jardín
+            - paragraph [ref=e656]: Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o colocar mantillo en las camas.
+          - generic [ref=e657]:
+            - generic [ref=e658]: 🛍️
+            - heading "Hacer compras (Shopping)" [level=3] [ref=e659]
+            - paragraph [ref=e660]:
+              - strong [ref=e661]: "Categoría:"
+              - text: Mandados
+            - paragraph [ref=e662]: Ir a comprar víveres, artículos para el hogar o ropa, buscar y seleccionar productos en las góndolas.
+    - generic [ref=e663]:
+      - generic [ref=e664]:
+        - generic [ref=e665]: "04.5"
+        - generic [ref=e666]:
+          - generic [ref=e667]: Reglas de grabación y duración
+          - heading "Videos de 1 a 30 minutos · Alarma y auto-stop" [level=2] [ref=e668]
+      - paragraph [ref=e669]: Cada clip debe cumplir el rango de duración establecido. La app controla automáticamente los límites.
+      - generic [ref=e670]:
+        - generic [ref=e671]:
+          - generic [ref=e672]: ⏱️
+          - heading "Rango de duración" [level=3] [ref=e673]
+          - list [ref=e674]:
+            - listitem [ref=e675]:
+              - strong [ref=e676]: "Mínimo:"
+              - text: 1 minuto por clip.
+            - listitem [ref=e677]:
+              - strong [ref=e678]: "Máximo:"
+              - text: 30 minutos por clip.
+            - listitem [ref=e679]: Los clips fuera de este rango son descartados automáticamente.
+        - generic [ref=e680]:
+          - generic [ref=e681]: 🔔
+          - heading "Alarma y auto-stop" [level=3] [ref=e682]
+          - list [ref=e683]:
+            - listitem [ref=e684]:
+              - text: "Al acercarte al límite verás el aviso:"
+              - emphasis [ref=e685]: "\"Casi alcanzas el límite máximo de grabación\"."
+            - listitem [ref=e686]:
+              - text: Al llegar a los
+              - strong [ref=e687]: 30 minutos exactos
+              - text: suena una alarma.
+            - listitem [ref=e688]:
+              - text: El video se
+              - strong [ref=e689]: detiene automáticamente
+              - text: y debes guardarlo.
+        - generic [ref=e690]:
+          - generic [ref=e691]: 🔁
+          - heading "Continuar y repetir" [level=3] [ref=e692]
+          - list [ref=e693]:
+            - listitem [ref=e694]:
+              - text: Después de guardar, puedes iniciar un
+              - strong [ref=e695]: nuevo video
+              - text: para continuar la misma tarea.
+            - listitem [ref=e696]:
+              - text: Puedes
+              - strong [ref=e697]: repetir la misma actividad
+              - text: cuantas veces necesites.
+            - listitem [ref=e698]: Cada clip es independiente y debe cumplir el rango de 1-30 minutos.
+    - generic [ref=e699]:
+      - generic [ref=e700]:
+        - generic [ref=e701]: "05"
+        - generic [ref=e702]:
+          - generic [ref=e703]: Configuración del head mount
+          - heading "Cómo montar el teléfono" [level=2] [ref=e704]
+      - paragraph [ref=e705]: El teléfono debe montarse en una correa para la cabeza (head mount), a la altura de la frente u ojos, con la cámara apuntando hacia abajo aproximadamente 45 grados.
+      - generic [ref=e706]:
+        - img "Ejemplo de configuración del head mount" [ref=e708]
+        - generic [ref=e709]:
+          - heading "i Instrucciones de montaje" [level=3] [ref=e710]:
+            - generic [ref=e711]: i
+            - text: Instrucciones de montaje
+          - generic [ref=e712]:
+            - generic [ref=e713]: "1"
+            - generic [ref=e714]:
+              - strong [ref=e715]: Smartphone montado en head mount
+              - text: a la altura de la frente u ojos.
+          - generic [ref=e716]:
+            - generic [ref=e717]: "2"
+            - generic [ref=e718]:
+              - strong [ref=e719]: Cámara apuntando hacia abajo
+              - text: con un ángulo aproximado de 45 grados.
+          - generic [ref=e720]:
+            - generic [ref=e721]: "3"
+            - generic [ref=e722]:
+              - strong [ref=e723]: Brazos y manos completamente visibles
+              - text: durante toda la actividad.
+          - generic [ref=e724]:
+            - generic [ref=e725]: ✕
+            - generic [ref=e726]:
+              - strong [ref=e727]: No sostengas el teléfono con la mano.
+              - text: Ambas manos deben permanecer libres para realizar la tarea.
+              - generic [ref=e728]: ❌ Si el teléfono es sostenido con la mano, el video será rechazado.
+          - generic [ref=e729]:
+            - generic [ref=e730]: ✕
+            - generic [ref=e731]:
+              - strong [ref=e732]: No apoyes el teléfono en ninguna superficie.
+              - text: Debe permanecer en la cabeza durante toda la grabación.
+              - generic [ref=e733]: ❌ Si se detecta que fue apoyado, también será rechazado.
+    - generic [ref=e734]:
+      - generic [ref=e735]:
+        - generic [ref=e736]: "06"
+        - generic [ref=e737]:
+          - generic [ref=e738]: Configuración de la cámara
+          - heading "Ajustes técnicos del smartphone" [level=2] [ref=e739]
+      - paragraph [ref=e740]: Antes de grabar, configura tu cámara con estos ajustes. Es importante hacerlo desde el principio para evitar problemas con la calidad.
+      - table [ref=e742]:
+        - rowgroup [ref=e743]:
+          - row [ref=e744]:
+            - columnheader "Parámetro" [ref=e745]
+            - columnheader "Especificación" [ref=e746]
+            - columnheader "Requisito" [ref=e747]
+        - rowgroup [ref=e748]:
+          - row [ref=e749]:
+            - cell "Resolución" [ref=e750]
+            - cell "1920×1080 (Full HD) como mínimo." [ref=e752]
+            - cell "★ Obligatorio" [ref=e754]
+          - row [ref=e756]:
+            - cell "Frame rate (FPS)" [ref=e757]
+            - cell "30 FPS como mínimo (60 FPS recomendado)." [ref=e759]
+            - cell "★ Obligatorio" [ref=e761]
+          - row [ref=e763]:
+            - cell "Orientación" [ref=e764]
+            - cell "Horizontal (landscape), nunca vertical." [ref=e766]
+            - cell "✕ Rechazo si vertical" [ref=e768]
+          - row [ref=e770]:
+            - cell "Zoom" [ref=e771]
+            - cell "0.5× o 0.6× para campo de visión amplio." [ref=e773]
+            - cell "★ Obligatorio" [ref=e775]
+          - row [ref=e777]:
+            - cell "Modo de grabación" [ref=e778]
+            - cell "Normal, sin cámara lenta." [ref=e780]
+            - cell "✕ Rechazo si slow-motion" [ref=e782]
+          - row [ref=e784]:
+            - cell "Edición" [ref=e785]
+            - cell "Sin filtros, cortes ni efectos. Video crudo directo de la cámara." [ref=e787]
+            - cell "✕ Rechazo si editado" [ref=e789]
+      - generic [ref=e795]:
+        - 'heading "Importante: Zoom correcto" [level=3] [ref=e796]'
+        - paragraph [ref=e797]: Configura el zoom en 0.5× o 0.6× antes de empezar a grabar. Si las manos no se ven claramente, el zoom está incorrecto y el video no será aprobado.
+    - generic [ref=e798]:
+      - generic [ref=e799]:
+        - generic [ref=e800]: "07"
+        - generic [ref=e801]:
+          - generic [ref=e802]: Visibilidad de manos y cámara
+          - heading "Mantén las manos siempre en cuadro" [level=2] [ref=e803]
+      - paragraph [ref=e804]: Posiciona la cámara ligeramente hacia abajo para mantener las manos visibles. Todos tus movimientos deben estar dentro del frame.
+      - generic [ref=e805]:
+        - generic [ref=e806]:
+          - generic [ref=e807]:
+            - generic [ref=e808]: ✓
+            - generic [ref=e809]: Lo que está bien
+          - list [ref=e810]:
+            - listitem [ref=e811]:
+              - text: +
+              - strong [ref=e812]: Manos y brazos visibles
+              - text: durante toda la tarea, sin ocultarse.
+            - listitem [ref=e813]: + Es aceptable que solo una mano sea visible si la tarea requiere el uso de una.
+            - listitem [ref=e814]: + Puedes mover la cabeza naturalmente al caminar o cambiar de habitación.
+        - generic [ref=e815]:
+          - generic [ref=e816]:
+            - generic [ref=e817]: ✕
+            - generic [ref=e818]: Lo que debes evitar
+          - list [ref=e819]:
+            - listitem [ref=e820]:
+              - text: −
+              - strong [ref=e821]: No hagas movimientos bruscos.
+              - text: El video debe ser fluido y natural.
+            - listitem [ref=e822]:
+              - text: −
+              - strong [ref=e823]: No tapes la cámara con tu cuerpo o ropa.
+              - text: Esto oculta lo que necesitamos registrar.
+            - listitem [ref=e824]: − No cambies la posición del head mount durante la grabación.
+    - generic [ref=e825]:
+      - generic [ref=e826]:
+        - generic [ref=e827]: "08"
+        - generic [ref=e828]:
+          - generic [ref=e829]: Secuencia de interacción
+          - heading "Captura la acción completa" [level=2] [ref=e830]
+      - paragraph [ref=e831]: "Cuando agarres un objeto durante la grabación, asegúrate de capturar toda la interacción. Cada acción debe incluir una secuencia completa:"
+      - generic [ref=e832]:
+        - generic [ref=e833]:
+          - generic [ref=e834]:
+            - generic [ref=e835]: "1"
+            - generic [ref=e836]: Paso 1
+            - generic [ref=e837]: Agarre
+            - generic [ref=e838]: Agarra el objeto completamente en cuadro.
+          - generic [ref=e839]:
+            - generic [ref=e840]: "2"
+            - generic [ref=e841]: Paso 2
+            - generic [ref=e842]: Sostener
+            - generic [ref=e843]: Mantén el objeto visible mientras lo utilizas.
+          - generic [ref=e844]:
+            - generic [ref=e845]: "3"
+            - generic [ref=e846]: Paso 3
+            - generic [ref=e847]: Colocar
+            - generic [ref=e848]: Coloca el objeto en su lugar sin salir del cuadro.
+          - generic [ref=e849]:
+            - generic [ref=e850]: "4"
+            - generic [ref=e851]: Paso 4
+            - generic [ref=e852]: Resultado final
+            - generic [ref=e853]: Muestra el resultado completado de la tarea.
+        - generic [ref=e857]:
+          - strong [ref=e858]: "Ejemplo:"
+          - text: al doblar ropa, levanta y dobla una prenda a la vez manteniéndola completamente en cuadro. Solo pasa a la siguiente después de ubicar la anterior en su lugar.
+        - generic [ref=e859]:
+          - strong [ref=e862]: Una tarea = un solo clip.
+          - text: No cortes a mitad de la tarea. Los tiempos de duración dependen del proyecto.
+    - generic [ref=e863]:
+      - generic [ref=e864]:
+        - generic [ref=e865]: "09"
+        - generic [ref=e866]:
+          - generic [ref=e867]: Iluminación
+          - heading "Condiciones de luz aceptadas" [level=2] [ref=e868]
+      - paragraph [ref=e869]: "La iluminación afecta directamente la aprobación de tus videos. Ten en cuenta estas condiciones:"
+      - generic [ref=e870]:
+        - generic [ref=e871]:
+          - heading "Aceptadas" [level=3] [ref=e872]
+          - list [ref=e875]:
+            - listitem [ref=e876]: ✓ Iluminación brillante, luz natural o artificial intensa.
+            - listitem [ref=e877]: ✓ Iluminación baja pero no oscuridad total — se deben ver los detalles.
+            - listitem [ref=e878]: ✓ Alto contraste con combinación de luz y sombra.
+        - generic [ref=e879]:
+          - heading "No aceptadas" [level=3] [ref=e880]
+          - list [ref=e884]:
+            - listitem [ref=e885]: ✕ Luces parpadeantes — no grabes con iluminación intermitente.
+            - listitem [ref=e886]: ✕ Sobreexposición — evita zonas completamente blancas sin detalle.
+            - listitem [ref=e887]: ✕ Oscuridad extrema — si no se ven claramente las manos, no será aprobado.
+    - generic [ref=e888]:
+      - generic [ref=e889]:
+        - generic [ref=e890]: "08"
+        - generic [ref=e891]:
+          - generic [ref=e892]: Reglas de edición
+          - heading "Los videos deben ser crudos" [level=2] [ref=e893]
+      - paragraph [ref=e894]:
+        - text: Los videos deben ser grabaciones sin procesar, tal como salen de la cámara.
+        - strong [ref=e895]: Cualquier modificación posterior a la grabación resulta en rechazo automático.
+      - generic [ref=e896]:
+        - generic [ref=e897]:
+          - generic [ref=e898]:
+            - generic [ref=e899]: ✓
+            - heading "Video crudo — Permitido" [level=3] [ref=e900]
+          - list [ref=e901]:
+            - listitem [ref=e902]: ✓ Grabación continua sin cortes ni pausas innecesarias.
+            - listitem [ref=e903]: ✓ Configuración de cámara estándar, sin filtros ni efectos.
+            - listitem [ref=e904]: ✓ Video directo del dispositivo sin procesamiento posterior.
+        - generic [ref=e905]:
+          - generic [ref=e906]:
+            - generic [ref=e907]: ✕
+            - heading "Edición — Rechazo automático" [level=3] [ref=e908]
+          - list [ref=e909]:
+            - listitem [ref=e910]:
+              - text: ✕
+              - strong [ref=e911]: No cortes los videos.
+              - text: Deben ser continuos del principio al final.
+            - listitem [ref=e912]:
+              - text: ✕
+              - strong [ref=e913]: No agregues filtros
+              - text: de ningún tipo.
+            - listitem [ref=e914]:
+              - text: ✕
+              - strong [ref=e915]: No corrijas color,
+              - text: brillo ni contraste.
+            - listitem [ref=e916]:
+              - text: ✕
+              - strong [ref=e917]: No añadas texto, superposiciones ni efectos.
+    - generic [ref=e918]:
+      - generic [ref=e919]:
+        - generic [ref=e920]: "09"
+        - generic [ref=e921]:
+          - generic [ref=e922]: Criterios de rechazo
+          - heading "Errores que resultan en rechazo automático" [level=2] [ref=e923]
+      - paragraph [ref=e924]:
+        - text: Cualquiera de los siguientes errores resulta en
+        - strong [ref=e925]: rechazo automático sin posibilidad de apelación
+        - text: "ni pago. Verifica esto antes de subir:"
+      - table [ref=e927]:
+        - rowgroup [ref=e928]:
+          - row [ref=e929]:
+            - columnheader [ref=e930]
+            - columnheader "Error" [ref=e931]
+            - columnheader "Descripción" [ref=e932]
+        - rowgroup [ref=e933]:
+          - row [ref=e934]:
+            - cell "!" [ref=e935]
+            - cell "Inactividad" [ref=e937]
+            - cell "Pausas mayores a 3 segundos. Debe haber movimiento constante realizando la tarea." [ref=e939]
+          - row [ref=e941]:
+            - cell "!" [ref=e942]
+            - cell "Cara visible" [ref=e944]
+            - cell "Cualquier rostro, reflejo o fotografía de personas es motivo de rechazo inmediato." [ref=e946]
+          - row [ref=e948]:
+            - cell "!" [ref=e949]
+            - cell "Documentos personales" [ref=e951]
+            - cell "No deben aparecer DNI, datos de celular, correos electrónicos o números personales." [ref=e953]
+          - row [ref=e955]:
+            - cell "!" [ref=e956]
+            - cell "Grabación vertical" [ref=e958]
+            - cell "Videos en modo retrato (vertical) son rechazados automáticamente." [ref=e960]
+          - row [ref=e962]:
+            - cell "!" [ref=e963]
+            - cell "Cámara lenta" [ref=e965]
+            - cell "Videos en slow-motion no son aceptables bajo ninguna circunstancia." [ref=e967]
+          - row [ref=e969]:
+            - cell "!" [ref=e970]
+            - cell "Sin head mount" [ref=e972]
+            - cell "Si se detecta que el teléfono fue sostenido con la mano o apoyado en una superficie." [ref=e974]
+          - row [ref=e976]:
+            - cell "!" [ref=e977]
+            - cell "Zoom incorrecto" [ref=e979]
+            - cell "Si el zoom está en 1× o superior y no se ven claramente manos y brazos." [ref=e981]
+          - row [ref=e983]:
+            - cell "!" [ref=e984]
+            - cell "Video invertido" [ref=e986]
+            - cell "Videos grabados boca abajo son rechazados directamente." [ref=e988]
+          - row [ref=e990]:
+            - cell "!" [ref=e991]
+            - cell "Video borroso" [ref=e993]
+            - cell "Clips desenfocados o con exceso de blur no son aceptables." [ref=e995]
+          - row [ref=e997]:
+            - cell "!" [ref=e998]
+            - cell "Video editado" [ref=e1000]
+            - cell "Cualquier corte, filtro, efecto o modificación posterior a la grabación." [ref=e1002]
+    - generic [ref=e1005]:
+      - heading "¿Listo para entrenar a la IA del futuro?" [level=2] [ref=e1006]
+      - paragraph [ref=e1007]: Forma parte del equipo ByP Solutions. Completa tu postulación hoy mismo y comienza a generar ingresos en dólares desde la comodidad de tu hogar.
+      - link "Aplica hoy" [ref=e1008] [cursor=pointer]:
+        - /url: https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/
+  - contentinfo [ref=e1011]:
+    - generic [ref=e1012]:
+      - generic [ref=e1013]: ByP Solutions
+      - generic [ref=e1015]: Operadores IA · Venezuela
+      - link "contacto@bysolutions.com" [ref=e1017] [cursor=pointer]:
+        - /url: mailto:contacto@bysolutions.com
+      - generic [ref=e1019]: © 2025 ByP Solutions. Derechos reservados.
+      - generic [ref=e1021]: Guía del Operador POV · v1.0
