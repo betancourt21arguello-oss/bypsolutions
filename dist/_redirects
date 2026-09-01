@@ -20,6 +20,9 @@
 # ---------- AITRAINER - Reclutador (Next.js export) ----------
 /aitrainer/reclutador/* /aitrainer/reclutador/index.html 200
 
+# ---------- AITRAINER - Gana con IA (Next.js export) ----------
+/aitrainer/gana-con-ia/* /aitrainer/gana-con-ia/index.html 200
+
 # ---------- MEDIA (assets estáticos) ----------
 /aitrainer/media/* /aitrainer/media/:splat 200
 

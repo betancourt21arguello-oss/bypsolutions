@@ -98,6 +98,25 @@ if (!vendedorSrc) {
   console.log(`copy-for-deploy vendedor: copied from ${vendedorSrc}`);
 }
 
+const ganaConIaDst = "dist/aitrainer/gana-con-ia";
+const ganaConIaCandidates = [
+  "aitrainer/gana-con-ia/out",
+  "aitrainer/gana-con-ia/dist/aitrainer/gana-con-ia",
+];
+const ganaConIaSrc = ganaConIaCandidates.find((p) => existsSync(p));
+
+if (!ganaConIaSrc) {
+  console.warn(
+    `copy-for-deploy gana-con-ia: no build output found (looked in ${ganaConIaCandidates.join(", ")}). ` +
+      `Skipping copy and keeping the committed dist/aitrainer/gana-con-ia/ output.`
+  );
+} else {
+  rmSync(ganaConIaDst, { force: true, recursive: true });
+  mkdirSync(dirname(ganaConIaDst), { recursive: true });
+  cpSync(ganaConIaSrc, ganaConIaDst, { recursive: true });
+  console.log(`copy-for-deploy gana-con-ia: copied from ${ganaConIaSrc}`);
+}
+
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
 try {
