@@ -12,6 +12,9 @@
 /crm/* /crm/index.html 200
 
 # ---------- AITRAINER - CRM Reclutadores ----------
+# Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
+/aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+# SPA fallback: todo lo demás redirige a index.html
 /aitrainer/crm/* /aitrainer/crm/index.html 200
 
 # ---------- AITRAINER - Reclutador (Next.js export) ----------
