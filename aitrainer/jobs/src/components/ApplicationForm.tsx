@@ -38,7 +38,7 @@ const STEPS = [
 ];
 
 export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props) {
-  const [step, setStep] = useState(0);
+      const [step, setStep] = useState(0); // 0 = intro, 1..N = form steps
   const [dir, setDir] = useState(1);
   const [form, setForm] = useState<FormData>(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
@@ -48,13 +48,13 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const canNext = () => {
-    if (step === 0) return !!(form.nombre_completo_propietario.trim() && form.nombre_comercial.trim() && form.rif_comercial.trim());
-    if (step === 1) return form.cantidad_empleados !== null && form.cantidad_trabajadores_interesados !== null && form.horas_por_persona !== null;
+        if (step === 1) return !!(form.nombre_completo_propietario.trim() && form.nombre_comercial.trim() && form.rif_comercial.trim());
+        if (step === 2) return form.cantidad_empleados !== null && form.cantidad_trabajadores_interesados !== null && form.horas_por_persona !== null;
     return true;
   };
 
-  const next = () => { setDir(1); setStep((s) => Math.min(s + 1, STEPS.length - 1)); };
-  const prev = () => { setDir(-1); setStep((s) => Math.max(s - 1, 0)); };
+  const next = () => { setDir(1); setStep((s) => Math.min(s + 1, STEPS.length)); };
+  const prev = () => { setDir(-1); setStep((s) => Math.max(s, 1)); };
 
   const handleSubmit = async () => {
     setError("");
@@ -83,43 +83,124 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
     }
   };
 
-  return (
-<div className="mx-auto max-w-2xl px-6 py-16">
-      {/* Progress bar */}
-      <div className="mb-10">
-        <div className="flex items-center justify-between mb-2">
-          {/* Progress step circles */}
-          {STEPS.map((s, i) => (
-            <div key={s.label} className="flex flex-col items-center">
-              <div
-                className={cn(
-                  "flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-all",
-                  i < step ? "bg-sky-500 text-white border-2 border-sky-500" : i === step
-                    ? "border-2 border-sky-500 text-sky-600 bg-white"
-                    : "border-2 border-sky-200 text-slate-400 bg-white"
-                )}
-              >
-                {i < step ? (
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                ) : i + 1}
-              </div>
-              <span className={cn("mt-1.5 text-xs hidden sm:block", i === step ? "text-sky-600 font-medium" : "text-slate-500")}>{s.label}</span>
-            </div>
-          ))}
-        </div>
-        <div className="relative h-1 rounded-full bg-sky-100 overflow-hidden">
+    return (
+    <div className="mx-auto max-w-2xl px-6 py-16">
+      {/* ─── Intro screen (step 0) ─── */}
+      {step === 0 && (
+        <AnimatePresence mode="wait">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-blue-400"
-            initial={false}
-            animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
-            transition={{ type: "spring", stiffness: 200, damping: 25 }}
-          />
+            key="intro"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ type: "spring", stiffness: 260, damping: 28 }}
+            className="space-y-8 text-center"
+          >
+            <div className="flex justify-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-200 to-blue-100 text-3xl">
+                ⭐
+              </div>
+            </div>
+
+            <h2 className="text-2xl font-extrabold text-slate-800">
+              Tu equipo ya realiza{" "}
+              <span className="text-sky-700">
+                {selectedActivities.join(", ")}
+              </span>
+              .
+            </h2>
+            <p className="mx-auto max-w-lg text-slate-600">
+              Todos los días. Ahora puedes convertir esa dedicación diaria en un
+              ingreso extra mientras ayudas a entrenar la tecnología del futuro.
+            </p>
+
+            <div className="space-y-5 text-left">
+              <div className="flex gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                  1
+                </div>
+                <div>
+                  <h3 className="font-semibold text-slate-700">El proceso</h3>
+                  <p className="text-sm text-slate-500">
+                    El operador realiza su labor habitual usando un soporte de
+                    cabeza con un celular, grabando sus tareas en primera
+                    persona.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                  2
+                </div>
+                <div>
+                  <h3 className="font-semibold text-slate-700">
+                    La compensación
+                  </h3>
+                  <p className="text-sm text-slate-500">
+                    Pagamos <strong>$3 por cada hora de video aprobada</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
+                  3
+                </div>
+                <div>
+                  <h3 className="font-semibold text-slate-700">Comenzar</h3>
+                  <p className="text-sm text-slate-500">
+                    Completa el siguiente formulario con los datos de tu empresa
+                    para comenzar.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      {/* ─── Progress bar (hidden on intro) ─── */}
+      {step > 0 && (
+        <div className="mb-10">
+          <div className="flex items-center justify-between mb-2">
+            {STEPS.map((s, i) => {
+              const si = i + 1;
+              return (
+                <div key={s.label} className="flex flex-col items-center">
+                  <div
+                    className={cn(
+                      "flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-all",
+                      si < step
+                        ? "bg-sky-500 text-white border-2 border-sky-500"
+                        : si === step
+                        ? "border-2 border-sky-500 text-sky-600 bg-white"
+                        : "border-2 border-sky-200 text-slate-400 bg-white"
+                    )}
+                  >
+                    {si < step ? (
+                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    ) : si}
+                  </div>
+                  <span className={cn("mt-1.5 text-xs hidden sm:block", si === step ? "text-sky-600 font-medium" : "text-slate-500")}>{s.label}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="relative h-1 rounded-full bg-sky-100 overflow-hidden">
+            <motion.div
+              className="h-full rounded-full bg-gradient-to-r from-sky-500 to-blue-400"
+              initial={false}
+              animate={{ width: `${(step / STEPS.length) * 100}%` }}
+              transition={{ type: "spring", stiffness: 200, damping: 25 }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-slate-500 text-right">{STEPS[step - 1].description}</p>
         </div>
-        <p className="mt-2 text-xs text-slate-500 text-right">{STEPS[step].description}</p>
-      </div>
-{/* Step content */}
+      )}
+          {/* Step content */}
       <AnimatePresence mode="wait">
         <motion.div
           key={step}
@@ -129,8 +210,8 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
           transition={{ type: "spring", stiffness: 260, damping: 28 }}
           className="space-y-6"
         >
-          {/* Step 0: Datos del negocio */}
-          {step === 0 && (
+          {/* Step 1: Datos del negocio */}
+          {step === 1 && (
             <>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-600">Nombre completo del propietario</label>
@@ -155,8 +236,8 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
               </div>
             </>
           )}
-{/* Step 1: Equipo y grabación */}
-          {step === 1 && (
+          {/* Step 2: Equipo y grabación */}
+          {step === 2 && (
             <>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-600">Cantidad de empleados</label>
@@ -188,8 +269,8 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
               </div>
             </>
           )}
-{/* Step 2: Ubicación y motivación */}
-          {step === 2 && (
+          {/* Step 3: Ubicación y motivación */}
+          {step === 3 && (
             <>
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-600">Dirección del negocio</label>
@@ -228,10 +309,10 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
 </motion.div>
       </AnimatePresence>
 
-      {/* Navigation */}
+            {/* Navigation */}
       <div className="mt-8 flex items-center justify-between gap-4">
         <div>
-          {step > 0 ? (
+          {step > 1 ? (
             <button onClick={prev} className="rounded-xl border border-sky-200 px-5 py-2.5 text-sm font-medium text-slate-500 transition-all hover:border-sky-400 hover:text-sky-700">
               ← Anterior
             </button>
@@ -243,10 +324,10 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
         </div>
         <div className="flex items-center gap-3">
           {error && <p className="text-sm text-red-400">{error}</p>}
-          {step < STEPS.length - 1 ? (
-            <button onClick={next} disabled={!canNext()}
+          {step < STEPS.length ? (
+            <button onClick={next} disabled={step > 0 && !canNext()}
               className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-300/50 transition-all hover:from-sky-400 hover:to-blue-400 disabled:opacity-40 disabled:cursor-not-allowed">
-              Siguiente →
+              {step === 0 ? "Continuar" : "Siguiente →"}
             </button>
           ) : (
             <button onClick={handleSubmit} disabled={submitting || !canNext()}

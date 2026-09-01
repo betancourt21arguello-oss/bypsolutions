@@ -63,8 +63,17 @@ export function ActivityGrid({ selected, onToggle }: Props) {
             className="text-4xl font-extrabold tracking-tight sm:text-5xl text-slate-800"
           >
             <span className="gradient-text">¿Haces alguna</span>{" "}
-            <span>de estas actividades?</span>
+                        <span>de estas actividades?</span>
           </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mt-4 max-w-2xl text-slate-500"
+          >
+            Para continuar, selecciona al menos dos de las actividades que se hacen en tu empresa.
+          </motion.p>
 
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -83,8 +92,13 @@ export function ActivityGrid({ selected, onToggle }: Props) {
           </motion.div>
         </div>
       </header>
-{/* ─── Sticky search + filters (collapsible on mobile) ─── */}
-      <div className="sticky top-0 z-20 border-b border-sky-100 bg-white/90 shadow-sm backdrop-blur-xl">
+86: {/* ─── Sticky search + filters (collapsible on mobile) ─── */}
+            <motion.div
+        className="sticky top-0 z-20 border-b border-sky-100 bg-white/90 shadow-sm backdrop-blur-xl"
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+      >
         <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 sm:py-4">
           {/* Row 1: search + mobile toggle (always visible, single compact row) */}
           <div className="flex items-center gap-2">
@@ -125,8 +139,14 @@ export function ActivityGrid({ selected, onToggle }: Props) {
           </div>
 
           {/* Row 2: category pills — collapsed on mobile unless open; always visible on md+ */}
-          <div className={cn("pt-3 md:block", filtersOpen ? "block" : "hidden md:block")}>
-            <div className="flex flex-wrap gap-2">
+          <div className={cn(
+            "transition-all duration-300 ease-out",
+            "pt-3",
+            filtersOpen
+              ? "block max-h-96 opacity-100"
+              : "hidden md:max-h-0 md:opacity-0 md:pt-0"
+          )}>
+                                    <div className="flex flex-wrap gap-2">
               {categories.map((cat) => (
                 <button key={cat.key} onClick={() => setActiveCategory((p) => (p === cat.key ? null : cat.key))}
                   className={cn(
@@ -139,10 +159,10 @@ export function ActivityGrid({ selected, onToggle }: Props) {
                   {cat.label} ({categoryCounts.get(cat.key)})
                 </button>
               ))}
-            </div>
+                        </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 {/* ─── Catalog grid ─── */}
       <main className="mx-auto max-w-6xl px-6 py-10">
         <AnimatePresence mode="wait">
