@@ -36,13 +36,13 @@ export default function App() {
   const handleReset = useCallback(() => { setSelected(new Set()); setStep("catalog"); }, []);
 
   return (
-    <div className="min-h-screen bg-[#0b0d15] text-slate-100 selection:bg-emerald-500/30">
+    <div className="min-h-screen bg-[#f4f8ff] text-slate-700 selection:bg-sky-200/60">
       {step === "catalog" && (
         <>
           <ActivityGrid selected={selected} onToggle={handleToggle} />
           <LandingSection onAplicar={handleAplicar} />
-          <footer className="border-t border-white/5 py-8">
-            <div className="mx-auto max-w-6xl px-6 text-center text-sm text-slate-500">
+          <footer className="border-t border-sky-100 py-8">
+            <div className="mx-auto max-w-6xl px-6 text-center text-sm text-slate-400">
               ByP Solutions · Catálogo de actividades
             </div>
           </footer>

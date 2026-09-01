@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { activities, categories } from "../data/activities";
 import { cn } from "../utils/cn";
@@ -12,6 +12,7 @@ type Props = {
 export function ActivityGrid({ selected, onToggle }: Props) {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const nq = query.trim().toLowerCase();
@@ -39,28 +40,30 @@ export function ActivityGrid({ selected, onToggle }: Props) {
 
   const visibleCategories = categories.filter((c) => (groupedByCategory.get(c.key)?.length ?? 0) > 0);
 
+  const toggleFilters = useCallback(() => setFiltersOpen((o) => !o), []);
+
   return (
     <>
       {/* ─── Header ─── */}
-      <header className="relative overflow-hidden border-b border-white/5">
-        <div className="absolute inset-0 bg-gradient-to-b from-emerald-900/10 to-transparent pointer-events-none" />
+      <header className="relative overflow-hidden border-b border-sky-100 bg-gradient-to-b from-sky-50 to-white">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-sky-100/70 via-white to-blue-50/80" />
         <div className="mx-auto max-w-6xl px-6 py-12 sm:py-16 relative z-10">
           <motion.p
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-4 inline-flex items-center gap-2 rounded-full glass px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-400"
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/80 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-sky-600 shadow-sm"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse" />
             Catálogo de actividades
           </motion.p>
-<motion.h1
+          <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="text-4xl font-extrabold tracking-tight sm:text-5xl"
+            className="text-4xl font-extrabold tracking-tight sm:text-5xl text-slate-800"
           >
             <span className="gradient-text">¿Haces alguna</span>{" "}
-            <span className="text-white">de estas actividades?</span>
+            <span>de estas actividades?</span>
           </motion.h1>
 
           <motion.div
@@ -69,67 +72,85 @@ export function ActivityGrid({ selected, onToggle }: Props) {
             transition={{ delay: 0.2 }}
             className="mt-6 flex flex-wrap gap-3"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-sm font-medium text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-100/70 px-3.5 py-1.5 text-sm font-medium text-sky-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
               {activities.length} actividades
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3.5 py-1.5 text-sm font-medium text-violet-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-violet-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-300 bg-blue-100/70 px-3.5 py-1.5 text-sm font-medium text-blue-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
               {categories.length} categorías
             </span>
           </motion.div>
         </div>
       </header>
+{/* ─── Sticky search + filters (collapsible on mobile) ─── */}
+      <div className="sticky top-0 z-20 border-b border-sky-100 bg-white/90 shadow-sm backdrop-blur-xl">
+        <div className="mx-auto max-w-6xl px-4 py-3 sm:px-6 sm:py-4">
+          {/* Row 1: search + mobile toggle (always visible, single compact row) */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-400"
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input ref={inputRef} type="text" value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Busca una actividad..."
+                className="w-full rounded-xl border border-sky-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300"
+              />
+              {query && (
+                <button onClick={() => { setQuery(""); inputRef.current?.focus(); }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sky-300 hover:text-sky-500 transition-colors">
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
 
-      {/* Sticky search + filters */}
-      <div className="sticky top-0 z-20 glass-strong border-b border-white/5">
-        <div className="mx-auto max-w-6xl space-y-4 px-6 py-4">
-          <div className="relative">
-            <svg className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-<input ref={inputRef} type="text" value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Busca una actividad..."
-              className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 py-2.5 pl-10 pr-4 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30"
-            />
-            {query && (
-              <button onClick={() => { setQuery(""); inputRef.current?.focus(); }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </button>
-            )}
+            {/* Mobile-only toggle (hidden on desktop) */}
+            <button
+              onClick={toggleFilters}
+              aria-expanded={filtersOpen}
+              aria-label={filtersOpen ? "Ocultar categorías" : "Mostrar categorías"}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-medium text-sky-600 shadow-sm transition-all hover:bg-sky-50 md:hidden"
+            >
+              <svg className={cn("h-4 w-4 transition-transform duration-300", filtersOpen && "rotate-180")}
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+              <span className="hidden min-[420px]:inline">Categorías</span>
+            </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => (
-              <button key={cat.key} onClick={() => setActiveCategory((p) => (p === cat.key ? null : cat.key))}
-                className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all",
-                  activeCategory === cat.key
-                    ? "border-emerald-500/60 bg-emerald-500/20 text-emerald-300"
-                    : "border-slate-700/40 bg-slate-800/30 text-slate-400 hover:border-slate-600/60 hover:text-slate-200"
-                )}>
-                <span className="mr-1.5">{cat.icon}</span>
-                {cat.label} ({categoryCounts.get(cat.key)})
-              </button>
-            ))}
+          {/* Row 2: category pills — collapsed on mobile unless open; always visible on md+ */}
+          <div className={cn("pt-3 md:block", filtersOpen ? "block" : "hidden md:block")}>
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => (
+                <button key={cat.key} onClick={() => setActiveCategory((p) => (p === cat.key ? null : cat.key))}
+                  className={cn(
+                    "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all",
+                    activeCategory === cat.key
+                      ? "border-sky-500 bg-sky-500 text-white shadow-sm"
+                      : "border-sky-200 bg-white text-slate-600 hover:border-sky-400 hover:bg-sky-50 hover:text-sky-700"
+                  )}>
+                  <span className="mr-1.5">{cat.icon}</span>
+                  {cat.label} ({categoryCounts.get(cat.key)})
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-
-      {/* Catalog grid */}
+{/* ─── Catalog grid ─── */}
       <main className="mx-auto max-w-6xl px-6 py-10">
         <AnimatePresence mode="wait">
           {filteredActivities.length === 0 ? (
             <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="glass rounded-2xl py-16 text-center">
-              <p className="text-lg font-medium text-slate-300">No encontramos actividades que coincidan.</p>
-              <p className="mt-1 text-sm text-slate-500">Intenta con otra palabra o quita el filtro de categoría.</p>
+              <p className="text-lg font-medium text-slate-600">No encontramos actividades que coincidan.</p>
+              <p className="mt-1 text-sm text-slate-400">Intenta con otra palabra o quita el filtro de categoría.</p>
             </motion.div>
           ) : (
             <motion.div key="grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-14">
@@ -140,15 +161,15 @@ export function ActivityGrid({ selected, onToggle }: Props) {
                   <section key={category.key}>
                     <motion.div initial={{ opacity: 0, x: -20 }} whileInView={{ opacity: 1, x: 0 }}
                       viewport={{ once: true, margin: "-40px" }} className="mb-5 flex items-center gap-3">
-                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${category.color} text-xl shadow-lg`}>
+                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${category.color} text-xl shadow-md ring-1 ring-white/60`}>
                         <span>{category.icon}</span>
                       </div>
                       <div>
-                        <h2 className="text-xl font-bold text-white">{category.label}</h2>
-                        <p className="text-sm text-slate-400">
+                        <h2 className="text-xl font-bold text-slate-800">{category.label}</h2>
+                        <p className="text-sm text-slate-500">
                           {items.length} {items.length === 1 ? "actividad" : "actividades"}
                           {selected.size > 0 && (
-                            <span className="ml-2 text-emerald-400">
+                            <span className="ml-2 text-sky-600">
                               · {items.filter((a) => selected.has(a.title)).length} seleccionadas
                             </span>
                           )}

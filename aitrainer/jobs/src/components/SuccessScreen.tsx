@@ -14,7 +14,7 @@ export function SuccessScreen({ onReset }: Props) {
         className="text-center"
       >
         {/* Animated checkmark */}
-        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-xl shadow-emerald-500/30">
+        <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-blue-500 shadow-xl shadow-sky-300/50">
           <motion.svg
             initial={{ pathLength: 0 }}
             animate={{ pathLength: 1 }}
@@ -35,7 +35,7 @@ export function SuccessScreen({ onReset }: Props) {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="text-2xl font-bold text-white"
+          className="text-2xl font-bold text-slate-800"
         >
           ¡Postulación enviada!
         </motion.h2>
@@ -44,7 +44,7 @@ export function SuccessScreen({ onReset }: Props) {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
-          className="mx-auto mt-3 max-w-md text-sm text-slate-400"
+          className="mx-auto mt-3 max-w-md text-sm text-slate-500"
         >
           Gracias por postularte. Revisaremos tu información y nos pondremos en contacto contigo pronto.
         </motion.p>
@@ -54,7 +54,7 @@ export function SuccessScreen({ onReset }: Props) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
           onClick={onReset}
-          className="mt-8 rounded-xl border border-slate-600/50 px-6 py-2.5 text-sm font-medium text-slate-400 transition-all hover:border-slate-500/70 hover:text-white"
+          className="mt-8 rounded-xl border border-sky-200 px-6 py-2.5 text-sm font-medium text-slate-500 transition-all hover:border-sky-400 hover:text-sky-700"
         >
           Volver al inicio
         </motion.button>

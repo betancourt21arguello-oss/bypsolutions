@@ -1,14 +1,14 @@
 @import "tailwindcss";
 
-/* ── Dark glassmorphism base ── */
+/* ── Light pastel-blue base ── */
 @layer base {
   * {
     scrollbar-width: thin;
-    scrollbar-color: #1e293b transparent;
+    scrollbar-color: #b6c6e3 transparent;
   }
   body {
-    background: #0b0d15;
-    color: #e2e8f0;
+    background: #f4f8ff;
+    color: #3b4a63;
   }
 }
 
@@ -26,30 +26,30 @@ html {
   animation: pulse-badge 0.35s ease-in-out;
 }
 
-/* ── Gradient text utility ── */
+/* ── Gradient text utility (pastel blue) ── */
 .gradient-text {
-  background: linear-gradient(135deg, #10b981, #7c3aed);
+  background: linear-gradient(135deg, #3f8cf2, #7fb0f0);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-/* ── Glass utility ── */
+/* ── Glass utility (light) ── */
 .glass {
-  background: rgba(15, 23, 42, 0.65);
+  background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 178, 235, 0.28);
 }
 
 .glass-strong {
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 178, 235, 0.35);
 }
 
-/* ── Card glow on hover ── */
+/* ── Card glow on hover (pastel blue) ── */
 .card-glow {
   position: relative;
   overflow: hidden;
@@ -61,7 +61,7 @@ html {
   border-radius: inherit;
   opacity: 0;
   background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(16, 185, 129, 0.08), transparent 60%);
+    rgba(99, 151, 235, 0.10), transparent 60%);
   transition: opacity 0.4s;
   pointer-events: none;
 }

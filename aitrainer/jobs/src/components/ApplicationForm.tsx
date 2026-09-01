@@ -88,14 +88,15 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
       {/* Progress bar */}
       <div className="mb-10">
         <div className="flex items-center justify-between mb-2">
+          {/* Progress step circles */}
           {STEPS.map((s, i) => (
             <div key={s.label} className="flex flex-col items-center">
               <div
                 className={cn(
                   "flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold transition-all",
-                  i < step ? "bg-emerald-500 text-white" : i === step
-                    ? "border-2 border-emerald-500 text-emerald-400"
-                    : "border border-slate-600 text-slate-500"
+                  i < step ? "bg-sky-500 text-white border-2 border-sky-500" : i === step
+                    ? "border-2 border-sky-500 text-sky-600 bg-white"
+                    : "border-2 border-sky-200 text-slate-400 bg-white"
                 )}
               >
                 {i < step ? (
@@ -104,13 +105,13 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
                   </svg>
                 ) : i + 1}
               </div>
-              <span className={cn("mt-1.5 text-xs hidden sm:block", i === step ? "text-emerald-400 font-medium" : "text-slate-500")}>{s.label}</span>
+              <span className={cn("mt-1.5 text-xs hidden sm:block", i === step ? "text-sky-600 font-medium" : "text-slate-500")}>{s.label}</span>
             </div>
           ))}
         </div>
-        <div className="relative h-1 rounded-full bg-slate-700/50 overflow-hidden">
+        <div className="relative h-1 rounded-full bg-sky-100 overflow-hidden">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400"
+            className="h-full rounded-full bg-gradient-to-r from-sky-500 to-blue-400"
             initial={false}
             animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }}
             transition={{ type: "spring", stiffness: 200, damping: 25 }}
@@ -132,25 +133,25 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
           {step === 0 && (
             <>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">Nombre completo del propietario</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">Nombre completo del propietario</label>
                 <input type="text" value={form.nombre_completo_propietario}
                   onChange={(e) => update("nombre_completo_propietario", e.target.value)}
                   placeholder="Ej: Juan Carlos Pérez"
-                  className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">Nombre comercial del negocio</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">Nombre comercial del negocio</label>
                 <input type="text" value={form.nombre_comercial}
                   onChange={(e) => update("nombre_comercial", e.target.value)}
                   placeholder="Ej: Panadería El Sol"
-                  className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">RIF comercial</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">RIF comercial</label>
                 <input type="text" value={form.rif_comercial}
                   onChange={(e) => update("rif_comercial", e.target.value)}
                   placeholder="Ej: J-12345678-9"
-                  className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
             </>
           )}
@@ -158,30 +159,30 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
           {step === 1 && (
             <>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">Cantidad de empleados</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">Cantidad de empleados</label>
                 <input type="number" min={0} value={form.cantidad_empleados ?? ""}
                   onChange={(e) => update("cantidad_empleados", e.target.value ? Number(e.target.value) : null)}
-                  placeholder="Ej: 15" className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  placeholder="Ej: 15" className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">Trabajadores interesados en participar</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">Trabajadores interesados en participar</label>
                 <input type="number" min={0} value={form.cantidad_trabajadores_interesados ?? ""}
                   onChange={(e) => update("cantidad_trabajadores_interesados", e.target.value ? Number(e.target.value) : null)}
-                  placeholder="Ej: 8" className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  placeholder="Ej: 8" className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">Horas por persona que puedes grabar</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">Horas por persona que puedes grabar</label>
                 <input type="number" min={0} value={form.horas_por_persona ?? ""}
                   onChange={(e) => update("horas_por_persona", e.target.value ? Number(e.target.value) : null)}
-                  placeholder="Ej: 40" className="w-full rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  placeholder="Ej: 40" className="w-full rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div className="glass rounded-xl p-4">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-sky-600">
                   Actividades seleccionadas ({selectedActivities.length})
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedActivities.map((a) => (
-                    <span key={a} className="inline-flex items-center rounded-full bg-slate-700/50 px-2.5 py-1 text-xs text-slate-300">{a}</span>
+                    <span key={a} className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-1 text-xs text-sky-700">{a}</span>
                   ))}
                 </div>
               </div>
@@ -191,18 +192,18 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
           {step === 2 && (
             <>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">Dirección del negocio</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">Dirección del negocio</label>
                 <textarea rows={2} value={form.direccion_negocio}
                   onChange={(e) => update("direccion_negocio", e.target.value)}
                   placeholder="Ej: Av. Principal, Edif. Comercial, Local 3, Caracas"
-                  className="w-full resize-none rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  className="w-full resize-none rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">¿Qué te motiva a postular con nosotros?</label>
+                <label className="mb-1.5 block text-sm font-medium text-slate-600">¿Qué te motiva a postular con nosotros?</label>
                 <textarea rows={3} value={form.motivacion}
                   onChange={(e) => update("motivacion", e.target.value)}
                   placeholder="Cuéntanos por qué quieres participar..."
-                  className="w-full resize-none rounded-xl border border-slate-700/50 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-200 placeholder-slate-500 transition-all focus:border-emerald-500/50 focus:bg-slate-800/80 focus:ring-1 focus:ring-emerald-500/30" />
+                  className="w-full resize-none rounded-xl border border-sky-200 bg-white px-4 py-2.5 text-sm text-slate-700 placeholder-sky-300 shadow-sm transition-all focus:border-sky-400 focus:bg-white focus:ring-1 focus:ring-sky-300" />
               </div>
               <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
                 <div className="flex gap-3">
@@ -231,11 +232,11 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
       <div className="mt-8 flex items-center justify-between gap-4">
         <div>
           {step > 0 ? (
-            <button onClick={prev} className="rounded-xl border border-slate-600/50 px-5 py-2.5 text-sm font-medium text-slate-400 transition-all hover:border-slate-500/70 hover:text-white">
+            <button onClick={prev} className="rounded-xl border border-sky-200 px-5 py-2.5 text-sm font-medium text-slate-500 transition-all hover:border-sky-400 hover:text-sky-700">
               ← Anterior
             </button>
           ) : (
-            <button onClick={onBack} className="rounded-xl border border-slate-600/50 px-5 py-2.5 text-sm font-medium text-slate-400 transition-all hover:border-slate-500/70 hover:text-white">
+            <button onClick={onBack} className="rounded-xl border border-sky-200 px-5 py-2.5 text-sm font-medium text-slate-500 transition-all hover:border-sky-400 hover:text-sky-700">
               ← Volver al catálogo
             </button>
           )}
@@ -244,12 +245,12 @@ export function ApplicationForm({ selectedActivities, onSuccess, onBack }: Props
           {error && <p className="text-sm text-red-400">{error}</p>}
           {step < STEPS.length - 1 ? (
             <button onClick={next} disabled={!canNext()}
-              className="rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed">
+              className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-300/50 transition-all hover:from-sky-400 hover:to-blue-400 disabled:opacity-40 disabled:cursor-not-allowed">
               Siguiente →
             </button>
           ) : (
             <button onClick={handleSubmit} disabled={submitting || !canNext()}
-              className="rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 px-8 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-500/25 transition-all hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed">
+              className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-500 px-8 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-300/50 transition-all hover:from-sky-400 hover:to-blue-400 disabled:opacity-40 disabled:cursor-not-allowed">
               {submitting ? (
                 <span className="inline-flex items-center gap-2">
                   <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">

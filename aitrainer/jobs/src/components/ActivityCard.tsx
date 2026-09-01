@@ -14,10 +14,10 @@ export function ActivityCard({ title, description, selected, onToggle }: Props) 
       layout
       onClick={onToggle}
       className={cn(
-        "card-glow group relative flex w-full flex-col items-start rounded-2xl border p-5 text-left shadow-lg transition-all",
+        "card-glow group relative flex w-full flex-col items-start rounded-2xl border p-5 text-left shadow-sm transition-all",
         selected
-          ? "border-emerald-500/50 bg-emerald-500/10 shadow-emerald-500/10"
-          : "glass border-slate-700/40 hover:border-slate-600/60 hover:shadow-xl"
+          ? "border-sky-400 bg-sky-50 shadow-sky-200 ring-1 ring-sky-300"
+          : "border-sky-100 bg-white hover:border-sky-300 hover:shadow-lg hover:shadow-sky-100"
       )}
       whileHover={{ y: -3, scale: 1.01 }}
       whileTap={{ scale: 0.98 }}
@@ -27,8 +27,8 @@ export function ActivityCard({ title, description, selected, onToggle }: Props) 
         className={cn(
           "absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full border-2 transition-all duration-300",
           selected
-            ? "scale-100 border-emerald-400 bg-emerald-500 text-white"
-            : "scale-90 border-slate-600 bg-transparent text-transparent"
+            ? "scale-100 border-sky-500 bg-sky-500 text-white"
+            : "scale-90 border-sky-200 bg-white text-transparent"
         )}
       >
         <motion.svg
@@ -51,14 +51,14 @@ export function ActivityCard({ title, description, selected, onToggle }: Props) 
       <h3
         className={cn(
           "text-base font-semibold transition-colors",
-          selected ? "text-emerald-300" : "text-slate-100 group-hover:text-white"
+          selected ? "text-sky-700" : "text-slate-800 group-hover:text-sky-800"
         )}
       >
         {title}
       </h3>
 
       {/* Description */}
-      <p className="mt-2 text-left text-sm leading-relaxed text-slate-400 transition-colors group-hover:text-slate-300">
+      <p className="mt-2 text-left text-sm leading-relaxed text-slate-500 transition-colors group-hover:text-slate-600">
         {description}
       </p>
 
@@ -66,7 +66,7 @@ export function ActivityCard({ title, description, selected, onToggle }: Props) 
       {selected && (
         <motion.div
           layoutId="selected-line"
-          className="mt-3 h-0.5 w-full rounded-full bg-gradient-to-r from-emerald-400 to-violet-500"
+          className="mt-3 h-0.5 w-full rounded-full bg-gradient-to-r from-sky-400 to-blue-400"
           initial={{ scaleX: 0, opacity: 0 }}
           animate={{ scaleX: 1, opacity: 1 }}
           transition={{ duration: 0.3 }}
