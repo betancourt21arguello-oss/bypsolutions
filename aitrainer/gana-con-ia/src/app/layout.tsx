@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   title: "Verifica si tu empresa califica | ByP Solutions",
   description:
     "Descubre en 60 segundos si tu operacion califica para generar $3 USD por hora documentando el trabajo que ya haces. Celulares en comodato si tu Fit es 90% o mas.",
+  icons: {
+    icon: "/favicon.ico",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
