@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description:
     "Descubre en 60 segundos si tu operacion califica para generar $3 USD por hora documentando el trabajo que ya haces. Celulares en comodato si tu Fit es 90% o mas.",
   icons: {
-    icon: "/favicon.ico",
+    icon: `${process.env.NEXT_PUBLIC_BASE_PATH}/favicon.ico`,
   },
 };
 
