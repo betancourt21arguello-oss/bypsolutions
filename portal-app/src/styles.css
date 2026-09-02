@@ -1615,3 +1615,75 @@ html[data-theme="light"] .pwa-install-banner {
   box-shadow: 0 0 0 3px rgba(16, 185, 129, .25);
 }
 .toggle.off .dot { background: #94a3b8; }
+
+/* Tracker de equipo: bloque de 3 stats bajo el título */
+.tracker-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.tracker-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tracker-stat-num {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.05;
+  color: var(--text);
+}
+.tracker-stat-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-top: 4px;
+}
+.tracker-stat-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+@media (max-width: 720px) {
+  .tracker-stats { grid-template-columns: 1fr; }
+}
+
+/* Estado del agente (chip) */
+.estado-chip {
+  letter-spacing: .02em;
+  border-radius: 999px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  white-space: nowrap;
+}
+.estado-chip::before {
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.estado-chip.activo {
+  color: #059669;
+  background: rgba(16, 185, 129, .12);
+}
+.estado-chip.inactivo {
+  color: var(--accent-2);
+  background: rgba(244, 63, 94, .12);
+}
+.estado-chip.debe-entregar {
+  color: #b45309;
+  background: rgba(251, 191, 36, .18);
+}
+.estado-chip.en-proceso {
+  color: #1d4ed8;
+  background: rgba(96, 165, 250, .18);
+}

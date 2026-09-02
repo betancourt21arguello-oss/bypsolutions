@@ -31,14 +31,17 @@ import {
   Download,
   Trash2,
   Globe,
+  Ban,
+  PackageCheck,
+  UserCheck,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
 
-const BUILD_VERSION = '2026-08-29-v3.1';
+const BUILD_VERSION = '2026-09-02-v3.2';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
-console.log('app version 3.1');
+console.log('app version 3.2');
 
 type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials';
 
@@ -326,6 +329,20 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   };
 }
 
+type EstadoAgente = 'inactivo' | 'debe entregar headmount' | 'en proceso';
+
+const ESTADO_LABEL: Record<EstadoAgente, string> = {
+  'inactivo': 'Inactivo',
+  'debe entregar headmount': 'Debe entregar headmount',
+  'en proceso': 'En proceso',
+};
+
+// Un agente se considera "activo" si su estado es NULL (no se ha marcado
+// nada). Cualquier valor distinto lo saca del conjunto de activos.
+function isActivo(estado: string | null | undefined): boolean {
+  return !estado;
+}
+
 interface EquipoMemberGlobal extends EquipoMember {
   suppervisot_id: string | null;
   fuente: string | null;
@@ -335,6 +352,7 @@ interface EquipoMemberGlobal extends EquipoMember {
   justificacion: string | null;
   justificacion_at: string | null;
   justificacion_by: string | null;
+  estado: EstadoAgente | null;
 }
 
 function useEquipoGlobal() {
@@ -1282,12 +1300,26 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     .map(([name, members]) => ({ name, members: sortedByHours(members) }))
     .sort((a, b) => b.members.length - a.members.length || a.name.localeCompare(b.name));
 
+  // Contadores para el bloque de stats del header.
+  // "Agentes activos" = agentes con headmount Y estado = NULL/activo.
+  const activosCount = team.filter((m) => m.tiene_headmount && isActivo(m.estado)).length;
+  // "Pendiente por entregar headmount" = estado = 'debe entregar headmount'
+  const debeEntregarCount = team.filter((m) => m.estado === 'debe entregar headmount').length;
+  // "Pendiente por activar" = estado = 'en proceso'
+  const enProcesoCount = team.filter((m) => m.estado === 'en proceso').length;
+
   const toggleHeadmount = async (m: EquipoMemberGlobal) => {
     setSaving((prev) => ({ ...prev, [m.nombre]: true }));
     try {
+      // Al pasar de No → Sí se asume que el agente ya está activo y se
+      // limpia cualquier estado distinto de NULL.
+      const goingOn = !m.tiene_headmount;
+      const update: Record<string, unknown> = { tiene_headmount: goingOn };
+      if (goingOn) update.estado = null;
+
       const { error: updateError } = await supabase
         .from('equipo_empowerlink')
-        .update({ tiene_headmount: !m.tiene_headmount })
+        .update(update)
         .eq('nombre', m.nombre);
       if (updateError) throw updateError;
       await reload();
@@ -1339,12 +1371,44 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     }
   };
 
+  // Cambia el estado de un agente. Pasamos null para volver a "activo".
+  const setEstado = async (m: EquipoMemberGlobal, estado: EstadoAgente | null) => {
+    setSaving((prev) => ({ ...prev, [m.nombre]: true }));
+    try {
+      const { error: updateError } = await supabase
+        .from('equipo_empowerlink')
+        .update({ estado })
+        .eq('nombre', m.nombre);
+      if (updateError) throw updateError;
+      await reload();
+    } catch (e: any) {
+      console.error('Error updating estado:', e);
+      alert(e.message || 'Error al actualizar el estado del agente');
+    } finally {
+      setSaving((prev) => {
+        const next = { ...prev };
+        delete next[m.nombre];
+        return next;
+      });
+    }
+  };
+
   const renderAgentRow = (m: EquipoMemberGlobal) => {
     const horasNum = parseFloat(m.horas_aprobadas || '0') || 0;
-    const showAlert = horasNum === 0 && !m.tiene_headmount;
+    const showAlert = horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
     const isSaving = !!saving[m.nombre];
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
     const initials = m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+
+    // Estado: derivamos un "kind" para los chips y un label legible.
+    const estadoKey: 'activo' | EstadoAgente = m.estado ?? 'activo';
+    const estadoClass =
+      estadoKey === 'activo' ? 'estado-chip activo'
+      : estadoKey === 'inactivo' ? 'estado-chip inactivo'
+      : estadoKey === 'debe entregar headmount' ? 'estado-chip debe-entregar'
+      : 'estado-chip en-proceso';
+    const estadoLabel =
+      estadoKey === 'activo' ? 'Activo' : ESTADO_LABEL[estadoKey];
 
     return (
       <div key={m.nombre} className="lead" style={{ flexWrap: 'wrap' }}>
@@ -1380,6 +1444,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           )}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+          <span className={estadoClass} title={estadoLabel}>{estadoLabel}</span>
           <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
             {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
           </span>
@@ -1412,6 +1477,47 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
               Agregar justificación
             </button>
           )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end' }}>
+            {m.estado !== 'inactivo' && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setEstado(m, 'inactivo')}
+                disabled={isSaving}
+                title="Marcar agente como inactivo"
+                style={{ fontSize: 11, padding: '4px 8px', color: 'var(--accent-2)' }}
+              >
+                <Ban className="w-3 h-3" />
+                Marcar como inactivo
+              </button>
+            )}
+            {m.estado !== 'debe entregar headmount' && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setEstado(m, 'debe entregar headmount')}
+                disabled={isSaving}
+                title="Marcar que el agente aún tiene el headmount y debe entregarlo"
+                style={{ fontSize: 11, padding: '4px 8px' }}
+              >
+                <PackageCheck className="w-3 h-3" />
+                Pendiente de entregar headmount
+              </button>
+            )}
+            {m.estado === 'inactivo' && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => setEstado(m, null)}
+                disabled={isSaving}
+                title="Volver a marcar como activo"
+                style={{ fontSize: 11, padding: '4px 8px', color: 'var(--green)' }}
+              >
+                <UserCheck className="w-3 h-3" />
+                Reactivar
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -1448,6 +1554,24 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           <p className="text-slate-500">
             {team.length} agentes · {sortedGroups.length} supervisores activos · {inactiveMembers.length} sin supervisor
           </p>
+        </div>
+      </div>
+
+      <div className="tracker-stats">
+        <div className="tracker-stat">
+          <div className="tracker-stat-num">{activosCount}</div>
+          <div className="tracker-stat-lbl">Agentes activos</div>
+          <div className="tracker-stat-sub">tienen headmount</div>
+        </div>
+        <div className="tracker-stat">
+          <div className="tracker-stat-num">{debeEntregarCount}</div>
+          <div className="tracker-stat-lbl">Pendiente por entregar headmount</div>
+          <div className="tracker-stat-sub">estado: debe entregar</div>
+        </div>
+        <div className="tracker-stat">
+          <div className="tracker-stat-num">{enProcesoCount}</div>
+          <div className="tracker-stat-lbl">Pendiente por activar</div>
+          <div className="tracker-stat-sub">estado: en proceso</div>
         </div>
       </div>
 
