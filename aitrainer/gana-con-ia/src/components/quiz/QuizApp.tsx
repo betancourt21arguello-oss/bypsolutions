@@ -102,6 +102,7 @@ export function QuizApp() {
   const [result, setResult] = useState<ResultPayload | null>(null);
   const [analyzeTick, setAnalyzeTick] = useState(0);
   const [selectedFlash, setSelectedFlash] = useState<string | null>(null);
+  const [referrer, setReferrer] = useState<string | null>(null);
 
   const estimatedHours = workerCount * hoursPerWorker;
   const estimatedRevenue = estimatedHours * 3;
@@ -116,6 +117,14 @@ export function QuizApp() {
     );
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [step]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("r");
+    if (ref) {
+      setReferrer(ref);
+    }
+  }, []);
 
   const progressIndex = useMemo(() => {
     if (step === "revealSituation") return 0;
@@ -224,6 +233,7 @@ export function QuizApp() {
       qualified: score.qualified,
       status: score.status,
       failReason: score.failReason,
+      referrer,
     }).catch((err) => console.warn("[gana-con-ia] lead persist failed:", err));
 
     window.setTimeout(() => {

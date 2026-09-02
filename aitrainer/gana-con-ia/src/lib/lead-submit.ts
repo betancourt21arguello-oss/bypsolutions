@@ -30,6 +30,7 @@ export type LeadPayload = {
   qualified: boolean;
   status: string;
   failReason: string | null;
+  referrer: string | null;
 };
 
 export async function persistLead(payload: LeadPayload): Promise<void> {
@@ -59,6 +60,7 @@ export async function persistLead(payload: LeadPayload): Promise<void> {
     qualified: payload.qualified,
     status: payload.status,
     fail_reason: payload.failReason,
+    referrer: payload.referrer || null,
     answers: payload,
   };
 
