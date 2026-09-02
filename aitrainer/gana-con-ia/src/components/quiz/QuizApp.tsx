@@ -682,7 +682,7 @@ function SectorStep({
 }) {
   return (
     <ScreenShell
-      kicker="$3 USD por hora Â· se pagan a la empresa"
+      kicker="$3 USD por hora · se pagan a la empresa"
       title="Evaluamos si las actividades de su sector son compatibles con un proyecto activo."
       body="El pago llega al propietario. Usted decide cómo compensar a los trabajadores que participen de forma voluntaria."
     >
@@ -775,7 +775,7 @@ function ActivitiesStep({
       >
         {selected.length > 0
           ? `Continuar con ${selected.length} actividad${selected.length === 1 ? "" : "es"}`
-          : "Ninguna de estas Â· continuar"}
+          : "Ninguna de estas · continuar"}
         <ArrowRight className="h-4 w-4" />
       </button>
     </ScreenShell>
@@ -856,8 +856,8 @@ function VolumeStep({
           <span className="text-base font-medium text-[#4f7c8f]"> / mes</span>
         </p>
         <p className="mt-2 text-sm text-[#3d5f6e]">
-          {workerCount} {workerCount === 1 ? "persona" : "personas"} Ã— {hoursPerWorker} h ={" "}
-          {estimatedHours} horas al mes Ã— $3 USD
+          {workerCount} {workerCount === 1 ? "persona" : "personas"} × {hoursPerWorker} h ={" "}
+          {estimatedHours} horas al mes × $3 USD
         </p>
         <p
           className={`mt-3 text-sm font-semibold ${hasVolume ? "text-[#1f7a5c]" : "text-[#9a5b2c]"}`}
@@ -899,15 +899,19 @@ function VoluntaryStep({
 }) {
   return (
     <ScreenShell
-      kicker="Regla fundamental Â· Filtro de confianza"
+      kicker="Regla fundamental · Filtro de confianza"
       title="Esta es la regla que más empresas no pueden cumplir."
       body="La participación de los trabajadores debe ser voluntaria. Nadie puede ser obligado, presionado, sancionado ni evaluado laboralmente por participar o no. La recolección de datos es independiente de la evaluación laboral ordinaria."
     >
       <div className="mb-5 overflow-hidden rounded-2xl">
-        <img
-          src={`${basePath}/images/head-mount.jpg`}
+        <video
+          src={`${basePath}/images/voluntario.mp4`}
           alt="Trabajador grabando en primera persona con soporte manos libres"
           className="h-40 w-full object-cover"
+          autoPlay
+          loop
+          muted
+          playsInline
         />
       </div>
       <div className="mb-5 space-y-2 rounded-2xl bg-[#eaf6fb] p-4 text-sm text-[#3d6d82]">
@@ -957,7 +961,7 @@ function PrivacyStep({
 }) {
   return (
     <ScreenShell
-      kicker="Trabajo real Â· Privacidad estricta"
+      kicker="Trabajo real · Privacidad estricta"
       title="Solo se graban las manos, las herramientas y el área autorizada."
       body="Nunca rostros de clientes, pantallas con datos, documentos ni áreas privadas. Y solo cuentan las horas reales: no buscamos actuaciones. Cada grabación pasa por validación antes de aprobarse y pagarse."
     >
@@ -1249,7 +1253,7 @@ function ResultStep({
           <div className="p-6 sm:p-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f6ee] px-3 py-1 text-xs font-semibold text-[#1f7a5c]">
               <BadgeCheck className="h-3.5 w-3.5" />
-              Fit {result.fitScore}% Â· Compatible con el programa
+              Fit {result.fitScore}% · Compatible con el programa
             </span>
             <h2 className="mt-4 text-2xl font-semibold leading-tight text-[#14313e] sm:text-3xl">
               {result.ownerName}, {result.businessName} califica.
@@ -1296,7 +1300,7 @@ function ResultStep({
         <div className="p-6 sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fff6ee] px-3 py-1 text-xs font-semibold text-[#9a5b2c]">
             <TriangleAlert className="h-3.5 w-3.5" />
-            Fit {result.fitScore}% Â· Lista de contacto
+            Fit {result.fitScore}% · Lista de contacto
           </span>
           <h2 className="mt-4 text-2xl font-semibold leading-tight text-[#14313e] sm:text-3xl">
             Gracias por su interés, {result.ownerName}.
