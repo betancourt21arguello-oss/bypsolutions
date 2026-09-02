@@ -323,6 +323,7 @@ export function QuizApp() {
           <RevealStep
             content={SITUATION_REVEALS[situation]}
             onContinue={() => goNext("sector")}
+            basePath={basePath}
           />
         )}
 
@@ -352,6 +353,7 @@ export function QuizApp() {
                 : SECTOR_REVEAL.title,
             }}
             onContinue={() => goNext("activities")}
+            basePath={basePath}
           />
         )}
 
@@ -583,16 +585,18 @@ function ChoiceButton({
 function RevealStep({
   content,
   onContinue,
+  basePath,
 }: {
   content: { kicker: string; title: string; body: string; points: string[]; video?: string };
   onContinue: () => void;
+  basePath: string;
 }) {
   return (
     <ScreenShell kicker={content.kicker} title={content.title} body={content.body}>
       {content.video ? (
         <div className="mt-6 overflow-hidden rounded-[28px] shadow-[0_30px_60px_rgba(20,70,90,0.18)] ring-1 ring-white/70">
           <video
-            src={content.video}
+            src={`${basePath}${content.video}`}
             alt="Trabajo repetitivo"
             className="h-[420px] w-full object-cover"
             autoPlay

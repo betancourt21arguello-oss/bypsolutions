@@ -49,6 +49,7 @@ export const SITUATION_REVEALS: Record<
       "No hay que fingir actividad. Solo cuentan horas reales, validadas, de tareas que sirven a su empresa.",
       "Los dispositivos pueden entregarse en comodato, según disponibilidad y proyecto. Sin inversión inicial.",
     ],
+    video: "/images/alquiler.mp4",
   },
   saturated: {
     kicker: "El problema que resolvemos",
