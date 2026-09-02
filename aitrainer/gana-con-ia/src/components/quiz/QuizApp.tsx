@@ -584,12 +584,25 @@ function RevealStep({
   content,
   onContinue,
 }: {
-  content: { kicker: string; title: string; body: string; points: string[] };
+  content: { kicker: string; title: string; body: string; points: string[]; video?: string };
   onContinue: () => void;
 }) {
   return (
     <ScreenShell kicker={content.kicker} title={content.title} body={content.body}>
-      <ul className="space-y-3">
+      {content.video ? (
+        <div className="mt-6 overflow-hidden rounded-[28px] shadow-[0_30px_60px_rgba(20,70,90,0.18)] ring-1 ring-white/70">
+          <video
+            src={content.video}
+            alt="Trabajo repetitivo"
+            className="h-[420px] w-full object-cover"
+            autoPlay
+            loop
+            muted
+            playsInline
+          />
+        </div>
+      ) : null}
+      <ul className="mt-6 space-y-3">
         {content.points.map((point) => (
           <li
             key={point}

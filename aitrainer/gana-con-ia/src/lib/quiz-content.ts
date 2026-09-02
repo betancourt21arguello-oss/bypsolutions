@@ -38,7 +38,7 @@ export function formatUsd(amount: number) {
 
 export const SITUATION_REVEALS: Record<
   Situation,
-  { kicker: string; title: string; body: string; points: string[] }
+  { kicker: string; title: string; body: string; points: string[]; video?: string }
 > = {
   idle: {
     kicker: "El problema que resolvemos",
@@ -59,6 +59,7 @@ export const SITUATION_REVEALS: Record<
       "El pago de $3 USD por hora aprobada llega al propietario. Usted decide cómo compensar a quienes participan.",
       "Mantiene a su personal más motivado haciendo exactamente las mismas tareas de siempre.",
     ],
+    video: "/images/repetitivo.mp4",
   },
   unsure: {
     kicker: "¿Sabía que…?",
