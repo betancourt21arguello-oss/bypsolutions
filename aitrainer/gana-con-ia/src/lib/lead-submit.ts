@@ -2,9 +2,9 @@
 //
 // The gana-con-ia app is exported as a static Next.js site (output: "export")
 // and deployed to Cloudflare Pages, so there is no server API to receive the
-// lead. We insert directly into the Supabase `leads` table (same table the
-// supabase/migrations create) using the public anon key. Insertion is
-// best-effort: the quiz result is computed client-side and shown regardless.
+// lead. We insert directly into the Supabase `leads_empresas_ia` table using
+// the public anon key. Insertion is best-effort: the quiz result is computed
+// client-side and shown regardless.
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -62,7 +62,7 @@ export async function persistLead(payload: LeadPayload): Promise<void> {
     answers: payload,
   };
 
-  const response = await fetch(`${supabaseUrl}/rest/v1/leads`, {
+  const response = await fetch(`${supabaseUrl}/rest/v1/leads_empresas_ia`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
