@@ -107,6 +107,23 @@ function formatHours(val: string | null): string {
   return isNaN(num) ? '0.00' : num.toFixed(2);
 }
 
+/** Detecta fallos de red (sin respuesta del servidor) y devuelve un mensaje accionable. */
+function friendlyNetworkMessage(e: any, fallback: string): string {
+  const raw = e?.message || '';
+  const isNetwork =
+    raw === 'Failed to fetch' ||
+    raw === 'NetworkError' ||
+    raw === 'Network request failed' ||
+    raw === 'fetch failed' ||
+    raw === 'TypeError: Failed to fetch' ||
+    /Failed to fetch|Network(Error| request failed)|fetch failed/i.test(raw) ||
+    /ERR_PROXY_CONNECTION_FAILED|ERR_CONNECTION|NETWORK_ERROR|ECONNRESET|ENOTFOUND/i.test(raw);
+  if (isNetwork) {
+    return 'No se pudo conectar con el servidor (error de red). Verifica tu conexión a internet, proxy o VPN e intenta de nuevo.';
+  }
+  return raw || fallback;
+}
+
 const PODIO_BASE = 'https://bypsolutionsbpo.com/aitrainer/podio/';
 
 function podioUrl(name: string): string {
@@ -326,12 +343,14 @@ function useEquipoGlobal() {
   const [error, setError] = useState('');
 
   const reload = useCallback(async () => {
+    setError('');
+    setLoading(true);
     try {
       const { data, error } = await supabase.rpc('get_equipo_global');
       if (error) throw error;
       setTeam((data || []) as EquipoMemberGlobal[]);
     } catch (e: any) {
-      setError(e.message || 'Error al cargar equipo global');
+      setError(friendlyNetworkMessage(e, 'Error al cargar equipo global'));
     } finally {
       setLoading(false);
     }
@@ -1433,8 +1452,15 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
+        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start justify-between gap-3">
           <p className="text-sm text-rose-700">{error}</p>
+          <button
+            type="button"
+            onClick={() => reload()}
+            className="shrink-0 px-3 py-1.5 text-sm font-medium text-rose-700 bg-rose-100 hover:bg-rose-200 rounded-lg transition-colors"
+          >
+            Reintentar
+          </button>
         </div>
       )}
 
