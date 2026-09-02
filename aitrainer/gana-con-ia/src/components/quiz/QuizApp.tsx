@@ -640,7 +640,6 @@ function SituationStep({
 }) {
   return (
     <ScreenShell
-      kicker="El gancho"
       title="Su fábrica o negocio produce algo más que servicios diarios: produce datos operativos."
       body="La industria de inteligencia artificial paga por grabaciones reales de trabajo manual. Antes de revelar cómo, necesitamos entender su operación."
     >
