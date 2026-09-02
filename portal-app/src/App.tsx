@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
@@ -14,7 +14,6 @@ import {
   Target,
   Award,
   LayoutDashboard,
-  Trophy,
   FileText,
   Sun,
   Moon,
@@ -31,6 +30,7 @@ import {
   Phone,
   Download,
   Trash2,
+  Globe,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -40,12 +40,12 @@ const BUILD_VERSION = '2026-08-29-v3.1';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log('app version 3.1');
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'materials';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'pool', label: 'Pool', icon: Users },
-  { id: 'leaderboard', label: 'Ranking', icon: Trophy },
+  { id: 'global', label: 'Global', icon: Globe },
   { id: 'materials', label: 'Materiales', icon: FileText },
 ] as const;
 
@@ -309,6 +309,41 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   };
 }
 
+interface EquipoMemberGlobal extends EquipoMember {
+  suppervisot_id: string | null;
+  fuente: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  tiene_headmount: boolean;
+  justificacion: string | null;
+  justificacion_at: string | null;
+  justificacion_by: string | null;
+}
+
+function useEquipoGlobal() {
+  const [team, setTeam] = useState<EquipoMemberGlobal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_equipo_global');
+      if (error) throw error;
+      setTeam((data || []) as EquipoMemberGlobal[]);
+    } catch (e: any) {
+      setError(e.message || 'Error al cargar equipo global');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return { team, loading, error, reload };
+}
+
 export default function App() {
   const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
   const [section, setSection] = useState<Section>('dashboard');
@@ -394,23 +429,23 @@ export default function App() {
                 {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
               </button>
             </div>
-            <nav className="nav flex-1 overflow-y-auto">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setSection(item.id)}
-                    className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
-                      section === item.id ? 'on' : ''
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                    {!sidebarCollapsed && <span>{item.label}</span>}
-                  </button>
-                );
-              })}
-            </nav>
+          <nav className="nav flex-1 overflow-y-auto">
+            {NAV_ITEMS.filter((item) => item.id !== 'global' || role === 'supervisor').map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setSection(item.id)}
+                  className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
+                    section === item.id ? 'on' : ''
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  {!sidebarCollapsed && <span>{item.label}</span>}
+                </button>
+              );
+            })}
+          </nav>
             <div className="border-t border-slate-100 space-y-3 p-4">
               <SidebarLeaderboard />
               <div className="flex gap-2">
@@ -460,15 +495,16 @@ export default function App() {
             </header>
 
             <div className="max-w-5xl mx-auto px-4 py-6">
-              {section === 'dashboard' && <DashboardSection user={user} />}
+              {section === 'dashboard' && <DashboardSection user={user} onOpenLeaderboard={() => setSection('leaderboard')} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
+              {section === 'global' && role === 'supervisor' && <GlobalSection user={user} />}
               {section === 'materials' && <MaterialsSection />}
             </div>
           </main>
 
           <nav className="bottom-nav lg:hidden">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => item.id !== 'global' || role === 'supervisor').map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -762,6 +798,7 @@ function KPICard({ icon, label, value, deltaUp, deltaDown, iconColor = 'rose' }:
 
 interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
+  onOpenLeaderboard: () => void;
 }
 
 function EquipoPreview({ team }: { team: EquipoMember[] }) {
@@ -876,7 +913,7 @@ function getTimeAgo(dateString: string | null): string {
   return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
-function DashboardSection({ user }: DashboardProps) {
+function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1177,6 +1214,321 @@ function DashboardSection({ user }: DashboardProps) {
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
           <p className="text-sm text-rose-700">{error || teamError}</p>
         </div>
+      )}
+
+      <button
+        type="button"
+        onClick={onOpenLeaderboard}
+        className="btn-ghost w-full sm:w-auto"
+        style={{ marginTop: 4 }}
+      >
+        Ver ranking completo →
+      </button>
+    </div>
+  );
+}
+
+function GlobalSection({ user }: { user: { id: string; email: string; user_metadata?: any } }) {
+  const { team, loading, error, reload } = useEquipoGlobal();
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
+  const [justifyText, setJustifyText] = useState('');
+  const [justifying, setJustifying] = useState(false);
+
+  const isNoSupervisor = (m: EquipoMemberGlobal): boolean => {
+    if (!m.supervisor) return true;
+    return m.supervisor.trim() === '';
+  };
+
+  const sortedByHours = (members: EquipoMemberGlobal[]): EquipoMemberGlobal[] => {
+    return [...members].sort((a, b) => {
+      const ha = parseFloat(a.horas_aprobadas || '0') || 0;
+      const hb = parseFloat(b.horas_aprobadas || '0') || 0;
+      if (hb !== ha) return hb - ha;
+      return a.nombre.localeCompare(b.nombre);
+    });
+  };
+
+  const activeMembers = team.filter((m) => !isNoSupervisor(m));
+  const inactiveMembers = team.filter((m) => isNoSupervisor(m));
+
+  // Group active members by supervisor name.
+  const groups = new Map<string, EquipoMemberGlobal[]>();
+  for (const m of activeMembers) {
+    const key = (m.supervisor || '').trim();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(m);
+  }
+  const sortedGroups = Array.from(groups.entries())
+    .map(([name, members]) => ({ name, members: sortedByHours(members) }))
+    .sort((a, b) => b.members.length - a.members.length || a.name.localeCompare(b.name));
+
+  const toggleHeadmount = async (m: EquipoMemberGlobal) => {
+    setSaving((prev) => ({ ...prev, [m.nombre]: true }));
+    try {
+      const { error: updateError } = await supabase
+        .from('equipo_empowerlink')
+        .update({ tiene_headmount: !m.tiene_headmount })
+        .eq('nombre', m.nombre);
+      if (updateError) throw updateError;
+      await reload();
+    } catch (e: any) {
+      console.error('Error toggling headmount:', e);
+      alert(e.message || 'Error al actualizar headmount');
+    } finally {
+      setSaving((prev) => {
+        const next = { ...prev };
+        delete next[m.nombre];
+        return next;
+      });
+    }
+  };
+
+  const openJustify = (m: EquipoMemberGlobal) => {
+    setJustifyTarget(m);
+    setJustifyText(m.justificacion || '');
+  };
+
+  const closeJustify = () => {
+    if (justifying) return;
+    setJustifyTarget(null);
+    setJustifyText('');
+  };
+
+  const submitJustify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!justifyTarget || !justifyText.trim()) return;
+    setJustifying(true);
+    try {
+      const { error: updateError } = await supabase
+        .from('equipo_empowerlink')
+        .update({
+          justificacion: justifyText.trim(),
+          justificacion_at: new Date().toISOString(),
+          justificacion_by: user.id,
+        })
+        .eq('nombre', justifyTarget.nombre);
+      if (updateError) throw updateError;
+      await reload();
+      setJustifyTarget(null);
+      setJustifyText('');
+    } catch (e: any) {
+      console.error('Error saving justificacion:', e);
+      alert(e.message || 'Error al guardar la justificación');
+    } finally {
+      setJustifying(false);
+    }
+  };
+
+  const renderAgentRow = (m: EquipoMemberGlobal) => {
+    const horasNum = parseFloat(m.horas_aprobadas || '0') || 0;
+    const showAlert = horasNum === 0 && !m.tiene_headmount;
+    const isSaving = !!saving[m.nombre];
+    const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
+    const initials = m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+
+    return (
+      <div key={m.nombre} className="lead" style={{ flexWrap: 'wrap' }}>
+        <div className="av2 a">{initials || '??'}</div>
+        <div className="meta" style={{ minWidth: 0, flex: 1 }}>
+          <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+            <b>{m.nombre}</b>
+          </a>
+          <span>
+            {m.horas_aprobadas
+              ? `${formatHours(m.horas_aprobadas)} h aprobadas`
+              : 'Sin horas aprobadas'}
+            {m.flag ? ` · ${m.flag}` : ''}
+          </span>
+          {hasJustificacion && (
+            <span
+              style={{
+                display: 'block',
+                fontSize: 12,
+                color: 'var(--text-2)',
+                marginTop: 4,
+                padding: '6px 10px',
+                background: 'var(--surface-2)',
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+              }}
+            >
+              <strong style={{ color: 'var(--text)' }}>Justificación:</strong> {m.justificacion}
+              <span style={{ color: 'var(--text-3)', marginLeft: 6 }}>
+                · {getTimeAgo(m.justificacion_at)}
+              </span>
+            </span>
+          )}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+          <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
+            {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
+          </span>
+          {showAlert && (
+            <span
+              className="chip amber"
+              title="0 horas aprobadas y sin headmount"
+              style={{ fontSize: 11 }}
+            >
+              ⚠ 0 h
+            </span>
+          )}
+          <button
+            type="button"
+            className={`toggle ${m.tiene_headmount ? 'on' : 'off'}`}
+            onClick={() => toggleHeadmount(m)}
+            disabled={isSaving}
+            title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
+          >
+            <span className="dot" />
+            {isSaving ? '...' : m.tiene_headmount ? 'Headmount: Sí' : 'Headmount: No'}
+          </button>
+          {showAlert && !hasJustificacion && (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => openJustify(m)}
+              style={{ fontSize: 12, padding: '4px 10px' }}
+            >
+              Agregar justificación
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-5xl mx-auto space-y-4">
+        <div className="page-head">
+          <div>
+            <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+            <h2>Tracker de equipo</h2>
+            <p className="text-slate-500">Cargando todos los agentes…</p>
+          </div>
+        </div>
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="panel glass animate-pulse">
+            <div className="space-y-3 p-2">
+              <div className="h-4 bg-slate-200 rounded w-1/3" />
+              <div className="h-3 bg-slate-200 rounded w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto animate-fade-in space-y-6">
+      <div className="page-head">
+        <div>
+          <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <h2>Tracker de equipo</h2>
+          <p className="text-slate-500">
+            {team.length} agentes · {sortedGroups.length} supervisores activos · {inactiveMembers.length} sin supervisor
+          </p>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
+          <p className="text-sm text-rose-700">{error}</p>
+        </div>
+      )}
+
+      {sortedGroups.length === 0 && inactiveMembers.length === 0 && (
+        <div className="panel glass">
+          <EmptyState
+            icon="🌍"
+            title="Sin agentes en el tracker"
+            description="Aún no hay miembros registrados en equipo_empowerlink."
+          />
+        </div>
+      )}
+
+      {sortedGroups.length > 0 && (
+        <div className="space-y-5">
+          {sortedGroups.map((g) => (
+            <div key={g.name} className="panel glass">
+              <div className="panel-head">
+                <h3>{g.name}</h3>
+                <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+                  {g.members.length} agentes
+                </span>
+              </div>
+              <div>
+                {g.members.map(renderAgentRow)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {inactiveMembers.length > 0 && (
+        <div className="panel glass">
+          <div className="panel-head">
+            <h3>Sin supervisor asignado</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+              {inactiveMembers.length} inactivos
+            </span>
+          </div>
+          {sortedByHours(inactiveMembers).map(renderAgentRow)}
+        </div>
+      )}
+
+      {justifyTarget && createPortal(
+        <div className="confirm-overlay" onClick={closeJustify}>
+          <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Agregar justificación</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
+              {justifyTarget.nombre}
+            </p>
+            <form onSubmit={submitJustify}>
+              <textarea
+                value={justifyText}
+                onChange={(e) => setJustifyText(e.target.value)}
+                placeholder="Ej: en proceso de onboarding, pendiente de headmount, sin acceso a Podio…"
+                rows={4}
+                required
+                autoFocus
+                style={{
+                  width: '100%',
+                  padding: '12px 14px',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 12,
+                  color: 'var(--text)',
+                  fontSize: 14,
+                  outline: 'none',
+                  resize: 'vertical',
+                  fontFamily: 'inherit',
+                }}
+              />
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <button
+                  type="button"
+                  onClick={closeJustify}
+                  className="bottom-sheet-close"
+                  style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }}
+                  disabled={justifying}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="bottom-sheet-close"
+                  style={{ background: 'var(--accent)', flex: 1 }}
+                  disabled={justifying || !justifyText.trim()}
+                >
+                  {justifying ? 'Guardando...' : 'Guardar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -1579,3 +1579,39 @@ html[data-theme="light"] .pwa-install-banner {
 .magic-grid-square {
   animation: grid-square-pulse var(--dur, 5s) ease-in-out infinite;
 }
+
+/* ============ TOGGLE PILL (Global tracker headmount) ============ */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  transition: all .15s ease;
+  background: var(--surface-2);
+  color: var(--text-3);
+  line-height: 1;
+}
+.toggle:hover { border-color: var(--border-strong); }
+.toggle:disabled { opacity: .55; cursor: not-allowed; }
+.toggle .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.toggle.on {
+  background: rgba(16, 185, 129, .12);
+  color: #059669;
+  border-color: rgba(16, 185, 129, .4);
+}
+.toggle.on .dot {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, .25);
+}
+.toggle.off .dot { background: #94a3b8; }
