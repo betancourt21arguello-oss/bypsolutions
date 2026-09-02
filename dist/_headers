@@ -17,7 +17,7 @@
 
 # HTML files - short cache to allow updates
 /*.html
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, no-cache, must-revalidate
   Content-Type: text/html; charset=utf-8
 
 # Service worker - must not be cached (allows updates)
