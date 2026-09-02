@@ -1254,10 +1254,13 @@ function ResultStep({
     return (
       <section className="rise mx-auto max-w-2xl">
         <article className="quiz-card overflow-hidden rounded-[28px]">
-          <img
-            src={`${basePath}/images/qualify-success.jpg`}
-            alt="Equipo celular listo para comodato"
-            className="h-48 w-full object-cover"
+          <video
+            src={`${basePath}/images/thankyou.mp4`}
+            alt="Celebración - operación compatible"
+            className="h-48 w-full object-contain"
+            controls
+            preload="metadata"
+            playsInline
           />
           <div className="p-6 sm:p-8">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e1f6ee] px-3 py-1 text-xs font-semibold text-[#1f7a5c]">
