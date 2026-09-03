@@ -1687,3 +1687,33 @@ html[data-theme="light"] .pwa-install-banner {
   color: #1d4ed8;
   background: rgba(96, 165, 250, .18);
 }
+
+/* Estado del agente cuando es clickeable (botón) */
+.estado-chip-clickable {
+  border: none;
+  cursor: pointer;
+  transition: filter .15s ease, transform .12s ease;
+  font: inherit;
+}
+.estado-chip-clickable:hover { filter: brightness(1.08); }
+.estado-chip-clickable:active { transform: scale(.96); }
+.estado-chip-clickable:disabled { opacity: .6; cursor: wait; }
+
+/* Stats del header clickeables (filtro) */
+.tracker-stat-clickable {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color .15s ease, transform .12s ease, box-shadow .15s ease;
+  width: 100%;
+}
+.tracker-stat-clickable:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.tracker-stat-clickable:active { transform: scale(.99); }
+.tracker-stat-clickable.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(244, 63, 94, .18);
+}

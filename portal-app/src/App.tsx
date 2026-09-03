@@ -31,8 +31,6 @@ import {
   Download,
   Trash2,
   Globe,
-  Ban,
-  PackageCheck,
   UserCheck,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
@@ -1271,14 +1269,34 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
   const [justifying, setJustifying] = useState(false);
+  // Filtro seleccionado desde las tarjetas de stats del header.
+  //   'all'        → lista completa
+  //   'activos'    → tiene_headmount && estado IS NULL
+  //   'entregar'   → estado = 'debe entregar headmount'
+  //   'enProceso'  → estado = 'en proceso'
+  const [filter, setFilter] = useState<'all' | 'activos' | 'entregar' | 'enProceso'>('all');
 
   const isNoSupervisor = (m: EquipoMemberGlobal): boolean => {
     if (!m.supervisor) return true;
     return m.supervisor.trim() === '';
   };
 
-  const sortedByHours = (members: EquipoMemberGlobal[]): EquipoMemberGlobal[] => {
+  // Orden: Activos → En proceso → Inactivos, y dentro de cada bloque por
+  // horas aprobadas desc y luego por nombre.
+  const estadoRank = (estado: string | null): number => {
+    if (!estado) return 0; // activo
+    if (estado === 'en proceso') return 1;
+    if (estado === 'inactivo') return 2;
+    // 'debe entregar headmount' se considera más cerca de activo que inactivo
+    if (estado === 'debe entregar headmount') return 1;
+    return 3;
+  };
+
+  const sortedByStatus = (members: EquipoMemberGlobal[]): EquipoMemberGlobal[] => {
     return [...members].sort((a, b) => {
+      const ra = estadoRank(a.estado);
+      const rb = estadoRank(b.estado);
+      if (ra !== rb) return ra - rb;
       const ha = parseFloat(a.horas_aprobadas || '0') || 0;
       const hb = parseFloat(b.horas_aprobadas || '0') || 0;
       if (hb !== ha) return hb - ha;
@@ -1289,15 +1307,27 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   const activeMembers = team.filter((m) => !isNoSupervisor(m));
   const inactiveMembers = team.filter((m) => isNoSupervisor(m));
 
+  // Aplica el filtro seleccionado desde las stats del header.
+  const matchesFilter = (m: EquipoMemberGlobal): boolean => {
+    if (filter === 'all') return true;
+    if (filter === 'activos') return m.tiene_headmount && isActivo(m.estado);
+    if (filter === 'entregar') return m.estado === 'debe entregar headmount';
+    if (filter === 'enProceso') return m.estado === 'en proceso';
+    return true;
+  };
+
+  const filteredActiveMembers = activeMembers.filter(matchesFilter);
+  const filteredInactiveMembers = inactiveMembers.filter(matchesFilter);
+
   // Group active members by supervisor name.
   const groups = new Map<string, EquipoMemberGlobal[]>();
-  for (const m of activeMembers) {
+  for (const m of filteredActiveMembers) {
     const key = (m.supervisor || '').trim();
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(m);
   }
   const sortedGroups = Array.from(groups.entries())
-    .map(([name, members]) => ({ name, members: sortedByHours(members) }))
+    .map(([name, members]) => ({ name, members: sortedByStatus(members) }))
     .sort((a, b) => b.members.length - a.members.length || a.name.localeCompare(b.name));
 
   // Contadores para el bloque de stats del header.
@@ -1314,13 +1344,15 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       // Al pasar de No → Sí se asume que el agente ya está activo y se
       // limpia cualquier estado distinto de NULL.
       const goingOn = !m.tiene_headmount;
-      const update: Record<string, unknown> = { tiene_headmount: goingOn };
-      if (goingOn) update.estado = null;
 
-      const { error: updateError } = await supabase
-        .from('equipo_empowerlink')
-        .update(update)
-        .eq('nombre', m.nombre);
+      // Se usa un RPC SECURITY DEFINER en lugar de UPDATE directo: la política
+      // RLS supervisor_update_own_team solo permite editar filas donde
+      // suppervisot_id = auth.uid(), pero en Global podemos editar miembros
+      // de cualquier supervisor.
+      const { error: updateError } = await supabase.rpc('rpc_toggle_headmount', {
+        p_nombre: m.nombre,
+        p_tiene_headmount: goingOn,
+      });
       if (updateError) throw updateError;
       await reload();
     } catch (e: any) {
@@ -1351,14 +1383,12 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     if (!justifyTarget || !justifyText.trim()) return;
     setJustifying(true);
     try {
-      const { error: updateError } = await supabase
-        .from('equipo_empowerlink')
-        .update({
-          justificacion: justifyText.trim(),
-          justificacion_at: new Date().toISOString(),
-          justificacion_by: user.id,
-        })
-        .eq('nombre', justifyTarget.nombre);
+      // RPC SECURITY DEFINER: Global puede justificar miembros de cualquier
+      // supervisor, no solo del propio.
+      const { error: updateError } = await supabase.rpc('rpc_set_agente_justificacion', {
+        p_nombre: justifyTarget.nombre,
+        p_justificacion: justifyText.trim(),
+      });
       if (updateError) throw updateError;
       await reload();
       setJustifyTarget(null);
@@ -1375,10 +1405,12 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   const setEstado = async (m: EquipoMemberGlobal, estado: EstadoAgente | null) => {
     setSaving((prev) => ({ ...prev, [m.nombre]: true }));
     try {
-      const { error: updateError } = await supabase
-        .from('equipo_empowerlink')
-        .update({ estado })
-        .eq('nombre', m.nombre);
+      // RPC SECURITY DEFINER: Global puede editar el estado de miembros de
+      // cualquier supervisor.
+      const { error: updateError } = await supabase.rpc('rpc_set_agente_estado', {
+        p_nombre: m.nombre,
+        p_estado: estado,
+      });
       if (updateError) throw updateError;
       await reload();
     } catch (e: any) {
@@ -1409,6 +1441,20 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       : 'estado-chip en-proceso';
     const estadoLabel =
       estadoKey === 'activo' ? 'Activo' : ESTADO_LABEL[estadoKey];
+
+    // Al hacer click en el chip de estado, cicla:
+    //   activo → en proceso → inactivo → activo
+    // (debe entregar headmount NO se asigna desde el chip — se mantiene
+    // como un caso aparte, sin botón explícito.)
+    const cycleEstado = () => {
+      if (isSaving) return;
+      const current = m.estado ?? 'activo';
+      let next: EstadoAgente | null;
+      if (current === 'activo' || current === null) next = 'en proceso';
+      else if (current === 'en proceso') next = 'inactivo';
+      else next = null; // inactivo → activo
+      setEstado(m, next);
+    };
 
     return (
       <div key={m.nombre} className="lead" style={{ flexWrap: 'wrap' }}>
@@ -1444,7 +1490,17 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           )}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-          <span className={estadoClass} title={estadoLabel}>{estadoLabel}</span>
+          <button
+            type="button"
+            className={`${estadoClass} estado-chip-clickable`}
+            onClick={cycleEstado}
+            disabled={isSaving}
+            title="Click para cambiar el estado (activo → en proceso → inactivo)"
+            aria-label={`Estado: ${estadoLabel}. Click para cambiar.`}
+            style={{ cursor: isSaving ? 'wait' : 'pointer', border: 'none' }}
+          >
+            {estadoLabel}
+          </button>
           <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
             {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
           </span>
@@ -1477,47 +1533,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
               Agregar justificación
             </button>
           )}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end' }}>
-            {m.estado !== 'inactivo' && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setEstado(m, 'inactivo')}
-                disabled={isSaving}
-                title="Marcar agente como inactivo"
-                style={{ fontSize: 11, padding: '4px 8px', color: 'var(--accent-2)' }}
-              >
-                <Ban className="w-3 h-3" />
-                Marcar como inactivo
-              </button>
-            )}
-            {m.estado !== 'debe entregar headmount' && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setEstado(m, 'debe entregar headmount')}
-                disabled={isSaving}
-                title="Marcar que el agente aún tiene el headmount y debe entregarlo"
-                style={{ fontSize: 11, padding: '4px 8px' }}
-              >
-                <PackageCheck className="w-3 h-3" />
-                Pendiente de entregar headmount
-              </button>
-            )}
-            {m.estado === 'inactivo' && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setEstado(m, null)}
-                disabled={isSaving}
-                title="Volver a marcar como activo"
-                style={{ fontSize: 11, padding: '4px 8px', color: 'var(--green)' }}
-              >
-                <UserCheck className="w-3 h-3" />
-                Reactivar
-              </button>
-            )}
-          </div>
         </div>
       </div>
     );
@@ -1558,22 +1573,57 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       </div>
 
       <div className="tracker-stats">
-        <div className="tracker-stat">
+        <button
+          type="button"
+          className={`tracker-stat tracker-stat-clickable ${filter === 'activos' ? 'on' : ''}`}
+          onClick={() => setFilter(filter === 'activos' ? 'all' : 'activos')}
+          aria-pressed={filter === 'activos'}
+        >
           <div className="tracker-stat-num">{activosCount}</div>
           <div className="tracker-stat-lbl">Agentes activos</div>
           <div className="tracker-stat-sub">tienen headmount</div>
-        </div>
-        <div className="tracker-stat">
+        </button>
+        <button
+          type="button"
+          className={`tracker-stat tracker-stat-clickable ${filter === 'entregar' ? 'on' : ''}`}
+          onClick={() => setFilter(filter === 'entregar' ? 'all' : 'entregar')}
+          aria-pressed={filter === 'entregar'}
+        >
           <div className="tracker-stat-num">{debeEntregarCount}</div>
           <div className="tracker-stat-lbl">Pendiente por entregar headmount</div>
           <div className="tracker-stat-sub">estado: debe entregar</div>
-        </div>
-        <div className="tracker-stat">
+        </button>
+        <button
+          type="button"
+          className={`tracker-stat tracker-stat-clickable ${filter === 'enProceso' ? 'on' : ''}`}
+          onClick={() => setFilter(filter === 'enProceso' ? 'all' : 'enProceso')}
+          aria-pressed={filter === 'enProceso'}
+        >
           <div className="tracker-stat-num">{enProcesoCount}</div>
           <div className="tracker-stat-lbl">Pendiente por activar</div>
           <div className="tracker-stat-sub">estado: en proceso</div>
-        </div>
+        </button>
       </div>
+
+      {filter !== 'all' && (
+        <div className="flex items-center gap-3">
+          <span className="text-xs" style={{ color: 'var(--text-3)' }}>
+            Filtrando por: <strong style={{ color: 'var(--text)' }}>
+              {filter === 'activos' && 'Agentes activos'}
+              {filter === 'entregar' && 'Pendiente por entregar headmount'}
+              {filter === 'enProceso' && 'Pendiente por activar'}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className="btn-ghost"
+            style={{ fontSize: 11, padding: '3px 10px' }}
+          >
+            Limpiar filtro
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start justify-between gap-3">
@@ -1588,12 +1638,16 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
         </div>
       )}
 
-      {sortedGroups.length === 0 && inactiveMembers.length === 0 && (
+      {sortedGroups.length === 0 && filteredInactiveMembers.length === 0 && (
         <div className="panel glass">
           <EmptyState
             icon="🌍"
             title="Sin agentes en el tracker"
-            description="Aún no hay miembros registrados en equipo_empowerlink."
+            description={
+              filter === 'all'
+                ? 'Aún no hay miembros registrados en equipo_empowerlink.'
+                : 'Ningún miembro coincide con el filtro seleccionado.'
+            }
           />
         </div>
       )}
@@ -1616,15 +1670,15 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
         </div>
       )}
 
-      {inactiveMembers.length > 0 && (
+      {filteredInactiveMembers.length > 0 && (
         <div className="panel glass">
           <div className="panel-head">
             <h3>Sin supervisor asignado</h3>
             <span className="text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-              {inactiveMembers.length} inactivos
+              {filteredInactiveMembers.length} inactivos
             </span>
           </div>
-          {sortedByHours(inactiveMembers).map(renderAgentRow)}
+          {sortedByStatus(filteredInactiveMembers).map(renderAgentRow)}
         </div>
       )}
 
