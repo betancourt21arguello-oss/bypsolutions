@@ -1,5 +1,5 @@
 /* Portal de Reclutadores - ByP Solutions - Service Worker */
-const CACHE_NAME = 'portal-app-v2';
+const CACHE_NAME = 'portal-app-v3';
 const APP_SHELL = [
   '/portal-app/',
   '/portal-app/index.html',

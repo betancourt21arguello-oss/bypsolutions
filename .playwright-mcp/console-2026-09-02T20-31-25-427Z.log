@@ -1,0 +1,72 @@
+[     141ms] [ERROR] Manifest: Line: 1, column: 1, Syntax error. @ http://127.0.0.1:5181/portal-app/portal-app/manifest.webmanifest:0
+[     186ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:5181/portal-app/?token=3gngySvS6VTk' failed: Error during WebSocket handshake: Unexpected response code: 400 @ http://127.0.0.1:5181/portal-app/@vite/client:535
+[     203ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:5181/portal-app/?token=3gngySvS6VTk' failed: Error during WebSocket handshake: Unexpected response code: 400 @ http://127.0.0.1:5181/portal-app/@vite/client:535
+[     203ms] [ERROR] [vite] failed to connect to websocket.
+your current setup:
+  (browser) 127.0.0.1:5181/portal-app/ <--[HTTP]--> 127.0.0.1:5181/portal-app/ (server)
+  (browser) 127.0.0.1:5181/portal-app/ <--[WebSocket (failing)]--> 127.0.0.1:5181/portal-app/ (server)
+Check out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr . @ http://127.0.0.1:5181/portal-app/@vite/client:511
+[     232ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:21550
+[     236ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=e364e000:21550
+[     264ms] [LOG] [Portal App] Build: 2026-09-02-v3.2 @ http://127.0.0.1:5181/portal-app/src/App.tsx:55
+[     265ms] [LOG] app version 3.2 @ http://127.0.0.1:5181/portal-app/src/App.tsx:56
+[     285ms] [ERROR] Warning: Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
+1. You might have mismatching versions of React and the renderer (such as React DOM)
+2. You might be breaking the Rules of Hooks
+3. You might have more than one copy of React in the same app
+See https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem. @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:135
+[     286ms] [ERROR] Warning: Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
+1. You might have mismatching versions of React and the renderer (such as React DOM)
+2. You might be breaking the Rules of Hooks
+3. You might have more than one copy of React in the same app
+See https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem. @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:135
+[     520ms] TypeError: Cannot read properties of null (reading 'useState')
+    at useState (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:1066:29)
+    at App (http://127.0.0.1:5181/portal-app/src/App.tsx:263:33)
+    at renderWithHooks (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:11548:26)
+    at mountIndeterminateComponent (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:14926:21)
+    at beginWork (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:15914:22)
+    at HTMLUnknownElement.callCallback2 (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:3674:22)
+    at Object.invokeGuardedCallbackDev (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:3699:24)
+    at invokeGuardedCallback (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:3733:39)
+    at beginWork$1 (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19765:15)
+    at performUnitOfWork (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19198:20)
+[     289ms] [ERROR] Warning: Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
+1. You might have mismatching versions of React and the renderer (such as React DOM)
+2. You might be breaking the Rules of Hooks
+3. You might have more than one copy of React in the same app
+See https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem. @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:135
+[     289ms] [ERROR] Warning: Invalid hook call. Hooks can only be called inside of the body of a function component. This could happen for one of the following reasons:
+1. You might have mismatching versions of React and the renderer (such as React DOM)
+2. You might be breaking the Rules of Hooks
+3. You might have more than one copy of React in the same app
+See https://reactjs.org/link/invalid-hook-call for tips about how to debug and fix this problem. @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:135
+[     523ms] TypeError: Cannot read properties of null (reading 'useState')
+    at useState (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:1066:29)
+    at App (http://127.0.0.1:5181/portal-app/src/App.tsx:263:33)
+    at renderWithHooks (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:11548:26)
+    at mountIndeterminateComponent (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:14926:21)
+    at beginWork (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:15914:22)
+    at HTMLUnknownElement.callCallback2 (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:3674:22)
+    at Object.invokeGuardedCallbackDev (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:3699:24)
+    at invokeGuardedCallback (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:3733:39)
+    at beginWork$1 (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19765:15)
+    at performUnitOfWork (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19198:20)
+[     291ms] [ERROR] The above error occurred in the <App> component:
+
+    at App (http://127.0.0.1:5181/portal-app/src/App.tsx:256:67)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries. @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:14031
+[     525ms] TypeError: Cannot read properties of null (reading 'useState')
+    at useState (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-DRWLMN53.js?v=e364e000:1066:29)
+    at App (http://127.0.0.1:5181/portal-app/src/App.tsx:263:33)
+    at renderWithHooks (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:11548:26)
+    at mountIndeterminateComponent (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:14926:21)
+    at beginWork (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:15914:22)
+    at beginWork$1 (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19753:22)
+    at performUnitOfWork (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19198:20)
+    at workLoopSync (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19137:13)
+    at renderRootSync (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:19116:15)
+    at recoverFromConcurrentError (http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:18736:28)
+[     322ms] [ERROR] Manifest: Line: 1, column: 1, Syntax error. @ http://127.0.0.1:5181/portal-app/portal-app/manifest.webmanifest:0

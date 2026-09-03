@@ -7,10 +7,6 @@ export interface FormState {
   step2_id_number: string;
   step2_whatsapp: string;
   step2_email: string;
-  step2_address: string;
-  step2_address_components: string;
-  step2_lat: number | null;
-  step2_lng: number | null;
   step2_estado: string;
   step2_municipio: string;
   step2_parroquia: string;

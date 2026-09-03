@@ -1,0 +1,6 @@
+[   25492ms] [ERROR] Manifest: Line: 1, column: 1, Syntax error. @ http://127.0.0.1:5181/portal-app/portal-app/manifest.webmanifest:0
+[   26994ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:21550
+[   27166ms] [LOG] [Portal App] Build: 2026-09-02-v3.2 @ http://127.0.0.1:5181/portal-app/src/App.tsx:55
+[   27166ms] [LOG] app version 3.2 @ http://127.0.0.1:5181/portal-app/src/App.tsx:56
+[   27983ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://127.0.0.1:5181/portal-app/:0
+[   28599ms] [ERROR] Manifest: Line: 1, column: 1, Syntax error. @ http://127.0.0.1:5181/portal-app/portal-app/manifest.webmanifest:0

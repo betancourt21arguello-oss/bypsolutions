@@ -1,9 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { GoogleMap, LoadScript, Autocomplete, Marker } from "@react-google-maps/api";
 import clsx from "clsx";
 import { ArrowRight, ExternalLink } from "lucide-react";
-
-const GOOGLE_MAPS_LIBRARIES = ["places"] as any;
 import {
   supabase,
   HAS_SUPABASE,
@@ -22,10 +19,6 @@ import { ZOOM_OFFICES } from "./zoomOffices";
 type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
-  googleMapsApiKey: "AIzaSyDmyZYgJ484fpqULE8KIwHrBhUq7NYH-Wk",
-  addressNotFound: "Dirección no encontrada. Por favor, verifica la dirección ingresada.",
-  addressNotValid: "La dirección no es válida. Por favor, selecciona una dirección válida del mapa.",
-  addressPickFromMap: "También puedes escribir y elegir tu dirección en las sugerencias, o hacer clic en el mapa para seleccionar tu ubicación exacta.",
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
   welcomeTitle: "¡Bienvenid@ a ByP Solutions!",
@@ -51,8 +44,6 @@ const I18N: Record<string, string> = {
   referredBy: "Referido Por",
   referredByPh: "Quién te refirió? (opcional)",
   locationTitle: "Ubicación",
-  address: "Dirección General",
-  addressPh: "Ej: Calle Principal, Caracas, Venezuela",
   estado: "Estado",
   estadoPh: "Selecciona tu estado",
   municipio: "Municipio",
@@ -100,10 +91,6 @@ const emptyForm = (): FormState => ({
   step2_id_number: "",
   step2_whatsapp: "",
   step2_email: "",
-  step2_address: "",
-  step2_address_components: "",
-  step2_lat: null,
-  step2_lng: null,
   step2_estado: "",
   step2_municipio: "",
   step2_parroquia: "",
@@ -142,24 +129,11 @@ function getCachedRecruiterUrl(): string | null {
   }
 }
 
-function toJsonbSafe(value: string | null | undefined): unknown {
-  if (!value || typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    return null;
-  }
-}
-
 export default function App() {
   const [step, setStep] = useState<Step>(0);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>({ lat: 8.0, lng: -66.0 });
-  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
   const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
   const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
@@ -256,10 +230,6 @@ export default function App() {
   }, [form]);
 
   const validateStep2 = useCallback((): boolean => {
-    if (!form.step2_address.trim()) {
-      setError(I18N.fieldRequired);
-      return false;
-    }
     if (!form.step2_estado) {
       setError("Selecciona tu estado.");
       return false;
@@ -294,53 +264,6 @@ export default function App() {
     return true;
   }, [form]);
 
-  const onPlaceSelected = useCallback(() => {
-    const ac = autocompleteRef.current;
-    if (!ac) return;
-    const place = ac.getPlace();
-    const location = place.geometry?.location;
-    if (!location) return;
-    const lat = location.lat();
-    const lng = location.lng();
-    setMapCenter({ lat, lng });
-    update({
-      step2_address: place.formatted_address || form.step2_address,
-      step2_lat: lat,
-      step2_lng: lng,
-      step2_address_components: JSON.stringify(place.address_components || []),
-    });
-  }, [form.step2_address, update]);
-
-  const onMapClick = useCallback(
-    async (e: google.maps.MapMouseEvent) => {
-      const lat = e.latLng?.lat();
-      const lng = e.latLng?.lng();
-      if (lat == null || lng == null) return;
-      setMapCenter({ lat, lng });
-      setError(null);
-      try {
-        const apiKey = I18N.googleMapsApiKey;
-        const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`;
-        const response = await fetch(url);
-        const data = await response.json();
-        if (data.status === "OK" && data.results && data.results.length > 0) {
-          const result = data.results[0];
-          update({
-            step2_address: result.formatted_address,
-            step2_lat: lat,
-            step2_lng: lng,
-            step2_address_components: JSON.stringify(result.address_components),
-          });
-        } else {
-          setError(I18N.addressNotFound);
-        }
-      } catch (err: any) {
-        setError(err.message || I18N.addressNotFound);
-      }
-    },
-    [update]
-  );
-
   const resolveRecruiterUrl = useCallback(async (): Promise<string | null> => {
     if (supabase) {
       try {
@@ -374,10 +297,6 @@ export default function App() {
       id_number: form.step2_id_number,
       whatsapp: form.step2_whatsapp,
       email: form.step2_email || null,
-      address: form.step2_address,
-      address_components: toJsonbSafe(form.step2_address_components),
-      lat: form.step2_lat,
-      lng: form.step2_lng,
       estado: form.step2_estado,
       municipio: form.step2_municipio,
       parroquia: form.step2_parroquia,
@@ -455,7 +374,6 @@ export default function App() {
     setForm(emptyForm());
     setStep(0);
     setError(null);
-    setMapCenter({ lat: 8.0, lng: -66.0 });
   }, []);
 
   const totalSteps = 4;
@@ -512,7 +430,6 @@ export default function App() {
   );
 
   return (
-    <LoadScript googleMapsApiKey={I18N.googleMapsApiKey} libraries={GOOGLE_MAPS_LIBRARIES}>
     <div className="min-h-screen pb-12">
 
       <header className="pt-8 pb-4 px-5 text-center">
@@ -703,57 +620,6 @@ export default function App() {
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.locationTitle}</h2>
             <div className="space-y-4">
-              <div>
-                <label className="label block mb-1">{I18N.address}</label>
-                <p className="text-xs mt-1 mb-2" style={{ color: "var(--muted)" }}>
-                  Enviaremos el headmount (soporte para la cabeza) a esta dirección que nos indiques.
-                </p>
-                <Autocomplete
-                  onLoad={(ac) => (autocompleteRef.current = ac)}
-                  onPlaceChanged={onPlaceSelected}
-                  options={{
-                    types: ["address"],
-                    fields: ["formatted_address", "geometry", "address_components"],
-                    componentRestrictions: { country: "VE" },
-                  }}
-                >
-                  <input
-                    className="field"
-                    placeholder={I18N.addressPh}
-                    value={form.step2_address}
-                    onChange={(e) => update({ step2_address: e.target.value })}
-                  />
-                </Autocomplete>
-                <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
-                  {I18N.addressPickFromMap}
-                </p>
-                {mapCenter && (
-                  <div className="mt-3 rounded-xl overflow-hidden border cursor-crosshair" style={{ borderColor: "var(--line)" }}>
-                    <GoogleMap
-                      mapContainerStyle={{ width: "100%", height: "220px" }}
-                      center={mapCenter}
-                      zoom={16}
-                      onClick={onMapClick}
-                      options={{
-                        disableDefaultUI: true,
-                        zoomControl: true,
-                        restriction: {
-                          latLngBounds: {
-                            north: 12.5,
-                            south: 0.5,
-                            east: -59.8,
-                            west: -73.4,
-                          },
-                          strictBounds: true,
-                        },
-                      }}
-                    >
-                      <Marker position={mapCenter} />
-                    </GoogleMap>
-                  </div>
-                )}
-              </div>
-
               <div>
                 <label className="label block mb-1">{I18N.estado}</label>
                 <select
@@ -976,7 +842,6 @@ export default function App() {
                 <p><span className="font-semibold">Nombre:</span> {form.step2_full_name}</p>
                 <p><span className="font-semibold">Cédula:</span> {form.step2_id_number}</p>
                 <p><span className="font-semibold">Teléfono:</span> {form.step2_whatsapp}</p>
-                <p><span className="font-semibold">Dirección:</span> {form.step2_address}</p>
                 <p><span className="font-semibold">Ubicación:</span> {form.step2_parroquia}, {form.step2_municipio}, {form.step2_estado}</p>
                 <p><span className="font-semibold">Entorno:</span> {form.step2_environment_type === "commercial" ? "Comercial" : "Doméstico"}</p>
                 <p><span className="font-semibold">Oficina ZOOM:</span> {form.step2_zoom_office}</p>
@@ -1084,6 +949,5 @@ export default function App() {
         </div>
       </main>
     </div>
-    </LoadScript>
   );
 }

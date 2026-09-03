@@ -1,0 +1,15 @@
+[    6958ms] [ERROR] Manifest: Line: 1, column: 1, Syntax error. @ http://127.0.0.1:5181/portal-app/portal-app/manifest.webmanifest:0
+[    9637ms] [INFO] %cDownload the React DevTools for a better development experience: https://reactjs.org/link/react-devtools font-weight:bold @ http://127.0.0.1:5181/portal-app/node_modules/.vite/deps/chunk-PJEEZAML.js?v=475bbfca:21550
+[    9686ms] [LOG] [Portal App] Build: 2026-09-02-v3.2 @ http://127.0.0.1:5181/portal-app/src/App.tsx:55
+[    9686ms] [LOG] app version 3.2 @ http://127.0.0.1:5181/portal-app/src/App.tsx:56
+[   10208ms] [ERROR] Manifest: Line: 1, column: 1, Syntax error. @ http://127.0.0.1:5181/portal-app/portal-app/manifest.webmanifest:0
+[   10319ms] [VERBOSE] [DOM] Input elements should have autocomplete attributes (suggested: "current-password"): (More info: https://goo.gl/9p2vKq) %o @ http://127.0.0.1:5181/portal-app/:0
+[   11504ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:5181/portal-app/?token=3gngySvS6VTk' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:5181/portal-app/@vite/client:535
+[   13972ms] [ERROR] WebSocket connection to 'ws://127.0.0.1:5181/portal-app/?token=3gngySvS6VTk' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:5181/portal-app/@vite/client:535
+[   13972ms] [ERROR] [vite] failed to connect to websocket.
+your current setup:
+  (browser) 127.0.0.1:5181/portal-app/ <--[HTTP]--> 127.0.0.1:5181/portal-app/ (server)
+  (browser) 127.0.0.1:5181/portal-app/ <--[WebSocket (failing)]--> 127.0.0.1:5181/portal-app/ (server)
+Check out your Vite / network configuration and https://vite.dev/config/server-options.html#server-hmr . @ http://127.0.0.1:5181/portal-app/@vite/client:511
+[   17653ms] [ERROR] Failed to load resource: net::ERR_FAILED @ http://127.0.0.1:5181/portal-app/favicon.ico:0
+[   17704ms] [WARNING] Service worker registration failed: TypeError: Failed to update a ServiceWorker for scope ('http://127.0.0.1:5181/portal-app/') with script ('http://127.0.0.1:5181/portal-app/sw.js'): An unknown error occurred when fetching the script. @ http://127.0.0.1:5181/portal-app/src/main.tsx:29

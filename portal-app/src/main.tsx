@@ -17,8 +17,8 @@ if (rootElement) {
   );
 }
 
-// Register service worker for PWA offline support
-if ('serviceWorker' in navigator) {
+// Register service worker for PWA offline support (production only)
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
