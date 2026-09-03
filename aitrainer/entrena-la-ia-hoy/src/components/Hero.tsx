@@ -29,7 +29,7 @@ export default function Hero({
 
         <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-mute sm:text-base">
           Buscamos personas <strong className="font-semibold text-ink">serias y constantes</strong> para
-          documentar sus rutinas diarias en video (limpiar, cocinar, organizar). Te enviamos el
+          documentar actividades diarias en video (mantenimiento y limpieza del hogar). Te enviamos el
           headmount sin costo; tú pones el tiempo, un teléfono compatible y decides cuánto participar
           para escalar tus ingresos mediante bonos de volumen.
         </p>

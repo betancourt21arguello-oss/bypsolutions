@@ -1396,7 +1396,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       setJustifyText('');
     } catch (e: any) {
       console.error('Error saving justificacion:', e);
-      alert(e.message || 'Error al guardar la justificación');
+      alert(e.message || 'Error al guardar el comentario');
     } finally {
       setJustifying(false);
     }
@@ -1481,7 +1481,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
                 border: '1px solid var(--border)',
               }}
             >
-              <strong style={{ color: 'var(--text)' }}>Justificación:</strong> {m.justificacion}
+              <strong style={{ color: 'var(--text)' }}>Comentario:</strong> {m.justificacion}
               <span style={{ color: 'var(--text-3)', marginLeft: 6 }}>
                 · {getTimeAgo(m.justificacion_at)}
               </span>
@@ -1522,16 +1522,14 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
             <span className="dot" />
             {isSaving ? '...' : m.tiene_headmount ? 'Headmount: Sí' : 'Headmount: No'}
           </button>
-          {showAlert && !hasJustificacion && (
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() => openJustify(m)}
-              style={{ fontSize: 12, padding: '4px 10px' }}
-            >
-              Agregar justificación
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => openJustify(m)}
+            style={{ fontSize: 12, padding: '4px 10px' }}
+          >
+            {hasJustificacion ? 'Editar comentario' : 'Agregar comentario'}
+          </button>
         </div>
       </div>
     );
@@ -1735,7 +1733,9 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       {justifyTarget && createPortal(
         <div className="confirm-overlay" onClick={closeJustify}>
           <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Agregar justificación</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>
+              {justifyTarget.justificacion?.trim() ? 'Editar comentario' : 'Agregar comentario'}
+            </h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
               {justifyTarget.nombre}
             </p>
