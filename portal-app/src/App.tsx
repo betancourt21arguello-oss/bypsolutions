@@ -1275,6 +1275,9 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   //   'entregar'   → estado = 'debe entregar headmount'
   //   'enProceso'  → estado = 'en proceso'
   const [filter, setFilter] = useState<'all' | 'activos' | 'entregar' | 'enProceso'>('all');
+  // Miembro al que le estamos cambiando el estado desde el chip clickeable.
+  // Si está definido, se muestra un prompt con las 4 opciones.
+  const [estadoPromptTarget, setEstadoPromptTarget] = useState<EquipoMemberGlobal | null>(null);
 
   const isNoSupervisor = (m: EquipoMemberGlobal): boolean => {
     if (!m.supervisor) return true;
@@ -1305,7 +1308,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   };
 
   const activeMembers = team.filter((m) => !isNoSupervisor(m));
-  const inactiveMembers = team.filter((m) => isNoSupervisor(m));
 
   // Aplica el filtro seleccionado desde las stats del header.
   const matchesFilter = (m: EquipoMemberGlobal): boolean => {
@@ -1317,7 +1319,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   };
 
   const filteredActiveMembers = activeMembers.filter(matchesFilter);
-  const filteredInactiveMembers = inactiveMembers.filter(matchesFilter);
 
   // Group active members by supervisor name.
   const groups = new Map<string, EquipoMemberGlobal[]>();
@@ -1425,6 +1426,11 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     }
   };
 
+  const closeEstadoPrompt = () => {
+    if (saving[estadoPromptTarget?.nombre ?? '']) return;
+    setEstadoPromptTarget(null);
+  };
+
   const renderAgentRow = (m: EquipoMemberGlobal) => {
     const horasNum = parseFloat(m.horas_aprobadas || '0') || 0;
     const showAlert = horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
@@ -1442,18 +1448,11 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     const estadoLabel =
       estadoKey === 'activo' ? 'Activo' : ESTADO_LABEL[estadoKey];
 
-    // Al hacer click en el chip de estado, cicla:
-    //   activo → en proceso → inactivo → activo
-    // (debe entregar headmount NO se asigna desde el chip — se mantiene
-    // como un caso aparte, sin botón explícito.)
-    const cycleEstado = () => {
+    // Al hacer click en el chip de estado, abre un prompt con las 4 opciones
+    // (activo, en proceso, debe entregar headmount, inactivo).
+    const openEstadoPrompt = () => {
       if (isSaving) return;
-      const current = m.estado ?? 'activo';
-      let next: EstadoAgente | null;
-      if (current === 'activo' || current === null) next = 'en proceso';
-      else if (current === 'en proceso') next = 'inactivo';
-      else next = null; // inactivo → activo
-      setEstado(m, next);
+      setEstadoPromptTarget(m);
     };
 
     return (
@@ -1493,7 +1492,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           <button
             type="button"
             className={`${estadoClass} estado-chip-clickable`}
-            onClick={cycleEstado}
+            onClick={openEstadoPrompt}
             disabled={isSaving}
             title="Click para cambiar el estado (activo → en proceso → inactivo)"
             aria-label={`Estado: ${estadoLabel}. Click para cambiar.`}
@@ -1567,7 +1566,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h2>Tracker de equipo</h2>
           <p className="text-slate-500">
-            {team.length} agentes · {sortedGroups.length} supervisores activos · {inactiveMembers.length} sin supervisor
+            {team.length} agentes · {sortedGroups.length} supervisores activos
           </p>
         </div>
       </div>
@@ -1638,7 +1637,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
         </div>
       )}
 
-      {sortedGroups.length === 0 && filteredInactiveMembers.length === 0 && (
+      {sortedGroups.length === 0 && (
         <div className="panel glass">
           <EmptyState
             icon="🌍"
@@ -1670,16 +1669,67 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
         </div>
       )}
 
-      {filteredInactiveMembers.length > 0 && (
-        <div className="panel glass">
-          <div className="panel-head">
-            <h3>Sin supervisor asignado</h3>
-            <span className="text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-              {filteredInactiveMembers.length} inactivos
-            </span>
+      {estadoPromptTarget && createPortal(
+        <div className="confirm-overlay" onClick={closeEstadoPrompt}>
+          <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Cambiar estado</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
+              {estadoPromptTarget.nombre}
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {(() => {
+                const current = estadoPromptTarget.estado ?? null;
+                const opts: { value: EstadoAgente | null; label: string; cls: string }[] = [
+                  { value: null,                                       label: 'Activo',                  cls: 'estado-chip activo' },
+                  { value: 'en proceso',                               label: 'En proceso',              cls: 'estado-chip en-proceso' },
+                  { value: 'debe entregar headmount',                  label: 'Debe entregar headmount', cls: 'estado-chip debe-entregar' },
+                  { value: 'inactivo',                                 label: 'Inactivo',                cls: 'estado-chip inactivo' },
+                ];
+                return opts.map((o) => {
+                  const isCurrent = (o.value ?? null) === current;
+                  const isSavingThis = !!saving[estadoPromptTarget.nombre];
+                  return (
+                    <button
+                      key={o.label}
+                      type="button"
+                      onClick={() => {
+                        if (isCurrent || isSavingThis) return;
+                        const target = estadoPromptTarget;
+                        setEstadoPromptTarget(null);
+                        setEstado(target, o.value);
+                      }}
+                      disabled={isCurrent || isSavingThis}
+                      className={`${o.cls} estado-chip-clickable`}
+                      style={{
+                        textAlign: 'left',
+                        border: isCurrent ? '2px solid var(--accent)' : '1px solid var(--border)',
+                        opacity: isCurrent ? 1 : undefined,
+                        cursor: isCurrent ? 'default' : (isSavingThis ? 'wait' : 'pointer'),
+                        width: '100%',
+                        padding: '10px 14px',
+                      }}
+                      aria-pressed={isCurrent}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span>{o.label}</span>
+                        {isCurrent && <span style={{ fontSize: 11, color: 'var(--accent)' }}>actual</span>}
+                      </span>
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+            <button
+              type="button"
+              onClick={closeEstadoPrompt}
+              className="bottom-sheet-close"
+              style={{ marginTop: 14 }}
+            >
+              Cancelar
+            </button>
           </div>
-          {sortedByStatus(filteredInactiveMembers).map(renderAgentRow)}
-        </div>
+        </div>,
+        document.body
       )}
 
       {justifyTarget && createPortal(

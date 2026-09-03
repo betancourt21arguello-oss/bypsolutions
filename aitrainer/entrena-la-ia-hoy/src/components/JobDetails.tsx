@@ -129,12 +129,12 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
               Participante de recolección de video POV
             </h3>
             <p className="mt-3 text-sm leading-relaxed text-mute">
-              Grabas videos en primera persona de tu rutina diaria — cocinar, limpiar, organizar —
-              con tu smartphone montado en un soporte para la cabeza. Estos videos entrenan a la IA
-              y a los robots domésticos a comprender y replicar tareas del hogar.{" "}
-              <strong className="font-semibold text-ink">
-                Tu perspectiva es el dato que necesitamos.
-              </strong>
+              Grabas videos en primera persona, segun lo que haya disponible en la app. Las
+              actividades disponibles no suelen ser compatibles con tu rutina habitual. Por ello, es
+              necesario que tengas tiempo extra para hacer las actividades especificas. Cada dia, hay
+              una lista de aproximadamente 70 actividades de las que puedes elegir. Son actividades de
+              limpieza y mantenimiento del hogar. El objetivo es que hagas al menos 3 horas de video
+              diarias.
             </p>
             <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
               {[
@@ -149,6 +149,38 @@ export default function JobDetails({ onDossier }: { onDossier: () => void }) {
               ))}
             </ul>
           </div>
+        </div>
+      </Reveal>
+
+      {/* Requisitos indispensables */}
+      <Reveal delay={90} className="mt-6">
+        <div className="rounded-lg border border-line bg-cream p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Tag>REQUISITOS INDISPENSABLES</Tag>
+            <span className="font-mono text-[10px] tracking-[0.18em] text-mute">
+              CUMPLIR TODOS PARA APLICAR
+            </span>
+          </div>
+          <h3 className="mt-4 font-display text-xl font-semibold sm:text-2xl">
+            Antes de aplicar, confirma que cumples cada punto
+          </h3>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+            {[
+              "Residencia en Venezuela.",
+              "Smartphone compatible con cámara ultra gran angular: iPhone 12 o superior, Samsung Galaxy S22 o superior, o Google Pixel 6 o superior.",
+              "Conexión a internet de fibra óptica estable, con buena velocidad de subida.",
+              "Disponibilidad de 6 horas diarias de lunes a viernes (mínimo 101 horas al mes).",
+              "Ser responsable, detallista, capaz de seguir instrucciones precisas y con buen manejo de tecnología.",
+              "Resistencia física y constancia: Portar el soporte de cabeza (headmount) durante varias horas requiere adaptación física. Este es un trabajo continuo y mecánico, no un hobby ocasional.",
+            ].map((r) => (
+              <li
+                key={r}
+                className="flex items-start gap-2.5 text-[13px] leading-snug text-ink"
+              >
+                <Check /> <span>{r}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </Reveal>
 

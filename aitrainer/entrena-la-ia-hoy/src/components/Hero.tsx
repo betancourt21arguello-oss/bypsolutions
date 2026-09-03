@@ -1,19 +1,16 @@
-﻿import { useCountUp, useScramble } from "../hooks";
-import { ArrowRight, ArrowUpRight, CornerTicks, LiveDot, Reveal, Tag } from "./ui";
+﻿import { useScramble } from "../hooks";
+import { ArrowRight, ArrowUpRight, LiveDot, Tag } from "./ui";
 
 const TITLE = "Proyecto Remoto de Recolección de Datos: Participante de Captura Visual (IA)";
 
 const CHIPS = ["DESDE $2.00 / HORA APROBADA", "HEADMOUNT GRATIS", "SIN JORNADA MÍNIMA", "100% REMOTO · VENEZUELA"];
 
 export default function Hero({
-  count,
   onDossier,
 }: {
-  count: number | null;
   onDossier: () => void;
 }) {
   const title = useScramble(TITLE);
-  const shown = useCountUp(count);
 
   return (
     <section className="mx-auto max-w-6xl px-4 pb-12 pt-10 sm:pb-16 sm:pt-14">
@@ -57,35 +54,7 @@ export default function Hero({
         </div>
       </div>
 
-      {/* Contador en vivo (equipo_empowerlink) */}
-      <Reveal className="mt-10">
-        <div className="relative overflow-hidden rounded-lg bg-ink p-5 text-cream sm:p-6">
-          <CornerTicks className="text-cream/40" />
-          <span className="absolute right-6 top-6">
-            <LiveDot />
-          </span>
-          <p className="font-mono text-[10px] tracking-[0.22em] text-cream/50">
-            SEÑAL EN VIVO · EQUIPO ACTUAL
-          </p>
-          <p className="mt-3 text-sm text-cream/75">En este momento ya hay</p>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-display text-5xl font-bold tabular-nums tracking-tight sm:text-6xl">
-              {shown ?? "—"}
-            </span>
-            <span className="max-w-[17rem] text-sm leading-snug text-cream/75">
-              personas entrenando a la IA con nosotros
-            </span>
-          </div>
-          <p className="mt-4 border-t border-cream/15 pt-3 font-mono text-[10px] tracking-[0.14em] text-cream/40">
-            {count == null
-              ? "SIN SEÑAL · SINCRONIZANDO CON EL SERVIDOR…"
-                : "FUENTE: REGISTRO OPERATIVO DEL PROYECTO · ACTUALIZACIÓN AUTOMÁTICA"}
-          </p>
-        </div>
-      </Reveal>
-
-      <Reveal delay={120}>
-        <div className="mt-5 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2">
           {CHIPS.map((c) => (
             <span
               key={c}
@@ -95,7 +64,6 @@ export default function Hero({
             </span>
           ))}
         </div>
-      </Reveal>
     </section>
   );
 }

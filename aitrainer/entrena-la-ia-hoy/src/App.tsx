@@ -10,16 +10,21 @@ import { useLiveCount } from "./hooks";
 import { cn } from "./utils/cn";
 
 const TICKER_ITEMS = [
-  "COCINAR",
-  "LIMPIAR",
-  "ORGANIZAR",
-  "DOBLAR ROPA",
-  "FREGAR PLATOS",
-  "COCER PASTA",
-  "PELAR VERDURAS",
-  "PLANCHAR",
-  "ORDENAR",
-  "GUARDAR COMPRA",
+  "Armado de muebles",
+  "Limpiar la caja de arena de gatos",
+  "Guardar las compras del supermercado",
+  "Preparar café",
+  "Limpieza profunda de electrodomésticos",
+  "Preparar un Sándwich o Ensalada",
+  "Cambiar sábanas y hacer la cama",
+  "Revisión del refrigerador y despensa",
+  "Colgar cortinas en una habitación",
+  "Poner la mesa",
+  "Sacar la basura",
+  "Recoger y organizar juguetes",
+  "Panadería - amasar/extender",
+  "Hacer compras (Shopping)",
+  "Limpiar el baño",
 ];
 
 export default function App() {
@@ -45,7 +50,7 @@ export default function App() {
       <TopBar />
 
       <main>
-        <Hero count={count} onDossier={openDossier} />
+        <Hero onDossier={openDossier} />
         <Ticker items={TICKER_ITEMS} />
         <AdVideo />
         <JobDetails onDossier={openDossier} />
@@ -104,7 +109,7 @@ export default function App() {
             <LiveDot />
             <span className="truncate">
               {count != null
-                ? `${count.toLocaleString("es-VE")} PERSONAS YA EN EL EQUIPO`
+                ? `${count.toLocaleString("es-VE")}`
                 : "PROYECTO ACTIVO · VENEZUELA"}
             </span>
           </span>

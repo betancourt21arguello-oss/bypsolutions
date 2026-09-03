@@ -13,22 +13,30 @@
 --   RPCs SECURITY DEFINER que validan que el llamador es un supervisor
 --   autenticado y luego ejecutan el UPDATE sin pasar por RLS.
 --
--- Cada RPC:
---   1. Verifica que auth.uid() está presente.
---   2. Verifica que el rol en recruiters es 'supervisor'.
---   3. Ejecuta el UPDATE sobre la fila indicada y devuelve el nombre.
+-- Importante:
+--   * Las funciones son VOLATILE (no STABLE) porque hacen UPDATE.
+--   * Las columnas de RETURNS TABLE tienen prefijos (out_*) para no colisionar
+--     con columnas de la tabla y provocar el error "column reference X is
+--     ambiguous" en el RETURN QUERY.
+--   * DROP FUNCTION antes de CREATE: CREATE OR REPLACE no puede cambiar
+--     volatilidad, y queremos sobrescribir la versión anterior sin error.
 -- ============================================================================
 
 -- 1) Toggle de headmount. Si se activa (goingOn = true), también limpia
 --    `estado` (porque ya no debe estar "debe entregar headmount" ni "en proceso").
-CREATE OR REPLACE FUNCTION public.rpc_toggle_headmount(
+DROP FUNCTION IF EXISTS public.rpc_toggle_headmount(text, boolean);
+CREATE FUNCTION public.rpc_toggle_headmount(
   p_nombre text,
   p_tiene_headmount boolean
 )
-RETURNS TABLE (nombre text, tiene_headmount boolean, estado text)
+RETURNS TABLE (
+  out_nombre text,
+  out_tiene_headmount boolean,
+  out_estado text
+)
 LANGUAGE plpgsql
 SECURITY DEFINER
-STABLE
+VOLATILE
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
@@ -47,10 +55,10 @@ BEGIN
     RAISE EXCEPTION 'Solo supervisores pueden modificar el tracker global';
   END IF;
 
-  UPDATE public.equipo_empowerlink
+  UPDATE public.equipo_empowerlink AS e
     SET tiene_headmount = p_tiene_headmount,
-        estado = CASE WHEN p_tiene_headmount THEN NULL ELSE estado END
-    WHERE nombre = p_nombre;
+        estado = CASE WHEN p_tiene_headmount THEN NULL ELSE e.estado END
+    WHERE e.nombre = p_nombre;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;
@@ -58,7 +66,7 @@ BEGIN
 
   RETURN QUERY
     SELECT e.nombre, e.tiene_headmount, e.estado
-    FROM public.equipo_empowerlink e
+    FROM public.equipo_empowerlink AS e
     WHERE e.nombre = p_nombre
     LIMIT 1;
 END;
@@ -67,14 +75,18 @@ $$;
 GRANT EXECUTE ON FUNCTION public.rpc_toggle_headmount(text, boolean) TO authenticated;
 
 -- 2) Set estado (inactivo / debe entregar headmount / en proceso / null)
-CREATE OR REPLACE FUNCTION public.rpc_set_agente_estado(
+DROP FUNCTION IF EXISTS public.rpc_set_agente_estado(text, text);
+CREATE FUNCTION public.rpc_set_agente_estado(
   p_nombre text,
   p_estado text
 )
-RETURNS TABLE (nombre text, estado text)
+RETURNS TABLE (
+  out_nombre text,
+  out_estado text
+)
 LANGUAGE plpgsql
 SECURITY DEFINER
-STABLE
+VOLATILE
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
@@ -97,9 +109,9 @@ BEGIN
     RAISE EXCEPTION 'Solo supervisores pueden modificar el tracker global';
   END IF;
 
-  UPDATE public.equipo_empowerlink
+  UPDATE public.equipo_empowerlink AS e
     SET estado = p_estado
-    WHERE nombre = p_nombre;
+    WHERE e.nombre = p_nombre;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;
@@ -107,7 +119,7 @@ BEGIN
 
   RETURN QUERY
     SELECT e.nombre, e.estado
-    FROM public.equipo_empowerlink e
+    FROM public.equipo_empowerlink AS e
     WHERE e.nombre = p_nombre
     LIMIT 1;
 END;
@@ -116,19 +128,20 @@ $$;
 GRANT EXECUTE ON FUNCTION public.rpc_set_agente_estado(text, text) TO authenticated;
 
 -- 3) Set justificación (cuando el agente tiene 0h y sin headmount)
-CREATE OR REPLACE FUNCTION public.rpc_set_agente_justificacion(
+DROP FUNCTION IF EXISTS public.rpc_set_agente_justificacion(text, text);
+CREATE FUNCTION public.rpc_set_agente_justificacion(
   p_nombre text,
   p_justificacion text
 )
 RETURNS TABLE (
-  nombre text,
-  justificacion text,
-  justificacion_at timestamptz,
-  justificacion_by uuid
+  out_nombre text,
+  out_justificacion text,
+  out_justificacion_at timestamptz,
+  out_justificacion_by uuid
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-STABLE
+VOLATILE
 AS $$
 DECLARE
   v_uid uuid := auth.uid();
@@ -151,11 +164,11 @@ BEGIN
     RAISE EXCEPTION 'Solo supervisores pueden modificar el tracker global';
   END IF;
 
-  UPDATE public.equipo_empowerlink
+  UPDATE public.equipo_empowerlink AS e
     SET justificacion = p_justificacion,
         justificacion_at = now(),
         justificacion_by = v_uid
-    WHERE nombre = p_nombre;
+    WHERE e.nombre = p_nombre;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;
@@ -163,7 +176,7 @@ BEGIN
 
   RETURN QUERY
     SELECT e.nombre, e.justificacion, e.justificacion_at, e.justificacion_by
-    FROM public.equipo_empowerlink e
+    FROM public.equipo_empowerlink AS e
     WHERE e.nombre = p_nombre
     LIMIT 1;
 END;
