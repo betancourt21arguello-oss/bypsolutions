@@ -1,7 +1,7 @@
 ﻿import { useTimecode } from "../hooks";
 import { Reveal, Tag } from "./ui";
 
-const VIDEO_SRC = "/images/tasks.mp4";
+const VIDEO_SRC = "https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/tasks.mp4";
 const POSTER_SRC = `${VIDEO_SRC}#t=0.1`;
 
 export default function AdVideo() {
