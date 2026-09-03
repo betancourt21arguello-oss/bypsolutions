@@ -1,17 +1,11 @@
-﻿import { useRef } from "react";
-import { useTimecode } from "../hooks";
+﻿import { useTimecode } from "../hooks";
 import { Reveal, Tag } from "./ui";
 
 const VIDEO_SRC = "/images/tasks.mp4";
 const POSTER_SRC = `${VIDEO_SRC}#t=0.1`;
 
 export default function AdVideo() {
-  const videoRef = useRef<HTMLVideoElement>(null);
   const tc = useTimecode();
-
-  const handlePlay = () => {
-    videoRef.current?.play();
-  };
 
   return (
     <section className="relative overflow-hidden bg-ink py-14 text-cream sm:py-20">
@@ -40,14 +34,14 @@ export default function AdVideo() {
             <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 h-5 w-5 border-b-2 border-r-2 border-cream/70" />
 
             <video
-              ref={videoRef}
               className="absolute inset-0 h-full w-full object-cover"
               src={VIDEO_SRC}
               poster={POSTER_SRC}
-              controls
+              autoPlay
+              loop
+              muted
               playsInline
-              preload="metadata"
-              onPlay={handlePlay}
+              preload="auto"
             >
               Tu navegador no soporta la reproducción de video HTML5.
             </video>
