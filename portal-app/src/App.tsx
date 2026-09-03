@@ -2,17 +2,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
-import { materials, type MaterialCategory, type MaterialItem } from './data/materials';
+import { materials, type MaterialItem } from './data/materials';
 import {
   ChevronLeft,
   ChevronRight,
   MessageCircle,
-  Mail,
   Users,
   TrendingUp,
   Clock,
-  Target,
-  Award,
   LayoutDashboard,
   FileText,
   Sun,
@@ -31,7 +28,6 @@ import {
   Download,
   Trash2,
   Globe,
-  UserCheck,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -49,18 +45,6 @@ const NAV_ITEMS = [
   { id: 'global', label: 'Global', icon: Globe },
   { id: 'materials', label: 'Materiales', icon: FileText },
 ] as const;
-
-interface Ailead {
-  id: string;
-  name: string;
-  phone_number: string;
-  email: string;
-  device: string;
-  cid: string | null;
-  claimed_by: string | null;
-  claimed_at: string | null;
-  created_at: string;
-}
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
 // "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
@@ -84,22 +68,6 @@ interface FormularioAitrainerLead {
   disqualified_by: string | null;
   disqualified_by_email: string | null;
   disqualification_reason: string | null;
-}
-
-type LeadStatus = 'pending' | 'contacted' | 'registering' | 'completed' | 'no_response';
-
-const STATUS_CYCLE: LeadStatus[] = ['pending', 'contacted', 'registering', 'completed', 'no_response'];
-
-const STATUS_CONFIG: Record<LeadStatus, { label: string; className: string }> = {
-  pending: { label: 'Pendiente', className: 'chip amber' },
-  contacted: { label: 'Contactado', className: 'chip green' },
-  registering: { label: 'Registrando', className: 'chip blue' },
-  completed: { label: 'Completado', className: 'chip green' },
-  no_response: { label: 'No responde', className: 'chip rose' },
-};
-
-function getInitials(id: string): string {
-  return `Recrutador ${id.slice(0, 4)}`;
 }
 
 /** Redondea un string opcional de horas a 2 decimales, ej: "20.35" */
@@ -151,48 +119,6 @@ function isAsesorComercial(nombre: string | null | undefined): boolean {
 function asesorShortName(nombre: string): string {
   const match = nombre.trim().match(/(\d+)\s*$/);
   return match ? match[1] : nombre.trim();
-}
-
-function useActiveLeads(userId: string | undefined) {
-  const [leads, setLeads] = useState<Ailead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    const fetchActiveLeads = async () => {
-      if (!userId) return;
-      try {
-        const { data: leadsData, error: leadsError } = await supabase
-          .from('aileads')
-          .select('*')
-          .eq('claimed_by', userId)
-          .order('claimed_at', { ascending: false })
-          .limit(50);
-
-        if (leadsError) throw leadsError;
-
-        const { data: recruitsData, error: recruitsError } = await supabase
-          .from('recruits')
-          .select('cid');
-
-        if (recruitsError) {
-          console.warn('Could not fetch recruits cid for filtering:', recruitsError);
-        }
-
-        const usedCids = new Set((recruitsData || []).map((r: any) => r.cid).filter(Boolean));
-        const filteredLeads = (leadsData || []).filter((lead: Ailead) => !lead.cid || !usedCids.has(lead.cid));
-        setLeads(filteredLeads.slice(0, 20));
-      } catch (err: any) {
-        setError(err.message || 'Error al cargar leads activos');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchActiveLeads();
-  }, [userId]);
-
-  return { leads, loading, error };
 }
 
 interface Leader {
@@ -438,8 +364,6 @@ export default function App() {
           onResetPassword={handleResetPassword}
           resetSent={resetSent}
           setResetSent={setResetSent}
-          theme={theme}
-          toggleTheme={toggleTheme}
         />
       ) : role === 'supervisor' ? (
         /* ── SUPERVISOR: dashboard completo (actual) ── */
@@ -533,7 +457,7 @@ export default function App() {
               {section === 'dashboard' && <DashboardSection user={user} onOpenLeaderboard={() => setSection('leaderboard')} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
-              {section === 'global' && role === 'supervisor' && <GlobalSection user={user} />}
+              {section === 'global' && role === 'supervisor' && <GlobalSection />}
               {section === 'materials' && <MaterialsSection />}
             </div>
           </main>
@@ -562,14 +486,12 @@ export default function App() {
   );
 }
 
-function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent, theme, toggleTheme }: {
+function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent }: {
   onLogin: (email: string, password: string) => void;
   error: string;
   onResetPassword: (email: string) => void;
   resetSent: boolean;
   setResetSent: (value: boolean) => void;
-  theme: 'dark' | 'light';
-  toggleTheme: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -1263,7 +1185,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   );
 }
 
-function GlobalSection({ user }: { user: { id: string; email: string; user_metadata?: any } }) {
+function GlobalSection() {
   const { team, loading, error, reload } = useEquipoGlobal();
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
@@ -2304,104 +2226,6 @@ function PoolSection() {
   );
 }
 
-function ActiveLeadsSection() {
-  const { leads, loading, error } = useActiveLeads(useSupabaseAuth().user?.id);
-  const [leadStatuses, setLeadStatuses] = useState<Record<string, LeadStatus>>({});
-
-  const cycleStatus = (leadId: string) => {
-    setLeadStatuses((prev) => {
-      const current = prev[leadId] || 'pending';
-      const currentIndex = STATUS_CYCLE.indexOf(current);
-      const nextIndex = (currentIndex + 1) % STATUS_CYCLE.length;
-      return { ...prev, [leadId]: STATUS_CYCLE[nextIndex] };
-    });
-  };
-
-  if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="panel glass animate-pulse">
-            <div className="space-y-3">
-              <div className="h-4 bg-slate-200 rounded w-1/3" />
-              <div className="h-3 bg-slate-200 rounded w-1/2" />
-              <div className="h-3 bg-slate-200 rounded w-1/4" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <div className="max-w-5xl mx-auto animate-fade-in">
-      <div className="glass panel">
-        <div className="panel-head">
-          <h3>Mis leads activos</h3>
-          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-            {leads.length}/5 activos
-          </span>
-        </div>
-
-        {error && (
-          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-700">{error}</p>
-          </div>
-        )}
-
-        {leads.length === 0 ? (
-          <EmptyState
-            icon="✅"
-            title="No tienes leads activos"
-            description="Reclama leads del Pool para empezar a construir tu cartera."
-          />
-        ) : (
-          <div>
-            {leads.map((lead) => {
-              const status = leadStatuses[lead.id] || 'pending';
-              return (
-                <div key={lead.id} className="lead">
-                  <div className="av2 a">
-                    {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                  </div>
-                  <div className="meta">
-                    <b>{lead.name}</b>
-                    <span>{lead.device} · {getTimeAgo(lead.claimed_at)}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => cycleStatus(lead.id)}
-                      className={STATUS_CONFIG[status].className}
-                    >
-                      {STATUS_CONFIG[status].label}
-                    </button>
-                    <a
-                      href={`https://wa.me/${lead.phone_number}?text=Hola%20${encodeURIComponent(lead.name)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                      aria-label="WhatsApp"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                    </a>
-                    <a
-                      href={`mailto:${lead.email}?subject=Seguimiento%20de%20lead`}
-                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                      aria-label="Email"
-                    >
-                      <Mail className="w-4 h-4" />
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function SidebarLeaderboard() {
   const { leaders, loading } = useLeaderboard();
 
@@ -2665,12 +2489,6 @@ function GooglePlayBadge({ url }: { url: string }) {
 }
 
 function MaterialsSection() {
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
-
-  const toggleCategory = (id: string) => {
-    setExpandedCategory(expandedCategory === id ? null : id);
-  };
-
   const downloadMedia = (item: MaterialItem) => {
     if (!item.fileUrl) return;
     const base = import.meta.env.BASE_URL || '/';
@@ -2825,7 +2643,7 @@ function MaterialsSection() {
   );
 }
 
-function EmptyState({ icon, title, description, action }: { icon: string; title: string; description: string; action?: { label: string; onClick: () => void } }) {
+function EmptyState({ icon: _icon, title, description, action }: { icon: string; title: string; description: string; action?: { label: string; onClick: () => void } }) {
   return (
     <div className="empty">
       <div className="orb">
