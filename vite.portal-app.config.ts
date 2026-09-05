@@ -75,6 +75,9 @@ function pwaAssetsPlugin() {
       copyFile(path.join(pwaSrc, "manifest.webmanifest"), path.join(outDir, "manifest.webmanifest"));
       copyFile(path.join(pwaSrc, "sw.js"), path.join(outDir, "sw.js"));
 
+      // Cloudflare Pages custom headers (cache rules).
+      copyFile(path.join(pwaSrc, "_headers"), path.join(outDir, "_headers"));
+
       // PWA icons (android + ios)
       const iconsSrc = path.join(pwaSrc, "materials/iconspwa");
       const iconsDest = path.join(outDir, "icons");

@@ -32,10 +32,11 @@ import {
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
 
-const BUILD_VERSION = '2026-09-02-v3.2';
+const BUILD_VERSION = '2026-09-05-v3.3';
+const APP_VERSION = '3.3';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
-console.log('app version 3.2');
+console.log(`app version ${APP_VERSION}`);
 
 type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials';
 
