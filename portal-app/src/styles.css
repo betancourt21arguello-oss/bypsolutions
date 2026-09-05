@@ -1675,6 +1675,10 @@ html[data-theme="light"] .pwa-install-banner {
   color: #059669;
   background: rgba(16, 185, 129, .12);
 }
+.estado-chip.aceptado {
+  color: #475569;
+  background: rgba(148, 163, 184, .18);
+}
 .estado-chip.inactivo {
   color: var(--accent-2);
   background: rgba(244, 63, 94, .12);

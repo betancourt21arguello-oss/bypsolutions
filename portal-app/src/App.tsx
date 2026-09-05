@@ -254,18 +254,33 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   };
 }
 
-type EstadoAgente = 'inactivo' | 'debe entregar headmount' | 'en proceso';
+type EstadoAgente = 'inactivo' | 'debe entregar headmount' | 'en proceso' | 'activo';
 
 const ESTADO_LABEL: Record<EstadoAgente, string> = {
   'inactivo': 'Inactivo',
   'debe entregar headmount': 'Debe entregar headmount',
   'en proceso': 'En proceso',
+  'activo': 'Activo',
 };
 
-// Un agente se considera "activo" si su estado es NULL (no se ha marcado
-// nada). Cualquier valor distinto lo saca del conjunto de activos.
+// null  → Aceptado (miembro en el equipo pero sin activación formal)
+// 'activo' → Activo (activado formalmente)
+// otros  → su label en ESTADO_LABEL
+function estadoLabel(estado: string | null | undefined): string {
+  if (estado == null) return 'Aceptado';
+  if (estado === 'activo') return 'Activo';
+  return ESTADO_LABEL[estado as EstadoAgente] ?? estado;
+}
+
+// Un agente se considera "Activo" formalmente si su estado es 'activo'.
+// (Aceptado = null en DB, pero distinto de Activo.)
 function isActivo(estado: string | null | undefined): boolean {
-  return !estado;
+  return estado === 'activo';
+}
+
+// Un agente se considera "Aceptado" si su estado es null.
+function isAceptado(estado: string | null | undefined): boolean {
+  return estado == null;
 }
 
 interface EquipoMemberGlobal extends EquipoMember {
@@ -1207,15 +1222,15 @@ function GlobalSection() {
     return m.supervisor.trim() === '';
   };
 
-  // Orden: Activos → En proceso → Inactivos, y dentro de cada bloque por
-  // horas aprobadas desc y luego por nombre.
+  // Orden: Activos → Aceptados → En proceso / Debe entregar → Inactivos.
+  // Dentro de cada bloque, por horas aprobadas desc y luego por nombre.
   const estadoRank = (estado: string | null): number => {
-    if (!estado) return 0; // activo
-    if (estado === 'en proceso') return 1;
-    if (estado === 'inactivo') return 2;
-    // 'debe entregar headmount' se considera más cerca de activo que inactivo
-    if (estado === 'debe entregar headmount') return 1;
-    return 3;
+    if (estado === 'activo') return 0;
+    if (estado == null) return 1; // aceptado
+    if (estado === 'en proceso') return 2;
+    if (estado === 'debe entregar headmount') return 2;
+    if (estado === 'inactivo') return 3;
+    return 4;
   };
 
   const sortedByStatus = (members: EquipoMemberGlobal[]): EquipoMemberGlobal[] => {
@@ -1230,7 +1245,8 @@ function GlobalSection() {
     });
   };
 
-  const activeMembers = team.filter((m) => !isNoSupervisor(m));
+  const assignedMembers = team.filter((m) => !isNoSupervisor(m));
+  const unassignedMembers = team.filter((m) => isNoSupervisor(m));
 
   // Aplica el filtro seleccionado desde las stats del header.
   const matchesFilter = (m: EquipoMemberGlobal): boolean => {
@@ -1241,18 +1257,30 @@ function GlobalSection() {
     return true;
   };
 
-  const filteredActiveMembers = activeMembers.filter(matchesFilter);
+  const filteredAssignedMembers = assignedMembers.filter(matchesFilter);
+  const filteredUnassignedMembers = unassignedMembers.filter(matchesFilter);
 
-  // Group active members by supervisor name.
+  // Group assigned members by supervisor name.
   const groups = new Map<string, EquipoMemberGlobal[]>();
-  for (const m of filteredActiveMembers) {
+  for (const m of filteredAssignedMembers) {
     const key = (m.supervisor || '').trim();
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(m);
   }
+
+  // Orden: por cantidad de miembros con headmount + estado='activo', de mayor
+  // a menor. Empates se resuelven por nombre de supervisor A→Z.
+  const countActivosHeadmount = (members: EquipoMemberGlobal[]): number =>
+    members.filter((m) => m.tiene_headmount && m.estado === 'activo').length;
+
   const sortedGroups = Array.from(groups.entries())
     .map(([name, members]) => ({ name, members: sortedByStatus(members) }))
-    .sort((a, b) => b.members.length - a.members.length || a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const ca = countActivosHeadmount(a.members);
+      const cb = countActivosHeadmount(b.members);
+      if (cb !== ca) return cb - ca;
+      return a.name.localeCompare(b.name);
+    });
 
   // Contadores para el bloque de stats del header.
   // "Agentes activos" = agentes con headmount Y estado = NULL/activo.
@@ -1362,14 +1390,17 @@ function GlobalSection() {
     const initials = m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
     // Estado: derivamos un "kind" para los chips y un label legible.
-    const estadoKey: 'activo' | EstadoAgente = m.estado ?? 'activo';
+    // null     → 'aceptado' (chip gris)
+    // 'activo' → 'activo'   (chip verde)
+    // resto    → ESTADO_LABEL
+    const estadoKey = m.estado == null ? 'aceptado' : m.estado;
     const estadoClass =
-      estadoKey === 'activo' ? 'estado-chip activo'
+      estadoKey === 'aceptado' ? 'estado-chip aceptado'
+      : estadoKey === 'activo' ? 'estado-chip activo'
       : estadoKey === 'inactivo' ? 'estado-chip inactivo'
       : estadoKey === 'debe entregar headmount' ? 'estado-chip debe-entregar'
       : 'estado-chip en-proceso';
-    const estadoLabel =
-      estadoKey === 'activo' ? 'Activo' : ESTADO_LABEL[estadoKey];
+    const estadoLabelText = estadoKey === 'aceptado' ? 'Aceptado' : estadoLabel(estadoKey);
 
     // Al hacer click en el chip de estado, abre un prompt con las 4 opciones
     // (activo, en proceso, debe entregar headmount, inactivo).
@@ -1417,11 +1448,11 @@ function GlobalSection() {
             className={`${estadoClass} estado-chip-clickable`}
             onClick={openEstadoPrompt}
             disabled={isSaving}
-            title="Click para cambiar el estado (activo → en proceso → inactivo)"
-            aria-label={`Estado: ${estadoLabel}. Click para cambiar.`}
+            title="Click para cambiar el estado"
+            aria-label={`Estado: ${estadoLabelText}. Click para cambiar.`}
             style={{ cursor: isSaving ? 'wait' : 'pointer', border: 'none' }}
           >
-            {estadoLabel}
+            {estadoLabelText}
           </button>
           <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
             {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
@@ -1487,7 +1518,7 @@ function GlobalSection() {
           <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h2>Tracker de equipo</h2>
           <p className="text-slate-500">
-            {team.length} agentes · {sortedGroups.length} supervisores activos
+            {team.length} agentes · {sortedGroups.length} supervisores · {filteredUnassignedMembers.length} sin supervisor
           </p>
         </div>
       </div>
@@ -1558,7 +1589,7 @@ function GlobalSection() {
         </div>
       )}
 
-      {sortedGroups.length === 0 && (
+      {sortedGroups.length === 0 && filteredUnassignedMembers.length === 0 && (
         <div className="panel glass">
           <EmptyState
             icon="🌍"
@@ -1590,6 +1621,18 @@ function GlobalSection() {
         </div>
       )}
 
+      {filteredUnassignedMembers.length > 0 && (
+        <div className="panel glass">
+          <div className="panel-head">
+            <h3>Sin supervisor asignado</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+              {filteredUnassignedMembers.length} agentes
+            </span>
+          </div>
+          {sortedByStatus(filteredUnassignedMembers).map(renderAgentRow)}
+        </div>
+      )}
+
       {estadoPromptTarget && createPortal(
         <div className="confirm-overlay" onClick={closeEstadoPrompt}>
           <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
@@ -1600,8 +1643,12 @@ function GlobalSection() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {(() => {
                 const current = estadoPromptTarget.estado ?? null;
+                // null     → Aceptado (gris)
+                // 'activo' → Activo   (verde)
+                // resto    → su label
                 const opts: { value: EstadoAgente | null; label: string; cls: string }[] = [
-                  { value: null,                                       label: 'Activo',                  cls: 'estado-chip activo' },
+                  { value: null,                                       label: 'Aceptado',                cls: 'estado-chip aceptado' },
+                  { value: 'activo',                                   label: 'Activo',                  cls: 'estado-chip activo' },
                   { value: 'en proceso',                               label: 'En proceso',              cls: 'estado-chip en-proceso' },
                   { value: 'debe entregar headmount',                  label: 'Debe entregar headmount', cls: 'estado-chip debe-entregar' },
                   { value: 'inactivo',                                 label: 'Inactivo',                cls: 'estado-chip inactivo' },
