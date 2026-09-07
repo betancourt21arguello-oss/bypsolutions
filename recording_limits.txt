@@ -1,0 +1,22 @@
+﻿LIMITES DE GRABACION - APP MINUTE (com.bakerdata.minute v1.22.0)
+Fuente: API oficial del backend (minute-api-production...azurecontainerapps.io),
+consultada con la cuenta de la organizacion del usuario (septiembre 2026).
+
+CONFIGURACION GLOBAL DE GRABACION (recording-config, configVersion 2):
+- Duracion MINIMA por grabacion: 1 minuto   (minDurationMs = 60000)
+- Duracion MAXIMA por grabacion: 30 minutos (maxDurationMs = 1800000)
+- Backlog maximo para subir videos: 4 horas (backlogCapMs = 14400000)
+
+CUOTA DE LAS ORGANIZACIONES DEL USUARIO:
+- Datoric Commercial - LATAM:  recordingAuthorization=APPROVED, limitMs=null (sin limite)
+- Datoric - Residential - Western: recordingAuthorization=APPROVED, limitMs=null (sin limite)
+- canUpload=true, usedMs=0 -> sin restriccion de cuota por ventana de dias
+
+CONCLUSION:
+El maximo que se puede grabar por actividad/clip es 30 MINUTOS (no 15).
+El minimo es 1 minuto. Aplica igual a todas las tareas (config global),
+y la organizacion no impone cuota adicional.
+
+NOTA SEPARADA: el Samsung A34 (SM-A346M) esta fuera de la lista de camaras
+compatibles de Minute, por lo que la grabacion esta bloqueada en ese equipo
+(politica de dispositivos, independiente de estos limites).
