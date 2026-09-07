@@ -775,17 +775,32 @@ interface DashboardProps {
 }
 
 function EquipoPreview({ team }: { team: EquipoMember[] }) {
-  const previewTeam = team.slice(0, 5);
+  const [expanded, setExpanded] = useState(false);
+  const PREVIEW_COUNT = 5;
+  const previewTeam = expanded ? team : team.slice(0, PREVIEW_COUNT);
+  const hiddenCount = Math.max(0, team.length - PREVIEW_COUNT);
 
   return (
     <div className="panel glass">
       <div className="panel-head">
         <h3>Mi equipo</h3>
-        <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-          {team.length} miembros
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+            {team.length} miembros
+          </span>
+          {team.length > PREVIEW_COUNT && (
+            <button
+              type="button"
+              onClick={() => setExpanded(v => !v)}
+              className="text-xs font-medium px-3 py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
+              aria-expanded={expanded}
+            >
+              {expanded ? 'Ver menos' : `Ver todos (${team.length})`}
+            </button>
+          )}
+        </div>
       </div>
-      {previewTeam.length === 0 ? (
+      {team.length === 0 ? (
         <EmptyState
           icon="👥"
           title="No tienes equipo"
@@ -812,6 +827,11 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
               </span>
             </div>
           ))}
+          {!expanded && hiddenCount > 0 && (
+            <div className="text-center text-xs text-slate-500 mt-2">
+              +{hiddenCount} más — presiona "Ver todos" para expandir
+            </div>
+          )}
         </div>
       )}
     </div>
