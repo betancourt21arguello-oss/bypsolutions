@@ -32,8 +32,8 @@ import {
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
 
-const BUILD_VERSION = '2026-09-05-v3.3';
-const APP_VERSION = '3.3';
+const BUILD_VERSION = '2026-09-05-v3.5';
+const APP_VERSION = '3.5';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
