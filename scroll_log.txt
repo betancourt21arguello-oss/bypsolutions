@@ -1,0 +1,636 @@
+===== SCROLL 1 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Cambiar Sábanas y Hacer la Cama, Deshacer y volver a hacer la cama — poner sábanas limpias, meter el edredón en su funda y acomodar las almohadas., Orden y Limpieza
+[DESC] Verificar presión de neumáticos y agregar aire, Revisar la presión de cada neumático con un medidor y agregar aire para alcanzar el nivel correcto., Cuidado del Vehículo Personal
+[TEXT] Verificar presión de neumáticos y agregar aire
+[TEXT] Revisar la presión de cada neumático con un medidor y agregar aire para alcanzar el nivel correcto.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Revisión del refrigerador y la despensa, Saca todo, limpia los estantes, desecha los artículos vencidos y vuelve a ordenar de manera organizada., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Revisión del refrigerador y la despensa
+[TEXT] Saca todo, limpia los estantes, desecha los artículos vencidos y vuelve a ordenar de manera organizada.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Mantenimiento completo del jardín, Cortar el césped, bordearlo, soplar los recortes, arrancar malezas y regar las plantas en una sola sesión continua., Exterior y Jardín
+[TEXT] Mantenimiento completo del jardín
+[TEXT] Cortar el césped, bordearlo, soplar los recortes, arrancar malezas y regar las plantas en una sola sesión continua.
+[TEXT] Exterior y Jardín
+[DESC] Limpieza de Canaletas, Retirar hojas y residuos de las canaletas y bajantes, y enjuagarlas con agua., Exterior y Jardín
+[TEXT] Limpieza de Canaletas
+[TEXT] Retirar hojas y residuos de las canaletas y bajantes, y enjuagarlas con agua.
+[TEXT] Exterior y Jardín
+[DESC] Colgar cuadros y espejos, Medir las paredes, ubicar los montantes, taladrar y colgar varias piezas en todo el hogar, y reparar cualquier error., Mantenimiento del Hogar y Proyectos
+[TEXT] Colgar cuadros y espejos
+[TEXT] Medir las paredes, ubicar los montantes, taladrar y colgar varias piezas en todo el hogar, y reparar cualquier error.
+[TEXT] Mantenimiento del Hogar y Proyectos
+[DESC] Colgar cortinas en una barra (argollas/ganchos), Pasar las cortinas por las argollas o ganchos, montar la barra y colgar las cortinas de manera uniforme., Mantenimiento del Hogar y Proyectos
+[TEXT] Colgar cortinas en una barra (argollas/ganchos)
+[TEXT] Pasar las cortinas por las argollas o ganchos, montar la barra y colgar las cortinas de manera uniforme.
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 2 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Decoración festiva / navideña, Recuperar los contenedores del almacenamiento, desempacar las decoraciones, distribuirlas por el hogar y guardar los contenedores vacíos., Mantenimiento del Hogar y Proyectos
+[DESC] Rastrillado y embolsado de hojas, Rastrilla las hojas caídas en montones y mételas en bolsas para su recolección o compostaje., Exterior y Jardín
+[TEXT] Rastrillado y embolsado de hojas
+[TEXT] Rastrilla las hojas caídas en montones y mételas en bolsas para su recolección o compostaje.
+[TEXT] Exterior y Jardín
+[DESC] Cargar el lavavajillas, Toma los platos sucios y colócalos en el lavavajillas para limpiarlos. Una vez que hayas juntado suficientes platos, pon a funcionar el lavavajillas., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Cargar el lavavajillas
+[TEXT] Toma los platos sucios y colócalos en el lavavajillas para limpiarlos. Una vez que hayas juntado suficientes platos, pon a funcionar el lavavajillas.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Empacar una habitación para mudanza, Reúne cajas y materiales de empaque, envuelve y empaca todos los objetos de una habitación, etiqueta las cajas y apílalas para el transporte., Organización y Almacenamiento
+[TEXT] Empacar una habitación para mudanza
+[TEXT] Reúne cajas y materiales de empaque, envuelve y empaca todos los objetos de una habitación, etiqueta las cajas y apílalas para el transporte.
+[TEXT] Organización y Almacenamiento
+[DESC] Limpieza después de la fiesta, Retire las decoraciones, elimine la basura del área del evento y retire los platos y botellas vacíos., Eventos y Reuniones en Casa
+[TEXT] Limpieza después de la fiesta
+[TEXT] Retire las decoraciones, elimine la basura del área del evento y retire los platos y botellas vacíos.
+[TEXT] Eventos y Reuniones en Casa
+[DESC] Preparación y desmontaje de fiesta, Prepara tu hogar para una fiesta o reunión de principio a fin, y luego limpia y restaura todo cuando termine. Incluye acomodar muebles, poner la comida y las bebidas, decorar y toda la limpieza posterior. Puede ser de cualquier escala — una cena pequeña, un cumpleaños, una parrillada en el patio, una reunión festiva., Eventos y Reuniones en Casa
+[TEXT] Preparación y desmontaje de fiesta
+[TEXT] Prepara tu hogar para una fiesta o reunión de principio a fin, y luego limpia y restaura todo cuando termine. Incluye acomodar muebles, poner la comida y las bebidas, decorar y toda la limpieza posterior. Puede ser de cualquier escala — una cena pequeña, un cumpleaños, una parrillada en el patio, una reunión festiva.
+[TEXT] Eventos y Reuniones en Casa
+[DESC] Reparar y pintar paredes, Rellenar y lijar los agujeros o abolladuras de una pared, luego aplicar imprimación y pintura sobre la reparación., Mantenimiento del Hogar y Proyectos
+[TEXT] Reparar y pintar paredes
+[TEXT] Rellenar y lijar los agujeros o abolladuras de una pared, luego aplicar imprimación y pintura sobre la reparación.
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 3 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Alimentación de mascotas, Llena el plato de comida y renueva el agua limpia para una mascota., Mascotas y Animales
+[TEXT] Alimentación de mascotas
+[TEXT] Llena el plato de comida y renueva el agua limpia para una mascota.
+[TEXT] Mascotas y Animales
+[DESC] Limpieza de piscina (retirar impurezas de la superficie), Retirar hojas y residuos de la superficie de la piscina con una red y vaciar el skimmer., Exterior y Jardín
+[TEXT] Limpieza de piscina (retirar impurezas de la superficie)
+[TEXT] Retirar hojas y residuos de la superficie de la piscina con una red y vaciar el skimmer.
+[TEXT] Exterior y Jardín
+[DESC] Arrancar malezas a mano / con horquilla de mano, Arrancar las malezas de los jardines y bordes a mano o con una horquilla de mano, eliminando las raíces., Exterior y Jardín
+[TEXT] Arrancar malezas a mano / con horquilla de mano
+[TEXT] Arrancar las malezas de los jardines y bordes a mano o con una horquilla de mano, eliminando las raíces.
+[TEXT] Exterior y Jardín
+[DESC] Cargar Gasolina, Cargar gasolina en la gasolinera, y limpiar el interior del auto o el parabrisas mientras se llena el tanque., Mandados
+[TEXT] Cargar Gasolina
+[TEXT] Cargar gasolina en la gasolinera, y limpiar el interior del auto o el parabrisas mientras se llena el tanque.
+[TEXT] Mandados
+[DESC] Cambio de Focos y Baterías, Recorrer las habitaciones reemplazando focos quemados y cambiando las pilas de controles, detectores de humo y dispositivos, Mantenimiento del Hogar y Proyectos
+[TEXT] Cambio de Focos y Baterías
+[TEXT] Recorrer las habitaciones reemplazando focos quemados y cambiando las pilas de controles, detectores de humo y dispositivos
+[TEXT] Mantenimiento del Hogar y Proyectos
+[DESC] Reemplazar cabezal de ducha / aireador de grifo (agua cortada), Cerrar el paso del agua, desenroscar el cabezal de ducha o aireador viejo, instalar y probar el reemplazo., Mantenimiento del Hogar y Proyectos
+[TEXT] Reemplazar cabezal de ducha / aireador de grifo (agua cortada)
+[TEXT] Cerrar el paso del agua, desenroscar el cabezal de ducha o aireador viejo, instalar y probar el reemplazo.
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 1 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Pasear al perro, Lleva al perro a su paseo habitual. Trae la correa y las bolsas para desechos, sigue la ruta de siempre y limpia lo que corresponda. El objetivo es caminar unos 20–30 minutos., Mascotas y Animales
+[TEXT] Mascotas y Animales
+[DESC] Regar las Plantas de Interior, Regar las plantas de interior con la cantidad adecuada de agua y limpiar el agua drenada o las hojas caídas., Mantenimiento del Hogar y Proyectos
+[TEXT] Regar las Plantas de Interior
+[TEXT] Regar las plantas de interior con la cantidad adecuada de agua y limpiar el agua drenada o las hojas caídas.
+[TEXT] Mantenimiento del Hogar y Proyectos
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 2 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 3 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 4 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 5 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 6 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 1 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 2 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 3 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 4 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 5 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 1 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 2 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 3 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 4 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 5 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 1 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 2 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 3 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes
+===== SCROLL 4 =====
+[TEXT] Tareas.
+[TEXT] M.
+[TEXT] Elige una tarea para comenzar
+[DESC] Panadería – amasar/extender/cortar masa, Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear., Cocina, Preparación de Alimentos y Vajilla
+[TEXT] Panadería – amasar/extender/cortar masa
+[TEXT] Mezclar, amasar, extender y cortar la masa, luego darle forma y prepararla para hornear.
+[TEXT] Cocina, Preparación de Alimentos y Vajilla
+[DESC] Limpiar el baño, Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño., Orden y Limpieza
+[TEXT] Limpiar el baño
+[TEXT] Fregar el inodoro, el lavabo, la bañera o la ducha. Organizar los artículos de tocador y los suministros del baño.
+[TEXT] Orden y Limpieza
+[DESC] Limpieza del interior del auto, Graba una limpieza y organización natural del interior de un auto, de principio a fin., Cuidado del Vehículo Personal
+[TEXT] Limpieza del interior del auto
+[TEXT] Graba una limpieza y organización natural del interior de un auto, de principio a fin.
+[TEXT] Cuidado del Vehículo Personal
+[DESC] Jardinería, Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario., Exterior y Jardín
+[TEXT] Jardinería
+[TEXT] Cuidar un jardín realizando tareas como plantar, regar, desmalezar, podar o cosechar. Usar las herramientas adecuadas según sea necesario.
+[TEXT] Exterior y Jardín
+[DESC] Compras, Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar, Mandados
+[TEXT] Compras
+[TEXT] Ir de compras de alimentos, artículos para el hogar o ropa, recorrer y seleccionar productos, pasar a la caja y pagar
+[TEXT] Mandados
+[DESC] Tareas
+[DESC] Minutos
+[DESC] Ajustes

@@ -1,0 +1,24 @@
+Lista de tareas disponibles en la app Minute
+
+- Gestión de cables y equipos audiovisuales
+  Descripción: Tender, conectar y fijar con cinta los cables audiovisuales, luego enrollarlos y guardarlos después del evento.
+  Categoría: Sede de Eventos
+
+- Encajado y Paletizado de Mercancía
+  Descripción: Empacar los productos terminados en cajas de cartón, sellarlas y etiquetarlas, y apilar las cajas en pallets para su envío.
+  Categoría: Almacén y Centro de Distribución
+
+- Secado y abrillantado manual del auto
+  Descripción: Secar el vehículo lavado con toallas y abrillantar la pintura y el vidrio hasta obtener un acabado sin rayas.
+  Categoría: Servicios Automotrices
+
+- Aspirado del interior del auto
+  Descripción: Aspirar los asientos, pisos, alfombras y maletero, eliminando la suciedad y residuos del interior.
+  Categoría: Servicios Automotrices
+
+- Recolección de carritos y canastas
+  Descripción: Identificar mercancía dañada o defectuosa, separarla y dirigirla para su devolución, descuento o desecho.
+  Categoría: Tienda Minorista y de Abarrotes
+
+Categoría vista en la parte superior:
+- Limpieza Comercial y Servicios de Conserjería (8)

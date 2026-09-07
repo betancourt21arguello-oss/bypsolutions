@@ -1,7 +1,7 @@
 import type { Situation } from "@/lib/scoring";
 
-export const WORKER_OPTIONS = [1, 3, 5, 10, 20] as const;
-export const HOUR_OPTIONS = [20, 40, 80, 120, 160] as const;
+export const WORKER_OPTIONS = [1, 2, 3, 5, 10, 15, 20] as const;
+export const HOUR_OPTIONS = [40, 80, 100, 120, 160] as const;
 
 export const MOTIVATIONS = [
   {
