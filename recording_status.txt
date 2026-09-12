@@ -1,0 +1,22 @@
+﻿ESTADO DE HORAS DE GRABACION - USUARIO testcomercial@empowerlinkbpo.net
+(consultado via API oficial de Minute, septiembre 2026)
+
+ORGANIZACIONES:
+- Datoric Commercial - LATAM:      0 sesiones, totalDurationMs = 0
+- Datoric - Residential - Western: 0 sesiones, totalDurationMs = 0
+
+CONTADORES DE VIDA DE LA CUENTA:
+- lifetimeUsedMs      = 0  (minutos grabados totales: 0)
+- lifetimeUploadCount = 0  (subidas totales: 0)
+- todayUsedMs         = 0
+
+HORAS APROBADAS:    NINGUNA (no hay grabaciones subidas)
+HORAS NO APROBADAS: NINGUNA (no hay grabaciones evaluadas ni rechazadas)
+MOTIVOS DE RECHAZO: NINGUNO (0 strikes, 0 casos de revision en la cuenta)
+
+MOTIVO POR EL QUE NO HAY HORAS:
+El Samsung A34 (SM-A346M) esta bloqueado por la politica de camaras
+compatibles de Minute -> no puede grabar ni subir -> nunca se generaron
+horas. Los motivos de revision de calidad (reasonTitle/reasonDescription/
+strike/banned) solo aplican a videos ya subidos y son gestionados por
+admins de organizacion / data overlords.
