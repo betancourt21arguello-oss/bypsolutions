@@ -1,0 +1,1058 @@
+"use client";
+
+import { useMemo, useState, type ReactNode } from "react";
+import { ACTIVITIES, CATEGORIES, type CategoryKey } from "@/lib/activities";
+import type { WeekPlan } from "@/lib/schedule";
+import { calcEarnings, formatMinutes, RATE_TIERS } from "@/lib/schedule";
+
+/** Total de pasos del quiz */
+export const TOTAL_STEPS = 13;
+
+/* ---------------------------------- UI base ---------------------------------- */
+
+export function StepShell({
+  step,
+  total,
+  title,
+  subtitle,
+  children,
+}: {
+  step: number;
+  total: number;
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+}) {
+  const pct = Math.round((step / total) * 100);
+  return (
+    <div className="animate-step mx-auto w-full max-w-2xl">
+      <div className="mb-6">
+        <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>
+            Paso {step} de {total}
+          </span>
+          <span className="text-sky-600">{pct}% completado</span>
+        </div>
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-sky-400 to-blue-500 transition-all duration-700"
+            style={{ width: `${Math.max(4, pct)}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-10">
+        <h2 className="text-2xl font-bold leading-tight tracking-tight text-slate-900 md:text-3xl">
+          {title}
+        </h2>
+        {subtitle && (
+          <p className="mt-3 text-base leading-relaxed text-slate-600">{subtitle}</p>
+        )}
+        <div className="mt-6">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Option({
+  active,
+  onClick,
+  children,
+  danger,
+}: {
+  active?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full rounded-2xl border px-5 py-4 text-left font-semibold transition ${
+        active
+          ? danger
+            ? "border-rose-400 bg-rose-50 text-rose-700 ring-2 ring-rose-200"
+            : "border-sky-400 bg-sky-50 text-sky-700 ring-2 ring-sky-200"
+          : danger
+            ? "border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50"
+            : "border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function PrimaryButton({
+  onClick,
+  disabled,
+  children,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 px-6 py-4 text-base font-bold text-white shadow-lg shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600 hover:shadow-sky-500/35 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:from-sky-500 disabled:hover:to-blue-500"
+    >
+      {children}
+    </button>
+  );
+}
+
+/* --------------------------- Reconsideración suave --------------------------- */
+
+function Rethink({
+  message,
+  onContinue,
+  onExit,
+  exitLabel,
+}: {
+  message: ReactNode;
+  onContinue: () => void;
+  onExit: () => void;
+  exitLabel: string;
+}) {
+  return (
+    <div className="animate-step rounded-2xl border border-sky-200 bg-sky-50 p-5">
+      <div className="flex gap-3">
+        <span className="text-2xl">🤝</span>
+        <div className="flex-1">
+          <p className="text-sm leading-relaxed text-slate-700">{message}</p>
+          <div className="mt-4 grid gap-3">
+            <button
+              onClick={onContinue}
+              className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600"
+            >
+              ¡Sí! Puedo comprometerme — continuar →
+            </button>
+            <button
+              onClick={onExit}
+              className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-50"
+            >
+              {exitLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Paso 1 · Teléfono ---------------------------- */
+
+const PHONES = [
+  { value: "iphone", label: "Sí, tengo un iPhone 12 o superior", emoji: "🍏" },
+  { value: "samsung", label: "Sí, tengo un Samsung S21 o superior", emoji: "🤖" },
+  { value: "pixel", label: "Sí, tengo un Google Pixel 6 o superior", emoji: "📸" },
+];
+
+export function PhoneStep({
+  value,
+  onPick,
+  onNoAplica,
+}: {
+  value: string;
+  onPick: (v: string) => void;
+  onNoAplica: () => void;
+}) {
+  return (
+    <StepShell
+      step={1}
+      total={TOTAL_STEPS}
+      title="¿Tienes un teléfono compatible?"
+      subtitle="Tu celular es tu cámara de trabajo: se monta en el headmount y graba todo en primera persona. El sistema validará tu modelo automáticamente."
+    >
+      <div className="space-y-3">
+        {PHONES.map((p) => (
+          <Option key={p.value} active={value === p.value} onClick={() => onPick(p.value)}>
+            <span className="mr-2">{p.emoji}</span> {p.label}
+          </Option>
+        ))}
+        <Option danger active={value === "none"} onClick={onNoAplica}>
+          ❌ No, no tengo un equipo compatible
+        </Option>
+      </div>
+      <p className="mt-4 text-center text-xs text-slate-400">
+        ⓘ Si tu teléfono es más reciente que estos modelos, también aplica.
+      </p>
+    </StepShell>
+  );
+}
+
+/* ------------------------------- Paso 2 · POV -------------------------------- */
+
+export function PovStep({ onNext }: { onNext: () => void }) {
+  return (
+    <StepShell
+      step={2}
+      total={TOTAL_STEPS}
+      title="La cámara ve lo que tú ves"
+      subtitle="Así es como los robots aprenden a moverse por el mundo real — y así es como tú conviertes tu rutina en ingresos."
+    >
+      <div className="overflow-hidden rounded-2xl border border-slate-200">
+        <img
+          src="https://images.pexels.com/photos/9788573/pexels-photo-9788573.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200"
+          alt="Persona grabando en primera persona"
+          className="h-52 w-full object-cover md:h-64"
+        />
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+        {[
+          { emoji: "🎥", label: "Headmount a 45°, manos libres" },
+          { emoji: "📐", label: "1080p · 30 FPS · horizontal" },
+          { emoji: "🔒", label: "Privacidad: ningún rostro visible" },
+          { emoji: "✂️", label: "Una tarea = un solo clip" },
+        ].map((f) => (
+          <div
+            key={f.label}
+            className="flex items-center gap-2 rounded-xl bg-sky-50 p-3 text-slate-700"
+          >
+            <span className="text-xl">{f.emoji}</span>
+            <span className="text-xs font-semibold">{f.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-5 text-sm leading-relaxed text-slate-600">
+        Grabamos videos en primera persona según lo que haya disponible en la app. Las actividades
+        no suelen ser compatibles con tu rutina habitual, así que necesitas{" "}
+        <strong className="text-slate-900">tiempo extra dedicado</strong>. Cada día hay una lista de
+        ~50 actividades de limpieza y mantenimiento del hogar entre las que eliges. La meta:{" "}
+        <strong className="text-sky-600">al menos 3 horas de video diarias</strong>.
+      </p>
+      <div className="mt-6">
+        <PrimaryButton onClick={onNext}>¡Entendido, quiero esto! 🎯</PrimaryButton>
+      </div>
+    </StepShell>
+  );
+}
+
+/* --------------------------- Paso 3 y 4 · País / Fibra ------------------------ */
+
+export function YesNoStep({
+  step,
+  total,
+  title,
+  subtitle,
+  yesLabel = "Sí",
+  noLabel = "No",
+  onYes,
+  onNo,
+  icon,
+}: {
+  step: number;
+  total: number;
+  title: string;
+  subtitle?: string;
+  yesLabel?: string;
+  noLabel?: string;
+  onYes: () => void;
+  onNo: () => void;
+  icon?: string;
+}) {
+  return (
+    <StepShell step={step} total={total} title={title} subtitle={subtitle}>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Option onClick={onYes}>
+          <span className="mr-2">{icon ?? "✅"}</span> {yesLabel}
+        </Option>
+        <Option danger onClick={onNo}>
+          ❌ {noLabel}
+        </Option>
+      </div>
+    </StepShell>
+  );
+}
+
+/* ------------------------- Paso 5 · Headmount (video) ------------------------- */
+
+export function HeadmountStep({
+  onYes,
+  onNo,
+  exitLabel,
+  rethinkMessage,
+  onExit,
+  onReconsider,
+  showRethink,
+}: {
+  onYes: () => void;
+  onNo: () => void;
+  exitLabel: string;
+  rethinkMessage: ReactNode;
+  onExit: () => void;
+  onReconsider: () => void;
+  showRethink: boolean;
+}) {
+  return (
+    <StepShell
+      step={5}
+      total={TOTAL_STEPS}
+      title="Te entregamos el soporte de cabeza"
+      subtitle="El trabajo requiere grabar en primera persona con el celular puesto en un headmount. Nosotros te lo damos gratis. Al completar tus primeras 100 horas de grabación, el headmount es tuyo."
+    >
+      <video
+        src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/usetheheadmount.mp4"
+        autoPlay
+        muted
+        loop
+        playsInline
+        className="aspect-video w-full rounded-2xl border border-slate-200 bg-slate-100 object-cover"
+      />
+      <p className="mt-5 text-base font-semibold text-slate-900">
+        ¿Tienes la disponibilidad e interés para participar activamente una vez recibido el
+        headmount?
+      </p>
+      {showRethink ? (
+        <div className="mt-4">
+          <Rethink
+            message={rethinkMessage}
+            onContinue={onReconsider}
+            onExit={onExit}
+            exitLabel={exitLabel}
+          />
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <Option onClick={onYes}>✅ Sí, quiero empezar lo antes posible</Option>
+          <Option danger onClick={onNo}>
+            ❌ Ahora mismo no tengo disponibilidad
+          </Option>
+        </div>
+      )}
+    </StepShell>
+  );
+}
+
+/* ----------------------------- Paso 6 · Entrega ------------------------------- */
+
+const DELIVERY_OPTIONS = [
+  {
+    value: "zoom",
+    emoji: "🚚",
+    title: "Envío a oficina Zoom (cobro en destino)",
+    detail:
+      "Lo enviamos a la oficina Zoom más cercana con cobro en destino. Te reembolsamos ese monto con el pago de tu primera mensualidad.",
+  },
+  {
+    value: "presencial",
+    emoji: "🏢",
+    title: "Recogerlo físicamente en Caracas o Maracay",
+    detail: "Coordinas con nuestro equipo y pasas a retirarlo sin costo de envío.",
+  },
+  {
+    value: "gratis",
+    emoji: "🎁",
+    title: "Envío sin costo + recogida al recibirlo",
+    detail:
+      "Si no puedes pagar el cobro en destino, lo enviamos sin costo y te comprometes a buscarlo y empezar desde que lo recibas.",
+  },
+];
+
+export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: string) => void }) {
+  return (
+    <StepShell
+      step={6}
+      total={TOTAL_STEPS}
+      title="¿Cómo prefieres recibir tu headmount?"
+      subtitle="El headmount es gratis, pero hay que coordinar la entrega. Podemos entregarlo físicamente en Maracay o Caracas, o enviarlo cobro en destino a cualquier oficina de Zoom."
+    >
+      <div className="space-y-3">
+        {DELIVERY_OPTIONS.map((o) => (
+          <button
+            key={o.value}
+            onClick={() => onPick(o.value)}
+            className={`flex w-full items-start gap-4 rounded-2xl border px-5 py-4 text-left transition ${
+              value === o.value
+                ? "border-sky-400 bg-sky-50 ring-2 ring-sky-200"
+                : "border-slate-200 bg-white hover:border-sky-300 hover:bg-sky-50"
+            }`}
+          >
+            <span className="text-2xl">{o.emoji}</span>
+            <span>
+              <span className="block font-bold text-slate-900">{o.title}</span>
+              <span className="mt-1 block text-sm text-slate-500">{o.detail}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </StepShell>
+  );
+}
+
+/* ------------------------ Paso 7 · Compromiso diario -------------------------- */
+
+export function DailyCommitmentStep({
+  onYes,
+  onNo,
+  showRethink,
+  rethinkMessage,
+  onReconsider,
+  onExit,
+  exitLabel,
+}: {
+  onYes: () => void;
+  onNo: () => void;
+  showRethink: boolean;
+  rethinkMessage: ReactNode;
+  onReconsider: () => void;
+  onExit: () => void;
+  exitLabel: string;
+}) {
+  return (
+    <StepShell
+      step={7}
+      total={TOTAL_STEPS}
+      title="Tu meta: $450 mensuales"
+      subtitle="Nuestra intención es que consigas hacer 160 horas mensuales y así ganar $450 al mes. Sin embargo, el trabajo es flexible y tú decides tu ritmo diario."
+    >
+      <video
+        src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/tasks.mp4"
+        autoPlay
+        muted
+        loop
+        playsInline
+        className="aspect-video w-full rounded-2xl border border-slate-200 bg-slate-100 object-cover"
+      />
+      <p className="mt-5 text-base font-semibold text-slate-900">
+        ¿Entiendes que debes hacer entre 3 y 5 horas diarias?
+      </p>
+      {showRethink ? (
+        <div className="mt-4">
+          <Rethink
+            message={rethinkMessage}
+            onContinue={onReconsider}
+            onExit={onExit}
+            exitLabel={exitLabel}
+          />
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <Option onClick={onYes}>✅ Sí, lo entiendo y puedo organizarme</Option>
+          <Option danger onClick={onNo}>
+            ❌ No puedo dedicar ese tiempo
+          </Option>
+        </div>
+      )}
+    </StepShell>
+  );
+}
+
+/* ------------------------- Paso 8 · Horas y días ------------------------------ */
+
+const DAY_OPTIONS = [
+  { value: 1, short: "Lun", label: "Lunes" },
+  { value: 2, short: "Mar", label: "Martes" },
+  { value: 3, short: "Mié", label: "Miércoles" },
+  { value: 4, short: "Jue", label: "Jueves" },
+  { value: 5, short: "Vie", label: "Viernes" },
+  { value: 6, short: "Sáb", label: "Sábado" },
+  { value: 0, short: "Dom", label: "Domingo" },
+];
+
+export function HoursStep({
+  dailyHours,
+  days,
+  onChange,
+}: {
+  dailyHours: number;
+  days: number[];
+  onChange: (hours: number, days: number[]) => void;
+}) {
+  const toggleDay = (d: number) => {
+    if (days.includes(d)) {
+      if (days.length > 1) onChange(dailyHours, days.filter((x) => x !== d));
+    } else {
+      onChange(dailyHours, [...days, d]);
+    }
+  };
+
+  const earnings = calcEarnings(dailyHours, days.length);
+
+  return (
+    <StepShell
+      step={8}
+      total={TOTAL_STEPS}
+      title="Diseñemos tu jornada ideal"
+      subtitle="Mueve los controles y mira en tiempo real cuánto ganarías cada mes. Sé honesto contigo mismo: un plan realista se cumple."
+    >
+      {/* ---------- Calculadora en vivo ---------- */}
+      <div className="overflow-hidden rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50">
+        <div className="p-6 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-600">
+            Tu ingreso estimado
+          </p>
+          <p className="mt-2 text-5xl font-bold tracking-tight text-slate-900 tabular-nums">
+            ${earnings.salary}
+            <span className="ml-1 text-xl font-bold text-sky-600">USDT</span>
+          </p>
+          <p className="mt-1 text-sm text-slate-500">al mes, pagados por Binance</p>
+
+          <div className="mt-4 flex items-center justify-center gap-2 text-sm">
+            <span className="rounded-lg bg-white px-3 py-1.5 font-bold text-slate-700 shadow-sm">
+              {earnings.monthlyHours} h/mes
+            </span>
+            <span className="text-slate-400">×</span>
+            <span className="rounded-lg bg-white px-3 py-1.5 font-bold text-sky-600 shadow-sm">
+              ${earnings.rate.toFixed(2)}/h
+            </span>
+            <span className="text-slate-400">=</span>
+            <span className="rounded-lg bg-sky-500 px-3 py-1.5 font-bold text-white shadow-sm">
+              ${earnings.salary}
+            </span>
+          </div>
+        </div>
+
+        {/* Escalera de niveles */}
+        <div className="grid grid-cols-3 gap-px bg-sky-200">
+          {RATE_TIERS.map((tier, i) => {
+            const active = i === earnings.tierIndex;
+            return (
+              <div
+                key={tier.key}
+                className={`p-3 text-center transition ${
+                  active ? "bg-sky-500 text-white" : "bg-white/80 text-slate-500"
+                }`}
+              >
+                <p className="text-lg leading-none">{tier.emoji}</p>
+                <p
+                  className={`mt-1 text-base font-bold ${active ? "text-white" : "text-slate-700"}`}
+                >
+                  ${tier.rate.toFixed(2)}
+                </p>
+                <p
+                  className={`text-[10px] font-semibold leading-tight ${
+                    active ? "text-sky-100" : "text-slate-400"
+                  }`}
+                >
+                  {tier.range}
+                </p>
+                {active && (
+                  <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                    ● Tu nivel
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Mensaje motivador del siguiente nivel */}
+        {earnings.next ? (
+          <div className="border-t border-sky-200 bg-white/70 p-4">
+            <div className="mb-2 flex items-center justify-between text-xs font-bold">
+              <span className={earnings.belowMinimum ? "text-amber-600" : "text-sky-700"}>
+                {earnings.belowMinimum
+                  ? `⚠️ Te faltan ${earnings.next.extraHours} h para el mínimo del proyecto`
+                  : `🚀 A ${earnings.next.extraHours} h del siguiente nivel`}
+              </span>
+              <span className="text-slate-400">
+                {earnings.monthlyHours} / {earnings.next.targetHours} h
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  earnings.belowMinimum
+                    ? "bg-gradient-to-r from-amber-400 to-amber-500"
+                    : "bg-gradient-to-r from-sky-400 to-blue-500"
+                }`}
+                style={{ width: `${Math.max(4, earnings.progressToNext)}%` }}
+              />
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">
+              💡 Con solo{" "}
+              <strong className="text-slate-900">
+                {earnings.next.extraHoursPerDay} min más al día
+              </strong>{" "}
+              llegas a <strong>{earnings.next.targetHours} h/mes</strong> y tu tarifa sube a{" "}
+              <strong className="text-sky-600">
+                ${earnings.next.targetRate.toFixed(2)}/h para TODAS tus horas
+              </strong>
+              . Eso son{" "}
+              <strong className="text-sky-600">+${earnings.next.gain} USDT</strong> extra al mes →{" "}
+              <strong>${earnings.next.targetSalary}</strong>.
+            </p>
+          </div>
+        ) : (
+          <div className="border-t border-sky-200 bg-white/70 p-4 text-xs leading-relaxed text-slate-600">
+            👑 <strong className="text-slate-900">¡Nivel Élite alcanzado!</strong> Estás en la
+            tarifa máxima de <strong className="text-sky-600">$2.80/h</strong>. Este es el perfil
+            que más valoramos: entrega prioritaria del headmount y acompañamiento directo de un
+            supervisor.
+          </div>
+        )}
+      </div>
+
+      {/* ---------- Horas por día ---------- */}
+      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-bold text-slate-700">⏰ Horas de grabación por día</label>
+          <span className="rounded-xl bg-sky-100 px-3 py-1 text-lg font-bold text-sky-700 tabular-nums">
+            {dailyHours} h
+          </span>
+        </div>
+        <input
+          type="range"
+          min={1}
+          max={8}
+          step={0.5}
+          value={dailyHours}
+          onChange={(e) => onChange(Number(e.target.value), days)}
+          className="mt-4 w-full accent-sky-500"
+        />
+        <div className="mt-1 flex justify-between text-xs text-slate-400">
+          <span>1 h</span>
+          <span className="font-semibold text-sky-600">3–5 h (recomendado)</span>
+          <span>8 h</span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {[3, 4, 5, 6.5].map((h) => (
+            <button
+              key={h}
+              onClick={() => onChange(h, days)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                dailyHours === h
+                  ? "border-sky-400 bg-sky-100 text-sky-700"
+                  : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+              }`}
+            >
+              {h} h/día
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ---------- Días de la semana ---------- */}
+      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-bold text-slate-700">📆 ¿Qué días puedes trabajar?</label>
+          <span className="rounded-xl bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600">
+            {days.length} días
+          </span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {DAY_OPTIONS.map((d) => (
+            <button
+              key={d.value}
+              onClick={() => toggleDay(d.value)}
+              className={`rounded-xl border px-4 py-2 text-sm font-bold transition ${
+                days.includes(d.value)
+                  ? "border-sky-400 bg-sky-100 text-sky-700"
+                  : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
+              }`}
+            >
+              {d.short}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          👑 Deja <strong className="text-slate-700">1 día libre real</strong> a la semana (Domingo
+          recomendado): descansar es parte del sistema y evita que abandones al mes.
+        </p>
+      </div>
+
+      <p className="mt-4 rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">
+        📊 Tu semana: <strong className="text-slate-700">{earnings.weeklyHours} h</strong> ·
+        Cálculo mensual sobre 4.33 semanas · Solo cuentan las horas aprobadas por la IA
+      </p>
+    </StepShell>
+  );
+}
+
+/* ------------------------- Paso 9 · Actividades ------------------------------- */
+
+export function ActivitiesStep({
+  selected,
+  onToggle,
+  onToggleCategory,
+}: {
+  selected: number[];
+  onToggle: (id: number) => void;
+  onToggleCategory: (cat: CategoryKey, ids: number[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const byCategory = useMemo(() => {
+    const map = new Map<CategoryKey, typeof ACTIVITIES>();
+    for (const c of CATEGORIES) map.set(c.key, []);
+    for (const a of ACTIVITIES) {
+      if (!query || a.name.toLowerCase().includes(query.toLowerCase())) {
+        map.get(a.category)!.push(a);
+      }
+    }
+    return map;
+  }, [query]);
+
+  return (
+    <StepShell
+      step={9}
+      total={TOTAL_STEPS}
+      title="¿Qué actividades puedes hacer normalmente?"
+      subtitle="Marca todo lo que podrías grabar de verdad en tu casa. Con esto armamos tu rotación semanal para que nunca repitas lo mismo dos días seguidos."
+    >
+      <div className="mb-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-xs leading-relaxed text-slate-600">
+        🎬 <strong className="text-slate-900">Cómo se graba cada tarea:</strong> un clip de{" "}
+        <strong>20–30 minutos</strong> por actividad (una tarea = un clip). Mientras más
+        actividades marques, más variada será tu semana y más fácil será sostener el ritmo sin
+        aburrirte.
+      </div>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="🔍 Buscar actividad…"
+          className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+        />
+        <span className="whitespace-nowrap rounded-xl bg-sky-100 px-3 py-2 text-sm font-bold text-sky-700">
+          {selected.length} ✓
+        </span>
+      </div>
+
+      <div className="max-h-[420px] space-y-4 overflow-y-auto pr-1">
+        {CATEGORIES.map((cat) => {
+          const acts = byCategory.get(cat.key) ?? [];
+          if (acts.length === 0) return null;
+          const allIn = acts.every((a) => selected.includes(a.id));
+          return (
+            <div key={cat.key}>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  {cat.emoji} {cat.label}
+                </p>
+                <button
+                  onClick={() => onToggleCategory(cat.key, acts.map((a) => a.id))}
+                  className="text-xs font-bold text-sky-600 hover:underline"
+                >
+                  {allIn ? "Quitar todas" : "Todas"}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {acts.map((a) => {
+                  const on = selected.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      onClick={() => onToggle(a.id)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        on
+                          ? "border-sky-400 bg-sky-100 text-sky-700"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                      }`}
+                    >
+                      {a.emoji} {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {selected.length > 0 && selected.length < 4 && (
+        <p className="mt-3 text-xs font-semibold text-amber-600">
+          ⚠️ Selecciona al menos 4 actividades para una semana con buena variedad.
+        </p>
+      )}
+    </StepShell>
+  );
+}
+
+/* ------------------------- Paso 10 · Meta y salario --------------------------- */
+
+export function SalaryStep({
+  plan,
+  onYes,
+  onNo,
+}: {
+  plan: WeekPlan;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  return (
+    <StepShell
+      step={10}
+      total={TOTAL_STEPS}
+      title="Tu meta personal está calculada"
+      subtitle="Esto es lo que ganarías cada mes con tu jornada. Antes de continuar, entiende bien cómo funciona tu pago."
+    >
+      <div className="rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50 p-6 text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-600">
+          Tu meta mensual
+        </p>
+        <p className="mt-2 text-5xl font-bold tracking-tight text-slate-900 tabular-nums">
+          ${plan.salary.toFixed(0)}
+          <span className="ml-1 text-xl font-bold text-sky-600">USDT</span>
+        </p>
+        <p className="mt-3 text-sm text-slate-600">
+          <strong className="text-slate-900">{plan.monthlyHours} horas aprobadas</strong> ×{" "}
+          <strong className="text-sky-600">${plan.rate.toFixed(2)}/h</strong>
+        </p>
+      </div>
+
+      {plan.suggestion ? (
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-800">
+          💰 <strong>Estás cerca del siguiente nivel:</strong> con{" "}
+          <strong>{plan.suggestion.extraHours} horas más al mes</strong> (
+          {Math.ceil(plan.suggestion.extraHours / Math.max(1, plan.weeklyHours / 7))} min extra al
+          día) llegarías a <strong>{plan.suggestion.targetHours} h</strong> y cobrarías{" "}
+          <strong>${plan.suggestion.targetRate.toFixed(2)}/h por TODAS tus horas del mes</strong>,
+          no solo por las nuevas. 🔥
+        </div>
+      ) : (
+        <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
+          👑 <strong>¡Nivel Élite!</strong> Estás en la tarifa máxima de <strong>$2.80/h</strong>.
+          Este perfil tiene prioridad en la entrega del headmount y acompañamiento directo de un
+          supervisor.
+        </div>
+      )}
+
+      {/* Educación: cómo funciona el pago */}
+      <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <p className="text-sm font-bold text-slate-900">📚 Cómo funciona tu pago, en 4 puntos</p>
+        <div className="mt-3 space-y-2 text-xs leading-relaxed text-slate-600">
+          {[
+            {
+              e: "📅",
+              t: "El ciclo va del día 1 al último día del mes. Cobras los primeros 7 días del mes siguiente.",
+            },
+            {
+              e: "🤖",
+              t: "Solo cuentan los minutos aprobados por la IA. Un video mal encuadrado o sin manos visibles no suma.",
+            },
+            {
+              e: "📈",
+              t: "La tarifa que alcances aplica de forma retroactiva a todas tus horas del mes.",
+            },
+            {
+              e: "💳",
+              t: "El pago llega en USDT por Binance, directo del cliente a tu wallet.",
+            },
+          ].map((i) => (
+            <div key={i.t} className="flex items-start gap-2">
+              <span className="text-base">{i.e}</span>
+              <span>{i.t}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <p className="mt-5 text-base font-semibold text-slate-900">
+        ¿Confirmas que tienes la capacidad, intención y compromiso de cumplir con esas horas
+        mensualmente?
+      </p>
+      <div className="mt-4 space-y-3">
+        <Option active onClick={onYes}>
+          ✅ Sí, puedo hacer al menos esas horas. Posiblemente incluso más
+        </Option>
+        <Option danger onClick={onNo}>
+          ❌ No, no voy a poder cumplir con esa carga de horas mensuales
+        </Option>
+      </div>
+    </StepShell>
+  );
+}
+
+/* ----------------------- Pasos 12-13 · Reglas y privacidad -------------------- */
+
+export function RulesStep({
+  step,
+  total,
+  title,
+  subtitle,
+  onYes,
+  onNo,
+  showRethink,
+  rethinkMessage,
+  onReconsider,
+  onExit,
+  exitLabel,
+  bullets,
+}: {
+  step: number;
+  total: number;
+  title: string;
+  subtitle: string;
+  onYes: () => void;
+  onNo: () => void;
+  showRethink: boolean;
+  rethinkMessage: ReactNode;
+  onReconsider: () => void;
+  onExit: () => void;
+  exitLabel: string;
+  bullets: { emoji: string; text: string }[];
+}) {
+  return (
+    <StepShell step={step} total={total} title={title} subtitle={subtitle}>
+      <div className="space-y-2">
+        {bullets.map((b) => (
+          <div
+            key={b.text}
+            className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700"
+          >
+            <span className="text-xl">{b.emoji}</span>
+            <span>{b.text}</span>
+          </div>
+        ))}
+      </div>
+      {showRethink ? (
+        <div className="mt-4">
+          <Rethink
+            message={rethinkMessage}
+            onContinue={onReconsider}
+            onExit={onExit}
+            exitLabel={exitLabel}
+          />
+        </div>
+      ) : (
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <Option onClick={onYes}>✅ Sí, lo entiendo y lo acepto</Option>
+          <Option danger onClick={onNo}>
+            ❌ No
+          </Option>
+        </div>
+      )}
+    </StepShell>
+  );
+}
+
+/* -------------------------- Paso 14 · Datos del lead -------------------------- */
+
+export interface LeadContact {
+  name: string;
+  whatsapp: string;
+  email: string;
+}
+
+/** Normaliza el número venezolano al formato internacional +58XXXXXXXXXX */
+function normalizeWhatsapp(raw: string): string | null {
+  let d = raw.replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) d = d.slice(1);
+  if (d.startsWith("0")) d = d.slice(1); // 0412… → 412…
+  if (!d.startsWith("58")) d = `58${d}`;
+  // 58 + 10 dígitos locales = 12 dígitos
+  if (!/^58[0-9]{10}$/.test(d)) return null;
+  return `+${d}`;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function LeadFormStep({
+  plan,
+  onSubmit,
+}: {
+  plan: WeekPlan;
+  onSubmit: (contact: LeadContact) => Promise<void>;
+}) {
+  const [name, setName] = useState("");
+  const [whatsapp, setWhatsapp] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const submit = async () => {
+    setError(null);
+    if (name.trim().length < 2) {
+      setError("Escribe tu nombre completo.");
+      return;
+    }
+    const normalized = normalizeWhatsapp(whatsapp);
+    if (!normalized) {
+      setError("Escribe un número de WhatsApp válido (ej: 412 123 4567).");
+      return;
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(cleanEmail)) {
+      setError("Escribe un correo electrónico válido (ej: nombre@gmail.com).");
+      return;
+    }
+    setLoading(true);
+    try {
+      await onSubmit({ name: name.trim(), whatsapp: normalized, email: cleanEmail });
+    } catch {
+      setError("No pudimos guardar tu preselección. Intenta de nuevo.");
+      setLoading(false);
+    }
+  };
+
+  return (
+    <StepShell
+      step={13}
+      total={TOTAL_STEPS}
+      title="Último paso: tus datos de contacto"
+      subtitle={`Con ${formatMinutes((plan.monthlyHours * 60) / 4.33)} a la semana, tu meta es de $${plan.salary.toFixed(0)} USDT/mes. Recibe tu plan semanal personalizado y la validación de tu equipo por WhatsApp.`}
+    >
+      <div className="space-y-4">
+        <div>
+          <label className="mb-2 block text-sm font-bold text-slate-700">
+            Nombre completo *
+          </label>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="María Pérez"
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800 placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+          />
+        </div>
+        <div>
+          <label className="mb-2 block text-sm font-bold text-slate-700">
+            Número de WhatsApp *
+          </label>
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
+            <span className="border-r border-slate-200 px-4 py-3 text-sm font-bold text-slate-500">
+              🇻🇪 +58
+            </span>
+            <input
+              value={whatsapp}
+              onChange={(e) => setWhatsapp(e.target.value)}
+              placeholder="412 123 4567"
+              inputMode="tel"
+              autoComplete="tel-national"
+              className="w-full bg-transparent px-4 py-3 text-slate-800 placeholder-slate-400 outline-none"
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Por aquí te contacta tu supervisor para validar tu equipo y coordinar el headmount.
+          </p>
+        </div>
+        <div>
+          <label className="mb-2 block text-sm font-bold text-slate-700">
+            Correo electrónico *
+          </label>
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
+            <span className="border-r border-slate-200 px-4 py-3 text-sm font-bold text-slate-500">
+              ✉️
+            </span>
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nombre@gmail.com"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full bg-transparent px-4 py-3 text-slate-800 placeholder-slate-400 outline-none"
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Te enviamos tu plan semanal en PDF y las credenciales de la app Minute Data.
+          </p>
+        </div>
+        {error && (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600">
+            {error}
+          </p>
+        )}
+        <PrimaryButton onClick={submit} disabled={loading}>
+          {loading ? "Generando tu plan semanal… ⏳" : "Enviar preselección y ver mi plan 🚀"}
+        </PrimaryButton>
+        <p className="text-center text-xs text-slate-400">
+          🔒 Tus datos solo se usan para validar tu aplicación. Sin spam, sin letra pequeña.
+        </p>
+      </div>
+    </StepShell>
+  );
+}
