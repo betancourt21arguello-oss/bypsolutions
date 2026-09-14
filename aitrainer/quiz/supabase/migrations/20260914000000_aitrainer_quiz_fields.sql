@@ -86,17 +86,20 @@ comment on column public."formulario-aitrainer".respuestas_quiz           is 'Sn
 comment on column public."formulario-aitrainer".origen                    is 'Canal de captación. El quiz escribe "quiz-aitrainer".';
 
 -- ---------------------------------------------------------------------
---  (OPCIONAL) Solo si NO usas SUPABASE_SERVICE_ROLE_KEY en el servidor
---  y prefieres insertar con la anon key. Con service_role no hace falta.
+--  INSERT desde el navegador con la anon key.
+--  El quiz se despliega como export estático (Cloudflare Pages), así que
+--  el navegador escribe DIRECTAMENTE a Supabase con la clave ANON y esta
+--  policy permite el INSERT (solo si origen = 'quiz-aitrainer').
+--  Quitar si prefieres el flujo service_role (requiere un servidor/datos).
 -- ---------------------------------------------------------------------
--- alter table public."formulario-aitrainer" enable row level security;
---
--- drop policy if exists "quiz_aitrainer_insert_anon" on public."formulario-aitrainer";
--- create policy "quiz_aitrainer_insert_anon"
---   on public."formulario-aitrainer"
---   for insert
---   to anon
---   with check (origen = 'quiz-aitrainer');
+alter table public."formulario-aitrainer" enable row level security;
+
+drop policy if exists "quiz_aitrainer_insert_anon" on public."formulario-aitrainer";
+create policy "quiz_aitrainer_insert_anon"
+  on public."formulario-aitrainer"
+  for insert
+  to anon
+  with check (origen = 'quiz-aitrainer');
 
 -- ---------------------------------------------------------------------
 --  Verificación rápida (opcional): lista las columnas de la tabla

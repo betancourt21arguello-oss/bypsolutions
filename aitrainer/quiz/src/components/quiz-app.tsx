@@ -20,7 +20,11 @@ import {
   type LeadContact,
 } from "@/components/quiz/steps";
 import type { CategoryKey } from "@/lib/activities";
-import { generatePlan, type WeekPlan } from "@/lib/schedule";
+import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/schedule";
+import {
+  insertAitrainerLeadClient,
+  type AitrainerClientRow,
+} from "@/lib/supabase-client";
 
 type Screen = "landing" | "quiz" | "noaplica" | "success";
 
@@ -143,39 +147,72 @@ export default function QuizApp() {
     setScreen("quiz");
   };
 
-  const handleSubmit = async ({ name, whatsapp, email }: LeadContact) => {
+  const handleSubmit = async ({ name, whatsapp, email, idNumber }: LeadContact) => {
     if (!plan) throw new Error("Plan no disponible");
-    const payload = {
-      name,
+
+    const days = answers.days.length ? answers.days : [1, 2, 3, 4, 5, 6];
+    const diasTexto = WEEK_ORDER.filter((d) => days.includes(d))
+      .map((d) => DAY_LABELS[d].label)
+      .join(", ");
+
+    const respuestasQuiz = {
+      telefono: answers.phone || null,
+      reside_venezuela: answers.venezuela ?? true,
+      fibra_optica: answers.fiber ?? true,
+      disponible_con_headmount: answers.headmount ?? true,
+      entrega_headmount: answers.delivery || null,
+      acepta_3_a_5h_diarias: answers.dailyLoad ?? true,
+      horas_dia: answers.dailyHours,
+      dias: days,
+      dias_texto: diasTexto,
+      actividad_ids: answers.activities,
+      horas_mes: plan.monthlyHours,
+      tarifa_hora: plan.rate,
+      salario_estimado: plan.salary,
+      confirma_compromiso_horas: answers.hoursCommitment ?? true,
+      acepta_solo_minutos_aprobados: answers.quality ?? true,
+      acepta_cero_rostros: answers.noFaces ?? true,
+      fit_score: plan.score,
+      fecha_envio: new Date().toISOString(),
+    };
+
+    const row: AitrainerClientRow = {
+      nombre: name,
       whatsapp,
       email,
-      phoneChoice: answers.phone,
-      country: "venezuela",
-      // Confirmaciones → confirmo_* en Supabase (llegar al formulario implica haberlas superado)
-      confirmVenezuela: answers.venezuela ?? true,
-      confirmFiber: answers.fiber ?? true,
-      confirmHeadmount: answers.headmount ?? true,
-      confirmDailyLoad: answers.dailyLoad ?? true,
-      confirmQuality: answers.quality ?? true,
-      confirmNoFaces: answers.noFaces ?? true,
-      confirmHours: answers.hoursCommitment ?? true,
-      delivery: answers.delivery,
-      dailyHours: answers.dailyHours,
-      workDays: JSON.stringify(answers.days),
-      avgDuration: CLIP_MINUTES,
-      activities: JSON.stringify(answers.activities),
-      monthlyHours: plan.monthlyHours,
-      rate: plan.rate,
-      salary: plan.salary,
-      score: plan.score,
-      schedule: JSON.stringify(plan),
+      id_number: idNumber.toString().toUpperCase().trim(),
+      dispositivo: answers.phone || null,
+      // Confirmaciones → confirmo_* (llegar al formulario implica haberlas superado)
+      confirmo_venezuela: answers.venezuela ?? true,
+      confirmo_fibra: answers.fiber ?? true,
+      confirmo_headmount: answers.headmount ?? true,
+      confirmo_calidad: answers.quality ?? true,
+      confirmo_sin_caras: answers.noFaces ?? true,
+      confirmo_compromiso_horas: answers.hoursCommitment ?? true,
+      fit_score: plan.score,
+      entrega_headmount: answers.delivery || null,
+      horas_dia: answers.dailyHours,
+      dias_semana: JSON.stringify(days),
+      dias_por_semana: days.length,
+      horas_mes: plan.monthlyHours,
+      tarifa_hora: plan.rate,
+      salario_estimado: plan.salary,
+      duracion_clip_min: CLIP_MINUTES,
+      actividades: answers.activities,
+      plan_semanal: plan,
+      respuestas_quiz: respuestasQuiz,
+      origen: "quiz-aitrainer",
+      created_at: new Date().toISOString(),
     };
-    const res = await fetch("/api/leads", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) throw new Error("Error guardando");
+
+    // Inserta DIRECTAMENTE a Supabase desde el navegador (export estático:
+    // no hay servidor Next.js, por eso /api/leads devolvía 405).
+    const res = await insertAitrainerLeadClient(row);
+    if (!res.ok) {
+      console.error("[quiz] guardar lead en Supabase:", res.skipped ? res.reason : res.error);
+      throw new Error("No pudimos guardar tu preselección. Intenta de nuevo.");
+    }
+
     setLeadName(name);
     try {
       localStorage.removeItem(STORAGE_KEY);

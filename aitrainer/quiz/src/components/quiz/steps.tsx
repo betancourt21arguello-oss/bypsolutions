@@ -924,6 +924,7 @@ export interface LeadContact {
   name: string;
   whatsapp: string;
   email: string;
+  idNumber: string;
 }
 
 /** Normaliza el número venezolano al formato internacional +58XXXXXXXXXX */
@@ -949,6 +950,8 @@ export function LeadFormStep({
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
+  const [idLetter, setIdLetter] = useState("V"); // V = venezolana, E = extranjera
+  const [cedula, setCedula] = useState(""); // solo dígitos, 6-7
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -968,9 +971,20 @@ export function LeadFormStep({
       setError("Escribe un correo electrónico válido (ej: nombre@gmail.com).");
       return;
     }
+    const cedulaDigits = cedula.replace(/\D/g, "");
+    if (cedulaDigits.length < 6 || cedulaDigits.length > 7) {
+      setError("Escribe tu cédula con 6 a 7 números, sin puntos (ej: 12123123).");
+      return;
+    }
+    const idNumber = `${idLetter}${cedulaDigits}`;
     setLoading(true);
     try {
-      await onSubmit({ name: name.trim(), whatsapp: normalized, email: cleanEmail });
+      await onSubmit({
+        name: name.trim(),
+        whatsapp: normalized,
+        email: cleanEmail,
+        idNumber,
+      });
     } catch {
       setError("No pudimos guardar tu preselección. Intenta de nuevo.");
       setLoading(false);
@@ -1039,6 +1053,40 @@ export function LeadFormStep({
           </div>
           <p className="mt-1.5 text-xs text-slate-400">
             Te enviamos tu plan semanal en PDF y las credenciales de la app Minute Data.
+          </p>
+        </div>
+        <div>
+          <label className="mb-2 block text-sm font-bold text-slate-700">
+            Cédula de identidad *
+          </label>
+          <div className="flex items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
+            <span className="flex items-center">
+              <select
+                value={idLetter}
+                onChange={(e) => setIdLetter(e.target.value)}
+                aria-label="Letra de la cédula (V = venezolana, E = extranjera)"
+                className="cursor-pointer border-none bg-transparent px-3 py-3 text-sm font-bold text-slate-600 outline-none focus:ring-0"
+              >
+                <option value="V">V</option>
+                <option value="E">E</option>
+              </select>
+            </span>
+            <span className="flex items-center border-l border-slate-200 px-2 text-sm font-bold text-slate-400">
+              -
+            </span>
+            <input
+              value={cedula}
+              onChange={(e) => setCedula(e.target.value.replace(/\D/g, "").slice(0, 7))}
+              placeholder="12123123"
+              inputMode="numeric"
+              autoComplete="on"
+              className="w-full bg-transparent px-4 py-3 text-slate-800 placeholder-slate-400 outline-none"
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-400">
+            La usamos para validar tu identidad al confirmar tu equipo. Formato:{" "}
+            <strong className="text-slate-500">{idLetter}12123123</strong> (6 a 7 números, sin
+            puntos).
           </p>
         </div>
         {error && (
