@@ -24,6 +24,7 @@ import {
   insertAitrainerLeadClient,
   type AitrainerClientRow,
 } from "@/lib/supabase-client";
+import { trackPixel } from "@/lib/meta-pixel";
 
 type Screen = "landing" | "quiz" | "noaplica" | "success";
 
@@ -153,6 +154,7 @@ export default function QuizApp() {
     setAnswers(DEFAULTS);
     setStep(0);
     setScreen("quiz");
+    trackPixel("ViewContent", { content_name: "Entrena la IA · Quiz", content_type: "quiz" });
   };
 
   const handleSubmit = async ({ name, whatsapp, email, idNumber }: LeadContact) => {
@@ -231,6 +233,27 @@ export default function QuizApp() {
     } catch {
       /* ignore */
     }
+
+    // ---- Meta Pixel: Lead + QuizQualified (custom) -------------------------
+    const zonaPrioritaria = answers.delivery === "presencial"; // Caracas / Maracay
+    trackPixel("Lead", {
+      content_name: "Entrena la IA · Quiz",
+      fit_score: plan.score,
+      horas_mes: plan.monthlyHours,
+      salario_estimado: plan.salary,
+      entrega_headmount: answers.delivery || null,
+      zona_prioritaria: zonaPrioritaria,
+    });
+    if (plan.score >= 80 && zonaPrioritaria && plan.monthlyHours >= 160) {
+      trackPixel("QuizQualified", {
+        content_name: "Entrena la IA · Quiz",
+        score: plan.score,
+        zona_prioritaria: true,
+        horas_mes: plan.monthlyHours,
+        salario_estimado: plan.salary,
+      });
+    }
+
     setScreen("success");
   };
 

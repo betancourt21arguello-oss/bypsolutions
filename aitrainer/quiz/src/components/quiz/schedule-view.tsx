@@ -2,6 +2,7 @@
 
 import type { WeekPlan } from "@/lib/schedule";
 import { formatMinutes, scoreLabel } from "@/lib/schedule";
+import { trackPixel } from "@/lib/meta-pixel";
 
 const GOLDEN_RULES = [
   { emoji: "🤲", text: "Manos siempre visibles y buena iluminación." },
@@ -177,6 +178,7 @@ export default function ScheduleView({ plan, name }: { plan: WeekPlan; name: str
           )}`}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => trackPixel("Contact", { content_name: "WhatsApp · Entrena la IA" })}
           className="rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 px-6 py-4 text-center font-bold text-white shadow-lg shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600"
         >
           💬 Adelantar mi registro por WhatsApp
