@@ -5,7 +5,8 @@ import {
   type AitrainerRow,
 } from "@/lib/supabase-server";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
+export const revalidate = 0;
 
 const WHATSAPP_RE = /^\+?[0-9]{10,15}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
