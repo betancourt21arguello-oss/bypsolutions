@@ -5,7 +5,8 @@ import NoAplica from "@/components/quiz/no-aplica";
 import ScheduleView from "@/components/quiz/schedule-view";
 import {
   ActivitiesStep,
-  DailyCommitmentStep,
+  AvailabilityStep,
+  Commitment160Step,
   DeliveryStep,
   HeadmountStep,
   HoursStep,
@@ -13,8 +14,6 @@ import {
   PhoneStep,
   PovStep,
   PrimaryButton,
-  RulesStep,
-  SalaryStep,
   TOTAL_STEPS,
   YesNoStep,
   type LeadContact,
@@ -33,12 +32,16 @@ interface Answers {
   /** Confirmaciones explícitas → columnas confirmo_* en Supabase */
   venezuela: boolean | null;
   fiber: boolean | null;
+  /** Paso 5 · compromiso real: puede sostener 6+ h (o empezar por el mínimo) */
+  commitment: boolean | null;
   headmount: boolean | null;
-  dailyLoad: boolean | null; // acepta 3–5 h diarias
-  quality: boolean | null; // solo minutos aprobados
-  noFaces: boolean | null; // cero rostros
-  hoursCommitment: boolean | null; // compromiso con horas calculadas
+  quality: boolean | null; // solo minutos aprobados (paso 7 fusionado)
+  noFaces: boolean | null; // cero rostros (paso 7 fusionado)
   delivery: string;
+  /** Paso 8 · Disponibilidad inmediata: immediate | soon | unsure */
+  availability: string;
+  /** Paso 8 · ¿algo te impide cumplir 160 h/mes? */
+  impediment: boolean | null;
   dailyHours: number;
   days: number[];
   activities: number[];
@@ -55,13 +58,14 @@ const DEFAULTS: Answers = {
   phone: "",
   venezuela: null,
   fiber: null,
+  commitment: null,
   headmount: null,
-  dailyLoad: null,
   quality: null,
   noFaces: null,
-  hoursCommitment: null,
   delivery: "",
-  dailyHours: 4,
+  availability: "",
+  impediment: null,
+  dailyHours: 6.5,
   days: [1, 2, 3, 4, 5, 6],
   activities: [],
 };
@@ -96,7 +100,8 @@ export default function QuizApp() {
       const saved = JSON.parse(raw);
       if (saved?.screen === "quiz" && saved.step > 0) {
         setScreen("quiz");
-        setStep(saved.step);
+        // Los saves antiguos (13 pasos) podrían traer índices fuera del nuevo rango (0-10).
+        setStep(Math.min(saved.step, 10));
         setAnswers({ ...DEFAULTS, ...(saved.answers ?? {}) });
       }
     } catch {
@@ -164,7 +169,11 @@ export default function QuizApp() {
       fibra_optica: answers.fiber ?? true,
       disponible_con_headmount: answers.headmount ?? true,
       entrega_headmount: answers.delivery || null,
-      acepta_3_a_5h_diarias: answers.dailyLoad ?? true,
+      compromiso_160h: answers.commitment ?? true,
+      disponibilidad: answers.availability || null,
+      disponibilidad_puntos:
+        answers.availability === "immediate" ? 10 : answers.availability === "soon" ? 5 : 0,
+      impedimento_160h: answers.impediment,
       horas_dia: answers.dailyHours,
       dias: days,
       dias_texto: diasTexto,
@@ -172,7 +181,7 @@ export default function QuizApp() {
       horas_mes: plan.monthlyHours,
       tarifa_hora: plan.rate,
       salario_estimado: plan.salary,
-      confirma_compromiso_horas: answers.hoursCommitment ?? true,
+      confirma_compromiso_horas: answers.commitment ?? true,
       acepta_solo_minutos_aprobados: answers.quality ?? true,
       acepta_cero_rostros: answers.noFaces ?? true,
       fit_score: plan.score,
@@ -191,7 +200,7 @@ export default function QuizApp() {
       confirmo_headmount: answers.headmount ?? true,
       confirmo_calidad: answers.quality ?? true,
       confirmo_sin_caras: answers.noFaces ?? true,
-      confirmo_compromiso_horas: answers.hoursCommitment ?? true,
+      confirmo_compromiso_horas: answers.commitment ?? true,
       fit_score: plan.score,
       entrega_headmount: answers.delivery || null,
       horas_dia: answers.dailyHours,
@@ -308,66 +317,31 @@ export default function QuizApp() {
         );
       case 4:
         return (
-          <HeadmountStep
+          <Commitment160Step
             onYes={() => {
-              update({ headmount: true });
+              update({ commitment: true });
               goNext();
             }}
             onNo={() => setRethink(true)}
             showRethink={rethink}
             onReconsider={() => {
-              update({ headmount: true });
+              update({ commitment: true });
               goNext();
             }}
             onExit={goNoAplica}
             exitLabel="No, salir del proceso"
+            rethinkContinueLabel="Sí, puedo empezar por el mínimo y escalar"
             rethinkMessage={
               <>
-                El headmount llega <strong>100% gratis</strong> y no hay presión: tú decides tu
-                ritmo. La mayoría empieza con 1–2 videos al día y va subiendo. Además, después de
-                tus primeras 100 horas de grabación, el headmount es{" "}
-                <strong>tuyo para siempre</strong>. ¿Seguro que no podrás participar una vez lo
-                recibas?
+                Mucha gente empieza con 4 horas diarias y sube en la segunda semana, cuando ya tiene
+                la rutina armada. El mínimo absoluto del proyecto son 101 horas al mes (unas 3.5 h
+                diarias, 7 días). ¿Crees que podrías comprometerte con al menos el mínimo y escalar
+                desde ahí?
               </>
             }
           />
         );
       case 5:
-        return (
-          <DeliveryStep
-            value={answers.delivery}
-            onPick={(v) => {
-              update({ delivery: v });
-              goNext();
-            }}
-          />
-        );
-      case 6:
-        return (
-          <DailyCommitmentStep
-            onYes={() => {
-              update({ dailyLoad: true });
-              goNext();
-            }}
-            onNo={() => setRethink(true)}
-            showRethink={rethink}
-            onReconsider={() => {
-              update({ dailyLoad: true });
-              goNext();
-            }}
-            onExit={goNoAplica}
-            exitLabel="No, salir del proceso"
-            rethinkMessage={
-              <>
-                El trabajo es <strong>totalmente flexible</strong>: tú decides tu ritmo diario. El
-                mínimo del proyecto son 101 horas aprobadas al mes (≈ 3 h 20 min al día). Puedes
-                arrancar con 3 horas e ir escalando. ¿Crees que podrías comprometerte con un ritmo
-                flexible de 3–5 horas diarias?
-              </>
-            }
-          />
-        );
-      case 7:
         return (
           <>
             <HoursStep
@@ -376,8 +350,52 @@ export default function QuizApp() {
               onChange={(h, d) => update({ dailyHours: h, days: d })}
             />
             <div className="mt-4">
-              <PrimaryButton onClick={goNext}>
-                Me gusta mi meta — elegir mis actividades →
+              <PrimaryButton onClick={goNext}>Continuar con mi jornada →</PrimaryButton>
+            </div>
+          </>
+        );
+      case 6:
+        return (
+          <HeadmountStep
+            onYes={() => {
+              update({ headmount: true, quality: true, noFaces: true });
+              goNext();
+            }}
+            onNo={() => setRethink(true)}
+            showRethink={rethink}
+            onReconsider={() => {
+              update({ headmount: true, quality: true, noFaces: true });
+              goNext();
+            }}
+            onExit={goNoAplica}
+            exitLabel="No, salir del proceso"
+            rethinkMessage={
+              <>
+                El headmount llega <strong>100% gratis</strong> y no hay presión: tú decides tu
+                ritmo. Las reglas existen para que <strong>todo lo que grabas se pague</strong>:
+                quienes siguen las pautas aprueban más del 90% de sus minutos y cobran más. ¿Quieres
+                continuar?
+              </>
+            }
+          />
+        );
+      case 7:
+        return (
+          <>
+            <AvailabilityStep
+              availability={answers.availability}
+              impediment={answers.impediment}
+              onPick={(v) => update({ availability: v })}
+              onImpediment={(v) => update({ impediment: v })}
+            />
+            <div className="mt-4">
+              <PrimaryButton
+                onClick={goNext}
+                disabled={!answers.availability || answers.impediment === null}
+              >
+                {!answers.availability || answers.impediment === null
+                  ? "Responde las dos preguntas para continuar"
+                  : "Continuar →"}
               </PrimaryButton>
             </div>
           </>
@@ -411,96 +429,16 @@ export default function QuizApp() {
           </>
         );
       case 9:
-        return plan ? (
-          <SalaryStep
-            plan={plan}
-            onYes={() => {
-              update({ hoursCommitment: true });
+        return (
+          <DeliveryStep
+            value={answers.delivery}
+            onPick={(v) => {
+              update({ delivery: v });
               goNext();
             }}
-            onNo={() => {
-              update({ hoursCommitment: false });
-              goNoAplica();
-            }}
           />
-        ) : null;
+        );
       case 10:
-        return (
-          <RulesStep
-            step={11}
-            total={TOTAL_STEPS}
-            title="Regla de pago: solo minutos aprobados"
-            subtitle="Entiendo que solo se compensan los minutos aprobados por la IA: los videos con errores de encuadre, luz o edición no se remuneran."
-            bullets={[
-              {
-                emoji: "🤖",
-                text: "La IA evalúa cada video: encuadre, luz, estabilidad y tarea seleccionada.",
-              },
-              {
-                emoji: "✅",
-                text: "Siguiendo las reglas de oro, más del 90% de tus minutos se aprueban.",
-              },
-              { emoji: "📈", text: "Tu tablero muestra tus horas aprobadas en tiempo real." },
-            ]}
-            onYes={() => {
-              update({ quality: true });
-              goNext();
-            }}
-            onNo={() => setRethink(true)}
-            showRethink={rethink}
-            onReconsider={() => {
-              update({ quality: true });
-              goNext();
-            }}
-            onExit={goNoAplica}
-            exitLabel="No, salir del proceso"
-            rethinkMessage={
-              <>
-                Esta regla protege el proyecto <strong>y a ti</strong>: quienes siguen las pautas
-                (manos visibles, buena luz, tarea correcta en la app) tienen tasas de aprobación
-                muy altas y cobran más. Nuestro equipo te acompaña en tus primeros videos. ¿Quieres
-                continuar?
-              </>
-            }
-          />
-        );
-      case 11:
-        return (
-          <RulesStep
-            step={12}
-            total={TOTAL_STEPS}
-            title="Compromiso de privacidad"
-            subtitle="Acepto que ningún rostro debe aparecer en los videos (ni el mío, ni reflejos, ni fotos de personas) y que el headmount se porta durante las sesiones de grabación."
-            bullets={[
-              {
-                emoji: "🎭",
-                text: "Ningún rostro, ni en reflejos de espejos, ventanas o fotos enmarcadas.",
-              },
-              { emoji: "🎥", text: "El headmount se usa durante toda la sesión de grabación." },
-              { emoji: "🔒", text: "Tus videos se usan exclusivamente para entrenar IA doméstica." },
-            ]}
-            onYes={() => {
-              update({ noFaces: true });
-              goNext();
-            }}
-            onNo={() => setRethink(true)}
-            showRethink={rethink}
-            onReconsider={() => {
-              update({ noFaces: true });
-              goNext();
-            }}
-            onExit={goNoAplica}
-            exitLabel="No, salir del proceso"
-            rethinkMessage={
-              <>
-                Es una regla de seguridad para todos los agentes y para ti: el headmount está
-                diseñado para que sea natural grabar sin mostrar tu rostro. ¿Aceptas esta condición
-                y quieres continuar con el último paso?
-              </>
-            }
-          />
-        );
-      case 12:
         return plan ? <LeadFormStep plan={plan} onSubmit={handleSubmit} /> : null;
       default:
         return null;

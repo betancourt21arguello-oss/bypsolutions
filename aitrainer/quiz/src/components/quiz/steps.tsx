@@ -6,7 +6,7 @@ import type { WeekPlan } from "@/lib/schedule";
 import { calcEarnings, formatMinutes, RATE_TIERS } from "@/lib/schedule";
 
 /** Total de pasos del quiz */
-export const TOTAL_STEPS = 13;
+export const TOTAL_STEPS = 11;
 
 /* ---------------------------------- UI base ---------------------------------- */
 
@@ -110,11 +110,13 @@ function Rethink({
   onContinue,
   onExit,
   exitLabel,
+  continueLabel,
 }: {
   message: ReactNode;
   onContinue: () => void;
   onExit: () => void;
   exitLabel: string;
+  continueLabel?: string;
 }) {
   return (
     <div className="animate-step rounded-2xl border border-sky-200 bg-sky-50 p-5">
@@ -127,7 +129,7 @@ function Rethink({
               onClick={onContinue}
               className="rounded-xl bg-gradient-to-r from-sky-500 to-blue-500 px-5 py-3 text-sm font-bold text-white shadow-md shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600"
             >
-              ¡Sí! Puedo comprometerme — continuar →
+              {continueLabel ?? "¡Sí! Puedo comprometerme — continuar →"}
             </button>
             <button
               onClick={onExit}
@@ -267,7 +269,7 @@ export function YesNoStep({
   );
 }
 
-/* ------------------------- Paso 5 · Headmount (video) ------------------------- */
+/* ------------------------- Paso 7 · Headmount (video) ------------------------- */
 
 export function HeadmountStep({
   onYes,
@@ -288,10 +290,10 @@ export function HeadmountStep({
 }) {
   return (
     <StepShell
-      step={5}
+      step={7}
       total={TOTAL_STEPS}
       title="Te entregamos el soporte de cabeza"
-      subtitle="El trabajo requiere grabar en primera persona con el celular puesto en un headmount. Nosotros te lo damos gratis. Al completar tus primeras 100 horas de grabación, el headmount es tuyo."
+      subtitle="Te entregamos el headmount gratis: grabas en primera persona con el celular montado en él. Con él confirmas las 3 reglas del proyecto en un solo paso."
     >
       <video
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/usetheheadmount.mp4"
@@ -301,9 +303,35 @@ export function HeadmountStep({
         playsInline
         className="aspect-video w-full rounded-2xl border border-slate-200 bg-slate-100 object-cover"
       />
+
+      {/* Reglas fusionadas (antes pasos 5 + 11 + 12) */}
+      <div className="mt-5 space-y-2">
+        {[
+          {
+            emoji: "🎬",
+            text: "El headmount se usa durante toda la sesión de grabación.",
+          },
+          {
+            emoji: "🤖",
+            text: "Solo se compensan los minutos aprobados por la IA (encuadre, luz, estabilidad y tarea correcta).",
+          },
+          {
+            emoji: "🎭",
+            text: "Ningún rostro en los videos: ni el tuyo, ni reflejos, ni fotos de personas.",
+          },
+        ].map((b) => (
+          <div
+            key={b.text}
+            className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700"
+          >
+            <span className="text-xl">{b.emoji}</span>
+            <span>{b.text}</span>
+          </div>
+        ))}
+      </div>
+
       <p className="mt-5 text-base font-semibold text-slate-900">
-        ¿Tienes la disponibilidad e interés para participar activamente una vez recibido el
-        headmount?
+        ¿Aceptas las reglas y quieres recibir tu headmount?
       </p>
       {showRethink ? (
         <div className="mt-4">
@@ -316,9 +344,11 @@ export function HeadmountStep({
         </div>
       ) : (
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <Option onClick={onYes}>✅ Sí, quiero empezar lo antes posible</Option>
+          <Option onClick={onYes}>
+            ✅ Sí, acepto las reglas y quiero recibir mi headmount
+          </Option>
           <Option danger onClick={onNo}>
-            ❌ Ahora mismo no tengo disponibilidad
+            ❌ No, ahora mismo no puedo
           </Option>
         </div>
       )}
@@ -326,7 +356,71 @@ export function HeadmountStep({
   );
 }
 
-/* ----------------------------- Paso 6 · Entrega ------------------------------- */
+/* ------------------- Paso 8 · Disponibilidad inmediata ------------------------ */
+
+const AVAILABILITY_OPTIONS = [
+  { value: "immediate", emoji: "🚀", label: "Sí, puedo empezar de inmediato", points: 10 },
+  {
+    value: "soon",
+    emoji: "📅",
+    label: "Sí, pero necesito 1-2 semanas para organizarme",
+    points: 5,
+  },
+  { value: "unsure", emoji: "⏳", label: "Todavía no sé cuándo", points: 0 },
+];
+
+export function AvailabilityStep({
+  availability,
+  impediment,
+  onPick,
+  onImpediment,
+}: {
+  availability: string;
+  impediment: boolean | null;
+  onPick: (v: string, points: number) => void;
+  onImpediment: (v: boolean) => void;
+}) {
+  return (
+    <StepShell
+      step={8}
+      total={TOTAL_STEPS}
+      title="Disponibilidad inmediata"
+      subtitle="Dos preguntas cortas para priorizar la entrega de tu headmount. Sé honesto: esto no te descarta, solo ordena la lista de espera."
+    >
+      <p className="text-base font-semibold text-slate-900">
+        ¿Puedes empezar esta misma semana si te entregamos el headmount?
+      </p>
+      <div className="mt-3 space-y-3">
+        {AVAILABILITY_OPTIONS.map((o) => (
+          <Option
+            key={o.value}
+            active={availability === o.value}
+            onClick={() => onPick(o.value, o.points)}
+          >
+            <span className="mr-2">{o.emoji}</span> {o.label}
+          </Option>
+        ))}
+      </div>
+
+      <p className="mt-6 text-base font-semibold text-slate-900">
+        ¿Hay algo que te impida cumplir 160 horas al mes?
+      </p>
+      <p className="mt-1 text-sm text-slate-500">
+        (viaje prolongado, otra jornada completa, estudios de tiempo completo)
+      </p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <Option danger active={impediment === true} onClick={() => onImpediment(true)}>
+          🚩 Sí, tengo un impedimento
+        </Option>
+        <Option active={impediment === false} onClick={() => onImpediment(false)}>
+          ✅ No, nada me lo impide
+        </Option>
+      </div>
+    </StepShell>
+  );
+}
+
+/* -------------------- Paso 10 · Entrega del headmount ------------------------- */
 
 const DELIVERY_OPTIONS = [
   {
@@ -354,7 +448,7 @@ const DELIVERY_OPTIONS = [
 export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: string) => void }) {
   return (
     <StepShell
-      step={6}
+      step={10}
       total={TOTAL_STEPS}
       title="¿Cómo prefieres recibir tu headmount?"
       subtitle="El headmount es gratis, pero hay que coordinar la entrega. Podemos entregarlo físicamente en Maracay o Caracas, o enviarlo cobro en destino a cualquier oficina de Zoom."
@@ -382,9 +476,15 @@ export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: str
   );
 }
 
-/* ------------------------ Paso 7 · Compromiso diario -------------------------- */
+/* ---------------- Paso 5 · El compromiso real (160 h/mes) --------------------- */
 
-export function DailyCommitmentStep({
+const COMMIT_METRICS = [
+  { big: "160 h/mes", small: "horas aprobadas", sub: "$2.80/h" },
+  { big: "$448", small: "USDT al mes", sub: "160 × $2.80" },
+  { big: "6.5 h/día", small: "6 días/semana", sub: "1 día libre" },
+];
+
+export function Commitment160Step({
   onYes,
   onNo,
   showRethink,
@@ -392,6 +492,7 @@ export function DailyCommitmentStep({
   onReconsider,
   onExit,
   exitLabel,
+  rethinkContinueLabel,
 }: {
   onYes: () => void;
   onNo: () => void;
@@ -400,13 +501,16 @@ export function DailyCommitmentStep({
   onReconsider: () => void;
   onExit: () => void;
   exitLabel: string;
+  rethinkContinueLabel?: string;
 }) {
   return (
     <StepShell
-      step={7}
+      step={5}
       total={TOTAL_STEPS}
-      title="Tu meta: $450 mensuales"
-      subtitle="Nuestra intención es que consigas hacer 160 horas mensuales y así ganar $450 al mes. Sin embargo, el trabajo es flexible y tú decides tu ritmo diario."
+      title="El requisito real: 160 horas al mes"
+      subtitle={
+        "No es un trabajo de \"un ratito al día\". Para llegar a los $448 USDT necesitas grabar alrededor de 160 horas aprobadas cada mes. Eso son 6 a 6.5 horas diarias, 6 días a la semana, o 5.5 horas los 7 días. Sé honesto contigo antes de seguir."
+      }
     >
       <video
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/tasks.mp4"
@@ -416,8 +520,29 @@ export function DailyCommitmentStep({
         playsInline
         className="aspect-video w-full rounded-2xl border border-slate-200 bg-slate-100 object-cover"
       />
+
+      {/* Bloque visual (3 cifras) */}
+      <div className="mt-5 grid grid-cols-3 gap-2 md:gap-3">
+        {COMMIT_METRICS.map((m) => (
+          <div
+            key={m.big}
+            className="rounded-2xl border border-sky-200 bg-sky-50 px-2 py-4 text-center"
+          >
+            <p className="text-base font-bold leading-tight text-slate-900 md:text-lg">
+              {m.big}
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold leading-tight text-slate-500">
+              {m.small}
+            </p>
+            <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-sky-600">
+              {m.sub}
+            </p>
+          </div>
+        ))}
+      </div>
+
       <p className="mt-5 text-base font-semibold text-slate-900">
-        ¿Entiendes que debes hacer entre 3 y 5 horas diarias?
+        ¿Puedes sostener 6+ horas diarias, 6 días a la semana?
       </p>
       {showRethink ? (
         <div className="mt-4">
@@ -426,11 +551,14 @@ export function DailyCommitmentStep({
             onContinue={onReconsider}
             onExit={onExit}
             exitLabel={exitLabel}
+            continueLabel={rethinkContinueLabel}
           />
         </div>
       ) : (
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <Option onClick={onYes}>✅ Sí, lo entiendo y puedo organizarme</Option>
+          <Option onClick={onYes}>
+            ✅ Sí, puedo sostener 6+ horas diarias, 6 días a la semana
+          </Option>
           <Option danger onClick={onNo}>
             ❌ No puedo dedicar ese tiempo
           </Option>
@@ -440,7 +568,7 @@ export function DailyCommitmentStep({
   );
 }
 
-/* ------------------------- Paso 8 · Horas y días ------------------------------ */
+/* ------------------------- Paso 6 · Horas y días ------------------------------ */
 
 const DAY_OPTIONS = [
   { value: 1, short: "Lun", label: "Lunes" },
@@ -471,11 +599,16 @@ export function HoursStep({
 
   const earnings = calcEarnings(dailyHours, days.length);
 
+  /* Recalibración: minutos/día que faltan para alcanzar una meta mensual.
+     Mensual = horas/día × días/semana × 4.33 semanas. */
+  const minsTo = (target: number) =>
+    Math.ceil(((target - earnings.monthlyHours) / (Math.max(1, days.length) * 4.33)) * 60);
+
   return (
     <StepShell
-      step={8}
+      step={6}
       total={TOTAL_STEPS}
-      title="Diseñemos tu jornada ideal"
+      title="Diseña tu jornada"
       subtitle="Mueve los controles y mira en tiempo real cuánto ganarías cada mes. Sé honesto contigo mismo: un plan realista se cumple."
     >
       {/* ---------- Calculadora en vivo ---------- */}
@@ -586,6 +719,21 @@ export function HoursStep({
         )}
       </div>
 
+      {/* ---------- Avisos de recalibración (<160 h / <100 h) ---------- */}
+      {earnings.monthlyHours < 100 ? (
+        <div className="mt-4 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm leading-relaxed text-rose-800">
+          🚩 Con esta jornada llegas a <strong>{earnings.monthlyHours} h/mes</strong> y tu tarifa
+          sería de <strong>$2/h</strong>. Para subir a la tarifa de <strong>$2.5/h</strong> te
+          faltan <strong>{Math.max(1, minsTo(101))} min al día</strong>.
+        </div>
+      ) : earnings.monthlyHours < 160 ? (
+        <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-800">
+          ⚠️ Con esta jornada llegas a <strong>{earnings.monthlyHours} h/mes</strong> y no alcanzas
+          la tarifa de <strong>$2.80</strong>. Te faltan{" "}
+          <strong>{Math.max(1, minsTo(160))} min al día</strong> para llegar a 160 h.
+        </div>
+      ) : null}
+
       {/* ---------- Horas por día ---------- */}
       <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between">
@@ -596,7 +744,7 @@ export function HoursStep({
         </div>
         <input
           type="range"
-          min={1}
+          min={2.5}
           max={8}
           step={0.5}
           value={dailyHours}
@@ -604,12 +752,12 @@ export function HoursStep({
           className="mt-4 w-full accent-sky-500"
         />
         <div className="mt-1 flex justify-between text-xs text-slate-400">
-          <span>1 h</span>
-          <span className="font-semibold text-sky-600">3–5 h (recomendado)</span>
+          <span>2.5 h</span>
+          <span className="font-semibold text-sky-600">6.5 h (tu meta: 160 h/mes)</span>
           <span>8 h</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {[3, 4, 5, 6.5].map((h) => (
+          {[4, 5, 6.5, 8].map((h) => (
             <button
               key={h}
               onClick={() => onChange(h, days)}
@@ -619,7 +767,7 @@ export function HoursStep({
                   : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
               }`}
             >
-              {h} h/día
+              {h === 6.5 ? "6.5 h · meta 160 h/mes" : `${h} h/día`}
             </button>
           ))}
         </div>
@@ -918,7 +1066,7 @@ export function RulesStep({
   );
 }
 
-/* -------------------------- Paso 14 · Datos del lead -------------------------- */
+/* -------- Paso 11 · Datos del lead (antes Paso 14) ---------------------------- */
 
 export interface LeadContact {
   name: string;
@@ -993,7 +1141,7 @@ export function LeadFormStep({
 
   return (
     <StepShell
-      step={13}
+      step={11}
       total={TOTAL_STEPS}
       title="Último paso: tus datos de contacto"
       subtitle={`Con ${formatMinutes((plan.monthlyHours * 60) / 4.33)} a la semana, tu meta es de $${plan.salary.toFixed(0)} USDT/mes. Recibe tu plan semanal personalizado y la validación de tu equipo por WhatsApp.`}
