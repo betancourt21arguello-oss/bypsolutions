@@ -117,6 +117,25 @@ if (!ganaConIaSrc) {
   console.log(`copy-for-deploy gana-con-ia: copied from ${ganaConIaSrc}`);
 }
 
+const quizDst = "dist/aitrainer/quiz";
+const quizCandidates = [
+  "aitrainer/quiz/out",
+  "aitrainer/quiz/dist/aitrainer/quiz",
+];
+const quizSrc = quizCandidates.find((p) => existsSync(p));
+
+if (!quizSrc) {
+  console.warn(
+    `copy-for-deploy quiz: no build output found (looked in ${quizCandidates.join(", ")}). ` +
+      `Skipping copy and keeping the committed dist/aitrainer/quiz/ output.`
+  );
+} else {
+  rmSync(quizDst, { force: true, recursive: true });
+  mkdirSync(dirname(quizDst), { recursive: true });
+  cpSync(quizSrc, quizDst, { recursive: true });
+  console.log(`copy-for-deploy quiz: copied from ${quizSrc}`);
+}
+
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
 try {
