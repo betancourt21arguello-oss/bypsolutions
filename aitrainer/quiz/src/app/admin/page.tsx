@@ -3,7 +3,8 @@ import { leads } from "@/db/schema";
 import { desc } from "drizzle-orm";
 import Link from "next/link";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
+export const revalidate = 0;
 
 interface LeadRow {
   id: number;
@@ -32,28 +33,32 @@ export default async function AdminPage() {
   let rows: LeadRow[] = [];
   let error: string | null = null;
 
-  try {
-    rows = (await db
-      .select({
-        id: leads.id,
-        name: leads.name,
-        whatsapp: leads.whatsapp,
-        email: leads.email,
-        phoneChoice: leads.phoneChoice,
-        delivery: leads.delivery,
-        dailyHours: leads.dailyHours,
-        monthlyHours: leads.monthlyHours,
-        rate: leads.rate,
-        salary: leads.salary,
-        score: leads.score,
-        status: leads.status,
-        supabaseId: leads.supabaseId,
-        createdAt: leads.createdAt,
-      })
-      .from(leads)
-      .orderBy(desc(leads.createdAt))) as unknown as LeadRow[];
-  } catch (e) {
-    error = e instanceof Error ? e.message : "Error al cargar leads";
+  if (!db) {
+    error = "DATABASE_URL no está configurada. Configura la variable de entorno para ver los leads.";
+  } else {
+    try {
+      rows = (await db
+        .select({
+          id: leads.id,
+          name: leads.name,
+          whatsapp: leads.whatsapp,
+          email: leads.email,
+          phoneChoice: leads.phoneChoice,
+          delivery: leads.delivery,
+          dailyHours: leads.dailyHours,
+          monthlyHours: leads.monthlyHours,
+          rate: leads.rate,
+          salary: leads.salary,
+          score: leads.score,
+          status: leads.status,
+          supabaseId: leads.supabaseId,
+          createdAt: leads.createdAt,
+        })
+        .from(leads)
+        .orderBy(desc(leads.createdAt))) as unknown as LeadRow[];
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Error al cargar leads";
+    }
   }
 
   const total = rows.length;

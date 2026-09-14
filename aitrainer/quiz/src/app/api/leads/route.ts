@@ -187,8 +187,11 @@ export async function POST(request: Request) {
 
     // 2) Espejo local (panel /admin + respaldo)
     let localId: number | null = null;
-    try {
-      const [inserted] = await db
+    if (!db) {
+      console.warn("[leads] DATABASE_URL no configurada; saltando espejo local.");
+    } else {
+      try {
+        const [inserted] = await db
         .insert(leads)
         .values({
           name,
@@ -216,8 +219,9 @@ export async function POST(request: Request) {
         })
         .returning({ id: leads.id });
       localId = inserted?.id ?? null;
-    } catch (err) {
-      console.error("[leads] Insert local falló:", err);
+      } catch (err) {
+        console.error("[leads] Insert local falló:", err);
+      }
     }
 
     if (!sb.ok && localId === null) {
