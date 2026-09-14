@@ -68,10 +68,13 @@ const DEFAULTS: Answers = {
 
 const STORAGE_KEY = "minute-data-quiz-v2";
 
+// Static export under /aitrainer/quiz → prefix raw links/assets with the basePath.
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 function Logo({ className = "h-10" }: { className?: string }) {
   return (
     <img
-      src="/logo.png"
+      src="https://bypsolutionsbpo.com/img/logo.png"
       alt="ByP Solutions"
       className={`${className} w-auto object-contain`}
     />
@@ -540,7 +543,7 @@ function QuizShell({ children, onRestart }: { children: ReactNode; onRestart: ()
           bypsolutionsbpo.com
         </a>{" "}
         ·{" "}
-        <a href="/admin" className="hover:text-slate-600">
+        <a href={`${basePath}/admin`} className="hover:text-slate-600">
           Panel
         </a>
       </footer>
@@ -859,7 +862,7 @@ function Landing({ onStart }: { onStart: () => void }) {
             </a>
           </p>
           <p className="mt-2">
-            <a href="/admin" className="hover:text-slate-600">
+            <a href={`${basePath}/admin`} className="hover:text-slate-600">
               Panel de preselección
             </a>
           </p>

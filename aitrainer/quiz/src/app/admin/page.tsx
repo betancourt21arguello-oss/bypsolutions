@@ -71,7 +71,11 @@ export default async function AdminPage() {
       <div className="mx-auto max-w-6xl">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="ByP Solutions" className="h-9 w-auto object-contain" />
+            <img
+              src="https://bypsolutionsbpo.com/img/logo.png"
+              alt="ByP Solutions"
+              className="h-9 w-auto object-contain"
+            />
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-600">
                 Panel interno

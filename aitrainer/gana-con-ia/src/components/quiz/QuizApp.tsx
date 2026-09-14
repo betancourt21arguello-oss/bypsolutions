@@ -35,7 +35,7 @@ import {
   Video,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 // Static export lives under /aitrainer/gana-con-ia â€” prefix raw asset URLs.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -102,7 +102,7 @@ export function QuizApp() {
   const [result, setResult] = useState<ResultPayload | null>(null);
   const [analyzeTick, setAnalyzeTick] = useState(0);
   const [selectedFlash, setSelectedFlash] = useState<string | null>(null);
-  const [referrer, setReferrer] = useState<string | null>(null);
+  const referrerRef = useRef<string | null>(null);
 
   const estimatedHours = workerCount * hoursPerWorker;
   const estimatedRevenue = estimatedHours * 3;
@@ -111,7 +111,6 @@ export function QuizApp() {
 
   useEffect(() => {
     if (step !== "analyzing") return;
-    setAnalyzeTick(0);
     const timers = [700, 1400, 2100, 2800].map((ms, index) =>
       window.setTimeout(() => setAnalyzeTick(index + 1), ms),
     );
@@ -120,10 +119,7 @@ export function QuizApp() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const ref = params.get("r");
-    if (ref) {
-      setReferrer(ref);
-    }
+    referrerRef.current = params.get("r");
   }, []);
 
   const progressIndex = useMemo(() => {
@@ -193,6 +189,7 @@ export function QuizApp() {
 
     setSubmitting(true);
     setError("");
+    setAnalyzeTick(0);
     setStep("analyzing");
 
     // Scoring runs client-side: this app is exported as a static site
@@ -233,7 +230,7 @@ export function QuizApp() {
       qualified: score.qualified,
       status: score.status,
       failReason: score.failReason,
-      referrer,
+      referrer: referrerRef.current,
     }).catch((err) => console.warn("[gana-con-ia] lead persist failed:", err));
 
     window.setTimeout(() => {
@@ -510,7 +507,6 @@ function Landing({ onStart }: { onStart: () => void }) {
         <div className="overflow-hidden rounded-[28px] shadow-[0_30px_60px_rgba(20,70,90,0.18)] ring-1 ring-white/70">
           <video
             src={`${basePath}/images/jobs.mp4`}
-            alt="Trabajo real en producción"
             className="h-[420px] w-full object-cover"
             autoPlay
             loop
@@ -607,7 +603,6 @@ function RevealStep({
         <div className="mt-6 overflow-hidden rounded-[28px] shadow-[0_30px_60px_rgba(20,70,90,0.18)] ring-1 ring-white/70">
           <video
             src={`${basePath}${content.video}`}
-            alt="Trabajo repetitivo"
             className="h-[420px] w-full object-cover"
             autoPlay
             loop
@@ -650,6 +645,7 @@ function SituationStep({
 }) {
   return (
     <ScreenShell
+      kicker="Entienda su operación"
       title="Su fábrica o negocio produce algo más que servicios diarios: produce datos operativos."
       body="La industria de inteligencia artificial paga por grabaciones reales de trabajo manual. Antes de revelar cómo, necesitamos entender su operación."
     >
@@ -915,7 +911,6 @@ function VoluntaryStep({
       <div className="mb-5 overflow-hidden rounded-2xl">
         <video
           src={`${basePath}/images/voluntario.mp4`}
-          alt="Trabajador grabando en primera persona con soporte manos libres"
           className="h-40 w-full object-cover"
           autoPlay
           loop
@@ -1256,7 +1251,6 @@ function ResultStep({
         <article className="quiz-card overflow-hidden rounded-[28px]">
           <video
             src={`${basePath}/images/thankyou.mp4`}
-            alt="Celebración - operación compatible"
             className="h-48 w-full object-contain"
             controls
             preload="metadata"
