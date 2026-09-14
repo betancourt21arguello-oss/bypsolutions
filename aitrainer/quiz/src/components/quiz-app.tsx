@@ -561,7 +561,7 @@ function Landing({ onStart }: { onStart: () => void }) {
                 onClick={onStart}
                 className="rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600"
               >
-                🎯 Crear mi plan semanal gratis
+                🎯 Inicia cuestionario de pre-selección
               </button>
               <a
                 href="#como-funciona"
