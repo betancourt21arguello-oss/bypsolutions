@@ -281,7 +281,7 @@ export function QuizApp() {
       </div>
 
       <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5">
-        <img src={`${basePath}/favicon.ico`} alt="ByP Solutions" className="h-10 w-auto sm:h-12" />
+        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="h-10 w-auto sm:h-12" />
         {showProgress ? (
           <div className="flex items-center gap-2 rounded-full bg-white/70 px-3 py-1.5 text-xs font-medium text-[#3d6d82] shadow-sm ring-1 ring-[#c5e4ef]">
             <ShieldCheck className="h-3.5 w-3.5" />
