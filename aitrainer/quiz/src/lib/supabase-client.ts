@@ -82,7 +82,7 @@ export async function insertAitrainerLeadClient(
         apikey: cfg.key,
         Authorization: `Bearer ${cfg.key}`,
         "Content-Type": "application/json",
-        Prefer: "return=representation",
+        Prefer: "return=minimal",
       },
       body: JSON.stringify(row),
       cache: "no-store",
