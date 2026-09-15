@@ -30,13 +30,21 @@ function readAgentFromUrl(): string | null {
 }
 
 /**
- * Los registros cuyo nombre es un placeholder "Asesor Comercial" (p. ej.
- * "Asesor Comercial 001", "Asesor Comercial 002") NO participan en el podio:
- * no aparecen en el podio, salón de la fama, guerra de células ni en los
+ * Los registros que son "Asesor Comercial" NO participan en el podio: no
+ * aparecen en el podio, salón de la fama, guerra de células ni en los
  * referidos, y su URL individual muestra "Agente no encontrado".
+ *
+ * En equipo_empowerlink el rol viaja dentro del nombre, con dos convenciones
+ * reales verificadas en producción:
+ *   - placeholder:      "Asesor Comercial 001", "Asesor Comercial 002", ...
+ *   - nombre real + rol: "Alejandro Davila Comercial"
+ * Por eso se detecta la palabra "comercial" como token independiente: cubre
+ * ambas formas sin coincidir con nombres que la contengan dentro de otra
+ * palabra (p. ej. "Comercialización").
  */
 function isAsesorComercial(nombre: string | null | undefined): boolean {
-  return !!nombre && nombre.trim().toLowerCase().startsWith("asesor comercial");
+  if (!nombre) return false;
+  return /\bcomercial\b/.test(nombre.trim().toLowerCase());
 }
 
 export default function App() {
@@ -115,6 +123,13 @@ export default function App() {
   };
 
   const referralStats = computeReferralStats(recruits, members);
+
+  // Horas aprobadas totales del equipo que se muestra en el podio: la misma
+  // lista filtrada (sin Asesores Comerciales) que alimenta el ranking.
+  const totalEquipoHoras =
+    Math.round(
+      members.reduce((sum, m) => sum + parseHours(m.horas_aprobadas), 0) * 10
+    ) / 10;
 
   const openAgent = (name: string) => {
     const url = new URL(window.location.href);
@@ -435,6 +450,9 @@ export default function App() {
         <footer className="pt-2 pb-6 text-center">
           <p className="text-[10px] font-bold text-slate-400">
             Comunidad ByP • Robot Androide Gamificado • Conectado a Supabase
+          </p>
+          <p className="text-[11px] font-black text-slate-500 mt-1">
+            Total equipo: {totalEquipoHoras}h
           </p>
         </footer>
       </div>

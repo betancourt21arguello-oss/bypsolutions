@@ -22,7 +22,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
           </div>
           <div>
             <h3 className="text-[15px] font-bold tracking-tight text-slate-800">Tabla de Referidos Gamificada</h3>
-            <p className="text-[11px] text-slate-500">Quien tiene mÃ¡s referidos del equipo â€¢ Bonus $20 por referido con 100h+</p>
+            <p className="text-[11px] text-slate-500">Quién tiene más referidos del equipo • Bonus $20 por referido con 100h+</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -48,7 +48,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
               <div className="relative z-10">
                 <div className="flex items-center justify-between mb-3">
                   <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${isFirst ? "bg-amber-100 border-amber-200 text-amber-800" : "bg-slate-100 border-slate-200 text-slate-600"}`}>
-                    {idx === 0 ? "ðŸ¥‡ LÃ­der Referidos" : idx === 1 ? "ðŸ¥ˆ Segundo" : "ðŸ¥‰ Tercero"}
+                    {idx === 0 ? "🥇 Líder Referidos" : idx === 1 ? "🥈 Segundo" : "🥉 Tercero"}
                   </span>
                   <span className="text-[11px] font-mono text-slate-500">{stat.totalReferidos} referidos</span>
                 </div>
@@ -69,7 +69,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                     <div className="text-[14px] font-black text-emerald-600 flex items-center justify-center gap-1 mt-0.5">
                       <CheckCircle className="w-3.5 h-3.5" /> {stat.referidosCalificados}/{stat.totalReferidos}
                     </div>
-                    <div className="text-[9px] text-slate-500 mt-0.5">â‰¥100h</div>
+                    <div className="text-[9px] text-slate-500 mt-0.5">≥100h</div>
                   </div>
                   <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 text-center">
                     <div className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider">Bonus</div>
@@ -110,7 +110,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                 <th className="py-3 px-4 w-12 text-center">Rank</th>
                 <th className="py-3 px-4">Referidor</th>
                 <th className="py-3 px-4 text-center">Total Referidos</th>
-                <th className="py-3 px-4 text-center">Calificados â‰¥100h</th>
+                <th className="py-3 px-4 text-center">Calificados ≥100h</th>
                 <th className="py-3 px-4 text-right">Bonus Pagado</th>
                 <th className="py-3 px-4 text-right">Potencial</th>
                 <th className="py-3 px-4">Detalle</th>
@@ -120,7 +120,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
               {referralStats.map((stat, idx) => (
                 <tr key={stat.referrerId} className="hover:bg-blue-50/30 transition-colors">
                   <td className="py-3 px-4 text-center">
-                    {idx === 0 ? <span className="w-6 h-6 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center text-xs font-bold mx-auto">ðŸ¥‡</span> : idx === 1 ? <span className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold mx-auto">ðŸ¥ˆ</span> : idx === 2 ? <span className="w-6 h-6 rounded-full bg-orange-100 border border-orange-200 text-orange-700 flex items-center justify-center text-xs font-bold mx-auto">ðŸ¥‰</span> : <span className="text-[11px] font-mono text-slate-500 font-bold">#{idx+1}</span>}
+                    {idx === 0 ? <span className="w-6 h-6 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center text-xs font-bold mx-auto">🥇</span> : idx === 1 ? <span className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold mx-auto">🥈</span> : idx === 2 ? <span className="w-6 h-6 rounded-full bg-orange-100 border border-orange-200 text-orange-700 flex items-center justify-center text-xs font-bold mx-auto">🥉</span> : <span className="text-[11px] font-mono text-slate-500 font-bold">#{idx+1}</span>}
                   </td>
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2">
@@ -157,7 +157,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
       <div className="rounded-[16px] border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-4 flex gap-3">
         <div className="p-2 bg-white border border-blue-100 rounded-xl text-blue-600 h-fit"><DollarSign className="w-4 h-4" /></div>
         <div>
-          <h5 className="text-[12px] font-bold text-blue-800">Â¿CÃ³mo funciona el bonus por referidos?</h5>
+          <h5 className="text-[12px] font-bold text-blue-800">¿Cómo funciona el bonus por referidos?</h5>
           <p className="text-[11px] text-slate-600 leading-relaxed mt-1">
             Refiere a tus contactos y una vez tu referido haya hecho sus primeras 100 horas, ganarás $20 por haberlo referido
           </p>

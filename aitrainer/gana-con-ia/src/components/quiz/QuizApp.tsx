@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-// Static export lives under /aitrainer/gana-con-ia â€” prefix raw asset URLs.
+// Static export lives under /aitrainer/gana-con-ia — prefix raw asset URLs.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 type Step =
