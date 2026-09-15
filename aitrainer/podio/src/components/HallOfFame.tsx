@@ -34,7 +34,7 @@ export default function HallOfFame({
     .map((m) => {
       const horas = parseHours(m.horas_aprobadas);
       const noApr = parseHours(m.no_aprobadas);
-      const pagoHoras = getPago(horas);
+      const pagoHoras = getPago(horas, m.prev_month);
       const refInfo = getReferralBonus(m.nombre, referralStats);
       return {
         member: m,
@@ -43,7 +43,7 @@ export default function HallOfFame({
         pagoHoras,
         refBonus: refInfo.bonus,
         refCount: refInfo.count,
-        ingresoTotal: pagoHoras + refInfo.bonus,
+        ingresoTotal: getIngresoTotal(horas, m.nombre, referralStats, m.prev_month),
         eficacia:
           horas + noApr > 0 ? Math.round((horas / (horas + noApr)) * 100) : 100,
       };
@@ -122,7 +122,7 @@ export default function HallOfFame({
               {leader.horas.toFixed(1)}h
             </div>
             <div className="text-[8.5px] text-slate-500 uppercase font-bold">
-              Horas (${getPago(leader.horas)})
+              Horas (${getPago(leader.horas, leader.member.prev_month)})
             </div>
           </div>
           <div className="rounded-2xl bg-white border border-amber-200/70 p-2.5 text-center shadow-xs">

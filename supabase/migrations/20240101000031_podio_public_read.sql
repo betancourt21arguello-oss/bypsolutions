@@ -26,14 +26,15 @@ RETURNS TABLE (
   supervisor      text,
   flag            text,
   suppervisot_id  uuid,
-  updated_at      timestamptz
+  updated_at      timestamptz,
+  prev_month      text
 )
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT nombre, horas_aprobadas, no_aprobadas, supervisor, flag,
-         suppervisot_id, updated_at
+         suppervisot_id, updated_at, prev_month
   FROM public.equipo_empowerlink;
 $$;
 

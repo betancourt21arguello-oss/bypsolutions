@@ -18,7 +18,7 @@ export default function AgentProgressHero({
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
   const horas = parseHours(member.horas_aprobadas);
   const lvl = getNeonLevel(horas);
-  const pagoHoras = getPago(horas);
+  const pagoHoras = getPago(horas, member.prev_month);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pagoHoras + refInfo.bonus;
   const pct = Math.min(100, (horas / 160) * 100);

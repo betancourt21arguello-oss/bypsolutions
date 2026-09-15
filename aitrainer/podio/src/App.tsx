@@ -88,8 +88,8 @@ export default function App() {
 
       const sorted = [...podioMembers].sort(
         (a, b) =>
-          getIngresoTotal(parseHours(b.horas_aprobadas), b.nombre, refStats) -
-          getIngresoTotal(parseHours(a.horas_aprobadas), a.nombre, refStats)
+          getIngresoTotal(parseHours(b.horas_aprobadas), b.nombre, refStats, b.prev_month) -
+          getIngresoTotal(parseHours(a.horas_aprobadas), a.nombre, refStats, a.prev_month)
       );
 
       setMembers(sorted);

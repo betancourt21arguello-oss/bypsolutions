@@ -92,8 +92,15 @@ export function getRate(horas: number): number {
   return 2.0;
 }
 
-export function getPago(horas: number): number {
-  return horas * getRate(horas);
+/**
+ * Pago por horas trabajadas del mes corriente.
+ * Si prevMonth no es NULL, se resta del total de horas_aprobadas
+ * para que el ingreso refleje solo las horas del mes actual.
+ */
+export function getPago(horas: number, prevMonth: string | null | undefined = null): number {
+  const prev = parseFloat(prevMonth || "0") || 0;
+  const netHours = prev > 0 ? Math.max(0, horas - prev) : horas;
+  return netHours * getRate(netHours);
 }
 
 /**
@@ -118,19 +125,20 @@ export function getReferralBonus(nombre: string, referralStats: ReferralStat[]):
 }
 
 /**
- * Ingreso total = Pago por Horas + Bono Referidos
+ * Ingreso total = Pago por Horas (mes corriente) + Bono Referidos
+ * Si prevMonth no es NULL, getPago resta esas horas antes de calcular.
  */
-export function getIngresoTotal(horas: number, nombre: string, referralStats: ReferralStat[]): number {
-  return getPago(horas) + getReferralBonus(nombre, referralStats).bonus;
+export function getIngresoTotal(horas: number, nombre: string, referralStats: ReferralStat[], prevMonth: string | null | undefined = null): number {
+  return getPago(horas, prevMonth) + getReferralBonus(nombre, referralStats).bonus;
 }
 
-export function getNextUnlock(horas: number): {
+export function getNextUnlock(horas: number, prevMonth: string | null | undefined = null): {
   nextAt: number | null;
   nextRate: number | null;
   faltan: number;
   extraGain: number;
 } {
-  const hoy = getPago(horas);
+  const hoy = getPago(horas, prevMonth);
   if (horas <= 100) {
     return { nextAt: 101, nextRate: 2.5, faltan: 101 - horas, extraGain: 101 * 2.5 - hoy };
   }

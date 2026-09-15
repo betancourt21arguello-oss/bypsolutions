@@ -11,8 +11,8 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
   const horas = parseHours(member.horas_aprobadas);
   const lvl = getNeonLevel(horas);
-  const unlock = getNextUnlock(horas);
-  const pagoHoy = getPago(horas);
+  const unlock = getNextUnlock(horas, member.prev_month);
+  const pagoHoy = getPago(horas, member.prev_month);
   const potencial160 = 160 * 2.8;
   const pct = Math.min(100, (horas / 160) * 100);
 

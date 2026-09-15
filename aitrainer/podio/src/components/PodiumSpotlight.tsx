@@ -19,7 +19,7 @@ export default function PodiumSpotlight({
   const rankedByTotalIncome = [...members]
     .map((m) => {
       const horas = parseHours(m.horas_aprobadas);
-      const pagoHoras = getPago(horas);
+      const pagoHoras = getPago(horas, m.prev_month);
       const refInfo = getReferralBonus(m.nombre, referralStats);
       const ingresoTotal = pagoHoras + refInfo.bonus;
       return {

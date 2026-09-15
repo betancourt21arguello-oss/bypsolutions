@@ -6,6 +6,7 @@ export interface EquipoMember {
   flag: string | null;
   updated_at?: string;
   suppervisot_id?: string | null;
+  prev_month?: string | null;
 }
 
 export interface SupervisorStat {
