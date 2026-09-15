@@ -3,13 +3,21 @@ import { getCompensationInfo, formatCurrency } from "../utils/compensation";
 
 interface Props {
   horas: number;
+  /** Horas del mes anterior (columna prev_month) que se descuentan del pago. */
+  prevMonth?: string | null;
   size?: "sm" | "md" | "lg";
   showPayment?: boolean;
   showProgress?: boolean;
 }
 
-export default function CompensationBadge({ horas, size = "md", showPayment = true, showProgress = true }: Props) {
-  const info: CompensationInfo = getCompensationInfo(horas);
+export default function CompensationBadge({
+  horas,
+  prevMonth = null,
+  size = "md",
+  showPayment = true,
+  showProgress = true,
+}: Props) {
+  const info: CompensationInfo = getCompensationInfo(horas, prevMonth);
 
   const sizeClasses = {
     sm: {
@@ -58,7 +66,7 @@ export default function CompensationBadge({ horas, size = "md", showPayment = tr
           {info.level === 1 ? (
             <>
               <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
-                <span>{horas.toFixed(1)}h / {info.nextLevelAt}h</span>
+                <span>{info.horas.toFixed(1)}h / {info.nextLevelAt}h</span>
                 <span className="text-blue-600 font-bold">{info.hoursToNext.toFixed(1)}h → $2.50/h</span>
               </div>
               <div className="h-1.5 bg-white rounded-full overflow-hidden border border-blue-100">
@@ -68,7 +76,7 @@ export default function CompensationBadge({ horas, size = "md", showPayment = tr
           ) : info.level === 2 ? (
             <>
               <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
-                <span>{horas.toFixed(1)}h / 160h</span>
+                <span>{info.horas.toFixed(1)}h / 160h</span>
                 <span className="text-violet-600 font-bold">{info.hoursToNext.toFixed(1)}h → Nivel 3</span>
               </div>
               <div className="h-1.5 bg-white rounded-full overflow-hidden border border-violet-100">
@@ -78,7 +86,7 @@ export default function CompensationBadge({ horas, size = "md", showPayment = tr
           ) : (
             <div className="flex items-center gap-1.5 mt-1">
               <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">ELITE MÁXIMO DESBLOQUEADO</span>
-              <span className="text-[9px] text-slate-500">{horas.toFixed(1)}h • Tarifa máxima $2.80/h</span>
+              <span className="text-[9px] text-slate-500">{info.horas.toFixed(1)}h • Tarifa máxima $2.80/h</span>
             </div>
           )}
         </div>

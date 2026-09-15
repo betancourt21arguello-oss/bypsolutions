@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Crown, ChevronDown, CheckCircle2, XCircle, Users } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
-import { getNeonLevel, getPago, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
+import { getNeonLevel, getPago, getIngresoTotal, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
 
 interface HallOfFameProps {
   members: EquipoMember[];

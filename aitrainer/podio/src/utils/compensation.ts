@@ -1,6 +1,13 @@
 import { CompensationInfo } from "../types";
+import { getNetHours } from "./neon";
 
-export function getVisualLevelColor(horas: number) {
+export function getVisualLevelColor(
+  horasAprobadas: number,
+  prevMonth: string | null | undefined = null
+) {
+  // Se descuentan las horas del mes anterior (prev_month) para que la tarifa
+  // y el pago reflejen únicamente la producción del mes corriente.
+  const horas = getNetHours(Math.max(0, horasAprobadas), prevMonth);
   if (horas >= 160) {
     return {
       tier: "Élite",
@@ -45,7 +52,11 @@ export function getVisualLevelColor(horas: number) {
   };
 }
 
-export function getMotivationalCopy(horas: number): string {
+export function getMotivationalCopy(
+  horasAprobadas: number,
+  prevMonth: string | null | undefined = null
+): string {
+  const horas = getNetHours(Math.max(0, horasAprobadas), prevMonth);
   if (horas >= 160) {
     return "¡Meta Élite 160h conquistada! Tarifa máxima activa ($2.80/h) 👑";
   }
@@ -61,8 +72,13 @@ export function getMotivationalCopy(horas: number): string {
   return `¡Ganas $${(horas * 2).toFixed(2)} hoy! Faltan ${remaining}h para subir a $2.50/h 🚀`;
 }
 
-export function getCompensationInfo(horasAprobadas: number): CompensationInfo {
-  const horas = Math.max(0, horasAprobadas);
+export function getCompensationInfo(
+  horasAprobadas: number,
+  prevMonth: string | null | undefined = null
+): CompensationInfo {
+  // Horas del mes corriente = horas_aprobadas − prev_month (mes anterior).
+  // Si prevMonth es NULL no se descuenta nada (comportamiento original).
+  const horas = getNetHours(Math.max(0, horasAprobadas), prevMonth);
   const visual = getVisualLevelColor(horas);
 
   // TARIFA BASE: todos cobran $2.00/h mientras tengan 100h o menos producidas

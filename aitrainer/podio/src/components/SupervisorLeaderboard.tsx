@@ -65,7 +65,10 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
         {supervisorStats.map((sup, idx) => {
           const isTop = idx === 0 && sup.total_aprobadas > 0;
           const isExpanded = expandedSupervisor === sup.nombre;
-          const totalPayment = sup.miembros.reduce((sum, m) => sum + getCompensationInfo(parseHours(m.horas_aprobadas)).payment, 0);
+          const totalPayment = sup.miembros.reduce(
+            (sum, m) => sum + getCompensationInfo(parseHours(m.horas_aprobadas), m.prev_month).payment,
+            0
+          );
           return (
             <div key={sup.nombre} className={`overflow-hidden rounded-[18px] border-2 transition-all duration-300 bg-white ${isTop ? "border-amber-200 shadow-[0_8px_30px_-10px_rgba(251,191,36,0.3)]" : "border-slate-200 shadow-sm hover:border-blue-200"}`}>
               <div onClick={() => toggleExpand(sup.nombre)} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer select-none">
@@ -89,7 +92,7 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {sup.miembros.map((member, mIdx) => {
                       const appHours = parseHours(member.horas_aprobadas);
-                      const comp = getCompensationInfo(appHours);
+                      const comp = getCompensationInfo(appHours, member.prev_month);
                       return (
                         <div key={member.nombre} className="p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-200 transition-all flex items-center justify-between">
                           <div className="flex items-center gap-2.5">

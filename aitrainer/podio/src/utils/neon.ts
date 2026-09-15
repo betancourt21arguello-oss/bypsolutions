@@ -93,6 +93,17 @@ export function getRate(horas: number): number {
 }
 
 /**
+ * Horas netas del mes corriente: a las horas_aprobadas acumuladas se les
+ * resta prev_month cuando tiene un valor numérico mayor a 0.
+ *   prev_month NULL / "" / "0"  →  devuelve las horas sin cambios.
+ * Es exactamente la misma regla que aplica getPago(), expuesta como helper
+ * para que también la use getCompensationInfo() de utils/compensation.ts.
+ */
+export function getNetHours(horas: number, prevMonth: string | null | undefined = null): number {
+  const prev = parseFloat(prevMonth || "0") || 0;
+  return prev > 0 ? Math.max(0, horas - prev) : horas;
+}
+/**
  * Pago por horas trabajadas del mes corriente.
  * Si prevMonth no es NULL, se resta del total de horas_aprobadas
  * para que el ingreso refleje solo las horas del mes actual.
