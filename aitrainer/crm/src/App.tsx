@@ -60,6 +60,29 @@ const PAOLA_AGREEMENT_SECTIONS: { title: string; body: string }[] = [
 const PAOLA_ACCEPTANCE_LABEL =
   "Al marcar la casilla de aceptación y firmar digitalmente, confirmas haber leído, comprendido y aceptado todos los términos de esta alianza comercial, la estructura de pagos y las políticas de confidencialidad aquí descritas, y autorizas el inicio de la relación comercial con ByP Solutions.";
 
+// ── Raquel referral-only variant (/?register=raquel) ──
+const RAQUEL_AGREEMENT_SECTIONS: { title: string; body: string }[] = [
+  {
+    title: "1. Objeto y Objetivo",
+    body: "Nuestra expectativa es que nos ayudes a la identificación, filtrado y vinculación de candidatos a participar en el proyecto para recolección de datos para agentes de inteligencia artificial.",
+  },
+  {
+    title: "2. Estructura de Compensación",
+    body: "Ofrecemos una comisión de $20.00 por cada agente que nos refieras. Este monto se paga una vez el agente haya completado sus primeras 100 horas de grabación. La fecha de corte es el 30 de cada mes, y se paga los primeros 7 días del mes. Para clientes comerciales que consigas, ofrecemos una comisión de $0.5 la hora de grabacion aprobada de toda tu cartera. Es decir, $50 por cada 100 horas en tu cartera.",
+  },
+  {
+    title: "3. Responsabilidades y Filtros",
+    body: "Se solicita que le expliques a la persona interesada los elementos básicos de sus responsabilidades. Necesitamos que cada uno de tus referidos muestre un compromiso de al menos entregarnos 100 horas de grabación. También es importante que le menciones su estructura de pago. Y que le compartas tu link de afiliados: https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=raquel. Para clientes comerciales, deben registrarse en este link: https://bypsolutionsbpo.com/aitrainer/registrocomercial/?r=raquel",
+  },
+  {
+    title: "4. Aceptación y Arranque",
+    body: "Al registrarte con el formulario a continuación, obtendrás acceso a un tracker donde podrás ver quiénes se han registrado con tu link, quiénes fueron rechazados y quiénes aprobados. Además podrás ver la cantidad de horas que han hecho. Al llegar a las 100 horas, obtendrás tu pago de $20 por referido.",
+  },
+];
+
+const RAQUEL_ACCEPTANCE_LABEL =
+  "Al marcar la casilla de aceptación y firmar digitalmente, confirmas haber leído, comprendido y aceptado todos los términos de esta alianza comercial, la estructura de pagos y las políticas de confidencialidad aquí descritas, y autorizas el inicio de la relación comercial con ByP Solutions.";
+
 interface RecruiterProfile {
   id: string;
   full_name: string;
@@ -71,16 +94,22 @@ interface RecruiterProfile {
 export default function App() {
   const params = new URLSearchParams(window.location.search);
   const registerMode = params.get("register");
-  const isRegisterMode = registerMode === "open" || registerMode === "paola";
+  const isRegisterMode = registerMode === "open" || registerMode === "paola" || registerMode === "raquel";
   const isPaolaVariant = registerMode === "paola";
-  const variantLabel = isPaolaVariant ? "paola" : "open";
+  const isRaquelVariant = registerMode === "raquel";
+  const isReferralVariant = isPaolaVariant || isRaquelVariant;
+  const variantLabel = isPaolaVariant ? "paola" : isRaquelVariant ? "raquel" : "open";
 
   // Pick the right agreement per variant
   const currentAgreementSections = isPaolaVariant
     ? PAOLA_AGREEMENT_SECTIONS
+    : isRaquelVariant
+    ? RAQUEL_AGREEMENT_SECTIONS
     : AGREEMENT_SECTIONS;
   const currentAcceptanceLabel = isPaolaVariant
     ? PAOLA_ACCEPTANCE_LABEL
+    : isRaquelVariant
+    ? RAQUEL_ACCEPTANCE_LABEL
     : ACCEPTANCE_LABEL;
 
   // Auth state
@@ -364,7 +393,7 @@ export default function App() {
     );
   }
 
-  // Registration form (/?register=open or /?register=paola)
+  // Registration form (/?register=open or /?register=paola or /?register=raquel)
   if (isRegisterMode) {
     const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault();
@@ -413,8 +442,8 @@ export default function App() {
         agreement_text_version: `${AGREEMENT_VERSION}-${variantLabel}`,
       };
 
-      // Paola variant: no team_capacity or address
-      if (!isPaolaVariant) {
+      // Paola/Raquel variant: no team_capacity or address
+      if (!isReferralVariant) {
         payload.team_capacity = teamCapacity;
         payload.address = address.trim() || undefined;
       }
@@ -458,11 +487,13 @@ export default function App() {
 
           <header className="text-center mb-8">
             <h1 className="text-2xl md:text-3xl font-extrabold grad-text">
-              {isPaolaVariant ? "Registro de referidos" : "Registro de Reclutador"}
+              {isReferralVariant ? "Registro de referidos" : "Registro de Reclutador"}
             </h1>
             <p className="text-pastel-muted text-sm mt-1">
-              {isPaolaVariant
-                ? "Gracias, Paola, por tu contribución en referirnos personas interesadas en participar en el estudio de recopilación de datos para inteligencia artificial."
+              {isReferralVariant
+                ? isPaolaVariant
+                  ? "Gracias, Paola, por tu contribución en referirnos personas interesadas en participar en el estudio de recopilación de datos para inteligencia artificial."
+                  : "Gracias, Raquel, por tu contribución en referirnos personas interesadas en participar en el estudio de recopilación de datos para inteligencia artificial."
                 : "ByP Solutions · Alianza Comercial"}
             </p>
           </header>
@@ -497,7 +528,7 @@ export default function App() {
                     : "Acuerdo de Alianza Comercial"}
                 </h2>
 
-                {isPaolaVariant && (
+                {isReferralVariant && (
                   <p className="text-pastel-muted text-sm mb-4 leading-relaxed">
                     Para nosotros en ByP Solutions es un honor, privilegio y
                     placer contar con tu contribución.
@@ -591,7 +622,7 @@ export default function App() {
                       placeholder="Número de documento"
                     />
                   </div>
-                  {!isPaolaVariant && (
+                  {!isReferralVariant && (
                     <div>
                       <label className="label block mb-1">Capacidad de equipo (Puede modificarse más adelante)</label>
                       <input
@@ -614,7 +645,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {!isPaolaVariant && (
+                {!isReferralVariant && (
                 <div>
                   <label className="label block mb-1">Dirección</label>
                   <input
