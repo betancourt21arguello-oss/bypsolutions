@@ -295,6 +295,10 @@ interface EquipoMemberGlobal extends EquipoMember {
   estado: EstadoAgente | null;
 }
 
+function isAsesorComercialEmpresa(m: EquipoMemberGlobal): boolean {
+  return m.fuente === 'Empresa' || isAsesorComercial(m.nombre);
+}
+
 function useEquipoGlobal() {
   const [team, setTeam] = useState<EquipoMemberGlobal[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1232,7 +1236,7 @@ function GlobalSection() {
   //   'activos'    → tiene_headmount && estado IS NULL
   //   'entregar'   → estado = 'debe entregar headmount'
   //   'enProceso'  → estado = 'en proceso'
-  const [filter, setFilter] = useState<'all' | 'activos' | 'entregar' | 'enProceso'>('all');
+  const [filter, setFilter] = useState<'all' | 'activos' | 'asesores' | 'entregar' | 'enProceso'>('all');
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
   // Si está definido, se muestra un prompt con las 4 opciones.
   const [estadoPromptTarget, setEstadoPromptTarget] = useState<EquipoMemberGlobal | null>(null);
@@ -1271,7 +1275,8 @@ function GlobalSection() {
   // Aplica el filtro seleccionado desde las stats del header.
   const matchesFilter = (m: EquipoMemberGlobal): boolean => {
     if (filter === 'all') return true;
-    if (filter === 'activos') return m.tiene_headmount && isActivo(m.estado);
+    if (filter === 'activos') return m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m);
+    if (filter === 'asesores') return m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m);
     if (filter === 'entregar') return m.estado === 'debe entregar headmount';
     if (filter === 'enProceso') return m.estado === 'en proceso';
     return true;
@@ -1291,7 +1296,7 @@ function GlobalSection() {
   // Orden: por cantidad de miembros con headmount + estado='activo', de mayor
   // a menor. Empates se resuelven por nombre de supervisor A→Z.
   const countActivosHeadmount = (members: EquipoMemberGlobal[]): number =>
-    members.filter((m) => m.tiene_headmount && m.estado === 'activo').length;
+    members.filter((m) => m.tiene_headmount && m.estado === 'activo' && !isAsesorComercialEmpresa(m)).length;
 
   const sortedGroups = Array.from(groups.entries())
     .map(([name, members]) => ({ name, members: sortedByStatus(members) }))
@@ -1303,8 +1308,12 @@ function GlobalSection() {
     });
 
   // Contadores para el bloque de stats del header.
-  // "Agentes activos" = agentes con headmount Y estado = NULL/activo.
-  const activosCount = team.filter((m) => m.tiene_headmount && isActivo(m.estado)).length;
+  // "Agentes activos" = agentes con headmount Y estado = NULL/activo,
+  // excluyendo a los considerados "Asesor Comercial".
+  const activosCount = team.filter((m) => m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length;
+  // "Asesores Comerciales" = agentes con headmount Y estado = NULL/activo
+  // que tienen fuente = 'Empresa' o su nombre empieza por 'Asesor Comercial'.
+  const asesoresComercialesCount = team.filter((m) => m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m)).length;
   // "Pendiente por entregar headmount" = estado = 'debe entregar headmount'
   const debeEntregarCount = team.filter((m) => m.estado === 'debe entregar headmount').length;
   // "Pendiente por activar" = estado = 'en proceso'
@@ -1556,6 +1565,16 @@ function GlobalSection() {
         </button>
         <button
           type="button"
+          className={`tracker-stat tracker-stat-clickable ${filter === 'asesores' ? 'on' : ''}`}
+          onClick={() => setFilter(filter === 'asesores' ? 'all' : 'asesores')}
+          aria-pressed={filter === 'asesores'}
+        >
+          <div className="tracker-stat-num">{asesoresComercialesCount}</div>
+          <div className="tracker-stat-lbl">Asesores Comerciales</div>
+          <div className="tracker-stat-sub">tienen headmount</div>
+        </button>
+        <button
+          type="button"
           className={`tracker-stat tracker-stat-clickable ${filter === 'entregar' ? 'on' : ''}`}
           onClick={() => setFilter(filter === 'entregar' ? 'all' : 'entregar')}
           aria-pressed={filter === 'entregar'}
@@ -1581,6 +1600,7 @@ function GlobalSection() {
           <span className="text-xs" style={{ color: 'var(--text-3)' }}>
             Filtrando por: <strong style={{ color: 'var(--text)' }}>
               {filter === 'activos' && 'Agentes activos'}
+              {filter === 'asesores' && 'Asesores Comerciales'}
               {filter === 'entregar' && 'Pendiente por entregar headmount'}
               {filter === 'enProceso' && 'Pendiente por activar'}
             </strong>

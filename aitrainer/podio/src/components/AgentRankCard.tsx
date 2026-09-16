@@ -1,7 +1,7 @@
 import { Crown, Zap, Flame, Star } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getVisualLevelColor } from "../utils/compensation";
-import { nombreCorto } from "../utils/neon";
+import { nombreCorto, getHorasMes } from "../utils/neon";
 
 interface AgentRankCardProps {
   member: EquipoMember;
@@ -16,8 +16,9 @@ export default function AgentRankCard({
   isCurrentAgent = false,
   onSelectAgent,
 }: AgentRankCardProps) {
-  const parseHours = (val: string | null) => parseFloat(val || "0") || 0;
-  const horas = parseHours(member.horas_aprobadas);
+  // Horas del MES CORRIENTE (horas_aprobadas − prev_month): el nivel, la tarifa
+  // y el número que se muestra deben reflejar solo la producción del mes.
+  const horas = getHorasMes(member);
   const visual = getVisualLevelColor(horas);
 
   // Short display name (primer nombre + inicial del segundo)

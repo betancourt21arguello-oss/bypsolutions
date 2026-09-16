@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Zap, Swords, Flame, Trophy, TrendingUp, Sparkles } from "lucide-react";
 import { EquipoMember } from "../types";
-import { nombreCorto } from "../utils/neon";
+import { nombreCorto, getHorasMes } from "../utils/neon";
 
 interface DuelArenaProps {
   members: EquipoMember[];
@@ -29,16 +29,21 @@ export default function DuelArena({ members }: DuelArenaProps) {
     setContenderB(members[1].nombre);
   }
 
-  const hoursA = memberA ? parseHours(memberA.horas_aprobadas) : 0;
-  const hoursB = memberB ? parseHours(memberB.horas_aprobadas) : 0;
+  // El duelo compara la producción DEL MES de cada contendiente.
+  const hoursA = memberA ? getHorasMes(memberA) : 0;
+  const hoursB = memberB ? getHorasMes(memberB) : 0;
+  // La eficacia se calcula sobre los acumulados de la fila: no hay prev_month
+  // para las horas desaprobadas, así que no se pueden netear.
+  const rawHoursA = memberA ? parseHours(memberA.horas_aprobadas) : 0;
+  const rawHoursB = memberB ? parseHours(memberB.horas_aprobadas) : 0;
   const noApprovedA = memberA ? parseHours(memberA.no_aprobadas) : 0;
   const noApprovedB = memberB ? parseHours(memberB.no_aprobadas) : 0;
 
-  const totalA = hoursA + noApprovedA;
-  const totalB = hoursB + noApprovedB;
+  const totalA = rawHoursA + noApprovedA;
+  const totalB = rawHoursB + noApprovedB;
 
-  const ratioA = totalA > 0 ? Math.round((hoursA / totalA) * 100) : 100;
-  const ratioB = totalB > 0 ? Math.round((hoursB / totalB) * 100) : 100;
+  const ratioA = totalA > 0 ? Math.round((rawHoursA / totalA) * 100) : 100;
+  const ratioB = totalB > 0 ? Math.round((rawHoursB / totalB) * 100) : 100;
 
   const diff = Math.abs(hoursA - hoursB);
   const leader = hoursA > hoursB ? memberA : hoursB > hoursA ? memberB : null;

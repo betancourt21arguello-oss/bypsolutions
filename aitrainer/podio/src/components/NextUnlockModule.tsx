@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Unlock, TrendingUp, Rocket } from "lucide-react";
 import { EquipoMember } from "../types";
-import { getNeonLevel, getNextUnlock, getPago, fmt } from "../utils/neon";
+import { getNeonLevel, getNextUnlock, getPago, getHorasMes, fmt } from "../utils/neon";
 
 interface NextUnlockModuleProps {
   member: EquipoMember;
@@ -9,10 +9,13 @@ interface NextUnlockModuleProps {
 
 export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
-  const horas = parseHours(member.horas_aprobadas);
+  const horasTotales = parseHours(member.horas_aprobadas);
+  // Horas del mes corriente (ya sin prev_month) para barra, nivel y textos.
+  // getNextUnlock()/getPago() siguen recibiendo el acumulado + prev_month.
+  const horas = getHorasMes(member);
   const lvl = getNeonLevel(horas);
-  const unlock = getNextUnlock(horas, member.prev_month);
-  const pagoHoy = getPago(horas, member.prev_month);
+  const unlock = getNextUnlock(horasTotales, member.prev_month);
+  const pagoHoy = getPago(horasTotales, member.prev_month);
   const potencial160 = 160 * 2.8;
   const pct = Math.min(100, (horas / 160) * 100);
 

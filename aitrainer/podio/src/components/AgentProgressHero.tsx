@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Cpu, Sparkles } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
-import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, getHorasMes, fmt } from "../utils/neon";
 
 interface AgentProgressHeroProps {
   member: EquipoMember;
@@ -16,9 +16,13 @@ export default function AgentProgressHero({
   onCelebrate,
 }: AgentProgressHeroProps) {
   const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
-  const horas = parseHours(member.horas_aprobadas);
+  const horasTotales = parseHours(member.horas_aprobadas);
+  // Horas del MES CORRIENTE (horas_aprobadas − prev_month): son las que se
+  // pintan en la barra, el robot y los hitos, y las que definen nivel/tarifa.
+  // horasTotales (acumulado) sigue siendo la entrada del cálculo de pago.
+  const horas = getHorasMes(member);
   const lvl = getNeonLevel(horas);
-  const pagoHoras = getPago(horas, member.prev_month);
+  const pagoHoras = getPago(horasTotales, member.prev_month);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pagoHoras + refInfo.bonus;
   const pct = Math.min(100, (horas / 160) * 100);

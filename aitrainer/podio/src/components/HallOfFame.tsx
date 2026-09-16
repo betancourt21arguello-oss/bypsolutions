@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Crown, ChevronDown, CheckCircle2, XCircle, Users } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
-import { getNeonLevel, getPago, getIngresoTotal, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
+import { getNeonLevel, getPago, getIngresoTotal, getReferralBonus, getHorasMes, fmt, nombreCorto } from "../utils/neon";
 
 interface HallOfFameProps {
   members: EquipoMember[];
@@ -32,20 +32,29 @@ export default function HallOfFame({
   // Ordenar por INGRESO TOTAL (horas + bono referidos)
   const ranked = [...members]
     .map((m) => {
-      const horas = parseHours(m.horas_aprobadas);
+      const horasTotales = parseHours(m.horas_aprobadas);
+      // `horas` = horas del MES CORRIENTE (horas_aprobadas − prev_month). Se usa
+      // para el número que se muestra y para el nivel/tarifa del badge.
+      const horas = getHorasMes(m);
       const noApr = parseHours(m.no_aprobadas);
-      const pagoHoras = getPago(horas, m.prev_month);
+      const pagoHoras = getPago(horasTotales, m.prev_month);
       const refInfo = getReferralBonus(m.nombre, referralStats);
       return {
         member: m,
         horas,
+        horasTotales,
         noApr,
         pagoHoras,
         refBonus: refInfo.bonus,
         refCount: refInfo.count,
-        ingresoTotal: getIngresoTotal(horas, m.nombre, referralStats, m.prev_month),
+        ingresoTotal: getIngresoTotal(horasTotales, m.nombre, referralStats, m.prev_month),
+        // Eficacia = aprobadas / (aprobadas + desaprobadas). Se mantiene sobre
+        // los valores ACUMULADOS de la fila porque no existe un prev_month para
+        // las horas desaprobadas, así que no hay con qué netearlas.
         eficacia:
-          horas + noApr > 0 ? Math.round((horas / (horas + noApr)) * 100) : 100,
+          horasTotales + noApr > 0
+            ? Math.round((horasTotales / (horasTotales + noApr)) * 100)
+            : 100,
       };
     })
     .sort((a, b) => b.ingresoTotal - a.ingresoTotal);
@@ -122,7 +131,7 @@ export default function HallOfFame({
               {leader.horas.toFixed(1)}h
             </div>
             <div className="text-[8.5px] text-slate-500 uppercase font-bold">
-              Horas (${getPago(leader.horas, leader.member.prev_month)})
+              Horas (${getPago(leader.horasTotales, leader.member.prev_month)})
             </div>
           </div>
           <div className="rounded-2xl bg-white border border-amber-200/70 p-2.5 text-center shadow-xs">

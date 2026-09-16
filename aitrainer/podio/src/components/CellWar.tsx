@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Swords, Zap } from "lucide-react";
 import { EquipoMember } from "../types";
+import { getHorasMes } from "../utils/neon";
 
 interface CellWarProps {
   members: EquipoMember[];
@@ -15,8 +16,6 @@ interface CellStat {
 }
 
 export default function CellWar({ members }: CellWarProps) {
-  const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
-
   // Filtrar miembros sin supervisor asignado
   const filteredMembers = members.filter((m) => {
     const sup = (m.supervisor || "").trim().toLowerCase();
@@ -30,8 +29,11 @@ export default function CellWar({ members }: CellWarProps) {
   });
 
   const cells: CellStat[] = Object.entries(groups).map(([nombre, team]) => {
-    const qualified = team.filter((m) => parseHours(m.horas_aprobadas) >= 101).length;
-    const volumen = team.reduce((s, m) => s + parseHours(m.horas_aprobadas), 0);
+    // La guerra de células mide la producción DEL MES: horas_aprobadas −
+    // prev_month, tanto para el umbral de 101h (Nivel 2, mismo criterio que la
+    // tarifa $2.50/h) como para el volumen total de la célula.
+    const qualified = team.filter((m) => getHorasMes(m) >= 101).length;
+    const volumen = team.reduce((s, m) => s + getHorasMes(m), 0);
     return {
       nombre,
       total: team.length,

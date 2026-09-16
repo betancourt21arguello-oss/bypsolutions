@@ -1616,10 +1616,10 @@ html[data-theme="light"] .pwa-install-banner {
 }
 .toggle.off .dot { background: #94a3b8; }
 
-/* Tracker de equipo: bloque de 3 stats bajo el título */
+/* Tracker de equipo: bloque de stats bajo el título */
 .tracker-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .tracker-stat {

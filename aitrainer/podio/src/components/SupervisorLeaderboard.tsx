@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Users, Shield, ChevronDown, ChevronUp, Star } from "lucide-react";
 import { EquipoMember, SupervisorStat } from "../types";
 import { getCompensationInfo, formatCurrency } from "../utils/compensation";
-import { nombreCorto } from "../utils/neon";
+import { nombreCorto, getHorasMes } from "../utils/neon";
 
 interface SupervisorLeaderboardProps {
   members: EquipoMember[];
@@ -22,16 +22,20 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
 
     const stats: SupervisorStat[] = Object.keys(groups).map((name) => {
       const teamMembers = groups[name];
-      let totalApproved = 0;
+      let totalApproved = 0; // horas del MES CORRIENTE (horas_aprobadas − prev_month)
+      let totalApprovedRaw = 0; // acumuladas, solo para el ratio de eficacia
       let totalNoApproved = 0;
       teamMembers.forEach((m) => {
-        totalApproved += parseHours(m.horas_aprobadas);
+        totalApproved += getHorasMes(m);
+        totalApprovedRaw += parseHours(m.horas_aprobadas);
         totalNoApproved += parseHours(m.no_aprobadas);
       });
       const avgApproved = teamMembers.length > 0 ? totalApproved / teamMembers.length : 0;
-      const total = totalApproved + totalNoApproved;
-      const ratio = total > 0 ? (totalApproved / total) * 100 : 100;
-      const sortedTeam = [...teamMembers].sort((a, b) => parseHours(b.horas_aprobadas) - parseHours(a.horas_aprobadas));
+      // La eficacia se mantiene sobre los acumulados (las horas desaprobadas no
+      // tienen prev_month con el que netearse).
+      const total = totalApprovedRaw + totalNoApproved;
+      const ratio = total > 0 ? (totalApprovedRaw / total) * 100 : 100;
+      const sortedTeam = [...teamMembers].sort((a, b) => getHorasMes(b) - getHorasMes(a));
       return {
         nombre: name,
         total_aprobadas: totalApproved,
@@ -91,8 +95,11 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
                   <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Desglose de Productividad</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {sup.miembros.map((member, mIdx) => {
-                      const appHours = parseHours(member.horas_aprobadas);
-                      const comp = getCompensationInfo(appHours, member.prev_month);
+                      const appHoursTotales = parseHours(member.horas_aprobadas);
+                      // Se muestra el mes corriente, pero el pago se calcula con
+                      // el acumulado + prev_month (como en el resto del podio).
+                      const appHours = getHorasMes(member);
+                      const comp = getCompensationInfo(appHoursTotales, member.prev_month);
                       return (
                         <div key={member.nombre} className="p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-200 transition-all flex items-center justify-between">
                           <div className="flex items-center gap-2.5">

@@ -14,7 +14,7 @@ import HallOfFame from "./components/HallOfFame";
 import CellWar from "./components/CellWar";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
-import { getIngresoTotal } from "./utils/neon";
+import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { supabase } from "./supabase";
 
 /**
@@ -126,9 +126,11 @@ export default function App() {
 
   // Horas aprobadas totales del equipo que se muestra en el podio: la misma
   // lista filtrada (sin Asesores Comerciales) que alimenta el ranking.
+  // Se suman con getHorasMes() para que el total también sea del MES CORRIENTE
+  // (horas_aprobadas − prev_month) y cuadre con lo que muestra cada ficha.
   const totalEquipoHoras =
     Math.round(
-      members.reduce((sum, m) => sum + parseHours(m.horas_aprobadas), 0) * 10
+      members.reduce((sum, m) => sum + getHorasMes(m), 0) * 10
     ) / 10;
 
   const openAgent = (name: string) => {

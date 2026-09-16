@@ -1,5 +1,6 @@
 import { Award, CheckCircle } from "lucide-react";
 import { EquipoMember, SupervisorStat } from "../types";
+import { getHorasMes } from "../utils/neon";
 
 interface AchievementGridProps {
   members: EquipoMember[];
@@ -29,7 +30,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       badgeEmoji: "🛡️",
       colorClass: "from-amber-500/10 to-amber-500/20 text-amber-400 border-amber-500/20",
       unlockedBy: members
-        .filter((m) => parseHours(m.horas_aprobadas) >= 100)
+        .filter((m) => getHorasMes(m) >= 100)
         .map((m) => m.nombre)
     },
     {
@@ -40,7 +41,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       badgeEmoji: "👑",
       colorClass: "from-violet-500/10 to-violet-500/20 text-violet-400 border-violet-500/20",
       unlockedBy: members
-        .filter((m) => parseHours(m.horas_aprobadas) >= 150)
+        .filter((m) => getHorasMes(m) >= 150)
         .map((m) => m.nombre)
     },
     {
@@ -51,7 +52,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       badgeEmoji: "✨",
       colorClass: "from-emerald-500/10 to-emerald-500/20 text-emerald-400 border-emerald-500/20",
       unlockedBy: members
-        .filter((m) => parseHours(m.horas_aprobadas) >= 50 && parseHours(m.no_aprobadas) === 0)
+        .filter((m) => getHorasMes(m) >= 50 && parseHours(m.no_aprobadas) === 0)
         .map((m) => m.nombre)
     },
     {
@@ -85,6 +86,9 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       colorClass: "from-rose-500/10 to-rose-500/20 text-rose-400 border-rose-500/20",
       unlockedBy: members
         .filter((m) => {
+          // El logro mide eficiencia de aprobación, y las horas desaprobadas no
+          // tienen un prev_month con el que netearse: se evalúa sobre los
+          // acumulados de la fila (criterio histórico).
           const app = parseHours(m.horas_aprobadas);
           const noApp = parseHours(m.no_aprobadas);
           return app >= 40 && (app / (app + noApp)) * 100 >= 95;

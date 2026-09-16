@@ -1,4 +1,4 @@
-import { ReferralStat } from "../types";
+import { EquipoMember, ReferralStat } from "../types";
 
 export interface LightLevel {
   key: "off" | "cyan" | "violet" | "gold";
@@ -103,6 +103,27 @@ export function getNetHours(horas: number, prevMonth: string | null | undefined 
   const prev = parseFloat(prevMonth || "0") || 0;
   return prev > 0 ? Math.max(0, horas - prev) : horas;
 }
+
+/**
+ * HORAS DEL MES CORRIENTE de un miembro del equipo: `horas_aprobadas − prev_month`.
+ *
+ * Es el ÚNICO punto de verdad para el número de horas que se pinta en pantalla.
+ * Cualquier vista que muestre "horas de un agente" debe usar este helper en vez
+ * de parsear `horas_aprobadas` por su cuenta: esa columna es ACUMULADA e incluye
+ * todo el mes anterior (prev_month), por lo que mostrarla cruda infla el valor
+ * (ej: 41.9h acumuladas con prev_month=18.33 → 23.57h del mes).
+ *
+ * Recibe la fila completa para que sea imposible olvidar `prev_month`.
+ */
+export function getHorasMes(
+  member: Pick<EquipoMember, "horas_aprobadas" | "prev_month"> | null | undefined
+): number {
+  if (!member) return 0;
+  return getNetHours(
+    parseFloat(member.horas_aprobadas || "0") || 0,
+    member.prev_month
+  );
+}
 /**
  * Pago por horas trabajadas del mes corriente.
  * Si prevMonth no es NULL, se resta del total de horas_aprobadas
@@ -143,18 +164,27 @@ export function getIngresoTotal(horas: number, nombre: string, referralStats: Re
   return getPago(horas, prevMonth) + getReferralBonus(nombre, referralStats).bonus;
 }
 
+/**
+ * Próximo desbloqueo de tarifa a partir de las horas ACUMULADAS de la fila.
+ *
+ * Igual que getPago(), descuenta prev_month antes de comparar contra los
+ * umbrales de 100h/160h: si comparara contra horas_aprobadas crudas, un agente
+ * con 41.9h acumuladas y 18.33h de prev_month (23.57h reales del mes) vería el
+ * tramo de 101h como si ya estuviera más cerca/lejos de lo que realmente está.
+ */
 export function getNextUnlock(horas: number, prevMonth: string | null | undefined = null): {
   nextAt: number | null;
   nextRate: number | null;
   faltan: number;
   extraGain: number;
 } {
+  const horasMes = getNetHours(horas, prevMonth);
   const hoy = getPago(horas, prevMonth);
-  if (horas <= 100) {
-    return { nextAt: 101, nextRate: 2.5, faltan: 101 - horas, extraGain: 101 * 2.5 - hoy };
+  if (horasMes <= 100) {
+    return { nextAt: 101, nextRate: 2.5, faltan: 101 - horasMes, extraGain: 101 * 2.5 - hoy };
   }
-  if (horas < 160) {
-    return { nextAt: 160, nextRate: 2.8, faltan: 160 - horas, extraGain: 160 * 2.8 - hoy };
+  if (horasMes < 160) {
+    return { nextAt: 160, nextRate: 2.8, faltan: 160 - horasMes, extraGain: 160 * 2.8 - hoy };
   }
   return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
 }

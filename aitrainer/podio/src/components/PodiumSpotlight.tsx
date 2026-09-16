@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { EquipoMember, ReferralStat } from "../types";
-import { getNeonLevel, getPago, getReferralBonus, fmt, nombreCorto } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, getHorasMes, fmt, nombreCorto } from "../utils/neon";
 
 interface PodiumSpotlightProps {
   members: EquipoMember[];
@@ -18,8 +18,11 @@ export default function PodiumSpotlight({
   // Calcular ranking por INGRESO TOTAL (pago horas + bono referidos)
   const rankedByTotalIncome = [...members]
     .map((m) => {
-      const horas = parseHours(m.horas_aprobadas);
-      const pagoHoras = getPago(horas, m.prev_month);
+      const horasTotales = parseHours(m.horas_aprobadas);
+      // `horas` = horas del MES CORRIENTE (acumulado − prev_month): es lo que se
+      // muestra en la tarjeta y lo que define el nivel/tarifa del badge.
+      const horas = getHorasMes(m);
+      const pagoHoras = getPago(horasTotales, m.prev_month);
       const refInfo = getReferralBonus(m.nombre, referralStats);
       const ingresoTotal = pagoHoras + refInfo.bonus;
       return {
