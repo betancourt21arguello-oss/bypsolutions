@@ -35,6 +35,7 @@ export const leads = pgTable("leads", {
   phone: text("phone"),
   referrer: text("referrer"),
   idNumber: text("id_number"),
+  pago: jsonb("pago").$type<Record<string, unknown>>().notNull().default({}),
   answers: jsonb("answers").$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()

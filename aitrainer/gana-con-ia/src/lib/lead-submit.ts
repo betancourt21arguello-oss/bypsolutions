@@ -31,6 +31,8 @@ export type LeadPayload = {
   status: string;
   failReason: string | null;
   referrer: string | null;
+  // { method: "binance", binanceId } | { method: "erc20", wallet } | {}
+  pago: Record<string, string>;
 };
 
 export async function persistLead(payload: LeadPayload): Promise<void> {
@@ -61,6 +63,7 @@ export async function persistLead(payload: LeadPayload): Promise<void> {
     status: payload.status,
     fail_reason: payload.failReason,
     referrer: payload.referrer || null,
+    pago: payload.pago ?? {},
     answers: payload,
   };
 

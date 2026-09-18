@@ -4,15 +4,18 @@ import { SECTORS, TOTAL_ACTIVITIES, getSector, type SectorId } from "@/lib/catal
 import {
   HOUR_OPTIONS,
   MOTIVATIONS,
+  PAYMENT_METHODS,
   SECTOR_REVEAL,
   SITUATION_REVEALS,
   WORKER_OPTIONS,
   formatUsd,
   type MotivationId,
+  type PaymentMethodId,
 } from "@/lib/quiz-content";
 import type { FailReason, Situation } from "@/lib/scoring";
 import { scoreLead } from "@/lib/scoring";
 import { persistLead } from "@/lib/lead-submit";
+import { readReferrer } from "@/lib/referrer";
 import {
   ArrowLeft,
   ArrowRight,
@@ -35,7 +38,13 @@ import {
   Video,
   Wallet,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 // Static export lives under /aitrainer/gana-con-ia — prefix raw asset URLs.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -82,6 +91,17 @@ const ANALYZE_ITEMS = [
   "Confirmando autenticidad y protocolo de privacidad",
 ];
 
+// La URL es un store externo: se suscribe a los cambios de historial para que
+// el valor del reclutador (?r=) siga siendo el vigente si la URL cambia.
+function subscribeToLocation(onStoreChange: () => void) {
+  window.addEventListener("popstate", onStoreChange);
+  window.addEventListener("hashchange", onStoreChange);
+  return () => {
+    window.removeEventListener("popstate", onStoreChange);
+    window.removeEventListener("hashchange", onStoreChange);
+  };
+}
+
 export function QuizApp() {
   const [step, setStep] = useState<Step>("landing");
   const [situation, setSituation] = useState<Situation | null>(null);
@@ -102,7 +122,17 @@ export function QuizApp() {
   const [result, setResult] = useState<ResultPayload | null>(null);
   const [analyzeTick, setAnalyzeTick] = useState(0);
   const [selectedFlash, setSelectedFlash] = useState<string | null>(null);
-  const referrerRef = useRef<string | null>(null);
+  // Código del reclutador que llega en la URL (?r=, ?reclutador= o ?referrer=).
+  // Se lee como store externo (la URL), así el HTML prerenderizado no cambia
+  // y no hay desajuste de hidratación en el export estático.
+  const referrer = useSyncExternalStore(
+    subscribeToLocation,
+    () => readReferrer(window.location.search),
+    () => null,
+  );
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId | null>(null);
+  const [binanceId, setBinanceId] = useState("");
+  const [erc20Wallet, setErc20Wallet] = useState("");
 
   const estimatedHours = workerCount * hoursPerWorker;
   const estimatedRevenue = estimatedHours * 3;
@@ -116,11 +146,6 @@ export function QuizApp() {
     );
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [step]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    referrerRef.current = params.get("r");
-  }, []);
 
   const progressIndex = useMemo(() => {
     if (step === "revealSituation") return 0;
@@ -157,6 +182,16 @@ export function QuizApp() {
     );
   }
 
+  function buildPago(): Record<string, string> {
+    if (paymentMethod === "binance") {
+      return { method: "binance", binanceId: binanceId.trim() };
+    }
+    if (paymentMethod === "erc20") {
+      return { method: "erc20", wallet: erc20Wallet.trim() };
+    }
+    return {};
+  }
+
   async function submitLead() {
     if (ownerName.trim().length < 3) {
       setError("Escribe el nombre completo del propietario.");
@@ -180,6 +215,21 @@ export function QuizApp() {
     }
     if (!motivation) {
       setError("Selecciona qué te motiva a postular.");
+      return;
+    }
+    if (!paymentMethod) {
+      setError("Selecciona cómo prefieres recibir el pago.");
+      return;
+    }
+    if (paymentMethod === "binance" && binanceId.trim().length < 4) {
+      setError("Ingresa tu Binance ID.");
+      return;
+    }
+    if (
+      paymentMethod === "erc20" &&
+      !/^0x[a-fA-F0-9]{40}$/.test(erc20Wallet.trim())
+    ) {
+      setError("Ingresa una wallet ERC20 (USDT) válida: 0x + 40 caracteres.");
       return;
     }
     if (!situation || !sector || voluntary === null || authenticity === null) {
@@ -230,7 +280,8 @@ export function QuizApp() {
       qualified: score.qualified,
       status: score.status,
       failReason: score.failReason,
-      referrer: referrerRef.current,
+      referrer,
+      pago: buildPago(),
     }).catch((err) => console.warn("[gana-con-ia] lead persist failed:", err));
 
     window.setTimeout(() => {
@@ -426,6 +477,13 @@ export function QuizApp() {
             onRif={setRif}
             onAddress={setAddress}
             onMotivation={setMotivation}
+            referrer={referrer}
+            paymentMethod={paymentMethod}
+            binanceId={binanceId}
+            erc20Wallet={erc20Wallet}
+            onPaymentMethod={setPaymentMethod}
+            onBinanceId={setBinanceId}
+            onErc20Wallet={setErc20Wallet}
             onSubmit={submitLead}
           />
         )}
@@ -450,6 +508,9 @@ export function QuizApp() {
               setRif("");
               setAddress("");
               setMotivation(null);
+              setPaymentMethod(null);
+              setBinanceId("");
+              setErc20Wallet("");
               setResult(null);
               setError("");
             }}
@@ -1024,12 +1085,19 @@ function ContactStep({
   estimatedRevenue,
   error,
   submitting,
+  referrer,
+  paymentMethod,
+  binanceId,
+  erc20Wallet,
   onName,
   onEmail,
   onBusiness,
   onRif,
   onAddress,
   onMotivation,
+  onPaymentMethod,
+  onBinanceId,
+  onErc20Wallet,
   onSubmit,
 }: {
   ownerName: string;
@@ -1048,6 +1116,13 @@ function ContactStep({
   onRif: (value: string) => void;
   onAddress: (value: string) => void;
   onMotivation: (value: MotivationId) => void;
+  referrer: string | null;
+  paymentMethod: PaymentMethodId | null;
+  binanceId: string;
+  erc20Wallet: string;
+  onPaymentMethod: (value: PaymentMethodId) => void;
+  onBinanceId: (value: string) => void;
+  onErc20Wallet: (value: string) => void;
   onSubmit: () => void;
 }) {
   return (
@@ -1056,6 +1131,14 @@ function ContactStep({
       title="Si su empresa es compatible, así funciona el programa."
       body="Solo integramos empresas que cumplen los criterios de volumen, voluntariedad, autenticidad y privacidad. Ingrese sus datos para correr la evaluación de compatibilidad."
     >
+      {/*
+        Campo oculto: código del reclutador que llega en la URL de la campaña.
+        Ejemplos: ?r=r003 · ?reclutador=r003 · ?referrer=r003
+        Se guarda en la columna `referrer` de public.leads_empresas_ia.
+      */}
+      <input type="hidden" name="reclutador" value={referrer ?? ""} />
+      <input type="hidden" name="referrer" value={referrer ?? ""} />
+
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         {[
           {
@@ -1065,8 +1148,8 @@ function ContactStep({
           },
           {
             icon: Wallet,
-            title: "Pago por Binance",
-            text: "Por las horas aprobadas, al propietario del negocio.",
+            title: "Pago en USDT",
+            text: "Por las horas aprobadas, al propietario del negocio, vía Binance o wallet ERC20.",
           },
           {
             icon: Video,
@@ -1168,6 +1251,48 @@ function ContactStep({
             ))}
           </div>
         </div>
+
+        <div>
+          <p className="mb-2 text-sm font-medium text-[#1a4254]">
+            ¿Cómo prefieres recibir el pago de las horas aprobadas?
+          </p>
+          <div className="space-y-2">
+            {PAYMENT_METHODS.map((item) => (
+              <ChoiceButton
+                key={item.id}
+                active={paymentMethod === item.id}
+                hint={item.hint}
+                onClick={() => onPaymentMethod(item.id)}
+              >
+                {item.label}
+              </ChoiceButton>
+            ))}
+          </div>
+        </div>
+
+        {paymentMethod === "binance" ? (
+          <Field label="Binance ID">
+            <Wallet className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7aa3b4]" />
+            <input
+              value={binanceId}
+              onChange={(e) => onBinanceId(e.target.value)}
+              className="w-full rounded-2xl border border-[#d7e7ee] bg-white py-3 pl-10 pr-4 text-sm outline-none ring-[#b7dff0] focus:ring-2"
+              placeholder="Ej: 43803038"
+            />
+          </Field>
+        ) : null}
+
+        {paymentMethod === "erc20" ? (
+          <Field label="Wallet ERC20 (USDT)">
+            <Wallet className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7aa3b4]" />
+            <input
+              value={erc20Wallet}
+              onChange={(e) => onErc20Wallet(e.target.value)}
+              className="w-full rounded-2xl border border-[#d7e7ee] bg-white py-3 pl-10 pr-4 font-mono text-sm outline-none ring-[#b7dff0] focus:ring-2"
+              placeholder="0x..."
+            />
+          </Field>
+        ) : null}
       </div>
 
       {error ? <p className="mt-3 text-sm text-[#b4532a]">{error}</p> : null}

@@ -84,3 +84,21 @@ export const SECTOR_REVEAL = {
     "Solo las horas que pasan validación generan pago. El resultado real depende de participantes, horas y aprobación.",
   ],
 };
+
+// Métodos de pago aceptados para pagar las horas aprobadas al propietario.
+// Mismo catálogo que usa el registro comercial (aitrainer/registrocomercial),
+// que escribe la columna `pago` de esta misma tabla.
+export const PAYMENT_METHODS = [
+  {
+    id: "binance",
+    label: "Binance (USDT)",
+    hint: "Recibe el pago en tu cuenta de Binance. Debes indicar tu Binance ID.",
+  },
+  {
+    id: "erc20",
+    label: "Wallet ERC20 (USDT)",
+    hint: "Cartera propia compatible con la red ERC20 (Trust Wallet, MetaMask, etc.).",
+  },
+] as const;
+
+export type PaymentMethodId = (typeof PAYMENT_METHODS)[number]["id"];

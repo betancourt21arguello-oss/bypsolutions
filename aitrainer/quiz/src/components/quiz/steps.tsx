@@ -193,7 +193,7 @@ export function PovStep({ onNext }: { onNext: () => void }) {
       step={2}
       total={TOTAL_STEPS}
       title="La cámara ve lo que tú ves"
-      subtitle="Así es como los robots aprenden a moverse por el mundo real — y así es como tú conviertes tu rutina en ingresos."
+      subtitle="Así es como los robots aprenden a moverse por el mundo real — y así es como tú generas ingresos desde casa grabando tareas rutinarias."
     >
       <div className="overflow-hidden rounded-2xl border border-slate-200">
         <img
@@ -219,11 +219,12 @@ export function PovStep({ onNext }: { onNext: () => void }) {
         ))}
       </div>
       <p className="mt-5 text-sm leading-relaxed text-slate-600">
-        Grabamos videos en primera persona según lo que haya disponible en la app. Las actividades
-        no suelen ser compatibles con tu rutina habitual, así que necesitas{" "}
-        <strong className="text-slate-900">tiempo extra dedicado</strong>. Cada día hay una lista de
-        ~50 actividades de limpieza y mantenimiento del hogar entre las que eliges. La meta:{" "}
-        <strong className="text-sky-600">al menos 3 horas de video diarias</strong>.
+        No grabas tu rutina diaria. Cada día la app publica una lista de actividades permitidas
+        (limpieza, mantenimiento del hogar, etc.) y tú grabas esas tareas. Tienes que armar una
+        rutina nueva con esas actividades y sostenerla entre{" "}
+        <strong className="text-slate-900">3 y 8 horas diarias</strong>. La meta del proyecto:{" "}
+        <strong className="text-sky-600">mínimo 101 horas aprobadas al mes</strong> (idealmente
+        160 h/mes para la tarifa máxima de $2.80/h).
       </p>
       <div className="mt-6">
         <PrimaryButton onClick={onNext}>¡Entendido, quiero esto! 🎯</PrimaryButton>
@@ -509,7 +510,7 @@ export function Commitment160Step({
       total={TOTAL_STEPS}
       title="El requisito real: 160 horas al mes"
       subtitle={
-        "No es un trabajo de \"un ratito al día\". Para llegar a los $448 USDT necesitas grabar alrededor de 160 horas aprobadas cada mes. Eso son 6 a 6.5 horas diarias, 6 días a la semana, o 5.5 horas los 7 días. Sé honesto contigo antes de seguir."
+        "No es un trabajo de \"un ratito al día\". Para llegar a la tarifa de $2.80/h necesitas 160 horas aprobadas al mes. El mínimo del proyecto es 101 h/mes: si haces menos de 100 h se te pagan a $2/h porque estás por debajo del mínimo. Eso equivale a 3 a 8 horas diarias según los días que elijas. Sé honesto contigo antes de seguir."
       }
     >
       <video
@@ -722,9 +723,10 @@ export function HoursStep({
       {/* ---------- Avisos de recalibración (<160 h / <100 h) ---------- */}
       {earnings.monthlyHours < 100 ? (
         <div className="mt-4 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm leading-relaxed text-rose-800">
-          🚩 Con esta jornada llegas a <strong>{earnings.monthlyHours} h/mes</strong> y tu tarifa
-          sería de <strong>$2/h</strong>. Para subir a la tarifa de <strong>$2.5/h</strong> te
-          faltan <strong>{Math.max(1, minsTo(101))} min al día</strong>.
+          🚩 Con esta jornada llegas a <strong>{earnings.monthlyHours} h/mes</strong>: estás por
+          debajo del mínimo del proyecto y tu tarifa sería de <strong>$2/h</strong>. Para alcanzar
+          el mínimo de <strong>101 h/mes</strong> y subir a <strong>$2.50/h</strong>, te faltan{" "}
+          <strong>{Math.max(1, minsTo(101))} min al día</strong>.
         </div>
       ) : earnings.monthlyHours < 160 ? (
         <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-800">
