@@ -115,12 +115,6 @@ export default function App() {
     });
   }, []);
 
-  /** Campos que la hoja todavía no trae y deben completarse a mano. */
-  const faltantes = useMemo(
-    () => CAMPOS_OFERTA.filter((c) => oferta[c.key].trim() === "").map((c) => c.etiqueta),
-    [oferta]
-  );
-
   const resumenPago = useMemo(() => {
     if (form.metodoPago === "binance") return `Binance ID ${form.binanceId.trim() || "—"}`;
     if (form.metodoPago === "usdt") return `USDt ERC20 ${form.usdtWallet.trim() || "—"}`;
@@ -403,23 +397,6 @@ export default function App() {
           </div>
         ) : null}
 
-        {status === "listo" && registro ? (
-          <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 print-hidden">
-            <p className="text-[12px] font-semibold leading-5 text-emerald-800">
-              ✓ Datos cargados desde la hoja (fila {registro.rowNumber} · columna A:{" "}
-              {registro.nombre}). Revisa el documento: si algo no coincide, toca el texto subrayado y
-              corrígelo.
-            </p>
-          </div>
-        ) : null}
-
-        {status === "listo" && faltantes.length > 0 ? (
-          <p className="mt-2 rounded-xl bg-[#1a2b5e]/5 px-3 py-2 text-[11px] font-semibold leading-5 text-[#1a2b5e]/70 print-hidden">
-            La hoja todavía no tiene estos datos: {faltantes.join(" · ").toLowerCase()}. Complétalos
-            antes de firmar.
-          </p>
-        ) : null}
-
         {/* Documento */}
         <main className="mt-6 rounded-3xl border border-[#1a2b5e]/10 bg-white p-5 shadow-[0_10px_40px_rgba(26,43,94,0.08)] sm:p-9 print-plain">
           <h1 className="text-center text-[26px] font-extrabold uppercase tracking-[0.04em] text-[#1a2b5e] sm:text-[30px]">
@@ -453,7 +430,7 @@ export default function App() {
                   value={oferta.cargo}
                   placeholder="Cargo"
                   invalid={Boolean(errors.cargo)}
-                  onChange={(v) => setOfertaField("cargo", v)}
+                  readOnly
                 />
                 , devengando un salario mensual de{" "}
                 <InlineInput
@@ -462,7 +439,7 @@ export default function App() {
                   value={oferta.salario}
                   placeholder="Salario mensual"
                   invalid={Boolean(errors.salario)}
-                  onChange={(v) => setOfertaField("salario", v)}
+                  readOnly
                 />
                 . Fecha de inicio{" "}
                 <InlineInput
@@ -471,7 +448,7 @@ export default function App() {
                   value={oferta.fechaInicio}
                   placeholder="Fecha de inicio"
                   invalid={Boolean(errors.fechaInicio)}
-                  onChange={(v) => setOfertaField("fechaInicio", v)}
+                  readOnly
                 />
                 . Con frecuencia de pagos{" "}
                 <InlineInput
@@ -480,7 +457,7 @@ export default function App() {
                   value={oferta.frecuenciaPago}
                   placeholder="Frecuencia de pagos"
                   invalid={Boolean(errors.frecuenciaPago)}
-                  onChange={(v) => setOfertaField("frecuenciaPago", v)}
+                  readOnly
                 />
                 .
               </p>

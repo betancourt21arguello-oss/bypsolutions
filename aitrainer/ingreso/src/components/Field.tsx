@@ -71,12 +71,15 @@ interface InlineInputProps {
   value: string;
   placeholder: string;
   invalid?: boolean;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
+  readOnly?: boolean;
 }
 
 /**
- * Valor editable dentro del párrafo de la oferta (Nombre, Cargo, Salario...).
- * Se ve como texto en negrita subrayado en dorado y se autoajusta al contenido.
+ * Valor dentro del párrafo de la oferta (Nombre, Cargo, Salario...).
+ * Cuando readOnly es true, se renderiza como texto plano con la misma
+ * apariencia (negrita + subrayado dorado punteado) pero sin poder editarse.
+ * En ese caso onChange no se usa.
  */
 export function InlineInput({
   id,
@@ -85,7 +88,22 @@ export function InlineInput({
   placeholder,
   invalid,
   onChange,
+  readOnly,
 }: InlineInputProps) {
+  if (readOnly) {
+    return (
+      <span
+        id={id}
+        aria-label={label}
+        aria-invalid={invalid || undefined}
+        data-invalid={invalid ? "true" : undefined}
+        className="oferta-inline"
+      >
+        {value || placeholder}
+      </span>
+    );
+  }
+
   const width = Math.min(Math.max(value.length, placeholder.length) + 2, 46);
   return (
     <input
@@ -96,7 +114,7 @@ export function InlineInput({
       aria-label={label}
       aria-invalid={invalid || undefined}
       data-invalid={invalid ? "true" : undefined}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange?.(e.target.value)}
       className="oferta-inline"
       style={{ width: `${width}ch` }}
     />
