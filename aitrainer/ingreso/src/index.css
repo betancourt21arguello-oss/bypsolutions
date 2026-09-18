@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@source "./";
+
+/* ============================================================
+   ByP Solutions BPO — Oferta Laboral (/ingreso)
+   Tokens de marca + ajustes de impresión del documento firmado.
+   ============================================================ */
+:root {
+  --navy: #1a2b5e;
+  --navy-light: #2a3f7a;
+  --gold: #d4a017;
+  --gold-light: #e8c252;
+  --bg: #f6f9ff;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--navy);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Los inputs inline del párrafo de la oferta (Nombre / Cargo / Salario / ...)
+   se comportan como texto en negrita con subrayado punteado dorado. */
+.oferta-inline {
+  display: inline-block;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 2px dashed rgba(212, 160, 23, 0.65);
+  background: transparent;
+  padding: 0 0.35rem;
+  font-weight: 700;
+  color: var(--navy);
+  outline: none;
+}
+.oferta-inline::placeholder {
+  font-weight: 600;
+  color: #b6bfd4;
+}
+.oferta-inline:focus {
+  border-bottom-style: solid;
+  background: rgba(212, 160, 23, 0.12);
+}
+.oferta-inline[data-invalid="true"] {
+  border-bottom-color: #dc2626;
+  background: rgba(220, 38, 38, 0.07);
+}
+
+@keyframes ingreso-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: ingreso-fade-up 0.45s ease both;
+}
+
+@keyframes ingreso-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.animate-pop {
+  animation: ingreso-pop 0.4s ease both;
+}
+
+/* Impresión: solo el documento (oferta + firma) en blanco y negro legible. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+  }
+  .print-hidden {
+    display: none !important;
+  }
+  .print-plain {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    page-break-inside: avoid;
+  }
+}
