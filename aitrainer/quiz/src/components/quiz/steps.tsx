@@ -219,12 +219,16 @@ export function PovStep({ onNext }: { onNext: () => void }) {
         ))}
       </div>
       <p className="mt-5 text-sm leading-relaxed text-slate-600">
-        No grabas tu rutina diaria. Cada día la app publica una lista de actividades permitidas
-        (limpieza, mantenimiento del hogar, etc.) y tú grabas esas tareas. Tienes que armar una
-        rutina nueva con esas actividades y sostenerla entre{" "}
-        <strong className="text-slate-900">3 y 8 horas diarias</strong>. La meta del proyecto:{" "}
-        <strong className="text-sky-600">mínimo 101 horas aprobadas al mes</strong> (idealmente
-        160 h/mes para la tarifa máxima de $2.80/h).
+        No grabas tu rutina diaria de forma aleatoria. Cada día la app publica una lista de
+        actividades permitidas (limpieza, mantenimiento, etc.) y tú armas una rutina nueva con ellas
+        para sostenerla entre <strong className="text-slate-900">4 y 7 horas diarias</strong>.
+        <br />
+        <br />
+        La meta innegociable del proyecto:{" "}
+        <strong className="text-sky-600">
+          100 horas aprobadas al mes para asegurar tu Salario Base
+        </strong>
+        . (Y si quieres maximizar, apunta a 160 h/mes para activar los bonos y ganar $450 o más).
       </p>
       <div className="mt-6">
         <PrimaryButton onClick={onNext}>¡Entendido, quiero esto! 🎯</PrimaryButton>
@@ -293,8 +297,8 @@ export function HeadmountStep({
     <StepShell
       step={7}
       total={TOTAL_STEPS}
-      title="Te entregamos el soporte de cabeza"
-      subtitle="Te entregamos el headmount gratis: grabas en primera persona con el celular montado en él. Con él confirmas las 3 reglas del proyecto en un solo paso."
+      title="Te entregamos el headmount"
+      subtitle="Te entregamos el headmount 100% gratis: grabas en primera persona con el celular montado en él. Con él confirmas las 3 reglas del proyecto en un solo paso."
     >
       <video
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/usetheheadmount.mp4"
@@ -404,7 +408,7 @@ export function AvailabilityStep({
       </div>
 
       <p className="mt-6 text-base font-semibold text-slate-900">
-        ¿Hay algo que te impida cumplir 160 horas al mes?
+        ¿Hay algo que te impida cumplir 100 horas al mes?
       </p>
       <p className="mt-1 text-sm text-slate-500">
         (viaje prolongado, otra jornada completa, estudios de tiempo completo)
@@ -452,7 +456,7 @@ export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: str
       step={10}
       total={TOTAL_STEPS}
       title="¿Cómo prefieres recibir tu headmount?"
-      subtitle="El headmount es gratis, pero hay que coordinar la entrega. Podemos entregarlo físicamente en Maracay o Caracas, o enviarlo cobro en destino a cualquier oficina de Zoom."
+      subtitle="El headmount es 100% gratis, pero hay que coordinar la entrega. Podemos entregarlo físicamente en Maracay o Caracas, o enviarlo sin costo a cualquier oficina de Zoom."
     >
       <div className="space-y-3">
         {DELIVERY_OPTIONS.map((o) => (
@@ -480,12 +484,12 @@ export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: str
 /* ---------------- Paso 5 · El compromiso real (160 h/mes) --------------------- */
 
 const COMMIT_METRICS = [
-  { big: "160 h/mes", small: "horas aprobadas", sub: "$2.80/h" },
-  { big: "$448", small: "USDT al mes", sub: "160 × $2.80" },
-  { big: "6.5 h/día", small: "6 días/semana", sub: "1 día libre" },
+  { big: "100 h/mes", small: "horas aprobadas", sub: "$250 base" },
+  { big: "$450+", small: "USDT al mes", sub: "100 h × $250 + extra" },
+  { big: "4–8 h/día", small: "según tus días", sub: "ej: 4.5 h × 6 días" },
 ];
 
-export function Commitment160Step({
+export function CommitmentStep({
   onYes,
   onNo,
   showRethink,
@@ -508,9 +512,9 @@ export function Commitment160Step({
     <StepShell
       step={5}
       total={TOTAL_STEPS}
-      title="El requisito real: 160 horas al mes"
+      title="El compromiso real: 100 horas al mes"
       subtitle={
-        "No es un trabajo de \"un ratito al día\". Para llegar a la tarifa de $2.80/h necesitas 160 horas aprobadas al mes. El mínimo del proyecto es 101 h/mes: si haces menos de 100 h se te pagan a $2/h porque estás por debajo del mínimo. Eso equivale a 3 a 8 horas diarias según los días que elijas. Sé honesto contigo antes de seguir."
+        "No es un trabajo de \"un ratito al día\". Para llegar a la tarifa de $3.33/h extra necesitas 100 horas aprobadas al mes. El mínimo del proyecto son 100 h/mes: si haces menos de 100 h se te pagan a $2/h porque estás por debajo del mínimo. Eso equivale a 4 a 8 horas diarias según los días que elijas. Sé honesto contigo antes de seguir."
       }
     >
       <video
@@ -543,7 +547,7 @@ export function Commitment160Step({
       </div>
 
       <p className="mt-5 text-base font-semibold text-slate-900">
-        ¿Puedes sostener 6+ horas diarias, 6 días a la semana?
+        ¿Puedes sostener 4.5+ horas diarias, 6 días a la semana?
       </p>
       {showRethink ? (
         <div className="mt-4">
@@ -610,7 +614,7 @@ export function HoursStep({
       step={6}
       total={TOTAL_STEPS}
       title="Diseña tu jornada"
-      subtitle="Mueve los controles y mira en tiempo real cuánto ganarías cada mes. Sé honesto contigo mismo: un plan realista se cumple."
+      subtitle="Mueve los controles y mira en tiempo real cuánto ganarías cada mes. El mínimo para asegurar tu Salario Base son 100 h/mes; de ahí en adelante, cada hora extra suma $3.33/h. Sé honesto contigo mismo: un plan realista se cumple. Recuerda: para alcanzar la Tarifa Máxima necesitas 160 h/mes; eso se logra con 6.5 h/día, 6 días a la semana. ⚠️ Aviso: este cálculo es una estimación basada en horas aprobadas por la IA. Tu ingreso final depende de la cantidad de minutos efectivamente aprobados."
     >
       {/* ---------- Calculadora en vivo ---------- */}
       <div className="overflow-hidden rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50 to-blue-50">
@@ -630,7 +634,7 @@ export function HoursStep({
             </span>
             <span className="text-slate-400">×</span>
             <span className="rounded-lg bg-white px-3 py-1.5 font-bold text-sky-600 shadow-sm">
-              ${earnings.rate.toFixed(2)}/h
+              {earnings.rateLabel}
             </span>
             <span className="text-slate-400">=</span>
             <span className="rounded-lg bg-sky-500 px-3 py-1.5 font-bold text-white shadow-sm">
@@ -654,7 +658,7 @@ export function HoursStep({
                 <p
                   className={`mt-1 text-base font-bold ${active ? "text-white" : "text-slate-700"}`}
                 >
-                  ${tier.rate.toFixed(2)}
+                  {tier.payment}
                 </p>
                 <p
                   className={`text-[10px] font-semibold leading-tight ${
@@ -702,9 +706,9 @@ export function HoursStep({
                 {earnings.next.extraHoursPerDay} min más al día
               </strong>{" "}
               llegas a <strong>{earnings.next.targetHours} h/mes</strong> y tu tarifa sube a{" "}
-              <strong className="text-sky-600">
-                ${earnings.next.targetRate.toFixed(2)}/h para TODAS tus horas
-              </strong>
+          <strong className="text-sky-600">
+            {earnings.next.targetRate.toFixed(2)}/h extra para TODAS tus horas
+          </strong>
               . Eso son{" "}
               <strong className="text-sky-600">+${earnings.next.gain} USDT</strong> extra al mes →{" "}
               <strong>${earnings.next.targetSalary}</strong>.
@@ -713,7 +717,7 @@ export function HoursStep({
         ) : (
           <div className="border-t border-sky-200 bg-white/70 p-4 text-xs leading-relaxed text-slate-600">
             👑 <strong className="text-slate-900">¡Nivel Élite alcanzado!</strong> Estás en la
-            tarifa máxima de <strong className="text-sky-600">$2.80/h</strong>. Este es el perfil
+            Tarifa Máxima de <strong className="text-sky-600">$450+</strong>. Este es el perfil
             que más valoramos: entrega prioritaria del headmount y acompañamiento directo de un
             supervisor.
           </div>
@@ -721,18 +725,18 @@ export function HoursStep({
       </div>
 
       {/* ---------- Avisos de recalibración (<160 h / <100 h) ---------- */}
-      {earnings.monthlyHours < 100 ? (
+          {earnings.monthlyHours < 100 ? (
         <div className="mt-4 rounded-2xl border border-rose-300 bg-rose-50 p-4 text-sm leading-relaxed text-rose-800">
           🚩 Con esta jornada llegas a <strong>{earnings.monthlyHours} h/mes</strong>: estás por
           debajo del mínimo del proyecto y tu tarifa sería de <strong>$2/h</strong>. Para alcanzar
-          el mínimo de <strong>101 h/mes</strong> y subir a <strong>$2.50/h</strong>, te faltan{" "}
-          <strong>{Math.max(1, minsTo(101))} min al día</strong>.
+          el mínimo de <strong>100 h/mes</strong> y asegurar tu Salario Base de <strong>$250</strong>, te faltan{" "}
+          <strong>{Math.max(1, minsTo(100))} min al día</strong>.
         </div>
       ) : earnings.monthlyHours < 160 ? (
         <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-800">
           ⚠️ Con esta jornada llegas a <strong>{earnings.monthlyHours} h/mes</strong> y no alcanzas
-          la tarifa de <strong>$2.80</strong>. Te faltan{" "}
-          <strong>{Math.max(1, minsTo(160))} min al día</strong> para llegar a 160 h.
+          la Tarifa Máxima de <strong>$450+</strong>. Te faltan{" "}
+          <strong>{Math.max(1, minsTo(160))} min al día</strong> para llegar a 160 h/mes.
         </div>
       ) : null}
 
@@ -746,7 +750,7 @@ export function HoursStep({
         </div>
         <input
           type="range"
-          min={2.5}
+          min={4.5}
           max={8}
           step={0.5}
           value={dailyHours}
@@ -754,12 +758,12 @@ export function HoursStep({
           className="mt-4 w-full accent-sky-500"
         />
         <div className="mt-1 flex justify-between text-xs text-slate-400">
-          <span>2.5 h</span>
+          <span>4.5 h</span>
           <span className="font-semibold text-sky-600">6.5 h (tu meta: 160 h/mes)</span>
           <span>8 h</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {[4, 5, 6.5, 8].map((h) => (
+          {[4.5, 6.5, 8].map((h) => (
             <button
               key={h}
               onClick={() => onChange(h, days)}
@@ -936,10 +940,10 @@ export function SalaryStep({
           ${plan.salary.toFixed(0)}
           <span className="ml-1 text-xl font-bold text-sky-600">USDT</span>
         </p>
-        <p className="mt-3 text-sm text-slate-600">
-          <strong className="text-slate-900">{plan.monthlyHours} horas aprobadas</strong> ×{" "}
-          <strong className="text-sky-600">${plan.rate.toFixed(2)}/h</strong>
-        </p>
+      <p className="mt-3 text-sm text-slate-600">
+        <strong className="text-slate-900">{plan.monthlyHours} horas aprobadas</strong> ·{" "}
+        <strong className="text-sky-600">{plan.rateLabel}</strong>
+      </p>
       </div>
 
       {plan.suggestion ? (
@@ -953,7 +957,7 @@ export function SalaryStep({
         </div>
       ) : (
         <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
-          👑 <strong>¡Nivel Élite!</strong> Estás en la tarifa máxima de <strong>$2.80/h</strong>.
+          👑 <strong>¡Nivel Élite!</strong> Estás en la Tarifa Máxima de <strong>$450+</strong>.
           Este perfil tiene prioridad en la entrega del headmount y acompañamiento directo de un
           supervisor.
         </div>

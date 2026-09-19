@@ -1,5 +1,8 @@
 import path from "path";
+import { fileURLToPath } from "url";
 import type { NextConfig } from "next";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Static export deployed under the /aitrainer/quiz subdirectory of
 // bypsolutionsbpo.com (Cloudflare Pages, same pattern as aitrainer/reclutador).

@@ -24,7 +24,12 @@ export interface WeekPlan {
   weeklyHours: number;
   monthlyHours: number;
   rate: number;
+  rateLabel: string;
   salary: number;
+  baseSalary: number;
+  extraHours: number;
+  extraRate: number;
+  contingencyRate: number;
   slotsPerDay: number;
   avgDuration: number;
   truncated: boolean;
@@ -32,6 +37,7 @@ export interface WeekPlan {
     targetHours: number;
     extraHours: number;
     targetRate: number;
+    targetSalary: number;
   } | null;
   score: number;
 }
@@ -49,50 +55,81 @@ export const DAY_LABELS: Record<number, { label: string; short: string }> = {
 // Orden de visualización: lunes primero
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
+export const BASE_HOURS = 100;
+export const BASE_SALARY = 250;
+export const EXTRA_HOURLY_RATE = 3.33;
+export const CONTINGENCY_HOURLY_RATE = 2.0;
+export const FULL_TIME_HOURS = 160;
+
+export function salaryForHours(monthlyHours: number): number {
+  const safeHours = Math.max(0, monthlyHours);
+  if (safeHours < BASE_HOURS) {
+    return Math.round(safeHours * CONTINGENCY_HOURLY_RATE * 100) / 100;
+  }
+  return (
+    Math.round(
+      (BASE_SALARY + Math.max(0, safeHours - BASE_HOURS) * EXTRA_HOURLY_RATE) * 100,
+    ) / 100
+  );
+}
+
 export function rateForHours(monthlyHours: number): number {
-  if (monthlyHours >= 160) return 2.8;
-  if (monthlyHours >= 101) return 2.5;
-  return 2.0;
+  const safeHours = Math.max(0, monthlyHours);
+  if (safeHours === 0) return CONTINGENCY_HOURLY_RATE;
+  return Math.round((salaryForHours(safeHours) / safeHours) * 100) / 100;
 }
 
 export function suggestionForHours(monthlyHours: number) {
-  if (monthlyHours < 101) {
-    return { targetHours: 101, extraHours: 101 - monthlyHours, targetRate: 2.5 };
+  if (monthlyHours < BASE_HOURS) {
+    return {
+      targetHours: BASE_HOURS,
+      extraHours: BASE_HOURS - monthlyHours,
+      targetRate: EXTRA_HOURLY_RATE,
+      targetSalary: BASE_SALARY,
+    };
   }
-  if (monthlyHours < 160) {
-    return { targetHours: 160, extraHours: 160 - monthlyHours, targetRate: 2.8 };
+  if (monthlyHours < FULL_TIME_HOURS) {
+    return {
+      targetHours: FULL_TIME_HOURS,
+      extraHours: FULL_TIME_HOURS - monthlyHours,
+      targetRate: EXTRA_HOURLY_RATE,
+      targetSalary: salaryForHours(FULL_TIME_HOURS),
+    };
   }
   return null;
 }
 
-/** Niveles de tarifa del proyecto */
+/** Esquema de pago del proyecto */
 export const RATE_TIERS = [
   {
-    key: "base",
-    label: "Nivel 1 · Inicial",
-    range: "Hasta 100 h/mes",
+    key: "contingency",
+    label: "Meta no lograda",
+    range: "< 100 h/mes",
     min: 0,
     max: 100,
-    rate: 2.0,
-    emoji: "🌱",
+    rate: CONTINGENCY_HOURLY_RATE,
+    payment: "$2.00/h",
+    emoji: "⚠️",
   },
   {
-    key: "pro",
-    label: "Nivel 2 · Activo",
-    range: "101 – 159 h/mes",
+    key: "base",
+    label: "Salario Base",
+    range: "100 h/mes",
+    min: 100,
+    max: 100,
+    rate: BASE_SALARY,
+    payment: "$250.00 USDT",
+    emoji: "🎯",
+  },
+  {
+    key: "accelerator",
+    label: "Acelerador",
+    range: "101–160+ h/mes",
     min: 101,
-    max: 159,
-    rate: 2.5,
-    emoji: "🚀",
-  },
-  {
-    key: "elite",
-    label: "Nivel 3 · Élite",
-    range: "160 h/mes o más",
-    min: 160,
     max: Infinity,
-    rate: 2.8,
-    emoji: "👑",
+    rate: EXTRA_HOURLY_RATE,
+    payment: "$3.33/h extra",
+    emoji: "🚀",
   },
 ] as const;
 
@@ -102,7 +139,12 @@ export interface Earnings {
   monthlyHours: number;
   weeklyHours: number;
   rate: number;
+  rateLabel: string;
   salary: number;
+  baseSalary: number;
+  extraHours: number;
+  extraRate: number;
+  contingencyRate: number;
   tier: RateTier;
   tierIndex: number;
   /** % de avance hacia el siguiente nivel (0-100) */
@@ -116,13 +158,13 @@ export interface Earnings {
     targetSalary: number;
     gain: number;
   } | null;
-  /** Aún no alcanza el mínimo del proyecto (101 h) */
+  /** Aún no alcanza el mínimo del proyecto (100 h) */
   belowMinimum: boolean;
 }
 
 /**
- * Calcula ingresos mensuales aplicando la tarifa por volumen.
- * La tarifa alcanzada aplica a TODAS las horas del mes.
+ * Calcula ingresos mensuales con salario base y acelerador.
+ * Las primeras 100 horas aprobadas aseguran $250; cada hora adicional paga $3.33.
  */
 export function calcEarnings(dailyHours: number, daysPerWeek: number): Earnings {
   const safeDaily = Math.max(0, dailyHours);
@@ -131,10 +173,17 @@ export function calcEarnings(dailyHours: number, daysPerWeek: number): Earnings 
   const monthlyHours = Math.round(safeDaily * safeDays * 4.33);
 
   const rate = rateForHours(monthlyHours);
-  const salary = Math.round(rate * monthlyHours);
-
-  const tierIndex = monthlyHours >= 160 ? 2 : monthlyHours >= 101 ? 1 : 0;
+  const salary = salaryForHours(monthlyHours);
+  const baseSalary = monthlyHours >= BASE_HOURS ? BASE_SALARY : 0;
+  const extraHours = Math.max(0, monthlyHours - BASE_HOURS);
+  const tierIndex = monthlyHours < BASE_HOURS ? 0 : monthlyHours === BASE_HOURS ? 1 : 2;
   const tier = RATE_TIERS[tierIndex];
+  const rateLabel =
+    tierIndex === 0
+      ? "$2.00/h · contingencia"
+      : tierIndex === 1
+        ? "$250 USDT · salario base"
+        : "$3.33/h extra · salario base + acelerador";
 
   const sug = suggestionForHours(monthlyHours);
   const next = sug
@@ -144,13 +193,13 @@ export function calcEarnings(dailyHours: number, daysPerWeek: number): Earnings 
         extraHoursPerDay:
           safeDays > 0 ? Math.round((sug.extraHours / (safeDays * 4.33)) * 60) : 0,
         targetRate: sug.targetRate,
-        targetSalary: Math.round(sug.targetRate * sug.targetHours),
-        gain: Math.round(sug.targetRate * sug.targetHours) - salary,
+        targetSalary: sug.targetSalary,
+        gain: Math.round((sug.targetSalary - salary) * 100) / 100,
       }
     : null;
 
-  const floor = tierIndex === 0 ? 0 : tierIndex === 1 ? 101 : 160;
-  const ceil = tierIndex === 0 ? 101 : tierIndex === 1 ? 160 : 200;
+  const floor = tierIndex === 0 ? 0 : BASE_HOURS;
+  const ceil = tierIndex === 0 ? BASE_HOURS : FULL_TIME_HOURS;
   const progressToNext = Math.min(
     100,
     Math.max(0, Math.round(((monthlyHours - floor) / (ceil - floor)) * 100)),
@@ -160,12 +209,17 @@ export function calcEarnings(dailyHours: number, daysPerWeek: number): Earnings 
     monthlyHours,
     weeklyHours,
     rate,
+    rateLabel,
     salary,
+    baseSalary,
+    extraHours,
+    extraRate: EXTRA_HOURLY_RATE,
+    contingencyRate: CONTINGENCY_HOURLY_RATE,
     tier,
     tierIndex,
     progressToNext,
     next,
-    belowMinimum: monthlyHours < 101,
+    belowMinimum: monthlyHours < BASE_HOURS,
   };
 }
 
@@ -259,7 +313,14 @@ export function generatePlan(input: PlanInput): WeekPlan {
   // Compromiso real del usuario: horas diarias × días × semanas al mes
   const monthlyHours = Math.round(Math.max(1, dailyHours) * orderedDays.length * 4.33);
   const rate = rateForHours(monthlyHours);
-  const salary = Math.round(rate * monthlyHours * 100) / 100;
+  const salary = salaryForHours(monthlyHours);
+  const tierIndex = monthlyHours < BASE_HOURS ? 0 : monthlyHours === BASE_HOURS ? 1 : 2;
+  const rateLabel =
+    tierIndex === 0
+      ? "$2.00/h · contingencia"
+      : tierIndex === 1
+        ? "$250 USDT · salario base"
+        : "$3.33/h extra · salario base + acelerador";
 
   const score = computeScore({
     dailyHours,
@@ -274,7 +335,12 @@ export function generatePlan(input: PlanInput): WeekPlan {
     weeklyHours: Math.round(weeklyHours * 10) / 10,
     monthlyHours,
     rate,
+    rateLabel,
     salary,
+    baseSalary: monthlyHours >= BASE_HOURS ? BASE_SALARY : 0,
+    extraHours: Math.max(0, monthlyHours - BASE_HOURS),
+    extraRate: EXTRA_HOURLY_RATE,
+    contingencyRate: CONTINGENCY_HOURLY_RATE,
     slotsPerDay,
     avgDuration,
     truncated,
@@ -290,8 +356,8 @@ function computeScore(input: {
   monthlyHours: number;
 }): number {
   let score = 0;
-  score += input.monthlyHours >= 101 ? 30 : input.monthlyHours >= 80 ? 22 : input.monthlyHours >= 60 ? 14 : 6;
-  score += input.dailyHours >= 3 ? 15 : input.dailyHours >= 2 ? 10 : 5;
+  score += input.monthlyHours >= BASE_HOURS ? 30 : input.monthlyHours >= 80 ? 22 : input.monthlyHours >= 60 ? 14 : 6;
+  score += input.dailyHours >= 4 ? 15 : input.dailyHours >= 3 ? 10 : 5;
   score += input.daysCount >= 6 ? 15 : input.daysCount >= 5 ? 12 : 8;
   score += input.activityCount >= 12 ? 25 : input.activityCount >= 8 ? 18 : input.activityCount >= 4 ? 12 : 6;
   // Los 15 restantes vienen de requisitos base ya validados (teléfono, país, fibra)

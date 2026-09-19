@@ -129,9 +129,9 @@ export async function POST(request: Request) {
       disponibilidad_100h:
         monthlyHours === null
           ? null
-          : monthlyHours >= 101
+          : monthlyHours >= 100
             ? `Sí · ${monthlyHours} h/mes proyectadas`
-            : `No · ${monthlyHours} h/mes proyectadas (bajo el mínimo de 101 h)`,
+            : `No · ${monthlyHours} h/mes proyectadas (bajo el mínimo de 100 h)`,
       confirmo_venezuela: confirmVenezuela,
       confirmo_fibra: confirmFiber,
       confirmo_calidad: confirmQuality,

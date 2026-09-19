@@ -6,7 +6,7 @@ import ScheduleView from "@/components/quiz/schedule-view";
 import {
   ActivitiesStep,
   AvailabilityStep,
-  Commitment160Step,
+  CommitmentStep,
   DeliveryStep,
   HeadmountStep,
   HoursStep,
@@ -171,11 +171,11 @@ export default function QuizApp() {
       fibra_optica: answers.fiber ?? true,
       disponible_con_headmount: answers.headmount ?? true,
       entrega_headmount: answers.delivery || null,
-      compromiso_160h: answers.commitment ?? true,
+      compromiso_100h: answers.commitment ?? true,
       disponibilidad: answers.availability || null,
       disponibilidad_puntos:
         answers.availability === "immediate" ? 10 : answers.availability === "soon" ? 5 : 0,
-      impedimento_160h: answers.impediment,
+      impedimento_100h: answers.impediment,
       horas_dia: answers.dailyHours,
       dias: days,
       dias_texto: diasTexto,
@@ -338,32 +338,32 @@ export default function QuizApp() {
             }}
           />
         );
-      case 4:
-        return (
-          <Commitment160Step
-            onYes={() => {
-              update({ commitment: true });
-              goNext();
-            }}
-            onNo={() => setRethink(true)}
-            showRethink={rethink}
-            onReconsider={() => {
-              update({ commitment: true });
-              goNext();
-            }}
-            onExit={goNoAplica}
-            exitLabel="No, salir del proceso"
-            rethinkContinueLabel="Sí, puedo empezar por el mínimo y escalar"
-            rethinkMessage={
-              <>
-                Mucha gente empieza con 4 horas diarias y sube en la segunda semana, cuando ya tiene
-                la rutina armada. El mínimo absoluto del proyecto son 101 horas al mes (unas 3.5 h
-                diarias, 7 días). ¿Crees que podrías comprometerte con al menos el mínimo y escalar
-                desde ahí?
-              </>
-            }
-          />
-        );
+       case 4:
+         return (
+           <CommitmentStep
+             onYes={() => {
+               update({ commitment: true });
+               goNext();
+             }}
+             onNo={() => setRethink(true)}
+             showRethink={rethink}
+             onReconsider={() => {
+               update({ commitment: true });
+               goNext();
+             }}
+             onExit={goNoAplica}
+             exitLabel="No, salir del proceso"
+             rethinkContinueLabel="Sí, puedo empezar por el mínimo y escalar"
+             rethinkMessage={
+               <>
+                 Mucha gente empieza con 4 horas diarias y sube en la segunda semana, cuando ya tiene
+                 la rutina armada. El mínimo absoluto del proyecto son 100 horas al mes (unas 4 h
+                 diarias, 7 días). ¿Crees que podrías comprometerte con al menos el mínimo y escalar
+                 desde ahí?
+               </>
+             }
+           />
+         );
       case 5:
         return (
           <>
@@ -545,17 +545,18 @@ function Landing({ onStart }: { onStart: () => void }) {
               🎥 Proyecto remoto de recolección de datos · Entrenamiento para IA
             </div>
             <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight text-slate-900 md:text-5xl">
-              Tu rutina del hogar puede{" "}
+              Asegura un Salario Base de{" "}
               <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">
-                entrenar robots
+                $250 USDT mensuales
               </span>{" "}
-              — y pagarte en USDT
+              entrenando a la nueva generación de robots.
             </h1>
             <p className="mt-5 text-lg leading-relaxed text-slate-600">
-              Graba tus actividades cotidianas en{" "}
+              Graba tareas rutinarias desde casa en{" "}
               <strong className="text-slate-900">primera persona</strong> con un headmount{" "}
-              <strong className="text-sky-600">100% gratis</strong> y convierte 3 horas de tu día
-              en ingresos remotos. Sin experiencia previa, sin horario fijo, sin hablar inglés.
+              <strong className="text-sky-600">100% gratis</strong>. Únete a nuestro equipo, cumple
+              tu meta de <strong>100 horas mensuales</strong> (unas 4 a 5 horas al día) y construye
+              un ingreso remoto estable y escalable.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <button
@@ -573,10 +574,10 @@ function Landing({ onStart }: { onStart: () => void }) {
             </div>
             <div className="mt-8 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
               {[
-                { v: "~$448", l: "USDT/mes máximo" },
-                { v: "$2–2.80", l: "USD por hora" },
+                { v: "$450+", l: "USDT/mes (Jornada Completa)" },
+                { v: "$250", l: "USDT (Salario Base Meta)" },
                 { v: "$0", l: "Costo del headmount" },
-                { v: "3–5 h", l: "Al día, a tu ritmo" },
+                { v: "4–5 h", l: "Al día (Para lograr tu base)" },
               ].map((s) => (
                 <div
                   key={s.l}
@@ -611,7 +612,7 @@ function Landing({ onStart }: { onStart: () => void }) {
             </div>
             <div className="absolute -bottom-5 left-6 rounded-2xl border border-slate-200 bg-white/95 px-5 py-3 shadow-lg backdrop-blur">
               <p className="text-xs font-semibold text-slate-400">Meta del proyecto</p>
-              <p className="text-sm font-bold text-sky-600">160 h/mes = $448 USDT 🚀</p>
+              <p className="text-sm font-bold text-sky-600">160 h/mes = $450 USDT 🚀</p>
             </div>
           </div>
         </section>
@@ -668,39 +669,29 @@ function Landing({ onStart }: { onStart: () => void }) {
               Mientras más horas aprobadas en el mes, más vale cada una. La tarifa superior aplica
               a TODAS tus horas del mes.
             </p>
-            <div className="mt-6 space-y-3">
-              {[
-                { range: "Hasta 100 h/mes", rate: "$2.00/h", detail: "Tarifa base", hot: false },
-                {
-                  range: "101 – 159 h/mes",
-                  rate: "$2.50/h",
-                  detail: "Ej: 101 h = $252.50",
-                  hot: true,
-                },
-                {
-                  range: "160+ h/mes",
-                  rate: "$2.80/h",
-                  detail: "Con bono de volumen: 160 h = $448",
-                  hot: true,
-                },
-              ].map((r) => (
-                <div
-                  key={r.range}
-                  className={`flex items-center justify-between rounded-2xl border p-4 ${
-                    r.hot ? "border-sky-200 bg-sky-50" : "border-slate-200 bg-slate-50"
-                  }`}
-                >
-                  <div>
-                    <p className="font-bold text-slate-900">{r.range}</p>
-                    <p className="text-xs text-slate-500">{r.detail}</p>
-                  </div>
-                  <p
-                    className={`text-2xl font-bold ${r.hot ? "text-sky-600" : "text-slate-600"}`}
-                  >
-                    {r.rate}
-                  </p>
-                </div>
-              ))}
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-400">
+                    <th className="pb-2">Horas aprobadas</th>
+                    <th className="pb-2 text-right">Pago</th>
+                  </tr>
+                </thead>
+                <tbody className="text-slate-700">
+                  <tr className="border-b border-slate-100">
+                    <td className="py-2">&lt; 100 h/mes</td>
+                    <td className="py-2 text-right font-semibold text-slate-600">$2.00/h (contingencia)</td>
+                  </tr>
+                  <tr className="border-b border-slate-100">
+                    <td className="py-2">100 h/mes</td>
+                    <td className="py-2 text-right font-semibold text-sky-600">$250 USDT (Salario Base)</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2">101–160+ h/mes</td>
+                    <td className="py-2 text-right font-semibold text-slate-600">+$3.33/h extra</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
             <p className="mt-4 text-xs text-slate-400">
               💳 Pago directo del cliente vía Binance (USDT), los primeros 7 días de cada mes.
@@ -714,7 +705,7 @@ function Landing({ onStart }: { onStart: () => void }) {
                 "📱 iPhone 12+, Samsung S21+ o Google Pixel 6+",
                 "🇻🇪 Residir en Venezuela",
                 "🌐 Internet de fibra óptica con buena velocidad de subida",
-                "⏳ Mínimo de 101 horas aprobadas al mes (≈ 3 h 20 min al día)",
+                "⏳ Mínimo de 100 horas aprobadas al mes (≈ 4 h 20 min al día)",
                 "🤲 Honestidad, constancia y capacidad de seguir instrucciones",
                 "🎥 Disposición a usar el headmount durante las grabaciones",
               ].map((r) => (
@@ -750,7 +741,7 @@ function Landing({ onStart }: { onStart: () => void }) {
               },
               {
                 q: "¿Cómo me pagan?",
-                a: "Por Binance, en USDT, los primeros 7 días de cada mes. Cobras por las horas aprobadas por la IA: $2.00/h hasta 100 h, $2.50/h desde 101 h y $2.80/h efectivas desde 160 h (con bono de volumen).",
+                a: "Por Binance, en USDT, los primeros 7 días de cada mes. Las primeras 100 horas aprobadas aseguran $250 USDT; desde la hora 101 se suman $3.33/h extra. Si llegas a 160 h/mes, tu ingreso puede superar los $450 USDT.",
               },
               {
                 q: "¿Y si mis videos salen mal?",
