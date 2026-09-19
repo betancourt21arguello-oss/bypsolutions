@@ -33,5 +33,10 @@
 # ---------- AITRAINER - FORM ----------
 /form/* /form/index.html 200
 
+# ---------- INGRESO (Oferta Laboral) ----------
+/ingreso /ingreso/index.html 200
+/ingreso/ /ingreso/index.html 200
+/ingreso/* /ingreso/index.html 200
+
 # ---------- ROOT ----------
 /* /index.html 200

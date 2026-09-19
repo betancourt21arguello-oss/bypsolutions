@@ -3,8 +3,17 @@
   "pages404": true,
   "appType": "app",
   "caseSensitive": false,
-  "basePath": "",
+  "basePath": "/aitrainer/quiz",
   "redirects": [
+    {
+      "source": "/aitrainer/quiz/",
+      "destination": "/aitrainer/quiz",
+      "basePath": false,
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^/aitrainer/quiz/$"
+    },
     {
       "source": "/:path+/",
       "destination": "/:path+",
