@@ -1,4 +1,4 @@
-// File: D:\crm byp solutions\aitrainer\quiz\src\app\gana-con-ia\page.tsx
+// File: d:\crm byp solutions\aitrainer\quiz\src\app\gana-con-ia\page.tsx
 import * as entry from '../../../../src/app/gana-con-ia/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

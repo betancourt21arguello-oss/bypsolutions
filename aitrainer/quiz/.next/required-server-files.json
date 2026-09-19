@@ -109,7 +109,7 @@
         "transform": "lodash/{{member}}"
       }
     },
-    "outputFileTracingRoot": "D:\\crm byp solutions\\aitrainer\\quiz",
+    "outputFileTracingRoot": "d:\\crm byp solutions",
     "cacheComponents": false,
     "cacheLife": {
       "default": {
@@ -309,12 +309,12 @@
     "bundlePagesRouterDependencies": false,
     "configFileName": "next.config.ts",
     "turbopack": {
-      "root": "D:\\crm byp solutions\\aitrainer\\quiz"
+      "root": "d:\\crm byp solutions"
     },
     "distDirRoot": ".next"
   },
-  "appDir": "D:\\crm byp solutions\\aitrainer\\quiz",
-  "relativeAppDir": "",
+  "appDir": "d:\\crm byp solutions\\aitrainer\\quiz",
+  "relativeAppDir": "aitrainer\\quiz",
   "files": [
     ".next\\routes-manifest.json",
     ".next\\server\\pages-manifest.json",

@@ -1,4 +1,4 @@
-// File: D:\crm byp solutions\aitrainer\quiz\src\app\api\health\route.ts
+// File: d:\crm byp solutions\aitrainer\quiz\src\app\api\health\route.ts
 import * as entry from '../../../../../src/app/api/health/route.js'
 import type { NextRequest } from 'next/server.js'
 
