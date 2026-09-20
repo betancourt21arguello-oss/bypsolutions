@@ -73,6 +73,9 @@ export interface SnapshotRow {
   /** 'YYYY-MM-DD' (zona Caracas del exportador). */
   fecha: string;
   horas_aprobadas: string | null;
+  /** Cuándo se insertó la fila en Supabase. Sirve para des-duplicar cuando
+   *  el exportador corre múltiples veces por día. */
+  created_at?: string | null;
 }
 
 /** Rango semanal en el que se evalúa la racha (domingo 20:01 → domingo 20:00). */

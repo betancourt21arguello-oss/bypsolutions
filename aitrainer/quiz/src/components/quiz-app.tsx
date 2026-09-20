@@ -234,7 +234,15 @@ export default function QuizApp() {
       /* ignore */
     }
 
+    const completionUrl = new URL(window.location.href);
+    completionUrl.searchParams.set("quiz", "completed");
+    window.history.replaceState(null, "", completionUrl.toString());
+
     // ---- Meta Pixel: QuizCompleted + Lead + QuizQualified (custom) ----------
+    trackPixel("PageView", {
+      content_name: "Entrena la IA · Quiz completado",
+      content_type: "quiz",
+    });
     trackCustomPixel("QuizCompleted");
     const zonaPrioritaria = answers.delivery === "presencial"; // Caracas / Maracay
     trackPixel("Lead", {

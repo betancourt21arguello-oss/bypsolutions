@@ -333,8 +333,11 @@ export function computeRacha(
   const enRacha = semanasEnRacha >= 1;
 
   // --- Racha diaria dentro de la semana en curso ---------------------------
+  // La semana se mide por bordes lunes→lunes (semana laboral lun→dom).
+  // El domingo de apertura no se incluye porque sus horas pertenecen a la
+  // semana anterior; el domingo de cierre sí cuenta.
   const dias: DiaRacha[] = [];
-  for (let i = 0; i <= 7; i++) {
+  for (let i = 1; i <= 7; i++) {
     const dia = sumarDias(semana.inicio, i);
     if (dia > hoy) {
       dias.push({ fecha: dia, horas: 0, esHoy: false, esFuturo: true });

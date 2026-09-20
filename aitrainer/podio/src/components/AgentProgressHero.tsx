@@ -180,7 +180,7 @@ export default function AgentProgressHero({
         </div>
 
         {/* Racha diaria: un bloque por día de la semana (meta 5h/día) */}
-        <div className="grid grid-cols-8 gap-1 mt-3">
+        <div className="grid grid-cols-7 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
             const lleno = d.horas >= (racha?.metaDiaria ?? 5);
             return (
