@@ -1105,7 +1105,7 @@ export function LeadFormStep({
   const [whatsapp, setWhatsapp] = useState("");
   const [email, setEmail] = useState("");
   const [idLetter, setIdLetter] = useState("V"); // V = venezolana, E = extranjera
-  const [cedula, setCedula] = useState(""); // solo dígitos, 6-7
+  const [cedula, setCedula] = useState(""); // solo dígitos, 6-8
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -1126,8 +1126,8 @@ export function LeadFormStep({
       return;
     }
     const cedulaDigits = cedula.replace(/\D/g, "");
-    if (cedulaDigits.length < 6 || cedulaDigits.length > 7) {
-      setError("Escribe tu cédula con 6 a 7 números, sin puntos (ej: 12123123).");
+    if (cedulaDigits.length < 6 || cedulaDigits.length > 8) {
+      setError("Escribe tu cédula con 6 a 8 números, sin puntos (ej: 12123123).");
       return;
     }
     const idNumber = `${idLetter}${cedulaDigits}`;
@@ -1230,7 +1230,7 @@ export function LeadFormStep({
             </span>
             <input
               value={cedula}
-              onChange={(e) => setCedula(e.target.value.replace(/\D/g, "").slice(0, 7))}
+              onChange={(e) => setCedula(e.target.value.replace(/\D/g, "").slice(0, 8))}
               placeholder="12123123"
               inputMode="numeric"
               autoComplete="on"
@@ -1239,7 +1239,7 @@ export function LeadFormStep({
           </div>
           <p className="mt-1.5 text-xs text-slate-400">
             La usamos para validar tu identidad al confirmar tu equipo. Formato:{" "}
-            <strong className="text-slate-500">{idLetter}12123123</strong> (6 a 7 números, sin
+            <strong className="text-slate-500">{idLetter}12123123</strong> (6 a 8 números, sin
             puntos).
           </p>
         </div>

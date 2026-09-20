@@ -1,11 +1,11 @@
 /**
- * Meta Pixel — cuenta ByPSolutions (ID 52573220111091).
+ * Meta Pixel — cuenta ByPSolutions (ID 1759633331739589).
  * El script base se inyecta en src/app/layout.tsx con next/script;
  * este módulo solo expone un helper seguro para disparar eventos.
  */
 
 /** ID del píxel de la cuenta ByPSolutions. */
-export const META_PIXEL_ID = "52573220111091";
+export const META_PIXEL_ID = "1759633331739589";
 
 declare global {
   interface Window {
