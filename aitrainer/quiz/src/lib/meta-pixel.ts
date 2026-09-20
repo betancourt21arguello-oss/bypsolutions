@@ -23,3 +23,13 @@ export function trackPixel(event: string, params?: Record<string, unknown>) {
     /* nunca romper el flujo del usuario por un error de tracking */
   }
 }
+
+/** Dispara un evento personalizado al Meta Pixel. */
+export function trackCustomPixel(event: string, params?: Record<string, unknown>) {
+  if (typeof window === "undefined" || typeof window.fbq !== "function") return;
+  try {
+    window.fbq("trackCustom", event, params ?? {});
+  } catch {
+    /* nunca romper el flujo del usuario por un error de tracking */
+  }
+}

@@ -1,7 +1,14 @@
-import { EquipoMember, ReferralStat } from "../types";
+import { EquipoMember, PagoInfo, ReferralStat } from "../types";
+import { calcPago, META_MENSUAL_HORAS, TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./tarifas";
+import { getHorasMes } from "./horas";
+
+// getNetHours / getHorasMes viven en utils/horas.ts (los usa también
+// utils/racha.ts, que no puede depender de este archivo sin crear un ciclo).
+// Se re-exportan aquí porque varios componentes ya los importan de "./neon".
+export { getHorasMes, getNetHours, parseHoras } from "./horas";
 
 export interface LightLevel {
-  key: "off" | "cyan" | "violet" | "gold";
+  key: "off" | "racha" | "meta";
   name: string;
   tag: string;
   rate: number;
@@ -15,13 +22,19 @@ export interface LightLevel {
   badge: string;
 }
 
-export function getNeonLevel(horas: number): LightLevel {
-  if (horas >= 160) {
+/**
+ * Nivel visual del androide (tarjetas, badges y barra de progreso).
+ *   100h+ del mes  → META ALCANZADA: robot iluminado, $2.50/h + $3.3344/h extra.
+ *   con racha      → RACHA: robot motivado (nunca en reposo), $2.50/h.
+ *   sin racha      → EN CARGA: bot en reposo, $2.00/h hasta llegar a 100h.
+ */
+export function getNeonLevel(horas: number, enRacha = false): LightLevel {
+  if (horas >= META_MENSUAL_HORAS) {
     return {
-      key: "gold",
-      name: "ÉLITE",
-      tag: "Matriz Entrenada al 100%",
-      rate: 2.8,
+      key: "meta",
+      name: "META ALCANZADA",
+      tag: "Matriz iluminada · $2.50/h + $3.3344/h por hora extra",
+      rate: TARIFA_RACHA,
       hex: "#F59E0B",
       hexSoft: "rgba(245,158,11,0.18)",
       text: "text-amber-700",
@@ -32,43 +45,27 @@ export function getNeonLevel(horas: number): LightLevel {
       badge: "bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-200",
     };
   }
-  if (horas >= 140) {
+  if (enRacha) {
     return {
-      key: "violet",
-      name: "NIVEL 2+",
-      tag: "Núcleo Holográfico",
-      rate: 2.5,
-      hex: "#8B5CF6",
-      hexSoft: "rgba(139,92,246,0.16)",
-      text: "text-violet-700",
-      border: "border-violet-200",
-      bgSoft: "bg-violet-50",
-      cardBg: "bg-gradient-to-b from-violet-50/80 to-white",
-      barGradient: "from-violet-500 via-indigo-400 to-purple-500",
-      badge: "bg-violet-600 text-white shadow-sm shadow-violet-200",
-    };
-  }
-  if (horas >= 100) {
-    return {
-      key: "cyan",
-      name: "NIVEL 1",
-      tag: "Visores Encendidos",
-      rate: horas > 100 ? 2.5 : 2.0,
-      hex: "#0284C7",
-      hexSoft: "rgba(2,132,199,0.14)",
-      text: "text-blue-700",
-      border: "border-blue-200",
-      bgSoft: "bg-blue-50",
-      cardBg: "bg-gradient-to-b from-blue-50/80 to-white",
-      barGradient: "from-blue-500 via-sky-400 to-cyan-500",
-      badge: "bg-blue-600 text-white shadow-sm shadow-blue-200",
+      key: "racha",
+      name: "RACHA",
+      tag: "Racha activa · 25h semanales · $2.50/h",
+      rate: TARIFA_RACHA,
+      hex: "#10B981",
+      hexSoft: "rgba(16,185,129,0.16)",
+      text: "text-emerald-700",
+      border: "border-emerald-200",
+      bgSoft: "bg-emerald-50",
+      cardBg: "bg-gradient-to-b from-emerald-50/80 to-white",
+      barGradient: "from-emerald-400 via-teal-400 to-green-500",
+      badge: "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-200",
     };
   }
   return {
     key: "off",
     name: "EN CARGA",
-    tag: "Bot en Reposo · Tarifa base $2.00/h",
-    rate: 2.0,
+    tag: "Bot en reposo · Sin racha · Tarifa base $2.00/h",
+    rate: TARIFA_BASE,
     hex: "#64748B",
     hexSoft: "rgba(100,116,139,0.12)",
     text: "text-slate-600",
@@ -81,58 +78,20 @@ export function getNeonLevel(horas: number): LightLevel {
 }
 
 /**
- * Tarifa por hora según las horas producidas:
- *   100h o menos        → $2.00/h
- *   más de 100h a 159h  → $2.50/h
- *   160h o más          → $2.80/h
+ * Tarifa de las primeras 100h del mes (lo que se muestra como "$X/h"):
+ *   $2.50/h con racha activa o al alcanzar la meta de 100h; $2.00/h sin racha.
+ * Nunca devuelve $2.80: ese tramo quedó eliminado junto con 140h/160h.
  */
-export function getRate(horas: number): number {
-  if (horas >= 160) return 2.8;
-  if (horas > 100) return 2.5;
-  return 2.0;
+export function getRate(horas: number, enRacha = false): number {
+  return calcPago(horas, enRacha).tarifaBase;
 }
 
-/**
- * Horas netas del mes corriente: a las horas_aprobadas acumuladas se les
- * resta prev_month cuando tiene un valor numérico mayor a 0.
- *   prev_month NULL / "" / "0"  →  devuelve las horas sin cambios.
- * Es exactamente la misma regla que aplica getPago(), expuesta como helper
- * para que también la use getCompensationInfo() de utils/compensation.ts.
- */
-export function getNetHours(horas: number, prevMonth: string | null | undefined = null): number {
-  const prev = parseFloat(prevMonth || "0") || 0;
-  return prev > 0 ? Math.max(0, horas - prev) : horas;
-}
-
-/**
- * HORAS DEL MES CORRIENTE de un miembro del equipo: `horas_aprobadas − prev_month`.
- *
- * Es el ÚNICO punto de verdad para el número de horas que se pinta en pantalla.
- * Cualquier vista que muestre "horas de un agente" debe usar este helper en vez
- * de parsear `horas_aprobadas` por su cuenta: esa columna es ACUMULADA e incluye
- * todo el mes anterior (prev_month), por lo que mostrarla cruda infla el valor
- * (ej: 41.9h acumuladas con prev_month=18.33 → 23.57h del mes).
- *
- * Recibe la fila completa para que sea imposible olvidar `prev_month`.
- */
-export function getHorasMes(
-  member: Pick<EquipoMember, "horas_aprobadas" | "prev_month"> | null | undefined
-): number {
-  if (!member) return 0;
-  return getNetHours(
-    parseFloat(member.horas_aprobadas || "0") || 0,
-    member.prev_month
-  );
-}
-/**
- * Pago por horas trabajadas del mes corriente.
- * Si prevMonth no es NULL, se resta del total de horas_aprobadas
- * para que el ingreso refleje solo las horas del mes actual.
- */
-export function getPago(horas: number, prevMonth: string | null | undefined = null): number {
-  const prev = parseFloat(prevMonth || "0") || 0;
-  const netHours = prev > 0 ? Math.max(0, horas - prev) : horas;
-  return netHours * getRate(netHours);
+/** Pago del mes de un miembro (horas del mes corriente, ya sin prev_month). */
+export function getPago(
+  member: Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "racha"> | null | undefined
+): PagoInfo {
+  if (!member) return calcPago(0, false);
+  return calcPago(getHorasMes(member), member.racha?.enRacha ?? false);
 }
 
 /**
@@ -157,36 +116,52 @@ export function getReferralBonus(nombre: string, referralStats: ReferralStat[]):
 }
 
 /**
- * Ingreso total = Pago por Horas (mes corriente) + Bono Referidos
- * Si prevMonth no es NULL, getPago resta esas horas antes de calcular.
+ * Ingreso total = pago por horas del mes + bono por referidos.
+ * El pago depende de la racha activa ($2.50/h) o de la meta de 100h del mes.
  */
-export function getIngresoTotal(horas: number, nombre: string, referralStats: ReferralStat[], prevMonth: string | null | undefined = null): number {
-  return getPago(horas, prevMonth) + getReferralBonus(nombre, referralStats).bonus;
+export function getIngresoTotal(
+  member:
+    | Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month" | "racha">
+    | null
+    | undefined,
+  referralStats: ReferralStat[]
+): number {
+  if (!member) return 0;
+  return getPago(member).pagoTotal + getReferralBonus(member.nombre, referralStats).bonus;
 }
 
 /**
- * Próximo desbloqueo de tarifa a partir de las horas ACUMULADAS de la fila.
- *
- * Igual que getPago(), descuenta prev_month antes de comparar contra los
- * umbrales de 100h/160h: si comparara contra horas_aprobadas crudas, un agente
- * con 41.9h acumuladas y 18.33h de prev_month (23.57h reales del mes) vería el
- * tramo de 101h como si ya estuviera más cerca/lejos de lo que realmente está.
+ * Próximo hito de ingresos a partir de las horas del MES CORRIENTE.
+ *   menos de 100h → faltan N horas para encender la meta ($2.50/h); la ganancia
+ *                   incluye además la primera hora del tramo extra ($3.3344).
+ *   100h o más    → meta alcanzada: sólo queda el tramo extra de $3.3344/h.
  */
-export function getNextUnlock(horas: number, prevMonth: string | null | undefined = null): {
+export function getNextUnlock(
+  horasMes: number,
+  enRacha = false
+): {
   nextAt: number | null;
   nextRate: number | null;
   faltan: number;
   extraGain: number;
 } {
-  const horasMes = getNetHours(horas, prevMonth);
-  const hoy = getPago(horas, prevMonth);
-  if (horasMes <= 100) {
-    return { nextAt: 101, nextRate: 2.5, faltan: 101 - horasMes, extraGain: 101 * 2.5 - hoy };
+  const hoy = calcPago(horasMes, enRacha);
+  if (hoy.horas < META_MENSUAL_HORAS) {
+    const faltan = META_MENSUAL_HORAS - hoy.horas;
+    const objetivo = calcPago(META_MENSUAL_HORAS + 1, enRacha);
+    return {
+      nextAt: META_MENSUAL_HORAS,
+      nextRate: TARIFA_RACHA,
+      faltan,
+      extraGain: Math.max(0, objetivo.pagoTotal - hoy.pagoTotal),
+    };
   }
-  if (horasMes < 160) {
-    return { nextAt: 160, nextRate: 2.8, faltan: 160 - horasMes, extraGain: 160 * 2.8 - hoy };
-  }
-  return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
+  return {
+    nextAt: null,
+    nextRate: TARIFA_EXCEDENTE,
+    faltan: 0,
+    extraGain: 0,
+  };
 }
 
 export const fmt = (n: number) =>
@@ -203,3 +178,4 @@ export function nombreCorto(nombre: string): string {
   if (parts.length === 1) return parts[0];
   return `${parts[0]} ${parts[1].charAt(0)}`;
 }
+

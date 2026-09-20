@@ -24,7 +24,7 @@ import {
   insertAitrainerLeadClient,
   type AitrainerClientRow,
 } from "@/lib/supabase-client";
-import { trackPixel } from "@/lib/meta-pixel";
+import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
 
 type Screen = "landing" | "quiz" | "noaplica" | "success";
 
@@ -234,7 +234,8 @@ export default function QuizApp() {
       /* ignore */
     }
 
-    // ---- Meta Pixel: Lead + QuizQualified (custom) -------------------------
+    // ---- Meta Pixel: QuizCompleted + Lead + QuizQualified (custom) ----------
+    trackCustomPixel("QuizCompleted");
     const zonaPrioritaria = answers.delivery === "presencial"; // Caracas / Maracay
     trackPixel("Lead", {
       content_name: "Entrena la IA · Quiz",

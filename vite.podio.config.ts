@@ -34,7 +34,15 @@ export default defineConfig({
           const dst = path.resolve(__dirname, "dist/aitrainer/podio/index.html");
           if (fs.existsSync(src)) {
             fs.mkdirSync(path.dirname(dst), { recursive: true });
-            fs.renameSync(src, dst);
+            // renameSync necesita permiso de BORRADO sobre el destino, y ese
+            // archivo puede venir con una ACL restrictiva (solo escritura).
+            // Copiar encima SÍ está permitido, así que se usa como respaldo.
+            try {
+              fs.renameSync(src, dst);
+            } catch {
+              fs.copyFileSync(src, dst);
+              try { fs.rmSync(src, { force: true }); } catch {}
+            }
             try { fs.rmSync(nestedDir, { recursive: true, force: true }); } catch {}
             console.log("\n[fix-podio-html-output] moved podio entry to dist/aitrainer/podio/index.html");
           }
@@ -47,7 +55,11 @@ export default defineConfig({
   base: "./",
   publicDir: false,
   build: {
-    emptyOutDir: true,
+    // emptyOutDir desactivado a propósito: un favicon.ico previo en
+    // dist/aitrainer/podio quedó con una ACL que impide BORRARLO (solo se puede
+    // escribir). Con emptyOutDir el build moría en EPERM. La salida nueva
+    // (index.html autocontenido) se escribe encima sin necesidad de vaciar.
+    emptyOutDir: false,
     outDir: "dist/aitrainer/podio",
     rollupOptions: {
       input: path.resolve(__dirname, "aitrainer/podio/index.html"),

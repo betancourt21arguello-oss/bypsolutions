@@ -70,7 +70,7 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
           const isTop = idx === 0 && sup.total_aprobadas > 0;
           const isExpanded = expandedSupervisor === sup.nombre;
           const totalPayment = sup.miembros.reduce(
-            (sum, m) => sum + getCompensationInfo(parseHours(m.horas_aprobadas), m.prev_month).payment,
+            (sum, m) => sum + getCompensationInfo(m).payment,
             0
           );
           return (
@@ -95,11 +95,8 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
                   <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-2">Desglose de Productividad</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {sup.miembros.map((member, mIdx) => {
-                      const appHoursTotales = parseHours(member.horas_aprobadas);
-                      // Se muestra el mes corriente, pero el pago se calcula con
-                      // el acumulado + prev_month (como en el resto del podio).
                       const appHours = getHorasMes(member);
-                      const comp = getCompensationInfo(appHoursTotales, member.prev_month);
+                      const comp = getCompensationInfo(member);
                       return (
                         <div key={member.nombre} className="p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-200 transition-all flex items-center justify-between">
                           <div className="flex items-center gap-2.5">

@@ -1,44 +1,37 @@
-import { CompensationInfo } from "../types";
-import { getNetHours } from "./neon";
+import { CompensationInfo, EquipoMember, RachaInfo } from "../types";
+import { getHorasMes } from "./horas";
+import { calcPago, META_MENSUAL_HORAS, TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./tarifas";
 
-export function getVisualLevelColor(
-  horasAprobadas: number,
-  prevMonth: string | null | undefined = null
-) {
-  // Se descuentan las horas del mes anterior (prev_month) para que la tarifa
-  // y el pago reflejen únicamente la producción del mes corriente.
-  const horas = getNetHours(Math.max(0, horasAprobadas), prevMonth);
-  if (horas >= 160) {
+type MiembroSalario = Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "racha">;
+
+/**
+ * Colores del nivel alcanzado por horas del MES CORRIENTE.
+ *   100h+    → Meta alcanzada (dorado, robot iluminado)
+ *   en racha → Racha activa (esmeralda, $2.50/h)
+ *   resto    → En camino (gris, $2.00/h)
+ */
+export function getVisualLevelColor(horas: number, enRacha = false) {
+  if (horas >= META_MENSUAL_HORAS) {
     return {
-      tier: "Élite",
+      tier: "Meta 100h",
       ringColor: "#F59E0B",
       gradient: "from-amber-400 via-orange-400 to-amber-500",
       bgLight: "bg-amber-50",
       textAccent: "text-amber-600",
-      badgeClass: "bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-300/40",
+      badgeClass:
+        "bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-300/40",
       iconColor: "text-amber-500",
     };
   }
-  if (horas >= 140) {
+  if (enRacha) {
     return {
-      tier: "Rendimiento+",
-      ringColor: "#8B5CF6",
-      gradient: "from-violet-500 to-indigo-500",
-      bgLight: "bg-violet-50",
-      textAccent: "text-violet-600",
-      badgeClass: "bg-violet-500 text-white shadow-sm shadow-violet-200",
-      iconColor: "text-violet-500",
-    };
-  }
-  if (horas >= 100) {
-    return {
-      tier: "Nivel 1",
-      ringColor: "#3B82F6",
-      gradient: "from-blue-500 to-sky-500",
-      bgLight: "bg-blue-50",
-      textAccent: "text-blue-600",
-      badgeClass: "bg-blue-500 text-white shadow-sm shadow-blue-200",
-      iconColor: "text-blue-500",
+      tier: "En Racha",
+      ringColor: "#10B981",
+      gradient: "from-emerald-400 to-teal-500",
+      bgLight: "bg-emerald-50",
+      textAccent: "text-emerald-600",
+      badgeClass: "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm shadow-emerald-200",
+      iconColor: "text-emerald-500",
     };
   }
   return {
@@ -52,77 +45,80 @@ export function getVisualLevelColor(
   };
 }
 
+/** Copia motivacional según meta mensual y racha. */
 export function getMotivationalCopy(
   horasAprobadas: number,
-  prevMonth: string | null | undefined = null
+  racha: RachaInfo | null | undefined = null
 ): string {
-  const horas = getNetHours(Math.max(0, horasAprobadas), prevMonth);
-  if (horas >= 160) {
-    return "¡Meta Élite 160h conquistada! Tarifa máxima activa ($2.80/h) 👑";
+  const enRacha = racha?.enRacha ?? false;
+  if (horasAprobadas >= META_MENSUAL_HORAS) {
+    return "¡Meta de 100h alcanzada! Robot iluminado: $2.50/h y cada hora extra a $3.3344/h 👑";
   }
-  if (horas >= 140) {
-    const remaining = (160 - horas).toFixed(1);
-    return `¡Estás a solo ${remaining}h de desbloquear el Nivel Élite ($2.80/h)! 🔥`;
+  if (enRacha) {
+    const faltan = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
+    return `¡Racha activa! Tus horas valen $2.50/h. Faltan ${faltan}h para la meta del mes 🔥`;
   }
-  if (horas > 100) {
-    const remaining = (160 - horas).toFixed(1);
-    return `¡Tarifa $2.50/h activa! Faltan ${remaining}h para la meta Élite de 160h ⚡`;
+  const faltanRacha = racha ? racha.faltanSemana : 0;
+  const faltanMes = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
+  if (faltanRacha > 0) {
+    return `Sin racha ($2.00/h): te faltan ${faltanRacha.toFixed(1)}h esta semana para subir a $2.50/h 🚀`;
   }
-  const remaining = (101 - horas).toFixed(1);
-  return `¡Ganas $${(horas * 2).toFixed(2)} hoy! Faltan ${remaining}h para subir a $2.50/h 🚀`;
+  return `Asegura 25h esta semana: faltan ${faltanMes}h para encender la meta de 100h y cobrar $2.50/h ⚡`;
 }
 
-export function getCompensationInfo(
-  horasAprobadas: number,
-  prevMonth: string | null | undefined = null
-): CompensationInfo {
-  // Horas del mes corriente = horas_aprobadas − prev_month (mes anterior).
-  // Si prevMonth es NULL no se descuenta nada (comportamiento original).
-  const horas = getNetHours(Math.max(0, horasAprobadas), prevMonth);
-  const visual = getVisualLevelColor(horas);
+/**
+ * Detalle de compensación del mes de un miembro: tarifa base (100h), tramo extra
+ * por encima de 100h y progreso hacia la meta mensual.
+ */
+export function getCompensationInfo(member: MiembroSalario | null | undefined): CompensationInfo {
+  const horas = getHorasMes(member ?? { horas_aprobadas: null, prev_month: null });
+  const enRacha = member?.racha?.enRacha ?? false;
+  const pago = calcPago(horas, enRacha);
+  const visual = getVisualLevelColor(horas, enRacha);
 
-  // TARIFA BASE: todos cobran $2.00/h mientras tengan 100h o menos producidas
-  if (horas <= 100) {
+  const metaAlcanzada = pago.metaAlcanzada;
+  const nivel = metaAlcanzada ? 3 : enRacha ? 2 : 1;
+
+  if (nivel === 3) {
     return {
-      level: 1,
-      label: "Base",
-      subLabel: "$2.00/h",
-      rate: 2.0,
-      payment: horas * 2.0,
+      level: 3,
+      label: "Meta alcanzada",
+      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h + $${TARIFA_EXCEDENTE.toFixed(4)}/h extra`,
+      rate: pago.tarifaEfectiva,
+      payment: pago.pagoTotal,
       horas,
-      nextLevelAt: 101,
-      progressPercent: Math.min(100, (horas / 100) * 100),
-      hoursToNext: Math.max(0, 101 - horas),
-      emoji: "🌱",
+      nextLevelAt: null,
+      progressPercent: 100,
+      hoursToNext: 0,
+      emoji: "👑",
       color: {
-        bg: "bg-blue-50",
-        border: "border-blue-200",
-        text: "text-blue-600",
-        badgeBg: "bg-blue-500",
+        bg: "bg-amber-50",
+        border: "border-amber-200",
+        text: "text-amber-600",
+        badgeBg: "bg-gradient-to-r from-amber-400 to-orange-500",
         glow: "",
         gradient: visual.gradient,
       },
     };
   }
 
-  // TARIFA MEDIA: más de 100h y menos de 160h → $2.50/h
-  if (horas < 160) {
+  if (nivel === 2) {
     return {
       level: 2,
-      label: horas >= 140 ? "Nivel 2+" : "Nivel 2",
-      subLabel: "$2.50/h",
-      rate: 2.5,
-      payment: horas * 2.5,
+      label: "En racha",
+      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h`,
+      rate: TARIFA_RACHA,
+      payment: pago.pagoTotal,
       horas,
-      nextLevelAt: 160,
-      progressPercent: Math.min(100, ((horas - 100) / (160 - 100)) * 100),
-      hoursToNext: 160 - horas,
-      emoji: horas >= 140 ? "🔥" : "🚀",
+      nextLevelAt: META_MENSUAL_HORAS,
+      progressPercent: Math.min(100, (horas / META_MENSUAL_HORAS) * 100),
+      hoursToNext: Math.max(0, META_MENSUAL_HORAS - horas),
+      emoji: "🔥",
       color: {
-        bg: horas >= 140 ? "bg-violet-50" : "bg-blue-50",
-        border: horas >= 140 ? "border-violet-200" : "border-blue-200",
-        text: horas >= 140 ? "text-violet-600" : "text-blue-600",
-        badgeBg: horas >= 140 ? "bg-violet-500" : "bg-blue-500",
+        bg: "bg-emerald-50",
+        border: "border-emerald-200",
+        text: "text-emerald-600",
+        badgeBg: "bg-emerald-500",
         glow: "",
         gradient: visual.gradient,
       },
@@ -130,21 +126,21 @@ export function getCompensationInfo(
   }
 
   return {
-    level: 3,
-    label: "Élite",
-    subLabel: "$2.80/h",
-    rate: 2.8,
-    payment: horas * 2.8,
+    level: 1,
+    label: "Base",
+    subLabel: `$${TARIFA_BASE.toFixed(2)}/h`,
+    rate: TARIFA_BASE,
+    payment: pago.pagoTotal,
     horas,
-    nextLevelAt: null,
-    progressPercent: 100,
-    hoursToNext: 0,
-    emoji: "👑",
+    nextLevelAt: META_MENSUAL_HORAS,
+    progressPercent: Math.min(100, (horas / META_MENSUAL_HORAS) * 100),
+    hoursToNext: Math.max(0, META_MENSUAL_HORAS - horas),
+    emoji: "🌱",
     color: {
-      bg: "bg-amber-50",
-      border: "border-amber-200",
-      text: "text-amber-600",
-      badgeBg: "bg-gradient-to-r from-amber-400 to-orange-500",
+      bg: "bg-blue-50",
+      border: "border-blue-200",
+      text: "text-blue-600",
+      badgeBg: "bg-blue-500",
       glow: "",
       gradient: visual.gradient,
     },
@@ -152,9 +148,9 @@ export function getCompensationInfo(
 }
 
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(amount);

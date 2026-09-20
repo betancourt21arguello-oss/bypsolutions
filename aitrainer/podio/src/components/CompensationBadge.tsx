@@ -1,23 +1,28 @@
-import { CompensationInfo } from "../types";
+import { CompensationInfo, EquipoMember } from "../types";
 import { getCompensationInfo, formatCurrency } from "../utils/compensation";
+import { META_MENSUAL_HORAS, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+
+type MiembroSalario = Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "racha">;
 
 interface Props {
-  horas: number;
-  /** Horas del mes anterior (columna prev_month) que se descuentan del pago. */
-  prevMonth?: string | null;
+  /** Fila del miembro (las horas del mes se derivan con prev_month y racha). */
+  member: MiembroSalario;
   size?: "sm" | "md" | "lg";
   showPayment?: boolean;
   showProgress?: boolean;
 }
 
+/**
+ * Badge de compensación con el sistema de rachas:
+ *   base $2.00/h · racha $2.50/h · meta 100h $2.50/h + $3.3344/h por hora extra.
+ */
 export default function CompensationBadge({
-  horas,
-  prevMonth = null,
+  member,
   size = "md",
   showPayment = true,
   showProgress = true,
 }: Props) {
-  const info: CompensationInfo = getCompensationInfo(horas, prevMonth);
+  const info: CompensationInfo = getCompensationInfo(member);
 
   const sizeClasses = {
     sm: {
@@ -63,31 +68,40 @@ export default function CompensationBadge({
 
       {showProgress && (
         <div className="mt-2.5">
-          {info.level === 1 ? (
-            <>
-              <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
-                <span>{info.horas.toFixed(1)}h / {info.nextLevelAt}h</span>
-                <span className="text-blue-600 font-bold">{info.hoursToNext.toFixed(1)}h → $2.50/h</span>
-              </div>
-              <div className="h-1.5 bg-white rounded-full overflow-hidden border border-blue-100">
-                <div className="h-full bg-gradient-to-r from-blue-400 to-sky-400 rounded-full transition-all duration-700" style={{ width: `${info.progressPercent}%` }} />
-              </div>
-            </>
-          ) : info.level === 2 ? (
-            <>
-              <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
-                <span>{info.horas.toFixed(1)}h / 160h</span>
-                <span className="text-violet-600 font-bold">{info.hoursToNext.toFixed(1)}h → Nivel 3</span>
-              </div>
-              <div className="h-1.5 bg-white rounded-full overflow-hidden border border-violet-100">
-                <div className="h-full bg-gradient-to-r from-violet-500 to-indigo-400 rounded-full transition-all duration-700" style={{ width: `${info.progressPercent}%` }} />
-              </div>
-            </>
-          ) : (
+          {info.level === 3 ? (
             <div className="flex items-center gap-1.5 mt-1">
-              <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">ELITE MÁXIMO DESBLOQUEADO</span>
-              <span className="text-[9px] text-slate-500">{info.horas.toFixed(1)}h • Tarifa máxima $2.80/h</span>
+              <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
+                META {META_MENSUAL_HORAS}h ALCANZADA
+              </span>
+              <span className="text-[9px] text-slate-500">
+                {info.horas.toFixed(1)}h • ${TARIFA_RACHA.toFixed(2)}/h + ${TARIFA_EXCEDENTE.toFixed(4)}/h extra
+              </span>
             </div>
+          ) : (
+            <>
+              <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
+                <span>
+                  {info.horas.toFixed(1)}h / {META_MENSUAL_HORAS}h
+                </span>
+                <span className={info.level === 2 ? "text-emerald-600 font-bold" : "text-blue-600 font-bold"}>
+                  {info.hoursToNext.toFixed(1)}h → ${TARIFA_RACHA.toFixed(2)}/h
+                </span>
+              </div>
+              <div
+                className={`h-1.5 bg-white rounded-full overflow-hidden border ${
+                  info.level === 2 ? "border-emerald-100" : "border-blue-100"
+                }`}
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-700 ${
+                    info.level === 2
+                      ? "bg-gradient-to-r from-emerald-400 to-teal-500"
+                      : "bg-gradient-to-r from-blue-400 to-sky-400"
+                  }`}
+                  style={{ width: `${info.progressPercent}%` }}
+                />
+              </div>
+            </>
           )}
         </div>
       )}

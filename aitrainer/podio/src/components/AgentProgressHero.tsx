@@ -1,8 +1,10 @@
 import { motion } from "framer-motion";
-import { Cpu, Sparkles } from "lucide-react";
+import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
-import { getNeonLevel, getPago, getReferralBonus, getHorasMes, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+import { fechaCorta, fraseRacha } from "../utils/racha";
 
 interface AgentProgressHeroProps {
   member: EquipoMember;
@@ -10,22 +12,40 @@ interface AgentProgressHeroProps {
   onCelebrate: () => void;
 }
 
+/**
+ * Ficha del agente:
+ *  - Ingreso del mes (horas del mes × tarifa según racha + bono referidos).
+ *  - Robot con animación según estado (meta 100h / racha / reposo).
+ *  - Racha semanal: 25h desde el domingo 8:01 pm hasta el domingo 8:00 pm.
+ *  - Racha diaria: 5h/día de referencia, promedio y ritmo necesario.
+ *  - Verdes: 4 semanas verdes del mes = meta del mes cumplida.
+ *  - Desglose del pago: primeras 100h del mes y tramo extra a $3.3344/h.
+ */
 export default function AgentProgressHero({
   member,
   referralStats,
   onCelebrate,
 }: AgentProgressHeroProps) {
-  const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
-  const horasTotales = parseHours(member.horas_aprobadas);
-  // Horas del MES CORRIENTE (horas_aprobadas − prev_month): son las que se
-  // pintan en la barra, el robot y los hitos, y las que definen nivel/tarifa.
-  // horasTotales (acumulado) sigue siendo la entrada del cálculo de pago.
-  const horas = getHorasMes(member);
-  const lvl = getNeonLevel(horas);
-  const pagoHoras = getPago(horasTotales, member.prev_month);
+  const racha = member.racha ?? null;
+  const pago = getPago(member);
+  const horas = pago.horas;
+  const enRacha = racha?.enRacha ?? false;
+  const lvl = getNeonLevel(horas, enRacha);
   const refInfo = getReferralBonus(member.nombre, referralStats);
-  const ingresoTotal = pagoHoras + refInfo.bonus;
-  const pct = Math.min(100, (horas / 160) * 100);
+  const ingresoTotal = pago.pagoTotal + refInfo.bonus;
+  const pctMes = Math.min(100, (horas / pago.horasBase) * 100);
+
+  const estadoBadge = enRacha
+    ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
+    : racha?.estadoSemana === "sin-datos"
+    ? "bg-slate-200 text-slate-600"
+    : "bg-rose-100 text-rose-700 border border-rose-200";
+
+  const estadoTexto = enRacha
+    ? `RACHA ACTIVA · $${TARIFA_RACHA.toFixed(2)}/h`
+    : racha?.estadoSemana === "sin-datos"
+    ? "RACHA EN EVALUACIÓN"
+    : `SIN RACHA · $${TARIFA_BASE.toFixed(2)}/h`;
 
   return (
     <motion.div
@@ -42,7 +62,6 @@ export default function AgentProgressHero({
 
       {/* Top: Ingreso Total */}
       <div className="relative z-10 flex items-center justify-end gap-3 mb-3">
-
         <button
           onClick={onCelebrate}
           className="flex items-center gap-1.5 rounded-full bg-slate-900 text-white px-3.5 py-2 text-xs font-black transition-transform hover:scale-105 active:scale-95 shadow-sm"
@@ -50,17 +69,20 @@ export default function AgentProgressHero({
         >
           <Sparkles className="w-3.5 h-3.5 text-amber-400" />
           <span>{fmt(ingresoTotal)}</span>
-          {lvl.rate > 0 && (
-            <span className="font-semibold text-slate-300 text-[10px]">
-              (${lvl.rate}/h)
-            </span>
-          )}
+          <span className="font-semibold text-slate-300 text-[10px]">
+            (${pago.tarifaBase.toFixed(2)}/h)
+          </span>
         </button>
       </div>
 
-      {/* Centro: RobotAvatar (bot que evoluciona) + Saludo */}
+      {/* Centro: RobotAvatar + Saludo */}
       <div className="relative z-10 flex items-center gap-4 py-1">
-        <RobotAvatar horas={horas} size={118} />
+        <RobotAvatar
+          horas={horas}
+          enRacha={enRacha}
+          semanasEnRacha={racha?.semanasEnRacha ?? 0}
+          size={118}
+        />
 
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-black tracking-tight text-slate-900 leading-tight">
@@ -86,49 +108,235 @@ export default function AgentProgressHero({
         </div>
       </div>
 
-      {/* SINCRONIZACIÓN DE RED NEURAL — barra con pulso láser de luz */}
+      {/* ================= RACHA SEMANAL ================= */}
+      <div
+        className={`relative z-10 mt-4 rounded-2xl border bg-gradient-to-b from-emerald-50/70 to-white p-3.5 ${
+          enRacha ? "racha-glow border-emerald-300" : "border-emerald-100"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Flame className={`w-4 h-4 ${enRacha ? "text-emerald-600" : "text-slate-400"}`} />
+            <span className="text-[11px] font-black uppercase tracking-widest text-slate-600">
+              Racha semanal
+            </span>
+          </div>
+          <span className={`text-[9.5px] font-black px-2.5 py-1 rounded-full uppercase ${estadoBadge}`}>
+            {estadoTexto}
+          </span>
+        </div>
+
+        {/* Verdes del mes (4 = meta del mes) */}
+        <div className="flex items-center justify-between mt-2.5 gap-2">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: racha?.verdesMeta ?? 4 }).map((_, i) => {
+              const lleno = i < (racha?.verdes ?? 0);
+              return (
+                <motion.span
+                  key={i}
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.05 * i }}
+                  className={`w-6 h-6 rounded-full border-2 flex items-center justify-center text-[11px] font-black ${
+                    lleno
+                      ? "bg-gradient-to-br from-emerald-400 to-teal-500 border-emerald-500 text-white shadow-sm shadow-emerald-200"
+                      : "bg-white border-slate-200 text-slate-300"
+                  }`}
+                  title={lleno ? "Semana con 25h cumplidas" : "Semana pendiente"}
+                >
+                  {lleno ? "✓" : i + 1}
+                </motion.span>
+              );
+            })}
+            <span className="ml-1 text-[10px] font-bold text-slate-500">
+              {racha?.verdes ?? 0}/{racha?.verdesMeta ?? 4} verdes del mes
+            </span>
+          </div>
+          {(racha?.verdes ?? 0) >= (racha?.verdesMeta ?? 4) && (
+            <span className="text-[9.5px] font-black text-emerald-700 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap">
+              META DEL MES CUMPLIDA
+            </span>
+          )}
+        </div>
+
+        {/* Progreso 0 → 25h */}
+        <div className="mt-3">
+          <div className="flex justify-between text-[10px] font-mono font-bold text-slate-500 mb-1">
+            <span>{(racha?.horasSemana ?? 0).toFixed(1)}h esta semana</span>
+            <span className={enRacha ? "text-emerald-600" : "text-slate-500"}>
+              {racha && racha.faltanSemana > 0
+                ? `${racha.faltanSemana.toFixed(1)}h para 25h`
+                : "25h alcanzadas ✓"}
+            </span>
+          </div>
+          <div className="h-2.5 rounded-full bg-white border border-emerald-100 overflow-hidden">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${racha?.pctSemana ?? 0}%` }}
+              transition={{ duration: 1.1, ease: "easeOut" }}
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-green-500"
+            />
+          </div>
+        </div>
+
+        {/* Racha diaria: un bloque por día de la semana (meta 5h/día) */}
+        <div className="grid grid-cols-8 gap-1 mt-3">
+          {(racha?.dias ?? []).map((d) => {
+            const lleno = d.horas >= (racha?.metaDiaria ?? 5);
+            return (
+              <div key={d.fecha} className="flex flex-col items-center gap-1">
+                <span
+                  className={`text-[9px] font-black uppercase ${
+                    d.esHoy ? "text-slate-900" : "text-slate-400"
+                  }`}
+                >
+                  {fechaCorta(d.fecha).split(" ")[0]}
+                </span>
+                <span
+                  className={`w-full h-6 rounded-lg border flex items-center justify-center text-[9px] font-mono font-black ${
+                    d.esFuturo
+                      ? "bg-slate-50 border-slate-100 text-slate-300"
+                      : lleno
+                      ? "bg-emerald-500 border-emerald-600 text-white"
+                      : d.horas > 0
+                      ? "bg-amber-100 border-amber-300 text-amber-800"
+                      : "bg-slate-100 border-slate-200 text-slate-400"
+                  }`}
+                  title={`${fechaCorta(d.fecha)}: ${d.horas.toFixed(1)}h aprobadas`}
+                >
+                  {d.esFuturo ? "·" : d.horas.toFixed(1)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Frase + ritmo */}
+        <div className="mt-3 space-y-1.5">
+          <p className="text-[11px] font-bold text-slate-700 leading-snug">{fraseRacha(racha)}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono font-bold text-slate-500">
+            <span className="inline-flex items-center gap-1">
+              <CalendarClock className="w-3 h-3" />
+              {racha?.cierraTexto ?? "Cierra el domingo a las 8:00 pm"}
+            </span>
+            <span>
+              Hoy: {(racha?.horasHoy ?? 0).toFixed(1)}h /{" "}
+              {(racha?.objetivoHoy ?? racha?.metaDiaria ?? 5).toFixed(1)}h
+            </span>
+            <span>Promedio: {(racha?.promedioDiario ?? 0).toFixed(1)}h/día</span>
+          </div>
+          {racha?.requiereFinDeSemana && (
+            <p className="text-[10.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-snug">
+              Vas por debajo de 5h/día: necesitas {racha.ritmoNecesario.toFixed(1)}h por día
+              restante (quedan {racha.diasRestantes} día{racha.diasRestantes === 1 ? "" : "s"}) —
+              considera trabajar sábado o domingo para mantener la racha.
+            </p>
+          )}
+        </div>
+      </div>
+
+
+      {/* ================= META DEL MES (100h) ================= */}
       <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-            Sincronización del Androide
+            Meta del mes · 100h
           </span>
           <span className={`text-[11px] font-mono font-black ${lvl.text}`}>
-            Carga de Red: {horas.toFixed(0)}/160h ⚡
+            {horas.toFixed(1)}/100h ⚡
           </span>
         </div>
 
         <div className="relative h-4 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
-          {/* Barra de progreso */}
           <motion.div
             initial={{ width: 0 }}
-            animate={{ width: `${pct}%` }}
+            animate={{ width: `${pctMes}%` }}
             transition={{ duration: 1.4, ease: "easeOut" }}
             className={`relative h-full rounded-full bg-gradient-to-r ${lvl.barGradient}`}
           >
-            {/* Pulso láser de luz continua */}
             <div className="absolute inset-0 overflow-hidden rounded-full">
               <div className="laser-sweep" />
             </div>
           </motion.div>
-
-          {/* Marcadores 100h / 140h */}
-          {[100, 140].map((mark) => (
-            <div
-              key={mark}
-              className="absolute top-0 bottom-0 w-0.5 bg-white/90"
-              style={{ left: `${(mark / 160) * 100}%` }}
-            />
-          ))}
+          <div className="absolute top-0 bottom-0 w-0.5 bg-white/90" style={{ left: "100%" }} />
         </div>
 
-        {/* Hitos */}
-        <div className="flex justify-between mt-1.5 text-[9.5px] font-mono font-bold">
+        <div className="flex flex-wrap justify-between mt-1.5 gap-x-2 text-[9.5px] font-mono font-bold">
           <span className="text-slate-400">0h</span>
-          <span className={horas >= 100 ? "text-blue-600" : "text-slate-400"}>100h ($2.0/h)</span>
-          <span className={horas >= 140 ? "text-violet-600" : "text-slate-400"}>140h ($2.5/h)</span>
-          <span className={horas >= 160 ? "text-amber-600" : "text-slate-400"}>160h Élite ($2.8/h)</span>
+          <span className="text-slate-500">
+            {pago.metaAlcanzada
+              ? "Meta alcanzada: robot iluminado 🔆"
+              : `${(100 - horas).toFixed(1)}h para encender la meta`}
+          </span>
+          <span className={pago.metaAlcanzada ? "text-amber-600" : "text-slate-400"}>
+            +${TARIFA_EXCEDENTE.toFixed(4)}/h extra
+          </span>
         </div>
+
+        {/* Desglose del pago */}
+        <div className="grid grid-cols-3 gap-2 mt-3">
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 text-center">
+            <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-slate-400">
+              <CircleDollarSign className="w-3 h-3" /> Primeras 100h
+            </span>
+            <span className="block text-sm font-black font-mono text-slate-900 mt-1">
+              {fmt(pago.pagoBase)}
+            </span>
+            <span className="text-[9px] text-slate-500 font-mono">
+              {pago.horasBase.toFixed(1)}h × ${pago.tarifaBase.toFixed(2)}
+            </span>
+          </div>
+
+          <div
+            className={`rounded-2xl border p-2.5 text-center ${
+              pago.horasExcedente > 0
+                ? "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200"
+                : "bg-slate-50 border-slate-200"
+            }`}
+          >
+            <span
+              className={`flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider ${
+                pago.horasExcedente > 0 ? "text-amber-700" : "text-slate-400"
+              }`}
+            >
+              <TrendingUp className="w-3 h-3" /> Horas extra
+            </span>
+            <span
+              className={`block text-sm font-black font-mono mt-1 ${
+                pago.horasExcedente > 0 ? "text-amber-800" : "text-slate-400"
+              }`}
+            >
+              {fmt(pago.pagoExcedente)}
+            </span>
+            <span
+              className={`text-[9px] font-mono ${
+                pago.horasExcedente > 0 ? "text-amber-600" : "text-slate-400"
+              }`}
+            >
+              {pago.horasExcedente.toFixed(1)}h × ${TARIFA_EXCEDENTE.toFixed(4)}
+            </span>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-blue-200 p-2.5 text-center shadow-xs">
+            <span className="block text-[8.5px] font-black uppercase tracking-wider text-blue-600">
+              Total del mes
+            </span>
+            <span className="block text-sm font-black font-mono text-slate-900 mt-1">
+              {fmt(pago.pagoTotal)}
+            </span>
+            <span className="text-[9px] text-slate-500 font-mono">
+              {horas.toFixed(1)}h aprobadas
+            </span>
+          </div>
+        </div>
+
+        <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
+          Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h sin racha · ${TARIFA_RACHA.toFixed(2)}/h con
+          racha o meta de 100h · ${TARIFA_EXCEDENTE.toFixed(4)}/h por cada hora por encima de 100h.
+          El mes se recalcula completo con la racha activa (el tramo de $2.80/h quedó eliminado).
+        </p>
       </div>
     </motion.div>
   );
 }
+

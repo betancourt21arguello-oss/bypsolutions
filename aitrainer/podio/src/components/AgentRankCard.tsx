@@ -19,16 +19,17 @@ export default function AgentRankCard({
   // Horas del MES CORRIENTE (horas_aprobadas − prev_month): el nivel, la tarifa
   // y el número que se muestra deben reflejar solo la producción del mes.
   const horas = getHorasMes(member);
-  const visual = getVisualLevelColor(horas);
+  const enRacha = member.racha?.enRacha ?? false;
+  const visual = getVisualLevelColor(horas, enRacha);
 
   // Short display name (primer nombre + inicial del segundo)
   const shortName = nombreCorto(member.nombre);
 
   // Level mini badge icon
   const getLevelIcon = () => {
-    if (horas >= 160) return <Crown className="w-3.5 h-3.5" />;
-    if (horas >= 140) return <Flame className="w-3.5 h-3.5" />;
-    if (horas >= 100) return <Zap className="w-3.5 h-3.5" />;
+    if (horas >= 100) return <Crown className="w-3.5 h-3.5" />;
+    if (enRacha) return <Flame className="w-3.5 h-3.5" />;
+    if (horas > 0) return <Zap className="w-3.5 h-3.5" />;
     return <Star className="w-3.5 h-3.5" />;
   };
 
@@ -61,12 +62,10 @@ export default function AgentRankCard({
 
         <div
           className={`relative w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-            horas >= 160
+            horas >= 100
               ? "bg-gradient-to-br from-amber-400 to-orange-500 text-white"
-              : horas >= 140
-              ? "bg-gradient-to-br from-violet-500 to-indigo-500 text-white"
-              : horas >= 100
-              ? "bg-gradient-to-br from-blue-500 to-sky-500 text-white"
+              : enRacha
+              ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
               : isCurrentAgent
               ? "bg-slate-800 text-slate-300"
               : "bg-slate-100 text-slate-600"

@@ -37,7 +37,8 @@ export default function HallOfFame({
       // para el número que se muestra y para el nivel/tarifa del badge.
       const horas = getHorasMes(m);
       const noApr = parseHours(m.no_aprobadas);
-      const pagoHoras = getPago(horasTotales, m.prev_month);
+      // El pago depende de la racha semanal activa (o de la meta de 100h).
+      const pagoHoras = getPago(m).pagoTotal;
       const refInfo = getReferralBonus(m.nombre, referralStats);
       return {
         member: m,
@@ -47,7 +48,7 @@ export default function HallOfFame({
         pagoHoras,
         refBonus: refInfo.bonus,
         refCount: refInfo.count,
-        ingresoTotal: getIngresoTotal(horasTotales, m.nombre, referralStats, m.prev_month),
+        ingresoTotal: getIngresoTotal(m, referralStats),
         // Eficacia = aprobadas / (aprobadas + desaprobadas). Se mantiene sobre
         // los valores ACUMULADOS de la fila porque no existe un prev_month para
         // las horas desaprobadas, así que no hay con qué netearlas.
@@ -131,7 +132,7 @@ export default function HallOfFame({
               {leader.horas.toFixed(1)}h
             </div>
             <div className="text-[8.5px] text-slate-500 uppercase font-bold">
-              Horas (${getPago(leader.horasTotales, leader.member.prev_month)})
+              Horas (${getPago(leader.member).pagoTotal})
             </div>
           </div>
           <div className="rounded-2xl bg-white border border-amber-200/70 p-2.5 text-center shadow-xs">
@@ -166,7 +167,7 @@ export default function HallOfFame({
       >
         {visible.map((item, i) => {
           const rank = i + 2;
-          const lvl = getNeonLevel(item.horas);
+          const lvl = getNeonLevel(item.horas, item.member.racha?.enRacha);
           const isMe = item.member.nombre === currentAgentName;
 
           return (

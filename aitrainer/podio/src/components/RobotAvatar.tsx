@@ -1,32 +1,43 @@
 import { motion } from "framer-motion";
 import { getNeonLevel } from "../utils/neon";
+import { META_MENSUAL_HORAS } from "../utils/tarifas";
 
 interface RobotAvatarProps {
   horas: number;
+  /** Racha semanal activa (25h+). Con racha el bot NUNCA se muestra en reposo. */
+  enRacha?: boolean;
   size?: number;
+  /** Semanas verdes consecutivas, para el badge motivador. */
+  semanasEnRacha?: number;
 }
 
 /**
- * Robot doméstico SVG que evoluciona:
- * <100h  : bot dormido (ojos cerrados, gris)
- * 100-139: visores azul neón encendidos, brazos en movimiento
- * 140-159: piezas holográficas + aura violeta
- * 160h+  : androide élite con aura dorada "Matriz Entrenada al 100%"
+ * Robot doméstico SVG con tres estados:
+ *  - META 100h+  : androide iluminado, aura dorada, anillo giratorio,
+ *                  "⚡ Meta 100h alcanzada" ($2.50/h + $3.3344/h extra).
+ *  - RACHA       : robot motivado (nunca en reposo): aura esmeralda, brasas
+ *                  subiendo, rayos, anillo de energía y ojos de racha.
+ *  - REPOSO      : ojos cerrados + Zzz y tarifa base $2.00/h.
  */
-export default function RobotAvatar({ horas, size = 130 }: RobotAvatarProps) {
-  const lvl = getNeonLevel(horas);
-  const awake = horas >= 100;
-  const holo = horas >= 140;
-  const elite = horas >= 160;
+export default function RobotAvatar({
+  horas,
+  enRacha = false,
+  size = 130,
+  semanasEnRacha = 0,
+}: RobotAvatarProps) {
+  const lvl = getNeonLevel(horas, enRacha);
+  const meta = horas >= META_MENSUAL_HORAS;
+  const racha = !meta && enRacha;
+  const despierto = meta || racha;
 
-  const eyeColor = elite ? "#FFD54A" : holo ? "#C084FC" : awake ? "#22D3EE" : "#475569";
-  const bodyFill = elite ? "#1C1917" : "#0F172A";
-  const bodyStroke = elite ? "#F59E0B" : holo ? "#A855F7" : awake ? "#22D3EE" : "#334155";
+  const eyeColor = meta ? "#FFD54A" : racha ? "#A7F3D0" : "#475569";
+  const bodyFill = meta ? "#1C1917" : "#0F172A";
+  const bodyStroke = meta ? "#F59E0B" : racha ? "#10B981" : "#334155";
 
   return (
     <div className="relative flex flex-col items-center" style={{ width: size }}>
       {/* AURA */}
-      {awake && (
+      {despierto && (
         <motion.div
           className="absolute rounded-full blur-2xl"
           style={{
@@ -36,44 +47,164 @@ export default function RobotAvatar({ horas, size = 130 }: RobotAvatarProps) {
             backgroundColor: lvl.hex,
             opacity: 0.28,
           }}
-          animate={{ scale: [1, 1.18, 1], opacity: [0.2, 0.4, 0.2] }}
-          transition={{ duration: elite ? 1.6 : 2.4, repeat: Infinity, ease: "easeInOut" }}
+          animate={{ scale: [1, 1.18, 1], opacity: [0.2, 0.42, 0.2] }}
+          transition={{ duration: meta ? 1.6 : 2.2, repeat: Infinity, ease: "easeInOut" }}
         />
       )}
+
+      {/* Brasas / chispas de racha subiendo */}
+      {racha &&
+        [0, 1, 2, 3].map((i) => (
+          <motion.span
+            key={i}
+            className="absolute z-20 rounded-full"
+            style={{
+              width: 5 - i * 0.5,
+              height: 5 - i * 0.5,
+              left: `${18 + i * 20}%`,
+              bottom: size * 0.3,
+              backgroundColor: i % 2 === 0 ? "#34D399" : "#FBBF24",
+              boxShadow: "0 0 8px rgba(52,211,153,0.85)",
+            }}
+            animate={{ y: [0, -size * 0.7], opacity: [0, 0.95, 0], scale: [0.7, 1.15, 0.6] }}
+            transition={{ duration: 2.2 + i * 0.35, repeat: Infinity, delay: i * 0.45, ease: "easeOut" }}
+          />
+        ))}
 
       {/* Cuerpo flotante */}
       <motion.svg
         viewBox="0 0 120 130"
         width={size}
         height={size * 1.05}
-        animate={awake ? { y: [0, -5, 0] } : { y: [0, -1.5, 0] }}
-        transition={{ duration: awake ? 2.2 : 4, repeat: Infinity, ease: "easeInOut" }}
+        animate={
+          meta
+            ? { y: [0, -6, 0] }
+            : racha
+            ? { y: [0, -7, 0], rotate: [-1.5, 1.5, -1.5] }
+            : { y: [0, -1.5, 0] }
+        }
+        transition={{
+          duration: meta ? 2 : racha ? 1.5 : 4,
+          repeat: Infinity,
+          ease: "easeInOut",
+        }}
         className="relative z-10"
+        style={{ transformOrigin: "60px 100px" }}
       >
+        {/* Anillo de energía giratorio (racha / meta) */}
+        {despierto && (
+          <motion.g
+            style={{ transformOrigin: "60px 100px" }}
+            animate={{ rotate: 360 }}
+            transition={{ duration: meta ? 5 : 8, repeat: Infinity, ease: "linear" }}
+          >
+            <motion.circle
+              cx="60"
+              cy="100"
+              r="46"
+              fill="none"
+              stroke={meta ? "#F59E0B" : "#34D399"}
+              strokeWidth="1.6"
+              strokeDasharray="10 14"
+              animate={{ opacity: [0.35, 0.9, 0.35] }}
+              transition={{ duration: 2.4, repeat: Infinity }}
+            />
+          </motion.g>
+        )}
+
+        {/* Rayos de racha */}
+        {racha &&
+          [0, 60, 120, 180, 240, 300].map((g, i) => (
+            <motion.line
+              key={g}
+              x1="60"
+              y1="4"
+              x2="60"
+              y2="16"
+              stroke="#FBBF24"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              style={{ transformOrigin: "60px 100px", transform: `rotate(${g}deg)` }}
+              animate={{ opacity: [0, 1, 0] }}
+              transition={{ duration: 1.6, repeat: Infinity, delay: i * 0.18 }}
+            />
+          ))}
+
         {/* Antena */}
         <line x1="60" y1="14" x2="60" y2="26" stroke={bodyStroke} strokeWidth="3" strokeLinecap="round" />
         <motion.circle
           cx="60"
           cy="10"
           r="4.5"
-          fill={awake ? lvl.hex : "#475569"}
-          animate={awake ? { opacity: [1, 0.3, 1] } : {}}
-          transition={{ duration: 1, repeat: Infinity }}
+          fill={despierto ? lvl.hex : "#475569"}
+          animate={despierto ? { opacity: [1, 0.3, 1] } : {}}
+          transition={{ duration: racha ? 0.8 : 1, repeat: Infinity }}
         />
 
         {/* Cabeza */}
         <rect x="30" y="26" width="60" height="42" rx="14" fill={bodyFill} stroke={bodyStroke} strokeWidth="2.5" />
 
         {/* Visor */}
-        <rect x="38" y="36" width="44" height="20" rx="9" fill="#020617" stroke={awake ? lvl.hex : "#1E293B"} strokeWidth="1.5" />
+        <rect
+          x="38"
+          y="36"
+          width="44"
+          height="20"
+          rx="9"
+          fill="#020617"
+          stroke={despierto ? lvl.hex : "#1E293B"}
+          strokeWidth="1.5"
+        />
 
         {/* Ojos */}
-        {awake ? (
+        {meta ? (
           <>
-            <motion.circle cx="50" cy="46" r="4.5" fill={eyeColor}
-              animate={{ opacity: [1, 0.55, 1] }} transition={{ duration: 1.6, repeat: Infinity }} />
-            <motion.circle cx="70" cy="46" r="4.5" fill={eyeColor}
-              animate={{ opacity: [1, 0.55, 1] }} transition={{ duration: 1.6, repeat: Infinity, delay: 0.2 }} />
+            <motion.circle
+              cx="50"
+              cy="46"
+              r="4.5"
+              fill={eyeColor}
+              animate={{ opacity: [1, 0.55, 1] }}
+              transition={{ duration: 1.6, repeat: Infinity }}
+            />
+            <motion.circle
+              cx="70"
+              cy="46"
+              r="4.5"
+              fill={eyeColor}
+              animate={{ opacity: [1, 0.55, 1] }}
+              transition={{ duration: 1.6, repeat: Infinity, delay: 0.2 }}
+            />
+          </>
+        ) : racha ? (
+          <>
+            {/* Ojos de racha: sonrisa con brillo */}
+            <motion.path
+              d="M45 47 Q50 41 55 47"
+              stroke={eyeColor}
+              strokeWidth="2.6"
+              fill="none"
+              strokeLinecap="round"
+              animate={{ opacity: [1, 0.6, 1] }}
+              transition={{ duration: 1, repeat: Infinity }}
+            />
+            <motion.path
+              d="M65 47 Q70 41 75 47"
+              stroke={eyeColor}
+              strokeWidth="2.6"
+              fill="none"
+              strokeLinecap="round"
+              animate={{ opacity: [1, 0.6, 1] }}
+              transition={{ duration: 1, repeat: Infinity, delay: 0.25 }}
+            />
+            <motion.circle
+              cx="58"
+              cy="41"
+              r="1.6"
+              fill="#FBBF24"
+              animate={{ opacity: [0, 1, 0] }}
+              transition={{ duration: 1.4, repeat: Infinity }}
+            />
           </>
         ) : (
           <>
@@ -91,75 +222,95 @@ export default function RobotAvatar({ horas, size = 130 }: RobotAvatarProps) {
 
         {/* Núcleo del pecho */}
         <motion.circle
-          cx="60" cy="90" r="8"
-          fill={awake ? lvl.hexSoft.replace("0.15", "0.4") : "#1E293B"}
-          stroke={awake ? lvl.hex : "#334155"}
+          cx="60"
+          cy="90"
+          r="8"
+          fill={despierto ? lvl.hexSoft.replace("0.16", "0.45").replace("0.18", "0.45") : "#1E293B"}
+          stroke={despierto ? lvl.hex : "#334155"}
           strokeWidth="2"
-          animate={awake ? { r: [8, 9.5, 8] } : {}}
-          transition={{ duration: 1.4, repeat: Infinity }}
+          animate={despierto ? { r: racha ? [8, 10.5, 8] : [8, 9.5, 8] } : {}}
+          transition={{ duration: racha ? 1 : 1.4, repeat: Infinity }}
         />
-        {elite && (
-          <motion.circle cx="60" cy="90" r="3.5" fill="#FFD54A"
-            animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 0.8, repeat: Infinity }} />
+        {(meta || racha) && (
+          <motion.circle
+            cx="60"
+            cy="90"
+            r="3.5"
+            fill={meta ? "#FFD54A" : "#34D399"}
+            animate={{ opacity: [1, 0.4, 1] }}
+            transition={{ duration: meta ? 0.8 : 0.7, repeat: Infinity }}
+          />
         )}
 
-        {/* Brazos: se mueven si está despierto */}
+        {/* Brazos: celebran si hay racha */}
         <motion.rect
-          x="20" y="76" width="12" height="26" rx="6"
-          fill={bodyFill} stroke={bodyStroke} strokeWidth="2.5"
+          x="20"
+          y="76"
+          width="12"
+          height="26"
+          rx="6"
+          fill={bodyFill}
+          stroke={bodyStroke}
+          strokeWidth="2.5"
           style={{ originX: "26px", originY: "78px" }}
-          animate={awake ? { rotate: [0, 14, 0, -6, 0] } : {}}
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+          animate={
+            racha ? { rotate: [0, -55, 0, -55, 0] } : despierto ? { rotate: [0, 14, 0, -6, 0] } : {}
+          }
+          transition={{ duration: racha ? 1.4 : 1.8, repeat: Infinity, ease: "easeInOut" }}
         />
         <motion.rect
-          x="88" y="76" width="12" height="26" rx="6"
-          fill={bodyFill} stroke={bodyStroke} strokeWidth="2.5"
+          x="88"
+          y="76"
+          width="12"
+          height="26"
+          rx="6"
+          fill={bodyFill}
+          stroke={bodyStroke}
+          strokeWidth="2.5"
           style={{ originX: "94px", originY: "78px" }}
-          animate={awake ? { rotate: [0, -14, 0, 6, 0] } : {}}
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
+          animate={
+            racha ? { rotate: [0, 55, 0, 55, 0] } : despierto ? { rotate: [0, -14, 0, 6, 0] } : {}
+          }
+          transition={{
+            duration: racha ? 1.4 : 1.8,
+            repeat: Infinity,
+            ease: "easeInOut",
+            delay: racha ? 0.1 : 0.3,
+          }}
         />
-
-        {/* Piezas holográficas (Nivel 2+) */}
-        {holo && (
-          <>
-            <motion.path
-              d="M24 60 L30 54 L36 60 L30 66 Z"
-              fill="none" stroke={elite ? "#F59E0B" : "#C084FC"} strokeWidth="1.5"
-              animate={{ opacity: [0.9, 0.2, 0.9], y: [0, -4, 0] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            />
-            <motion.path
-              d="M84 58 L90 52 L96 58 L90 64 Z"
-              fill="none" stroke={elite ? "#FFD54A" : "#A855F7"} strokeWidth="1.5"
-              animate={{ opacity: [0.9, 0.2, 0.9], y: [0, -5, 0] }}
-              transition={{ duration: 2.4, repeat: Infinity, delay: 0.5 }}
-            />
-            <motion.circle
-              cx="60" cy="120" r="3" fill="none" stroke={elite ? "#F59E0B" : "#A855F7"} strokeWidth="1.5"
-              animate={{ opacity: [0.7, 0.15, 0.7] }} transition={{ duration: 1.6, repeat: Infinity }}
-            />
-          </>
-        )}
 
         {/* Base flotante */}
         <motion.ellipse
-          cx="60" cy="122" rx={awake ? 24 : 18} ry="4"
-          fill={awake ? lvl.hexSoft : "#1E293B"}
-          animate={awake ? { rx: [22, 26, 22] } : {}}
-          transition={{ duration: 2.2, repeat: Infinity }}
+          cx="60"
+          cy="122"
+          rx={despierto ? 24 : 18}
+          ry="4"
+          fill={despierto ? lvl.hexSoft : "#1E293B"}
+          animate={despierto ? { rx: racha ? [22, 27, 22] : [22, 26, 22] } : {}}
+          transition={{ duration: racha ? 1.4 : 2.2, repeat: Infinity }}
         />
       </motion.svg>
 
-      {/* Badge Élite */}
-      {elite && (
+      {/* Badges de estado */}
+      {meta && (
         <motion.span
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           className="absolute -bottom-1 z-20 whitespace-nowrap text-[8.5px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-[0_0_14px_rgba(255,183,3,0.5)]"
         >
-          ⚡ Matriz Entrenada al 100%
+          ⚡ Meta 100h alcanzada
+        </motion.span>
+      )}
+      {racha && (
+        <motion.span
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="absolute -bottom-1 z-20 whitespace-nowrap text-[8.5px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.55)]"
+        >
+          🔥 Racha activa{semanasEnRacha > 1 ? ` · ${semanasEnRacha} verdes` : ""}
         </motion.span>
       )}
     </div>
   );
 }
+

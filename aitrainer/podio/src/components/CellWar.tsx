@@ -10,8 +10,9 @@ interface CellWarProps {
 interface CellStat {
   nombre: string;
   total: number;
-  qualified: number; // 101h+
+  qualified: number; // 100h+ (meta del mes)
   pctQualified: number;
+  enRacha: number; // miembros con racha semanal activa
   volumen: number;
 }
 
@@ -30,15 +31,17 @@ export default function CellWar({ members }: CellWarProps) {
 
   const cells: CellStat[] = Object.entries(groups).map(([nombre, team]) => {
     // La guerra de células mide la producción DEL MES: horas_aprobadas −
-    // prev_month, tanto para el umbral de 101h (Nivel 2, mismo criterio que la
-    // tarifa $2.50/h) como para el volumen total de la célula.
-    const qualified = team.filter((m) => getHorasMes(m) >= 101).length;
+    // prev_month, con el umbral de la meta (100h, misma referencia que el
+    // tramo $2.50/h) y el volumen total de la célula.
+    const qualified = team.filter((m) => getHorasMes(m) >= 100).length;
+    const enRacha = team.filter((m) => m.racha?.enRacha).length;
     const volumen = team.reduce((s, m) => s + getHorasMes(m), 0);
     return {
       nombre,
       total: team.length,
       qualified,
       pctQualified: team.length > 0 ? (qualified / team.length) * 100 : 0,
+      enRacha,
       volumen,
     };
   });
@@ -101,7 +104,7 @@ export default function CellWar({ members }: CellWarProps) {
                       </span>
                     )}
                     <div className="text-[10px] text-slate-400 font-medium">
-                      {cell.total} agentes activos
+                      {cell.total} agentes activos · {cell.enRacha} en racha
                     </div>
                   </div>
                 </div>
@@ -111,15 +114,15 @@ export default function CellWar({ members }: CellWarProps) {
                     {Math.round(cell.pctQualified)}%
                   </span>
                   <div className="text-[9px] text-slate-400 uppercase font-bold">
-                    calificados 101h+
+                    calificados 100h+
                   </div>
                 </div>
               </div>
 
-              {/* Barra 1: % calificados 101h+ */}
+              {/* Barra 1: % calificados 100h+ */}
               <div className="mb-2.5">
                 <div className="flex justify-between text-[9.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  <span>Agentes con 101h+ (Nivel 2)</span>
+                  <span>Agentes con 100h+ (meta del mes)</span>
                   <span className="text-slate-800 font-mono">
                     {cell.qualified}/{cell.total}
                   </span>

@@ -13,16 +13,14 @@ export default function PodiumSpotlight({
   referralStats,
   onSelectAgent,
 }: PodiumSpotlightProps) {
-  const parseHours = (val: string | null) => parseFloat(val || "0") || 0;
-
   // Calcular ranking por INGRESO TOTAL (pago horas + bono referidos)
   const rankedByTotalIncome = [...members]
     .map((m) => {
-      const horasTotales = parseHours(m.horas_aprobadas);
       // `horas` = horas del MES CORRIENTE (acumulado − prev_month): es lo que se
       // muestra en la tarjeta y lo que define el nivel/tarifa del badge.
       const horas = getHorasMes(m);
-      const pagoHoras = getPago(horasTotales, m.prev_month);
+      // El pago usa la racha activa ($2.50/h) o la meta de 100h del mes.
+      const pagoHoras = getPago(m).pagoTotal;
       const refInfo = getReferralBonus(m.nombre, referralStats);
       const ingresoTotal = pagoHoras + refInfo.bonus;
       return {
@@ -47,7 +45,7 @@ export default function PodiumSpotlight({
   ) => {
     if (!item) return null;
     const { member, horas, pagoHoras, refBonus, refCount, ingresoTotal } = item;
-    const lvl = getNeonLevel(horas);
+    const lvl = getNeonLevel(horas, member.racha?.enRacha);
     const shortName = nombreCorto(member.nombre);
 
     const placeStyles = {

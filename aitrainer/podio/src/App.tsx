@@ -4,6 +4,7 @@ import { EquipoMember, Recruit } from "./types";
 import {
   fetchMembersFromSupabase,
   fetchRecruitsFromSupabase,
+  fetchSnapshotsFromSupabase,
   cleanupReferrals,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
@@ -12,9 +13,11 @@ import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
 import HallOfFame from "./components/HallOfFame";
 import CellWar from "./components/CellWar";
+import RachaResumen from "./components/RachaResumen";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
+import { DIAS_HISTORIAL_RACHA, construirRachaMap } from "./utils/racha";
 import { supabase } from "./supabase";
 
 /**
@@ -58,8 +61,6 @@ export default function App() {
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareUrlLoading, setShareUrlLoading] = useState(false);
 
-  const parseHours = (v: string | null) => parseFloat(v || "0") || 0;
-
   // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
   useEffect(() => {
     const onPop = () => setAgentFromUrl(readAgentFromUrl());
@@ -79,9 +80,10 @@ export default function App() {
       // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
       await cleanupReferrals();
 
-      const [liveMembers, liveRecruits] = await Promise.all([
+      const [liveMembers, liveRecruits, snapshots] = await Promise.all([
         fetchMembersFromSupabase(),
         fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
+        fetchSnapshotsFromSupabase(DIAS_HISTORIAL_RACHA),
       ]);
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
@@ -94,10 +96,17 @@ export default function App() {
 
       const refStats = computeReferralStats(podioRecruits, podioMembers);
 
-      const sorted = [...podioMembers].sort(
-        (a, b) =>
-          getIngresoTotal(parseHours(b.horas_aprobadas), b.nombre, refStats, b.prev_month) -
-          getIngresoTotal(parseHours(a.horas_aprobadas), a.nombre, refStats, a.prev_month)
+      // RACHA SEMANAL (25h, domingo 8:01 pm → domingo 8:00 pm) y meta del mes,
+      // calculadas desde equipo_snapshot. Se adjunta `racha` a cada fila para
+      // que todas las vistas la lean sin recalcular ni volver a pedir datos.
+      const rachaMap = construirRachaMap(podioMembers, snapshots);
+      const conRacha = podioMembers.map((m) => ({
+        ...m,
+        racha: rachaMap.get(m.nombre) ?? null,
+      }));
+
+      const sorted = [...conRacha].sort(
+        (a, b) => getIngresoTotal(b, refStats) - getIngresoTotal(a, refStats)
       );
 
       setMembers(sorted);
@@ -413,6 +422,12 @@ export default function App() {
           <>
             {members.length > 0 && (
               <section>
+                <RachaResumen members={members} />
+              </section>
+            )}
+
+            {members.length > 0 && (
+              <section>
                 <PodiumSpotlight
                   members={members}
                   referralStats={referralStats}
@@ -449,9 +464,13 @@ export default function App() {
           </>
         )}
 
-        <footer className="pt-2 pb-6 text-center">
+        <footer className="pt-2 pb-6 text-center space-y-1">
           <p className="text-[10px] font-bold text-slate-400">
             Comunidad ByP • Robot Androide Gamificado • Conectado a Supabase
+          </p>
+          <p className="text-[10px] font-bold text-slate-400">
+            Racha semanal de 25h (cierra domingo 8:00 pm) · $2.00/h sin racha · $2.50/h con racha o
+            meta de 100h · $3.3344/h por hora extra
           </p>
           <p className="text-[11px] font-black text-slate-500 mt-1">
             Total equipo: {totalEquipoHoras}h
