@@ -1,6 +1,16 @@
 .env
 node_modules
 
+# Next.js build cache (aitrainer/quiz) - regenerated on every build
+aitrainer/quiz/.next/cache/
+
+# Minute / FirebaseAI collector credentials and generated snapshots
+# (contain account passwords, user emails and time-limited video URLs)
+scripts/firebaseai/credentials.json
+scripts/firebaseai/update.log
+public/firebaseai/data/
+dist/firebaseai/data/
+
 # Intermediate single-file build outputs that are renamed into place by the
 # deploy copy scripts (e.g. dist/apply.html -> dist/aitrainer/apply/index.html).
 # Keep these out of the repo so a build can't be committed before the rename

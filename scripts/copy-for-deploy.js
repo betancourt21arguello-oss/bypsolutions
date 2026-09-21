@@ -1,4 +1,4 @@
-import fs, { copyFileSync, cpSync, existsSync, mkdirSync, renameSync, rmSync } from "fs";
+import fs, { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "fs";
 import { dirname } from "path";
 
 const copies = [
@@ -139,9 +139,15 @@ if (!quizSrc) {
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
 try {
-  mkdirSync(dirname(formDst), { recursive: true });
-  rmSync(formDst, { force: true });
-  renameSync(formSrc, formDst);
+  if (existsSync(formSrc)) {
+    mkdirSync(dirname(formDst), { recursive: true });
+    rmSync(formDst, { force: true });
+    renameSync(formSrc, formDst);
+  } else {
+    // Already renamed by a previous run: keep the deployed output instead of
+    // deleting it (re-running this script must never destroy dist/).
+    console.warn(`copy-for-deploy form: ${formSrc} missing, keeping existing output`);
+  }
 } catch (e) {
   console.warn(`copy-for-deploy form:`, e.message);
 }
@@ -149,11 +155,15 @@ try {
 const applySrc = "dist/apply.html";
 const applyDst = "dist/aitrainer/apply/index.html";
 try {
-  mkdirSync(dirname(applyDst), { recursive: true });
-  rmSync(applyDst, { force: true });
-  renameSync(applySrc, applyDst);
-  // Deploy the favicon alongside the apply page so the <link rel="icon"> resolves.
-  copyFileSync("aitrainer/favicon.ico", "dist/aitrainer/apply/favicon.ico");
+  if (existsSync(applySrc)) {
+    mkdirSync(dirname(applyDst), { recursive: true });
+    rmSync(applyDst, { force: true });
+    renameSync(applySrc, applyDst);
+    // Deploy the favicon alongside the apply page so the <link rel="icon"> resolves.
+    copyFileSync("aitrainer/favicon.ico", "dist/aitrainer/apply/favicon.ico");
+  } else {
+    console.warn(`copy-for-deploy apply: ${applySrc} missing, keeping existing output`);
+  }
 } catch (e) {
   console.warn(`copy-for-deploy apply:`, e.message);
 }
@@ -164,5 +174,28 @@ try {
 } catch (e) {
   console.warn(`copy-for-deploy entrena-la-ia-hoy favicon:`, e.message);
 }
+
+// The /firebaseai portal must exist only at the site root (dist/firebaseai).
+// Every Vite entry that keeps the default publicDir copies public/* verbatim
+// into its own outDir, which would publish the portal (and its data snapshot)
+// under several unrelated routes. Remove those stray copies after the build.
+const removeStrayFirebaseai = (dir, depth) => {
+  if (depth > 6 || !existsSync(dir)) return;
+  for (const entry of readdirSync(dir)) {
+    const full = dir + "/" + entry;
+    let isDir = false;
+    try { isDir = statSync(full).isDirectory(); } catch { continue; }
+    if (!isDir) continue;
+    if (entry === "firebaseai") {
+      if (full.replace(/\\/g, "/") !== "dist/firebaseai") {
+        rmSync(full, { force: true, recursive: true });
+        console.log("copy-for-deploy removed stray copy: " + full);
+      }
+    } else {
+      removeStrayFirebaseai(full, depth + 1);
+    }
+  }
+};
+removeStrayFirebaseai("dist", 0);
 
 console.log("Deploy assets prepared");

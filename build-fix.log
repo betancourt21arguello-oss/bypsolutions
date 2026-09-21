@@ -1,0 +1,14 @@
+copy-for-deploy reclutador: copied from aitrainer/reclutador/out
+copy-for-deploy vendedor: copied from aitrainer/vendedor/out
+copy-for-deploy gana-con-ia: copied from aitrainer/gana-con-ia/out
+copy-for-deploy quiz: copied from aitrainer/quiz/out
+copy-for-deploy apply: dist/apply.html missing, keeping existing output
+copy-for-deploy removed stray copy: dist/aitrainer/BPS-EL-AICAP-2608/firebaseai
+copy-for-deploy removed stray copy: dist/aitrainer/crm/firebaseai
+copy-for-deploy removed stray copy: dist/aitrainer/entrena-la-ia-hoy/firebaseai
+copy-for-deploy removed stray copy: dist/aitrainer/jobs/firebaseai
+copy-for-deploy removed stray copy: dist/aitrainer/manual/firebaseai
+copy-for-deploy removed stray copy: dist/aitrainer/recruitment-admin/firebaseai
+copy-for-deploy removed stray copy: dist/crm/portal/firebaseai
+copy-for-deploy removed stray copy: dist/track/firebaseai
+Deploy assets prepared

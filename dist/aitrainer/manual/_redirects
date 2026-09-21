@@ -33,5 +33,18 @@
 # ---------- AITRAINER - FORM ----------
 /form/* /form/index.html 200
 
+# ---------- INGRESO (Oferta Laboral) ----------
+/ingreso /ingreso/index.html 200
+/ingreso/ /ingreso/index.html 200
+/ingreso/* /ingreso/index.html 200
+
+# ---------- FIREBASEAI (portal de datos Minute) ----------
+# Assets estaticos del portal y datos generados por el colector
+/firebaseai/data/* /firebaseai/data/:splat 200
+/firebaseai/app.js /firebaseai/app.js 200
+# Fallback: cualquier otra ruta del portal sirve el index
+/firebaseai /firebaseai/index.html 200
+/firebaseai/* /firebaseai/index.html 200
+
 # ---------- ROOT ----------
 /* /index.html 200

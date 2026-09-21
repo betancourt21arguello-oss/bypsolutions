@@ -24,6 +24,14 @@
   Cache-Control: public, max-age=0, must-revalidate
   Service-Worker-Allowed: /
 
+# FirebaseAI portal - datos siempre frescos (el snapshot solo cambia en cada
+# ejecucion del colector, asi que no debe quedar cacheado en el borde).
+/firebaseai/data/*
+  Cache-Control: no-store
+
+/firebaseai/app.js
+  Cache-Control: public, max-age=0, must-revalidate
+
 # PWA manifest
 /portal-app/manifest.webmanifest
   Cache-Control: public, max-age=3600
