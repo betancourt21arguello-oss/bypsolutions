@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
@@ -28,12 +28,21 @@ import {
   Download,
   Trash2,
   Globe,
+  Flame,
+  TrendingDown,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
+import {
+  construirRachaMap,
+  tieneRacha,
+  DIAS_HISTORIAL_RACHA,
+  type RachaInfo,
+  type SnapshotRow,
+} from './lib/racha';
 
-const BUILD_VERSION = '2026-09-05-v3.5';
-const APP_VERSION = '3.5';
+const BUILD_VERSION = '2026-09-22-v3.6';
+const APP_VERSION = '3.6';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
@@ -101,12 +110,15 @@ function podioUrl(name: string): string {
 }
 
 // A member's `flag` is considered "blocking" (renders as Pendiente / red alert)
-// only when it is a non-empty value that is NOT the informational
-// "datos bancarios" note. An empty flag, or "datos bancarios", means the
-// member is fine and should show as Aprobado (green).
+// only when it is a non-empty value that is NOT one of the informational
+// notes: "datos bancarios" or "0". An empty flag, "0", or "datos bancarios"
+// means the member is fine and should show as Aprobado (green).
 function isBlockingFlag(flag: string | null): boolean {
   if (!flag || !flag.trim()) return false;
-  return flag.trim().toLowerCase() !== 'datos bancarios';
+  const normalized = flag.trim().toLowerCase();
+  if (normalized === 'datos bancarios') return false;
+  if (normalized === '0') return false;
+  return true;
 }
 
 // Los miembros cuyo nombre es un placeholder "Asesor Comercial" (p. ej.
@@ -172,6 +184,43 @@ function useLeaderboard(period: string = 'global') {
   }, [period]);
 
   return { leaders, loading };
+}
+
+/**
+ * Snapshots diarios del equipo (public.equipo_snapshot) vía la RPC SECURITY
+ * DEFINER get_podio_snapshots (concedida a anon/authenticated), usados para
+ * reconstruir la racha de cada agente (25h/semana, ver src/lib/racha.ts).
+ * Si la RPC falla o no existe se devuelve [] sin romper la página: los KPIs
+ * de racha muestran "—" en lugar de datos erróneos.
+ */
+function useSnapshots(dias: number = DIAS_HISTORIAL_RACHA) {
+  const [snapshots, setSnapshots] = useState<SnapshotRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancel = false;
+    const load = async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_podio_snapshots', { p_dias: dias });
+        if (cancel) return;
+        if (error) {
+          console.warn('[portal] get_podio_snapshots no disponible:', error.message);
+          setSnapshots([]);
+        } else {
+          setSnapshots((data || []) as SnapshotRow[]);
+        }
+      } catch (e: any) {
+        console.warn('[portal] no se pudieron cargar los snapshots de racha:', friendlyNetworkMessage(e, 'error de red'));
+        if (!cancel) setSnapshots([]);
+      } finally {
+        if (!cancel) setLoading(false);
+      }
+    };
+    load();
+    return () => { cancel = true; };
+  }, [dias]);
+
+  return { snapshots, loading };
 }
 
 interface EquipoMember {
@@ -279,9 +328,7 @@ function isActivo(estado: string | null | undefined): boolean {
 }
 
 // Un agente se considera "Aceptado" si su estado es null.
-function isAceptado(estado: string | null | undefined): boolean {
-  return estado == null;
-}
+// (Nota: la vista Global usa isActivo + estadoLabel; "Aceptado" es estado null.)
 
 interface EquipoMemberGlobal extends EquipoMember {
   suppervisot_id: string | null;
@@ -916,7 +963,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
-  const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | null>(null);
+  const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | 'enRacha' | 'sinRacha' | null>(null);
   const { leaders } = useLeaderboard();
   const {
     regularTeam,
@@ -929,7 +976,30 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
 
-  const flaggedMembers = regularTeam.filter((m) => isBlockingFlag(m.flag));
+  // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
+  // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
+  const { snapshots, loading: rachaLoading } = useSnapshots();
+  const rachaMap = useMemo(
+    () => construirRachaMap(regularTeam, snapshots),
+    [regularTeam, snapshots]
+  );
+  const agentesEnRacha = useMemo(
+    () => regularTeam.filter((m) => tieneRacha(rachaMap.get(m.nombre))),
+    [regularTeam, rachaMap]
+  );
+  const agentesSinRacha = useMemo(
+    () => regularTeam.filter((m) => !tieneRacha(rachaMap.get(m.nombre))),
+    [regularTeam, rachaMap]
+  );
+  // Sin snapshots no se puede calcular la racha: los KPIs muestran "—".
+  const sinDatosRacha = !rachaLoading && snapshots.length === 0;
+
+  // La alerta urgente solo aplica a agentes CON flag bloqueante Y con 100 horas
+  // aprobadas o más: los agentes por debajo de 100 h NO disparan la alerta.
+  const flaggedMembers = regularTeam.filter((m) => {
+    const horas = parseFloat(m.horas_aprobadas || '0');
+    return !isNaN(horas) && horas >= 100 && isBlockingFlag(m.flag);
+  });
   const hasFlags = flaggedMembers.length > 0;
 
   useEffect(() => {
@@ -1089,6 +1159,34 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           <div className="num">{con100Horas.length}</div>
           <div className="lbl">Con 100 horas</div>
         </button>
+        <button
+          onClick={() => setShowDetail(showDetail === 'enRacha' ? null : 'enRacha')}
+          className="kpi glass text-left cursor-pointer hover:border-green-400 transition-colors"
+          style={{ borderColor: !sinDatosRacha && agentesEnRacha.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}
+        >
+          <div className="ic green">
+            <Flame className="w-5 h-5" />
+          </div>
+          <div className="num">{rachaLoading || sinDatosRacha ? '—' : agentesEnRacha.length}</div>
+          <div className="lbl">Agentes en racha</div>
+          {!sinDatosRacha && !rachaLoading && agentesEnRacha.length > 0 && (
+            <div className="delta">🔥</div>
+          )}
+        </button>
+        <button
+          onClick={() => setShowDetail(showDetail === 'sinRacha' ? null : 'sinRacha')}
+          className="kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors"
+          style={{ borderColor: !sinDatosRacha && agentesSinRacha.length > 0 ? 'rgba(244,63,94,0.4)' : undefined }}
+        >
+          <div className="ic amber">
+            <TrendingDown className="w-5 h-5" />
+          </div>
+          <div className="num">{rachaLoading || sinDatosRacha ? '—' : agentesSinRacha.length}</div>
+          <div className="lbl">Agentes sin racha</div>
+          {!sinDatosRacha && !rachaLoading && agentesSinRacha.length > 0 && (
+            <div className="delta down">⚠</div>
+          )}
+        </button>
       </div>
 
       {showDetail === 'sin100' && sin100Horas.length > 0 && (
@@ -1149,6 +1247,82 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                 <span className="chip green">✓ 100 h</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {(showDetail === 'enRacha' || showDetail === 'sinRacha') && sinDatosRacha && (
+        <div className="glass panel">
+          <p className="text-slate-500 text-sm">
+            No hay datos de racha disponibles (equipo_snapshot). Verifica tu conexión e intenta de nuevo más tarde.
+          </p>
+        </div>
+      )}
+
+      {showDetail === 'enRacha' && !sinDatosRacha && agentesEnRacha.length > 0 && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Agentes en racha</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-green-50 text-green-700 border border-green-100">
+              {agentesEnRacha.length} agentes
+            </span>
+          </div>
+          <div>
+            {agentesEnRacha.map((member, idx) => {
+              const r: RachaInfo | undefined = rachaMap.get(member.nombre);
+              return (
+                <div key={member.nombre} className="lead">
+                  <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                    {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="meta">
+                    <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                      <b>{member.nombre}</b>
+                    </a>
+                    <span>
+                      {r
+                        ? `${r.horasSemana.toFixed(1)} h esta semana · ${r.semanasEnRacha} ${r.semanasEnRacha === 1 ? 'semana' : 'semanas'} en racha · promedio ${r.promedioDiario.toFixed(1)} h/día`
+                        : 'En racha'}
+                    </span>
+                  </div>
+                  <span className="chip green">🔥 En racha</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {showDetail === 'sinRacha' && !sinDatosRacha && agentesSinRacha.length > 0 && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Agentes sin racha</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+              {agentesSinRacha.length} agentes
+            </span>
+          </div>
+          <div>
+            {agentesSinRacha.map((member, idx) => {
+              const r: RachaInfo | undefined = rachaMap.get(member.nombre);
+              return (
+                <div key={member.nombre} className="lead">
+                  <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                    {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="meta">
+                    <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                      <b>{member.nombre}</b>
+                    </a>
+                    <span>
+                      {r
+                        ? `${r.horasSemana.toFixed(1)} h esta semana · faltan ${r.faltanSemana.toFixed(1)} h · promedio ${r.promedioDiario.toFixed(1)} h/día`
+                        : 'Sin datos de racha'}
+                    </span>
+                  </div>
+                  <span className="chip amber">Sin racha</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

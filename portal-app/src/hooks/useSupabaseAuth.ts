@@ -32,17 +32,32 @@ export function useSupabaseAuth() {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      const sessionUser = data.session?.user ?? null;
-      setIsAuthenticated(!!data.session);
-      setUser(sessionUser);
-      if (sessionUser) {
-        fetchRole(sessionUser.id);
-      } else {
+    // getSession puede lanzar "Failed to fetch" si la red/proxy está caído;
+    // se maneja para no romper el arranque ni ensuciar la consola con
+    // promesas sin catch (TypeError: Failed to fetch en _refreshAccessToken).
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const sessionUser = data.session?.user ?? null;
+        setIsAuthenticated(!!data.session);
+        setUser(sessionUser);
+        if (sessionUser) {
+          fetchRole(sessionUser.id);
+        } else {
+          setRole(null);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.warn(
+          '[auth] No se pudo verificar la sesión (error de red). Verifica tu conexión, proxy o VPN:',
+          err?.message || err
+        );
+        setIsAuthenticated(false);
+        setUser(null);
         setRole(null);
-      }
-      setLoading(false);
-    });
+        setLoading(false);
+      });
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       const sessionUser = session?.user ?? null;

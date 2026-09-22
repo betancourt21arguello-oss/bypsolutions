@@ -247,6 +247,8 @@ export default function QuizApp() {
     const zonaPrioritaria = answers.delivery === "presencial"; // Caracas / Maracay
     trackPixel("Lead", {
       content_name: "Entrena la IA · Quiz",
+      value: 50,
+      currency: "USD",
       fit_score: plan.score,
       horas_mes: plan.monthlyHours,
       salario_estimado: plan.salary,
