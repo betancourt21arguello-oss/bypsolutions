@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { ACTIVITIES, CATEGORIES, type CategoryKey } from "@/lib/activities";
+import type { PhoneChoice } from "@/lib/device-check";
 import type { WeekPlan } from "@/lib/schedule";
 import { calcEarnings, formatMinutes, RATE_TIERS } from "@/lib/schedule";
 
@@ -146,7 +147,7 @@ function Rethink({
 
 /* ------------------------------ Paso 1 · Teléfono ---------------------------- */
 
-const PHONES = [
+const PHONES: Array<{ value: PhoneChoice; label: string; emoji: string }> = [
   { value: "iphone", label: "Sí, tengo un iPhone 12 o superior", emoji: "🍏" },
   { value: "samsung", label: "Sí, tengo un Samsung S21 o superior", emoji: "🤖" },
   { value: "pixel", label: "Sí, tengo un Google Pixel 6 o superior", emoji: "📸" },
@@ -156,10 +157,16 @@ export function PhoneStep({
   value,
   onPick,
   onNoAplica,
+  hint,
+  pending,
 }: {
   value: string;
-  onPick: (v: string) => void;
+  onPick: (v: PhoneChoice) => void;
   onNoAplica: () => void;
+  /** Pista del equipo detectado ("Parece que estás en un iPhone…"). */
+  hint?: string | null;
+  /** true mientras se verifica el equipo real (filtro estricto). */
+  pending?: boolean;
 }) {
   return (
     <StepShell
@@ -168,7 +175,21 @@ export function PhoneStep({
       title="¿Tienes un teléfono compatible?"
       subtitle="Tu celular es tu cámara de trabajo: se monta en el headmount y graba todo en primera persona. El sistema validará tu modelo automáticamente."
     >
-      <div className="space-y-3">
+      {hint && (
+        <p className="mb-4 flex items-start gap-2 rounded-xl bg-sky-50 px-4 py-2.5 text-xs font-semibold text-sky-700">
+          <span aria-hidden>🔎</span>
+          <span>{hint}</span>
+        </p>
+      )}
+
+      {/* Aviso del filtro estricto: es parte del truco de validación (el equipo real manda). */}
+      <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-[13px] leading-relaxed text-amber-900">
+        <strong className="font-bold">Importante:</strong> haz este registro desde el celular con el
+        que vas a grabar. Vamos a verificar que coincida: si eliges un modelo distinto al del equipo
+        desde el que estás entrando, no podrás continuar.
+      </div>
+
+      <div className={`space-y-3 ${pending ? "pointer-events-none opacity-50" : ""}`}>
         {PHONES.map((p) => (
           <Option key={p.value} active={value === p.value} onClick={() => onPick(p.value)}>
             <span className="mr-2">{p.emoji}</span> {p.label}
@@ -178,8 +199,11 @@ export function PhoneStep({
           ❌ No, no tengo un equipo compatible
         </Option>
       </div>
+
       <p className="mt-4 text-center text-xs text-slate-400">
-        ⓘ Si tu teléfono es más reciente que estos modelos, también aplica.
+        {pending
+          ? "⏳ Verificando tu equipo…"
+          : "ⓘ Si tu teléfono es más reciente que estos modelos, también aplica."}
       </p>
     </StepShell>
   );

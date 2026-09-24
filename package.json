@@ -32,6 +32,7 @@
     "data:firebaseai": "node scripts/firebaseai/collect.cjs",
     "data:firebaseai:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/install-daily-task.ps1",
     "data:firebaseai:update": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/update-daily.ps1",
+    "report:agentes": "node scripts/firebaseai/agent-report.cjs",
     "preview": "vite preview && npm --prefix aitrainer/quiz run start"
   },
   "dependencies": {

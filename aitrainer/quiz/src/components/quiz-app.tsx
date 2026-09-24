@@ -19,6 +19,17 @@ import {
   type LeadContact,
 } from "@/components/quiz/steps";
 import type { CategoryKey } from "@/lib/activities";
+import {
+  construirRegistro,
+  detectEquipo,
+  pistaEquipo,
+  verificarSeleccion,
+  type DeviceDetection,
+  type EquipoVerificacion,
+  type EquipoVeredicto,
+  type PhoneChoice,
+} from "@/lib/device-check";
+import { DeviceBlocked, DeviceChecking, DeviceIphoneConfirm } from "@/components/quiz/device-guard";
 import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/schedule";
 import {
   insertAitrainerLeadClient,
@@ -27,6 +38,21 @@ import {
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
 
 type Screen = "landing" | "quiz" | "noaplica" | "success";
+
+/**
+ * Filtro estricto del paso 1: el celular desde el que entra el usuario tiene que concordar
+ * con el modelo que declaró (misma validación del validador de EmpowerLink, en el cliente).
+ */
+type Guard =
+  | { kind: "idle" }
+  | { kind: "checking"; declarado: PhoneChoice }
+  | {
+      kind: "confirm-iphone";
+      declarado: PhoneChoice;
+      det: DeviceDetection;
+      veredicto: EquipoVeredicto;
+    }
+  | { kind: "blocked"; declarado: PhoneChoice; det: DeviceDetection; veredicto: EquipoVeredicto };
 
 interface Answers {
   phone: string;
@@ -46,6 +72,10 @@ interface Answers {
   dailyHours: number;
   days: number[];
   activities: number[];
+  /** Verificación del equipo real (mismo truco del validador) → respuestas_quiz */
+  equipoVerificacion: EquipoVerificacion | null;
+  /** Respuesta a "¿Tu iPhone es 12 o más nuevo?" (solo si el equipo es iPhone). */
+  iphone12mas: boolean | null;
 }
 
 /** Duración estándar de cada clip: el punto dulce del proyecto (una tarea = un clip). */
@@ -69,6 +99,8 @@ const DEFAULTS: Answers = {
   dailyHours: 6.5,
   days: [1, 2, 3, 4, 5, 6],
   activities: [],
+  equipoVerificacion: null,
+  iphone12mas: null,
 };
 
 const STORAGE_KEY = "minute-data-quiz-v2";
@@ -92,6 +124,10 @@ export default function QuizApp() {
   const [answers, setAnswers] = useState<Answers>(DEFAULTS);
   const [rethink, setRethink] = useState(false);
   const [leadName, setLeadName] = useState("");
+  /** Estado del filtro estricto del paso 1 (verificación del equipo real). */
+  const [guard, setGuard] = useState<Guard>({ kind: "idle" });
+  /** Pista del equipo detectado: "Parece que estás en un iPhone…". */
+  const [deviceHint, setDeviceHint] = useState<string | null>(null);
 
   // Restaurar progreso guardado
   useEffect(() => {
@@ -120,6 +156,18 @@ export default function QuizApp() {
     }
   }, [screen, step, answers]);
 
+  // Pista temprana del equipo real, igual que el validador ("Parece que estás en un iPhone…").
+  useEffect(() => {
+    if (screen !== "quiz" || step !== 0) return;
+    let vivo = true;
+    detectEquipo(900).then((det) => {
+      if (vivo) setDeviceHint(pistaEquipo(det));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [screen, step]);
+
   const plan: WeekPlan | null = useMemo(() => {
     if (!answers.phone) return null;
     return generatePlan({
@@ -131,6 +179,61 @@ export default function QuizApp() {
   }, [answers]);
 
   const update = (patch: Partial<Answers>) => setAnswers((a) => ({ ...a, ...patch }));
+
+  /* ------------------ Paso 1 · filtro estricto de compatibilidad ------------------ */
+
+  /** Cierra el paso 1: guarda la verificación del equipo y avanza al paso 2. */
+  const confirmarEquipo = (
+    det: DeviceDetection,
+    declarado: PhoneChoice,
+    veredicto: EquipoVeredicto,
+    iphone12: boolean | null,
+  ) => {
+    update({
+      phone: declarado,
+      iphone12mas: iphone12,
+      equipoVerificacion: construirRegistro(det, declarado, veredicto.verificacion, iphone12),
+    });
+    setGuard({ kind: "idle" });
+    goNext();
+  };
+
+  /**
+   * El usuario tocó un modelo: se lee el equipo REAL y se compara con lo declarado.
+   * Si no concuerda NO se avanza: se muestra la pantalla de filtro estricto.
+   */
+  const handlePhonePick = async (declarado: PhoneChoice) => {
+    setGuard({ kind: "checking", declarado });
+    const det = await detectEquipo();
+    const veredicto = verificarSeleccion(declarado, det);
+
+    if (veredicto.veredicto !== "ok") {
+      setGuard({ kind: "blocked", declarado, det, veredicto });
+      trackCustomPixel("QuizEquipoNoCompatible", {
+        declarado,
+        motivo: veredicto.motivo ?? "otro_compatible",
+        detectado: det.modelo || det.plataforma,
+      });
+      return;
+    }
+
+    // El iPhone no expone su modelo al navegador → se confirma con el usuario (12 o más nuevo).
+    if (veredicto.requiereConfirmacionIphone) {
+      setGuard({ kind: "confirm-iphone", declarado, det, veredicto });
+      return;
+    }
+
+    confirmarEquipo(det, declarado, veredicto, null);
+  };
+
+  /** "Volver a elegir mi equipo": limpia la selección y regresa al paso 1. */
+  const reintentarEquipo = () => {
+    setGuard({ kind: "idle" });
+    setDeviceHint(null);
+    update({ phone: "", equipoVerificacion: null, iphone12mas: null });
+    // Se vuelve a insinuar el equipo real para que elija la opción correcta.
+    detectEquipo(900).then((d) => setDeviceHint(pistaEquipo(d)));
+  };
 
   const goNext = () => {
     setRethink(false);
@@ -148,11 +251,15 @@ export default function QuizApp() {
     setAnswers(DEFAULTS);
     setStep(0);
     setRethink(false);
+    setGuard({ kind: "idle" });
+    setDeviceHint(null);
     setScreen("landing");
   };
   const startQuiz = () => {
     setAnswers(DEFAULTS);
     setStep(0);
+    setGuard({ kind: "idle" });
+    setDeviceHint(null);
     setScreen("quiz");
     trackPixel("ViewContent", { content_name: "Entrena la IA · Quiz", content_type: "quiz" });
   };
@@ -186,6 +293,9 @@ export default function QuizApp() {
       confirma_compromiso_horas: answers.commitment ?? true,
       acepta_solo_minutos_aprobados: answers.quality ?? true,
       acepta_cero_rostros: answers.noFaces ?? true,
+      // Verificación del equipo real desde el navegador (mismo truco del validador)
+      equipo_verificacion: answers.equipoVerificacion ?? null,
+      iphone_12_o_mas: answers.iphone12mas,
       fit_score: plan.score,
       fecha_envio: new Date().toISOString(),
     };
@@ -292,18 +402,54 @@ export default function QuizApp() {
   const renderStep = () => {
     switch (step) {
       case 0:
+        // Filtro estricto: nada avanza si el equipo real no concuerda con lo declarado.
+        if (guard.kind === "checking") return <DeviceChecking declarado={guard.declarado} />;
+        if (guard.kind === "confirm-iphone") {
+          return (
+            <DeviceIphoneConfirm
+              onYes={() =>
+                confirmarEquipo(guard.det, guard.declarado, guard.veredicto, true)
+              }
+              onNo={() => {
+                update({
+                  phone: guard.declarado,
+                  iphone12mas: false,
+                  equipoVerificacion: construirRegistro(
+                    guard.det,
+                    guard.declarado,
+                    "bloqueado",
+                    false,
+                  ),
+                });
+                setGuard({ kind: "idle" });
+                goNoAplica();
+              }}
+              onBack={reintentarEquipo}
+            />
+          );
+        }
+        if (guard.kind === "blocked") {
+          return (
+            <DeviceBlocked
+              declarado={guard.declarado}
+              det={guard.det}
+              veredicto={guard.veredicto}
+              onRetry={reintentarEquipo}
+              onExit={goNoAplica}
+            />
+          );
+        }
         return (
           <>
             <PhoneStep
               value={answers.phone}
-              onPick={(v) => {
-                update({ phone: v });
-                goNext();
-              }}
+              hint={deviceHint}
+              onPick={handlePhonePick}
               onNoAplica={goNoAplica}
             />
             <p className="mt-4 text-center text-xs text-slate-400">
-              ⓘ Tu respuesta no te descarta: solo verificamos compatibilidad técnica.
+              ⓘ Tu respuesta no te descarta: solo verificamos compatibilidad técnica con el celular
+              desde el que estás entrando.
             </p>
           </>
         );

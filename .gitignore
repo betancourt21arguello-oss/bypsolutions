@@ -4,6 +4,10 @@ node_modules
 # Next.js build cache (aitrainer/quiz) - regenerated on every build
 aitrainer/quiz/.next/cache/
 
+# Informes generados (contienen correos de agentes, cuotas y URLs de video)
+informe_rendimiento_agentes_*.xlsx
+informe_rendimiento_agentes_*.json
+
 # Minute / FirebaseAI collector credentials and generated snapshots
 # (contain account passwords, user emails and time-limited video URLs)
 scripts/firebaseai/credentials.json
