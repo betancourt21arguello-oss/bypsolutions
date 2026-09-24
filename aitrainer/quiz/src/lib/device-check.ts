@@ -64,6 +64,9 @@ const SAM_OK: Record<string, boolean> = {
   "SM-S936": true,
   "SM-S937": true,
   "SM-S938": true,
+  "SM-S942": true,
+  "SM-S947": true,
+  "SM-S948": true,
 };
 
 /** Prefijos de otras marcas → nombre legible, para explicar el bloqueo. */
