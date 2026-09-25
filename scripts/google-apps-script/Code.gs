@@ -51,7 +51,7 @@ function notify_(msg) {
 // ------------------------------------------------------------------
 // Fetch paginado desde Supabase (PostgREST)
 // ------------------------------------------------------------------
-function fetchRecruits_(fromCreatedAt) {
+function fetchRecruits_(fromAccountCreatedAt) {
   var cfg = getProps_();
   if (!cfg.url || !cfg.key) {
     throw new Error(
@@ -61,7 +61,7 @@ function fetchRecruits_(fromCreatedAt) {
 
   var select =
     'full_name,id_number,whatsapp,address,estado,municipio,' +
-    'parroquia,zoom_office,created_at';
+    'parroquia,zoom_office,empowerlink_account_created_at';
 
   var pageSize = 1000;
   var offset = 0;
@@ -70,12 +70,13 @@ function fetchRecruits_(fromCreatedAt) {
   while (true) {
     var params =
       '?select=' + encodeURIComponent(select) +
-      '&order=created_at.asc' +
+      '&empowerlink_account_created_at=not.is.null' +
+      '&order=empowerlink_account_created_at.asc' +
       '&limit=' + pageSize +
       '&offset=' + offset;
 
-    if (fromCreatedAt) {
-      params += '&created_at=gt.' + encodeURIComponent(fromCreatedAt);
+    if (fromAccountCreatedAt) {
+      params += '&empowerlink_account_created_at=gte.' + encodeURIComponent(fromAccountCreatedAt);
     }
 
     var resp = UrlFetchApp.fetch(cfg.url + '/rest/v1/recruits' + params, {
@@ -93,7 +94,7 @@ function fetchRecruits_(fromCreatedAt) {
     if (code === 400 && /column|does not exist/i.test(text)) {
       throw new Error(
         'Falta ejecutar la migración en Supabase ' +
-        '(20240101000019_add_bridge_fields.sql). Detalle: ' +
+        '(20240101000044_empowerlink_registration_queue.sql). Detalle: ' +
         text.slice(0, 300)
       );
     }
@@ -163,8 +164,8 @@ function syncRecruits() {
       if (k) seen[k] = true;
     });
 
-    // 2. Fetch (solo nuevos si hay watermark).
-    var watermark = p.getProperty('LAST_SYNC_CREATED_AT') || '';
+// 2. Fetch solo cuentas creadas por EmpowerLink; usa gte para no perder timestamps iguales.
+    var watermark = p.getProperty('LAST_SYNC_EMPOWERLINK_ACCOUNT_CREATED_AT') || '';
     var rows = fetchRecruits_(watermark || null);
 
     if (rows.length === 0) {
@@ -174,9 +175,16 @@ function syncRecruits() {
 
     // 3. Mapear y filtrar duplicados.
     var newRows = [];
-    var maxCreatedAt = watermark;
+    var maxAccountCreatedAt = watermark;
 
     rows.forEach(function (r) {
+      if (
+        r.empowerlink_account_created_at &&
+        (!maxAccountCreatedAt || String(r.empowerlink_account_created_at) > String(maxAccountCreatedAt))
+      ) {
+        maxAccountCreatedAt = String(r.empowerlink_account_created_at);
+      }
+
       var k = normalizeKey_(r.id_number, r.whatsapp);
       if (k && seen[k]) return; // ya está en la hoja
       if (k) seen[k] = true;    // evita duplicados dentro del lote
@@ -187,19 +195,14 @@ function syncRecruits() {
         return v === null || v === undefined ? '' : v;
       });
       newRows.push(row);
-
-      if (
-        r.created_at &&
-        (!maxCreatedAt || String(r.created_at) > String(maxCreatedAt))
-      ) {
-        maxCreatedAt = String(r.created_at);
-      }
     });
 
     // 4. Escribir en bloque al final de la hoja.
     if (newRows.length > 0) {
       sheet.getRange(lastRow + 1, 1, newRows.length, 11).setValues(newRows);
-      if (maxCreatedAt) p.setProperty('LAST_SYNC_CREATED_AT', maxCreatedAt);
+    }
+    if (maxAccountCreatedAt) {
+      p.setProperty('LAST_SYNC_EMPOWERLINK_ACCOUNT_CREATED_AT', maxAccountCreatedAt);
     }
 
     notify_(

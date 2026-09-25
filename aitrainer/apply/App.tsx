@@ -5,14 +5,18 @@ import {
   supabase,
   HAS_SUPABASE,
   saveApplication,
-  validateDeviceModel,
+  getRegistrationStatus,
 } from "./supabaseClient";
+import { FormState } from "./types";
 import {
-  FormState,
-  ALLOWED_DEVICE_MODELS,
-} from "./types";
+  detectEquipo,
+  mensajeBloqueo,
+  pistaEquipo,
+  type DeviceDetection,
+  type PhoneChoice,
+  verificarSeleccion,
+} from "./device-check";
 import { getRecruiterFromQuery, getReferrerFromQuery, searchRecruits, Recruit } from "./recruiters";
-import { getFallbackRecruiterUrl } from "./fallbackUrls";
 import { VENEZUELA } from "./venezuela";
 import { ZOOM_OFFICES } from "./zoomOffices";
 
@@ -33,7 +37,7 @@ const I18N: Record<string, string> = {
   deviceNoOption: "No, no estoy en el dispositivo de trabajo",
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
-  deviceInvalid: "Este dispositivo no cumple con los requisitos mínimos (iPhone 12+, Samsung S22+, Pixel 6+).",
+  deviceInvalid: "Este dispositivo no cumple con los requisitos (iPhone 12+, Galaxy S21+, Pixel 6+).",
   personalTitle: "Datos Personales",
   fullName: "Nombre y Apellido",
   fullNamePh: "ej. María Rodríguez",
@@ -81,25 +85,36 @@ const I18N: Record<string, string> = {
   next: "Continuar",
   back: "Atrás",
   optional: "Opcional",
-  saveAndContinue: "Guardar y Continuar a EmpowerLink",
+  saveAndContinue: "Guardar y crear mi cuenta en EmpowerLink",
 };
 
 const emptyForm = (): FormState => ({
   step0_accepted: false,
   step0_phone_model: "",
+  step0_device_brand: "",
+  step0_iphone_12_plus: null,
+  step0_device_verification: "",
+  step0_detected_model: "",
+  step0_device_platform: "",
+  step0_device_source: "",
   step2_full_name: "",
   step2_id_number: "",
   step2_whatsapp: "",
   step2_email: "",
+  step2_birth_date: "",
+  step2_adult_confirmed: false,
+  step2_address: "",
   step2_estado: "",
   step2_municipio: "",
   step2_parroquia: "",
   step2_zoom_office: "",
-  step2_environment_type: "",
+  step2_environment_type: "domestic",
   step2_business_name: "",
   step2_referred_by: "",
   step2_refer_id: null,
   step2_recruiter_id: null,
+  step2_consent_accepted: false,
+  step2_commitment_accepted: false,
   ip_address: "",
   user_agent: "",
 });
@@ -108,9 +123,6 @@ const emptyForm = (): FormState => ({
 // Recruiter redirect-URL caching
 // ============================================================
 const RECRUITER_URL_STORAGE_KEY = "byp_apply_recruiter_url";
-
-const DEFAULT_RECRUITER_URL =
-  "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA";
 
 function cacheRecruiterUrl(url: string | null): void {
   if (!url) return;
@@ -121,20 +133,11 @@ function cacheRecruiterUrl(url: string | null): void {
   }
 }
 
-function getCachedRecruiterUrl(): string | null {
-  try {
-    return localStorage.getItem(RECRUITER_URL_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
 export default function App() {
   const [step, setStep] = useState<Step>(0);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [recruiterSupUrl, setRecruiterSupUrl] = useState<string | null>(null);
   const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
   const [zoomOfficeMode, setZoomOfficeMode] = useState<"write" | "select">("write");
@@ -143,10 +146,21 @@ export default function App() {
   const [showReferrerOptions, setShowReferrerOptions] = useState(false);
   const [referrerResults, setReferrerResults] = useState<Recruit[]>([]);
   const referrerRef = useRef<HTMLDivElement>(null);
+  const [deviceDetection, setDeviceDetection] = useState<DeviceDetection | null>(null);
+  const [deviceHint, setDeviceHint] = useState<string | null>(null);
+  const [deviceChecking, setDeviceChecking] = useState(false);
+  const [applicationId, setApplicationId] = useState<string | null>(null);
+  const [registrationStatus, setRegistrationStatus] = useState<string | null>(null);
+  const [registrationEmailSent, setRegistrationEmailSent] = useState(false);
+  const applicationStorageKey = "byp_apply_application_id";
 
   useEffect(() => {
     const ua = navigator.userAgent;
     setForm((f) => ({ ...f, user_agent: ua }));
+    detectEquipo().then((detection) => {
+      setDeviceDetection(detection);
+      setDeviceHint(pistaEquipo(detection));
+    });
     fetch("https://api.ipify.org?format=json")
       .then((r) => r.json())
       .then((d) => setForm((f) => ({ ...f, ip_address: d.ip || "" })))
@@ -159,7 +173,6 @@ export default function App() {
       .then((r) => {
         if (r) {
           setForm((f) => ({ ...f, step2_recruiter_id: r.id }));
-          setRecruiterSupUrl(r.Sup_URL || null);
           cacheRecruiterUrl(r.Sup_URL || null);
         }
       })
@@ -176,6 +189,33 @@ export default function App() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const id = localStorage.getItem(applicationStorageKey);
+    if (!id) return;
+    setApplicationId(id);
+    setStep("done");
+    let active = true;
+    const checkStatus = async () => {
+      try {
+        const status = await getRegistrationStatus(id);
+        if (!active || !status) return;
+        setRegistrationStatus(status.status);
+        setRegistrationEmailSent(Boolean(status.emailSentAt));
+        if (status.status === "created" || status.status === "failed" || status.status === "already-existing" || status.status === "needs-review") {
+          setStep("done");
+        }
+      } catch {
+        // La pantalla de estado seguirá mostrando que la solicitud está pendiente.
+      }
+    };
+    void checkStatus();
+    const timer = window.setInterval(checkStatus, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [applicationId]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -195,27 +235,76 @@ export default function App() {
     []
   );
 
+  const handleDeviceChoice = useCallback(async (choice: PhoneChoice) => {
+    setDeviceChecking(true);
+    setError(null);
+    const detection = await detectEquipo();
+    const verdict = verificarSeleccion(choice, detection);
+    setDeviceDetection(detection);
+    if (verdict.veredicto !== "ok") {
+      setError(mensajeBloqueo(choice, verdict));
+      setDeviceChecking(false);
+      return;
+    }
+    if (verdict.requiereConfirmacionIphone) {
+      update({
+        step0_device_brand: choice,
+        step0_phone_model: "",
+        step0_detected_model: detection.modelo || "iPhone (modelo no expuesto)",
+        step0_device_platform: detection.plataforma,
+        step0_device_source: detection.fuente,
+        step0_iphone_12_plus: null,
+      });
+    } else {
+      update({
+        step0_device_brand: choice,
+        step0_phone_model: detection.modelo || "",
+        step0_detected_model: detection.modelo || "",
+        step0_device_platform: detection.plataforma,
+        step0_device_source: detection.fuente,
+        step0_device_verification: verdict.verificacion,
+        step0_iphone_12_plus: null,
+      });
+    }
+    setDeviceChecking(false);
+  }, [update]);
+
   const validateStep0 = useCallback((): boolean => {
     if (!form.step0_accepted) {
       setError("Debes confirmar que usas el dispositivo de trabajo.");
       return false;
     }
-    if (!form.step0_phone_model) {
-      setError("Selecciona o captura un modelo de dispositivo.");
+    if (!form.step0_device_brand) {
+      setError("Selecciona el tipo de dispositivo que usarás para trabajar.");
       return false;
     }
-    const v = validateDeviceModel(form.step0_phone_model);
-    if (v === "invalid") {
+    if (form.step0_device_brand === "iphone" && form.step0_iphone_12_plus !== true) {
+      setError("Confirma que tu iPhone es 12 o más nuevo para continuar.");
+      return false;
+    }
+    if (form.step0_device_verification === "bloqueado") {
       setError(I18N.deviceInvalid);
-      setStep("closed");
+      return false;
+    }
+    if (!form.step0_device_platform) {
+      setError("No pudimos verificar el dispositivo. Recarga la página desde tu celular.");
       return false;
     }
     return true;
   }, [form]);
 
+  const confirmIphone12 = useCallback((confirmed: boolean) => {
+    update({
+      step0_iphone_12_plus: confirmed,
+      step0_phone_model: confirmed ? "iPhone 12 o superior" : "",
+      step0_device_verification: confirmed ? "no_verificable" : "bloqueado",
+    });
+    if (!confirmed) setError("Tu iPhone no cumple el requisito mínimo. Debes usar un iPhone 12 o más nuevo.");
+  }, [update]);
+
   const validateStep1 = useCallback((): boolean => {
-    if (!form.step2_full_name.trim()) {
-      setError(I18N.fieldRequired);
+    if (form.step2_full_name.trim().split(/\s+/).filter(Boolean).length < 2) {
+      setError("Ingresa tu nombre y al menos un apellido.");
       return false;
     }
     if (!form.step2_id_number.trim()) {
@@ -224,6 +313,22 @@ export default function App() {
     }
     if (!form.step2_whatsapp.trim() || !form.step2_whatsapp.startsWith("+58")) {
       setError(I18N.invalidWhatsapp);
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.step2_email.trim())) {
+      setError(I18N.invalidEmail);
+      return false;
+    }
+    if (!form.step2_birth_date) {
+      setError("Selecciona tu fecha de nacimiento.");
+      return false;
+    }
+    if (!form.step2_adult_confirmed) {
+      setError("Debes confirmar que tienes 18 años o más.");
+      return false;
+    }
+    if (!form.step2_address.trim()) {
+      setError("Ingresa la dirección donde se enviará tu equipo.");
       return false;
     }
     return true;
@@ -242,15 +347,8 @@ export default function App() {
       setError("Selecciona tu parroquia.");
       return false;
     }
-    if (!form.step2_environment_type) {
-      setError(I18N.fieldRequired);
-      return false;
-    }
-    if (
-      form.step2_environment_type === "commercial" &&
-      !form.step2_business_name.trim()
-    ) {
-      setError("Indica el nombre y rubro del negocio.");
+    if (form.step2_environment_type !== "domestic") {
+      setError("Este registro es para grabación en entorno residencial.");
       return false;
     }
     return true;
@@ -261,32 +359,16 @@ export default function App() {
       setError("Selecciona tu oficina de retiro ZOOM.");
       return false;
     }
+    if (!form.step2_commitment_accepted) {
+      setError("Confirma que puedes cumplir el compromiso de grabación.");
+      return false;
+    }
+    if (!form.step2_consent_accepted) {
+      setError("Acepta la política de tratamiento de datos y el contacto por WhatsApp.");
+      return false;
+    }
     return true;
   }, [form]);
-
-  const resolveRecruiterUrl = useCallback(async (): Promise<string | null> => {
-    if (supabase) {
-      try {
-        const r = await getRecruiterFromQuery(supabase);
-        if (r?.Sup_URL) {
-          cacheRecruiterUrl(r.Sup_URL);
-          return r.Sup_URL;
-        }
-      } catch {
-        /* continue */
-      }
-    }
-    if (recruiterSupUrl) return recruiterSupUrl;
-    const cached = getCachedRecruiterUrl();
-    if (cached) return cached;
-    const params = new URLSearchParams(window.location.search);
-    const reclutador = params.get("reclutador");
-    if (reclutador) {
-      const fallbackUrl = getFallbackRecruiterUrl(reclutador);
-      if (fallbackUrl) return fallbackUrl;
-    }
-    return DEFAULT_RECRUITER_URL;
-  }, [recruiterSupUrl]);
 
   const submitForm = useCallback(async () => {
     setSubmitting(true);
@@ -296,57 +378,53 @@ export default function App() {
       full_name: form.step2_full_name,
       id_number: form.step2_id_number,
       whatsapp: form.step2_whatsapp,
-      email: form.step2_email || null,
+      email: form.step2_email,
+      birth_date: form.step2_birth_date,
+      adult_confirmed: form.step2_adult_confirmed,
+      address: form.step2_address,
+      empowerlink_consent_accepted: form.step2_consent_accepted,
+      empowerlink_commitment_accepted: form.step2_commitment_accepted,
+      empowerlink_consent_version: "cookies-v4-a1",
       estado: form.step2_estado,
       municipio: form.step2_municipio,
       parroquia: form.step2_parroquia,
       zoom_office: form.step2_zoom_office,
-      environment_type: form.step2_environment_type,
+      environment_type: "domestic",
       business_name: form.step2_business_name || null,
       referred_by: form.step2_referred_by || null,
       refer_id: form.step2_refer_id || null,
       recruiter_id: form.step2_recruiter_id,
+      device_brand: form.step0_device_brand,
+      detected_device_model: form.step0_detected_model,
+      device_platform: form.step0_device_platform,
+      device_detection_source: form.step0_device_source,
+      device_verification: form.step0_device_verification,
       phone_model: form.step0_phone_model,
       ip_address: form.ip_address,
       user_agent: form.user_agent,
       created_at: new Date().toISOString(),
     };
 
-    // 1. Guardar en Supabase es OBLIGATORIO: si falla NO redirigimos.
-    //    El candidato se queda en el paso 4 y puede reintentar con el CTA.
     try {
-      const savedId: string | null = await saveApplication(payload);
+      const savedId = await saveApplication(payload);
       if (!savedId) {
         throw new Error("La solicitud se envió pero no se recibió confirmación de guardado.");
       }
+      localStorage.setItem(applicationStorageKey, savedId);
+      setApplicationId(savedId);
+      setRegistrationStatus("pending");
+      setRegistrationEmailSent(false);
     } catch (e: any) {
-      const detail =
-        e && typeof e.message === "string"
-          ? e.message.slice(0, 180)
-          : "error desconocido";
+      const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
       console.error("saveApplication failed:", e);
       setSubmitting(false);
-      setError(
-        "No pudimos guardar tu solicitud. Verifica tu conexión a internet y vuelve a intentarlo. Detalle: " +
-          detail
-      );
+      setError("No pudimos guardar tu solicitud. Verifica tu conexión a internet y vuelve a intentarlo. Detalle: " + detail);
       return;
     }
 
-    // 2. Guardado exitoso: mostrar el loading screen mientras redirigimos.
-    setStep("submitting");
-
-    const redirectUrl = await resolveRecruiterUrl();
-    if (redirectUrl) {
-      setTimeout(() => {
-        try {
-          window.location.assign(redirectUrl);
-        } catch (e) {
-          console.warn("redirect failed:", e);
-        }
-      }, 1500);
-    }
-  }, [form, resolveRecruiterUrl]);
+    setSubmitting(false);
+    setStep("done");
+  }, [form]);
 
   const next = useCallback(async () => {
     setError(null);
@@ -369,12 +447,6 @@ export default function App() {
     setError(null);
     if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
-
-  const reset = useCallback(() => {
-    setForm(emptyForm());
-    setStep(0);
-    setError(null);
-  }, []);
 
   const totalSteps = 4;
   const currentStepNum =
@@ -502,7 +574,10 @@ export default function App() {
                     type="radio"
                     name="device_accept"
                     checked={form.step0_accepted === accepted}
-                    onChange={() => update({ step0_accepted: accepted })}
+                    onChange={() => {
+                      update({ step0_accepted: accepted });
+                      if (!accepted) setError("Debes completar este formulario desde el dispositivo que usarás para trabajar.");
+                    }}
                     className="mt-1 h-5 w-5 accent-[#7257c7]"
                   />
                   <span className="text-sm font-medium">
@@ -514,24 +589,48 @@ export default function App() {
 
             {form.step0_accepted && (
               <div className="mt-5 space-y-4 fade-in">
-                <div>
-                  <label className="label block mb-2">
-                    {I18N.deviceSelectPh}
-                  </label>
-                  <select
-                    className="field"
-                    value={form.step0_phone_model}
-                    onChange={(e) => update({ step0_phone_model: e.target.value })}
-                  >
-                    <option value="">{I18N.deviceSelectPh}</option>
-                    {ALLOWED_DEVICE_MODELS.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
+                {deviceHint && (
+                  <p className="text-xs text-center" style={{ color: "var(--muted)" }}>{deviceHint}</p>
+                )}
+                {!form.step0_device_brand && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {([
+                      ["iphone", "iPhone 12+", "🍎"],
+                      ["samsung", "Galaxy S21+", "📱"],
+                      ["pixel", "Google Pixel 6+", "🤖"],
+                    ] as const).map(([choice, label, icon]) => (
+                      <button
+                        key={choice}
+                        type="button"
+                        disabled={deviceChecking}
+                        onClick={() => void handleDeviceChoice(choice)}
+                        className="card-select text-center py-4 text-sm font-semibold disabled:opacity-60"
+                      >
+                        <span className="block text-2xl">{icon}</span>
+                        <span className="mt-1 block">{label}</span>
+                      </button>
                     ))}
-                    <option value="other">{I18N.deviceNotAdequate}</option>
-                  </select>
-                </div>
+                  </div>
+                )}
+                {deviceChecking && (
+                  <p className="text-center text-sm" style={{ color: "var(--muted)" }}>Verificando tu equipo…</p>
+                )}
+                {form.step0_device_brand === "iphone" && (
+                  <div className="rounded-xl border p-4" style={{ borderColor: "var(--line)", background: "rgba(255,255,255,0.7)" }}>
+                    <p className="text-sm font-semibold">¿Tu iPhone es 12 o más nuevo?</p>
+                    <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>El navegador no muestra el modelo exacto del iPhone.</p>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <button type="button" onClick={() => confirmIphone12(true)} className="btn btn-primary justify-center">Sí, es iPhone 12+</button>
+                      <button type="button" onClick={() => confirmIphone12(false)} className="btn btn-ghost justify-center">No, es más antiguo</button>
+                    </div>
+                    <button type="button" onClick={() => update({ step0_device_brand: "", step0_phone_model: "", step0_device_verification: "" })} className="mt-3 text-xs underline" style={{ color: "var(--muted)" }}>Cambiar equipo</button>
+                  </div>
+                )}
+                {form.step0_device_brand && form.step0_device_brand !== "iphone" && (
+                  <p className="text-center text-sm font-semibold" style={{ color: "var(--good)" }}>
+                    Equipo verificado: {form.step0_detected_model || `detectado: ${deviceDetection?.plataforma || "dispositivo compatible"}`}
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -568,6 +667,43 @@ export default function App() {
                   onChange={(e) => update({ step2_whatsapp: e.target.value })}
                 />
               </div>
+              <div>
+                <label className="label block mb-1">Correo electrónico</label>
+                <input
+                  className="field"
+                  type="email"
+                  placeholder="tu@correo.com"
+                  value={form.step2_email}
+                  onChange={(e) => update({ step2_email: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">Fecha de nacimiento</label>
+                <input
+                  className="field"
+                  type="date"
+                  value={form.step2_birth_date}
+                  onChange={(e) => update({ step2_birth_date: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1">Dirección de entrega</label>
+                <input
+                  className="field"
+                  placeholder="Calle, número, apartamento o referencia"
+                  value={form.step2_address}
+                  onChange={(e) => update({ step2_address: e.target.value })}
+                />
+              </div>
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.step2_adult_confirmed}
+                  onChange={(e) => update({ step2_adult_confirmed: e.target.checked })}
+                  className="mt-1 h-4 w-4 accent-[#7257c7]"
+                />
+                <span>Confirmo que tengo 18 años o más.</span>
+              </label>
               <div ref={referrerRef} className="relative">
                 <label className="label block mb-1">
                   {I18N.referredBy}{" "}
@@ -676,41 +812,11 @@ export default function App() {
 
               <div>
                 <label className="label block mb-2">{I18N.environmentType}</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => update({ step2_environment_type: "domestic" })}
-                    className={clsx(
-                      "card-select text-center py-4 text-sm font-semibold",
-                      form.step2_environment_type === "domestic" && "active"
-                    )}
-                  >
-                    {I18N.domesticEnv}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => update({ step2_environment_type: "commercial" })}
-                    className={clsx(
-                      "card-select text-center py-4 text-sm font-semibold",
-                      form.step2_environment_type === "commercial" && "active"
-                    )}
-                  >
-                    {I18N.commercialEnv}
-                  </button>
+                <div className="rounded-xl border p-4 text-sm" style={{ borderColor: "var(--line)", background: "rgba(255,255,255,0.7)" }}>
+                  <p className="font-semibold">{I18N.domesticEnv}</p>
+                  <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>La cuenta EmpowerLink de este proceso se registra únicamente para grabación en casa.</p>
                 </div>
               </div>
-
-              {form.step2_environment_type === "commercial" && (
-                <div className="fade-in">
-                  <label className="label block mb-1">{I18N.businessName}</label>
-                  <input
-                    className="field"
-                    placeholder={I18N.businessNamePh}
-                    value={form.step2_business_name}
-                    onChange={(e) => update({ step2_business_name: e.target.value })}
-                  />
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -833,7 +939,27 @@ export default function App() {
                 </div>
               )}
 
-            <div className="mt-6 pt-4" style={{ borderTop: "1px solid var(--line)" }}>
+              <div className="space-y-3">
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.step2_commitment_accepted}
+                    onChange={(e) => update({ step2_commitment_accepted: e.target.checked })}
+                    className="mt-1 h-4 w-4 accent-[#7257c7]"
+                  />
+                  <span>Confirmo que puedo cumplir el compromiso mínimo de 50 horas mensuales de grabación.</span>
+                </label>
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.step2_consent_accepted}
+                    onChange={(e) => update({ step2_consent_accepted: e.target.checked })}
+                    className="mt-1 h-4 w-4 accent-[#7257c7]"
+                  />
+                  <span>Acepto la Política de Tratamiento de Datos y autorizo el contacto por WhatsApp para coordinar mi participación.</span>
+                </label>
+              </div>
+              <div className="mt-6 pt-4" style={{ borderTop: "1px solid var(--line)" }}>
               <h3 className="text-sm font-bold mb-2">{I18N.summaryTitle}</h3>
               <p className="text-xs mb-3" style={{ color: "var(--muted)" }}>
                 {I18N.summarySubtitle}
@@ -843,7 +969,10 @@ export default function App() {
                 <p><span className="font-semibold">Cédula:</span> {form.step2_id_number}</p>
                 <p><span className="font-semibold">Teléfono:</span> {form.step2_whatsapp}</p>
                 <p><span className="font-semibold">Ubicación:</span> {form.step2_parroquia}, {form.step2_municipio}, {form.step2_estado}</p>
-                <p><span className="font-semibold">Entorno:</span> {form.step2_environment_type === "commercial" ? "Comercial" : "Doméstico"}</p>
+                <p><span className="font-semibold">Correo:</span> {form.step2_email}</p>
+                <p><span className="font-semibold">Fecha de nacimiento:</span> {form.step2_birth_date}</p>
+                <p><span className="font-semibold">Dirección:</span> {form.step2_address}</p>
+                <p><span className="font-semibold">Entorno:</span> Residencial</p>
                 <p><span className="font-semibold">Oficina ZOOM:</span> {form.step2_zoom_office}</p>
               </div>
             </div>
@@ -875,6 +1004,46 @@ export default function App() {
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {step === "done" && (
+          <div className="glass rounded-2xl p-8 text-center fade-in">
+            <div className="text-5xl mb-4">
+              {registrationStatus === "created" ? "✅" : registrationStatus === "failed" || registrationStatus === "already-existing" || registrationStatus === "needs-review" ? "⚠️" : "⏳"}
+            </div>
+            <h2 className="text-xl font-bold mb-2">
+              {registrationStatus === "created"
+                ? "Tu cuenta de EmpowerLink fue creada"
+                : registrationStatus === "failed"
+                  ? "Tu cuenta todavía no pudo crearse"
+                  : registrationStatus === "needs-review"
+                    ? "Tu solicitud necesita revisión"
+                    : registrationStatus === "already-existing"
+                    ? "Ese correo ya tiene una cuenta"
+                    : "Estamos creando tu cuenta"}
+            </h2>
+            <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
+              {registrationStatus === "created"
+                ? registrationEmailSent
+                  ? "Revisa el correo que te envió EmpowerLink para confirmar tu cuenta. Después ingresa al portal para hacer la capacitación, el examen y la firma."
+                  : "Tu cuenta fue creada. Ingresa al portal de EmpowerLink para hacer la capacitación, el examen y la firma."
+                : registrationStatus === "failed"
+                  ? "Tu solicitud quedó guardada y nuestro equipo podrá revisarla. No continúes en EmpowerLink hasta recibir una actualización."
+                  : registrationStatus === "needs-review"
+                    ? "Tu solicitud quedó guardada, pero falta información para crear la cuenta. Nuestro equipo la revisará."
+                    : registrationStatus === "already-existing"
+                    ? "Ingresa a EmpowerLink con ese correo e intenta iniciar sesión. No se creará una cuenta duplicada."
+                    : "La solicitud está guardada. El procesamiento se realiza en segundo plano; no cierres esta página si quieres ver el estado."}
+            </p>
+            {registrationStatus === "created" && (
+              <a className="btn btn-primary" href="https://app.empowerlinkbpo.com/app" target="_blank" rel="noreferrer">
+                Entrar al portal de EmpowerLink
+              </a>
+            )}
+            <p className="mt-5 text-xs" style={{ color: "var(--muted)" }}>
+              Estado: {registrationStatus || "pending"}
+            </p>
           </div>
         )}
 

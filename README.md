@@ -102,6 +102,27 @@ DATABASE_URL=postgresql://usuario:contraseña@localhost:5432/nombre_bd
 NEXT_PUBLIC_API_URL=https://api.crmbyp.com
 ```
 
+## Apply → EmpowerLink
+
+La aplicación `aitrainer/apply` guarda la solicitud en Supabase y la deja en estado `pending`. Un workflow independiente procesa las solicitudes pendientes cada cinco minutos, crea la cuenta de EmpowerLink en modo residencial y marca `empowerlink_account_created_at` únicamente después de la confirmación del portal.
+
+### Requisitos de despliegue
+
+1. Aplicar `supabase/migrations/20240101000044_empowerlink_registration_queue.sql` en Supabase.
+2. Configurar en GitHub Actions → Settings → Secrets and variables → Actions:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `EMPOWERLINK_DEFAULT_PASSWORD`
+3. No agregar esas credenciales a `VITE_*`, al repositorio ni al navegador. La contraseña compartida solo existe como secreto del runner.
+4. El flujo queda bloqueado hasta que EmpowerLink autorice expresamente la creación automatizada y se publique el texto de consentimiento correspondiente.
+5. Verificar el worker manualmente desde GitHub Actions → **EmpowerLink account creation** → **Run workflow** antes de depender únicamente del horario.
+
+El worker se detiene después de la pantalla de cuenta creada. El applicant realiza personalmente la activación de correo, capacitación, examen y firma.
+
+### Sincronización con Google Sheets
+
+`Code.gs` consulta únicamente filas con `empowerlink_account_created_at IS NOT NULL` y usa ese timestamp como watermark. Los registros pendientes, fallidos o en revisión nunca se envían a la hoja.
+
 ## Notas de Integración
 
 El módulo **gana-con-ia** es un proyecto Next.js independiente integrado al proyecto principal.

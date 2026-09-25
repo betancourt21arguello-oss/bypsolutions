@@ -1,0 +1,12 @@
+{
+  "name": "byp-empowerlink-registration-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.109.0",
+    "playwright": "^1.47.0"
+  }
+}

@@ -15,7 +15,7 @@ export async function uploadFileToSupabase(
   file: File
 ): Promise<string> {
   if (!supabase) throw new Error("Supabase not configured");
-  const { data, error } = await supabase.storage.from(bucket).upload(path, file, {
+  const { error } = await supabase.storage.from(bucket).upload(path, file, {
     cacheControl: "3600",
     upsert: true,
   });
@@ -135,6 +135,27 @@ export async function saveApplication(
     throw new Error("El RPC submit_application no devolvió un id de registro.");
   }
   return data as string;
+}
+
+export interface RegistrationStatus {
+  status: string;
+  accountCreatedAt: string | null;
+  emailSentAt: string | null;
+}
+
+export async function getRegistrationStatus(id: string): Promise<RegistrationStatus | null> {
+  if (!supabase) throw new Error("Supabase not configured");
+  const { data, error } = await supabase.rpc("get_empowerlink_registration_status", {
+    p_id: id,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) return null;
+  return {
+    status: String(row.registration_status || "pending"),
+    accountCreatedAt: row.account_created_at || null,
+    emailSentAt: row.email_sent_at || null,
+  };
 }
 
 export function validateDeviceModel(model: string): "valid" | "invalid" | "unknown" {
