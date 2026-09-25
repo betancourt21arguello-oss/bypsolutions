@@ -16,6 +16,7 @@ const supabase = createClient(supabaseUrl, serviceRoleKey, {
 const log = (message) => console.log(`[empowerlink-registration] ${message}`);
 const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 const digits = (value) => String(value ?? '').replace(/\D/g, '');
+const VERDICT_IDS = ['verdictOk', 'verdictAmbar', 'verdictNo', 'verdictBloqueo'];
 
 function phoneForEmpower(value) {
   let result = digits(value);
@@ -31,7 +32,23 @@ function splitName(fullName) {
 function parseBirthDate(value) {
   const match = clean(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) throw new Error('La fecha de nacimiento no tiene el formato esperado.');
-  return { day: match[3], month: match[2], year: match[1] };
+  const [, year, month, day] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (
+    date.getUTCFullYear() !== Number(year) ||
+    date.getUTCMonth() !== Number(month) - 1 ||
+    date.getUTCDate() !== Number(day)
+  ) {
+    throw new Error('La fecha de nacimiento no existe en el calendario.');
+  }
+  return { day: String(Number(day)), month: String(Number(month)), year: String(Number(year)) };
+}
+function isAdultBirthDate(birth) {
+  const today = new Date();
+  let age = today.getUTCFullYear() - Number(birth.year);
+  const monthDelta = today.getUTCMonth() + 1 - Number(birth.month);
+  if (monthDelta < 0 || (monthDelta === 0 && today.getUTCDate() < Number(birth.day))) age -= 1;
+  return age >= 18;
 }
 function workerUserAgent(row) {
   const ua = clean(row.user_agent);
@@ -53,13 +70,30 @@ async function selectByLabel(page, selector, label) {
 async function acceptCookies(page) {
   const banner = page.locator('#el-ck-banner');
   if (await banner.isVisible().catch(() => false)) {
-    await page.locator('#ck1-ok').click({ timeout: 5000 }).catch(() => {});
+    await page.locator('#ck1-ok, #ck1-ok button, button#ck1-ok').first().click({ timeout: 5000 }).catch(() => {});
   }
   const gate = page.locator('#gateCk');
   if (await gate.isVisible().catch(() => false)) {
-    await page.locator('#gateAceptar').click({ timeout: 5000 });
-    await page.waitForLoadState('load');
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'load', timeout: 20000 }),
+      page.locator('#gateAceptar').click({ timeout: 5000 }),
+    ]);
+    await page.waitForFunction(() => {
+      const node = document.getElementById('gateCk');
+      return !node || getComputedStyle(node).display === 'none' || node.hidden;
+    }, { timeout: 10000 }).catch(() => {});
   }
+}
+async function waitForPortalVerdict(page) {
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    for (const id of VERDICT_IDS) {
+      const locator = page.locator(`#${id}`);
+      if (await locator.count() && await locator.isVisible().catch(() => false)) return id;
+    }
+    await page.waitForTimeout(250);
+  }
+  throw new Error('EmpowerLink no mostró un resultado de verificación de equipo.');
 }
 async function mark(id, patch) {
   const { error } = await supabase.from('recruits').update(patch).eq('id', id);
@@ -126,6 +160,10 @@ async function createAccount(row) {
   }
   const { pnom, pape, sape } = splitName(row.full_name);
   const birth = parseBirthDate(row.birth_date);
+  if (!isAdultBirthDate(birth)) {
+    await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: 'La fecha de nacimiento indica que la persona es menor de 18 años.' });
+    return;
+  }
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     userAgent: workerUserAgent(row),
@@ -139,11 +177,21 @@ async function createAccount(row) {
     const option = row.device_brand === 'iphone' ? '#optIphone' : row.device_brand === 'pixel' ? '#optPixel' : '#optGalaxy';
     await page.locator(option).click();
     await page.locator('#btnSi').click();
-    await page.locator('#verdictOk:not([hidden])').waitFor({ state: 'visible', timeout: 15000 });
+    const verdict = await waitForPortalVerdict(page);
+    if (verdict === 'verdictAmbar') {
+      await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: 'El portal detectó un equipo compatible distinto al seleccionado.' });
+      return;
+    }
+    if (verdict !== 'verdictOk') {
+      const detail = clean(await page.locator(`#${verdict}`).innerText()).slice(0, 180);
+      await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: `EmpowerLink no habilitó el registro: ${detail}` });
+      return;
+    }
     await page.locator('#continuar').click();
     await page.waitForURL(/registro\.html/i, { timeout: 30000 });
     await page.waitForLoadState('load');
     await acceptCookies(page);
+    await page.locator('[data-paso="1"]:not([hidden])').waitFor({ state: 'visible', timeout: 20000 });
     await page.locator('#pnom').waitFor({ state: 'visible', timeout: 20000 });
     const email = page.locator('#email');
     if (await email.getAttribute('readonly') !== null) await email.evaluate((node) => node.removeAttribute('readonly'));
@@ -152,6 +200,12 @@ async function createAccount(row) {
     if (sape) await page.locator('#sape').fill(sape);
     await email.fill(clean(row.email));
     await page.locator('#password').fill(defaultPassword);
+    await page.locator('#nacDia').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#nacMes').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#nacAnio').waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#nacDia option').nth(1).waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#nacMes option').nth(1).waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#nacAnio option').nth(1).waitFor({ state: 'attached', timeout: 10000 });
     await page.locator('#nacDia').selectOption(birth.day);
     await page.locator('#nacMes').selectOption(birth.month);
     await page.locator('#nacAnio').selectOption(birth.year);
