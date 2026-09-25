@@ -953,7 +953,7 @@ export default function App() {
                     onChange={(e) => update({ step2_commitment_accepted: e.target.checked })}
                     className="mt-1 h-4 w-4 accent-[#7257c7]"
                   />
-                  <span>Confirmo que puedo cumplir el compromiso mínimo de 50 horas mensuales de grabación.</span>
+                  <span>Confirmo que puedo cumplir el compromiso mínimo de 100 horas mensuales de grabación.</span>
                 </label>
                 <label className="flex items-start gap-3 text-sm">
                   <input
