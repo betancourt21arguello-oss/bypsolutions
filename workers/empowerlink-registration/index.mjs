@@ -221,8 +221,25 @@ async function createAccount(row) {
     else await page.locator('#ciudad').fill(clean(row.municipio));
     await page.locator('#parroquia').fill(clean(row.parroquia));
     await page.locator('#direccion').fill(clean(row.address));
-    await page.locator('#entorno').selectOption('residencial');
-    await page.locator('#compromiso50').check();
+
+    // En contextos BPO tipo partner, el portal oculta el selector de entorno y
+    // deja fijo el valor residencial. No se debe interactuar con un select oculto.
+    const environment = page.locator('#entorno');
+    const environmentField = page.locator('#campoEntorno');
+    if (await environmentField.isVisible().catch(() => false)) {
+      await environment.selectOption('residencial');
+    } else {
+      const environmentValue = await environment.inputValue().catch(() => '');
+      if (environmentValue !== 'residencial') {
+        throw new Error('EmpowerLink ocultó el entorno de grabación y no dejó el valor residencial.');
+      }
+    }
+
+    // El compromiso de 50 horas solo aplica a ciertos contextos BPO. Si el
+    // portal lo oculta, no es un campo que el worker deba forzar.
+    if (await page.locator('#compCheck').isVisible().catch(() => false)) {
+      await page.locator('#compromiso50').check();
+    }
     await page.locator('#aceptaPolitica').check();
     await page.locator('#btn').click();
     await page.locator('#msg.show').waitFor({ state: 'visible', timeout: 120000 });
