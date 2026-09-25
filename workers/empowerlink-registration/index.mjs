@@ -4,7 +4,11 @@ import { chromium } from 'playwright';
 const supabaseUrl = process.env.SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const defaultPassword = process.env.EMPOWERLINK_DEFAULT_PASSWORD;
-const BATCH_SIZE = 5;
+// El dispatch desde Supabase fija EMPOWERLINK_BATCH_SIZE=1 para atender la
+// fila que acaba de entrar en segundos; el cron usa el lote completo.
+const BATCH_SIZE = Number(process.env.EMPOWERLINK_BATCH_SIZE) > 0
+  ? Number(process.env.EMPOWERLINK_BATCH_SIZE)
+  : 5;
 
 if (!supabaseUrl || !serviceRoleKey || !defaultPassword) {
   throw new Error('Faltan SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o EMPOWERLINK_DEFAULT_PASSWORD.');
