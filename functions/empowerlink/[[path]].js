@@ -92,21 +92,39 @@ const STRIP_RESPONSE_HEADERS = [
   "x-nf-request-id",
 ];
 
-// La CSP del upstream esta pensada para su propio dominio. Ours permite lo
-// minimo que el portal necesita ahora que se sirve desde aqui: sus scripts
-// inline, el SDK de Supabase (auth + REST + realtime) y las fuentes.
+// CSP: replicamos LITERALMENTE la del propio portal, en vez de escribir una a
+// mano "con lo que creo que necesita".
+//
+// Mi primera version permitia solo 'self', 'unsafe-inline' y jsdelivr. Parecia
+// suficiente, pero assets/js/analytics.js tambien carga el pixel de Meta, el
+// de Google Ads y el de TikTok, y los tres quedaron bloqueados con:
+//
+//   Loading the script 'https://connect.facebook.net/...' violates the
+//   following Content Security Policy directive: "script-src 'self'
+//   'unsafe-inline' https://cdn.jsdelivr.net"
+//
+// Ademas el portal puede anadir etiquetas de marketing nuevas en cualquier
+// momento, y esta lista se quedaria obsoleta en silencio. Copiarla significa
+// que el proxy respeta exactamente lo que el upstream considera aceptable.
+//
+// Unico cambio respecto al original: 'frame-ancestors' sigue siendo 'self',
+// que aqui ya nos sirve, porque el iframe y la pagina padre se sirven desde el
+// MISMO origen (bypsolutionsbpo.com). 'upgrade-insecure-requests' tambien se
+// mantiene, ya que el sitio es https.
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'self'",
-  "form-action 'self'",
-  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+  "upgrade-insecure-requests",
+  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://connect.facebook.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://analytics.tiktok.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://*.supabase.co",
-  "media-src 'self' blob: https://*.supabase.co",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "img-src 'self' data: blob: https://www.facebook.com https://*.supabase.co https://www.google.com https://www.google.com.co https://www.google.co.ve https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://analytics.tiktok.com",
+  "media-src 'self' blob: https://*.supabase.co https://pub-41ce403a1e6c428f87520adfd699204f.r2.dev",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://connect.facebook.net https://www.facebook.com https://www.google.com https://www.google.com.co https://www.google.co.ve https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://analytics.tiktok.com",
+  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+  "form-action 'self'",
 ].join("; ");
 
 // Opera sobre el path RELATIVO al prefijo (ya decodificado y sin slash

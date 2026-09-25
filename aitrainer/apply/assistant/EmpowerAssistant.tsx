@@ -17,7 +17,8 @@
 // ============================================================
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Circle, Copy, ExternalLink, Loader2 } from "lucide-react";
+import clsx from "clsx";
+import { Copy, ExternalLink } from "lucide-react";
 import type { FormState } from "../types";
 import { markEmpowerlinkAccountCreated } from "../supabaseClient";
 import { buildPrefillSummary, buildPrefillValues } from "./prefill";
@@ -116,71 +117,123 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
       /* clipboard bloqueado: el valor ya esta visible en pantalla */
     }
   };
+  const doneCount = MILESTONES.filter((m) => milestones.has(m.key)).length;
+  const isCurrentKey = (key: MilestoneKey) =>
+    !milestones.has(key) &&
+    (key === "device"
+      ? /equipo|modelo|elige|confirma/i.test(state.step)
+      : key === "account"
+        ? /paso 1|paso 2|pol.tica/i.test(state.step) || state.submitting
+        : false);
+
+  // Que le toca hacer al usuario ahora. Es lo unico que el coach dice de
+  // forma imperativa, para no dejarle adivinar.
+  const accion = (() => {
+    if (confirmed) return null;
+    if (/paso 1|paso 2|pol.tica/i.test(state.step)) {
+      return "Elige tu contraseña, acepta la política y pulsa «Crear mi cuenta».";
+    }
+    if (/equipo|modelo|elige|confirma/i.test(state.step)) {
+      return "Confirma que tu equipo es el que vas a usar para grabar.";
+    }
+    if (state.step) return "Continúa en el formulario de abajo.";
+    return "Empieza abajo: confirma tu equipo para crear la cuenta.";
+  })();
+
   return (
-    <div className="space-y-4">
-      <div className="glass rounded-2xl p-5 fade-in">
-        <div className="flex items-start gap-3 mb-4">
-          <span className="text-3xl" aria-hidden>
+    <div className="space-y-3">
+      {/* ---- Cabecera compacta: el progreso no debe robar altura al
+             formulario, que es lo que el usuario tiene que operar. ---- */}
+      <div className="glass rounded-2xl p-4 fade-in">
+        <div className="flex items-center gap-2 mb-3">
+          <span className="text-xl leading-none" aria-hidden>
             🤝
           </span>
-          <div>
-            <h2 className="text-lg font-bold grad-text">Crea tu cuenta en EmpowerLink</h2>
-            <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
-              Rellenamos lo que ya sabemos. Tú solo eliges tu contraseña y aceptas la política.
-            </p>
-          </div>
+          <h2 className="text-[15px] font-bold grad-text flex-1 min-w-0 truncate">
+            Crea tu cuenta en EmpowerLink
+          </h2>
+          <span className="text-[9px] mono shrink-0" style={{ color: "var(--muted)" }}>
+            {org.org}
+          </span>
         </div>
 
-        <ol className="space-y-2" aria-label="Progreso del registro">
+        {/* Barra de 5 segmentos: intuitiva de un vistazo, sin ocupar 5 filas. */}
+        <div
+          className="flex gap-1.5"
+          role="img"
+          aria-label={`Progreso: ${doneCount} de ${MILESTONES.length} pasos`}
+        >
           {MILESTONES.map((m) => {
             const isDone = milestones.has(m.key);
-            const isCurrent =
-              !isDone &&
-              (m.key === "device"
-                ? /equipo|modelo|elige/i.test(state.step)
-                : m.key === "account"
-                  ? /paso 1|paso 2|política|politica/i.test(state.step) || state.submitting
-                  : false);
+            const isCurrent = !isDone && isCurrentKey(m.key);
             return (
-              <li key={m.key} className="flex items-center gap-2.5 text-sm">
-                {isDone ? (
-                  <Check size={16} className="shrink-0" style={{ color: "var(--good)" }} aria-hidden />
-                ) : isCurrent ? (
-                  <Loader2 size={16} className="shrink-0 animate-spin" style={{ color: "var(--warn)" }} aria-hidden />
-                ) : (
-                  <Circle size={16} className="shrink-0" style={{ color: "#98a2b3" }} aria-hidden />
+              <div
+                key={m.key}
+                title={m.label}
+                className={clsx(
+                  "h-1.5 flex-1 rounded-full transition-all duration-300",
+                  isDone && "step-done",
+                  isCurrent && "step-active",
+                  !isDone && !isCurrent && "step-dot"
                 )}
-                <span
-                  style={{
-                    color: isDone ? "var(--good)" : isCurrent ? "var(--text)" : "var(--muted)",
-                    fontWeight: isCurrent ? 600 : 400,
-                  }}
-                >
-                  {m.label}
-                </span>
-                {m.key === "device" && (
-                  <span className="text-[10px] mono ml-auto" style={{ color: "var(--muted)" }}>
-                    {org.org}
-                  </span>
-                )}
-              </li>
+              />
             );
           })}
-        </ol>
+        </div>
 
-        {state.step && (
-          <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>
-            Estás en: <span style={{ color: "var(--text)" }}>{state.step}</span>
-          </p>
-        )}
+        <p className="text-xs mt-2" style={{ color: "var(--muted)" }}>
+          {doneCount}/{MILESTONES.length}
+          {state.step && <> · {state.step}</>}
+        </p>
       </div>
 
-      {/* Error de validacion del portal. El texto es el real de #msg: es
-          accionable ("Revisa tu cedula venezolana: son solo los numeros..."),
-          asi que lo mostramos tal cual en vez de inventar otro. */}
+      {/* ---- EL FORMULARIO, PRIMERO Y CON MAYOR PESO VISUAL ---- */}
+      <div className="glass rounded-2xl overflow-hidden fade-in">
+        <div
+          className="px-3.5 py-2 flex items-center justify-between"
+          style={{ borderBottom: "1px solid var(--line)" }}
+        >
+          <span className="text-[11px] font-semibold" style={{ color: "var(--text)" }}>
+            Formulario de registro
+          </span>
+          <a
+            href={`https://app.empowerlinkbpo.com/validacion.html?org=${encodeURIComponent(org.org)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[11px] inline-flex items-center gap-1"
+            style={{ color: "var(--muted)" }}
+          >
+            Abrir aparte <ExternalLink size={11} />
+          </a>
+        </div>
+        <iframe
+          ref={frameRef}
+          src={src}
+          title="Registro en EmpowerLink"
+          className="w-full border-0 bg-white block"
+          style={{ height: "min(74vh, 760px)" }}
+        />
+      </div>
+
+      {/* ---- Lo que el usuario tiene que hacer, justo debajo del campo ---- */}
+      {accion && (
+        <div
+          className="px-4 py-3 rounded-2xl text-[13px] flex items-start gap-2.5"
+          style={{
+            background: "rgba(183,156,255,0.14)",
+            border: "1px solid rgba(114,87,199,0.2)",
+            color: "#44337a",
+          }}
+        >
+          <span aria-hidden>👆</span>
+          <span>{accion}</span>
+        </div>
+      )}
+
+      {/* ---- Errores del portal: el texto es el real de #msg ---- */}
       {isError && state.message && (
         <div
-          className="p-4 rounded-xl text-sm"
+          className="p-4 rounded-2xl text-[13px]"
           style={{
             background: "rgba(192,38,78,0.12)",
             border: "1px solid rgba(192,38,78,0.3)",
@@ -195,7 +248,7 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
 
       {saveError && (
         <div
-          className="p-4 rounded-xl text-sm"
+          className="p-4 rounded-2xl text-[13px]"
           style={{
             background: "rgba(199,119,0,0.12)",
             border: "1px solid rgba(199,119,0,0.3)",
@@ -206,66 +259,6 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
           {saveError}
         </div>
       )}
-      {/* Datos ya rellenados. Se muestran por si el usuario quiere copiarlos
-          a mano (por ejemplo si el iframe no llego a cargar). */}
-      <details className="glass rounded-2xl p-4">
-        <summary className="text-sm font-semibold cursor-pointer" style={{ color: "var(--text)" }}>
-          Ya rellenamos estos datos por ti
-        </summary>
-        <ul className="mt-3 space-y-1.5">
-          {summary.map((item) => (
-            <li key={item.label} className="flex items-center gap-2 text-sm">
-              <span className="shrink-0" style={{ color: "var(--muted)" }}>
-                {item.label}:
-              </span>
-              <span className="mono truncate" style={{ color: "var(--text)" }}>
-                {item.value}
-              </span>
-              <button
-                type="button"
-                onClick={() => copy(item.label, item.value)}
-                className="ml-auto shrink-0 text-xs underline"
-                style={{ color: "var(--muted)" }}
-                aria-label={`Copiar ${item.label}`}
-              >
-                {copied === item.label ? "¡Copiado!" : "copiar"}
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>
-          <Copy size={11} className="inline mr-1" aria-hidden />
-          Tu contraseña, la política y el botón de envío los pones tú.
-        </p>
-      </details>
-
-      {/* El portal embebido. sandbox NO se usa: registro.html necesita
-          Supabase Auth (top-level navigation a app.html tras confirmar) y
-          localStorage compartido con la pagina padre. El aislamiento real lo
-          aporta el proxy, que solo sirve una allowlist de paginas. */}
-      <div className="glass rounded-2xl overflow-hidden">
-        <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: "1px solid var(--line)" }}>
-          <span className="text-xs font-semibold" style={{ color: "var(--muted)" }}>
-            Portal de EmpowerLink
-          </span>
-          <a
-            href={`https://app.empowerlinkbpo.com/validacion.html?org=${encodeURIComponent(org.org)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs inline-flex items-center gap-1"
-            style={{ color: "var(--muted)" }}
-          >
-            Abrir aparte <ExternalLink size={12} />
-          </a>
-        </div>
-        <iframe
-          ref={frameRef}
-          src={src}
-          title="Registro en EmpowerLink"
-          className="w-full border-0 bg-white"
-          style={{ height: "min(72vh, 680px)", display: "block" }}
-        />
-      </div>
 
       {saving && (
         <p className="text-center text-xs" style={{ color: "var(--muted)" }}>
@@ -277,6 +270,43 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
           ¡Listo! Tu cuenta quedó registrada.
         </p>
       )}
+
+      {/* ---- Datos de respaldo: PLEGADO. Es la red de seguridad para cuando
+             el iframe no carga o algun campo no se relleno, no la vista
+             principal. Por eso va debajo del formulario. ---- */}
+      <details className="glass rounded-2xl p-4">
+        <summary
+          className="text-[13px] font-semibold cursor-pointer flex items-center gap-1.5"
+          style={{ color: "var(--muted)" }}
+        >
+          <Copy size={12} aria-hidden />
+          ¿No se rellenó algún campo? Copiar mis datos aquí
+        </summary>
+        <ul className="mt-3 space-y-1.5">
+          {summary.map((item) => (
+            <li key={item.label} className="flex items-center gap-2 text-[13px]">
+              <span className="shrink-0" style={{ color: "var(--muted)" }}>
+                {item.label}:
+              </span>
+              <span className="mono truncate" style={{ color: "var(--text)" }}>
+                {item.value}
+              </span>
+              <button
+                type="button"
+                onClick={() => copy(item.label, item.value)}
+                className="ml-auto shrink-0 text-[11px] underline"
+                style={{ color: "var(--muted)" }}
+                aria-label={`Copiar ${item.label}`}
+              >
+                {copied === item.label ? "¡Copiado!" : "copiar"}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>
+          Tu contraseña, la política y el botón de envío los pones tú.
+        </p>
+      </details>
     </div>
   );
 }
