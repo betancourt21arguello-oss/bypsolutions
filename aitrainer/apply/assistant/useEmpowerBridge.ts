@@ -33,13 +33,38 @@ const INITIAL: BridgeState = {
 
 export function useEmpowerBridge(
   frameRef: React.RefObject<HTMLIFrameElement | null>,
-  onSuccess: (message: string) => void
+  onSuccess: (message: string) => void,
+  prefillValues: Record<string, string>
 ) {
   const [state, setState] = useState<BridgeState>(INITIAL);
   // Guardamos el callback en un ref para no re-suscribir el listener en cada
   // render (el handler se registra una sola vez al montar).
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
+  // Idem para los datos de prefill: el listener debe poder leer el valor mas
+  // reciente sin depender de el en su array de dependencias.
+  const prefillRef = useRef(prefillValues);
+  prefillRef.current = prefillValues;
+
+  // Enviar el prefill al iframe. Se usa tanto desde 'ready' como desde el
+  // reintento manual, asi que vive aqui y no dentro del efecto.
+  const push = useCallback(
+    (kind: "prefill" | "ping") => {
+      const frame = frameRef.current;
+      if (!frame) return;
+      try {
+        frame.contentWindow?.postMessage(
+          kind === "prefill"
+            ? { channel: BRIDGE_CHANNEL, kind, values: prefillRef.current }
+            : { channel: BRIDGE_CHANNEL, kind },
+          window.location.origin
+        );
+      } catch {
+        /* el frame podria no estar listo todavia */
+      }
+    },
+    [frameRef]
+  );
 
   useEffect(() => {
     function handle(ev: MessageEvent) {
@@ -54,16 +79,15 @@ export function useEmpowerBridge(
 
       switch (data.kind) {
         case "ready":
-          // Respondemos con los datos: el iframe puede haber cargado antes
-          // de que este listener existiera, asi que el bridge hace ping.
-          try {
-            frame.contentWindow?.postMessage(
-              { channel: BRIDGE_CHANNEL, kind: "ping" },
-              window.location.origin
-            );
-          } catch {
-            /* el frame podria no estar listo todavia */
-          }
+          // Aqui esta el arreglo. El portal navega de validacion.html a
+          // registro.html y cada documento nuevo arranca con el bridge
+          // vacio, asi que hay que reenviar el prefill en CADA carga.
+          // Antes respondiamos con un 'ping', que el bridge convertia
+          // otra vez en 'ready': un bucle que nunca llegaba a rellenar
+          // nada. El prefill solo se disparaba por un setTimeout al
+          // montar, cuando el iframe todavia estaba en validacion.html
+          // (donde no hay ningun campo que rellenar).
+          push("prefill");
           break;
         case "prefilled":
           setState((s) => ({ ...s, prefilled: true }));
@@ -91,24 +115,14 @@ export function useEmpowerBridge(
 
     window.addEventListener("message", handle);
     return () => window.removeEventListener("message", handle);
-  }, [frameRef]);
+    // 'push' es estable (useCallback con [frameRef]), asi que incluirlo no
+    // re-suscribe el listener en cada render.
+  }, [frameRef, push]);
 
-  // Enviamos el prefill en cuanto tenemos el iframe montado.
-  const sendPrefill = useCallback(
-    (values: Record<string, string>) => {
-      const frame = frameRef.current;
-      if (!frame) return;
-      try {
-        frame.contentWindow?.postMessage(
-          { channel: BRIDGE_CHANNEL, kind: "prefill", values },
-          window.location.origin
-        );
-      } catch {
-        /* noop */
-      }
-    },
-    [frameRef]
-  );
+  // Reenvio manual. El prefill normal ya no depende de esto (lo hace cada
+  // 'ready'), pero lo conservamos como red de seguridad por si el iframe
+  // cargase antes de que este listener quedara registrado.
+  const sendPrefill = useCallback(() => push("prefill"), [push]);
 
   return { state, sendPrefill };
 }

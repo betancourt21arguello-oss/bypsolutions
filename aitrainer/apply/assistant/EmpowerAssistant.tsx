@@ -93,14 +93,16 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
     }
   };
 
-  const { state, sendPrefill } = useEmpowerBridge(frameRef, handleSuccess);
+  // El hook reenvia el prefill en cada 'ready' del iframe, que es cuando el
+  // portal navega a registro.html y sus campos existen de verdad.
+  const { state, sendPrefill } = useEmpowerBridge(frameRef, handleSuccess, prefillValues);
 
-  // El iframe puede quedar listo antes de que el bridge entre en 'ready';
-  // reenviamos el prefill poco despues de montar por si llego tarde.
+  // Red de seguridad: si el iframe ya estaba listo antes de montar este
+  // efecto, el 'ready' se perdio. Este reintento lo cubre.
   useEffect(() => {
-    const t = window.setTimeout(() => sendPrefill(prefillValues), 600);
+    const t = window.setTimeout(() => sendPrefill(), 700);
     return () => window.clearTimeout(t);
-  }, [sendPrefill, prefillValues]);
+  }, [sendPrefill]);
 
   const milestones = reachedMilestones(state.step, state.message);
   const isError = state.status === "error";

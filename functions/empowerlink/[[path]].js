@@ -48,6 +48,28 @@ const ALLOWED_PAGES = new Set([
   "pago.html",
 ]);
 
+// El portal NO usa .html para navegar: sus enlaces van por rutas limpias
+// relativas a la raiz (`/registro`, `/app`, `/capacitacion`). Si no las
+// reescribimos, al pulsar "Crear mi cuenta" el iframe navegaria a
+// https://bypsolutionsbpo.com/registro, que no es del proxy: caeria en el
+// fallback SPA, el usuario veria la portada de ByP dentro del iframe y el
+// bridge dejaria de existir (otra pagina, otro contenido).
+//
+// Nota: hoy el inline script de validacion.html parchea ese boton a
+// 'registro.html?org=' en tiempo de ejecucion, asi que el caso feliz
+// funciona. Esta tabla cubre el resto de enlaces y el caso en que ese
+// script no llegue a correr.
+const ROUTE_ALIASES = {
+  "/registro": "registro.html",
+  "/app": "app.html",
+  "/capacitacion": "capacitacion.html",
+  "/examen": "examen.html",
+  "/firma": "firma.html",
+  "/cita": "cita.html",
+  "/pago": "pago.html",
+  "/validacion": "validacion.html",
+};
+
 const HTML_PAGES = /\.(?:html?)$/i;
 
 // Cabeceras que hay que sustituir o quitar al re-servir el HTML.
@@ -121,6 +143,18 @@ function rewriteHtml(html) {
     out = out.replace(new RegExp("(['\"])" + page + "\\b", "g"), "$1" + PREFIX + "/" + page);
   }
 
+  // 3b) Rutas limpias sin extension (href='/registro'). Es la forma real en
+  //     que el portal navega: sin esto el iframe se sale del proxy. Solo
+  //     tocamos el valor del atributo href completo, nunca un '/registro'
+  //     suelto que pueda aparecer en un texto o en otro atributo.
+  for (const [route, page] of Object.entries(ROUTE_ALIASES)) {
+    const escaped = route.replace(/\//g, "\\/");
+    out = out.replace(
+      new RegExp("(\\shref=)(['\"])" + escaped + "\\2", "g"),
+      "$1$2" + PREFIX + "/" + page + "$2"
+    );
+  }
+
   // 4) Inyectamos el bridge antes de cerrar el body.
   const tag = "<script data-byp-bridge>\n" + BRIDGE_SOURCE + "\n</script>";
   if (out.includes("</body>")) {
@@ -158,6 +192,13 @@ export async function onRequest(context) {
   if (decoded.includes("..") || decoded.includes("\\")) {
     return new Response("Bad Request", { status: 400 });
   }
+
+  // Aceptamos tambien la forma sin extension (/empowerlink/registro) y la
+  // traducimos al .html real, por si algun enlace llegara asi. Ojo: 'decoded'
+  // ya viene sin slash inicial (se lo quitamos mas arriba), pero las claves
+  // de ROUTE_ALIASES lo llevan, asi que hay que volver a prefixarlo.
+  const alias = ROUTE_ALIASES["/" + decoded];
+  if (alias) decoded = alias;
 
   if (!isAllowed(decoded)) {
     return new Response("Not Found", { status: 404 });
