@@ -5,6 +5,9 @@ on:
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: empowerlink-account-creation
   cancel-in-progress: false
@@ -15,10 +18,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -27,6 +30,14 @@ jobs:
       - name: Install worker dependencies
         working-directory: workers/empowerlink-registration
         run: npm ci
+
+      # El binario de Chromium pesa ~300 MB. Sin esta cache se descarga en
+      # cada una de las 288 ejecuciones diarias del cron.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('workers/empowerlink-registration/package-lock.json') }}
 
       - name: Install Chromium
         working-directory: workers/empowerlink-registration

@@ -1,8 +1,15 @@
 .env
-node_modules
+node_modules/
 
-# Next.js build cache (aitrainer/quiz) - regenerated on every build
+# Next.js build output (aitrainer) - regenerated on every build
 aitrainer/quiz/.next/cache/
+aitrainer/gana-con-ia/.next/build/
+aitrainer/gana-con-ia/.next/server/
+aitrainer/vendedor/.next/build/
+aitrainer/vendedor/.next/server/
+
+# Kilo agent scratch files and local worktrees
+.kilo/
 
 # Informes generados (contienen correos de agentes, cuotas y URLs de video)
 informe_rendimiento_agentes_*.xlsx

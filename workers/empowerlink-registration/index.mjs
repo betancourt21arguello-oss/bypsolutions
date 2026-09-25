@@ -147,22 +147,27 @@ function sanitizedError(error) {
     .slice(0, 240);
   return text || 'Error desconocido';
 }
+// Centraliza el cierre de una solicitud. Los caminos que no terminaban en
+// 'created' no logueaban nada, asi que una solicitud procesada sin salida en
+// el log era indistinguible de un worker que murio a mitad de camino.
+async function finish(row, status, error) {
+  await mark(row.id, { empowerlink_registration_status: status, empowerlink_registration_error: error });
+  log(`${row.id} -> ${status}${error ? `: ${error}` : ''}`);
+  return status;
+}
 async function createAccount(row) {
   const org = clean(row.empowerlink_registration_org).toUpperCase();
   if (!/^[A-Z0-9_-]{2,64}$/.test(org)) throw new Error('El valor org de la solicitud no es válido.');
   if (!['iphone', 'samsung', 'pixel'].includes(row.device_brand) || !['iphone', 'android'].includes(row.device_platform)) {
-    await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: 'La verificación del dispositivo no es válida.' });
-    return;
+    return finish(row, 'needs-review', 'La verificación del dispositivo no es válida.');
   }
   if (!row.email || !row.adult_confirmed || !row.empowerlink_commitment_accepted || !row.empowerlink_consent_at) {
-    await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: 'Faltan datos o consentimientos obligatorios.' });
-    return;
+    return finish(row, 'needs-review', 'Faltan datos o consentimientos obligatorios.');
   }
   const { pnom, pape, sape } = splitName(row.full_name);
   const birth = parseBirthDate(row.birth_date);
   if (!isAdultBirthDate(birth)) {
-    await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: 'La fecha de nacimiento indica que la persona es menor de 18 años.' });
-    return;
+    return finish(row, 'needs-review', 'La fecha de nacimiento indica que la persona es menor de 18 años.');
   }
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
@@ -179,13 +184,11 @@ async function createAccount(row) {
     await page.locator('#btnSi').click();
     const verdict = await waitForPortalVerdict(page);
     if (verdict === 'verdictAmbar') {
-      await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: 'El portal detectó un equipo compatible distinto al seleccionado.' });
-      return;
+      return finish(row, 'needs-review', 'El portal detectó un equipo compatible distinto al seleccionado.');
     }
     if (verdict !== 'verdictOk') {
       const detail = clean(await page.locator(`#${verdict}`).innerText()).slice(0, 180);
-      await mark(row.id, { empowerlink_registration_status: 'needs-review', empowerlink_registration_error: `EmpowerLink no habilitó el registro: ${detail}` });
-      return;
+      return finish(row, 'needs-review', `EmpowerLink no habilitó el registro: ${detail}`);
     }
     await page.locator('#continuar').click();
     await page.waitForURL(/registro\.html/i, { timeout: 30000 });
@@ -247,8 +250,7 @@ async function createAccount(row) {
     const message = clean(await page.locator('#msg').textContent());
     if (className.includes('err')) {
       if (/ya tiene una cuenta/i.test(message)) {
-        await mark(row.id, { empowerlink_registration_status: 'already-existing', empowerlink_registration_error: 'El correo ya tiene una cuenta en EmpowerLink.' });
-        return;
+        return finish(row, 'already-existing', 'El correo ya tiene una cuenta en EmpowerLink.');
       }
       throw new Error(`EmpowerLink rechazó la cuenta: ${message.slice(0, 180)}`);
     }
@@ -260,6 +262,7 @@ async function createAccount(row) {
       empowerlink_registration_error: null,
     });
     log(`Cuenta creada correctamente para la solicitud ${row.id}.`);
+    return 'created';
   } finally {
     await context.close();
     await browser.close();
@@ -269,9 +272,11 @@ async function main() {
   const pending = await claimPending();
   if (!pending.length) return log('No hay solicitudes pendientes.');
   log(`Procesando ${pending.length} solicitud(es).`);
+  const summary = {};
   for (const row of pending) {
     try {
-      await createAccount(row);
+      const outcome = await createAccount(row);
+      summary[outcome] = (summary[outcome] || 0) + 1;
     } catch (error) {
       const message = sanitizedError(error);
       const attempts = Number(row.empowerlink_registration_attempts || 0);
@@ -281,8 +286,14 @@ async function main() {
         empowerlink_registration_status: retry ? 'pending' : 'failed',
         empowerlink_registration_error: message,
       });
+      summary[retry ? 'retry' : 'failed'] = (summary[retry ? 'retry' : 'failed'] || 0) + 1;
     }
   }
+  const detail = Object.entries(summary).map(([key, value]) => `${key}=${value}`).join(', ');
+  log(`Resumen (${pending.length} procesada(s)): ${detail || 'sin cambios'}.`);
+  // needs-review no es un fallo del worker: son filas que requieren atención
+  // humana, asi que solo 'failed' (reintentos agotados) marca el job en rojo.
+  if (summary.failed) process.exitCode = 1;
 }
 main().catch((error) => {
   console.error('[empowerlink-registration] Error fatal:', error.message);
