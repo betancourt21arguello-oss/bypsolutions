@@ -228,8 +228,6 @@ export interface EquipoVeredicto {
   /** Texto legible del equipo detectado ("un Galaxy compatible (SM-S918)"). */
   detalle: string;
   verificacion: Verificacion;
-  /** El modelo del iPhone no se puede leer: hay que preguntar si es 12 o más nuevo. */
-  requiereConfirmacionIphone: boolean;
 }
 
 /** Paso 4: ¿lo declarado concuerda con el equipo real? (puerto de `verificarYContinuar`) */
@@ -238,7 +236,6 @@ export function verificarSeleccion(declarado: PhoneChoice, det: DeviceDetection)
   const base = {
     detectadoMarca: c.marca,
     detalle: c.detalle,
-    requiereConfirmacionIphone: false,
   };
 
   if (declarado === "iphone") {
@@ -247,7 +244,6 @@ export function verificarSeleccion(declarado: PhoneChoice, det: DeviceDetection)
         ...base,
         veredicto: "ok",
         verificacion: "no_verificable",
-        requiereConfirmacionIphone: true,
       };
     }
     if (det.plataforma === "android") {
@@ -352,7 +348,6 @@ export interface EquipoVerificacion {
   plataforma: EquipoPlataforma;
   fuente: string;
   verificacion: Verificacion;
-  iphone_12_o_mas: boolean | null;
 }
 
 /** Construye el registro de verificación del equipo que viaja con el lead. */
@@ -360,7 +355,6 @@ export function construirRegistro(
   det: DeviceDetection,
   declarado: PhoneChoice,
   verificacion: Verificacion,
-  iphone12: boolean | null,
 ): EquipoVerificacion {
   const detectado =
     det.modelo || (det.plataforma === "iphone" ? "iPhone (modelo no expuesto)" : det.plataforma);
@@ -371,7 +365,6 @@ export function construirRegistro(
     plataforma: det.plataforma,
     fuente: det.fuente,
     verificacion,
-    iphone_12_o_mas: iphone12,
   };
 }
 

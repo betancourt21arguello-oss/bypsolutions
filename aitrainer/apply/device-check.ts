@@ -36,7 +36,6 @@ export interface EquipoVeredicto {
   detectadoMarca: EquipoMarca | null;
   detalle: string;
   verificacion: Verificacion;
-  requiereConfirmacionIphone: boolean;
 }
 export interface EquipoVerificacion {
   declarado: PhoneChoice;
@@ -45,7 +44,6 @@ export interface EquipoVerificacion {
   plataforma: EquipoPlataforma;
   fuente: string;
   verificacion: Verificacion;
-  iphone_12_o_mas: boolean | null;
 }
 
 const SAM_OK = new Set([
@@ -112,9 +110,9 @@ export function clasificarEquipo(modelo: string, iphone: boolean): EquipoClasifi
 
 export function verificarSeleccion(declarado: PhoneChoice, det: DeviceDetection): EquipoVeredicto {
   const c = clasificarEquipo(det.modelo, det.plataforma === "iphone");
-  const base = { detectadoMarca: c.marca, detalle: c.detalle, requiereConfirmacionIphone: false };
+  const base = { detectadoMarca: c.marca, detalle: c.detalle };
   if (declarado === "iphone") {
-    if (det.plataforma === "iphone") return { ...base, veredicto: "ok", verificacion: "no_verificable", requiereConfirmacionIphone: true };
+    if (det.plataforma === "iphone") return { ...base, veredicto: "ok", verificacion: "no_verificable" };
     if (det.plataforma === "android") return { ...base, veredicto: "bloqueo", motivo: "plataforma", verificacion: "bloqueado", detalle: c.detalle || "un equipo Android" };
     return { ...base, veredicto: "bloqueo", motivo: "computador", verificacion: "bloqueado" };
   }
@@ -141,6 +139,6 @@ export function mensajeBloqueo(declarado: PhoneChoice, v: EquipoVeredicto): stri
   return `El equipo detectado (${v.detalle || "otro"}) no coincide con ${label}.`;
 }
 
-export function construirRegistro(det: DeviceDetection, declarado: PhoneChoice, verificacion: Verificacion, iphone12: boolean | null): EquipoVerificacion {
-  return { declarado, declarado_etiqueta: etiquetaChoice(declarado), detectado: det.modelo || (det.plataforma === "iphone" ? "iPhone (modelo no expuesto)" : det.plataforma), plataforma: det.plataforma, fuente: det.fuente, verificacion, iphone_12_o_mas: iphone12 };
+export function construirRegistro(det: DeviceDetection, declarado: PhoneChoice, verificacion: Verificacion): EquipoVerificacion {
+  return { declarado, declarado_etiqueta: etiquetaChoice(declarado), detectado: det.modelo || (det.plataforma === "iphone" ? "iPhone (modelo no expuesto)" : det.plataforma), plataforma: det.plataforma, fuente: det.fuente, verificacion };
 }

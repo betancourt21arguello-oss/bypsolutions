@@ -29,7 +29,7 @@ import {
   type EquipoVeredicto,
   type PhoneChoice,
 } from "@/lib/device-check";
-import { DeviceBlocked, DeviceChecking, DeviceIphoneConfirm } from "@/components/quiz/device-guard";
+import { DeviceBlocked, DeviceChecking } from "@/components/quiz/device-guard";
 import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/schedule";
 import {
   insertAitrainerLeadClient,
@@ -46,12 +46,6 @@ type Screen = "landing" | "quiz" | "noaplica" | "success";
 type Guard =
   | { kind: "idle" }
   | { kind: "checking"; declarado: PhoneChoice }
-  | {
-      kind: "confirm-iphone";
-      declarado: PhoneChoice;
-      det: DeviceDetection;
-      veredicto: EquipoVeredicto;
-    }
   | { kind: "blocked"; declarado: PhoneChoice; det: DeviceDetection; veredicto: EquipoVeredicto };
 
 interface Answers {
@@ -74,8 +68,6 @@ interface Answers {
   activities: number[];
   /** Verificación del equipo real (mismo truco del validador) → respuestas_quiz */
   equipoVerificacion: EquipoVerificacion | null;
-  /** Respuesta a "¿Tu iPhone es 12 o más nuevo?" (solo si el equipo es iPhone). */
-  iphone12mas: boolean | null;
 }
 
 /** Duración estándar de cada clip: el punto dulce del proyecto (una tarea = un clip). */
@@ -100,7 +92,6 @@ const DEFAULTS: Answers = {
   days: [1, 2, 3, 4, 5, 6],
   activities: [],
   equipoVerificacion: null,
-  iphone12mas: null,
 };
 
 const STORAGE_KEY = "minute-data-quiz-v2";
@@ -187,12 +178,10 @@ export default function QuizApp() {
     det: DeviceDetection,
     declarado: PhoneChoice,
     veredicto: EquipoVeredicto,
-    iphone12: boolean | null,
   ) => {
     update({
       phone: declarado,
-      iphone12mas: iphone12,
-      equipoVerificacion: construirRegistro(det, declarado, veredicto.verificacion, iphone12),
+      equipoVerificacion: construirRegistro(det, declarado, veredicto.verificacion),
     });
     setGuard({ kind: "idle" });
     goNext();
@@ -217,20 +206,14 @@ export default function QuizApp() {
       return;
     }
 
-    // El iPhone no expone su modelo al navegador → se confirma con el usuario (12 o más nuevo).
-    if (veredicto.requiereConfirmacionIphone) {
-      setGuard({ kind: "confirm-iphone", declarado, det, veredicto });
-      return;
-    }
-
-    confirmarEquipo(det, declarado, veredicto, null);
+    confirmarEquipo(det, declarado, veredicto);
   };
 
   /** "Volver a elegir mi equipo": limpia la selección y regresa al paso 1. */
   const reintentarEquipo = () => {
     setGuard({ kind: "idle" });
     setDeviceHint(null);
-    update({ phone: "", equipoVerificacion: null, iphone12mas: null });
+    update({ phone: "", equipoVerificacion: null });
     // Se vuelve a insinuar el equipo real para que elija la opción correcta.
     detectEquipo(900).then((d) => setDeviceHint(pistaEquipo(d)));
   };
@@ -295,7 +278,6 @@ export default function QuizApp() {
       acepta_cero_rostros: answers.noFaces ?? true,
       // Verificación del equipo real desde el navegador (mismo truco del validador)
       equipo_verificacion: answers.equipoVerificacion ?? null,
-      iphone_12_o_mas: answers.iphone12mas,
       fit_score: plan.score,
       fecha_envio: new Date().toISOString(),
     };
@@ -404,30 +386,6 @@ export default function QuizApp() {
       case 0:
         // Filtro estricto: nada avanza si el equipo real no concuerda con lo declarado.
         if (guard.kind === "checking") return <DeviceChecking declarado={guard.declarado} />;
-        if (guard.kind === "confirm-iphone") {
-          return (
-            <DeviceIphoneConfirm
-              onYes={() =>
-                confirmarEquipo(guard.det, guard.declarado, guard.veredicto, true)
-              }
-              onNo={() => {
-                update({
-                  phone: guard.declarado,
-                  iphone12mas: false,
-                  equipoVerificacion: construirRegistro(
-                    guard.det,
-                    guard.declarado,
-                    "bloqueado",
-                    false,
-                  ),
-                });
-                setGuard({ kind: "idle" });
-                goNoAplica();
-              }}
-              onBack={reintentarEquipo}
-            />
-          );
-        }
         if (guard.kind === "blocked") {
           return (
             <DeviceBlocked

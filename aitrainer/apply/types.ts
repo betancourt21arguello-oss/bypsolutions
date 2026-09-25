@@ -4,7 +4,6 @@ export interface FormState {
   step0_accepted: boolean;
   step0_phone_model: string;
   step0_device_brand: "" | "iphone" | "samsung" | "pixel";
-  step0_iphone_12_plus: boolean | null;
   step0_device_verification: "" | "verificado" | "no_verificable" | "bloqueado";
   step0_detected_model: string;
   step0_device_platform: string;

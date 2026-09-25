@@ -98,7 +98,6 @@ const emptyForm = (): FormState => ({
   step0_accepted: false,
   step0_phone_model: "",
   step0_device_brand: "",
-  step0_iphone_12_plus: null,
   step0_device_verification: "",
   step0_detected_model: "",
   step0_device_platform: "",
@@ -258,7 +257,6 @@ export default function App() {
       step0_device_platform: detection.plataforma,
       step0_device_source: detection.fuente,
       step0_device_verification: verdict.verificacion,
-      step0_iphone_12_plus: null,
     });
     setDeviceChecking(false);
     setTimeout(() => setStep(1), 400);
