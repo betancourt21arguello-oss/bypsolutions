@@ -1,0 +1,84 @@
+
+ ⛅️ wrangler 4.123.0 (update available 4.140.0)
+───────────────────────────────────────────────
+✨ Compiled Worker successfully
+✨ Parsed 7 valid redirect rules.
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mFound 12 invalid redirect rules:[0m
+
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:6 | /invoice/* /invoice/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:9 | /track/* /track/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:12 | /crm/* /crm/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:18 | /aitrainer/crm/* /aitrainer/crm/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:21 | /aitrainer/reclutador/* /aitrainer/reclutador/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:28 | /portal-app/* /portal-app/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:31 | /aitrainer/apply/* /aitrainer/apply/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:34 | /form/* /form/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:38 | /ingreso/ /ingreso/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:39 | /ingreso/* /ingreso/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:47 | /firebaseai/* /firebaseai/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:50 | /* /index.html 200
+  
+  
+
+
+The redirect rule /portal-app → 200 /portal-app/index.html could be made more performant by bringing it above any lines with splats or placeholders.
+The redirect rule /ingreso → 200 /ingreso/index.html could be made more performant by bringing it above any lines with splats or placeholders.
+The redirect rule /firebaseai/app.js → 200 /firebaseai/app.js could be made more performant by bringing it above any lines with splats or placeholders.
+The redirect rule /firebaseai → 200 /firebaseai/index.html could be made more performant by bringing it above any lines with splats or placeholders.
+✨ Parsed 11 valid header rules.
+Using secrets defined in .env
+Your Worker has access to the following bindings:
+Binding                                                                             Resource                  Mode
+env.CF_PAGES ("1")                                                                  Environment Variable      local
+env.CF_PAGES_BRANCH ("main")                                                        Environment Variable      local
+env.CF_PAGES_COMMIT_SHA ("b4068d15b4eb884862be517d77c70b68eeaae...")                Environment Variable      local
+env.CF_PAGES_URL ("https://b4068d15.byp-solutions.pages....")                       Environment Variable      local
+env.APP_NAME ("(hidden)")                                                           Environment Variable      local
+env.VITE_SUPABASE_URL ("(hidden)")                                                  Environment Variable      local
+env.VITE_SUPABASE_ANON_KEY ("(hidden)")                                             Environment Variable      local
+env.VITE_GOOGLE_SHEET_ID ("(hidden)")                                               Environment Variable      local
+env.VITE_GOOGLE_APPS_SCRIPT_URL ("(hidden)")                                        Environment Variable      local
+env.VITE_GOOGLE_APPS_SCRIPT_TOKEN ("(hidden)")                                      Environment Variable      local
+env.SUPABASE_ACCESS_TOKEN ("(hidden)")                                              Environment Variable      local
+env.TEMP_PASSWORD ("(hidden)")                                                      Environment Variable      local
+env.SUPABASE_SECRET_KEY ("(hidden)")                                                Environment Variable      local
+env.SUPABASE_SERVICE_ROLE_KEY ("(hidden)")                                          Environment Variable      local
+env.NEXT_PUBLIC_SUPABASE_URL ("(hidden)")                                           Environment Variable      local
+env.NEXT_PUBLIC_SUPABASE_ANON_KEY ("(hidden)")                                      Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8803
+[wrangler:info] GET /empowerlink/.env 404 Not Found (19ms)
+[wrangler:info] GET /empowerlink/.env 404 Not Found (4ms)
+[wrangler:info] GET /empowerlink/config.toml 404 Not Found (3ms)
+[wrangler:info] GET /empowerlink/assets/js/supabase.js 200 OK (410ms)
+[wrangler:info] POST /empowerlink/registro.html 405 Method Not Allowed (20ms)
+[wrangler:info] GET /empowerlink/assets/js/geo.js 200 OK (218ms)
+[wrangler:info] GET /empowerlink/assets/img/logo.png 200 OK (71ms)
+[wrangler:info] GET /empowerlink/registro.html 200 OK (113ms)
+[wrangler:info] GET /empowerlink/validacion.html 200 OK (118ms)
+[wrangler:info] GET /empowerlink/.env 404 Not Found (4ms)
+[wrangler:info] GET /empowerlink/validacion.html 200 OK (378ms)

@@ -143,6 +143,41 @@ export interface RegistrationStatus {
   emailSentAt: string | null;
 }
 
+/**
+ * Marca la cuenta de EmpowerLink como creada.
+ *
+ * A diferencia de antes, NO hay worker que lo haga por nosotros: lo llama el
+ * navegador cuando el bridge del proxy confirma que registro.html cerro con
+ * exito. El RPC es idempotente, asi que recargar la pagina y reenviar el
+ * evento no duplica nada.
+ *
+ * @param id  id de la solicitud (el que devolvio submit_application)
+ * @param emailSent  si el portal aviso que se envio el correo de confirmacion
+ */
+export async function markEmpowerlinkAccountCreated(
+  id: string,
+  emailSent: boolean
+): Promise<{ accountCreatedAt: string | null; emailSentAt: string | null }> {
+  if (!supabase) throw new Error("Supabase not configured");
+
+  const { data, error } = await supabase.rpc("mark_empowerlink_account_created", {
+    p_id: id,
+    p_email_sent: emailSent,
+  });
+
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return {
+    accountCreatedAt: row?.account_created_at ?? null,
+    emailSentAt: row?.email_sent_at ?? null,
+  };
+}
+
+/**
+ * @deprecated El registro ya no lo crea un worker en segundo plano, asi que
+ * no hay nada que sondear. Se mantiene porque el panel de recruiters puede
+ * seguir leyendo el estado; el formulario de apply ya no lo usa.
+ */
 export async function getRegistrationStatus(id: string): Promise<RegistrationStatus | null> {
   if (!supabase) throw new Error("Supabase not configured");
   const { data, error } = await supabase.rpc("get_empowerlink_registration_status", {

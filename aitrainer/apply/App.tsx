@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import clsx from "clsx";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import {
   supabase,
   HAS_SUPABASE,
   saveApplication,
-  getRegistrationStatus,
 } from "./supabaseClient";
 import { FormState } from "./types";
 import {
@@ -19,8 +18,10 @@ import {
 import { getRecruiterFromQuery, getReferrerFromQuery, searchRecruits, Recruit } from "./recruiters";
 import { VENEZUELA } from "./venezuela";
 import { ZOOM_OFFICES } from "./zoomOffices";
+import EmpowerAssistant from "./assistant/EmpowerAssistant";
+import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 
-type Step = 0 | 1 | 2 | 3 | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | "empowerlink" | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
@@ -69,11 +70,16 @@ const I18N: Record<string, string> = {
   zoomOfficeSelectPh: "Selecciona tu oficina de Zoom",
   summaryTitle: "Confirma tu contacto interno",
   summarySubtitle: "Revisa tus datos antes de continuar al portal oficial de EmpowerLink.",
-  submitting: "Analizando solicitud, por favor espera...",
-  redirecting: "Redirigiéndote a la siguiente etapa...",
-  submittedTitle: "Mantente en línea",
+  submitting: "Guardando tu solicitud, por favor espera...",
+  redirecting: "Te llevamos al portal de EmpowerLink...",
+  submittedTitle: "¡Cuenta creada!",
   submittedMsg:
-    "Gracias por la paciencia, serás redirigido a la siguiente etapa en breve. Si no ocurre, haz clic en el botón de abajo.",
+    "Tu cuenta de EmpowerLink quedó creada. Revisa el correo que te enviaron para confirmarla y después completa la capacitación, el examen y la firma.",
+  accountCreatedTitle: "¡Todo listo!",
+  accountCreatedMsg:
+    "Tu solicitud quedó registrada y tu cuenta de EmpowerLink está creada. Revisa el correo que te enviaron para confirmarla y sigue con la capacitación, el examen y la firma.",
+  emailPendingMsg:
+    "Tu solicitud quedó registrada. Te enviamos un correo para que confirmes tu cuenta y poder seguir con la capacitación.",
   backHome: "Regresar al Inicio",
   closedTitle: "Formulario Cerrado",
   closedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
@@ -85,7 +91,7 @@ const I18N: Record<string, string> = {
   next: "Continuar",
   back: "Atrás",
   optional: "Opcional",
-  saveAndContinue: "Guardar y crear mi cuenta en EmpowerLink",
+  saveAndContinue: "Continuar",
 };
 
 const emptyForm = (): FormState => ({
@@ -150,8 +156,12 @@ export default function App() {
   const [deviceHint, setDeviceHint] = useState<string | null>(null);
   const [deviceChecking, setDeviceChecking] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
-  const [registrationStatus, setRegistrationStatus] = useState<string | null>(null);
-  const [registrationEmailSent, setRegistrationEmailSent] = useState(false);
+  // Codigo de organizacion de EmpowerLink. Se resuelve una vez al arrancar
+  // desde el Sup_URL del recruiter / fallbackUrls.ts / cache / default.
+  const [org, setOrg] = useState<OrgResolution>({ org: "EQUIPO-DANIELA", source: "default" });
+  // Confirmacion de que el correo de alta llego: lo reporta el bridge.
+  const [accountCreated, setAccountCreated] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
   const applicationStorageKey = "byp_apply_application_id";
 
   useEffect(() => {
@@ -190,32 +200,27 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  // Resolver el `org` de EmpowerLink. El Sup_URL que devuelve Supabase tiene
+  // prioridad (es la fuente editable por el equipo de recruiters); si no hay
+  // red, resolveEmpowerlinkOrg cae a fallbackUrls.ts, luego a la URL cacheada
+  // en este navegador y por ultimo al default. Nunca lanza.
   useEffect(() => {
-    const id = localStorage.getItem(applicationStorageKey);
-    if (!id) return;
-    setApplicationId(id);
-    setStep("done");
     let active = true;
-    const checkStatus = async () => {
-      try {
-        const status = await getRegistrationStatus(id);
-        if (!active || !status) return;
-        setRegistrationStatus(status.status);
-        setRegistrationEmailSent(Boolean(status.emailSentAt));
-        if (status.status === "created" || status.status === "failed" || status.status === "already-existing" || status.status === "needs-review") {
-          setStep("done");
-        }
-      } catch {
-        // La pantalla de estado seguirá mostrando que la solicitud está pendiente.
-      }
-    };
-    void checkStatus();
-    const timer = window.setInterval(checkStatus, 15000);
+    if (!HAS_SUPABASE || !supabase) {
+      setOrg(resolveEmpowerlinkOrg(null));
+      return;
+    }
+    getRecruiterFromQuery(supabase)
+      .then((r) => {
+        if (active) setOrg(resolveEmpowerlinkOrg(r?.Sup_URL || null));
+      })
+      .catch(() => {
+        if (active) setOrg(resolveEmpowerlinkOrg(null));
+      });
     return () => {
       active = false;
-      window.clearInterval(timer);
     };
-  }, [applicationId]);
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
