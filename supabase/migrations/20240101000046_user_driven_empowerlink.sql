@@ -115,7 +115,10 @@ BEGIN
     NULLIF(p_data->>'birth_date', '')::date,
     COALESCE((p_data->>'adult_confirmed')::boolean, false),
     NULLIF(p_data->>'address', ''),
-    NULLIF(p_data->>'address_components', 'null'::jsonb),
+    -- OJO: con '->' (jsonb), no con '->>' (text). La columna es JSONB y
+    -- compararla contra 'null'::jsonb con un text revienta el INSERT con
+    -- "operator does not exist: text = jsonb".
+    NULLIF(p_data->'address_components', 'null'::jsonb),
     NULLIF(p_data->>'lat', '')::numeric,
     NULLIF(p_data->>'lng', '')::numeric,
     NULLIF(p_data->>'estado', ''),
