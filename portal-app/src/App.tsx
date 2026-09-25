@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
@@ -30,6 +30,11 @@ import {
   Globe,
   Flame,
   TrendingDown,
+  Search,
+  X,
+  SlidersHorizontal,
+  RotateCcw,
+  AlertCircle,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -1399,29 +1404,191 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   );
 }
 
+type FiltroEstado = 'todos' | 'activo' | 'aceptado' | 'en_proceso' | 'debe_entregar' | 'inactivo';
+type FiltroBinario = 'todos' | 'si' | 'no';
+type FiltroTipo = 'todos' | 'agente' | 'asesor';
+type FiltroAprob = 'todos' | 'aprobado' | 'pendiente';
+type FiltroHoras = 'todos' | 'cero' | 'sub100' | 'sobre100';
+type OrdenGlobal = 'estado' | 'nombre_az' | 'nombre_za' | 'horas_desc' | 'horas_asc';
+type PresetGlobal = 'ninguno' | 'activos' | 'asesores' | 'entregar' | 'enProceso';
+
+const SUP_TODOS = '__todos__';
+const SUP_SIN = '__sin_supervisor__';
+
+const ESTADO_FILTERS: { value: FiltroEstado; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'activo', label: 'Activo' },
+  { value: 'aceptado', label: 'Aceptado' },
+  { value: 'en_proceso', label: 'En proceso' },
+  { value: 'debe_entregar', label: 'Debe entregar headmount' },
+  { value: 'inactivo', label: 'Inactivo' },
+];
+
+const HEADMOUNT_FILTERS: { value: FiltroBinario; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'si', label: 'Con headmount' },
+  { value: 'no', label: 'Sin headmount' },
+];
+
+const TIPO_FILTERS: { value: FiltroTipo; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'agente', label: 'Agentes' },
+  { value: 'asesor', label: 'Asesores comerciales' },
+];
+
+const APROB_FILTERS: { value: FiltroAprob; label: string }[] = [
+  { value: 'todos', label: 'Todos' },
+  { value: 'aprobado', label: 'Aprobado' },
+  { value: 'pendiente', label: 'Pendiente' },
+];
+
+const HORAS_FILTERS: { value: FiltroHoras; label: string }[] = [
+  { value: 'todos', label: 'Todas' },
+  { value: 'cero', label: '0 h' },
+  { value: 'sub100', label: 'Entre 1 y 99 h' },
+  { value: 'sobre100', label: '100 h o más' },
+];
+
+const ORDEN_OPTIONS: { value: OrdenGlobal; label: string }[] = [
+  { value: 'estado', label: 'Estado y horas' },
+  { value: 'nombre_az', label: 'Nombre (A–Z)' },
+  { value: 'nombre_za', label: 'Nombre (Z–A)' },
+  { value: 'horas_desc', label: 'Más horas primero' },
+  { value: 'horas_asc', label: 'Menos horas primero' },
+];
+
+/** Traduce el estado crudo de un miembro a la clave usada por los filtros. */
+function estadoKeyDe(m: { estado: EstadoAgente | null }): FiltroEstado | 'otro' {
+  if (m.estado == null) return 'aceptado';
+  if (m.estado === 'activo') return 'activo';
+  if (m.estado === 'en proceso') return 'en_proceso';
+  if (m.estado === 'debe entregar headmount') return 'debe_entregar';
+  if (m.estado === 'inactivo') return 'inactivo';
+  return 'otro';
+}
+
+const ESTADO_CHIP_CLASS: Record<string, string> = {
+  aceptado: 'estado-chip aceptado',
+  activo: 'estado-chip activo',
+  en_proceso: 'estado-chip en-proceso',
+  debe_entregar: 'estado-chip debe-entregar',
+  inactivo: 'estado-chip inactivo',
+  otro: 'estado-chip en-proceso',
+};
+
+const ESTADO_AVATONE: Record<string, string> = {
+  activo: 'b',
+  aceptado: 'a',
+  en_proceso: 'a',
+  debe_entregar: 'c',
+  inactivo: 'd',
+  otro: 'a',
+};
+
+/** Tonos de avatar estables (no aleatorios) para el rail de supervisores. */
+const SUP_TONES = ['a', 'b', 'c', 'd'];
+
+function toneFor(text: string): string {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  return SUP_TONES[h % SUP_TONES.length];
+}
+
 function GlobalSection() {
   const { team, loading, error, reload } = useEquipoGlobal();
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
   const [justifying, setJustifying] = useState(false);
-  // Filtro seleccionado desde las tarjetas de stats del header.
-  //   'all'        → lista completa
-  //   'activos'    → tiene_headmount && estado IS NULL
-  //   'entregar'   → estado = 'debe entregar headmount'
-  //   'enProceso'  → estado = 'en proceso'
-  const [filter, setFilter] = useState<'all' | 'activos' | 'asesores' | 'entregar' | 'enProceso'>('all');
+  // Grupos collapsed (accordion) so the list stays manageable on mobile.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
   // Si está definido, se muestra un prompt con las 4 opciones.
   const [estadoPromptTarget, setEstadoPromptTarget] = useState<EquipoMemberGlobal | null>(null);
+
+  // ── Estado de los filtros ───────────────────────────────────────────
+  const [search, setSearch] = useState('');
+  const [supervisorFilter, setSupervisorFilter] = useState<string>(SUP_TODOS);
+  const [estadoFilter, setEstadoFilter] = useState<FiltroEstado>('todos');
+  const [headmountFilter, setHeadmountFilter] = useState<FiltroBinario>('todos');
+  const [tipoFilter, setTipoFilter] = useState<FiltroTipo>('todos');
+  const [aprobFilter, setAprobFilter] = useState<FiltroAprob>('todos');
+  const [horasFilter, setHorasFilter] = useState<FiltroHoras>('todos');
+  const [orden, setOrden] = useState<OrdenGlobal>('estado');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   const isNoSupervisor = (m: EquipoMemberGlobal): boolean => {
     if (!m.supervisor) return true;
     return m.supervisor.trim() === '';
   };
 
-  // Orden: Activos → Aceptados → En proceso / Debe entregar → Inactivos.
-  // Dentro de cada bloque, por horas aprobadas desc y luego por nombre.
+  const supervisorKeyOf = (m: EquipoMemberGlobal): string =>
+    isNoSupervisor(m) ? SUP_SIN : (m.supervisor || '').trim();
+
+  const horasOf = (m: EquipoMemberGlobal): number =>
+    parseFloat(m.horas_aprobadas || '0') || 0;
+
+  // Filtro compuesto. `skip` permite contar las facetas de una dimensión
+  // ignorando esa misma dimensión (los badges muestran cuántos habría).
+  const passesAll = (
+    m: EquipoMemberGlobal,
+    skip: Partial<Record<'estado' | 'headmount' | 'tipo' | 'aprob' | 'horas' | 'query', boolean>> = {},
+  ): boolean => {
+    if (!skip.estado && estadoFilter !== 'todos' && estadoKeyDe(m) !== estadoFilter) return false;
+    if (!skip.headmount && headmountFilter === 'si' && !m.tiene_headmount) return false;
+    if (!skip.headmount && headmountFilter === 'no' && m.tiene_headmount) return false;
+    if (!skip.tipo && tipoFilter === 'agente' && isAsesorComercialEmpresa(m)) return false;
+    if (!skip.tipo && tipoFilter === 'asesor' && !isAsesorComercialEmpresa(m)) return false;
+    if (!skip.aprob && aprobFilter === 'aprobado' && isBlockingFlag(m.flag)) return false;
+    if (!skip.aprob && aprobFilter === 'pendiente' && !isBlockingFlag(m.flag)) return false;
+    const h = horasOf(m);
+    if (!skip.horas && horasFilter === 'cero' && h !== 0) return false;
+    if (!skip.horas && horasFilter === 'sub100' && !(h > 0 && h < 100)) return false;
+    if (!skip.horas && horasFilter === 'sobre100' && h < 100) return false;
+    if (!skip.query) {
+      const q = search.trim().toLowerCase();
+      if (q) {
+        const hay = [m.nombre, m.supervisor, m.flag, m.justificacion, m.fuente, estadoLabel(m.estado)]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+    }
+    return true;
+  };
+
+  // Atajo de teclado "/" para saltar al buscador.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === 'Escape' && el === searchRef.current) {
+        setSearch('');
+        searchRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    setSearch('');
+    setSupervisorFilter(SUP_TODOS);
+    setEstadoFilter('todos');
+    setHeadmountFilter('todos');
+    setTipoFilter('todos');
+    setAprobFilter('todos');
+    setHorasFilter('todos');
+  }, []);
+
+  // ── Derivados: filtrado, facetas, grupos y KPIs ─────────────────────
+
+  // Orden por defecto: Activos → Aceptados → En proceso / Debe entregar → Inactivos.
   const estadoRank = (estado: string | null): number => {
     if (estado === 'activo') return 0;
     if (estado == null) return 1; // aceptado
@@ -1431,67 +1598,194 @@ function GlobalSection() {
     return 4;
   };
 
-  const sortedByStatus = (members: EquipoMemberGlobal[]): EquipoMemberGlobal[] => {
-    return [...members].sort((a, b) => {
+  const sortMembers = (members: EquipoMemberGlobal[]): EquipoMemberGlobal[] => {
+    const out = [...members];
+    if (orden === 'nombre_az') return out.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    if (orden === 'nombre_za') return out.sort((a, b) => b.nombre.localeCompare(a.nombre));
+    if (orden === 'horas_desc') return out.sort((a, b) => horasOf(b) - horasOf(a) || a.nombre.localeCompare(b.nombre));
+    if (orden === 'horas_asc') return out.sort((a, b) => horasOf(a) - horasOf(b) || a.nombre.localeCompare(b.nombre));
+    return out.sort((a, b) => {
       const ra = estadoRank(a.estado);
       const rb = estadoRank(b.estado);
       if (ra !== rb) return ra - rb;
-      const ha = parseFloat(a.horas_aprobadas || '0') || 0;
-      const hb = parseFloat(b.horas_aprobadas || '0') || 0;
+      const hb = horasOf(b);
+      const ha = horasOf(a);
       if (hb !== ha) return hb - ha;
       return a.nombre.localeCompare(b.nombre);
     });
   };
 
-  const assignedMembers = team.filter((m) => !isNoSupervisor(m));
-  const unassignedMembers = team.filter((m) => isNoSupervisor(m));
+  // Todos los supervisores presentes en el equipo, con su conteo real.
+  const supervisorOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of team) {
+      const k = supervisorKeyOf(m);
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([key, count]) => ({ key, count, label: key === SUP_SIN ? 'Sin supervisor' : key }))
+      .sort((a, b) => {
+        if (a.key === SUP_SIN) return 1;
+        if (b.key === SUP_SIN) return -1;
+        return b.count - a.count || a.label.localeCompare(b.label);
+      });
+  }, [team]);
 
-  // Aplica el filtro seleccionado desde las stats del header.
-  const matchesFilter = (m: EquipoMemberGlobal): boolean => {
-    if (filter === 'all') return true;
-    if (filter === 'activos') return m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m);
-    if (filter === 'asesores') return m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m);
-    if (filter === 'entregar') return m.estado === 'debe entregar headmount';
-    if (filter === 'enProceso') return m.estado === 'en proceso';
-    return true;
+  const filteredMembers = useMemo(
+    () =>
+      team
+        .filter((m) => supervisorFilter === SUP_TODOS || supervisorKeyOf(m) === supervisorFilter)
+        .filter((m) => passesAll(m)),
+    [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter],
+  );
+
+  // Facetas: cuántos elementos habría con cada valor, ignorando esa dimensión.
+  const facets = useMemo(() => {
+    const estado: Record<string, number> = { todos: 0, activo: 0, aceptado: 0, en_proceso: 0, debe_entregar: 0, inactivo: 0, otro: 0 };
+    const headmount: Record<string, number> = { todos: 0, si: 0, no: 0 };
+    const tipo: Record<string, number> = { todos: 0, agente: 0, asesor: 0 };
+    const aprob: Record<string, number> = { todos: 0, aprobado: 0, pendiente: 0 };
+    const horas: Record<string, number> = { todos: 0, cero: 0, sub100: 0, sobre100: 0 };
+    let total = 0;
+    for (const m of team) {
+      if (supervisorFilter !== SUP_TODOS && supervisorKeyOf(m) !== supervisorFilter) continue;
+      if (passesAll(m, { estado: true })) {
+        const k = estadoKeyDe(m);
+        estado.todos++;
+        estado[k] = (estado[k] || 0) + 1;
+      }
+      if (passesAll(m, { headmount: true })) { headmount.todos++; headmount[m.tiene_headmount ? 'si' : 'no']++; }
+      if (passesAll(m, { tipo: true })) { tipo.todos++; tipo[isAsesorComercialEmpresa(m) ? 'asesor' : 'agente']++; }
+      if (passesAll(m, { aprob: true })) { aprob.todos++; aprob[isBlockingFlag(m.flag) ? 'pendiente' : 'aprobado']++; }
+      if (passesAll(m, { horas: true })) {
+        const h = horasOf(m);
+        const k = h === 0 ? 'cero' : h < 100 ? 'sub100' : 'sobre100';
+        horas.todos++;
+        horas[k]++;
+      }
+      if (passesAll(m)) total++;
+    }
+    return { estado, headmount, tipo, aprob, horas, total };
+  }, [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter]);
+
+  // Grupos por supervisor (el grupo "Sin supervisor" siempre al final).
+  const sortedGroups = useMemo(() => {
+    const groups = new Map<string, EquipoMemberGlobal[]>();
+    for (const m of filteredMembers) {
+      const key = supervisorKeyOf(m);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(m);
+    }
+    const countActivosHeadmount = (members: EquipoMemberGlobal[]): number =>
+      members.filter((m) => m.tiene_headmount && m.estado === 'activo' && !isAsesorComercialEmpresa(m)).length;
+    return Array.from(groups.entries())
+      .map(([key, members]) => ({
+        key,
+        name: key === SUP_SIN ? 'Sin supervisor asignado' : key,
+        members: sortMembers(members),
+        activos: countActivosHeadmount(members),
+      }))
+      .sort((a, b) => {
+        if (a.key === SUP_SIN) return 1;
+        if (b.key === SUP_SIN) return -1;
+        if (b.activos !== a.activos) return b.activos - a.activos;
+        return b.members.length - a.members.length || a.name.localeCompare(b.name);
+      });
+  }, [filteredMembers, orden]);
+
+  // KPIs: cuentan sobre el equipo completo, no sobre el resultado filtrado,
+  // para que sirvan como preajustes de filtro (y como resumen del equipo).
+  const activosCount = useMemo(
+    () => team.filter((m) => m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
+    [team],
+  );
+  const asesoresComercialesCount = useMemo(
+    () => team.filter((m) => m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m)).length,
+    [team],
+  );
+  const debeEntregarCount = useMemo(
+    () => team.filter((m) => m.estado === 'debe entregar headmount').length,
+    [team],
+  );
+  const enProcesoCount = useMemo(
+    () => team.filter((m) => m.estado === 'en proceso').length,
+    [team],
+  );
+  const sinSupervisorCount = useMemo(() => team.filter((m) => isNoSupervisor(m)).length, [team]);
+
+  // Las tarjetas de KPI son atajos: escriben los filtros correspondientes.
+  const activePreset: PresetGlobal =
+    estadoFilter === 'activo' && headmountFilter === 'si' && tipoFilter === 'agente' ? 'activos'
+      : estadoFilter === 'activo' && headmountFilter === 'si' && tipoFilter === 'asesor' ? 'asesores'
+        : estadoFilter === 'debe_entregar' && headmountFilter === 'todos' && tipoFilter === 'todos' ? 'entregar'
+          : estadoFilter === 'en_proceso' && headmountFilter === 'todos' && tipoFilter === 'todos' ? 'enProceso'
+            : 'ninguno';
+
+  const applyPreset = (p: PresetGlobal) => {
+    if (activePreset === p) { resetFilters(); return; }
+    setAprobFilter('todos');
+    setHorasFilter('todos');
+    setSupervisorFilter(SUP_TODOS);
+    switch (p) {
+      case 'activos':
+        setEstadoFilter('activo'); setHeadmountFilter('si'); setTipoFilter('agente'); break;
+      case 'asesores':
+        setEstadoFilter('activo'); setHeadmountFilter('si'); setTipoFilter('asesor'); break;
+      case 'entregar':
+        setEstadoFilter('debe_entregar'); setHeadmountFilter('todos'); setTipoFilter('todos'); break;
+      case 'enProceso':
+        setEstadoFilter('en_proceso'); setHeadmountFilter('todos'); setTipoFilter('todos'); break;
+      default:
+        resetFilters();
+    }
   };
 
-  const filteredAssignedMembers = assignedMembers.filter(matchesFilter);
-  const filteredUnassignedMembers = unassignedMembers.filter(matchesFilter);
-
-  // Group assigned members by supervisor name.
-  const groups = new Map<string, EquipoMemberGlobal[]>();
-  for (const m of filteredAssignedMembers) {
-    const key = (m.supervisor || '').trim();
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(m);
-  }
-
-  // Orden: por cantidad de miembros con headmount + estado='activo', de mayor
-  // a menor. Empates se resuelven por nombre de supervisor A→Z.
-  const countActivosHeadmount = (members: EquipoMemberGlobal[]): number =>
-    members.filter((m) => m.tiene_headmount && m.estado === 'activo' && !isAsesorComercialEmpresa(m)).length;
-
-  const sortedGroups = Array.from(groups.entries())
-    .map(([name, members]) => ({ name, members: sortedByStatus(members) }))
-    .sort((a, b) => {
-      const ca = countActivosHeadmount(a.members);
-      const cb = countActivosHeadmount(b.members);
-      if (cb !== ca) return cb - ca;
-      return a.name.localeCompare(b.name);
+  // Tokens de filtros activos, para el resumen "Filtrando por…".
+  const activeTokens: { key: string; label: string; onClear: () => void }[] = [];
+  if (search.trim()) activeTokens.push({ key: 'q', label: `“${search.trim()}”`, onClear: () => setSearch('') });
+  if (supervisorFilter !== SUP_TODOS) {
+    activeTokens.push({
+      key: 'sup',
+      label: supervisorFilter === SUP_SIN ? 'Sin supervisor' : supervisorFilter,
+      onClear: () => setSupervisorFilter(SUP_TODOS),
     });
-
-  // Contadores para el bloque de stats del header.
-  // "Agentes activos" = agentes con headmount Y estado = NULL/activo,
-  // excluyendo a los considerados "Asesor Comercial".
-  const activosCount = team.filter((m) => m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length;
-  // "Asesores Comerciales" = agentes con headmount Y estado = NULL/activo
-  // que tienen fuente = 'Empresa' o su nombre empieza por 'Asesor Comercial'.
-  const asesoresComercialesCount = team.filter((m) => m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m)).length;
-  // "Pendiente por entregar headmount" = estado = 'debe entregar headmount'
-  const debeEntregarCount = team.filter((m) => m.estado === 'debe entregar headmount').length;
-  // "Pendiente por activar" = estado = 'en proceso'
-  const enProcesoCount = team.filter((m) => m.estado === 'en proceso').length;
+  }
+  if (estadoFilter !== 'todos') {
+    activeTokens.push({
+      key: 'est',
+      label: ESTADO_FILTERS.find((f) => f.value === estadoFilter)?.label || estadoFilter,
+      onClear: () => setEstadoFilter('todos'),
+    });
+  }
+  if (headmountFilter !== 'todos') {
+    activeTokens.push({
+      key: 'hm',
+      label: headmountFilter === 'si' ? 'Con headmount' : 'Sin headmount',
+      onClear: () => setHeadmountFilter('todos'),
+    });
+  }
+  if (tipoFilter !== 'todos') {
+    activeTokens.push({
+      key: 'tipo',
+      label: TIPO_FILTERS.find((f) => f.value === tipoFilter)?.label || tipoFilter,
+      onClear: () => setTipoFilter('todos'),
+    });
+  }
+  if (aprobFilter !== 'todos') {
+    activeTokens.push({
+      key: 'apr',
+      label: APROB_FILTERS.find((f) => f.value === aprobFilter)?.label || aprobFilter,
+      onClear: () => setAprobFilter('todos'),
+    });
+  }
+  if (horasFilter !== 'todos') {
+    activeTokens.push({
+      key: 'hor',
+      label: HORAS_FILTERS.find((f) => f.value === horasFilter)?.label || horasFilter,
+      onClear: () => setHorasFilter('todos'),
+    });
+  }
+  const activeCount = activeTokens.length;
 
   const toggleHeadmount = async (m: EquipoMemberGlobal) => {
     setSaving((prev) => ({ ...prev, [m.nombre]: true }));
@@ -1592,18 +1886,10 @@ function GlobalSection() {
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
     const initials = m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
 
-    // Estado: derivamos un "kind" para los chips y un label legible.
-    // null     → 'aceptado' (chip gris)
-    // 'activo' → 'activo'   (chip verde)
-    // resto    → ESTADO_LABEL
-    const estadoKey = m.estado == null ? 'aceptado' : m.estado;
-    const estadoClass =
-      estadoKey === 'aceptado' ? 'estado-chip aceptado'
-      : estadoKey === 'activo' ? 'estado-chip activo'
-      : estadoKey === 'inactivo' ? 'estado-chip inactivo'
-      : estadoKey === 'debe entregar headmount' ? 'estado-chip debe-entregar'
-      : 'estado-chip en-proceso';
-    const estadoLabelText = estadoKey === 'aceptado' ? 'Aceptado' : estadoLabel(estadoKey);
+    // Estado: derivamos la clave de filtro, la clase del chip y el label.
+    const key = estadoKeyDe(m);
+    const estadoClass = ESTADO_CHIP_CLASS[key] || ESTADO_CHIP_CLASS.otro;
+    const estadoLabelText = key === 'aceptado' ? 'Aceptado' : estadoLabel(m.estado);
 
     // Al hacer click en el chip de estado, abre un prompt con las 4 opciones
     // (activo, en proceso, debe entregar headmount, inactivo).
@@ -1613,39 +1899,31 @@ function GlobalSection() {
     };
 
     return (
-      <div key={m.nombre} className="lead" style={{ flexWrap: 'wrap' }}>
-        <div className="av2 a">{initials || '??'}</div>
-        <div className="meta" style={{ minWidth: 0, flex: 1 }}>
-          <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+      <div key={m.nombre} className="lead agent-row">
+        <div className={`av2 ${ESTADO_AVATONE[key] || 'a'}`}>{initials || '??'}</div>
+        <div className="meta agent-row-meta">
+          <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="agent-name">
             <b>{m.nombre}</b>
           </a>
-          <span>
+          <span className="agent-sub">
             {m.horas_aprobadas
               ? `${formatHours(m.horas_aprobadas)} h aprobadas`
               : 'Sin horas aprobadas'}
             {m.flag ? ` · ${m.flag}` : ''}
           </span>
           {hasJustificacion && (
-            <span
-              style={{
-                display: 'block',
-                fontSize: 12,
-                color: 'var(--text-2)',
-                marginTop: 4,
-                padding: '6px 10px',
-                background: 'var(--surface-2)',
-                borderRadius: 8,
-                border: '1px solid var(--border)',
-              }}
-            >
-              <strong style={{ color: 'var(--text)' }}>Comentario:</strong> {m.justificacion}
-              <span style={{ color: 'var(--text-3)', marginLeft: 6 }}>
-                · {getTimeAgo(m.justificacion_at)}
+            <span className="agent-note">
+              <MessageSquare className="agent-note-ic" aria-hidden="true" />
+              <span>
+                <strong>Comentario:</strong> {m.justificacion}
+                <span className="agent-note-time">
+                  · {getTimeAgo(m.justificacion_at)}
+                </span>
               </span>
             </span>
           )}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+        <div className="agent-actions">
           <button
             type="button"
             className={`${estadoClass} estado-chip-clickable`}
@@ -1653,7 +1931,6 @@ function GlobalSection() {
             disabled={isSaving}
             title="Click para cambiar el estado"
             aria-label={`Estado: ${estadoLabelText}. Click para cambiar.`}
-            style={{ cursor: isSaving ? 'wait' : 'pointer', border: 'none' }}
           >
             {estadoLabelText}
           </button>
@@ -1715,23 +1992,107 @@ function GlobalSection() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto animate-fade-in space-y-6">
+    <div className="max-w-5xl mx-auto animate-fade-in space-y-4 md:space-y-5">
       <div className="page-head">
         <div>
           <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h2>Tracker de equipo</h2>
-          <p className="text-slate-500">
-            {team.length} agentes · {sortedGroups.length} supervisores · {filteredUnassignedMembers.length} sin supervisor
+          <p style={{ color: 'var(--text-2)' }}>
+            {team.length} agentes · {supervisorOptions.filter((s) => s.key !== SUP_SIN).length} supervisores
+            {sinSupervisorCount > 0 && ` · ${sinSupervisorCount} sin supervisor`}
           </p>
         </div>
+        <button
+          type="button"
+          className="btn-ghost hidden md:inline-flex"
+          onClick={reload}
+          disabled={loading}
+        >
+          <RotateCcw className="w-4 h-4" />
+          Actualizar
+        </button>
       </div>
+
+      {/* ── Buscador + botón de filtros ── */}
+      <div className="g-toolbar">
+        <div className="g-search">
+          <Search className="g-search-ic" aria-hidden="true" />
+          <input
+            ref={searchRef}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por nombre, supervisor, flag o comentario…"
+            aria-label="Buscar agentes"
+            enterKeyHint="search"
+          />
+          {search ? (
+            <button
+              type="button"
+              className="g-search-clear"
+              onClick={() => { setSearch(''); searchRef.current?.focus(); }}
+              aria-label="Limpiar búsqueda"
+            >
+              <X aria-hidden="true" />
+            </button>
+          ) : (
+            <kbd className="g-kbd" aria-hidden="true">/</kbd>
+          )}
+        </div>
+        <button
+          type="button"
+          className={`g-filters-btn ${panelOpen || activeCount ? 'on' : ''}`}
+          onClick={() => setPanelOpen((v) => !v)}
+          aria-expanded={panelOpen}
+          aria-controls="g-filter-panel"
+        >
+          <SlidersHorizontal aria-hidden="true" />
+          <span>Filtros</span>
+          {activeCount > 0 && <span className="g-filters-count">{activeCount}</span>}
+        </button>
+      </div>
+
+      {/* ── Supervisores (clickeable, arriba) ── */}
+      <section className="g-sup-block" aria-label="Filtrar por supervisor">
+        <div className="g-sup-head">
+          <span className="overline">Supervisores</span>
+          <span className="g-sup-hint">{facets.total} de {team.length} agentes</span>
+        </div>
+        <div className="g-sup-rail" role="group" aria-label="Seleccionar supervisor">
+          <button
+            type="button"
+            className={`g-sup ${supervisorFilter === SUP_TODOS ? 'on' : ''}`}
+            onClick={() => setSupervisorFilter(SUP_TODOS)}
+            aria-pressed={supervisorFilter === SUP_TODOS}
+          >
+            <span className="g-sup-av g-sup-av-all"><Users aria-hidden="true" /></span>
+            <span className="g-sup-txt"><b>Todos</b><em>{team.length}</em></span>
+          </button>
+          {supervisorOptions.map((s) => {
+            const init = s.key === SUP_SIN ? '—' : s.label.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+            return (
+              <button
+                key={s.key}
+                type="button"
+                className={`g-sup ${supervisorFilter === s.key ? 'on' : ''} ${s.key === SUP_SIN ? 'is-sin' : ''}`}
+                onClick={() => setSupervisorFilter(s.key)}
+                aria-pressed={supervisorFilter === s.key}
+                title={`${s.label} · ${s.count} agentes`}
+              >
+                <span className={`g-sup-av av2 ${s.key === SUP_SIN ? 'd' : toneFor(s.key)}`}>{init}</span>
+                <span className="g-sup-txt"><b>{s.label}</b><em>{s.count}</em></span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <div className="tracker-stats">
         <button
           type="button"
-          className={`tracker-stat tracker-stat-clickable ${filter === 'activos' ? 'on' : ''}`}
-          onClick={() => setFilter(filter === 'activos' ? 'all' : 'activos')}
-          aria-pressed={filter === 'activos'}
+          className={`tracker-stat tracker-stat-clickable ${activePreset === 'activos' ? 'on' : ''}`}
+          onClick={() => applyPreset('activos')}
+          aria-pressed={activePreset === 'activos'}
         >
           <div className="tracker-stat-num">{activosCount}</div>
           <div className="tracker-stat-lbl">Agentes activos</div>
@@ -1739,9 +2100,9 @@ function GlobalSection() {
         </button>
         <button
           type="button"
-          className={`tracker-stat tracker-stat-clickable ${filter === 'asesores' ? 'on' : ''}`}
-          onClick={() => setFilter(filter === 'asesores' ? 'all' : 'asesores')}
-          aria-pressed={filter === 'asesores'}
+          className={`tracker-stat tracker-stat-clickable ${activePreset === 'asesores' ? 'on' : ''}`}
+          onClick={() => applyPreset('asesores')}
+          aria-pressed={activePreset === 'asesores'}
         >
           <div className="tracker-stat-num">{asesoresComercialesCount}</div>
           <div className="tracker-stat-lbl">Asesores Comerciales</div>
@@ -1749,9 +2110,9 @@ function GlobalSection() {
         </button>
         <button
           type="button"
-          className={`tracker-stat tracker-stat-clickable ${filter === 'entregar' ? 'on' : ''}`}
-          onClick={() => setFilter(filter === 'entregar' ? 'all' : 'entregar')}
-          aria-pressed={filter === 'entregar'}
+          className={`tracker-stat tracker-stat-clickable ${activePreset === 'entregar' ? 'on' : ''}`}
+          onClick={() => applyPreset('entregar')}
+          aria-pressed={activePreset === 'entregar'}
         >
           <div className="tracker-stat-num">{debeEntregarCount}</div>
           <div className="tracker-stat-lbl">Pendiente por entregar headmount</div>
@@ -1759,9 +2120,9 @@ function GlobalSection() {
         </button>
         <button
           type="button"
-          className={`tracker-stat tracker-stat-clickable ${filter === 'enProceso' ? 'on' : ''}`}
-          onClick={() => setFilter(filter === 'enProceso' ? 'all' : 'enProceso')}
-          aria-pressed={filter === 'enProceso'}
+          className={`tracker-stat tracker-stat-clickable ${activePreset === 'enProceso' ? 'on' : ''}`}
+          onClick={() => applyPreset('enProceso')}
+          aria-pressed={activePreset === 'enProceso'}
         >
           <div className="tracker-stat-num">{enProcesoCount}</div>
           <div className="tracker-stat-lbl">Pendiente por activar</div>
@@ -1769,81 +2130,211 @@ function GlobalSection() {
         </button>
       </div>
 
-      {filter !== 'all' && (
-        <div className="flex items-center gap-3">
-          <span className="text-xs" style={{ color: 'var(--text-3)' }}>
-            Filtrando por: <strong style={{ color: 'var(--text)' }}>
-              {filter === 'activos' && 'Agentes activos'}
-              {filter === 'asesores' && 'Asesores Comerciales'}
-              {filter === 'entregar' && 'Pendiente por entregar headmount'}
-              {filter === 'enProceso' && 'Pendiente por activar'}
-            </strong>
+      {/* ── Panel de filtros avanzados ── */}
+      {panelOpen && (
+        <div className="panel glass g-filter-panel" id="g-filter-panel">
+          <div className="g-filter-grid">
+            <fieldset className="g-fset">
+              <legend className="g-fset-lbl">Estado</legend>
+              <div className="g-chips">
+                {ESTADO_FILTERS.map((f) => {
+                  const n = facets.estado[f.value] || 0;
+                  return (
+                    <button
+                      key={f.value}
+                      type="button"
+                      className={`g-chip g-chip-estado es-${f.value} ${estadoFilter === f.value ? 'on' : ''}`}
+                      onClick={() => setEstadoFilter(f.value)}
+                      aria-pressed={estadoFilter === f.value}
+                      disabled={n === 0 && estadoFilter !== f.value}
+                    >
+                      {f.label}
+                      <span className="g-chip-n">{n}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <fieldset className="g-fset">
+              <legend className="g-fset-lbl">Headmount</legend>
+              <div className="g-chips">
+                {HEADMOUNT_FILTERS.map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    className={`g-chip ${headmountFilter === f.value ? 'on' : ''}`}
+                    onClick={() => setHeadmountFilter(f.value)}
+                    aria-pressed={headmountFilter === f.value}
+                  >
+                    {f.label}
+                    <span className="g-chip-n">{facets.headmount[f.value] || 0}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="g-fset">
+              <legend className="g-fset-lbl">Tipo de agente</legend>
+              <div className="g-chips">
+                {TIPO_FILTERS.map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    className={`g-chip ${tipoFilter === f.value ? 'on' : ''}`}
+                    onClick={() => setTipoFilter(f.value)}
+                    aria-pressed={tipoFilter === f.value}
+                  >
+                    {f.label}
+                    <span className="g-chip-n">{facets.tipo[f.value] || 0}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="g-fset">
+              <legend className="g-fset-lbl">Aprobación</legend>
+              <div className="g-chips">
+                {APROB_FILTERS.map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    className={`g-chip ${aprobFilter === f.value ? 'on' : ''}`}
+                    onClick={() => setAprobFilter(f.value)}
+                    aria-pressed={aprobFilter === f.value}
+                  >
+                    {f.label}
+                    <span className="g-chip-n">{facets.aprob[f.value] || 0}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="g-fset">
+              <legend className="g-fset-lbl">Horas aprobadas</legend>
+              <div className="g-chips">
+                {HORAS_FILTERS.map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    className={`g-chip ${horasFilter === f.value ? 'on' : ''}`}
+                    onClick={() => setHorasFilter(f.value)}
+                    aria-pressed={horasFilter === f.value}
+                  >
+                    {f.label}
+                    <span className="g-chip-n">{facets.horas[f.value] || 0}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="g-fset">
+              <label className="g-fset-lbl" htmlFor="g-orden">Ordenar por</label>
+              <div className="g-select-wrap">
+                <select
+                  id="g-orden"
+                  className="g-select"
+                  value={orden}
+                  onChange={(e) => setOrden(e.target.value as OrdenGlobal)}
+                >
+                  {ORDEN_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                <ChevronDown className="g-select-ic" aria-hidden="true" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Tokens de filtros activos ── */}
+      {activeCount > 0 && (
+        <div className="g-tokens">
+          <span className="g-tokens-lbl">
+            <strong>{facets.total}</strong> {facets.total === 1 ? 'agente' : 'agentes'}
           </span>
-          <button
-            type="button"
-            onClick={() => setFilter('all')}
-            className="btn-ghost"
-            style={{ fontSize: 11, padding: '3px 10px' }}
-          >
-            Limpiar filtro
-          </button>
+          <div className="g-tokens-list">
+            {activeTokens.map((t) => (
+              <span key={t.key} className="g-token">
+                <span className="g-token-txt">{t.label}</span>
+                <button type="button" onClick={t.onClear} aria-label={`Quitar filtro ${t.label}`}>
+                  <X aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+            <button type="button" className="g-clear" onClick={resetFilters}>
+              <RotateCcw aria-hidden="true" />
+              Limpiar todo
+            </button>
+          </div>
         </div>
       )}
 
       {error && (
-        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start justify-between gap-3">
-          <p className="text-sm text-rose-700">{error}</p>
-          <button
-            type="button"
-            onClick={() => reload()}
-            className="shrink-0 px-3 py-1.5 text-sm font-medium text-rose-700 bg-rose-100 hover:bg-rose-200 rounded-lg transition-colors"
-          >
+        <div className="g-error">
+          <AlertCircle className="g-error-ic" aria-hidden="true" />
+          <p className="g-error-msg">{error}</p>
+          <button type="button" onClick={() => reload()} className="g-error-btn">
             Reintentar
           </button>
         </div>
       )}
 
-      {sortedGroups.length === 0 && filteredUnassignedMembers.length === 0 && (
+      {sortedGroups.length === 0 && !error && (
         <div className="panel glass">
-          <EmptyState
-            icon="🌍"
-            title="Sin agentes en el tracker"
-            description={
-              filter === 'all'
-                ? 'Aún no hay miembros registrados en equipo_empowerlink.'
-                : 'Ningún miembro coincide con el filtro seleccionado.'
-            }
-          />
+          {team.length === 0 ? (
+            <EmptyState
+              icon="🌍"
+              title="Sin agentes en el tracker"
+              description="Aún no hay miembros registrados en equipo_empowerlink."
+            />
+          ) : (
+            <EmptyState
+              icon="🔍"
+              title="Ningún agente coincide"
+              description={`No hay resultados para los filtros aplicados de ${team.length} agentes en total.`}
+              action={{ label: 'Limpiar filtros', onClick: resetFilters }}
+            />
+          )}
         </div>
       )}
 
       {sortedGroups.length > 0 && (
-        <div className="space-y-5">
-          {sortedGroups.map((g) => (
-            <div key={g.name} className="panel glass">
-              <div className="panel-head">
-                <h3>{g.name}</h3>
-                <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-                  {g.members.length} agentes
-                </span>
-              </div>
-              <div>
-                {g.members.map(renderAgentRow)}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {filteredUnassignedMembers.length > 0 && (
-        <div className="panel glass">
-          <div className="panel-head">
-            <h3>Sin supervisor asignado</h3>
-            <span className="text-xs font-medium px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-              {filteredUnassignedMembers.length} agentes
-            </span>
-          </div>
-          {sortedByStatus(filteredUnassignedMembers).map(renderAgentRow)}
+        <div className="space-y-3 md:space-y-4">
+          {sortedGroups.map((g) => {
+            const isCollapsed = !!collapsed[g.key];
+            const tone = g.key === SUP_SIN ? 'd' : toneFor(g.key);
+            const init = g.key === SUP_SIN ? '—' : g.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+            return (
+              <section key={g.key} className="panel glass g-group">
+                <button
+                  type="button"
+                  className="g-group-head"
+                  onClick={() => setCollapsed((prev) => ({ ...prev, [g.key]: !prev[g.key] }))}
+                  aria-expanded={!isCollapsed}
+                >
+                  <span className={`av2 ${tone} g-group-av`}>{init}</span>
+                  <span className="g-group-meta">
+                    <b>{g.name}</b>
+                    <span className="g-group-sub">
+                      {g.members.length} {g.members.length === 1 ? 'agente' : 'agentes'}
+                      {g.activos > 0 && ` · ${g.activos} activo${g.activos === 1 ? '' : 's'}`}
+                    </span>
+                  </span>
+                  <span className="g-group-badges">
+                    <span className="g-group-count">{g.members.length}</span>
+                    <ChevronDown className={`g-group-chev ${isCollapsed ? 'closed' : ''}`} aria-hidden="true" />
+                  </span>
+                </button>
+                {!isCollapsed && (
+                  <div className="g-group-body">
+                    {g.members.map(renderAgentRow)}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -1854,18 +2345,18 @@ function GlobalSection() {
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
               {estadoPromptTarget.nombre}
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="g-estado-opts">
               {(() => {
                 const current = estadoPromptTarget.estado ?? null;
                 // null     → Aceptado (gris)
                 // 'activo' → Activo   (verde)
                 // resto    → su label
-                const opts: { value: EstadoAgente | null; label: string; cls: string }[] = [
-                  { value: null,                                       label: 'Aceptado',                cls: 'estado-chip aceptado' },
-                  { value: 'activo',                                   label: 'Activo',                  cls: 'estado-chip activo' },
-                  { value: 'en proceso',                               label: 'En proceso',              cls: 'estado-chip en-proceso' },
-                  { value: 'debe entregar headmount',                  label: 'Debe entregar headmount', cls: 'estado-chip debe-entregar' },
-                  { value: 'inactivo',                                 label: 'Inactivo',                cls: 'estado-chip inactivo' },
+                const opts: { value: EstadoAgente | null; label: string; key: FiltroEstado }[] = [
+                  { value: null,                      label: 'Aceptado',                key: 'aceptado' },
+                  { value: 'activo',                  label: 'Activo',                  key: 'activo' },
+                  { value: 'en proceso',              label: 'En proceso',              key: 'en_proceso' },
+                  { value: 'debe entregar headmount', label: 'Debe entregar headmount', key: 'debe_entregar' },
+                  { value: 'inactivo',                label: 'Inactivo',                key: 'inactivo' },
                 ];
                 return opts.map((o) => {
                   const isCurrent = (o.value ?? null) === current;
@@ -1881,21 +2372,11 @@ function GlobalSection() {
                         setEstado(target, o.value);
                       }}
                       disabled={isCurrent || isSavingThis}
-                      className={`${o.cls} estado-chip-clickable`}
-                      style={{
-                        textAlign: 'left',
-                        border: isCurrent ? '2px solid var(--accent)' : '1px solid var(--border)',
-                        opacity: isCurrent ? 1 : undefined,
-                        cursor: isCurrent ? 'default' : (isSavingThis ? 'wait' : 'pointer'),
-                        width: '100%',
-                        padding: '10px 14px',
-                      }}
+                      className={`estado-chip estado-chip-clickable g-estado-opt es-${o.key} ${isCurrent ? 'is-current' : ''}`}
                       aria-pressed={isCurrent}
                     >
-                      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <span>{o.label}</span>
-                        {isCurrent && <span style={{ fontSize: 11, color: 'var(--accent)' }}>actual</span>}
-                      </span>
+                      <span>{o.label}</span>
+                      {isCurrent && <span className="g-estado-now">actual</span>}
                     </button>
                   );
                 });
