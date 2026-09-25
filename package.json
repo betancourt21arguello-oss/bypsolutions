@@ -14,6 +14,8 @@
   "scripts": {
     "dev": "vite",
     "build:apply": "vite build --config vite.apply.config.ts && node scripts/copy-apply.js",
+    "check:apply": "tsc -p tsconfig.check.json --noEmit",
+    "deploy:pages": "wrangler pages deploy dist",
     "build:ingreso": "vite build --config vite.ingreso.config.ts",
     "build:manual": "vite build --config vite.manual.config.ts",
     "build:jobs": "vite build --config vite.jobs.config.ts",

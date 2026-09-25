@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import clsx from "clsx";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   supabase,
   HAS_SUPABASE,
@@ -417,8 +417,6 @@ export default function App() {
       }
       localStorage.setItem(applicationStorageKey, savedId);
       setApplicationId(savedId);
-      setRegistrationStatus("pending");
-      setRegistrationEmailSent(false);
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
       console.error("saveApplication failed:", e);
@@ -428,7 +426,9 @@ export default function App() {
     }
 
     setSubmitting(false);
-    setStep("done");
+    // La solicitud ya esta guardada. Ahora el usuario crea su propia cuenta
+    // en EmpowerLink desde el paso 5; no hay ningun worker detras.
+    setStep("empowerlink");
   }, [form]);
 
   const next = useCallback(async () => {
@@ -453,11 +453,12 @@ export default function App() {
     if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
 
+  // La barra de progreso cubre los 4 pasos de captura. El paso 5 (el
+  // asistente) tiene su propio checklist, asi que no entra aqui: sin esto
+  // Number("empowerlink") seria NaN y los dots no se pintarian.
   const totalSteps = 4;
-  const currentStepNum =
-    step === "submitting" || step === "done" || step === "closed"
-      ? totalSteps
-      : Number(step);
+  const isWizardStep = typeof step === "number";
+  const currentStepNum = isWizardStep ? (step as number) : totalSteps;
 
   // Derived data for cascading selects
   const selectedEstado = VENEZUELA.find((e) => e.nombre === form.step2_estado);
@@ -520,7 +521,7 @@ export default function App() {
         </p>
       </header>
 
-      {step !== "submitting" && step !== "done" && step !== "closed" && (
+      {isWizardStep && (
         <div className="flex items-center justify-center gap-2 px-6 mb-6">
           {Array.from({ length: totalSteps }).map((_, i) => (
             <div
@@ -1012,43 +1013,37 @@ export default function App() {
           </div>
         )}
 
+        {step === "empowerlink" && (
+          <EmpowerAssistant
+            form={form}
+            applicationId={applicationId}
+            org={org}
+            onDone={({ emailSent: sent }) => {
+              setAccountCreated(true);
+              setEmailSent(sent);
+              setStep("done");
+            }}
+          />
+        )}
+
         {step === "done" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="text-5xl mb-4">
-              {registrationStatus === "created" ? "✅" : registrationStatus === "failed" || registrationStatus === "already-existing" || registrationStatus === "needs-review" ? "⚠️" : "⏳"}
-            </div>
+            <div className="text-5xl mb-4">{accountCreated ? "✅" : "⏳"}</div>
             <h2 className="text-xl font-bold mb-2">
-              {registrationStatus === "created"
-                ? "Tu cuenta de EmpowerLink fue creada"
-                : registrationStatus === "failed"
-                  ? "Tu cuenta todavía no pudo crearse"
-                  : registrationStatus === "needs-review"
-                    ? "Tu solicitud necesita revisión"
-                    : registrationStatus === "already-existing"
-                    ? "Ese correo ya tiene una cuenta"
-                    : "Estamos creando tu cuenta"}
+              {accountCreated ? I18N.accountCreatedTitle : I18N.submittedTitle}
             </h2>
             <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
-              {registrationStatus === "created"
-                ? registrationEmailSent
-                  ? "Revisa el correo que te envió EmpowerLink para confirmar tu cuenta. Después ingresa al portal para hacer la capacitación, el examen y la firma."
-                  : "Tu cuenta fue creada. Ingresa al portal de EmpowerLink para hacer la capacitación, el examen y la firma."
-                : registrationStatus === "failed"
-                  ? "Tu solicitud quedó guardada y nuestro equipo podrá revisarla. No continúes en EmpowerLink hasta recibir una actualización."
-                  : registrationStatus === "needs-review"
-                    ? "Tu solicitud quedó guardada, pero falta información para crear la cuenta. Nuestro equipo la revisará."
-                    : registrationStatus === "already-existing"
-                    ? "Ingresa a EmpowerLink con ese correo e intenta iniciar sesión. No se creará una cuenta duplicada."
-                    : "La solicitud está guardada. El procesamiento se realiza en segundo plano; no cierres esta página si quieres ver el estado."}
+              {accountCreated
+                ? emailSent
+                  ? I18N.accountCreatedMsg
+                  : I18N.emailPendingMsg
+                : I18N.submittedMsg}
             </p>
-            {registrationStatus === "created" && (
+            {accountCreated && (
               <a className="btn btn-primary" href="https://app.empowerlinkbpo.com/app" target="_blank" rel="noreferrer">
                 Entrar al portal de EmpowerLink
               </a>
             )}
-            <p className="mt-5 text-xs" style={{ color: "var(--muted)" }}>
-              Estado: {registrationStatus || "pending"}
-            </p>
           </div>
         )}
 
@@ -1104,13 +1099,9 @@ export default function App() {
               >
                 {submitting ? (
                   <span className="animate-spin">◌</span>
-                ) : step === 3 ? (
-                  <>
-                    {I18N.saveAndContinue} <ExternalLink size={16} />
-                  </>
                 ) : (
                   <>
-                    {I18N.next} <ArrowRight size={16} />
+                    {I18N.saveAndContinue} <ArrowRight size={16} />
                   </>
                 )}
               </button>

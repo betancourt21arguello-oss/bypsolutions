@@ -6,7 +6,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 export const HAS_SUPABASE = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase = HAS_SUPABASE
-  ? createClient(supabaseUrl, supabaseAnonKey)
+  ? createClient(supabaseUrl as string, supabaseAnonKey as string)
   : null;
 
 export async function uploadFileToSupabase(

@@ -9,12 +9,3 @@ entrypoint = "./functions/send-credentials/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/send-credentials/*.html" ]
-
-# Puente hacia GitHub Actions. La invoca el trigger de la migracion
-# 20240101000045 cuando una solicitud entra en 'pending'.
-# verify_jwt=false porque la llama pg_net desde la base, que no envia JWT; la
-# funcion valida el origen con EMPOWERLINK_DISPATCH_SECRET.
-[functions.empowerlink-dispatch]
-enabled = true
-verify_jwt = false
-entrypoint = "./functions/empowerlink-dispatch/index.ts"
