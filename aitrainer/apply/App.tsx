@@ -22,7 +22,6 @@ import EmpowerAssistant from "./assistant/EmpowerAssistant";
 import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 
 type Step = 0 | 1 | 2 | 3 | "empowerlink" | "submitting" | "done" | "closed";
-const BUILD_TEST_APP_EDIT = "BUILD_TEST_APP_EDIT_2026_09_25";
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
@@ -39,7 +38,7 @@ const I18N: Record<string, string> = {
   deviceNoOption: "No, no estoy en el dispositivo de trabajo",
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
-  deviceInvalid: "FIXED_2026_09_25: Este dispositivo no cumple con los requisitos (iPhone 12+, Galaxy S21+, Pixel 6+).",
+  deviceInvalid: "Este dispositivo no cumple con los requisitos (iPhone 12+, Galaxy S21+, Pixel 6+).",
   personalTitle: "Datos Personales",
   fullName: "Nombre y Apellido",
   fullNamePh: "ej. María Rodríguez",
@@ -252,27 +251,17 @@ export default function App() {
       setDeviceChecking(false);
       return;
     }
-    if (verdict.requiereConfirmacionIphone) {
-      update({
-        step0_device_brand: choice,
-        step0_phone_model: "",
-        step0_detected_model: detection.modelo || "iPhone (modelo no expuesto)",
-        step0_device_platform: detection.plataforma,
-        step0_device_source: detection.fuente,
-        step0_iphone_12_plus: null,
-      });
-    } else {
-      update({
-        step0_device_brand: choice,
-        step0_phone_model: detection.modelo || "",
-        step0_detected_model: detection.modelo || "",
-        step0_device_platform: detection.plataforma,
-        step0_device_source: detection.fuente,
-        step0_device_verification: verdict.verificacion,
-        step0_iphone_12_plus: null,
-      });
-    }
+    update({
+      step0_device_brand: choice,
+      step0_phone_model: choice === "iphone" ? "iPhone 12 o superior" : (detection.modelo || ""),
+      step0_detected_model: detection.modelo || (choice === "iphone" ? "iPhone (modelo no expuesto)" : ""),
+      step0_device_platform: detection.plataforma,
+      step0_device_source: detection.fuente,
+      step0_device_verification: verdict.verificacion,
+      step0_iphone_12_plus: null,
+    });
     setDeviceChecking(false);
+    setTimeout(() => setStep(1), 400);
   }, [update]);
 
   const validateStep0 = useCallback((): boolean => {
@@ -284,10 +273,6 @@ export default function App() {
       setError("Selecciona el tipo de dispositivo que usarás para trabajar.");
       return false;
     }
-    if (form.step0_device_brand === "iphone" && form.step0_iphone_12_plus !== true) {
-      setError("Confirma que tu iPhone es 12 o más nuevo para continuar.");
-      return false;
-    }
     if (form.step0_device_verification === "bloqueado") {
       setError(I18N.deviceInvalid);
       return false;
@@ -297,16 +282,7 @@ export default function App() {
       return false;
     }
     return true;
-  }, [form]);
-
-  const confirmIphone12 = useCallback((confirmed: boolean) => {
-    update({
-      step0_iphone_12_plus: confirmed,
-      step0_phone_model: confirmed ? "iPhone 12 o superior" : "",
-      step0_device_verification: confirmed ? "no_verificable" : "bloqueado",
-    });
-    if (!confirmed) setError("Tu iPhone no cumple el requisito mínimo. Debes usar un iPhone 12 o más nuevo.");
-  }, [update]);
+  }, [form, I18N.deviceInvalid]);
 
   const validateStep1 = useCallback((): boolean => {
     if (form.step2_full_name.trim().split(/\s+/).filter(Boolean).length < 2) {
@@ -622,18 +598,7 @@ export default function App() {
                 {deviceChecking && (
                   <p className="text-center text-sm" style={{ color: "var(--muted)" }}>Verificando tu equipo…</p>
                 )}
-                {form.step0_device_brand === "iphone" && (
-                  <div className="rounded-xl border p-4" style={{ borderColor: "var(--line)", background: "rgba(255,255,255,0.7)" }}>
-                    <p className="text-sm font-semibold">¿Tu iPhone es 12 o más nuevo?</p>
-                    <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>El navegador no muestra el modelo exacto del iPhone.</p>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                      <button type="button" onClick={() => confirmIphone12(true)} className="btn btn-primary justify-center">Sí, es iPhone 12+</button>
-                      <button type="button" onClick={() => confirmIphone12(false)} className="btn btn-ghost justify-center">No, es más antiguo</button>
-                    </div>
-                    <button type="button" onClick={() => update({ step0_device_brand: "", step0_phone_model: "", step0_device_verification: "" })} className="mt-3 text-xs underline" style={{ color: "var(--muted)" }}>Cambiar equipo</button>
-                  </div>
-                )}
-                {form.step0_device_brand && form.step0_device_brand !== "iphone" && (
+                {form.step0_device_brand && (
                   <p className="text-center text-sm font-semibold" style={{ color: "var(--good)" }}>
                     Equipo verificado: {form.step0_detected_model || `detectado: ${deviceDetection?.plataforma || "dispositivo compatible"}`}
                   </p>
