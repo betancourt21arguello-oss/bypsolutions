@@ -52,12 +52,54 @@ export const BRIDGE_SOURCE = String.raw`
   function fire(el, type) {
     try { el.dispatchEvent(new Event(type, { bubbles: true })); } catch (e) {}
   }
-  // Rellena solo si el campo existe y esta vacio: nunca pisamos lo que el
-  // usuario ya escribio, y si el ID desaparecio en un rediseño no pasa nada.
+  function norm(s) {
+    // Normaliza para comparar: quita tildes, pasa a minusculas y colapsa
+    // espacios. Necesario porque el portal escribe 'Merida' donde nosotros
+    // tenemos 'Merida' con tilde, o 'La Guaira' frente a 'Vargas'.
+    return String(s == null ? '' : s)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  // Marca la opcion de un <select> que coincida con value, probando primero
+  // el atributo value y luego el texto visible.
+  //
+  // Hay que mirar los dos porque el portal no es homogeneo:
+  //   - pais usa <option value="VE">Venezuela (+58)</option>: ahi el valor
+  //     util es el CODIGO y el texto visible es otra cosa.
+  //   - departamento y ciudadSel se generan como <option>Nombre</option>,
+  //     sin atributo value: ahi el texto ES el valor.
+  function selectByText(el, value) {
+    var want = String(value == null ? "" : value);
+    if (!want.trim()) return false;
+    var wantNorm = norm(want);
+    var opts = el.options;
+    var i;
+    for (i = 0; i < opts.length; i++) {
+      if (String(opts[i].value).trim() === want) { el.selectedIndex = i; return true; }
+    }
+    for (i = 0; i < opts.length; i++) {
+      if (norm(opts[i].textContent || opts[i].text) === wantNorm) { el.selectedIndex = i; return true; }
+    }
+    return false;
+  }
+
+  // Rellena un campo. En <select> busca la opcion por texto; en el resto no
+  // toca nada si ya hay algo escrito (nunca pisamos al usuario) y dispara
+  // input+change para que la cascada del portal reaccione.
   function fill(id, value) {
     if (value === null || value === undefined || value === '') return;
     var el = $(id);
     if (!el) return;
+    var tag = (el.tagName || '').toLowerCase();
+    if (tag === 'select') {
+      // No respetamos el "solo si vacio": el valor por defecto del portal es
+      // Colombia, asi que hay que forzar el cambio aunque haya algo puesto.
+      if (selectByText(el, value)) fire(el, 'change');
+      return;
+    }
     if (String(el.value || '').trim() !== '') return;
     el.value = String(value);
     fire(el, 'input');
@@ -65,25 +107,46 @@ export const BRIDGE_SOURCE = String.raw`
   }
 
   // --- Mapeo de datos de ByP a campos de registro.html -----------------
+  // El portal encadena los selects: cambiar 'pais' dispara cargarDeptos(),
+  // que repuebla 'departamento'; cambiar 'departamento' dispara
+  // cargarCiudades(), que a su vez decide si 'ciudad' es un select
+  // ('ciudadSel') o un input de texto. Por eso el orden NO es libre: hay que
+  // rellenar de arriba abajo y disparar el change de cada uno, o el select
+  // siguiente se queda vacio porque su lista aun no existe.
   function prefill(v) {
     if (!v) return;
+
+    // 1) Texto plano (sin dependencias).
     fill('pnom', v.pnom);
     fill('pape', v.pape);
     fill('sape', v.sape);
     fill('email', v.email);
     fill('cedula', v.cedula);
     fill('telefono', v.telefono);
-    fill('direccion', v.direccion);
-    fill('unidad', v.unidad);
-    fill('referencia', v.referencia);
-    fill('parroquia', v.parroquia);
-    fill('ciudad', v.ciudad);
-    fill('departamento', v.departamento);
     fill('nacDia', v.nacDia);
     fill('nacMes', v.nacMes);
     fill('nacAnio', v.nacAnio);
-    if (!String(($('pais') || {}).value || '')) fill('pais', 'VE');
-    if ($('entorno')) fill('entorno', 'residencial');
+
+    // 2) Pais. Su change puebla 'departamento', asi que va PRIMERO. El
+    //    portal arranca en Colombia y el proceso es solo de Venezuela, asi
+    //    que se fuerza siempre.
+    fill('pais', v.pais || 'VE');
+
+    // 3) Departamento. Su change puebla 'ciudadSel'.
+    fill('departamento', v.departamento);
+
+    // 4) Ciudad. Puede ser select (Venezuela) o input (otros paises), y el
+    //    portal decide cual segun el departamento. Probamos ambos.
+    fill('ciudadSel', v.ciudad);
+    fill('ciudad', v.ciudad);
+
+    // 5) El resto, ya sin cascada.
+    fill('parroquia', v.parroquia);
+    fill('direccion', v.direccion);
+    fill('unidad', v.unidad);
+    fill('referencia', v.referencia);
+    fill('entorno', 'residencial');
+
     post({ kind: 'prefilled' });
   }
   // --- Deteccion de pantalla / step ------------------------------------
@@ -179,6 +242,5 @@ export const BRIDGE_SOURCE = String.raw`
   } else {
     boot();
   }
-  // __APPEND__
 })();
 `;

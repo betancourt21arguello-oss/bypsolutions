@@ -45,6 +45,25 @@ function splitBirth(iso: string): { nacDia: string; nacMes: string; nacAnio: str
 }
 
 /**
+ * El estado en el formato que espera el dropdown del portal.
+ *
+ * Nuestro formulario (venezuela.ts) llama "Vargas" al estado que oficialmente
+ * se llama "La Guaira", y el select de EmpowerLink usa el nombre oficial. Sin
+ * esta traduccion, cualquier candidato de Vargas se quedaria con el estado en
+ * blanco y el alta no podria completarse.
+ *
+ * No hay otros desfases: los otros 23 estados coinciden literalmente.
+ */
+const ESTADO_ALIAS: Record<string, string> = {
+  vargas: "La Guaira",
+};
+
+export function normalizeEstado(estado: string): string {
+  const v = estado.trim();
+  return ESTADO_ALIAS[v.toLowerCase()] ?? v;
+}
+
+/**
  * Construye el mapa de prefill que viaja por postMessage al bridge.
  * Los campos que el portal no reconoce se ignoran alli, asi que no hace
  * falta mantener una lista de ids validos aqui.
@@ -68,12 +87,14 @@ export function buildPrefillValues(form: FormState): Record<string, string> {
     cedula: normalizeCedula(form.step2_id_number),
     telefono: normalizePhone(form.step2_whatsapp),
     direccion: form.step2_address.trim(),
-    // tipo de entorno: este proceso es solo residencial (ver validateStep2).
     unidad: "",
     referencia: "",
     parroquia: form.step2_parroquia.trim(),
-    ciudad: "",
-    departamento: form.step2_estado.trim(),
+    // El portal llama "Ciudad o municipio" a este campo, y para Venezuela
+    // lo muestra como select poblado con los municipios del estado. Asi que
+    // el equivalente es nuestro municipio, no la ciudad capital.
+    ciudad: form.step2_municipio.trim(),
+    departamento: normalizeEstado(form.step2_estado),
     nacDia: birth.nacDia,
     nacMes: birth.nacMes,
     nacAnio: birth.nacAnio,

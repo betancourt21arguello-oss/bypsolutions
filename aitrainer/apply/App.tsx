@@ -22,6 +22,7 @@ import EmpowerAssistant from "./assistant/EmpowerAssistant";
 import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 
 type Step = 0 | 1 | 2 | 3 | "empowerlink" | "submitting" | "done" | "closed";
+const BUILD_TEST_APP_EDIT = "BUILD_TEST_APP_EDIT_2026_09_25";
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
@@ -38,7 +39,7 @@ const I18N: Record<string, string> = {
   deviceNoOption: "No, no estoy en el dispositivo de trabajo",
   deviceSelectPh: "Selecciona tu modelo de dispositivo",
   deviceNotAdequate: "No estoy ingresando desde el dispositivo adecuado",
-  deviceInvalid: "Este dispositivo no cumple con los requisitos (iPhone 12+, Galaxy S21+, Pixel 6+).",
+  deviceInvalid: "FIXED_2026_09_25: Este dispositivo no cumple con los requisitos (iPhone 12+, Galaxy S21+, Pixel 6+).",
   personalTitle: "Datos Personales",
   fullName: "Nombre y Apellido",
   fullNamePh: "ej. María Rodríguez",
