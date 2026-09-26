@@ -5,6 +5,7 @@ import {
   supabase,
   HAS_SUPABASE,
   saveApplication,
+  savePaymentMethodOnApply,
 } from "./supabaseClient";
 import { FormState } from "./types";
 import {
@@ -18,10 +19,28 @@ import {
 import { getRecruiterFromQuery, getReferrerFromQuery, searchRecruits, Recruit } from "./recruiters";
 import { VENEZUELA } from "./venezuela";
 import { ZOOM_OFFICES } from "./zoomOffices";
+import {
+  BinanceIdField,
+  PAYMENT_COPY,
+  PaymentRules,
+  normalizeBinanceId,
+  validateBinanceId,
+} from "./paymentInfo";
 import EmpowerAssistant from "./assistant/EmpowerAssistant";
 import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 
-type Step = 0 | 1 | 2 | 3 | "empowerlink" | "submitting" | "done" | "closed";
+/**
+ * Base del portal suelto de metodo de pago.
+ *
+ * El reclutador le manda al candidato este link + `?id=<uuid>&t=<token>`. El
+ * token lo genera la base de datos por recruit (ver migracion 00049) y solo lo
+ * puede leer un recruiter con sesion, asi que se arma el link en el panel, no
+ * aqui. Esta constante existe para que el candidato vea, en la pantalla de
+ * confirmacion, a donde puede ir si marco "lo lleno en otro momento".
+ */
+const PAYMENT_PORTAL_BASE = "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod";
+
+type Step = 0 | 1 | 2 | 3 | 4 | "empowerlink" | "submitting" | "done" | "closed";
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
@@ -120,6 +139,9 @@ const emptyForm = (): FormState => ({
   step2_recruiter_id: null,
   step2_consent_accepted: false,
   step2_commitment_accepted: false,
+  step4_binance_id: "",
+  step4_binance_confirmed: false,
+  step4_skip: false,
   ip_address: "",
   user_agent: "",
 });
@@ -155,6 +177,10 @@ export default function App() {
   const [deviceHint, setDeviceHint] = useState<string | null>(null);
   const [deviceChecking, setDeviceChecking] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
+  // Estado del metodo de pago para la pantalla final: si el candidato lo dejo
+  // pendiente, hay que mostrarle donde enviarlo.
+  const [paymentSkipped, setPaymentSkipped] = useState(false);
+  const [paymentWarning, setPaymentWarning] = useState<string | null>(null);
   // Codigo de organizacion de EmpowerLink. Se resuelve una vez al arrancar
   // desde el Sup_URL del recruiter / fallbackUrls.ts / cache / default.
   const [org, setOrg] = useState<OrgResolution>({ org: "EQUIPO-DANIELA", source: "default" });
@@ -350,6 +376,29 @@ export default function App() {
     return true;
   }, [form]);
 
+  /**
+   * Paso 5: metodo de pago.
+   *
+   * Si el candidato marco "lo lleno en otro momento" no se pide nada: es una
+   * opcion valida y deliberada. Sin ese camino, alguien que todavia no tiene
+   * la cuenta de Binance se quedaria atascado en el formulario y no podria
+   * seguir con el alta de EmpowerLink.
+   */
+  const validateStep4 = useCallback((): boolean => {
+    if (form.step4_skip) return true;
+
+    const problem = validateBinanceId(form.step4_binance_id);
+    if (problem) {
+      setError(problem);
+      return false;
+    }
+    if (!form.step4_binance_confirmed) {
+      setError(PAYMENT_COPY.confirmLabel);
+      return false;
+    }
+    return true;
+  }, [form.step4_binance_id, form.step4_binance_confirmed, form.step4_skip]);
+
   const submitForm = useCallback(async () => {
     setSubmitting(true);
     setError(null);
@@ -385,8 +434,11 @@ export default function App() {
       created_at: new Date().toISOString(),
     };
 
+    // Se declara fuera del try porque despues la necesita la llamada del
+    // metodo de pago, que va en su propio try (y no debe morir si esta falla).
+    let savedId: string;
     try {
-      const savedId = await saveApplication(payload);
+      savedId = await saveApplication(payload);
       if (!savedId) {
         throw new Error("La solicitud se envió pero no se recibió confirmación de guardado.");
       }
@@ -401,8 +453,39 @@ export default function App() {
     }
 
     setSubmitting(false);
+
+    // ---------------------------------------------------------- metodo de pago
+    // Va DESPUES de guardar la solicitud, y su fallo NO la invalida.
+    //
+    // La postulacion ya esta en `recruits`. Si esto falla (red caída, Supabase
+    // intermitente) el candidato ya se postulo igual, y bloquearlo aqui solo
+    // lo haria perder el trabajo por un dato que se puede mandar despues. Asi
+    // que se avisa y se sigue al asistente de EmpowerLink: el link del portal
+    // queda en la pantalla final y el panel puede pedirlo por WhatsApp.
+    setPaymentWarning(null);
+    try {
+      await savePaymentMethodOnApply({
+        recruitId: savedId,
+        binanceId: form.step4_skip ? null : normalizeBinanceId(form.step4_binance_id),
+        skipped: form.step4_skip,
+        fullName: form.step2_full_name,
+        idNumber: form.step2_id_number,
+        email: form.step2_email,
+        recruiterId: form.step2_recruiter_id,
+      });
+      setPaymentSkipped(form.step4_skip);
+    } catch (e) {
+      console.error("savePaymentMethodOnApply failed:", e);
+      setPaymentSkipped(form.step4_skip);
+      setPaymentWarning(
+        form.step4_skip
+          ? "No pudimos registrar que falta tu método de pago, pero tu solicitud quedó guardada. Tu reclutador te enviará el enlace."
+          : "No pudimos guardar tu Binance ID, pero tu solicitud quedó guardada. Tu reclutador te enviará un enlace para agregarlo."
+      );
+    }
+
     // La solicitud ya esta guardada. Ahora el usuario crea su propia cuenta
-    // en EmpowerLink desde el paso 5; no hay ningun worker detras.
+    // en EmpowerLink desde el paso 6; no hay ningun worker detras.
     setStep("empowerlink");
   }, [form]);
 
@@ -419,19 +502,22 @@ export default function App() {
       setStep(3);
     } else if (step === 3) {
       if (!validateStep3()) return;
+      setStep(4);
+    } else if (step === 4) {
+      if (!validateStep4()) return;
       await submitForm();
     }
-  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, submitForm]);
+  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, validateStep4, submitForm]);
 
   const back = useCallback(() => {
     setError(null);
     if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
 
-  // La barra de progreso cubre los 4 pasos de captura. El paso 5 (el
+  // La barra de progreso cubre los 5 pasos de captura. El paso 6 (el
   // asistente) tiene su propio checklist, asi que no entra aqui: sin esto
   // Number("empowerlink") seria NaN y los dots no se pintarian.
-  const totalSteps = 4;
+  const totalSteps = 5;
   const isWizardStep = typeof step === "number";
   const currentStepNum = isWizardStep ? (step as number) : totalSteps;
 
@@ -949,6 +1035,95 @@ export default function App() {
           </div>
         )}
 
+        {step === 4 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-1">{PAYMENT_COPY.title}</h2>
+            <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+              {PAYMENT_COPY.intro}
+            </p>
+
+            <div className="mb-4">
+              <PaymentRules />
+            </div>
+
+            {form.step4_skip ? (
+              <div
+                className="p-4 rounded-2xl text-sm"
+                style={{
+                  background: "rgba(154,215,229,0.16)",
+                  border: "1px solid rgba(8,121,143,0.2)",
+                }}
+              >
+                <p className="font-semibold mb-1">Sin problema por ahora</p>
+                <p style={{ color: "var(--muted)" }}>
+                  {PAYMENT_COPY.skipHint} Podrás continuar con el registro sin
+                  problema.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    update({ step4_skip: false });
+                    setError(null);
+                  }}
+                  className="btn btn-ghost text-xs mt-3"
+                >
+                  Escribirlo ahora
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <BinanceIdField
+                  id="binance-id-apply"
+                  value={form.step4_binance_id}
+                  onChange={(next) => {
+                    update({ step4_binance_id: next });
+                    if (error) setError(null);
+                  }}
+                />
+
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.step4_binance_confirmed}
+                    onChange={(e) => {
+                      update({ step4_binance_confirmed: e.target.checked });
+                      if (error) setError(null);
+                    }}
+                    className="mt-1 h-4 w-4 accent-[#7257c7]"
+                  />
+                  <span>{PAYMENT_COPY.confirmLabel}</span>
+                </label>
+
+                <div
+                  className="pt-3"
+                  style={{ borderTop: "1px solid var(--line)" }}
+                >
+                  <label className="flex items-start gap-3 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={form.step4_skip}
+                      onChange={(e) => {
+                        update({ step4_skip: e.target.checked });
+                        if (error) setError(null);
+                      }}
+                      className="mt-1 h-4 w-4 accent-[#7257c7]"
+                    />
+                    <span>
+                      <span className="font-semibold">{PAYMENT_COPY.skipLabel}</span>
+                      <span
+                        className="block text-xs mt-0.5"
+                        style={{ color: "var(--muted)" }}
+                      >
+                        {PAYMENT_COPY.skipHint}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {step === "submitting" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
             <div className="flex flex-col items-center justify-center py-10">
@@ -1003,6 +1178,45 @@ export default function App() {
                   : I18N.emailPendingMsg
                 : I18N.submittedMsg}
             </p>
+            {paymentWarning && (
+              <div
+                className="p-4 rounded-2xl text-sm mb-5 text-left"
+                style={{
+                  background: "rgba(199,119,0,0.12)",
+                  border: "1px solid rgba(199,119,0,0.3)",
+                  color: "var(--text)",
+                }}
+                role="alert"
+              >
+                {paymentWarning}
+              </div>
+            )}
+
+            {paymentSkipped && (
+              <div
+                className="p-4 rounded-2xl text-sm mb-5 text-left"
+                style={{
+                  background: "rgba(183,156,255,0.14)",
+                  border: "1px solid rgba(114,87,199,0.22)",
+                }}
+              >
+                <p className="font-semibold mb-1">Falta tu método de pago</p>
+                <p className="mb-3" style={{ color: "var(--muted)" }}>
+                  Tu reclutador te va a enviar un enlace para que registres tu
+                  Binance ID. También puedes abrirlo ahora mismo:
+                </p>
+                <a
+                  className="btn btn-ghost text-xs break-all"
+                  href={PAYMENT_PORTAL_BASE}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ textDecoration: "none" }}
+                >
+                  {PAYMENT_PORTAL_BASE}
+                </a>
+              </div>
+            )}
+
             {accountCreated && (
               <a className="btn btn-primary" href="https://app.empowerlinkbpo.com/app" target="_blank" rel="noreferrer">
                 Entrar al portal de EmpowerLink

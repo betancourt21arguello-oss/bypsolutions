@@ -26,6 +26,12 @@ export interface FormState {
   step2_recruiter_id: string | null;
   step2_consent_accepted: boolean;
   step2_commitment_accepted: boolean;
+  // Paso 5: metodo de pago (Binance ID).
+  step4_binance_id: string;
+  step4_binance_confirmed: boolean;
+  // El candidato dijo "lo lleno en otro momento". La fila se crea igual, con
+  // `skipped = true`, para que el panel sepa a quien hay que escribirle.
+  step4_skip: boolean;
   ip_address: string;
   user_agent: string;
 }

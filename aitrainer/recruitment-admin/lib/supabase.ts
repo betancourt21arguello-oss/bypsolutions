@@ -184,6 +184,91 @@ export async function approveRecruit(recruitId: string): Promise<{ agentId: stri
   return { agentId: agent?.id ?? agentId, error: null };
 }
 
+// ============================================================
+// Metodo de pago (Binance ID) de los recruits
+// ------------------------------------------------------------
+// El panel corre con sesion (`authenticated`), asi que puede usar los RPC de
+// administracion. `anon` NO tiene permiso para estos tres: si lo tuviera, el
+// candidato podria desbloquearse solo desde el navegador y el candado de
+// `submit_payment_method` no serviria de nada. Esa separacion la garantiza el
+// `REVOKE ... FROM PUBLIC` de la migracion 00049.
+// ============================================================
+
+/** Base publica del portal. El link se arma aqui, no en el formulario. */
+export const PAYMENT_PORTAL_BASE =
+  "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod";
+
+export interface PaymentMethodRow {
+  recruit_id: string;
+  full_name: string | null;
+  id_number: string | null;
+  email: string | null;
+  method: string;
+  binance_id: string | null;
+  status: "pending" | "submitted" | "skipped";
+  skipped: boolean;
+  locked: boolean;
+  locked_at: string | null;
+  payment_token: string;
+  payment_token_used_at: string | null;
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Link listo para copiar y mandar por WhatsApp.
+ *
+ * El token NO lo puede leer el candidato: sale de la fila, que solo es
+ * legible por un `authenticated`. Por eso el link se arma en el panel y no se
+ * puede construir en el formulario (que corre como `anon`).
+ */
+export function paymentLinkFor(recruitId: string, token: string): string {
+  return `${PAYMENT_PORTAL_BASE}?id=${encodeURIComponent(recruitId)}&t=${encodeURIComponent(token)}`;
+}
+
+export async function fetchPaymentMethods(
+  onlyPending = false
+): Promise<{ data: PaymentMethodRow[]; error: any }> {
+  if (!supabase) {
+    return { data: [], error: { message: "Supabase not configured" } };
+  }
+  const { data, error } = await supabase.rpc("list_payment_methods", {
+    p_only_pending: onlyPending,
+  });
+  return { data: (data as PaymentMethodRow[]) || [], error };
+}
+
+/**
+ * Bloquea o desbloquea el metodo de pago de un recruit.
+ *
+ * Desbloquear NO borra el Binance ID: solo abre la puerta para que el
+ * candidato lo cambie por el mismo link. En cuanto vuelve a guardar, la fila
+ * se recongela sola (ver el trigger de la migracion 00049).
+ */
+export async function setPaymentLock(
+  recruitId: string,
+  locked: boolean
+): Promise<{ ok: boolean; error: any }> {
+  if (!supabase) return { ok: false, error: { message: "Supabase not configured" } };
+  const { data, error } = await supabase.rpc("set_payment_method_lock", {
+    p_recruit_id: recruitId,
+    p_locked: locked,
+  });
+  return { ok: Boolean(data?.ok), error };
+}
+
+/** Invalida el link ya enviado y devuelve el nuevo token. */
+export async function rotatePaymentToken(
+  recruitId: string
+): Promise<{ ok: boolean; token?: string; error: any }> {
+  if (!supabase) return { ok: false, error: { message: "Supabase not configured" } };
+  const { data, error } = await supabase.rpc("rotate_payment_token", {
+    p_recruit_id: recruitId,
+  });
+  return { ok: Boolean(data?.ok), token: data?.payment_token, error };
+}
+
 export async function rejectRecruit(
   recruitId: string,
   reason?: string

@@ -236,6 +236,123 @@ export async function saveDigitalSignature(blob: Blob): Promise<string> {
   return uploadFileToSupabase("signatures", path, file);
 }
 
+// ============================================================
+// Metodo de pago (Binance ID)
+// ------------------------------------------------------------
+// El candidato escribe como `anon` (no crea cuenta en Supabase), asi que
+// todo pasa por los RPC SECURITY DEFINER. El candado `locked` se aplica
+// DENTRO del RPC: por mas que el navegador intente saltarselo, no puede.
+//
+// Ojo con los tres motivos de fallo, que la UI distingue:
+//   - 'invalid_link' -> el link no trae id+token validos.
+//   - 'locked'       -> ya tiene un metodo de pago bloqueado. NO es un error
+//                       del usuario: hay que decirle "contacta a tu
+//                       reclutador", no "algo fallo".
+//   - excepcion      -> problema de red o de Supabase.
+// ============================================================
+
+export interface PaymentState {
+  ok: boolean;
+  reason?: "invalid_link" | "locked" | "not_found";
+  recruit_id?: string;
+  full_name?: string | null;
+  status?: "pending" | "submitted" | "skipped";
+  skipped?: boolean;
+  locked?: boolean;
+  method?: string;
+  /** El ID enmascarado (`******* 3038`). El completo nunca sale del servidor. */
+  binance_masked?: string | null;
+  has_value?: boolean;
+  updated_at?: string;
+}
+
+/**
+ * Lee el estado del pago de un candidato para pintar la pantalla del portal.
+ * Devuelve `{ ok: false, reason: 'invalid_link' }` si el link no es valido,
+ * que es el unico caso en el que hay que frenar.
+ */
+export async function getPaymentMethod(
+  recruitId: string,
+  token: string
+): Promise<PaymentState> {
+  if (!supabase) return { ok: false, reason: "invalid_link" };
+
+  const { data, error } = await supabase.rpc("get_payment_method", {
+    p_recruit_id: recruitId,
+    p_token: token,
+  });
+
+  if (error) throw error;
+  return (data as PaymentState) ?? { ok: false, reason: "invalid_link" };
+}
+
+/**
+ * Guarda (o actualiza) el Binance ID del candidato.
+ *
+ * Si la fila esta bloqueada el servidor responde `{ ok: false, reason:
+ * 'locked' }` y NO escribe. Es el unico modo de editar: el reclutador
+ * desbloquea desde el panel y el mismo link vuelve a servir.
+ */
+export async function submitPaymentMethod(
+  recruitId: string,
+  token: string,
+  binanceId: string | null,
+  opts?: { skipped?: boolean; fullName?: string; idNumber?: string; email?: string }
+): Promise<PaymentState> {
+  if (!supabase) return { ok: false, reason: "invalid_link" };
+
+  const { data, error } = await supabase.rpc("submit_payment_method", {
+    p_recruit_id: recruitId,
+    p_token: token,
+    p_binance_id: binanceId,
+    p_skipped: opts?.skipped ?? false,
+    p_source: "standalone",
+    p_full_name: opts?.fullName || null,
+    p_id_number: opts?.idNumber || null,
+    p_email: opts?.email || null,
+    p_ip: null,
+    p_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+  });
+
+  if (error) throw error;
+  return (data as PaymentState) ?? { ok: false, reason: "invalid_link" };
+}
+
+/**
+ * Crea/actualiza la fila de pago desde el paso 5 del formulario.
+ *
+ * No es "el candidato escribiendo en el portal" sino el alta inicial, asi que
+ * va por su propio RPC: no necesita token (el id recien creado todavia no
+ * tiene link que el reclutador haya repartido) y por eso tampoco lo consulta.
+ */
+export async function savePaymentMethodOnApply(payload: {
+  recruitId: string;
+  binanceId: string | null;
+  skipped: boolean;
+  fullName?: string;
+  idNumber?: string;
+  email?: string;
+  recruiterId?: string | null;
+}): Promise<{ ok: boolean; locked?: boolean }> {
+  if (!supabase) return { ok: false };
+
+  const { data, error } = await supabase.rpc("upsert_payment_method_on_apply", {
+    p_recruit_id: payload.recruitId,
+    p_binance_id: payload.binanceId,
+    p_skipped: payload.skipped,
+    p_source: "apply",
+    p_full_name: payload.fullName || null,
+    p_id_number: payload.idNumber || null,
+    p_email: payload.email || null,
+    p_recruiter: payload.recruiterId || null,
+    p_ip: null,
+    p_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+  });
+
+  if (error) throw error;
+  return (data as { ok: boolean; locked?: boolean }) ?? { ok: false };
+}
+
 export async function updateApplicationStatus(
   id: string,
   status: string,
