@@ -296,5 +296,54 @@ try {
   }
 }
 
+// 7. Prueba de un link REAL generado por el backfill, para confirmar que el
+//    portal lo acepta de punta a punta. No escribe nada: solo lee.
+const real = await fetch(
+  `https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query`,
+  {
+    method: "POST",
+    headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query: `select pm.recruit_id::text as recruit_id, r.full_name, pm.payment_token, pm.status
+                from public.recruit_payment_methods pm
+                join public.recruits r on r.id = pm.recruit_id
+                where pm.source = 'backfill'
+                order by r.created_at desc
+                limit 1;`,
+    }),
+  }
+);
+const realText = await real.text();
+if (!real.ok) {
+  console.error("No se pudo leer un recruit de backfill:", realText.slice(0, 300));
+  process.exit(1);
+}
+const target = JSON.parse(realText)[0];
+check(!!target?.payment_token, "hay al menos un recruit con token de backfill", realText.slice(0, 120));
+
+if (target) {
+  const probe = await rpc("get_payment_method", {
+    p_recruit_id: target.recruit_id,
+    p_token: target.payment_token,
+  });
+  const body = JSON.parse(probe.body);
+
+  console.log("\n" + "-".repeat(70));
+  console.log(`PRUEBA DE UN LINK REAL: ${target.full_name}`);
+  console.log("-".repeat(70));
+  console.log("Respuesta del portal:", probe.body);
+  if (body.ok) {
+    console.log(`  -> El portal muestra: "${body.full_name}"`);
+    console.log(`  -> Estado: ${body.status} | locked: ${body.locked}`);
+    console.log(`  -> Binance guardado: ${body.binance_masked ?? "(ninguno)"}`);
+    console.log(
+      `  -> Pantalla: ${
+        body.locked ? "'Ya esta todo listo' (bloqueado)" : "'Formulario' (puede escribir)"
+      }`
+    );
+  }
+  check(body.ok === true, "el link del backfill abre el portal correctamente", probe.body.slice(0, 140));
+}
+
 console.log(failed ? "\nRESULTADO: FALLO" : "\nRESULTADO: TODO CORRECTO");
 process.exit(failed ? 1 : 0);
