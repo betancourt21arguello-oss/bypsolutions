@@ -194,9 +194,17 @@ export async function approveRecruit(recruitId: string): Promise<{ agentId: stri
 // `REVOKE ... FROM PUBLIC` de la migracion 00049.
 // ============================================================
 
-/** Base publica del portal. El link se arma aqui, no en el formulario. */
+/**
+ * Base publica del portal. El link se arma aqui, no en el formulario.
+ *
+ * La barra final es OBLIGATORIA a proposito: se sirve el mismo bundle en
+ * `addpaymentmethod/index.html`, y Cloudflare normaliza esa ruta a
+ * `/addpaymentmethod/` con un 308. Sin la barra, el navegador lo sigue y
+ * funciona, pero hay clientes (algunos de WhatsApp, de API) que no lo hacen y
+ * el candidato acaba viendo la landing. Con la barra no hay redireccion.
+ */
 export const PAYMENT_PORTAL_BASE =
-  "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod";
+  "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
 
 export interface PaymentMethodRow {
   recruit_id: string;

@@ -161,6 +161,20 @@ try {
     renameSync(applySrc, applyDst);
     // Deploy the favicon alongside the apply page so the <link rel="icon"> resolves.
     copyFileSync("aitrainer/favicon.ico", "dist/aitrainer/apply/favicon.ico");
+
+    // Portal de metodo de pago: mismo bundle en una subruta propia.
+    //
+    // Hace falta el archivo fisico porque la regla
+    // `/aitrainer/apply/* -> /aitrainer/apply/index.html` de `_redirects` no se
+    // esta aplicando en produccion: las subrutas caen en `/* -> /index.html` y
+    // sirven la landing. Un archivo en disco lo sirve Cloudflare siempre.
+    // Ver la nota larga en scripts/copy-apply.js.
+    const paymentDir = "dist/aitrainer/apply/addpaymentmethod";
+    if (existsSync(applyDst)) {
+      mkdirSync(paymentDir, { recursive: true });
+      copyFileSync(applyDst, `${paymentDir}/index.html`);
+      console.log("copy-for-deploy apply: portal addpaymentmethod generado");
+    }
   } else {
     console.warn(`copy-for-deploy apply: ${applySrc} missing, keeping existing output`);
   }

@@ -44,7 +44,14 @@ if (!TOKEN || !PROJECT_REF) {
   process.exit(1);
 }
 
-const PORTAL = "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod";
+// BARRA FINAL OBLIGATORIA en el enlace.
+//
+// Se sirve el mismo bundle en `addpaymentmethod/index.html`, y Cloudflare
+// normaliza esa ruta a `/addpaymentmethod/` (con 308). Si el link va sin la
+// barra, el navegador recibe ese 308 y lo sigue, asi que funciona igual... pero
+// algunos clientes de WhatsApp y de/API no lo siguen, y el candidato acaba
+// viendo la landing. Con la barra no hay redireccion de por medio.
+const PORTAL = "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
 
 const args = process.argv.slice(2);
 const doWrite = !args.includes("--no-write");

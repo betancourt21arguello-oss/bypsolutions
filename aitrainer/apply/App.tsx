@@ -37,8 +37,13 @@ import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
  * puede leer un recruiter con sesion, asi que se arma el link en el panel, no
  * aqui. Esta constante existe para que el candidato vea, en la pantalla de
  * confirmacion, a donde puede ir si marco "lo lleno en otro momento".
+ *
+ * La barra final importa: el portal se sirve tambien como archivo real
+ * (`addpaymentmethod/index.html`) y Cloudflare lo canoniza a la ruta con
+ * barra. Sin ella, la landing se cuela. Ver scripts/copy-apply.js.
  */
-const PAYMENT_PORTAL_BASE = "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod";
+const PAYMENT_PORTAL_BASE =
+  "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
 
 type Step = 0 | 1 | 2 | 3 | 4 | "empowerlink" | "submitting" | "done" | "closed";
 

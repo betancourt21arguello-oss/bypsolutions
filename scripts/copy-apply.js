@@ -28,6 +28,31 @@ try {
   const faviconDst = "dist/aitrainer/apply/favicon.ico";
   copyFileSync(faviconSrc, faviconDst);
   console.log(`copy-apply: copied ${faviconSrc} -> ${faviconDst}`);
+
+  // ---------------------------------------------------------------------
+  // Portal de metodo de pago: /aitrainer/apply/addpaymentmethod
+  // ---------------------------------------------------------------------
+  // Se copia el MISMO bundle en `addpaymentmethod/index.html` a proposito,
+  // aunque parezca redundante. No es por estetica:
+  //
+  // `public/_redirects` tiene la regla
+  //     /aitrainer/apply/*  ->  /aitrainer/apply/index.html  (200)
+  // pero en produccion NO se estaba aplicando: cualquier subruta de CUALQUIER
+  // app (tambien /portal-app/x o /crm/x, que nunca se tocaron) caia en la
+  // regla `/* -> /index.html` y servia la landing. Es un problema preexistente
+  // del proyecto, no de este cambio.
+  //
+  // Un archivo real en disco no depende de que `_redirects` se respete: lo
+  // sirve Cloudflare siempre. Por eso esta copia es la garantia de que el
+  // portal existe, y no una preferencia.
+  //
+  // El mismo bundle sirve para las dos rutas porque `main.tsx` decide que
+  // pintar leyendo `location.pathname` (termina en "/addpaymentmethod").
+  const paymentDir = "dist/aitrainer/apply/addpaymentmethod";
+  const paymentDst = `${paymentDir}/index.html`;
+  mkdirSync(paymentDir, { recursive: true });
+  copyFileSync(applyDst, paymentDst);
+  console.log(`copy-apply: copied ${applyDst} -> ${paymentDst}`);
 } catch (e) {
   console.error(`copy-apply failed:`, e.message);
   process.exit(1);
