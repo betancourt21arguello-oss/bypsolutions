@@ -1,0 +1,215 @@
+
+> crm-byp-solutions@2.0.0 build
+> vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.ingreso.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && (cd aitrainer/quiz && npm install && npm run build) && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js
+
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2263 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-DnFcOsfj.js
+[plugin vite:singlefile] Inlining: style-CrB_aR2g.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m180.64 kB[22m[1m[22m
+[2mdist/[22m[32mindex.html            [39m[1m[2m950.79 kB[22m[1m[22m[2m │ gzip: 245.06 kB[22m
+[32m✓ built in 1m 51s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2217 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: form-D76iVyTI.js
+[plugin vite:singlefile] Inlining: style-ErEsEYxc.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m  180.64 kB[22m[1m[22m
+[2mdist/[22m[32mform.html             [39m[1m[2m3,389.11 kB[22m[1m[22m[2m │ gzip: 1,009.80 kB[22m
+[32m✓ built in 45.32s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 1861 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: apply-MR14obv3.js
+[plugin vite:singlefile] Inlining: style-BmNPapRo.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m180.64 kB[22m[1m[22m
+[2mdist/[22m[32mapply.html            [39m[1m[2m811.99 kB[22m[1m[22m[2m │ gzip: 193.24 kB[22m
+[32m✓ built in 22.09s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 76 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: ingreso-BXEPWaEN.js
+[plugin vite:singlefile] Inlining: style-DdGBjb_m.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+
+[fix-ingreso-html-output] dist/ingreso/ingreso.html -> dist/ingreso/index.html
+computing gzip size...
+[2mdist/ingreso/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m180.64 kB[22m[1m[22m
+[2mdist/ingreso/[22m[32mingreso.html          [39m[1m[2m665.50 kB[22m[1m[22m[2m │ gzip: 155.42 kB[22m
+[32m✓ built in 16.80s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 44 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/track/[22m[36mtrack.js                  [39m[1m[2m 22.99 kB[22m[1m[22m[2m │ gzip:  8.21 kB[22m
+[2mdist/track/[22m[36massets/index-5fZAOLQ3.js  [39m[1m[2m216.36 kB[22m[1m[22m[2m │ gzip: 56.71 kB[22m
+[32m✓ built in 4.32s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 475 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-lbNn6m_b.js
+[plugin vite:singlefile] Inlining: style-Hn_HX03n.css
+
+[fix-crm-html-output] moved CRM entry → D:\crm byp solutions\dist\aitrainer\crm\index.html
+computing gzip size...
+[2mdist/aitrainer/crm/[22m[32maitrainer/crm/index.html  [39m[1m[2m790.64 kB[22m[1m[22m[2m │ gzip: 195.44 kB[22m
+[32m✓ built in 16.17s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2260 modules transformed.
+rendering chunks...
+
+[fix-crm-portal-html-output] moved CRM portal entry to dist/crm/portal/index.html
+computing gzip size...
+[2mdist/crm/portal/[22m[32mcrm-portal/index.html      [39m[1m[2m  0.57 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
+[2mdist/crm/portal/[22m[35massets/index-Bne3OT8B.css  [39m[1m[2m242.00 kB[22m[1m[22m[2m │ gzip:  31.06 kB[22m
+[2mdist/crm/portal/[22m[36massets/index-BCuIfrAa.js   [39m[1m[33m579.09 kB[39m[22m[2m │ gzip: 170.51 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 30.82s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 1637 modules transformed.
+rendering chunks...
+computing gzip size...
+[2m../dist/portal-app/[22m[32mindex.html                 [39m[1m[2m  1.67 kB[22m[1m[22m[2m │ gzip:   0.66 kB[22m
+[2m../dist/portal-app/[22m[35massets/index-CLDBhiT1.css  [39m[1m[2m 92.66 kB[22m[1m[22m[2m │ gzip:  17.24 kB[22m
+[2m../dist/portal-app/[22m[36massets/index-CCwp0r2H.js   [39m[1m[33m635.41 kB[39m[22m[2m │ gzip: 178.94 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 15.83s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 84 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-B8R00U2t.js
+[plugin vite:singlefile] Inlining: style-Cf71uGNP.css
+
+[fix-recruitment-admin-html-output] moved admin entry to dist/aitrainer/recruitment-admin/index.html
+computing gzip size...
+[2mdist/aitrainer/recruitment-admin/[22m[32maitrainer/recruitment-admin/index.html  [39m[1m[2m677.58 kB[22m[1m[22m[2m │ gzip: 156.22 kB[22m
+[32m✓ built in 12.86s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+[33m
+Unable to parse HTML; parse5 error code disallowed-content-in-noscript-in-head
+ at D:/crm byp solutions/aitrainer/entrena-la-ia-hoy/index.html:48:8
+46 |      </script>
+47 |      <noscript
+48 |        ><img
+   |         ^^^^
+49 |          height="1"
+   |  ^^^^^^^^^^^^^^^^^^
+50 |          width="1"
+   |  ^^^^^^^^^^^^^^^^^
+51 |          src="https://www.facebook.com/tr?id=1759633331739589&ev=PageView&noscript=1"
+   |  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+52 |      /></noscript>
+   |  ^^^^^^^[39m
+transforming...
+[32m✓[39m 83 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-D7D0lTBd.js
+[plugin vite:singlefile] Inlining: style-g9a4IUqa.css
+
+[fix-entrena-la-ia-hoy-html-output] moved entrena-la-ia-hoy entry to dist/aitrainer/entrena-la-ia-hoy/index.html
+computing gzip size...
+[2mdist/aitrainer/entrena-la-ia-hoy/[22m[32maitrainer/entrena-la-ia-hoy/index.html  [39m[1m[2m721.77 kB[22m[1m[22m[2m │ gzip: 170.24 kB[22m
+[32m✓ built in 18.47s[39m
+
+up to date, audited 405 packages in 8s
+
+146 packages are looking for funding
+  run `npm fund` for details
+
+7 vulnerabilities (4 moderate, 2 high, 1 critical)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn allow-scripts 5 packages have install scripts not yet covered by allowScripts:
+npm warn allow-scripts   esbuild@0.18.20 (install: (install scripts present))
+npm warn allow-scripts   esbuild@0.25.12 (install: (install scripts present))
+npm warn allow-scripts   sharp@0.34.5 (install: (install scripts present))
+npm warn allow-scripts   esbuild@0.28.2 (install: (install scripts present))
+npm warn allow-scripts   unrs-resolver@1.12.2 (install: (install scripts present))
+npm warn allow-scripts
+npm warn allow-scripts Run `npm approve-scripts --allow-scripts-pending` to review, or `npm approve-scripts <pkg>` to allow.
+
+> prebuild
+> npm run clean
+
+
+> clean
+> node -e "require('fs').rmSync('.next',{recursive:true,force:true})"
+
+
+> build
+> next build --webpack
+
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of D:\crm byp solutions\package-lock.json as the root directory.
+ To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.
+ Detected additional lockfiles: 
+   * D:\crm byp solutions\aitrainer\quiz\package-lock.json
+
+  Skipping creating a lockfile at D:\crm byp solutions\aitrainer\quiz\.next\lock because we're using WASM bindings
+▲ Next.js 16.2.6 (webpack)
+- Environments: .env
+
+  Creating an optimized production build ...
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\D:\crm byp solutions\aitrainer\quiz\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+✓ Compiled successfully in 66s
+  Skipping validation of types
+  Finished TypeScript config validation in 8ms ...
+  Collecting page data using 1 worker ...
+
+> Build error occurred
+Error: UNKNOWN: unknown error, open 'D:\crm byp solutions\aitrainer\quiz\.next\diagnostics\build-diagnostics.json'
+    at ignore-listed frames {
+  errno: -4094,
+  code: 'UNKNOWN',
+  syscall: 'open',
+  path: 'D:\\crm byp solutions\\aitrainer\\quiz\\.next\\diagnostics\\build-diagnostics.json'
+}

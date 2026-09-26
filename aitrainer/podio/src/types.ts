@@ -256,6 +256,12 @@ export interface RachaInfo {
   verificado: boolean;
   /** true si la semana cerraría en verde sumando el QC pendiente. */
   cumpleProyectado: boolean;
+  /**
+   * true si la racha de la semana en curso se concede SOLO porque el QC se suma:
+   * las horas aprobadas todavía no llegan a la meta. La UI lo muestra con barra
+   * amarilla, porque la racha no está consolidada hasta que QC apruebe.
+   */
+  rachaPendienteAprobacion: boolean;
   /** Suma aprobada + QC de la semana en curso. */
   horasSemanaProyectado: number;
 

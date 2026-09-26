@@ -1,2 +1,2 @@
-:HL["/aitrainer/quiz/_next/static/css/9eb4f12e2e9a6ae0.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"gana-con-ia","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"nTDX6YAWFNLNknTYP98Fo"}
+:HL["/aitrainer/quiz/_next/static/css/78daaf61a24f37ab.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"gana-con-ia","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}},"staleTime":300,"buildId":"cXlmfLMmNn1kBkulR5djI"}

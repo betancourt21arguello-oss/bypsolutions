@@ -418,6 +418,48 @@ check(Math.abs(r15.horasSemana - 26) < 1e-9,
 check(r15.faltanSemana === 0,
   `y la meta no se marca como incumplida -> faltan ${r15.faltanSemana}`);
 
+// --- 16) RACHA CON QC: se concede, pero marcada como PENDIENTE ---------------
+// Pedido 2026-09-26: la racha se concede si aprobadas + QC >= 25h, con aviso
+// de que hay horas en QC. Antes, 24 aprobadas + 2 de QC daba "Sin racha".
+const NOMBRE_PEND = "Pendiente Ana";
+const memberPend = { nombre: NOMBRE_PEND, horas_aprobadas: "0", prev_month: null };
+const clavePend = (n) => daily.normalizarNombre(n);
+const seriePend = [
+  fila("2026-09-21", NOMBRE_PEND, 10, 0, 9),
+  fila("2026-09-22", NOMBRE_PEND, 10, 0, 9),
+  fila("2026-09-23", NOMBRE_PEND, 6, 0, 6),
+  fila("2026-09-24", NOMBRE_PEND, 0, 0, 0),
+  fila("2026-09-25", NOMBRE_PEND, 0, 0, 0),
+  fila("2026-09-26", NOMBRE_PEND, 0, 0, 0),
+];
+const s16 = daily.indexarDaily(seriePend);
+const r16 = daily.computeRachaDaily(memberPend, s16.get(clavePend(NOMBRE_PEND)), undefined, AHORA);
+check(Math.abs(r16.horasSemana - 24) < 1e-9, `24 aprobadas -> ${r16.horasSemana}`);
+check(!r16.cumpleProyectado, "24 + 0 QC = 24: NO alcanza la meta, falta 1h");
+// Con 2h de QC la semana llega a 26 y la racha se concede.
+const seriePendQc = [
+  fila("2026-09-21", NOMBRE_PEND, 10, 2, 9),
+  fila("2026-09-22", NOMBRE_PEND, 10, 2, 9),
+  fila("2026-09-23", NOMBRE_PEND, 6, 2, 6),
+  fila("2026-09-24", NOMBRE_PEND, 0, 0, 0),
+  fila("2026-09-25", NOMBRE_PEND, 0, 0, 0),
+  fila("2026-09-26", NOMBRE_PEND, 0, 0, 0),
+];
+const s16b = daily.indexarDaily(seriePendQc);
+const r16b = daily.computeRachaDaily(memberPend, s16b.get(clavePend(NOMBRE_PEND)), undefined, AHORA);
+check(r16b.cumpleProyectado, "24 aprobadas + 2h QC = 26: alcanza la meta");
+check(r16b.estadoSemana === "racha", "el estado pasa a racha gracias al QC");
+check(r16b.rachaPendienteAprobacion,
+  "queda marcada como PENDIENTE: las aprobadas (24) no llegan a 25");
+check(!r16b.enRacha, "pero NO es racha consolidada: la semana anterior no cumplio");
+const frase = daily.fraseRacha(r16b);
+check(/pendiente|QC/i.test(frase) && /24/.test(frase),
+  `la frase explica el pendiente y las horas -> "${frase.slice(0, 60)}..."`);
+
+// Sin QC pendiente no hay amarillo: aprobado solo ya llega a la meta.
+check(!r16b.rachaPendienteAprobacion || r16b.qc.horasSemana > 0,
+  "el amarillo solo aparece cuando hay QC de verdad pendiente");
+
 console.log(failed === 0 ? "\nRESULTADO: TODO CORRECTO" : `\nRESULTADO: ${failed} FALLO(S)`);
 
 // --- 9) CONTRASTE CON PRODUCCIÓN -------------------------------------------

@@ -46,8 +46,12 @@ export default function RachaResumen({ members }: RachaResumenProps) {
   // trabajo: mostrarlo por separado es la diferencia entre un tablero que se
   // ve enteramente rojo y uno que explica qué falta de verdad.
   const qcSemanaEquipo = members.reduce((s, m) => s + (m.racha?.qc.horasSemana ?? 0), 0);
-  // Agentes que, si se aprueba su QC, cerrarían la semana en verde.
+  // Agentes cuya racha de la semana en curso depende de que QC apruebe: la meta
+  // se alcanza sumando el QC, pero las horas aprobadas no llegan. Se cuentan
+  // aparte porque NO son racha consolidada y conviene no mezclarlos en el
+  // "en racha" del equipo.
   const conProyectado = members.filter((m) => m.racha?.cumpleProyectado && !m.racha?.enRacha);
+  const pendientesQc = members.filter((m) => m.racha?.rachaPendienteAprobacion);
   const conQc = members.filter((m) => (m.racha?.qc.horasSemana ?? 0) > 0);
   // La mediana diaria del equipo: el umbral alcanzable de referencia. La meta
   // contractual sigue siendo 25h, pero este es el número con el que sí se puede
@@ -164,6 +168,20 @@ export default function RachaResumen({ members }: RachaResumenProps) {
             {horasSemana.toFixed(0)}h aprobadas esta semana
           </span>
         </div>
+        {pendientesQc.length > 0 && (
+          <div
+            className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-center shadow-xs"
+            title="Alcanzan las 25h sumando su QC, pero las horas aprobadas aún no llegan"
+          >
+            <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-amber-700">
+              <FlaskConical className="w-3 h-3" /> En QC
+            </span>
+            <span className="block text-lg font-black font-mono text-amber-800 mt-0.5">
+              {pendientesQc.length}
+            </span>
+            <span className="text-[9px] text-amber-700 font-mono">racha pendiente</span>
+          </div>
+        )}
       </div>
 
       {/* QC de la semana: lo que ya se produjo y falta por aprobar. Es el dato

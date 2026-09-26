@@ -297,8 +297,10 @@ export function computeRachaDaily(
   const qcSemana = actual.qc;
 
   // --- Semanas cerradas (cadena de racha) -----------------------------------
-  // `cumple` compara APROBADAS contra la meta, por la misma razón que la semana
-  // en curso. `horas` conserva la producción de la semana para el desglose.
+  // `cumple` compara APROBADAS contra la meta. El QC NO suma para una semana ya
+  // cerrada: si al cerrar no habia aprobado, no hay racha que se conceda en
+  // retrospectiva. Para la semana EN CURSO si se proyecta (ver
+  // cumpleProyectado mas abajo).
   const semanasCerradas: RachaInfo["semanasCerradas"] = [];
   for (let i = 1; i <= SEMANAS_EVALUADAS; i++) {
     const inicio = sumarDias(semanaInicio, -7 * i);
@@ -385,7 +387,22 @@ export function computeRachaDaily(
   // entró al exportador y por lo tanto no tiene fila en get_podio_mes.
   const horasMes = mes ? mes.horas_mes : horasNetas(member?.horas_aprobadas, member?.prev_month);
 
-  const estadoSemana: RachaInfo["estadoSemana"] = enRacha
+  // --- Racha de la semana EN CURSO: aprobada + QC ----------------------------
+  // Pedido del 2026-09-26: la racha se concede si la semana llega a 25h sumando
+  // lo que ya esta en QC, aunque QC todavia no lo haya aprobado. La diferencia
+  // con la racha consolidada se marca aparte (`rachaPendienteAprobacion`) para
+  // que la UI pueda avisar con una barra amarilla en vez de fingir un verde.
+  //
+  // Por que es razonable: el QC es un tramite que ya esta en marcha en la
+  // al agente por un retraso del revisor no cambia las horas que trabajo. Lo que
+  // NO se hace es dar por consolidada una racha que aun no se aprobo: por eso el
+  // flag de pendiente, y por eso las semanas CERRADAS siguen exigiendo aprobadas.
+  const cumpleProyectado = horasSemana + qcSemana >= META_SEMANAL_HORAS;
+  // Solo hay QC que esperar si de verdad aporta: si aprobada sola ya alcanza la
+  // meta, el amarillo sería ruido.
+  const rachaPendienteAprobacion = cumpleProyectado && horasSemana < META_SEMANAL_HORAS && qcSemana > 0;
+
+  const estadoSemana: RachaInfo["estadoSemana"] = enRacha || cumpleProyectado
     ? "racha"
     : historialSuficiente
     ? "sin-racha"
@@ -417,7 +434,8 @@ export function computeRachaDaily(
     horasMesQc: mes?.horas_qc ?? 0,
     horasMesAprobadas: mes?.horas_aprobadas_mes ?? null,
     verificado: mes?.verificado === true,
-    cumpleProyectado: horasSemana + qcSemana >= META_SEMANAL_HORAS,
+    cumpleProyectado,
+    rachaPendienteAprobacion,
     horasSemanaProyectado: horasSemana + qcSemana,
     verdes,
     verdesMeta: VERDES_META_MES,
@@ -488,6 +506,18 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
       `${racha.horasMesQc.toFixed(1)}h esperando QC.`;
   }
 
+  // La racha de la semana en curso se concede sumando el QC pendiente. Se dice
+  // explicitamente que esta pendiente de aprobacion, para que nadie confunda
+  // este verde con uno ya consolidado.
+  if (racha.rachaPendienteAprobacion) {
+    return (
+      `Racha en curso: ${racha.horasSemana.toFixed(1)}h aprobadas + ` +
+      `${racha.qc.horasSemana.toFixed(1)}h en QC = ` +
+      `${racha.horasSemanaProyectado.toFixed(1)}h. ` +
+      `Ya alcanzas las 25h, pero ${racha.faltanSemana.toFixed(1)}h siguen en QC: ` +
+      `se confirman cuando QC las apruebe.${sufijoQc}`
+    );
+  }
   if (racha.enRacha) {
     const semanas = `${racha.semanasEnRacha} semana${racha.semanasEnRacha === 1 ? "" : "s"}`;
     return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales y conservas $2.50/h.${sufijoQc}`;

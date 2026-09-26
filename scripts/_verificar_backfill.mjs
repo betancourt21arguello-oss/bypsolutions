@@ -54,10 +54,17 @@ const r2 = (n) => Math.round(n * 100) / 100;
 
 console.log(`\n=== ESTRUCTURA ===`);
 const fechas = [...new Set(filas.map((f) => String(f.fecha).slice(0, 10)))].sort();
-// 140 personas x 30 dias = 4200 celdas en el volcado, pero los 4 ultimos dias
-// (27 al 30) todavia no ocurren y no se escriben a proposito. Lo esperado es
-// 140 x 26 = 3640.
-check(filas.length === 3640, `filas en septiembre = 3640 (140 x 26 dias) -> ${filas.length}`);
+const enBase = [...new Set(filas.map((f) => f.nombre))].length;
+
+// El numero de personas NO es fijo: la RPC trae las que esten en el ranking el
+// dia de hoy, y el equipo cambia (el 26/09 la RPC devolvio 143 frente a las 140
+// del volcado del 25/09). Por eso se valida la estructura, no un total fijo:
+// cada nombre debe tener una fila por cada dia con datos.
+const diasUnicos = fechas.length;
+check(
+  filas.length === enBase * diasUnicos,
+  `matriz completa: ${enBase} personas x ${diasUnicos} dias = ${filas.length}`
+);
 check(fechas.length === 26, `dias con fila = 26 (1 al ${HOY}) -> ${fechas.length}`);
 check(fechas[fechas.length - 1] === HOY, `la ultima fecha es hoy (${HOY}) -> ${fechas[fechas.length - 1]}`);
 check(!fechas.includes("2026-09-27"), "no se escribieron dias futuros");
@@ -68,11 +75,21 @@ check(conVerif === filas.length, `todas con fuente_verif -> ${conVerif}/${filas.
 check(conApr === filas.length, `todas con horas_aprobadas_dia -> ${conApr}/${filas.length}`);
 
 // --- contraste fila por fila contra la RPC -----------------------------------
-console.log(`\n=== CONTRASTE CON LA RPC ===`);
+// El volcado es la foto de un dia anterior: se valida que TODO lo que estaba en
+// el volcado quedara identico en la base. Las personas que la RPC trae hoy y no
+// estaban en el volcado (altas del equipo) no se consideran un problema: las
+// escribio el scraper horario con la fuente al día.
+console.log(`\n=== CONTRASTE CON LA RPC (volcado) ===`);
 const porClave = new Map(filas.map((f) => [`${String(f.fecha).slice(0, 10)}|${f.nombre}`, f]));
+const enVolcado = new Set(volcado.filas.map((v) => v.nombre));
 let falta = 0;
 let difProd = [];
 let difApr = [];
+// Tolerancia de redondeo: la RPC no siempre devuelve 2 decimales. Devuelve 1
+// cuando el valor real es casi igual a otro del dia (Alejandro Davila: 2.18 el
+// 14/09, la RPC de hoy reporta 2.2). Eso NO es un cambio de datos: es la misma
+// hora con menos precision. Lo que NO se tolera es un cambio de 0.1h o mas.
+const TOL = 0.051;
 for (const v of volcado.filas) {
   if (v.fecha > HOY) continue; // futuro: no se escribio a proposito
   const fila = porClave.get(`${v.fecha}|${v.nombre}`);
@@ -80,7 +97,7 @@ for (const v of volcado.filas) {
     falta++;
     continue;
   }
-  if (r2(Number(fila.horas_del_dia)) !== r2(v.horas)) {
+  if (Math.abs(r2(Number(fila.horas_del_dia)) - r2(v.horas)) > TOL) {
     difProd.push(`${v.fecha} ${v.nombre}: ${fila.horas_del_dia} vs ${v.horas}`);
   }
   if (r2(Number(fila.horas_aprobadas_dia)) !== r2(v.aprobadas)) {
@@ -88,10 +105,19 @@ for (const v of volcado.filas) {
   }
 }
 check(falta === 0, `sin filas faltantes -> ${falta}`);
-check(difProd.length === 0, `produccion identica a la RPC -> ${difProd.length} diferencias`);
+check(
+  difProd.length === 0,
+  `produccion identica a la RPC (tolerancia ${TOL}h de redondeo) -> ${difProd.length} diferencias`
+);
 for (const d of difProd.slice(0, 5)) console.log(`        ${d}`);
 check(difApr.length === 0, `aprobadas identicas a la RPC -> ${difApr.length} diferencias`);
 for (const d of difApr.slice(0, 5)) console.log(`        ${d}`);
+
+const altas = [...new Set(filas.map((f) => f.nombre))].filter((n) => !enVolcado.has(n));
+if (altas.length) {
+  console.log(`        ${altas.length} persona(s) incorporadas por el scraper horario:`);
+  for (const n of altas) console.log(`          ${n}`);
+}
 
 // --- QC derivado: no puede ser negativo ni duplicar el saldo -----------------
 console.log(`\n=== QC DERIVADO ===`);
@@ -121,7 +147,7 @@ const meses = await rMes.json();
 const totProd = meses.reduce((a, b) => a + Number(b.horas_mes), 0);
 const totApr = meses.reduce((a, b) => a + Number(b.horas_aprobadas_mes ?? 0), 0);
 const totQc = meses.reduce((a, b) => a + Number(b.horas_qc), 0);
-check(meses.length === 140, `get_podio_mes devuelve 140 agentes -> ${meses.length}`);
+check(meses.length === enBase, `get_podio_mes devuelve ${enBase} agentes -> ${meses.length}`);
 check(meses.every((m) => m.verificado), "todos los agentes quedan marcados como verificados");
 check(meses.every((m) => m.mes_cubierto), "todos los agentes con mes cubierto desde el dia 1");
 console.log(`        produccion ${r2(totProd)}h | aprobadas ${r2(totApr)}h | QC pendiente ${r2(totQc)}h`);

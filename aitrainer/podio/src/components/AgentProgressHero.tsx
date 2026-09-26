@@ -38,14 +38,26 @@ export default function AgentProgressHero({
   // QC de la semana en curso: lo que ya está producido pero sin aprobar.
   const qcSemana = racha?.qc.horasSemana ?? 0;
 
-  const estadoBadge = enRacha
-    ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
+  // RACHA PENDIENTE: la semana llega a 25h sumando el QC, pero las horas
+  // aprobadas todavia no llegan. Se pinta ambar en vez de verde para que el
+  // agente sepa que su racha existe pero espera la aprobacion.
+  const pendiente = racha?.rachaPendienteAprobacion ?? false;
+  // `enRacha` sola es la semana anterior consolidada; el estadoSemana ya
+  // incluye la proyeccion con QC, asi que se usa ese para el badge.
+  const rachaVisible = enRacha || racha?.estadoSemana === "racha";
+
+  const estadoBadge = rachaVisible
+    ? pendiente
+      ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-white"
+      : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
     : racha?.estadoSemana === "sin-datos"
     ? "bg-slate-200 text-slate-600"
     : "bg-rose-100 text-rose-700 border border-rose-200";
 
-  const estadoTexto = enRacha
-    ? `RACHA ACTIVA · $${TARIFA_RACHA.toFixed(2)}/h`
+  const estadoTexto = rachaVisible
+    ? pendiente
+      ? `RACHA PENDIENTE DE QC · $${TARIFA_RACHA.toFixed(2)}/h`
+      : `RACHA ACTIVA · $${TARIFA_RACHA.toFixed(2)}/h`
     : racha?.estadoSemana === "sin-datos"
     ? "RACHA EN EVALUACIÓN"
     : `SIN RACHA · $${TARIFA_BASE.toFixed(2)}/h`;
@@ -188,7 +200,13 @@ export default function AgentProgressHero({
               initial={{ width: 0 }}
               animate={{ width: `${racha?.pctSemana ?? 0}%` }}
               transition={{ duration: 1.1, ease: "easeOut" }}
-              className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-green-500"
+              // Con la racha pendiente de QC la barra aprobada se pinta ambar:
+              // la meta se alcanza, pero no con horas ya aprobadas.
+              className={
+                pendiente
+                  ? "h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400"
+                  : "h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-green-500"
+              }
             />
             {/* Tramo ámbar: lo que ya está en QC y contaría si se aprueba. Se
                 apila sobre la barra aprobada para que se vea lo cerca que está
@@ -205,6 +223,25 @@ export default function AgentProgressHero({
             )}
           </div>
 
+          {/* Aviso de racha pendiente: la meta ya se alcanza sumando el QC, pero
+              las horas aprobadas todavia no llegan. Sin este bloque el badge
+              ambar y la barra amarilla no explican POR QUE sigue en ambar, que
+              es justo lo que el agente necesita saber. */}
+          {pendiente && (
+            <p className="mt-1.5 text-[9.5px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 leading-snug">
+              Tu racha cuenta desde ya: sumas{" "}
+              <span className="font-mono font-black">
+                {(racha?.horasSemanaProyectado ?? 0).toFixed(1)}h
+              </span>{" "}
+              (aprobadas + QC). Te faltan{" "}
+              <span className="font-mono font-black">
+                {(racha?.faltanSemana ?? 0).toFixed(1)}h
+              </span>{" "}
+              en aprobación de QC: cuando QC las acepte, la racha queda consolidada
+              y mantienes ${TARIFA_RACHA.toFixed(2)}/h.
+            </p>
+          )}
+
           {/* Desglose QC: la razón por la que muchas semanas "no dan las 25h" */}
           {qcSemana > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
@@ -214,7 +251,11 @@ export default function AgentProgressHero({
                 <span className="font-mono font-black">
                   {(racha?.horasSemanaProyectado ?? 0).toFixed(1)}h
                 </span>{" "}
-                {racha?.cumpleProyectado ? "(la meta se alcanzaría al aprobar)" : ""}
+                {racha?.cumpleProyectado
+                  ? pendiente
+                    ? "(racha en curso: se confirma al aprobar)"
+                    : "(la meta se alcanzaría al aprobar)"
+                  : ""}
                 {racha?.qc.desactualizado && racha.qc.ultimaFecha
                   ? ` · último reporte: ${racha.qc.ultimaFecha}`
                   : ""}

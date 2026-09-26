@@ -3,6 +3,126 @@
   "account": "asesor.comercial@empowerlinkbpo.net",
   "org": "Datoric Commercial - LATAM",
   "orgKey": "LatYdRGNFouRpUXatXZ6OA",
+  "sessionId": "32a9dfec-86e3-4ec6-a32e-a2fc6b40647d",
+  "taskName": "Hall or Common-Area Cleaning",
+  "taskCategory": null,
+  "recordedAt": "2026-09-26T11:38:44.844000Z",
+  "uploadedAt": "2026-09-26T12:08:46.216412Z",
+  "minutes": 30,
+  "totalDurationMs": 1799799,
+  "fileCount": 1,
+  "approval": "approved",
+  "flagReason": null,
+  "quality": null,
+  "bonusRate": false,
+  "deviceType": null,
+  "phoneModel": null,
+  "countryFromIp": null,
+  "uploadId": "2cc5ed22-7f27-4834-9b11-cc43c5d962e5",
+  "filename": "32a9dfec-86e3-4ec6-a32e-a2fc6b40647d_0_preview.mp4",
+  "container": "minutepreview.blob.core.windows.net/data",
+  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/32a9dfec-86e3-4ec6-a32e-a2fc6b40647d/32a9dfec-86e3-4ec6-a32e-a2fc6b40647d_0/32a9dfec-86e3-4ec6-a32e-a2fc6b40647d_0_preview.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 153722764,
+  "sizeMB": 146.6,
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/32a9dfec-86e3-4ec6-a32e-a2fc6b40647d/32a9dfec-86e3-4ec6-a32e-a2fc6b40647d_0/32a9dfec-86e3-4ec6-a32e-a2fc6b40647d_0_preview.mp4?st=2026-09-26T13%3A25%3A19Z&se=2026-09-26T14%3A30%3A19Z&sp=r&sv=2026-06-06&sr=b&sig=PRsc/TNWAAURNtYnjRSgXn6HqMXvVaBRcZ123b4juuE%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:19.943206Z"
+ },
+ {
+  "account": "asesor.comercial@empowerlinkbpo.net",
+  "org": "Datoric Commercial - LATAM",
+  "orgKey": "LatYdRGNFouRpUXatXZ6OA",
+  "sessionId": "7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb",
+  "taskName": "Shelf Restocking or Facing",
+  "taskCategory": null,
+  "recordedAt": "2026-09-25T20:15:07.965000Z",
+  "uploadedAt": "2026-09-25T20:32:59.915358Z",
+  "minutes": 17.84,
+  "totalDurationMs": 1070137,
+  "fileCount": 1,
+  "approval": "approved",
+  "flagReason": null,
+  "quality": null,
+  "bonusRate": false,
+  "deviceType": null,
+  "phoneModel": null,
+  "countryFromIp": null,
+  "uploadId": "91640f80-6d9e-4469-aa80-9667fa42d106",
+  "filename": "7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb_0_preview.mp4",
+  "container": "minutepreview.blob.core.windows.net/data",
+  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb/7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb_0/7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb_0_preview.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 89966961,
+  "sizeMB": 85.8,
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb/7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb_0/7e7b46a5-7b5f-4c3e-8a6d-189305ba09cb_0_preview.mp4?st=2026-09-26T13%3A25%3A20Z&se=2026-09-26T14%3A30%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=ochRcGg9xWkVX4bBNTLSsD2E4mhpgSM1EFRO94kYDSQ%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:20.358246Z"
+ },
+ {
+  "account": "asesor.comercial@empowerlinkbpo.net",
+  "org": "Datoric Commercial - LATAM",
+  "orgKey": "LatYdRGNFouRpUXatXZ6OA",
+  "sessionId": "76b1fc98-b09d-4bc2-b8a0-46312b0f9288",
+  "taskName": "Shelf Restocking or Facing",
+  "taskCategory": null,
+  "recordedAt": "2026-09-25T20:02:49.931000Z",
+  "uploadedAt": "2026-09-25T20:13:05.178856Z",
+  "minutes": 10.23,
+  "totalDurationMs": 613569,
+  "fileCount": 1,
+  "approval": "approved",
+  "flagReason": null,
+  "quality": null,
+  "bonusRate": false,
+  "deviceType": null,
+  "phoneModel": null,
+  "countryFromIp": null,
+  "uploadId": "eeb94903-68b9-4cd5-94e6-2096fdfb3e5c",
+  "filename": "76b1fc98-b09d-4bc2-b8a0-46312b0f9288_0_preview.mp4",
+  "container": "minutepreview.blob.core.windows.net/data",
+  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/76b1fc98-b09d-4bc2-b8a0-46312b0f9288/76b1fc98-b09d-4bc2-b8a0-46312b0f9288_0/76b1fc98-b09d-4bc2-b8a0-46312b0f9288_0_preview.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 50882593,
+  "sizeMB": 48.53,
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/76b1fc98-b09d-4bc2-b8a0-46312b0f9288/76b1fc98-b09d-4bc2-b8a0-46312b0f9288_0/76b1fc98-b09d-4bc2-b8a0-46312b0f9288_0_preview.mp4?st=2026-09-26T13%3A25%3A20Z&se=2026-09-26T14%3A30%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=juTjCbblin2i56JDY4sIjnRBvUJEBqTwlkDMXNdAPcY%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:20.731902Z"
+ },
+ {
+  "account": "asesor.comercial@empowerlinkbpo.net",
+  "org": "Datoric Commercial - LATAM",
+  "orgKey": "LatYdRGNFouRpUXatXZ6OA",
+  "sessionId": "ea342202-7cbf-4925-a576-e0fe51bec946",
+  "taskName": "Event Restroom Sanitation",
+  "taskCategory": null,
+  "recordedAt": "2026-09-25T19:15:48.176000Z",
+  "uploadedAt": "2026-09-25T19:34:27.067064Z",
+  "minutes": 18.62,
+  "totalDurationMs": 1117148,
+  "fileCount": 1,
+  "approval": "approved",
+  "flagReason": null,
+  "quality": null,
+  "bonusRate": false,
+  "deviceType": null,
+  "phoneModel": null,
+  "countryFromIp": null,
+  "uploadId": "db3c21ad-4a6f-4a8f-b9ab-117d2d00216f",
+  "filename": "ea342202-7cbf-4925-a576-e0fe51bec946_0_preview.mp4",
+  "container": "minutepreview.blob.core.windows.net/data",
+  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/ea342202-7cbf-4925-a576-e0fe51bec946/ea342202-7cbf-4925-a576-e0fe51bec946_0/ea342202-7cbf-4925-a576-e0fe51bec946_0_preview.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 69116893,
+  "sizeMB": 65.92,
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/ea342202-7cbf-4925-a576-e0fe51bec946/ea342202-7cbf-4925-a576-e0fe51bec946_0/ea342202-7cbf-4925-a576-e0fe51bec946_0_preview.mp4?st=2026-09-26T13%3A25%3A21Z&se=2026-09-26T14%3A30%3A21Z&sp=r&sv=2026-06-06&sr=b&sig=gsdm4dnDFJhG51Uh2AvZeyN04iLeAMwZLp4XWxn7OhM%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:21.098108Z"
+ },
+ {
+  "account": "asesor.comercial@empowerlinkbpo.net",
+  "org": "Datoric Commercial - LATAM",
+  "orgKey": "LatYdRGNFouRpUXatXZ6OA",
   "sessionId": "950402db-ef64-4187-bcae-72e1efa2398c",
   "taskName": "Price Tagging or Shelf Signage",
   "taskCategory": null,
@@ -25,9 +145,9 @@
   "contentType": "video/mp4",
   "sizeBytes": 43754726,
   "sizeMB": 41.73,
-  "qualityOverall": null,
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/950402db-ef64-4187-bcae-72e1efa2398c/950402db-ef64-4187-bcae-72e1efa2398c_0/950402db-ef64-4187-bcae-72e1efa2398c_0_preview.mp4?st=2026-09-25T13%3A25%3A14Z&se=2026-09-25T14%3A30%3A14Z&sp=r&sv=2026-06-06&sr=b&sig=VzVAzSkFSwN3RW3Bn1T1/5eZfT4Zx/8CTbFx//0kP3U%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:14.773891Z"
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/950402db-ef64-4187-bcae-72e1efa2398c/950402db-ef64-4187-bcae-72e1efa2398c_0/950402db-ef64-4187-bcae-72e1efa2398c_0_preview.mp4?st=2026-09-26T13%3A25%3A21Z&se=2026-09-26T14%3A30%3A21Z&sp=r&sv=2026-06-06&sr=b&sig=107VTXBQf2bxx/xK0TG5slJMPwY8namCyU2Nij3Chr0%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:21.481974Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -48,10 +168,16 @@
   "deviceType": null,
   "phoneModel": null,
   "countryFromIp": null,
-  "uploadId": null,
-  "filename": null,
-  "container": null,
-  "blobPath": null
+  "uploadId": "ebc2d45f-32e9-4f98-9418-32e555f71c78",
+  "filename": "a6087138-6dab-4b59-a70f-9fb0a27ffcbf_0_preview.mp4",
+  "container": "minutepreview.blob.core.windows.net/data",
+  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/a6087138-6dab-4b59-a70f-9fb0a27ffcbf/a6087138-6dab-4b59-a70f-9fb0a27ffcbf_0/a6087138-6dab-4b59-a70f-9fb0a27ffcbf_0_preview.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 148045728,
+  "sizeMB": 141.19,
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/a6087138-6dab-4b59-a70f-9fb0a27ffcbf/a6087138-6dab-4b59-a70f-9fb0a27ffcbf_0/a6087138-6dab-4b59-a70f-9fb0a27ffcbf_0_preview.mp4?st=2026-09-26T13%3A25%3A21Z&se=2026-09-26T14%3A30%3A21Z&sp=r&sv=2026-06-06&sr=b&sig=313y7e6g31geZCPwRDD62afLAYGS5jT5RoFhl4YxVEE%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:21.924440Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -79,9 +205,9 @@
   "contentType": "video/mp4",
   "sizeBytes": 153972115,
   "sizeMB": 146.84,
-  "qualityOverall": null,
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/b37d1f36-266f-4d12-a10e-a7c1c3de3887/b37d1f36-266f-4d12-a10e-a7c1c3de3887_0/b37d1f36-266f-4d12-a10e-a7c1c3de3887_0_preview.mp4?st=2026-09-25T13%3A25%3A15Z&se=2026-09-25T14%3A30%3A15Z&sp=r&sv=2026-06-06&sr=b&sig=P6qi242ikOacsIo/CpIP532OjA4DI8oBi3EnqCl3ia8%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:15.453212Z"
+  "qualityOverall": "Great",
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/b37d1f36-266f-4d12-a10e-a7c1c3de3887/b37d1f36-266f-4d12-a10e-a7c1c3de3887_0/b37d1f36-266f-4d12-a10e-a7c1c3de3887_0_preview.mp4?st=2026-09-26T13%3A25%3A22Z&se=2026-09-26T14%3A30%3A22Z&sp=r&sv=2026-06-06&sr=b&sig=PdSZHfgWGlFZrR%2BQxHW2UyZKqRiGvLWccPMGkCjTuck%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:22.284297Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -110,8 +236,8 @@
   "sizeBytes": 75360586,
   "sizeMB": 71.87,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/1088bcd6-b193-4044-aeca-da0c02228d0d/1088bcd6-b193-4044-aeca-da0c02228d0d_0/1088bcd6-b193-4044-aeca-da0c02228d0d_0_preview.mp4?st=2026-09-25T13%3A25%3A15Z&se=2026-09-25T14%3A30%3A15Z&sp=r&sv=2026-06-06&sr=b&sig=QE28qqiFdFGSBIitYWaYivite8yzjxtWHhSgVDNLrAA%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:15.815810Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/1088bcd6-b193-4044-aeca-da0c02228d0d/1088bcd6-b193-4044-aeca-da0c02228d0d_0/1088bcd6-b193-4044-aeca-da0c02228d0d_0_preview.mp4?st=2026-09-26T13%3A25%3A22Z&se=2026-09-26T14%3A30%3A22Z&sp=r&sv=2026-06-06&sr=b&sig=BmWYrLNZlNDz1bgsEFt3dJtjN%2BBfQXglPt4qwIOkSXU%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:22.764385Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -140,8 +266,8 @@
   "sizeBytes": 132289897,
   "sizeMB": 126.16,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/2864f6b6-ea89-49fd-8ce1-9cfd8e609438/2864f6b6-ea89-49fd-8ce1-9cfd8e609438_0/2864f6b6-ea89-49fd-8ce1-9cfd8e609438_0_preview.mp4?st=2026-09-25T13%3A25%3A16Z&se=2026-09-25T14%3A30%3A16Z&sp=r&sv=2026-06-06&sr=b&sig=gsR6FouhLNq6l7oNxOICu26t3Vk64XK0c9E1RH6C048%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:16.193194Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/2864f6b6-ea89-49fd-8ce1-9cfd8e609438/2864f6b6-ea89-49fd-8ce1-9cfd8e609438_0/2864f6b6-ea89-49fd-8ce1-9cfd8e609438_0_preview.mp4?st=2026-09-26T13%3A25%3A23Z&se=2026-09-26T14%3A30%3A23Z&sp=r&sv=2026-06-06&sr=b&sig=cp1SNHFoAsCdEDJueCrYGMrtvqpiXv%2BIIb9eKJP2bUE%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:23.468744Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -170,8 +296,8 @@
   "sizeBytes": 25551649,
   "sizeMB": 24.37,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/24824d14-76bd-4b27-adae-6ab55f6b18a7/24824d14-76bd-4b27-adae-6ab55f6b18a7_0/24824d14-76bd-4b27-adae-6ab55f6b18a7_0_preview.mp4?st=2026-09-25T13%3A25%3A16Z&se=2026-09-25T14%3A30%3A16Z&sp=r&sv=2026-06-06&sr=b&sig=1cfxuxCZtAe%2BJrxpgibgWk7thtl3w/n/EQX0Wyo8Pt0%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:16.641514Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/24824d14-76bd-4b27-adae-6ab55f6b18a7/24824d14-76bd-4b27-adae-6ab55f6b18a7_0/24824d14-76bd-4b27-adae-6ab55f6b18a7_0_preview.mp4?st=2026-09-26T13%3A25%3A23Z&se=2026-09-26T14%3A30%3A23Z&sp=r&sv=2026-06-06&sr=b&sig=eI2FqPX56c4r6uSX056tvKO4HI4u4Bep6WsjfFKRW8I%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:23.848800Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -200,8 +326,8 @@
   "sizeBytes": 15608334,
   "sizeMB": 14.89,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/6120f2c7-3b15-4722-b32a-5477dc230088/6120f2c7-3b15-4722-b32a-5477dc230088_0/6120f2c7-3b15-4722-b32a-5477dc230088_0_preview.mp4?st=2026-09-25T13%3A25%3A17Z&se=2026-09-25T14%3A30%3A17Z&sp=r&sv=2026-06-06&sr=b&sig=x%2BJy2djTcWU/rrEVEOReWD7prSkxQ8nEmmpiwEdmCwg%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:17.100098Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/6120f2c7-3b15-4722-b32a-5477dc230088/6120f2c7-3b15-4722-b32a-5477dc230088_0/6120f2c7-3b15-4722-b32a-5477dc230088_0_preview.mp4?st=2026-09-26T13%3A25%3A24Z&se=2026-09-26T14%3A30%3A24Z&sp=r&sv=2026-06-06&sr=b&sig=Tm5kfpyttsObPgXY7qc%2BBZFDm10GGKxIqEd0198/oOg%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:24.301154Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -230,8 +356,8 @@
   "sizeBytes": 135850096,
   "sizeMB": 129.56,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/f536095c-fc05-4891-bf72-9cd357af8b1b/f536095c-fc05-4891-bf72-9cd357af8b1b_0/f536095c-fc05-4891-bf72-9cd357af8b1b_0_preview.mp4?st=2026-09-25T13%3A25%3A17Z&se=2026-09-25T14%3A30%3A17Z&sp=r&sv=2026-06-06&sr=b&sig=gYt98v7mg0p8LRmPiRAkubK3DAO5mftmOvP7Hw9b0Lk%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:17.534129Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/f536095c-fc05-4891-bf72-9cd357af8b1b/f536095c-fc05-4891-bf72-9cd357af8b1b_0/f536095c-fc05-4891-bf72-9cd357af8b1b_0_preview.mp4?st=2026-09-26T13%3A25%3A24Z&se=2026-09-26T14%3A30%3A24Z&sp=r&sv=2026-06-06&sr=b&sig=30XENDxb4hWxwY03SQKuiKrJFrYqqmjllFzVk%2B12QUw%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:24.690155Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -260,8 +386,8 @@
   "sizeBytes": 49536039,
   "sizeMB": 47.24,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/ece91cf8-74ea-465b-b692-d8dc79e9b61f/ece91cf8-74ea-465b-b692-d8dc79e9b61f_0/ece91cf8-74ea-465b-b692-d8dc79e9b61f_0_preview.mp4?st=2026-09-25T13%3A25%3A17Z&se=2026-09-25T14%3A30%3A17Z&sp=r&sv=2026-06-06&sr=b&sig=xlKVpzRzXKbkgsOmZCNkmTauXrXjtNR0ZHvXtBamB1I%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:17.987320Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/ece91cf8-74ea-465b-b692-d8dc79e9b61f/ece91cf8-74ea-465b-b692-d8dc79e9b61f_0/ece91cf8-74ea-465b-b692-d8dc79e9b61f_0_preview.mp4?st=2026-09-26T13%3A25%3A25Z&se=2026-09-26T14%3A30%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=nLZdPPWaiTk1B3wGWK6GyAcRDkUqMVCCXC5kfzMVRxw%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:25.128666Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -290,8 +416,8 @@
   "sizeBytes": 113158970,
   "sizeMB": 107.92,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/d5679f74-8301-496d-b499-4983ed74c9ae/d5679f74-8301-496d-b499-4983ed74c9ae_0/d5679f74-8301-496d-b499-4983ed74c9ae_0_preview.mp4?st=2026-09-25T13%3A25%3A18Z&se=2026-09-25T14%3A30%3A18Z&sp=r&sv=2026-06-06&sr=b&sig=zjjL%2BeDyB8yy0zkdsljOPdVsoLIb7ZL3WhmCOpSonZM%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:18.436829Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/d5679f74-8301-496d-b499-4983ed74c9ae/d5679f74-8301-496d-b499-4983ed74c9ae_0/d5679f74-8301-496d-b499-4983ed74c9ae_0_preview.mp4?st=2026-09-26T13%3A25%3A25Z&se=2026-09-26T14%3A30%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=Dy/VOF9RWxZvrZxcf4zAsUEBDWt9/kxd6r9j9i2wZPU%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:25.569512Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -320,8 +446,8 @@
   "sizeBytes": 165123501,
   "sizeMB": 157.47,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/fd2adce9-c597-4bb0-a312-cfcc9c9a56bc/fd2adce9-c597-4bb0-a312-cfcc9c9a56bc_0/fd2adce9-c597-4bb0-a312-cfcc9c9a56bc_0_preview.mp4?st=2026-09-25T13%3A25%3A18Z&se=2026-09-25T14%3A30%3A18Z&sp=r&sv=2026-06-06&sr=b&sig=pc9d2K0VYTpFyiP2Fco5fp4xIbGHYfpmiQsiez65eEw%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:18.877969Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/fd2adce9-c597-4bb0-a312-cfcc9c9a56bc/fd2adce9-c597-4bb0-a312-cfcc9c9a56bc_0/fd2adce9-c597-4bb0-a312-cfcc9c9a56bc_0_preview.mp4?st=2026-09-26T13%3A25%3A25Z&se=2026-09-26T14%3A30%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=RIFRIWkk2WMmuxq7EliGltrk1zAjWbRbTmDV2nLL6RQ%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:25.994167Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -350,8 +476,8 @@
   "sizeBytes": 86108561,
   "sizeMB": 82.12,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/abb4a22c-74af-40f3-9b90-1c9b9e1e0ecd/abb4a22c-74af-40f3-9b90-1c9b9e1e0ecd_0/abb4a22c-74af-40f3-9b90-1c9b9e1e0ecd_0_preview.mp4?st=2026-09-25T13%3A25%3A19Z&se=2026-09-25T14%3A30%3A19Z&sp=r&sv=2026-06-06&sr=b&sig=brnuMoS4Z6OeCWE36NwE/l3gAhdgcfR3QtcdnAPdfEY%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:19.242855Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/abb4a22c-74af-40f3-9b90-1c9b9e1e0ecd/abb4a22c-74af-40f3-9b90-1c9b9e1e0ecd_0/abb4a22c-74af-40f3-9b90-1c9b9e1e0ecd_0_preview.mp4?st=2026-09-26T13%3A25%3A26Z&se=2026-09-26T14%3A30%3A26Z&sp=r&sv=2026-06-06&sr=b&sig=P%2BGtA4n1oErd6peaW2O8ammnXHoYolnphhpPe5rhVlA%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:26.347859Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -380,8 +506,8 @@
   "sizeBytes": 143589379,
   "sizeMB": 136.94,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/c766c3a9-e058-4217-892d-9dca67a38cf2/c766c3a9-e058-4217-892d-9dca67a38cf2_0/c766c3a9-e058-4217-892d-9dca67a38cf2_0_preview.mp4?st=2026-09-25T13%3A25%3A19Z&se=2026-09-25T14%3A30%3A19Z&sp=r&sv=2026-06-06&sr=b&sig=ZtvUDU2J2nRC63UzxfDYvOH5NgRx/7L8UFX4nOQFyhY%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:19.606424Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/c766c3a9-e058-4217-892d-9dca67a38cf2/c766c3a9-e058-4217-892d-9dca67a38cf2_0/c766c3a9-e058-4217-892d-9dca67a38cf2_0_preview.mp4?st=2026-09-26T13%3A25%3A26Z&se=2026-09-26T14%3A30%3A26Z&sp=r&sv=2026-06-06&sr=b&sig=O0xfpUIXmtukLj1fPL2cXEceYtCnHcCINxFQ47nAXIQ%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:26.754178Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -410,8 +536,8 @@
   "sizeBytes": 154000805,
   "sizeMB": 146.87,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/b40c2c34-1fdc-47f6-a8b7-43287002288c/b40c2c34-1fdc-47f6-a8b7-43287002288c_0/b40c2c34-1fdc-47f6-a8b7-43287002288c_0_preview.mp4?st=2026-09-25T13%3A25%3A20Z&se=2026-09-25T14%3A30%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=CRJ6G3Ki7NW0C/dGZBx09li23PYB7mkcaMg%2BqSP1Kak%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:20.031356Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/b40c2c34-1fdc-47f6-a8b7-43287002288c/b40c2c34-1fdc-47f6-a8b7-43287002288c_0/b40c2c34-1fdc-47f6-a8b7-43287002288c_0_preview.mp4?st=2026-09-26T13%3A25%3A27Z&se=2026-09-26T14%3A30%3A27Z&sp=r&sv=2026-06-06&sr=b&sig=HbUt6d3pMc2ORgbEl9LoLus2afA6u5KLmSrKELUe9AU%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:27.139148Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -440,8 +566,8 @@
   "sizeBytes": 4130953,
   "sizeMB": 3.94,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/2189b146-a6ee-466e-928c-4d5517bfacef/2189b146-a6ee-466e-928c-4d5517bfacef_0/2189b146-a6ee-466e-928c-4d5517bfacef_0_preview.mp4?st=2026-09-25T13%3A25%3A20Z&se=2026-09-25T14%3A30%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=0BQ2BoPmPA0hPreQZcpNeME3GAOwDRuK1SO1SpdZnAk%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:20.396242Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/2189b146-a6ee-466e-928c-4d5517bfacef/2189b146-a6ee-466e-928c-4d5517bfacef_0/2189b146-a6ee-466e-928c-4d5517bfacef_0_preview.mp4?st=2026-09-26T13%3A25%3A27Z&se=2026-09-26T14%3A30%3A27Z&sp=r&sv=2026-06-06&sr=b&sig=81e%2BsiFTEwhrKGCMNu9%2BoUlxfWfKNl5Cj9Rw977WdRE%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:27.578951Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -470,8 +596,8 @@
   "sizeBytes": 146838821,
   "sizeMB": 140.04,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/408abef7-bbb0-4b1c-8b48-0b235ba71616/408abef7-bbb0-4b1c-8b48-0b235ba71616_0/408abef7-bbb0-4b1c-8b48-0b235ba71616_0_preview.mp4?st=2026-09-25T13%3A25%3A20Z&se=2026-09-25T14%3A30%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=oGeTfoe/M9hjEX3xKgL%2BA1rHyNZIYzihGuKRxJyuY9w%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:20.838599Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/408abef7-bbb0-4b1c-8b48-0b235ba71616/408abef7-bbb0-4b1c-8b48-0b235ba71616_0/408abef7-bbb0-4b1c-8b48-0b235ba71616_0_preview.mp4?st=2026-09-26T13%3A25%3A28Z&se=2026-09-26T14%3A30%3A28Z&sp=r&sv=2026-06-06&sr=b&sig=ncatW%2BGzMzhUKhFcYMlE2QCAZ%2BDqF0yrrHFCheJCO7I%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:28.040851Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -500,8 +626,8 @@
   "sizeBytes": 68660549,
   "sizeMB": 65.48,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/29146db0-4148-4e8d-ad1f-425109cfdf84/29146db0-4148-4e8d-ad1f-425109cfdf84_0/29146db0-4148-4e8d-ad1f-425109cfdf84_0_preview.mp4?st=2026-09-25T13%3A25%3A21Z&se=2026-09-25T14%3A30%3A21Z&sp=r&sv=2026-06-06&sr=b&sig=Quqk2BWi0YsGnRRNe1neYJUs9Di627%2BT1gQT37JI1Mk%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:21.286147Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/29146db0-4148-4e8d-ad1f-425109cfdf84/29146db0-4148-4e8d-ad1f-425109cfdf84_0/29146db0-4148-4e8d-ad1f-425109cfdf84_0_preview.mp4?st=2026-09-26T13%3A25%3A28Z&se=2026-09-26T14%3A30%3A28Z&sp=r&sv=2026-06-06&sr=b&sig=etTqw6Cn6JTQ2VbN0a8GU/fXkNqTKEP0u84XQuG%2B1qU%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:28.809614Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -530,8 +656,8 @@
   "sizeBytes": 94073490,
   "sizeMB": 89.72,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/476f266a-d497-4365-b190-40c696bb9a8f/476f266a-d497-4365-b190-40c696bb9a8f_0/476f266a-d497-4365-b190-40c696bb9a8f_0_preview.mp4?st=2026-09-25T13%3A25%3A21Z&se=2026-09-25T14%3A30%3A21Z&sp=r&sv=2026-06-06&sr=b&sig=wDaRZHlA6Fi808ieEgCgExyKJFD8CHiloN1vGyNLzOs%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:21.658693Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/476f266a-d497-4365-b190-40c696bb9a8f/476f266a-d497-4365-b190-40c696bb9a8f_0/476f266a-d497-4365-b190-40c696bb9a8f_0_preview.mp4?st=2026-09-26T13%3A25%3A30Z&se=2026-09-26T14%3A30%3A30Z&sp=r&sv=2026-06-06&sr=b&sig=yWw7pBKjIH3PeR/cpvg5/9upP3n4/0tV4GSyQck9Cd4%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:30.034826Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -560,8 +686,8 @@
   "sizeBytes": 151252087,
   "sizeMB": 144.25,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/c4cd2121-3f0d-4f17-9138-93663f14b4da/c4cd2121-3f0d-4f17-9138-93663f14b4da_0/c4cd2121-3f0d-4f17-9138-93663f14b4da_0_preview.mp4?st=2026-09-25T13%3A25%3A22Z&se=2026-09-25T14%3A30%3A22Z&sp=r&sv=2026-06-06&sr=b&sig=kUeulSW6EGPal4k%2BDU/nEOwyvXi7If2I3A1r3UaSR5E%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:22.477417Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/c4cd2121-3f0d-4f17-9138-93663f14b4da/c4cd2121-3f0d-4f17-9138-93663f14b4da_0/c4cd2121-3f0d-4f17-9138-93663f14b4da_0_preview.mp4?st=2026-09-26T13%3A25%3A30Z&se=2026-09-26T14%3A30%3A30Z&sp=r&sv=2026-06-06&sr=b&sig=3ZKyazGh5yhLo47aSFvB6pYK7lI6swJwO/S/vOuNiKg%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:30.428376Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -590,8 +716,8 @@
   "sizeBytes": 26148973,
   "sizeMB": 24.94,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/63cc719b-cfc9-49ab-b839-5f8b2ecfbbf0/63cc719b-cfc9-49ab-b839-5f8b2ecfbbf0_0/63cc719b-cfc9-49ab-b839-5f8b2ecfbbf0_0_preview.mp4?st=2026-09-25T13%3A25%3A22Z&se=2026-09-25T14%3A30%3A22Z&sp=r&sv=2026-06-06&sr=b&sig=QJcO%2BAeC5uSNufkyOIXSCHuDX0vZOM7/spfY33FkP/8%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:22.880360Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/63cc719b-cfc9-49ab-b839-5f8b2ecfbbf0/63cc719b-cfc9-49ab-b839-5f8b2ecfbbf0_0/63cc719b-cfc9-49ab-b839-5f8b2ecfbbf0_0_preview.mp4?st=2026-09-26T13%3A25%3A30Z&se=2026-09-26T14%3A30%3A30Z&sp=r&sv=2026-06-06&sr=b&sig=JXaoDCJEPeGvHOYJhY3pCxrrltLoKI2moA3Op9jkSiE%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:30.804318Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -620,8 +746,8 @@
   "sizeBytes": 8635158,
   "sizeMB": 8.24,
   "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/55ad0b14-a5c7-4c92-ae84-55785b5f1029/55ad0b14-a5c7-4c92-ae84-55785b5f1029_0/55ad0b14-a5c7-4c92-ae84-55785b5f1029_0_preview.mp4?st=2026-09-25T13%3A25%3A23Z&se=2026-09-25T14%3A30%3A23Z&sp=r&sv=2026-06-06&sr=b&sig=JCIDEwTvsa8YtBMllb6DsV40nUwLxkRCOJZTFCHz7pI%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:23.322806Z"
+  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/55ad0b14-a5c7-4c92-ae84-55785b5f1029/55ad0b14-a5c7-4c92-ae84-55785b5f1029_0/55ad0b14-a5c7-4c92-ae84-55785b5f1029_0_preview.mp4?st=2026-09-26T13%3A25%3A31Z&se=2026-09-26T14%3A30%3A31Z&sp=r&sv=2026-06-06&sr=b&sig=DImy2cSu58c1Tsr9BSngDf2Il%2BmVdXUAMu2VfpYcCU0%3D",
+  "signedUrlExpiresAt": "2026-09-26T14:30:31.171726Z"
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -642,16 +768,10 @@
   "deviceType": null,
   "phoneModel": null,
   "countryFromIp": null,
-  "uploadId": "3480bced-b2a2-4c3e-ad2e-a350f2a4a2d0",
-  "filename": "71b26d1a-fbe2-4706-aabd-c52a9bd086bc_0_preview.mp4",
-  "container": "minutepreview.blob.core.windows.net/data",
-  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/71b26d1a-fbe2-4706-aabd-c52a9bd086bc/71b26d1a-fbe2-4706-aabd-c52a9bd086bc_0/71b26d1a-fbe2-4706-aabd-c52a9bd086bc_0_preview.mp4",
-  "contentType": "video/mp4",
-  "sizeBytes": 53266773,
-  "sizeMB": 50.8,
-  "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/71b26d1a-fbe2-4706-aabd-c52a9bd086bc/71b26d1a-fbe2-4706-aabd-c52a9bd086bc_0/71b26d1a-fbe2-4706-aabd-c52a9bd086bc_0_preview.mp4?st=2026-09-25T13%3A25%3A23Z&se=2026-09-25T14%3A30%3A23Z&sp=r&sv=2026-06-06&sr=b&sig=j%2BFlpFod%2Bez5biXBcvLZVj%2BMdDn5QMgTWYdd8oq3/Oo%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:23.733058Z"
+  "uploadId": null,
+  "filename": null,
+  "container": null,
+  "blobPath": null
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -672,16 +792,10 @@
   "deviceType": null,
   "phoneModel": null,
   "countryFromIp": null,
-  "uploadId": "f20a551c-31c1-4538-91a2-3a3544a6102d",
-  "filename": "e55bdab6-4f01-4054-ab3e-c9b8bdd453a5_0_preview.mp4",
-  "container": "minutepreview.blob.core.windows.net/data",
-  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/e55bdab6-4f01-4054-ab3e-c9b8bdd453a5/e55bdab6-4f01-4054-ab3e-c9b8bdd453a5_0/e55bdab6-4f01-4054-ab3e-c9b8bdd453a5_0_preview.mp4",
-  "contentType": "video/mp4",
-  "sizeBytes": 113261586,
-  "sizeMB": 108.01,
-  "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/e55bdab6-4f01-4054-ab3e-c9b8bdd453a5/e55bdab6-4f01-4054-ab3e-c9b8bdd453a5_0/e55bdab6-4f01-4054-ab3e-c9b8bdd453a5_0_preview.mp4?st=2026-09-25T13%3A25%3A24Z&se=2026-09-25T14%3A30%3A24Z&sp=r&sv=2026-06-06&sr=b&sig=JwGFxT24eC//imFO6PL7UODIjOo0w0N246yGmkydXzk%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:24.188482Z"
+  "uploadId": null,
+  "filename": null,
+  "container": null,
+  "blobPath": null
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -702,16 +816,10 @@
   "deviceType": null,
   "phoneModel": null,
   "countryFromIp": null,
-  "uploadId": "31abf11e-3874-4f46-9dc8-708b8cab6fd0",
-  "filename": "db11978c-8667-4f66-98b8-9a7f1e9183ea_0_preview.mp4",
-  "container": "minutepreview.blob.core.windows.net/data",
-  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/db11978c-8667-4f66-98b8-9a7f1e9183ea/db11978c-8667-4f66-98b8-9a7f1e9183ea_0/db11978c-8667-4f66-98b8-9a7f1e9183ea_0_preview.mp4",
-  "contentType": "video/mp4",
-  "sizeBytes": 80310631,
-  "sizeMB": 76.59,
-  "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/db11978c-8667-4f66-98b8-9a7f1e9183ea/db11978c-8667-4f66-98b8-9a7f1e9183ea_0/db11978c-8667-4f66-98b8-9a7f1e9183ea_0_preview.mp4?st=2026-09-25T13%3A25%3A24Z&se=2026-09-25T14%3A30%3A24Z&sp=r&sv=2026-06-06&sr=b&sig=TNjbDFeckJpOPUZjp%2BwiGudbUvrmju8ip6arIGouI/M%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:24.567353Z"
+  "uploadId": null,
+  "filename": null,
+  "container": null,
+  "blobPath": null
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
@@ -732,16 +840,10 @@
   "deviceType": null,
   "phoneModel": null,
   "countryFromIp": null,
-  "uploadId": "9e39a052-7b21-4e51-aedc-28fbd02a61dc",
-  "filename": "c23f0c57-6076-44ea-87bd-97915b2c1dc9_0_preview.mp4",
-  "container": "minutepreview.blob.core.windows.net/data",
-  "blobPath": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/c23f0c57-6076-44ea-87bd-97915b2c1dc9/c23f0c57-6076-44ea-87bd-97915b2c1dc9_0/c23f0c57-6076-44ea-87bd-97915b2c1dc9_0_preview.mp4",
-  "contentType": "video/mp4",
-  "sizeBytes": 66728653,
-  "sizeMB": 63.64,
-  "qualityOverall": "Great",
-  "signedUrl": "https://minutepreview.blob.core.windows.net/data/LatYdRGNFouRpUXatXZ6OA/qGqt81YBO2HzbrMwJRZmbw/c23f0c57-6076-44ea-87bd-97915b2c1dc9/c23f0c57-6076-44ea-87bd-97915b2c1dc9_0/c23f0c57-6076-44ea-87bd-97915b2c1dc9_0_preview.mp4?st=2026-09-25T13%3A25%3A24Z&se=2026-09-25T14%3A30%3A24Z&sp=r&sv=2026-06-06&sr=b&sig=Jq26uVMfPwwupBA8FJPchTsP0eONUJIm23tQttPWYzY%3D",
-  "signedUrlExpiresAt": "2026-09-25T14:30:24.953318Z"
+  "uploadId": null,
+  "filename": null,
+  "container": null,
+  "blobPath": null
  },
  {
   "account": "asesor.comercial@empowerlinkbpo.net",
