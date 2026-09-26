@@ -136,11 +136,16 @@ export function indexarMes(filas: PodioMesRow[]): Map<string, PodioMesRow> {
 }
 
 /**
- * Suma de horas (y QC) de una ventana de fechas INCLUSIVE.
+ * Suma de horas de una ventana de fechas INCLUSIVE.
  * Devuelve null si la ventana tiene días sin dato: antes que mostrar un total
  * incompleto como si fuera real, la semana queda `evaluable: false` y la racha
  * no se castiga. Es el mismo criterio de "no romper sin evidencia" que usaba
  * racha.ts, pero acá la ausencia de datos es real (el exportador no corrió).
+ *
+ * `qc` NO se suma: en_espera_qc es el SALDO pendiente de aprobación, y el mismo
+ * saldo se repite en días consecutivos (Brandy: 11.7 el 25 y el 26). Sumarlo
+ * contaría esas horas dos veces. Se devuelve el último valor > 0 de la ventana,
+ * que es el saldo vigente. Bug real, detectado al contrastar con producción.
  */
 function sumarVentana(
   serie: SerieDaily | undefined,
@@ -155,7 +160,7 @@ function sumarVentana(
     const dia = serie.porFecha.get(sumarDias(desde, i));
     if (!dia) return null; // hueco en el medio: no se puede afirmar la semana
     horas += dia.horas;
-    qc += dia.qc;
+    if (dia.qc > 0) qc = dia.qc; // último saldo, no suma
   }
   return { horas, qc };
 }
@@ -332,14 +337,15 @@ export function computeRachaDaily(
   };
 
   // --- Horas del mes -------------------------------------------------------
-  // Solo se toma la suma de daily_podio si el mes está COMPLETO (mes_cubierto).
-  // Mientras no lo esté —en producción daily_podio arranca el 13/09, no el día
-  // 1— esa suma es un piso y usarla para el pago recortaría el sueldo de todos.
-  // El respaldo es el acumulado vivo menos prev_month (el método actual).
-  const horasMes =
-    mes?.mes_cubierto === true
-      ? mes.horas_mes
-      : horasNetas(member?.horas_aprobadas, member?.prev_month);
+  // daily_podio manda SIEMPRE que haya fila. El ciclo de pago arranca cuando
+  // arrancó el exportador (13/09): lo anterior ya se liquidó, así que el
+  // acumulado de horas_aprobadas lo volvería a contar y se pagaría de más.
+  // Por eso `mes_cubierto` (que dice si la tabla cubre el día 1 del mes) ya no
+  // condiciona el pago: solo informa que la cobertura empezó a mitad de mes.
+  //
+  // El respaldo (acumulado vivo − prev_month) queda para el miembro que nunca
+  // entró al exportador y por lo tanto no tiene fila en get_podio_mes.
+  const horasMes = mes ? mes.horas_mes : horasNetas(member?.horas_aprobadas, member?.prev_month);
 
   const estadoSemana: RachaInfo["estadoSemana"] = enRacha
     ? "racha"
@@ -377,6 +383,7 @@ export function computeRachaDaily(
     semanasCerradas,
     semanasMes,
     horasMes,
+    mesConDatos: !!mes,
     metaMensual: META_MENSUAL_HORAS,
     metaMensualAlcanzada: horasMes >= META_MENSUAL_HORAS,
     cierraTexto: `Cierra el ${fechaLarga(semana.fin)} a las 8:00 pm`,

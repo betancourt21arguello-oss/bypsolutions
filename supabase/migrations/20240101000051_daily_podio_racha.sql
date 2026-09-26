@@ -182,15 +182,21 @@ SELECT d.*,
     PARTITION BY d.nombre ORDER BY d.fecha
     RANGE BETWEEN INTERVAL '13 days' PRECEDING AND CURRENT ROW)::smallint
     AS dias_produccion_14d,
-  -- QC efectivo: si el exportador nuevo ya escribió en_espera_qc en
-  -- daily_podio se usa esa; si está en 0 (columna recién creada, nadie la
-  -- escribió aún) se cae a equipo_snapshot. NULLIF protege el caso "0 real".
+  -- QUÉ ES qc_efectivo (importante para no sumarlo dos veces):
+  --   en_espera_qc NO es un flujo diario, es el SALDO que está esperando
+  --   aprobación en ese momento. El mismo saldo se repite en varios días
+  --   seguidos (ej. Brandy: 11.7 el 25 y el 26). Por eso el QC pendiente se
+  --   toma como ÚLTIMO valor de la serie y NUNCA se suma por día: sumar
+  --   contaría esas horas dos veces (11.7 + 11.7 = 23.4 en lugar de 11.7).
+  --   Igual aplica a la columna en_espera_qc de daily_podio cuando el
+  --   exportador nuevo la escriba como saldo.
+  --
+  --   El COALESCE prioriza la columna propia de daily_podio y cae a
+  --   equipo_snapshot mientras esté en 0 (columna recién creada). El NULLIF
+  --   protege el caso "0 real" escrito por el exportador nuevo.
   (COALESCE(NULLIF(d.en_espera_qc, 0),
             COALESCE(qc.qc_dia, 0)))::numeric(6,2) AS qc_efectivo,
-  -- Última fecha en la que este agente tenía QC reportado. Se calcula como
-  -- window sobre TODA la serie (no solo el día de la fila) para que el
-  -- frontend pueda avisar "QC desactualizado al {fecha}" en vez de mostrar un
-  -- 0 que parece "no produjo nada".
+  -- Última fecha en la que había QC reportado, sobre toda la serie del agente.
   MAX(qc.qc_fecha) OVER (PARTITION BY d.nombre) AS qc_ultima_fecha
 FROM public.daily_podio d
 LEFT JOIN LATERAL (
@@ -228,13 +234,19 @@ $fn$;
 -- ---------------------------------------------------------------------------
 -- get_podio_mes: pago del mes con desglose QC.
 --
--- IMPORTANTE — cobertura del mes. En producción daily_podio arranca el
--- 2026-09-13, no el día 1: sumar horas_del_dia del mes DA MENOS que el mes
--- real (ej. Wendy: 23.8h por daily_podio vs 44.6h aprobadas vivas). Por eso se
--- devuelven cobertura_desde y mes_cubierto: el frontend usa la suma de
--- daily_podio solo cuando el mes está completo y, si no, cae al valor vivo
--- horas_aprobadas - prev_month. Sin ese campo, cambiar el pago a daily_podio
--- sería un recorte salarial silencioso para medio equipo.
+-- horas_mes = SUM(horas_del_dia) de daily_podio, y es la fuente del PAGO.
+-- Razón de negocio: el ciclo de pago arranca cuando arrancó el exportador
+-- (13/09 en producción); lo anterior ya se liquidó, así que el acumulado
+-- horas_aprobadas lo volvería a contar y se pagaría de más.
+--
+-- `cobertura_desde` y `mes_cubierto` se siguen exponiendo pero YA NO condicionan
+-- el pago: solo informan que la cobertura empezó a mitad de mes. Antes se usaban
+-- como guarda para caer al valor vivo; esa guarda se quitó al confirmarse que
+-- lo anterior ya estaba pagado.
+--
+-- OJO con horas_qc: en_espera_qc es un SALDO (se repite en días consecutivos),
+-- no un flujo diario. Se toma el último valor conocido; sumar lo contaría dos
+-- veces. Ver la función _byp_num y la nota de la vista v_daily_podio.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.get_podio_mes(p_mes date DEFAULT NULL)
 RETURNS TABLE (
@@ -261,8 +273,22 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $fn$
       AND d.fecha < (mes.ini + INTERVAL '1 month')::date
   )
   SELECT d.nombre,
-         SUM(d.horas_del_dia)::numeric(8,2),
-         SUM(COALESCE(NULLIF(d.en_espera_qc, 0), COALESCE(qc.qc_dia, 0)))::numeric(8,2),
+         SUM(d.horas_del_dia)::numeric(8,2) AS horas_mes,
+         -- QC pendiente del mes: el ÚLTIMO saldo conocido, NO la suma de los
+         -- días. en_espera_qc es un saldo (se repite en días consecutivos:
+         -- Brandy tiene 11.7 el 25 y el 26), así que sumarlo contaría esas
+         -- horas dos veces. Se toma la fila más reciente con QC > 0 del mes.
+         (SELECT COALESCE(NULLIF(d2.en_espera_qc, 0), public._byp_num(q2.en_espera_qc))
+          FROM public.daily_podio d2
+          LEFT JOIN public.equipo_snapshot q2
+            ON q2.fecha = d2.fecha
+           AND public._byp_norm(unaccent(q2.nombre)) = public._byp_norm(unaccent(d2.nombre))
+          WHERE d2.nombre = d.nombre
+            AND d2.fecha >= mes.ini
+            AND d2.fecha < (mes.ini + INTERVAL '1 month')::date
+            AND COALESCE(NULLIF(d2.en_espera_qc, 0), public._byp_num(q2.en_espera_qc)) > 0
+          ORDER BY d2.fecha DESC
+          LIMIT 1)::numeric(8,2) AS horas_qc,
          COUNT(*) FILTER (WHERE d.horas_del_dia > 0)::integer,
          dias.desde,
          dias.dias::integer,
@@ -270,13 +296,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $fn$
   FROM public.daily_podio d
   CROSS JOIN mes
   CROSS JOIN dias
-  LEFT JOIN LATERAL (
-    SELECT SUM(public._byp_num(q.en_espera_qc)) AS qc_dia
-    FROM public.equipo_snapshot q
-    WHERE q.fecha = d.fecha
-      AND public._byp_norm(unaccent(q.nombre)) = public._byp_norm(unaccent(d.nombre))
-      AND NULLIF(btrim(COALESCE(q.en_espera_qc, '')), '') IS NOT NULL
-  ) qc ON true
   WHERE d.fecha >= mes.ini
     AND d.fecha < (mes.ini + INTERVAL '1 month')::date
   GROUP BY d.nombre, dias.desde, dias.dias, mes.ini

@@ -119,43 +119,53 @@ await db.exec(`
     ('2026-09-13','Wendy Samantha Lovera Hernandez', 5.0),
     ('2026-09-14','Wendy Samantha Lovera Hernandez', 4.0),
     ('2026-09-15','Wendy Samantha Lovera Hernandez', 0.0),
-    ('2026-09-16','Wendy Samantha Lovera Hernandez', 6.0);
+    ('2026-09-16','Wendy Samantha Lovera Hernandez', 6.0),
+    ('2026-09-25','Wendy Samantha Lovera Hernandez', 6.0),
+    ('2026-09-26','Wendy Samantha Lovera Hernandez', 0.0);
   INSERT INTO public.equipo_snapshot (fecha, nombre, horas_aprobadas, en_espera_qc) VALUES
     ('2026-09-14','Wendy  Samantha   Lovera Hernandez','9,0','2,1'),
-    ('2026-09-16','Wendy Samantha Lovera Hernández','15,0','0,0');
+    ('2026-09-16','Wendy Samantha Lovera Hernández','15,0','0,0'),
+    -- El MISMO saldo de QC repetido en dos días consecutivos, como hace el
+    -- exportador real (Brandy: 11.7 el 25 y el 26). Sumarlo daría 13.6 en vez
+    -- de 6.8: ese fue un bug real que el análisis de pago destapó.
+    ('2026-09-25','Wendy Samantha Lovera Hernandez','15,0','6,8'),
+    ('2026-09-26','Wendy Samantha Lovera Hernandez','15,0','6,8');
 `);
 const qc = await db.query(
   `SELECT fecha, qc_efectivo, qc_ultima_fecha FROM public.v_daily_podio
    WHERE nombre='Wendy Samantha Lovera Hernandez' ORDER BY fecha`
 );
-check(qc.rows.length === 4, `la vista devuelve 4 filas (el JOIN no duplica): ${qc.rows.length}`);
+check(qc.rows.length === 6, `la vista devuelve 6 filas (el JOIN no duplica): ${qc.rows.length}`);
 // numeric(6,2) devuelve "2.10", no "2.1": se compara numéricamente.
 check(Number(qc.rows[1].qc_efectivo) === 2.1,
   `el QC con coma decimal y nombre desnormalizado calza: ${qc.rows[1]?.qc_efectivo}`);
 // PGlite devuelve las date como Date en zona local: se compara en UTC, que es
 // como las guarda Postgres.
 const qcUlt = new Date(qc.rows[0].qc_ultima_fecha).toISOString().slice(0, 10);
-check(qcUlt === "2026-09-14",
+check(qcUlt === "2026-09-26",
   `qc_ultima_fecha se calcula sobre toda la serie, no solo el dia: ${qcUlt}`);
 
 const v14 = await db.query(
   `SELECT fecha, ventana_14d_calculada v, dias_produccion_14d d
    FROM public.v_daily_podio ORDER BY fecha DESC LIMIT 1`
 );
-check(Number(v14.rows[0].v) === 15, `ventana_14d_calculada suma los 4 dias: ${v14.rows[0].v}`);
-check(Number(v14.rows[0].d) === 3, `dias_produccion_14d cuenta solo dias con produccion: ${v14.rows[0].d}`);
+check(Number(v14.rows[0].v) === 21, `ventana_14d_calculada suma los 6 dias: ${v14.rows[0].v}`);
+check(Number(v14.rows[0].d) === 4, `dias_produccion_14d cuenta solo dias con produccion: ${v14.rows[0].d}`);
 
 // 8) La RPC devuelve filas y la cobertura del mes se marca incompleta
 const rpc = await db.query(`SELECT count(*)::int n FROM public.get_podio_daily(60)`);
-check(rpc.rows[0].n === 4, `get_podio_daily devuelve filas: ${rpc.rows[0].n}`);
+check(rpc.rows[0].n === 6, `get_podio_daily devuelve filas: ${rpc.rows[0].n}`);
 const mes = await db.query(
   `SELECT nombre, horas_mes, horas_qc, dias_produccion, cobertura_desde, mes_cubierto
    FROM public.get_podio_mes(date_trunc('month', now())::date)`
 );
-check(mes.rows[0].horas_mes === "15.00", `get_podio_mes suma el mes: ${mes.rows[0].horas_mes}`);
+check(mes.rows[0].horas_mes === "21.00", `get_podio_mes suma el mes: ${mes.rows[0].horas_mes}`);
 check(mes.rows[0].mes_cubierto === false,
-  `mes_cubierto=false con el mes arrancando el 13 (evita el recorte silencioso): ${mes.rows[0].cobertura_desde}`);
-check(Number(mes.rows[0].horas_qc) === 2.1, `get_podio_mes expone el QC del mes: ${mes.rows[0].horas_qc}`);
+  `mes_cubierto=false con el mes arrancando el 13: informa, ya no bloquea el pago`);
+// BUG REAL corregido: en_espera_qc es un SALDO que se repite en días
+// consecutivos. Sumarlo daba 6.8 + 6.8 = 13.6 (y 23.4 para Brandy en producción).
+check(Number(mes.rows[0].horas_qc) === 6.8,
+  `el QC pendiente es el ULTIMO saldo, no la suma (6.8, no 13.6) -> ${mes.rows[0].horas_qc}`);
 
 // 9) Con el dia 1 cargado, mes_cubierto debe pasar a true
 await db.exec(`

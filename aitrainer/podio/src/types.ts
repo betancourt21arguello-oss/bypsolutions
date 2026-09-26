@@ -229,6 +229,15 @@ export interface RachaInfo {
   semanasCerradas: SemanaRacha[];
   semanasMes: SemanaRacha[];
   horasMes: number;
+  /**
+   * true cuando las horas del mes vienen de get_podio_mes (fila real en
+   * daily_podio), false cuando se usaron el acumulado vivo como respaldo.
+   *
+   * Distingue "tiene fila y su suma es 0" de "no tiene fila": en el primer caso
+   * hay que pagar 0, en el segundo hay que caer al acumulado. Sin este flag,
+   * utils/horas.ts no podría elegir bien y pagaría de más a quien esté en 0.
+   */
+  mesConDatos: boolean;
   metaMensual: number;
   metaMensualAlcanzada: boolean;
 

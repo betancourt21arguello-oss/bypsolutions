@@ -30,6 +30,23 @@ const daily = await import(
   "data:text/javascript;base64," + Buffer.from(salida).toString("base64")
 );
 
+// getHorasMes es el ÚNICO punto de verdad de las horas a pagar: lo usan el
+// ranking, la guerra de células, el salón de la fama, el leaderboard de
+// supervisores y el cálculo del pago. Si divergiera de racha.horasMes, el
+// número del ranking no cuadraría con la factura.
+const salidaHoras = buildSync({
+  entryPoints: ["aitrainer/podio/src/utils/horas.ts"],
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  target: "es2020",
+  write: false,
+  logLevel: "silent",
+}).outputFiles[0].text;
+const horasMod = await import(
+  "data:text/javascript;base64," + Buffer.from(salidaHoras).toString("base64")
+);
+
 // --- Fixtures ---------------------------------------------------------------
 // Replican la forma de get_podio_daily() (snake_case, numeric como string).
 const fila = (fecha, nombre, horas, qc = 0) => ({
@@ -107,23 +124,29 @@ check(Math.abs(r2.qc.horasSemana - 6.8) < 1e-9,
 check(Math.abs(r2.horasSemanaProyectado - (r2.horasSemana + 6.8)) < 1e-9,
   `el proyectado suma aprobado + QC -> ${r2.horasSemanaProyectado.toFixed(1)}h`);
 
-// --- 5) Cobertura del mes: NO underpagar -----------------------------------
-// Caso real de producción: daily_podio arranca el 13/09, no el día 1.
-// horas_mes de daily_podio (23.8) es MENOR que el acumulado vivo (44.6). Si se
-// usara, el sueldo de Wendy caería a la mitad sin ningún error visible.
+// --- 5) El pago sale de daily_podio, no del acumulado ------------------------
+// El ciclo de pago arranca cuando arrancó daily_podio (13/09): lo anterior ya
+// se liquidó. Por eso lo que se debe es la SUMA de daily_podio (23.8h para
+// Wendy) y NO el acumulado de horas_aprobadas (44.6h), que volvería a contar lo
+// ya pagado. El campo mes_cubierto=false ya NO bloquea el pago: solo informa
+// que la cobertura empezó a mitad de mes.
 const mesParcial = { nombre: NOMBRE, horas_mes: 23.8, horas_qc: 13.6, dias_produccion: 11, cobertura_desde: "2026-09-13", dias_cubiertos: 14, mes_cubierto: false };
 const r3 = daily.computeRachaDaily(member, undefined, mesParcial, AHORA);
-check(Math.abs(r3.horasMes - 44.6) < 1e-9,
-  `con el mes SIN cubrir se usa el valor vivo (44.6h), no el piso de daily_podio -> ${r3.horasMes}`);
+check(Math.abs(r3.horasMes - 23.8) < 1e-9,
+  `el pago sale de daily_podio aunque el mes arranque el 13 (23.8h, no 44.6h) -> ${r3.horasMes}`);
 
-// Con el mes cubierto, sí manda la suma de daily_podio.
-const r4 = daily.computeRachaDaily(member, undefined, { ...mesParcial, horas_mes: 47.2, mes_cubierto: true }, AHORA);
-check(Math.abs(r4.horasMes - 47.2) < 1e-9,
-  `con el mes cubierto manda daily_podio (47.2h) -> ${r4.horasMes}`);
+// Sin fila en get_podio_mes (nunca entró al exportador) se cae al respaldo.
+const r4 = daily.computeRachaDaily(member, undefined, undefined, AHORA);
+check(Math.abs(r4.horasMes - 44.6) < 1e-9,
+  `sin fila en daily_podio se usa el respaldo (acumulado − prev_month) -> ${r4.horasMes}`);
+const r4b = daily.computeRachaDaily({ ...member, prev_month: "10" }, undefined, undefined, AHORA);
+check(Math.abs(r4b.horasMes - 34.6) < 1e-9,
+  `el respaldo descuenta prev_month (44.6 − 10) -> ${r4b.horasMes}`);
 
-// --- 6) prev_month sigue respetado como respaldo ---------------------------
-const r5 = daily.computeRachaDaily({ ...member, prev_month: "10" }, undefined, undefined, AHORA);
-check(Math.abs(r5.horasMes - 34.6) < 1e-9, `el respaldo descuenta prev_month (44.6 - 10) -> ${r5.horasMes}`);
+// Con el mes cubierto la suma manda igual (no cambia el criterio).
+const r4c = daily.computeRachaDaily(member, undefined, { ...mesParcial, horas_mes: 47.2, mes_cubierto: true }, AHORA);
+check(Math.abs(r4c.horasMes - 47.2) < 1e-9,
+  `con el mes cubierto se usa la misma suma de daily_podio -> ${r4c.horasMes}`);
 
 // --- 7) Huecos: no se afirma lo que los datos no sostienen -----------------
 const conHueco = [fila("2026-09-21", NOMBRE, 5.0), fila("2026-09-22", NOMBRE, 5.0)];
@@ -158,6 +181,144 @@ check(r9.rachaDias === 2,
 const r10 = daily.computeRachaDaily(member, s9.get(clave(NOMBRE)), undefined,
   new Date("2026-09-25T16:00:00Z"));
 check(r10.rachaDias === 2, `con el 24 y 25 confirmados la racha es 2 -> ${r10.rachaDias}`);
+
+// --- 10) getHorasMes: el pago que ven TODAS las vistas -----------------------
+// Ranking, guerra de células, salón de la fama y la factura usan la misma
+// función. Si el ranking mostrara 44.6h y la factura 23.8h, el equipo
+// desconfiaría del número.
+const conRacha = { ...member, racha: { horasMes: 23.8, mesConDatos: true } };
+check(Math.abs(horasMod.getHorasMes(conRacha) - 23.8) < 1e-9,
+  `getHorasMes usa daily_podio cuando hay fila -> ${horasMod.getHorasMes(conRacha)}`);
+check(Math.abs(horasMod.getHorasMes({ ...conRacha, racha: { horasMes: 0, mesConDatos: true } }) - 0) < 1e-9,
+  `con fila en 0 se paga 0, no se cae al acumulado (44.6) -> ${horasMod.getHorasMes({ ...conRacha, racha: { horasMes: 0, mesConDatos: true } })}`);
+// Sin fila en daily_podio → respaldo.
+check(Math.abs(horasMod.getHorasMes({ ...conRacha, racha: { horasMes: 44.6, mesConDatos: false } }) - 44.6) < 1e-9,
+  `sin fila en daily_podio se usa el acumulado -> ${horasMod.getHorasMes({ ...conRacha, racha: { horasMes: 44.6, mesConDatos: false } })}`);
+check(Math.abs(horasMod.getHorasMes(member) - 44.6) < 1e-9,
+  `sin racha se usa el respaldo -> ${horasMod.getHorasMes(member)}`);
+
+// --- 11) IMPACTO REAL DEL CAMBIO DE PAGO ------------------------------------
+// Compara, para todo el equipo, lo que se pagaba ANTES (horas_aprobadas −
+// prev_month, que incluía lo ya liquidado) contra lo que se paga AHORA
+// (SUM de daily_podio). La diferencia es el dinero que se estaba pagando de más.
+const volcadoPago = (() => {
+  try {
+    return JSON.parse(readFileSync("scripts/podio_daily_dump.json", "utf8"));
+  } catch {
+    return null;
+  }
+})();
+
+if (volcadoPago) {
+  const { members, mes } = volcadoPago;
+  // Postgres devuelve los numeric como texto ("28.60"): se normalizan a
+  // número acá, o toFixed/reduce fallarían más abajo.
+  const mesPorNombre = new Map(
+    mes.map((m) => [
+      m.nombre,
+      { ...m, horas_mes: Number(m.horas_mes), horas_qc: Number(m.horas_qc ?? 0) },
+    ])
+  );
+  const filas = members.map((m) => {
+    const filaMes = mesPorNombre.get(m.nombre);
+    const anterior = horasMod.getNetHours(
+      parseFloat(m.horas_aprobadas || "0") || 0,
+      m.prev_month
+    );
+    return {
+      nombre: m.nombre,
+      anterior,
+      ahora: filaMes ? filaMes.horas_mes : anterior,
+      dif: (filaMes ? filaMes.horas_mes : anterior) - anterior,
+      qc: filaMes ? filaMes.horas_qc : 0,
+      enPodio: !!filaMes,
+    };
+  });
+
+  const conDaily = filas.filter((f) => f.enPodio);
+  const sinDaily = filas.filter((f) => !f.enPodio);
+  const reduccion = conDaily.filter((f) => f.dif < 0);
+  const aumento = conDaily.filter((f) => f.dif > 0);
+  const igual = conDaily.filter((f) => f.dif === 0);
+
+  console.log("\n=== IMPACTO DEL CAMBIO DE PAGO (ciclo actual) ===");
+  console.log(
+    `con fila en daily_podio: ${conDaily.length} · sin fila (respaldo): ${sinDaily.length}`
+  );
+  console.log(
+    `pagan menos (se les estaba pagando de más): ${reduccion.length} · ` +
+      `pagan igual: ${igual.length} · pagan más: ${aumento.length}`
+  );
+  const totalAntes = conDaily.reduce((s, f) => s + f.anterior, 0);
+  const totalAhora = conDaily.reduce((s, f) => s + f.ahora, 0);
+  console.log(
+    `total del equipo con fila: ${totalAntes.toFixed(1)}h -> ${totalAhora.toFixed(1)}h ` +
+      `(${(totalAhora - totalAntes).toFixed(1)}h, ` +
+      `${totalAntes ? (((totalAhora - totalAntes) / totalAntes) * 100).toFixed(1) : "0"}%)`
+  );
+
+  const top = [...conDaily].sort((a, b) => b.dif - a.dif);
+  console.log("\nmayores cambios (antes -> ahora):");
+  for (const f of top.slice(0, 5)) {
+    console.log(`  ${f.nombre.slice(0, 34).padEnd(34)} ${f.anterior.toFixed(1)} -> ${f.ahora.toFixed(1)}h  (qc ${f.qc})`);
+  }
+
+  // La comprobación que importa: si la diferencia de cada uno es su QC
+  // pendiente, entonces `horas_del_dia` de daily_podio cuenta producción que
+  // todavía no está aprobada, y el acumulado de horas_aprobadas no la cuenta.
+  // O sea: pagar con daily_podio incluye pagar el QC por adelantado.
+  const conQC = conDaily.filter((f) => f.qc > 0);
+  const explicaQC = conQC.filter((f) => Math.abs(f.dif - f.qc) < 0.5);
+  console.log(
+    `\nde los ${conQC.length} con QC pendiente, ${explicaQC.length} tienen una diferencia ` +
+      `≈ su QC (|dif − qc| < 0.5h)`
+  );
+  if (explicaQC.length === conQC.length) {
+    console.log(
+      "→ La diferencia se explica por completo: daily_podio cuenta el QC como\n" +
+        "  producción, y horas_aprobadas todavía no. Pagar con daily_podio implica\n" +
+        "  pagar por adelantado lo que está sin aprobar."
+    );
+  } else {
+    console.log("→ Hay diferencias que el QC NO explica (revisar caso por caso):");
+    for (const f of conQC.filter((x) => !explicaQC.includes(x))) {
+      console.log(`    ${f.nombre.slice(0, 30)} dif ${f.dif.toFixed(1)} vs qc ${f.qc.toFixed(1)}`);
+    }
+  }
+  if (aumento.length) {
+    console.log("\nOJO: alguien pagaría MÁS (revisar):");
+    for (const f of aumento.slice(0, 8)) {
+      console.log(`  ${f.nombre.slice(0, 34).padEnd(34)} ${f.anterior.toFixed(1)} -> ${f.ahora.toFixed(1)}h`);
+    }
+  } else {
+    console.log("\nNadie paga más: el cambio solo reduce lo que se estaba pagando de más.");
+  }
+  if (sinDaily.length) {
+    console.log(`\nsin fila en daily_podio (pagan con el acumulado, ${sinDaily.length}):`);
+    for (const f of sinDaily.slice(0, 5)) {
+      console.log(`  ${f.nombre.slice(0, 34).padEnd(34)} ${f.anterior.toFixed(1)}h`);
+    }
+  }
+}
+
+// --- 12) El QC es un SALDO, no un flujo: no se suma por día ------------------
+// Bug REAL detectado al contrastar con producción: en_espera_qc es el saldo
+// pendiente, y el exportador lo repite en días consecutivos. Brandy tenía 11.7
+// el 25 y el 26; sumar daba 23.4 en la tarjeta de la semana.
+const saldoRepetido = [
+  fila("2026-09-21", NOMBRE, 2.0),
+  fila("2026-09-22", NOMBRE, 1.0),
+  fila("2026-09-23", NOMBRE, 1.0),
+  fila("2026-09-24", NOMBRE, 0.0),
+  fila("2026-09-25", NOMBRE, 4.0, 6.8),
+  fila("2026-09-26", NOMBRE, 0.0, 6.8), // mismo saldo, otro día
+];
+const s12 = daily.indexarDaily(saldoRepetido);
+const r12 = daily.computeRachaDaily(member, s12.get(clave(NOMBRE)), undefined, AHORA);
+check(Math.abs(r12.qc.horasSemana - 6.8) < 1e-9,
+  `el QC de la semana es el último saldo, no la suma (6.8, no 13.6) -> ${r12.qc.horasSemana}`);
+check(Math.abs(r12.horasSemanaProyectado - (r12.horasSemana + 6.8)) < 1e-9,
+  `el proyectado usa el saldo vigente -> ${r12.horasSemanaProyectado.toFixed(1)}h`);
 
 console.log(failed === 0 ? "\nRESULTADO: TODO CORRECTO" : `\nRESULTADO: ${failed} FALLO(S)`);
 

@@ -172,7 +172,11 @@ export default function AgentProgressHero({
                 : "25h alcanzadas ✓"}
             </span>
           </div>
-          <div className="h-2.5 rounded-full bg-white border border-emerald-100 overflow-hidden">
+          {/* La barra necesita `relative`: el tramo ámbar de QC es `absolute`
+              y, sin un ancestro posicionado, se ancla al contenedor de la
+              tarjeta completa en vez de a la barra. Eso lo hacía ocupar media
+              ficha (de ahí el bloque amarillo de la captura). */}
+          <div className="relative h-2.5 rounded-full bg-white border border-emerald-100 overflow-hidden">
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: `${racha?.pctSemana ?? 0}%` }}
@@ -187,7 +191,7 @@ export default function AgentProgressHero({
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(100 - (racha?.pctSemana ?? 0), (qcSemana / 25) * 100)}%` }}
                 transition={{ duration: 1.1, ease: "easeOut" }}
-                className="absolute inset-y-0 bg-amber-300/70 border-l-2 border-amber-500"
+                className="absolute inset-y-0 left-0 top-0 bg-amber-300/70 border-l-2 border-amber-500"
                 style={{ left: `${racha?.pctSemana ?? 0}%` }}
                 title={`${qcSemana.toFixed(1)}h esperando aprobación de QC`}
               />
