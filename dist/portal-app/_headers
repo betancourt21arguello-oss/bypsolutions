@@ -3,17 +3,25 @@
 # en el cliente, así que en el CDN todo debe leerse fresco.
 index.html
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: text/html; charset=utf-8
 
 # El service worker no se debe cachear: cuando lo actualizamos, el navegador
 # debe descargar la versión nueva de inmediato.
 sw.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/javascript; charset=utf-8
 
 # El manifest PWA: igual, debe leerse fresco.
 manifest.webmanifest
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/manifest+json; charset=utf-8
 
 # Los assets hasheados (JS/CSS) son seguros de cachear 1 año porque su
 # nombre cambia en cada build (Vite content-hash).
-/assets/*
+/assets/*.js
   Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/javascript; charset=utf-8
+
+/assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: text/css; charset=utf-8
