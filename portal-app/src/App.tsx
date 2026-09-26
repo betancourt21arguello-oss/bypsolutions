@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
@@ -61,7 +62,7 @@ const NAV_ITEMS = [
   { id: 'materials', label: 'Materiales', icon: FileText },
 ] as const;
 
-// Envíos del formulario de aitrainer que aparecen en el Pool del portal.
+// EnvÃ­os del formulario de aitrainer que aparecen en el Pool del portal.
 // "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
 interface FormularioAitrainerLead {
   id: string;
@@ -103,7 +104,7 @@ function friendlyNetworkMessage(e: any, fallback: string): string {
     /Failed to fetch|Network(Error| request failed)|fetch failed/i.test(raw) ||
     /ERR_PROXY_CONNECTION_FAILED|ERR_CONNECTION|NETWORK_ERROR|ECONNRESET|ENOTFOUND/i.test(raw);
   if (isNetwork) {
-    return 'No se pudo conectar con el servidor (error de red). Verifica tu conexión a internet, proxy o VPN e intenta de nuevo.';
+    return 'No se pudo conectar con el servidor (error de red). Verifica tu conexiÃ³n a internet, proxy o VPN e intenta de nuevo.';
   }
   return raw || fallback;
 }
@@ -128,12 +129,12 @@ function isBlockingFlag(flag: string | null): boolean {
 
 // Los miembros cuyo nombre es un placeholder "Asesor Comercial" (p. ej.
 // "Asesor Comercial 001") no forman parte de "Mi equipo": se listan aparte
-// en su propia sección "Asesores Comerciales activos" y solo con su número.
+// en su propia secciÃ³n "Asesores Comerciales activos" y solo con su nÃºmero.
 function isAsesorComercial(nombre: string | null | undefined): boolean {
   return !!nombre && nombre.trim().toLowerCase().startsWith('asesor comercial');
 }
 
-// "Asesor Comercial 001" → "001". Si no tiene número, devuelve el nombre tal cual.
+// "Asesor Comercial 001" â†’ "001". Si no tiene nÃºmero, devuelve el nombre tal cual.
 function asesorShortName(nombre: string): string {
   const match = nombre.trim().match(/(\d+)\s*$/);
   return match ? match[1] : nombre.trim();
@@ -192,11 +193,11 @@ function useLeaderboard(period: string = 'global') {
 }
 
 /**
- * Snapshots diarios del equipo (public.equipo_snapshot) vía la RPC SECURITY
+ * Snapshots diarios del equipo (public.equipo_snapshot) vÃ­a la RPC SECURITY
  * DEFINER get_podio_snapshots (concedida a anon/authenticated), usados para
  * reconstruir la racha de cada agente (25h/semana, ver src/lib/racha.ts).
- * Si la RPC falla o no existe se devuelve [] sin romper la página: los KPIs
- * de racha muestran "—" en lugar de datos erróneos.
+ * Si la RPC falla o no existe se devuelve [] sin romper la pÃ¡gina: los KPIs
+ * de racha muestran "â€”" en lugar de datos errÃ³neos.
  */
 function useSnapshots(dias: number = DIAS_HISTORIAL_RACHA) {
   const [snapshots, setSnapshots] = useState<SnapshotRow[]>([]);
@@ -260,8 +261,8 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   }, [recruiterId]);
 
   // Los placeholders "Asesor Comercial 001/002/..." no forman parte de
-  // "Mi equipo": se listan aparte en la sección "Asesores Comerciales
-  // activos" mostrando únicamente su número (001, 002, ...).
+  // "Mi equipo": se listan aparte en la secciÃ³n "Asesores Comerciales
+  // activos" mostrando Ãºnicamente su nÃºmero (001, 002, ...).
   const regularTeam = team.filter((m) => !isAsesorComercial(m.nombre));
   const asesoresComerciales = team
     .filter((m) => isAsesorComercial(m.nombre))
@@ -271,8 +272,8 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
       return na - nb || a.nombre.localeCompare(b.nombre);
     });
 
-  // Calculate totals (rounded to 2 decimals) — solo el equipo regular;
-  // las horas de los asesores comerciales se muestran en su propia sección.
+  // Calculate totals (rounded to 2 decimals) â€” solo el equipo regular;
+  // las horas de los asesores comerciales se muestran en su propia secciÃ³n.
   const totalHorasAprobadas = Number(regularTeam.reduce((sum, member) => {
     const val = parseFloat(member.horas_aprobadas || '0');
     return sum + (isNaN(val) ? 0 : val);
@@ -317,9 +318,9 @@ const ESTADO_LABEL: Record<EstadoAgente, string> = {
   'activo': 'Activo',
 };
 
-// null  → Aceptado (miembro en el equipo pero sin activación formal)
-// 'activo' → Activo (activado formalmente)
-// otros  → su label en ESTADO_LABEL
+// null  â†’ Aceptado (miembro en el equipo pero sin activaciÃ³n formal)
+// 'activo' â†’ Activo (activado formalmente)
+// otros  â†’ su label en ESTADO_LABEL
 function estadoLabel(estado: string | null | undefined): string {
   if (estado == null) return 'Aceptado';
   if (estado === 'activo') return 'Activo';
@@ -384,6 +385,7 @@ export default function App() {
   const [resetSent, setResetSent] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
+  const [showRegistration, setShowRegistration] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -399,7 +401,7 @@ export default function App() {
       await login(email, password);
       setSection('dashboard');
     } catch (err: any) {
-      setLoginError(err.message || 'Error de inicio de sesión');
+      setLoginError(err.message || 'Error de inicio de sesiÃ³n');
       throw err;
     }
   };
@@ -413,7 +415,7 @@ export default function App() {
       if (error) throw error;
       setResetSent(true);
     } catch (err: any) {
-      setLoginError(err.message || 'Error al enviar correo de recuperación');
+      setLoginError(err.message || 'Error al enviar correo de recuperaciÃ³n');
       throw err;
     }
   };
@@ -429,16 +431,19 @@ export default function App() {
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
       <InstallPWA />
-      {!isAuthenticated ? (
+      {showRegistration ? (
+        <CandidateRegistration onBackToLogin={() => setShowRegistration(false)} />
+      ) : !isAuthenticated ? (
         <LoginSection
           onLogin={handleLogin}
           error={loginError}
           onResetPassword={handleResetPassword}
           resetSent={resetSent}
           setResetSent={setResetSent}
+          onShowRegistration={() => setShowRegistration(true)}
         />
       ) : role === 'supervisor' ? (
-        /* ── SUPERVISOR: dashboard completo (actual) ── */
+        /* â”€â”€ SUPERVISOR: dashboard completo (actual) â”€â”€ */
         <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] min-h-screen">
           <header className={`sidebar hidden lg:flex flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
@@ -455,7 +460,7 @@ export default function App() {
               <button
                 onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
                 className="p-2 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors"
-                aria-label={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
+                aria-label={sidebarCollapsed ? 'Expandir menÃº' : 'Colapsar menÃº'}
               >
                 {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
               </button>
@@ -492,7 +497,7 @@ export default function App() {
                   onClick={logout}
                   className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2 px-4'} py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors`}
                 >
-                  {sidebarCollapsed ? <span className="text-lg">🚪</span> : <span>Cerrar sesión</span>}
+                  {sidebarCollapsed ? <span className="text-lg">ðŸšª</span> : <span>Cerrar sesiÃ³n</span>}
                 </button>
               </div>
             </div>
@@ -518,7 +523,7 @@ export default function App() {
                 <button
                   onClick={logout}
                   className="icon-btn"
-                  aria-label="Cerrar sesión"
+                  aria-label="Cerrar sesiÃ³n"
                 >
                   <ChevronRight className="w-5 h-5 rotate-180" />
                 </button>
@@ -551,19 +556,20 @@ export default function App() {
           </nav>
         </div>
       ) : (
-        /* ── RECLUTADOR: dashboard limitado ── */
+        /* â”€â”€ RECLUTADOR: dashboard limitado â”€â”€ */
         <RecruiterDashboard user={user} onLogout={logout} theme={theme} toggleTheme={toggleTheme} />
       )}
     </div>
   );
 }
 
-function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent }: {
+function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent, onShowRegistration }: {
   onLogin: (email: string, password: string) => void;
   error: string;
   onResetPassword: (email: string) => void;
   resetSent: boolean;
   setResetSent: (value: boolean) => void;
+  onShowRegistration?: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -605,7 +611,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
               </div>
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
-            <p className="text-slate-500">Inicia sesión en el <span className="grad-text" style={{fontWeight: 600}}>Portal de Reclutadores</span></p>
+            <p className="text-slate-500">Inicia sesiÃ³n en el <span className="grad-text" style={{fontWeight: 600}}>Portal de Reclutadores</span></p>
           </div>
 
           <div className="login-card glass">
@@ -623,14 +629,14 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                 <svg className="w-5 h-5 text-slate-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <p className="text-sm text-slate-700">Revisa tu correo para restablecer tu contraseña</p>
+                <p className="text-sm text-slate-700">Revisa tu correo para restablecer tu contraseÃ±a</p>
               </div>
             )}
 
             {!isResetting ? (
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
-                  <label className="field-label">Correo electrónico</label>
+                  <label className="field-label">Correo electrÃ³nico</label>
                   <div className="field-input-wrap">
                     <input
                       type="email"
@@ -648,21 +654,21 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                 </div>
 
                 <div>
-                  <label className="field-label">Contraseña</label>
+                  <label className="field-label">ContraseÃ±a</label>
                   <div className="field-input-wrap">
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="field-input"
-                      placeholder="••••••••"
+                      placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                       required
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="field-icon-btn"
-                      aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      aria-label={showPassword ? 'Ocultar contraseÃ±a' : 'Mostrar contraseÃ±a'}
                     >
                       {showPassword ? (
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -688,7 +694,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                     onClick={() => setIsResetting(true)}
                     className="text-rose-700 hover:text-rose-800 font-medium"
                   >
-                    ¿Olvidaste tu contraseña?
+                    Â¿Olvidaste tu contraseÃ±a?
                   </button>
                 </div>
 
@@ -704,7 +710,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                     </>
                   ) : (
                     <>
-                      Iniciar sesión
+                      Iniciar sesiÃ³n
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M5 12h14" />
                         <path d="m13 6 6 6-6 6" />
@@ -716,7 +722,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
             ) : (
               <form onSubmit={handleForgotPassword} className="space-y-5">
                 <div>
-                  <label className="field-label">Correo electrónico</label>
+                  <label className="field-label">Correo electrÃ³nico</label>
                   <div className="field-input-wrap">
                     <input
                       type="email"
@@ -731,7 +737,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                       <path d="m3 7 9 6 9-6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
                   </div>
-                  <p className="text-xs text-slate-500 mt-2">Te enviaremos un enlace para restablecer tu contraseña.</p>
+                  <p className="text-xs text-slate-500 mt-2">Te enviaremos un enlace para restablecer tu contraseÃ±a.</p>
                 </div>
 
                 <button
@@ -746,7 +752,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                     </>
                   ) : (
                     <>
-                      Enviar enlace de recuperación
+                      Enviar enlace de recuperaciÃ³n
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M5 12h14" />
                         <path d="m13 6 6 6-6 6" />
@@ -760,14 +766,28 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
                   onClick={() => { setIsResetting(false); setResetSent(false); }}
                   className="w-full text-sm text-slate-500 hover:text-slate-900 font-medium py-2 transition-colors"
                 >
-                  Volver al inicio de sesión
+                  Volver al inicio de sesiÃ³n
                 </button>
               </form>
             )}
           </div>
 
           <p className="text-center text-xs text-slate-400 mt-8">
-            © 2024 ByP Solutions. Todos los derechos reservados.
+            Â$loginLink
+          <div className="mt-6 text-center">
+            <p className="text-sm text-slate-500">
+              ¿No tienes cuenta?{' '}
+              <button
+                type="button"
+                onClick={() => onShowRegistration?.()}
+                className="text-rose-700 hover:text-rose-800 font-medium"
+              >
+                Regístrate aquí
+              </button>
+            </p>
+          </div>
+            Â$loginLink
+© 2024 ByP Solutions. Todos los derechos reservados.
           </p>
         </div>
       </div>
@@ -858,9 +878,9 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
       </div>
       {team.length === 0 ? (
         <EmptyState
-          icon="👥"
+          icon="ðŸ‘¥"
           title="No tienes equipo"
-          description="Aún no hay miembros asignados a tu equipo."
+          description="AÃºn no hay miembros asignados a tu equipo."
         />
       ) : (
         <div>
@@ -875,7 +895,7 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
                 </a>
                 <span>
                   {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
-                  {member.flag ? ` · ${member.flag}` : ''}
+                  {member.flag ? ` Â· ${member.flag}` : ''}
                 </span>
               </div>
               <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
@@ -885,7 +905,7 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
           ))}
           {!expanded && hiddenCount > 0 && (
             <div className="text-center text-xs text-slate-500 mt-2">
-              +{hiddenCount} más — presiona "Ver todos" para expandir
+              +{hiddenCount} mÃ¡s â€” presiona "Ver todos" para expandir
             </div>
           )}
         </div>
@@ -896,7 +916,7 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
 
 function tierOf(score: number): { label: string; cls: string } {
   if (score >= 60) return { label: 'Leyenda', cls: 'tier-legend' };
-  if (score >= 30) return { label: 'Élite', cls: 'tier-elite' };
+  if (score >= 30) return { label: 'Ã‰lite', cls: 'tier-elite' };
   if (score >= 12) return { label: 'Pro', cls: 'tier-pro' };
   return { label: 'Miembro', cls: 'tier-rookie' };
 }
@@ -915,7 +935,7 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: Leader[]; c
     <div className="panel glass">
       <div className="panel-head">
         <h3>Top reclutadores</h3>
-        <a href="#" onClick={(e) => e.preventDefault()} className="text-rose-400 hover:text-rose-300">Ranking →</a>
+        <a href="#" onClick={(e) => e.preventDefault()} className="text-rose-400 hover:text-rose-300">Ranking â†’</a>
       </div>
       <div className="space-y-3">
         {top3.map((leader, index) => {
@@ -932,7 +952,7 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: Leader[]; c
                 {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
               </div>
               <div className="meta">
-                <b>{leader.name}{isCurrentUser ? ' · Tú' : ''}</b>
+                <b>{leader.name}{isCurrentUser ? ' Â· TÃº' : ''}</b>
                 <div className="sub">
                   <span className={`tier ${tier.cls}`}>{tier.label}</span>
                   <span className="dim">{leader.teamSize} en equipo</span>
@@ -981,8 +1001,8 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
 
-  // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
-  // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
+  // RACHA (equipo_snapshot): "en racha" = cumpliÃ³ la semana anterior con 25h,
+  // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/dÃ­a.
   const { snapshots, loading: rachaLoading } = useSnapshots();
   const rachaMap = useMemo(
     () => construirRachaMap(regularTeam, snapshots),
@@ -996,11 +1016,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
     () => regularTeam.filter((m) => !tieneRacha(rachaMap.get(m.nombre))),
     [regularTeam, rachaMap]
   );
-  // Sin snapshots no se puede calcular la racha: los KPIs muestran "—".
+  // Sin snapshots no se puede calcular la racha: los KPIs muestran "â€”".
   const sinDatosRacha = !rachaLoading && snapshots.length === 0;
 
   // La alerta urgente solo aplica a agentes CON flag bloqueante Y con 100 horas
-  // aprobadas o más: los agentes por debajo de 100 h NO disparan la alerta.
+  // aprobadas o mÃ¡s: los agentes por debajo de 100 h NO disparan la alerta.
   const flaggedMembers = regularTeam.filter((m) => {
     const horas = parseFloat(m.horas_aprobadas || '0');
     return !isNaN(horas) && horas >= 100 && isBlockingFlag(m.flag);
@@ -1073,9 +1093,9 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
     <div className="max-w-5xl mx-auto space-y-6 animate-fade-in">
       <div className="page-head">
         <div>
-          <p className="overline">Panel · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <p className="overline">Panel Â· {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h2>
-            Hola, {recruiterName ? recruiterName.split(' ')[0] : 'Reclutador'} <span className="grad-text">✦</span>
+            Hola, {recruiterName ? recruiterName.split(' ')[0] : 'Reclutador'} <span className="grad-text">âœ¦</span>
           </h2>
           <p className="text-slate-500">Gestiona tu equipo y horas aprobadas.</p>
         </div>
@@ -1084,7 +1104,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       {regularTeam.length > 0 && hasFlags && (
         <div className="status-banner glass animate-fade-in">
           <div className="status-row">
-            <span className="status-icon">{hasFlags ? '⚠️' : '✓'}</span>
+            <span className="status-icon">{hasFlags ? 'âš ï¸' : 'âœ“'}</span>
             <div>
               <p className="overline">Estado del equipo</p>
               <span className={`status-pill ${hasFlags ? 'pendiente' : 'aprobado'}`}>
@@ -1097,7 +1117,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             <div className="urgent-alert" role="alert" aria-live="assertive">
               <div className="urgent-alert-head">
                 <span className="urgent-dot" />
-                <strong>Atención inmediata requerida</strong>
+                <strong>AtenciÃ³n inmediata requerida</strong>
                 <span className="urgent-count">{flaggedMembers.length}</span>
               </div>
               <ul className="urgent-list">
@@ -1108,7 +1128,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                   </li>
                 ))}
               </ul>
-              <p className="urgent-foot">Estos elementos deben resolverse cuanto antes, sin excepción.</p>
+              <p className="urgent-foot">Estos elementos deben resolverse cuanto antes, sin excepciÃ³n.</p>
             </div>
           )}
         </div>
@@ -1148,7 +1168,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           <div className="num">{sin100Horas.length}</div>
           <div className="lbl">Sin 100 horas</div>
           {sin100Horas.length > 0 && (
-            <div className="delta" style={{ color: 'var(--accent-2)' }}>⚠</div>
+            <div className="delta" style={{ color: 'var(--accent-2)' }}>âš </div>
           )}
         </button>
         <button
@@ -1172,10 +1192,10 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           <div className="ic green">
             <Flame className="w-5 h-5" />
           </div>
-          <div className="num">{rachaLoading || sinDatosRacha ? '—' : agentesEnRacha.length}</div>
+          <div className="num">{rachaLoading || sinDatosRacha ? 'â€”' : agentesEnRacha.length}</div>
           <div className="lbl">Agentes en racha</div>
           {!sinDatosRacha && !rachaLoading && agentesEnRacha.length > 0 && (
-            <div className="delta">🔥</div>
+            <div className="delta">ðŸ”¥</div>
           )}
         </button>
         <button
@@ -1186,10 +1206,10 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           <div className="ic amber">
             <TrendingDown className="w-5 h-5" />
           </div>
-          <div className="num">{rachaLoading || sinDatosRacha ? '—' : agentesSinRacha.length}</div>
+          <div className="num">{rachaLoading || sinDatosRacha ? 'â€”' : agentesSinRacha.length}</div>
           <div className="lbl">Agentes sin racha</div>
           {!sinDatosRacha && !rachaLoading && agentesSinRacha.length > 0 && (
-            <div className="delta down">⚠</div>
+            <div className="delta down">âš </div>
           )}
         </button>
       </div>
@@ -1214,8 +1234,8 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                   </a>
                   <span>
                     {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
-                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
-                    {member.flag ? ` · ${member.flag}` : ''}
+                    {member.no_aprobadas ? ` Â· ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
+                    {member.flag ? ` Â· ${member.flag}` : ''}
                   </span>
                 </div>
                 <span className="chip amber">Faltan {(100 - (parseFloat(member.horas_aprobadas || '0') || 0)).toFixed(2)} h</span>
@@ -1245,11 +1265,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                   </a>
                   <span>
                     {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
-                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
-                    {member.flag ? ` · ${member.flag}` : ''}
+                    {member.no_aprobadas ? ` Â· ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
+                    {member.flag ? ` Â· ${member.flag}` : ''}
                   </span>
                 </div>
-                <span className="chip green">✓ 100 h</span>
+                <span className="chip green">âœ“ 100 h</span>
               </div>
             ))}
           </div>
@@ -1259,7 +1279,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       {(showDetail === 'enRacha' || showDetail === 'sinRacha') && sinDatosRacha && (
         <div className="glass panel">
           <p className="text-slate-500 text-sm">
-            No hay datos de racha disponibles (equipo_snapshot). Verifica tu conexión e intenta de nuevo más tarde.
+            No hay datos de racha disponibles (equipo_snapshot). Verifica tu conexiÃ³n e intenta de nuevo mÃ¡s tarde.
           </p>
         </div>
       )}
@@ -1286,11 +1306,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                     </a>
                     <span>
                       {r
-                        ? `${r.horasSemana.toFixed(1)} h esta semana · ${r.semanasEnRacha} ${r.semanasEnRacha === 1 ? 'semana' : 'semanas'} en racha · promedio ${r.promedioDiario.toFixed(1)} h/día`
+                        ? `${r.horasSemana.toFixed(1)} h esta semana Â· ${r.semanasEnRacha} ${r.semanasEnRacha === 1 ? 'semana' : 'semanas'} en racha Â· promedio ${r.promedioDiario.toFixed(1)} h/dÃ­a`
                         : 'En racha'}
                     </span>
                   </div>
-                  <span className="chip green">🔥 En racha</span>
+                  <span className="chip green">ðŸ”¥ En racha</span>
                 </div>
               );
             })}
@@ -1320,7 +1340,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                     </a>
                     <span>
                       {r
-                        ? `${r.horasSemana.toFixed(1)} h esta semana · faltan ${r.faltanSemana.toFixed(1)} h · promedio ${r.promedioDiario.toFixed(1)} h/día`
+                        ? `${r.horasSemana.toFixed(1)} h esta semana Â· faltan ${r.faltanSemana.toFixed(1)} h Â· promedio ${r.promedioDiario.toFixed(1)} h/dÃ­a`
                         : 'Sin datos de racha'}
                     </span>
                   </div>
@@ -1345,7 +1365,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
               className="btn-copy"
             >
               <Copy className="w-4 h-4" />
-              {copied ? '¡Copiado!' : 'Copiar enlace'}
+              {copied ? 'Â¡Copiado!' : 'Copiar enlace'}
             </button>
           </div>
         </div>
@@ -1369,12 +1389,12 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
               <div key={member.nombre} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
                 <div className="meta">
-                  {/* Los asesores comerciales no aparecen en el podio, por eso no enlazan a él. */}
+                  {/* Los asesores comerciales no aparecen en el podio, por eso no enlazan a Ã©l. */}
                   <b>{asesorShortName(member.nombre)}</b>
                   <span>
                     {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
-                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
-                    {member.flag ? ` · ${member.flag}` : ''}
+                    {member.no_aprobadas ? ` Â· ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
+                    {member.flag ? ` Â· ${member.flag}` : ''}
                   </span>
                 </div>
                 <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
@@ -1398,7 +1418,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
         className="btn-ghost w-full sm:w-auto"
         style={{ marginTop: 4 }}
       >
-        Ver ranking completo →
+        Ver ranking completo â†’
       </button>
     </div>
   );
@@ -1446,14 +1466,14 @@ const HORAS_FILTERS: { value: FiltroHoras; label: string }[] = [
   { value: 'todos', label: 'Todas' },
   { value: 'cero', label: '0 h' },
   { value: 'sub100', label: 'Entre 1 y 99 h' },
-  { value: 'sobre100', label: '100 h o más' },
+  { value: 'sobre100', label: '100 h o mÃ¡s' },
 ];
 
 const ORDEN_OPTIONS: { value: OrdenGlobal; label: string }[] = [
   { value: 'estado', label: 'Estado y horas' },
-  { value: 'nombre_az', label: 'Nombre (A–Z)' },
-  { value: 'nombre_za', label: 'Nombre (Z–A)' },
-  { value: 'horas_desc', label: 'Más horas primero' },
+  { value: 'nombre_az', label: 'Nombre (Aâ€“Z)' },
+  { value: 'nombre_za', label: 'Nombre (Zâ€“A)' },
+  { value: 'horas_desc', label: 'MÃ¡s horas primero' },
   { value: 'horas_asc', label: 'Menos horas primero' },
 ];
 
@@ -1503,10 +1523,10 @@ function GlobalSection() {
   // Grupos collapsed (accordion) so the list stays manageable on mobile.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
-  // Si está definido, se muestra un prompt con las 4 opciones.
+  // Si estÃ¡ definido, se muestra un prompt con las 4 opciones.
   const [estadoPromptTarget, setEstadoPromptTarget] = useState<EquipoMemberGlobal | null>(null);
 
-  // ── Estado de los filtros ───────────────────────────────────────────
+  // â”€â”€ Estado de los filtros â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [search, setSearch] = useState('');
   const [supervisorFilter, setSupervisorFilter] = useState<string>(SUP_TODOS);
   const [estadoFilter, setEstadoFilter] = useState<FiltroEstado>('todos');
@@ -1529,8 +1549,8 @@ function GlobalSection() {
   const horasOf = (m: EquipoMemberGlobal): number =>
     parseFloat(m.horas_aprobadas || '0') || 0;
 
-  // Filtro compuesto. `skip` permite contar las facetas de una dimensión
-  // ignorando esa misma dimensión (los badges muestran cuántos habría).
+  // Filtro compuesto. `skip` permite contar las facetas de una dimensiÃ³n
+  // ignorando esa misma dimensiÃ³n (los badges muestran cuÃ¡ntos habrÃ­a).
   const passesAll = (
     m: EquipoMemberGlobal,
     skip: Partial<Record<'estado' | 'headmount' | 'tipo' | 'aprob' | 'horas' | 'query', boolean>> = {},
@@ -1586,9 +1606,9 @@ function GlobalSection() {
     setHorasFilter('todos');
   }, []);
 
-  // ── Derivados: filtrado, facetas, grupos y KPIs ─────────────────────
+  // â”€â”€ Derivados: filtrado, facetas, grupos y KPIs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-  // Orden por defecto: Activos → Aceptados → En proceso / Debe entregar → Inactivos.
+  // Orden por defecto: Activos â†’ Aceptados â†’ En proceso / Debe entregar â†’ Inactivos.
   const estadoRank = (estado: string | null): number => {
     if (estado === 'activo') return 0;
     if (estado == null) return 1; // aceptado
@@ -1639,7 +1659,7 @@ function GlobalSection() {
     [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter],
   );
 
-  // Facetas: cuántos elementos habría con cada valor, ignorando esa dimensión.
+  // Facetas: cuÃ¡ntos elementos habrÃ­a con cada valor, ignorando esa dimensiÃ³n.
   const facets = useMemo(() => {
     const estado: Record<string, number> = { todos: 0, activo: 0, aceptado: 0, en_proceso: 0, debe_entregar: 0, inactivo: 0, otro: 0 };
     const headmount: Record<string, number> = { todos: 0, si: 0, no: 0 };
@@ -1740,9 +1760,9 @@ function GlobalSection() {
     }
   };
 
-  // Tokens de filtros activos, para el resumen "Filtrando por…".
+  // Tokens de filtros activos, para el resumen "Filtrando porâ€¦".
   const activeTokens: { key: string; label: string; onClear: () => void }[] = [];
-  if (search.trim()) activeTokens.push({ key: 'q', label: `“${search.trim()}”`, onClear: () => setSearch('') });
+  if (search.trim()) activeTokens.push({ key: 'q', label: `â€œ${search.trim()}â€`, onClear: () => setSearch('') });
   if (supervisorFilter !== SUP_TODOS) {
     activeTokens.push({
       key: 'sup',
@@ -1790,11 +1810,11 @@ function GlobalSection() {
   const toggleHeadmount = async (m: EquipoMemberGlobal) => {
     setSaving((prev) => ({ ...prev, [m.nombre]: true }));
     try {
-      // Al pasar de No → Sí se asume que el agente ya está activo y se
+      // Al pasar de No â†’ SÃ­ se asume que el agente ya estÃ¡ activo y se
       // limpia cualquier estado distinto de NULL.
       const goingOn = !m.tiene_headmount;
 
-      // Se usa un RPC SECURITY DEFINER en lugar de UPDATE directo: la política
+      // Se usa un RPC SECURITY DEFINER en lugar de UPDATE directo: la polÃ­tica
       // RLS supervisor_update_own_team solo permite editar filas donde
       // suppervisot_id = auth.uid(), pero en Global podemos editar miembros
       // de cualquier supervisor.
@@ -1909,7 +1929,7 @@ function GlobalSection() {
             {m.horas_aprobadas
               ? `${formatHours(m.horas_aprobadas)} h aprobadas`
               : 'Sin horas aprobadas'}
-            {m.flag ? ` · ${m.flag}` : ''}
+            {m.flag ? ` Â· ${m.flag}` : ''}
           </span>
           {hasJustificacion && (
             <span className="agent-note">
@@ -1917,7 +1937,7 @@ function GlobalSection() {
               <span>
                 <strong>Comentario:</strong> {m.justificacion}
                 <span className="agent-note-time">
-                  · {getTimeAgo(m.justificacion_at)}
+                  Â· {getTimeAgo(m.justificacion_at)}
                 </span>
               </span>
             </span>
@@ -1943,7 +1963,7 @@ function GlobalSection() {
               title="0 horas aprobadas y sin headmount"
               style={{ fontSize: 11 }}
             >
-              ⚠ 0 h
+              âš  0 h
             </span>
           )}
           <button
@@ -1954,7 +1974,7 @@ function GlobalSection() {
             title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
           >
             <span className="dot" />
-            {isSaving ? '...' : m.tiene_headmount ? 'Headmount: Sí' : 'Headmount: No'}
+            {isSaving ? '...' : m.tiene_headmount ? 'Headmount: SÃ­' : 'Headmount: No'}
           </button>
           <button
             type="button"
@@ -1974,9 +1994,9 @@ function GlobalSection() {
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="page-head">
           <div>
-            <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+            <p className="overline">Global Â· {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
             <h2>Tracker de equipo</h2>
-            <p className="text-slate-500">Cargando todos los agentes…</p>
+            <p className="text-slate-500">Cargando todos los agentesâ€¦</p>
           </div>
         </div>
         {[1, 2, 3].map((i) => (
@@ -1995,11 +2015,11 @@ function GlobalSection() {
     <div className="max-w-5xl mx-auto animate-fade-in space-y-4 md:space-y-5">
       <div className="page-head">
         <div>
-          <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+          <p className="overline">Global Â· {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h2>Tracker de equipo</h2>
           <p style={{ color: 'var(--text-2)' }}>
-            {team.length} agentes · {supervisorOptions.filter((s) => s.key !== SUP_SIN).length} supervisores
-            {sinSupervisorCount > 0 && ` · ${sinSupervisorCount} sin supervisor`}
+            {team.length} agentes Â· {supervisorOptions.filter((s) => s.key !== SUP_SIN).length} supervisores
+            {sinSupervisorCount > 0 && ` Â· ${sinSupervisorCount} sin supervisor`}
           </p>
         </div>
         <button
@@ -2013,7 +2033,7 @@ function GlobalSection() {
         </button>
       </div>
 
-      {/* ── Buscador + botón de filtros ── */}
+      {/* â”€â”€ Buscador + botÃ³n de filtros â”€â”€ */}
       <div className="g-toolbar">
         <div className="g-search">
           <Search className="g-search-ic" aria-hidden="true" />
@@ -2022,7 +2042,7 @@ function GlobalSection() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nombre, supervisor, flag o comentario…"
+            placeholder="Buscar por nombre, supervisor, flag o comentarioâ€¦"
             aria-label="Buscar agentes"
             enterKeyHint="search"
           />
@@ -2031,7 +2051,7 @@ function GlobalSection() {
               type="button"
               className="g-search-clear"
               onClick={() => { setSearch(''); searchRef.current?.focus(); }}
-              aria-label="Limpiar búsqueda"
+              aria-label="Limpiar bÃºsqueda"
             >
               <X aria-hidden="true" />
             </button>
@@ -2052,7 +2072,7 @@ function GlobalSection() {
         </button>
       </div>
 
-      {/* ── Supervisores (clickeable, arriba) ── */}
+      {/* â”€â”€ Supervisores (clickeable, arriba) â”€â”€ */}
       <section className="g-sup-block" aria-label="Filtrar por supervisor">
         <div className="g-sup-head">
           <span className="overline">Supervisores</span>
@@ -2069,7 +2089,7 @@ function GlobalSection() {
             <span className="g-sup-txt"><b>Todos</b><em>{team.length}</em></span>
           </button>
           {supervisorOptions.map((s) => {
-            const init = s.key === SUP_SIN ? '—' : s.label.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+            const init = s.key === SUP_SIN ? 'â€”' : s.label.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
             return (
               <button
                 key={s.key}
@@ -2077,7 +2097,7 @@ function GlobalSection() {
                 className={`g-sup ${supervisorFilter === s.key ? 'on' : ''} ${s.key === SUP_SIN ? 'is-sin' : ''}`}
                 onClick={() => setSupervisorFilter(s.key)}
                 aria-pressed={supervisorFilter === s.key}
-                title={`${s.label} · ${s.count} agentes`}
+                title={`${s.label} Â· ${s.count} agentes`}
               >
                 <span className={`g-sup-av av2 ${s.key === SUP_SIN ? 'd' : toneFor(s.key)}`}>{init}</span>
                 <span className="g-sup-txt"><b>{s.label}</b><em>{s.count}</em></span>
@@ -2130,7 +2150,7 @@ function GlobalSection() {
         </button>
       </div>
 
-      {/* ── Panel de filtros avanzados ── */}
+      {/* â”€â”€ Panel de filtros avanzados â”€â”€ */}
       {panelOpen && (
         <div className="panel glass g-filter-panel" id="g-filter-panel">
           <div className="g-filter-grid">
@@ -2193,7 +2213,7 @@ function GlobalSection() {
             </fieldset>
 
             <fieldset className="g-fset">
-              <legend className="g-fset-lbl">Aprobación</legend>
+              <legend className="g-fset-lbl">AprobaciÃ³n</legend>
               <div className="g-chips">
                 {APROB_FILTERS.map((f) => (
                   <button
@@ -2248,7 +2268,7 @@ function GlobalSection() {
         </div>
       )}
 
-      {/* ── Tokens de filtros activos ── */}
+      {/* â”€â”€ Tokens de filtros activos â”€â”€ */}
       {activeCount > 0 && (
         <div className="g-tokens">
           <span className="g-tokens-lbl">
@@ -2285,14 +2305,14 @@ function GlobalSection() {
         <div className="panel glass">
           {team.length === 0 ? (
             <EmptyState
-              icon="🌍"
+              icon="ðŸŒ"
               title="Sin agentes en el tracker"
-              description="Aún no hay miembros registrados en equipo_empowerlink."
+              description="AÃºn no hay miembros registrados en equipo_empowerlink."
             />
           ) : (
             <EmptyState
-              icon="🔍"
-              title="Ningún agente coincide"
+              icon="ðŸ”"
+              title="NingÃºn agente coincide"
               description={`No hay resultados para los filtros aplicados de ${team.length} agentes en total.`}
               action={{ label: 'Limpiar filtros', onClick: resetFilters }}
             />
@@ -2305,7 +2325,7 @@ function GlobalSection() {
           {sortedGroups.map((g) => {
             const isCollapsed = !!collapsed[g.key];
             const tone = g.key === SUP_SIN ? 'd' : toneFor(g.key);
-            const init = g.key === SUP_SIN ? '—' : g.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+            const init = g.key === SUP_SIN ? 'â€”' : g.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
             return (
               <section key={g.key} className="panel glass g-group">
                 <button
@@ -2319,7 +2339,7 @@ function GlobalSection() {
                     <b>{g.name}</b>
                     <span className="g-group-sub">
                       {g.members.length} {g.members.length === 1 ? 'agente' : 'agentes'}
-                      {g.activos > 0 && ` · ${g.activos} activo${g.activos === 1 ? '' : 's'}`}
+                      {g.activos > 0 && ` Â· ${g.activos} activo${g.activos === 1 ? '' : 's'}`}
                     </span>
                   </span>
                   <span className="g-group-badges">
@@ -2348,9 +2368,9 @@ function GlobalSection() {
             <div className="g-estado-opts">
               {(() => {
                 const current = estadoPromptTarget.estado ?? null;
-                // null     → Aceptado (gris)
-                // 'activo' → Activo   (verde)
-                // resto    → su label
+                // null     â†’ Aceptado (gris)
+                // 'activo' â†’ Activo   (verde)
+                // resto    â†’ su label
                 const opts: { value: EstadoAgente | null; label: string; key: FiltroEstado }[] = [
                   { value: null,                      label: 'Aceptado',                key: 'aceptado' },
                   { value: 'activo',                  label: 'Activo',                  key: 'activo' },
@@ -2408,7 +2428,7 @@ function GlobalSection() {
               <textarea
                 value={justifyText}
                 onChange={(e) => setJustifyText(e.target.value)}
-                placeholder="Ej: en proceso de onboarding, pendiente de headmount, sin acceso a Podio…"
+                placeholder="Ej: en proceso de onboarding, pendiente de headmount, sin acceso a Podioâ€¦"
                 rows={4}
                 required
                 autoFocus
@@ -2592,7 +2612,7 @@ function PoolSection() {
       }
 
       if ((count || 0) >= 5) {
-        setError('Ya tienes 5 leads activos. Espera a que se registren para reclamar más.');
+        setError('Ya tienes 5 leads activos. Espera a que se registren para reclamar mÃ¡s.');
         setClaimingId(null);
         return;
       }
@@ -2674,7 +2694,7 @@ function PoolSection() {
           <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Descalificar lead</h3>
             <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-2)', marginBottom: 16 }}>
-              ¿Estás seguro que quieres descalificar y eliminar este lead permanentemente? Esta acción no se puede deshacer.
+              Â¿EstÃ¡s seguro que quieres descalificar y eliminar este lead permanentemente? Esta acciÃ³n no se puede deshacer.
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <button
@@ -2703,7 +2723,7 @@ function PoolSection() {
     return createPortal(
       <div className="confirm-overlay" onClick={closeDisqualifyOverlay}>
         <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Razón de descalificación</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>RazÃ³n de descalificaciÃ³n</h3>
           <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
             {lead?.nombre || 'Este lead'}
           </p>
@@ -2759,7 +2779,7 @@ function PoolSection() {
         <div>
           <p className="overline">Pool de leads disponibles</p>
           <h2>Reclama nuevos leads</h2>
-          <p className="text-slate-500">{leads.length} leads disponibles · se actualiza cada 15 min</p>
+          <p className="text-slate-500">{leads.length} leads disponibles Â· se actualiza cada 15 min</p>
         </div>
       </div>
 
@@ -2784,9 +2804,9 @@ function PoolSection() {
           </div>
         ) : leads.length === 0 ? (
           <EmptyState
-            icon="📋"
+            icon="ðŸ“‹"
             title="No hay leads disponibles"
-            description="El pool está vacío por el momento. Vuelve más tarde para ver nuevos leads."
+            description="El pool estÃ¡ vacÃ­o por el momento. Vuelve mÃ¡s tarde para ver nuevos leads."
           />
         ) : (
           <div>
@@ -2800,7 +2820,7 @@ function PoolSection() {
                   <div className="meta">
                     <b>{lead.nombre || 'Sin nombre'}</b>
                     <span>
-                      {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
+                      {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} Â· {lead.dispositivo || 'Sin dispositivo'} Â· Fit {lead.fit_score ?? '-'} Â· {getTimeAgo(lead.created_at)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -2855,7 +2875,7 @@ function PoolSection() {
           </div>
         ) : claimedLeads.length === 0 ? (
           <EmptyState
-            icon="✅"
+            icon="âœ…"
             title="No tienes leads reclamados"
             description="Reclama leads del Pool para empezar a construir tu cartera."
           />
@@ -2871,7 +2891,7 @@ function PoolSection() {
                   <div className="meta">
                     <b>{lead.nombre || 'Sin nombre'}</b>
                     <span>
-                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'} · {getTimeAgo(lead.claimed_at)}
+                      {lead.dispositivo || 'Sin dispositivo'} Â· {lead.whatsapp || 'Sin WhatsApp'} Â· {getTimeAgo(lead.claimed_at)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -2932,9 +2952,9 @@ function PoolSection() {
           </div>
         ) : disqualifiedLeads.length === 0 ? (
           <EmptyState
-            icon="🗑️"
+            icon="ðŸ—‘ï¸"
             title="Sin leads descalificados"
-            description="Aún no se ha descalificado ningún lead."
+            description="AÃºn no se ha descalificado ningÃºn lead."
           />
         ) : (
           <div className="disqualified-list-box">
@@ -2948,13 +2968,13 @@ function PoolSection() {
                   <div className="meta">
                     <b>{lead.nombre || 'Sin nombre'}</b>
                     <span>
-                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'}
+                      {lead.dispositivo || 'Sin dispositivo'} Â· {lead.whatsapp || 'Sin WhatsApp'}
                     </span>
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-                      Razón: {lead.disqualification_reason || 'Sin razón especificada'}
+                      RazÃ³n: {lead.disqualification_reason || 'Sin razÃ³n especificada'}
                     </span>
                     <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>
-                      Descalificado por {lead.disqualified_by_email || 'desconocido'} · {getTimeAgo(lead.disqualified_at)}
+                      Descalificado por {lead.disqualified_by_email || 'desconocido'} Â· {getTimeAgo(lead.disqualified_at)}
                     </span>
                   </div>
                 </div>
@@ -3031,9 +3051,9 @@ function LeaderboardSection() {
         <div className="glass panel">
           <h3 className="text-xl font-bold text-slate-900 mb-6 tracking-tight">Ranking de Reclutadores</h3>
           <EmptyState
-            icon="🏆"
+            icon="ðŸ†"
             title="Sin datos"
-            description="Aún no hay reclutadores registrados."
+            description="AÃºn no hay reclutadores registrados."
           />
         </div>
       </div>
@@ -3058,8 +3078,8 @@ function LeaderboardSection() {
             <button
               onClick={() => setShowRules(true)}
               className="info-icon-btn"
-              aria-label="Ver reglas de puntuación"
-              title="Cómo se calculan los puntos"
+              aria-label="Ver reglas de puntuaciÃ³n"
+              title="CÃ³mo se calculan los puntos"
             >
               <HelpCircle style={{ width: 16, height: 16 }} />
             </button>
@@ -3082,11 +3102,11 @@ function LeaderboardSection() {
         <div className="bottom-sheet-overlay" onClick={() => setShowRules(false)}>
           <div className="bottom-sheet" onClick={e => e.stopPropagation()}>
             <div className="bottom-sheet-handle" />
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>Cómo se calculan los puntos</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>CÃ³mo se calculan los puntos</h3>
             <ul style={{ fontSize: 13.5, lineHeight: 1.7, paddingLeft: 18, color: 'var(--text-2)' }}>
               <li><strong style={{ color: 'var(--text)' }}>+1 punto</strong> por cada persona en tu equipo</li>
-              <li><strong style={{ color: 'var(--text)' }}>+2 puntos</strong> extra por persona con ≥ 100 h aprobadas</li>
-              <li><strong style={{ color: 'var(--text)' }}>+5 puntos</strong> extra por persona con ≥ 150 h aprobadas</li>
+              <li><strong style={{ color: 'var(--text)' }}>+2 puntos</strong> extra por persona con â‰¥ 100 h aprobadas</li>
+              <li><strong style={{ color: 'var(--text)' }}>+5 puntos</strong> extra por persona con â‰¥ 150 h aprobadas</li>
             </ul>
             <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 14 }}>
               Ejemplo: un miembro con 150 h = 1 + 2 + 5 = <strong style={{ color: 'var(--text)' }}>8 puntos</strong>
@@ -3104,9 +3124,9 @@ function LeaderboardSection() {
             const tier = tierOf(leader.score);
             const change = leader.positionChange;
             let changeIndicator: React.ReactNode = null;
-            if (change > 0) changeIndicator = <span className="movement up">▲{change}</span>;
-            else if (change < 0) changeIndicator = <span className="movement down">▼{Math.abs(change)}</span>;
-            else changeIndicator = <span className="movement same">—</span>;
+            if (change > 0) changeIndicator = <span className="movement up">â–²{change}</span>;
+            else if (change < 0) changeIndicator = <span className="movement down">â–¼{Math.abs(change)}</span>;
+            else changeIndicator = <span className="movement same">â€”</span>;
 
             return (
               <div key={leader.id} className={`pod ${posClass}`}>
@@ -3131,9 +3151,9 @@ function LeaderboardSection() {
             const tier = tierOf(leader.score);
             const change = leader.positionChange;
             let changeIndicator: React.ReactNode = null;
-            if (change > 0) changeIndicator = <span className="movement up">▲{change}</span>;
-            else if (change < 0) changeIndicator = <span className="movement down">▼{Math.abs(change)}</span>;
-            else changeIndicator = <span className="movement same">—</span>;
+            if (change > 0) changeIndicator = <span className="movement up">â–²{change}</span>;
+            else if (change < 0) changeIndicator = <span className="movement down">â–¼{Math.abs(change)}</span>;
+            else changeIndicator = <span className="movement same">â€”</span>;
 
             const isExpanded = expandedId === leader.id;
 
@@ -3155,7 +3175,7 @@ function LeaderboardSection() {
                   {isExpanded && (
                     <div className="rank-detail">
                       <span className={`tier ${tier.cls}`}>{tier.label}</span>
-                      <span className="dim">{leader.teamSize} equipo · {leader.over100}·100h · {leader.over150}·150h</span>
+                      <span className="dim">{leader.teamSize} equipo Â· {leader.over100}Â·100h Â· {leader.over150}Â·150h</span>
                     </div>
                   )}
                 </div>
@@ -3292,7 +3312,7 @@ function MaterialsSection() {
             <FileText className="w-6 h-6" />
           </span>
           <div>
-            <p className="overline">Materiales de difusión</p>
+            <p className="overline">Materiales de difusiÃ³n</p>
             <h2 className="mat-title">Comparte y recluta</h2>
             <p className="mat-sub">Flyers, videos, textos y enlaces listos para usar</p>
           </div>
@@ -3408,9 +3428,9 @@ function EmptyState({ icon: _icon, title, description, action }: { icon: string;
     </div>
   );
 }
-/* ═══════════════════════════════════════════════════════════════════════
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    RECLUTADOR: dashboard limitado (solo afiliado + referidos)
-   ═══════════════════════════════════════════════════════════════════════ */
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
 interface RecruitReferido {
   id: string;
@@ -3498,7 +3518,7 @@ const loadReferidos = async () => {
           <button onClick={toggleTheme} className="icon-btn" aria-label="Cambiar tema">
             {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
           </button>
-          <button onClick={onLogout} className="icon-btn" aria-label="Cerrar sesión">
+          <button onClick={onLogout} className="icon-btn" aria-label="Cerrar sesiÃ³n">
             <ChevronRight className="w-5 h-5 rotate-180" />
           </button>
         </div>
@@ -3517,13 +3537,13 @@ const loadReferidos = async () => {
           </button>
           <button onClick={onLogout} className="btn-ghost !py-2 !px-4 !text-xs">
             <ChevronRight className="w-4 h-4 rotate-180" />
-            Cerrar sesión
+            Cerrar sesiÃ³n
           </button>
         </div>
       </header>
       </header>
 <main className="max-w-3xl mx-auto px-4 py-8 pb-28 lg:pb-16">
-        {/* ── Tu enlace de afiliado ── */}
+        {/* â”€â”€ Tu enlace de afiliado â”€â”€ */}
         <div className="aff" style={{ marginBottom: 24 }}>
           <p className="overline">Tu enlace de afiliado</p>
           <div className="aff-row">
@@ -3533,12 +3553,12 @@ const loadReferidos = async () => {
             </div>
             <button className="btn-copy" onClick={copyAffiliate}>
               <Copy className="w-4 h-4" />
-              {copied ? '¡Copiado!' : 'Copiar enlace'}
+              {copied ? 'Â¡Copiado!' : 'Copiar enlace'}
             </button>
           </div>
         </div>
 
-        {/* ── KPIs ── */}
+        {/* â”€â”€ KPIs â”€â”€ */}
         <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <div className="glass kpi" style={{ borderColor: con100h.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}>
             <div className="ic green">
@@ -3554,7 +3574,7 @@ const loadReferidos = async () => {
               <Clock className="w-5 h-5" />
             </div>
             <div className="num">{sin100h.length}</div>
-            <div className="lbl">Referidos que aún no llegan a 100 horas</div>
+            <div className="lbl">Referidos que aÃºn no llegan a 100 horas</div>
           </div>
         </div>
 
@@ -3563,24 +3583,24 @@ const loadReferidos = async () => {
             <p className="text-sm text-rose-600">{error}</p>
           </div>
         )}
-{/* ── Lista de referidos ── */}
+{/* â”€â”€ Lista de referidos â”€â”€ */}
         {referidos.length === 0 ? (
           <div className="glass panel">
             <div className="empty">
               <div className="orb">
                 <Users className="w-7 h-7" style={{ stroke: 'var(--accent-2)' }} />
               </div>
-              <b>Aún no tienes referidos</b>
+              <b>AÃºn no tienes referidos</b>
               <p>Comparte tu enlace de afiliado para que nuevos candidatos se registren con tu referencia.</p>
             </div>
           </div>
         ) : (
           <>
-            {/* Completados (≥100h) */}
+            {/* Completados (â‰¥100h) */}
             {con100h.length > 0 && (
               <div className="glass panel" style={{ marginBottom: 14 }}>
                 <div className="panel-head">
-                  <h3 style={{ color: 'var(--green)' }}>✓ Completaron 100 horas</h3>
+                  <h3 style={{ color: 'var(--green)' }}>âœ“ Completaron 100 horas</h3>
                   <span className="text-xs font-medium px-3 py-1 rounded-full bg-green-50 text-green-700 border border-green-100">
                     {con100h.length}
                   </span>
@@ -3605,7 +3625,7 @@ const loadReferidos = async () => {
             {sin100h.length > 0 && (
               <div className="glass panel">
                 <div className="panel-head">
-                  <h3 style={{ color: 'var(--amber)' }}>⏳ Rumbo a 100 horas</h3>
+                  <h3 style={{ color: 'var(--amber)' }}>â³ Rumbo a 100 horas</h3>
                   <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
                     {sin100h.length}
                   </span>
@@ -3638,3 +3658,4 @@ const loadReferidos = async () => {
     </div>
   );
 }
+

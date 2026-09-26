@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign } from "lucide-react";
+import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, FlaskConical } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
-import { fechaCorta, fraseRacha } from "../utils/racha";
+import { fechaCorta } from "../utils/racha";
+import { fraseRacha } from "../utils/rachaDaily";
 
 interface AgentProgressHeroProps {
   member: EquipoMember;
@@ -34,6 +35,8 @@ export default function AgentProgressHero({
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
   const pctMes = Math.min(100, (horas / pago.horasBase) * 100);
+  // QC de la semana en curso: lo que ya está producido pero sin aprobar.
+  const qcSemana = racha?.qc.horasSemana ?? 0;
 
   const estadoBadge = enRacha
     ? "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
@@ -159,7 +162,7 @@ export default function AgentProgressHero({
           )}
         </div>
 
-        {/* Progreso 0 → 25h */}
+        {/* Progreso 0 → 25h, con el desglose aprobado / en QC */}
         <div className="mt-3">
           <div className="flex justify-between text-[10px] font-mono font-bold text-slate-500 mb-1">
             <span>{(racha?.horasSemana ?? 0).toFixed(1)}h esta semana</span>
@@ -176,13 +179,47 @@ export default function AgentProgressHero({
               transition={{ duration: 1.1, ease: "easeOut" }}
               className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-green-500"
             />
+            {/* Tramo ámbar: lo que ya está en QC y contaría si se aprueba. Se
+                apila sobre la barra aprobada para que se vea lo cerca que está
+                la meta SIN mentir sobre lo ya aprobado. */}
+            {qcSemana > 0 && (
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min(100 - (racha?.pctSemana ?? 0), (qcSemana / 25) * 100)}%` }}
+                transition={{ duration: 1.1, ease: "easeOut" }}
+                className="absolute inset-y-0 bg-amber-300/70 border-l-2 border-amber-500"
+                style={{ left: `${racha?.pctSemana ?? 0}%` }}
+                title={`${qcSemana.toFixed(1)}h esperando aprobación de QC`}
+              />
+            )}
           </div>
+
+          {/* Desglose QC: la razón por la que muchas semanas "no dan las 25h" */}
+          {qcSemana > 0 && (
+            <p className="mt-1.5 text-[9.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
+              <FlaskConical className="w-3 h-3 shrink-0 mt-px" />
+              <span>
+                {qcSemana.toFixed(1)}h en QC. Con lo aprobado quedarías en{" "}
+                <span className="font-mono font-black">
+                  {(racha?.horasSemanaProyectado ?? 0).toFixed(1)}h
+                </span>{" "}
+                {racha?.cumpleProyectado ? "(la meta se alcanzaría al aprobar)" : ""}
+                {racha?.qc.desactualizado && racha.qc.ultimaFecha
+                  ? ` · último reporte: ${racha.qc.ultimaFecha}`
+                  : ""}
+              </span>
+            </p>
+          )}
         </div>
 
-        {/* Racha diaria: un bloque por día de la semana (meta 5h/día) */}
+        {/* Racha diaria: un bloque por día de la semana (meta 5h/día).
+            Cada bloque muestra las horas REALES del día: un 0 con `sinDatos`
+            (el exportador no corrió) se distingue de un 0 real, y un ámbar
+            bajo el número señala las horas que están en QC. */}
         <div className="grid grid-cols-7 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
             const lleno = d.horas >= (racha?.metaDiaria ?? 5);
+            const conQc = (d.qc ?? 0) > 0;
             return (
               <div key={d.fecha} className="flex flex-col items-center gap-1">
                 <span
@@ -193,18 +230,31 @@ export default function AgentProgressHero({
                   {fechaCorta(d.fecha).split(" ")[0]}
                 </span>
                 <span
-                  className={`w-full h-6 rounded-lg border flex items-center justify-center text-[9px] font-mono font-black ${
+                  className={`relative w-full h-8 rounded-lg border flex flex-col items-center justify-center text-[9px] font-mono font-black ${
                     d.esFuturo
                       ? "bg-slate-50 border-slate-100 text-slate-300"
+                      : d.sinDatos
+                      ? "bg-slate-100 border-dashed border-slate-300 text-slate-400"
                       : lleno
                       ? "bg-emerald-500 border-emerald-600 text-white"
                       : d.horas > 0
                       ? "bg-amber-100 border-amber-300 text-amber-800"
                       : "bg-slate-100 border-slate-200 text-slate-400"
                   }`}
-                  title={`${fechaCorta(d.fecha)}: ${d.horas.toFixed(1)}h aprobadas`}
+                  title={
+                    d.esFuturo
+                      ? `${fechaCorta(d.fecha)}: todavía no llega`
+                      : d.sinDatos
+                      ? `${fechaCorta(d.fecha)}: el exportador no capturó este día`
+                      : `${fechaCorta(d.fecha)}: ${d.horas.toFixed(1)}h aprobadas${
+                          conQc ? ` + ${(d.qc ?? 0).toFixed(1)}h en QC` : ""
+                        }`
+                  }
                 >
-                  {d.esFuturo ? "·" : d.horas.toFixed(1)}
+                  {d.esFuturo ? "·" : d.sinDatos ? "–" : d.horas.toFixed(1)}
+                  {conQc && (
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-amber-400 border border-amber-600" />
+                  )}
                 </span>
               </div>
             );
@@ -224,6 +274,11 @@ export default function AgentProgressHero({
               {(racha?.objetivoHoy ?? racha?.metaDiaria ?? 5).toFixed(1)}h
             </span>
             <span>Promedio: {(racha?.promedioDiario ?? 0).toFixed(1)}h/día</span>
+            {(racha?.rachaDias ?? 0) > 0 && (
+              <span className="text-emerald-700">
+                Racha: {racha?.rachaDias} día{racha?.rachaDias === 1 ? "" : "s"} seguidos
+              </span>
+            )}
           </div>
           {racha?.requiereFinDeSemana && (
             <p className="text-[10.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-snug">

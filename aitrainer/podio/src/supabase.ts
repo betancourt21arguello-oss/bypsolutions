@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { createClient } from "@supabase/supabase-js";
-import { EquipoMember, Recruit, SnapshotRow } from "./types";
+import { EquipoMember, PodioDiaRow, PodioMesRow, Recruit } from "./types";
+import { DIAS_HISTORIAL_DAILY } from "./utils/rachaDaily";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
@@ -58,32 +59,57 @@ export const fetchRecruitsFromSupabase = async (): Promise<Recruit[]> => {
 };
 
 /**
- * Snapshots diarios del equipo (public.equipo_snapshot) para reconstruir la
- * RACHA SEMANAL: 25h por semana (domingo 8:01 pm → domingo 8:00 pm).
+ * Horas REALES por día (public.daily_podio vía RPC get_podio_daily) para
+ * reconstruir la RACHA SEMANAL: 25h por semana.
  *
- * `horas_aprobadas` del snapshot es el ACUMULADO del mes al momento del export
- * (~01:13 hora Caracas), por eso la racha se mide por diferencias entre bordes
- * de semana (ver utils/racha.ts) y no sumando la columna.
+ * A diferencia de get_podio_snapshots, acá cada fila ES un día: `horas_del_dia`
+ * no es un acumulado, así que no hay que restar bordes ni tolerar que el
+ * exportador corra a la 01:13. Además trae el desglose de QC (`qc_efectivo`) y
+ * `qc_ultima_fecha`, que antes no existía y era la causa de que días con
+ * producción real se mostraran como 0.0h.
  *
- * La tabla tiene RLS sin policies, así que se lee por la RPC SECURITY DEFINER
- * get_podio_snapshots() (migración 20240101000043_podio_snapshots_racha.sql).
- * Si la RPC aún no está aplicada se devuelve [] y el podio sigue funcionando:
- * la racha queda "en evaluación" en lugar de romper la página.
+ * SECURITY DEFINER en la RPC (migración 20240101000051): daily_podio tiene RLS
+ * habilitado sin policies, así que un .from() con la clave anon devolvería 0
+ * filas sin error. Si la RPC no estuviera, se devuelve [] y el podio sigue
+ * funcionando con la racha "en evaluación".
  */
-export const fetchSnapshotsFromSupabase = async (
-  dias = 60
-): Promise<SnapshotRow[]> => {
+export const fetchDailyPodio = async (
+  dias = DIAS_HISTORIAL_DAILY
+): Promise<PodioDiaRow[]> => {
   if (!supabase) return [];
 
   try {
-    const { data, error } = await supabase.rpc("get_podio_snapshots", { p_dias: dias });
+    const { data, error } = await supabase.rpc("get_podio_daily", { p_dias: dias });
     if (error) {
-      console.warn("[podio] get_podio_snapshots no disponible:", error.message);
+      console.warn("[podio] get_podio_daily no disponible:", error.message);
       return [];
     }
-    return (data || []) as SnapshotRow[];
+    return (data || []) as PodioDiaRow[];
   } catch (e) {
-    console.warn("[podio] no se pudieron cargar los snapshots de racha:", e);
+    console.warn("[podio] no se pudieron cargar las horas diarias:", e);
+    return [];
+  }
+};
+
+/**
+ * Totales del mes por agente (RPC get_podio_mes), con el QC desglosado.
+ *
+ * `mes_cubierto` indica si daily_podio cubre el mes completo. En producción
+ * arranca el 13/09, no el día 1: mientras sea false, `horas_mes` es un piso y
+ * NO debe usarse para calcular el pago (utils/rachaDaily.ts lo respeta).
+ */
+export const fetchPodioMes = async (): Promise<PodioMesRow[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_mes");
+    if (error) {
+      console.warn("[podio] get_podio_mes no disponible:", error.message);
+      return [];
+    }
+    return (data || []) as PodioMesRow[];
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar los totales del mes:", e);
     return [];
   }
 };

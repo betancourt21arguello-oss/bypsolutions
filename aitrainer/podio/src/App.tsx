@@ -4,7 +4,8 @@ import { EquipoMember, Recruit } from "./types";
 import {
   fetchMembersFromSupabase,
   fetchRecruitsFromSupabase,
-  fetchSnapshotsFromSupabase,
+  fetchDailyPodio,
+  fetchPodioMes,
   cleanupReferrals,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
@@ -17,7 +18,7 @@ import RachaResumen from "./components/RachaResumen";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
-import { DIAS_HISTORIAL_RACHA, construirRachaMap } from "./utils/racha";
+import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { supabase } from "./supabase";
 
 /**
@@ -80,10 +81,11 @@ export default function App() {
       // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
       await cleanupReferrals();
 
-      const [liveMembers, liveRecruits, snapshots] = await Promise.all([
+      const [liveMembers, liveRecruits, dailyRows, mesRows] = await Promise.all([
         fetchMembersFromSupabase(),
         fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
-        fetchSnapshotsFromSupabase(DIAS_HISTORIAL_RACHA),
+        fetchDailyPodio(),
+        fetchPodioMes(),
       ]);
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
@@ -97,9 +99,10 @@ export default function App() {
       const refStats = computeReferralStats(podioRecruits, podioMembers);
 
       // RACHA SEMANAL (25h, domingo 8:01 pm → domingo 8:00 pm) y meta del mes,
-      // calculadas desde equipo_snapshot. Se adjunta `racha` a cada fila para
-      // que todas las vistas la lean sin recalcular ni volver a pedir datos.
-      const rachaMap = construirRachaMap(podioMembers, snapshots);
+      // calculadas desde las horas REALES por día de daily_podio. Se adjunta
+      // `racha` a cada fila para que todas las vistas la lean sin recalcular
+      // ni volver a pedir datos.
+      const rachaMap = construirRachaDailyMap(podioMembers, dailyRows, mesRows);
       const conRacha = podioMembers.map((m) => ({
         ...m,
         racha: rachaMap.get(m.nombre) ?? null,

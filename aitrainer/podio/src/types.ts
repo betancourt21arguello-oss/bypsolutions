@@ -8,9 +8,10 @@ export interface EquipoMember {
   suppervisot_id?: string | null;
   prev_month?: string | null;
   /**
-   * Racha y meta del mes calculadas en el cliente desde `equipo_snapshot`
-   * (NUNCA vienen de Supabase). Se adjuntan en App.tsx con `construirRachaMap()`
-   * para que cualquier vista pueda leer el estado sin recalcularlo.
+   * Racha y meta del mes calculadas en el cliente desde las horas REALES por
+   * día de `daily_podio` (NUNCA vienen de Supabase como un campo). Se adjuntan
+   * en App.tsx con `construirRachaDailyMap()` para que cualquier vista pueda
+   * leer el estado sin recalcularlo.
    */
   racha?: RachaInfo | null;
 }
@@ -67,7 +68,14 @@ export interface CompensationInfo {
 
 // --- RACHAS (semanas de 25h) Y SALARIO ---
 
-/** Fila cruda de public.equipo_snapshot vía RPC get_podio_snapshots(). */
+/**
+ * Fila cruda de public.equipo_snapshot vía RPC get_podio_snapshots().
+ *
+ * @deprecated El podio ya no lee snapshots: usa PodioDiaRow (daily_podio). Este
+ * tipo queda porque portal-app/src/lib/racha.ts sigue consumiendo esa RPC, y
+ * get_podio_snapshots / equipo_snapshot no se tocan hasta que el podio esté
+ * verificado en producción (ver migración de retirada, Fase 4).
+ */
 export interface SnapshotRow {
   nombre: string;
   /** 'YYYY-MM-DD' (zona Caracas del exportador). */
@@ -76,6 +84,50 @@ export interface SnapshotRow {
   /** Cuándo se insertó la fila en Supabase. Sirve para des-duplicar cuando
    *  el exportador corre múltiples veces por día. */
   created_at?: string | null;
+}
+
+/**
+ * Fila de public.v_daily_podio vía RPC get_podio_daily(): las horas REALES de
+ * un día (no acumuladas), más el desglose de QC y las ventanas móviles.
+ *
+ * A diferencia de SnapshotRow, `horas_del_dia` ya es el dato del día: no hay
+ * que restar acumulados ni tolerar el desfase del exportador (~01:13).
+ */
+export interface PodioDiaRow {
+  nombre: string;
+  /** 'YYYY-MM-DD' */
+  fecha: string;
+  horas_del_dia: number;
+  /** QC de ese día, ya resuelto (columna propia o equipo_snapshot). */
+  qc_efectivo: number;
+  /** Último día con QC reportado para este agente (en toda la serie). */
+  qc_ultima_fecha: string | null;
+  /** Suma de horas_del_dia en los 14 días hasta esta fecha. */
+  ventana_14d_calculada: number | null;
+  /** Días con producción en esa misma ventana de 14. */
+  dias_produccion_14d: number | null;
+  mediana_equipo_dia: number | null;
+  total_equipo_dia: number | null;
+  rank_dia: number | null;
+  es_provisional: boolean;
+}
+
+/**
+ * Totales del mes por agente vía RPC get_podio_mes().
+ *
+ * `mes_cubierto` es el campo de seguridad: daily_podio arranca cuando el
+ * exportador arrancó (en producción, el 13/09), no el día 1. Mientras el mes
+ * NO esté cubierto, `horas_mes` es un PISO y usarla para pagar recortaría el
+ * sueldo de todo el equipo. El frontend solo la usa cuando mes_cubierto=true.
+ */
+export interface PodioMesRow {
+  nombre: string;
+  horas_mes: number;
+  horas_qc: number;
+  dias_produccion: number;
+  cobertura_desde: string | null;
+  dias_cubiertos: number;
+  mes_cubierto: boolean;
 }
 
 /** Rango semanal en el que se evalúa la racha (domingo 20:01 → domingo 20:00). */
@@ -109,6 +161,24 @@ export interface DiaRacha {
   horas: number;
   esHoy: boolean;
   esFuturo: boolean;
+  /** Horas de ese día esperando aprobación de QC. */
+  qc?: number;
+  /** No hay datos cargados para ese día (el exportador no corrió). */
+  sinDatos?: boolean;
+}
+
+/** Desglose de QC de la semana en curso. */
+export interface QcInfo {
+  /** Horas en QC de la semana en curso. */
+  horasSemana: number;
+  /** 'YYYY-MM-DD' del último día con QC reportado, o null si nunca hubo. */
+  ultimaFecha: string | null;
+  /**
+   * El QC está viejo: el exportador no reporta desde hace más de un día. Es la
+   * señal para avisar "QC desactualizado al {fecha}" en vez de mostrar un 0
+   * que parece "no produjo nada".
+   */
+  desactualizado: boolean;
 }
 
 export interface RachaInfo {
@@ -137,6 +207,21 @@ export interface RachaInfo {
   diasRestantes: number;
   requiereFinDeSemana: boolean;
   dias: DiaRacha[];
+
+  /**
+   * Días consecutivos con producción, contando hacia atrás desde hoy. Es la
+   * racha "visible" (diaria), distinta de la cadena de semanas verdes.
+   */
+  rachaDias: number;
+
+  // --- QC ---
+  qc: QcInfo;
+  /** Horas del mes esperando aprobación de QC. */
+  horasMesQc: number;
+  /** true si la semana cerraría en verde sumando el QC pendiente. */
+  cumpleProyectado: boolean;
+  /** Suma aprobada + QC de la semana en curso. */
+  horasSemanaProyectado: number;
 
   // --- Mes / verdes ---
   verdes: number;

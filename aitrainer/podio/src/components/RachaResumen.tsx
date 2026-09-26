@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Flame, Timer, CheckCircle2, AlertTriangle, Users } from "lucide-react";
+import { Flame, Timer, CheckCircle2, AlertTriangle, Users, FlaskConical } from "lucide-react";
 import { EquipoMember } from "../types";
 import { META_SEMANAL_HORAS, VERDES_META_MES, fechaCorta } from "../utils/racha";
 import { nombreCorto } from "../utils/neon";
@@ -37,6 +37,42 @@ export default function RachaResumen({ members }: RachaResumenProps) {
   const pctEquipo = Math.round(
     members.reduce((s, m) => s + (m.racha?.pctSemana ?? 0), 0) / Math.max(1, members.length)
   );
+
+  // QC: horas ya producidas que siguen sin aprobar. Con la meta de 25h y el
+  // equipo real, buena parte de la "falta" es QC esperando, no falta de
+  // trabajo: mostrarlo por separado es la diferencia entre un tablero que se
+  // ve enteramente rojo y uno que explica qué falta de verdad.
+  const qcSemanaEquipo = members.reduce((s, m) => s + (m.racha?.qc.horasSemana ?? 0), 0);
+  // Agentes que, si se aprueba su QC, cerrarían la semana en verde.
+  const conProyectado = members.filter((m) => m.racha?.cumpleProyectado && !m.racha?.enRacha);
+  const conQc = members.filter((m) => (m.racha?.qc.horasSemana ?? 0) > 0);
+  // La mediana diaria del equipo: el umbral alcanzable de referencia. La meta
+  // contractual sigue siendo 25h, pero este es el número con el que sí se puede
+  // comparar a alguien sin que el tablero quede 100% rojo.
+  //
+  // Se calcula sobre el ÚLTIMO DÍA CON PRODUCCIÓN, no sobre hoy: el día en
+  // curso viene provisional y con 0h para todo el equipo, así que tomar "hoy"
+  // daría siempre 0 y la referencia nunca se mostraría.
+  const medianaEquipoDia = (() => {
+    const fechas = new Set<string>();
+    for (const m of members) {
+      for (const d of m.racha?.dias ?? []) if (!d.esFuturo && !d.sinDatos) fechas.add(d.fecha);
+    }
+    const candidatas = [...fechas].sort().reverse();
+    for (const fecha of candidatas) {
+      const delDia = members
+        .map((m) => m.racha?.dias.find((d) => d.fecha === fecha))
+        .filter((d): d is NonNullable<typeof d> => !!d && !d.sinDatos)
+        .map((d) => d.horas)
+        .filter((h) => h > 0)
+        .sort((a, b) => a - b);
+      if (delDia.length) {
+        const mid = Math.floor(delDia.length / 2);
+        return delDia.length % 2 ? delDia[mid] : (delDia[mid - 1] + delDia[mid]) / 2;
+      }
+    }
+    return null;
+  })();
 
   const primera = members[0]?.racha ?? null;
   const cierraMs = primera?.semana.cierraMs ?? 0;
@@ -126,6 +162,41 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           </span>
         </div>
       </div>
+
+      {/* QC de la semana: lo que ya se produjo y falta por aprobar. Es el dato
+          que explica por qué el equipo está lejos de 25h sin que eso signifique
+          que no trabajaron. */}
+      {conQc.length > 0 && (
+        <div className="relative mt-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-700">
+              <FlaskConical className="w-3.5 h-3.5" />
+              En QC esta semana
+            </span>
+            <span className="text-sm font-black font-mono text-amber-800">
+              {qcSemanaEquipo.toFixed(1)}h
+            </span>
+          </div>
+          <p className="mt-1 text-[9.5px] font-medium text-amber-800/80 leading-snug">
+            {conQc.length} agente{conQc.length === 1 ? "" : "s"} con horas producidas esperando
+            aprobación
+            {medianaEquipoDia !== null && medianaEquipoDia > 0
+              ? ` · referencia del equipo hoy: ${medianaEquipoDia.toFixed(1)}h/día`
+              : ""}
+            .
+          </p>
+          {conProyectado.length > 0 && (
+            <p className="mt-1.5 text-[9.5px] font-bold text-emerald-700 leading-snug">
+              {conProyectado.length} cerrarían la semana en verde al aprobar su QC:{" "}
+              {conProyectado
+                .slice(0, 6)
+                .map((m) => nombreCorto(m.nombre))
+                .join(", ")}
+              {conProyectado.length > 6 ? ` +${conProyectado.length - 6}` : ""}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* A punto de cerrar la racha */}
       {aPunto.length > 0 && (
