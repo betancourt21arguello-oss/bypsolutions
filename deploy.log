@@ -1,0 +1,49 @@
+
+> crm-byp-solutions@2.0.0 deploy:pages
+> wrangler pages deploy dist
+
+
+ ⛅️ wrangler 4.123.0
+────────────────────
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mWarning: Your working directory is a git repo and has uncommitted changes[0m
+
+  To silence this warning, pass in --commit-dirty=true
+
+
+▲ [WARNING] Duplicate key "build:quiz" in object literal [duplicate-object-key]
+
+    package.json:39:4:
+      39 │     "build:quiz": "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     ~~~~~~~~~~~~
+
+  The original key "build:quiz" is here:
+
+    package.json:30:4:
+      30 │     "build:quiz": "npm --prefix aitrainer/quiz run build",
+         ╵     ~~~~~~~~~~~~
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mDuplicate key "build:quiz" in object literal[0m [duplicate-object-key]
+
+    ../package.json:39:4:
+[37m      39 │     [32m"build:quiz"[37m: "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     [32m~~~~~~~~~~~~[0m
+
+  The original key "build:quiz" is here:
+
+    ../package.json:30:4:
+[37m      30 │     [32m"build:quiz"[37m: "npm --prefix aitrainer/quiz run build",
+         ╵     [32m~~~~~~~~~~~~[0m
+
+
+Uploading... (546/573)
+Uploading... (555/573)
+Uploading... (564/573)
+Uploading... (573/573)
+✨ Success! Uploaded 27 files (546 already uploaded) (1.90 sec)
+
+✨ Uploading _headers
+✨ Uploading _redirects
+✨ Uploading Functions bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://b9244d16.portal-app-7eo.pages.dev

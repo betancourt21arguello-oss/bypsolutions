@@ -41,3 +41,10 @@ scripts/podio_daily_dump.json
 # Fixture de 2 personas para probar _backfill_desde_rpc.mjs --simular. NO es el
 # volcado real: escribir con esto solo rellenaria 2 de 142 agentes.
 scripts/_fixture_dump.json
+
+# .next/ de Next.js: artefactos de compilacion, se regeneran con npm run build.
+# Antes solo se ignoraba .next/cache/, asi que el build inundaba el estado de git.
+aitrainer/quiz/.next/
+aitrainer/gana-con-ia/.next/
+aitrainer/vendedor/.next/
+aitrainer/reclutador/.next/
