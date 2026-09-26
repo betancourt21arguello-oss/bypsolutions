@@ -49,10 +49,13 @@ const horasMod = await import(
 
 // --- Fixtures ---------------------------------------------------------------
 // Replican la forma de get_podio_daily() (snake_case, numeric como string).
-const fila = (fecha, nombre, horas, qc = 0) => ({
+// `apr` es la columna horas_aprobadas_dia: null = fila NO verificada (estado
+// previo al backfill), con numero = fila verificada contra la RPC.
+const fila = (fecha, nombre, horas, qc = 0, apr = null) => ({
   fecha,
   nombre,
   horas_del_dia: String(horas),
+  horas_aprobadas_dia: apr == null ? null : String(apr),
   qc_efectivo: String(qc),
   qc_ultima_fecha: qc > 0 ? fecha : null,
 });
@@ -319,6 +322,101 @@ check(Math.abs(r12.qc.horasSemana - 6.8) < 1e-9,
   `el QC de la semana es el último saldo, no la suma (6.8, no 13.6) -> ${r12.qc.horasSemana}`);
 check(Math.abs(r12.horasSemanaProyectado - (r12.horasSemana + 6.8)) < 1e-9,
   `el proyectado usa el saldo vigente -> ${r12.horasSemanaProyectado.toFixed(1)}h`);
+
+// --- 13) LA META DE 25h SE MIDE SOBRE APROBADAS -----------------------------
+// Cambio de 2026-09-26: la meta es contractual y depende de la tarifa
+// ($2.50 vs $2.00), así que tiene que contar lo que QC aprueba. Medir sobre
+// produccion hacia dos errores opuestos:
+//
+//   a) Produccion >= 25 pero aprobadas < 25: figuraba en verde sin derecho.
+//   b) QC aprobando con rezago: la racha se rompia sola aunque las horas
+//     ya estaban ahi, solo que aprobadas un dia despues.
+const NOMBRE_QC = "QC Rezago";
+const memberQC = { nombre: NOMBRE_QC, horas_aprobadas: "0", prev_month: null };
+const claveQC = (n) => daily.normalizarNombre(n);
+
+// Semana 21→27/09, con AHORA = 26/09: los dias 21..26 ya pasaron.
+const soloProduccion = [
+  fila("2026-09-21", NOMBRE_QC, 10, 0, 6),
+  fila("2026-09-22", NOMBRE_QC, 10, 0, 6),
+  fila("2026-09-23", NOMBRE_QC, 6, 0, 6),
+  fila("2026-09-24", NOMBRE_QC, 0, 0, 0),
+  fila("2026-09-25", NOMBRE_QC, 0, 0, 6),
+  fila("2026-09-26", NOMBRE_QC, 0, 0, 0),
+];
+const s13 = daily.indexarDaily(soloProduccion);
+const r13 = daily.computeRachaDaily(memberQC, s13.get(claveQC(NOMBRE_QC)), undefined, AHORA);
+check(Math.abs(r13.horasSemana - 24) < 1e-9,
+  `la meta cuenta APROBADAS (24), no produccion (26) -> ${r13.horasSemana}`);
+check(Math.abs(r13.horasSemanaProducidas - 26) < 1e-9,
+  `la produccion sigue disponible para el pago (26) -> ${r13.horasSemanaProducidas}`);
+check(r13.faltanSemana === 1,
+  `faltan 1h aprobada para la meta -> ${r13.faltanSemana}`);
+check(!r13.cumpleProyectado,
+  `con 24 aprobadas + 0 QC no cierra en verde (26 producidas no cuentan)`);
+
+// La misma serie, pero con las 25h ya aprobadas: ahora sí cierra verde.
+const todoAprobado = soloProduccion.map((f) => ({
+  ...f,
+  horas_aprobadas_dia: String(Number(f.horas_del_dia)),
+}));
+const s13b = daily.indexarDaily(todoAprobado);
+const r13b = daily.computeRachaDaily(memberQC, s13b.get(claveQC(NOMBRE_QC)), undefined, AHORA);
+check(r13b.faltanSemana === 0 && r13b.cumpleProyectado,
+  `con 26h aprobadas la semana cierra en verde -> faltan ${r13b.faltanSemana}`);
+
+// --- 14) Una semana verde APROBADA mantiene la cadena ------------------------
+// Regresion: al pasar la meta a aprobadas, una semana cerrada que antes
+// contaba por produccion no debe romperse por haber derivado en el QC.
+const NOMBRE_CADENA = "Cadena Rosa";
+const memberCadena = { nombre: NOMBRE_CADENA, horas_aprobadas: "0", prev_month: null };
+const claveCadena = (n) => daily.normalizarNombre(n);
+// Semana 14→20/09 (cerrada) con 26h producidas y 25h aprobadas = meta cumplida.
+const semanaCerrada = [
+  fila("2026-09-14", NOMBRE_CADENA, 6, 0, 5),
+  fila("2026-09-15", NOMBRE_CADENA, 6, 0, 5),
+  fila("2026-09-16", NOMBRE_CADENA, 6, 0, 5),
+  fila("2026-09-17", NOMBRE_CADENA, 4, 0, 4),
+  fila("2026-09-18", NOMBRE_CADENA, 4, 0, 4),
+  fila("2026-09-19", NOMBRE_CADENA, 0, 0, 0),
+  fila("2026-09-20", NOMBRE_CADENA, 0, 0, 2),
+  // Semana en curso 21→27, a medias.
+  fila("2026-09-21", NOMBRE_CADENA, 3, 0, 2),
+  fila("2026-09-22", NOMBRE_CADENA, 2, 0, 1),
+  fila("2026-09-23", NOMBRE_CADENA, 1, 0, 1),
+  fila("2026-09-24", NOMBRE_CADENA, 0, 0, 0),
+  fila("2026-09-25", NOMBRE_CADENA, 0, 0, 0),
+  fila("2026-09-26", NOMBRE_CADENA, 0, 0, 0),
+];
+const s14 = daily.indexarDaily(semanaCerrada);
+const r14 = daily.computeRachaDaily(memberCadena, s14.get(claveCadena(NOMBRE_CADENA)), undefined, AHORA);
+const s14cerrada = r14.semanasCerradas[0];
+check(s14cerrada.evaluable && s14cerrada.cumple,
+  `la semana cerrada con 25h aprobadas cuenta verde (produccion 26) -> cumple=${s14cerrada.cumple}`);
+check(r14.semanasEnRacha >= 1,
+  `la cadena de racha arranca con esa semana -> ${r14.semanasEnRacha}`);
+
+// --- 15) Sin dato de aprobadas se cae a produccion ---------------------------
+// Las filas anteriores al backfill tienen horas_aprobadas_dia NULL. No se puede
+// afirmar que no cumplio la meta, asi que se usa produccion como estimacion:
+// es el comportamiento de siempre, no una racha rota.
+const NOMBRE_SIN = "Sin Verificar";
+const memberSin = { nombre: NOMBRE_SIN, horas_aprobadas: "0", prev_month: null };
+const claveSin = (n) => daily.normalizarNombre(n);
+const sinVerificar = [
+  fila("2026-09-21", NOMBRE_SIN, 8, 0),
+  fila("2026-09-22", NOMBRE_SIN, 8, 0),
+  fila("2026-09-23", NOMBRE_SIN, 8, 0),
+  fila("2026-09-24", NOMBRE_SIN, 2, 0),
+  fila("2026-09-25", NOMBRE_SIN, 0, 0),
+  fila("2026-09-26", NOMBRE_SIN, 0, 0),
+];
+const s15 = daily.indexarDaily(sinVerificar);
+const r15 = daily.computeRachaDaily(memberSin, s15.get(claveSin(NOMBRE_SIN)), undefined, AHORA);
+check(Math.abs(r15.horasSemana - 26) < 1e-9,
+  `sin dato de aprobadas se usa produccion (26) -> ${r15.horasSemana}`);
+check(r15.faltanSemana === 0,
+  `y la meta no se marca como incumplida -> faltan ${r15.faltanSemana}`);
 
 console.log(failed === 0 ? "\nRESULTADO: TODO CORRECTO" : `\nRESULTADO: ${failed} FALLO(S)`);
 

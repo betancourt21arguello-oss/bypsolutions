@@ -98,14 +98,27 @@ export interface PodioDiaRow {
   /** 'YYYY-MM-DD' */
   fecha: string;
   horas_del_dia: number;
-  /** QC de ese día, ya resuelto (columna propia o equipo_snapshot). */
+  /** QC de ese día, ya resuelto (derivado de la RPC o del snapshot). */
   qc_efectivo: number;
   /** Último día con QC reportado para este agente (en toda la serie). */
   qc_ultima_fecha: string | null;
+  /**
+   * true cuando la fila viene de la RPC de EmpowerLink (backfill verificado)
+   * y no del scraper legacy que raspaba el DOM.
+   */
+  verificado?: boolean;
+  /**
+   * Horas APROBADAS del día, según la RPC. `null` en las filas anteriores al
+   * backfill: ahí no hay desglose y la racha cae a la producción como
+   * estimación. No confundir con `horas_del_dia`, que es lo que se PAGA.
+   */
+  horas_aprobadas_dia?: string | number | null;
   /** Suma de horas_del_dia en los 14 días hasta esta fecha. */
   ventana_14d_calculada: number | null;
   /** Días con producción en esa misma ventana de 14. */
   dias_produccion_14d: number | null;
+  /** Mediana entre quienes produjeron ese día (la referencia alcanzable). */
+  mediana_activa_dia?: number | null;
   mediana_equipo_dia: number | null;
   total_equipo_dia: number | null;
   rank_dia: number | null;
@@ -122,12 +135,18 @@ export interface PodioDiaRow {
  */
 export interface PodioMesRow {
   nombre: string;
+  /** Suma de horas del ciclo (producción, aprobada + en QC). Fuente del PAGO. */
   horas_mes: number;
+  /** QC pendiente del mes: derivado de la RPC si hay filas verificadas. */
   horas_qc: number;
+  /** Suma de horas APROBADAS del mes. null si el mes no está verificado. */
+  horas_aprobadas_mes: number | null;
   dias_produccion: number;
   cobertura_desde: string | null;
   dias_cubiertos: number;
   mes_cubierto: boolean;
+  /** true si alguna fila del mes viene de la RPC de EmpowerLink. */
+  verificado?: boolean;
 }
 
 /** Rango semanal en el que se evalúa la racha (domingo 20:01 → domingo 20:00). */
@@ -191,7 +210,16 @@ export interface RachaInfo {
 
   // --- Semana en curso ---
   semana: RangoSemana;
+  /**
+   * Horas APROBADAS de la semana. Es lo que compara contra `metaSemanal`: la
+   * meta de 25h se cumple con horas aprobadas (ver computeRachaDaily).
+   */
   horasSemana: number;
+  /**
+   * Horas PRODUCIDAS de la semana, que es lo que se PAGA. Puede ser mayor que
+   * `horasSemana` cuando hay QC pendiente: esa diferencia es el QC.
+   */
+  horasSemanaProducidas: number;
   metaSemanal: number;
   faltanSemana: number;
   pctSemana: number;
@@ -218,6 +246,14 @@ export interface RachaInfo {
   qc: QcInfo;
   /** Horas del mes esperando aprobación de QC. */
   horasMesQc: number;
+  /**
+   * Horas APROBADAS del mes, cuando el mes está verificado contra la RPC de
+   * EmpowerLink. null si no hay dato verificado: en ese caso el frontend no
+   * debe mostrar un número de aprobadas porque sería inventado.
+   */
+  horasMesAprobadas: number | null;
+  /** true si el mes tiene filas verificadas contra la RPC. */
+  verificado: boolean;
   /** true si la semana cerraría en verde sumando el QC pendiente. */
   cumpleProyectado: boolean;
   /** Suma aprobada + QC de la semana en curso. */

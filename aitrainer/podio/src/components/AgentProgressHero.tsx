@@ -165,7 +165,14 @@ export default function AgentProgressHero({
         {/* Progreso 0 → 25h, con el desglose aprobado / en QC */}
         <div className="mt-3">
           <div className="flex justify-between text-[10px] font-mono font-bold text-slate-500 mb-1">
-            <span>{(racha?.horasSemana ?? 0).toFixed(1)}h esta semana</span>
+            {/* Aclaracion necesaria: `horasSemana` son las horas APROBADAS de la
+                semana, que es contra lo que corre la meta de 25h. Antes de la
+                verificacion contra la RPC era indistinguible de la produccion y
+                se leia como "horas trabajadas". La produccion de la semana esta
+                en `horasSemanaProducidas` y se paga. */}
+            <span title="Horas aprobadas por QC. La meta de 25h se mide sobre estas.">
+              {(racha?.horasSemana ?? 0).toFixed(1)}h aprobadas esta semana
+            </span>
             <span className={enRacha ? "text-emerald-600" : "text-slate-500"}>
               {racha && racha.faltanSemana > 0
                 ? `${racha.faltanSemana.toFixed(1)}h para 25h`

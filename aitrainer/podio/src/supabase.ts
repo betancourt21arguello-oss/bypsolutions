@@ -72,6 +72,11 @@ export const fetchRecruitsFromSupabase = async (): Promise<Recruit[]> => {
  * habilitado sin policies, así que un .from() con la clave anon devolvería 0
  * filas sin error. Si la RPC no estuviera, se devuelve [] y el podio sigue
  * funcionando con la racha "en evaluación".
+ *
+ * OJO con el formato: la RPC devuelve UN jsonb (un array dentro de una fila),
+ * no un table. Antes devolvía SETOF y PostgREST lo cortaba en 1000 filas, lo
+ * que hacía desaparecer los días más viejos en silencio (140 personas x 30
+ * días = 4200 filas). Ver migración 20240101000052.
  */
 export const fetchDailyPodio = async (
   dias = DIAS_HISTORIAL_DAILY
@@ -84,7 +89,15 @@ export const fetchDailyPodio = async (
       console.warn("[podio] get_podio_daily no disponible:", error.message);
       return [];
     }
-    return (data || []) as PodioDiaRow[];
+    // La RPC devuelve jsonb: puede venir como array (scalar jsonb) o envuelto
+    // en { get_podio_daily: [...] } según la versión de PostgREST.
+    const crudo = data as unknown;
+    if (Array.isArray(crudo)) return crudo as PodioDiaRow[];
+    if (crudo && typeof crudo === "object" && "get_podio_daily" in (crudo as object)) {
+      const envuelto = (crudo as { get_podio_daily: PodioDiaRow[] }).get_podio_daily;
+      return Array.isArray(envuelto) ? envuelto : [];
+    }
+    return [];
   } catch (e) {
     console.warn("[podio] no se pudieron cargar las horas diarias:", e);
     return [];

@@ -32,6 +32,9 @@ export default function RachaResumen({ members }: RachaResumenProps) {
   });
 
   const verdesMes = members.filter((m) => (m.racha?.verdes ?? 0) >= VERDES_META_MES).length;
+  // Suma de horas APROBADAS de la semana: es la base de la meta de 25h y del
+  // anillo de avance del equipo. La produccion de la semana se paga, no se
+  // usa para medir el cumplimiento de la meta.
   const horasSemana = members.reduce((s, m) => s + (m.racha?.horasSemana ?? 0), 0);
   // Anillo radial: avance promedio del equipo hacia las 25h de la semana.
   const pctEquipo = Math.round(
@@ -158,7 +161,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
             {enJuego.length}
           </span>
           <span className="text-[9px] text-slate-500 font-mono">
-            {horasSemana.toFixed(0)}h esta semana
+            {horasSemana.toFixed(0)}h aprobadas esta semana
           </span>
         </div>
       </div>

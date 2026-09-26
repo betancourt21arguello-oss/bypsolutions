@@ -28,3 +28,16 @@ dist/firebaseai/data/
 # step runs (which would leave the deployed page stale).
 dist/apply.html
 dist/form.html
+
+# Token de sesion de EmpowerLink (solo lectura, expira ~1h). NO versionar.
+.empower_token
+
+# Volcados de la RPC de EmpowerLink: datos de produccion cruda de ~250KB. Un volcado
+# desactualizado en el repo invitaba a correr el backfill con datos viejos sin
+# darse cuenta. Se regeneran desde la consola con _backfill_console.mjs.txt.
+scripts/backfill_dump.json
+scripts/podio_daily_dump.json
+
+# Fixture de 2 personas para probar _backfill_desde_rpc.mjs --simular. NO es el
+# volcado real: escribir con esto solo rellenaria 2 de 142 agentes.
+scripts/_fixture_dump.json

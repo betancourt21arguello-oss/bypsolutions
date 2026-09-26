@@ -58,9 +58,17 @@ export const DIAS_HISTORIAL_DAILY = 60;
 /** Un día del agente, ya normalizado a número. */
 interface DiaDaily {
   fecha: string;
+  /** Producción del día (lo que se PAGA). */
   horas: number;
+  /** QC pendiente de ese día. */
   qc: number;
   esProvisional: boolean;
+  /**
+   * Horas APROBADAS del día, cuando la fila viene verificada contra la RPC.
+   * null en las filas anteriores al backfill: ahí el QC sigue saliendo del
+   * snapshot y no hay desglose aprobada/producida.
+   */
+  aprobadas: number | null;
 }
 
 /** Serie de un agente: días con dato + índice fecha→día. */
@@ -104,11 +112,14 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
       porAgente.set(nombre, serie);
     }
     // Última gana: el exportador reescribe la fila del día si corrige datos.
+    // `aprobadas` en null = fila no verificada: se trata como "no sabemos", y
+    // las funciones de abajo caen a la producción para no afirmar de más.
     serie.set(fecha, {
       fecha,
       horas: num(fila.horas_del_dia),
       qc: num(fila.qc_efectivo),
       esProvisional: !!fila.es_provisional,
+      aprobadas: fila.horas_aprobadas_dia == null ? null : num(fila.horas_aprobadas_dia),
     });
   }
 
@@ -142,6 +153,12 @@ export function indexarMes(filas: PodioMesRow[]): Map<string, PodioMesRow> {
  * no se castiga. Es el mismo criterio de "no romper sin evidencia" que usaba
  * racha.ts, pero acá la ausencia de datos es real (el exportador no corrió).
  *
+ * `aprobadas` es lo que mide la META de 25h: la meta es contractual y se
+ * cumple con horas aprobadas, no con horas tecleadas. Por eso se suman por
+ * separado de la producción, que es lo que se PAGA (ver computeRachaDaily).
+ * Cuando un día no está verificado (`aprobadas === null`) se usa la producción
+ * como mejor estimación disponible.
+ *
  * `qc` NO se suma: en_espera_qc es el SALDO pendiente de aprobación, y el mismo
  * saldo se repite en días consecutivos (Brandy: 11.7 el 25 y el 26). Sumarlo
  * contaría esas horas dos veces. Se devuelve el último valor > 0 de la ventana,
@@ -151,42 +168,48 @@ function sumarVentana(
   serie: SerieDaily | undefined,
   desde: string,
   hasta: string
-): { horas: number; qc: number } | null {
+): { horas: number; aprobadas: number; qc: number } | null {
   if (!serie) return null;
   let horas = 0;
+  let aprobadas = 0;
   let qc = 0;
   const total = diasEntre(desde, hasta) + 1;
   for (let i = 0; i < total; i++) {
     const dia = serie.porFecha.get(sumarDias(desde, i));
     if (!dia) return null; // hueco en el medio: no se puede afirmar la semana
     horas += dia.horas;
+    aprobadas += dia.aprobadas ?? dia.horas;
     if (dia.qc > 0) qc = dia.qc; // último saldo, no suma
   }
-  return { horas, qc };
+  return { horas, aprobadas, qc };
 }
 
 /**
  * Una semana de racha (lunes→domingo) medida sobre las horas del día.
  * `evaluable` es false cuando faltan días en la serie: no se afirma nada que
  * los datos no sostengan.
+ *
+ * Devuelve producción y aprobadas por separado porque JUGAN DISTINTOS
+ * papeles: la producción se PAGA, las aprobadas son las que cuentan para la
+ * meta de 25h.
  */
 function medirSemana(
   serie: SerieDaily | undefined,
   inicio: string,
   fin: string,
   hoy: string
-): { horas: number; qc: number; evaluable: boolean; esDelMes: boolean } {
+): { horas: number; aprobadas: number; qc: number; evaluable: boolean; esDelMes: boolean } {
   const esDelMes = mesDe(fin) === mesDe(hoy);
   const completa = sumarVentana(serie, inicio, fin);
-  if (completa) return { horas: completa.horas, qc: completa.qc, evaluable: true, esDelMes };
+  if (completa) return { ...completa, evaluable: true, esDelMes };
 
   // La semana en curso tiene días futuros que todavía no existen. Se mide solo
   // hasta hoy; si tampoco hay datos de los días que YA pasaron, no es evaluable.
   if (fin > hoy) {
     const hastaHoy = sumarVentana(serie, inicio, hoy);
-    if (hastaHoy) return { horas: hastaHoy.horas, qc: hastaHoy.qc, evaluable: true, esDelMes };
+    if (hastaHoy) return { ...hastaHoy, evaluable: true, esDelMes };
   }
-  return { horas: 0, qc: 0, evaluable: false, esDelMes };
+  return { horas: 0, aprobadas: 0, qc: 0, evaluable: false, esDelMes };
 }
 
 /**
@@ -257,10 +280,25 @@ export function computeRachaDaily(
   const semanaFin = semana.fin;
 
   const actual = medirSemana(serie, semanaInicio, semanaFin, hoy);
-  const horasSemana = actual.horas;
+
+  // LA META DE 25h SE MIDE SOBRE APROBADAS, no sobre producción.
+  //
+  // Por qué: la meta es contractual y la tarifa ($2.50 vs $2.00) depende de
+  // cumplirla, así que tiene que contar lo que QC aprueba, no lo que la persona
+  // tecleó. Con producción, un agente con 26h producidas y 22h aprobadas
+  // figuraba en verde cuando en realidad le faltaban 3h; y al revés, cuando el
+  // QC aprobaba con rezago del día anterior, la racha se rompía sola.
+  //
+  // `horasSemana` conserva el nombre histórico pero ahora vale lo aprobado, que
+  // es lo que compara contra META_SEMANAL_HORAS en TODO el archivo. La
+  // producción sigue disponible en `actual.horas` para el pago y el desglose.
+  const horasSemana = actual.aprobadas;
+  const horasSemanaProducidas = actual.horas;
   const qcSemana = actual.qc;
 
   // --- Semanas cerradas (cadena de racha) -----------------------------------
+  // `cumple` compara APROBADAS contra la meta, por la misma razón que la semana
+  // en curso. `horas` conserva la producción de la semana para el desglose.
   const semanasCerradas: RachaInfo["semanasCerradas"] = [];
   for (let i = 1; i <= SEMANAS_EVALUADAS; i++) {
     const inicio = sumarDias(semanaInicio, -7 * i);
@@ -270,8 +308,8 @@ export function computeRachaDaily(
       inicio,
       fin,
       horas: m.horas,
+      cumple: m.evaluable && m.aprobadas >= META_SEMANAL_HORAS,
       evaluable: m.evaluable,
-      cumple: m.evaluable && m.horas >= META_SEMANAL_HORAS,
       preliminar: false,
       porDeltas: false,
       esDelMes: m.esDelMes,
@@ -360,6 +398,7 @@ export function computeRachaDaily(
     estadoSemana,
     semana,
     horasSemana,
+    horasSemanaProducidas,
     metaSemanal: META_SEMANAL_HORAS,
     faltanSemana,
     pctSemana: Math.min(100, (horasSemana / META_SEMANAL_HORAS) * 100),
@@ -376,6 +415,8 @@ export function computeRachaDaily(
     rachaDias: rachaDiaria(serie, hoy),
     qc: qcInfo,
     horasMesQc: mes?.horas_qc ?? 0,
+    horasMesAprobadas: mes?.horas_aprobadas_mes ?? null,
+    verificado: mes?.verificado === true,
     cumpleProyectado: horasSemana + qcSemana >= META_SEMANAL_HORAS,
     horasSemanaProyectado: horasSemana + qcSemana,
     verdes,
@@ -434,7 +475,17 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
       ? ` Tienes ${qc.toFixed(1)}h en QC; el último reporte es del ${racha.qc.ultimaFecha}.`
       : ` Tienes ${qc.toFixed(1)}h esperando aprobación de QC.`;
   } else if (racha.qc.desactualizado) {
-    sufijoQc = ` El QC seactualizó por última vez el ${racha.qc.ultimaFecha}.`;
+    sufijoQc = ` El QC se actualizó por última vez el ${racha.qc.ultimaFecha}.`;
+  }
+
+  // Cuando el mes está verificado contra la RPC de EmpowerLink se puede
+  // separar lo aprobado de lo pendiente del MES, que es el número que le
+  // importa a quien cobra. Antes solo se podía ver el QC de la semana.
+  if (racha.verificado && racha.horasMesAprobadas !== null) {
+    sufijoQc =
+      ` Mes verificado: ${racha.horasMes.toFixed(1)}h producidas, ` +
+      `${(racha.horasMesAprobadas as number).toFixed(1)}h aprobadas y ` +
+      `${racha.horasMesQc.toFixed(1)}h esperando QC.`;
   }
 
   if (racha.enRacha) {
