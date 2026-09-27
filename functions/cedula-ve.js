@@ -123,6 +123,22 @@ const CNE_IPS = ["200.44.45.5", "190.9.130.14"];
 const CNE_BUDGET_MS = 5500;
 const CNE_INTENTO_MS = 2000;
 
+/**
+ * Cortocircuito: cuanto espera el CNE antes de volver a preguntarle.
+ *
+ * Con el CNE caido (medido: no resuelve en DNS y sus IPs no aceptan conexion) cada
+ * consulta paga el presupuesto entero para nada: el candidato ve el spinner 5,5 s
+ * y la API que si responde contesta en medio segundo. Con este flag se pregunta
+ * una vez y se apaga un rato; si el CNE vuelve, la siguiente consulta lo
+ * encuentra sin cambiar una linea.
+ *
+ * Es memoria de la instancia, igual que el limitador de peticiones: no es un
+ * estado compartido, es una economia. Cada isolate lleva su propio reloj, asi
+ * que lo peor es que alguna pregunta de mas.
+ */
+const CNE_COOLDOWN_MS = 5 * 60_000;
+let cneCaidoHasta = 0;
+
 const CNE_HEADERS = {
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "Accept-Language": "es-VE,es;q=0.9,en;q=0.5",
@@ -357,6 +373,10 @@ function urlCNE(base, nac, digitos) {
  * intentos de mas.
  */
 async function consultarCNE(nac, digitos) {
+  // El CNE ya fallo hace poco: no se vuelve a preguntar. Con el servicio caido
+  // esto baja la consulta de ~5,5 s a lo que tarde la otra fuente.
+  if (Date.now() < cneCaidoHasta) return null;
+
   const intentos = [
     { url: urlCNE(CNE_URLS.gob, nac, digitos) },
     ...CNE_IPS.map((ip) => ({
@@ -384,7 +404,11 @@ async function consultarCNE(nac, digitos) {
       if (!res.ok) continue;
 
       const datos = datosDeCNE(await res.text(), digitos);
-      if (datos) return datos;
+      if (datos) {
+        // Contesto: se olvida la caida anterior y se vuelve a preguntar normal.
+        cneCaidoHasta = 0;
+        return datos;
+      }
     } catch (e) {
       console.warn("cedula-ve: el CNE no respondio:", intento.url, e?.name || e);
     } finally {
@@ -392,6 +416,8 @@ async function consultarCNE(nac, digitos) {
     }
   }
 
+  // Se agoto el presupuesto sin datos: el CNE no esta, se apaga un rato.
+  cneCaidoHasta = Date.now() + CNE_COOLDOWN_MS;
   return null;
 }
 

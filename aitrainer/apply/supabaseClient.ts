@@ -160,12 +160,15 @@ export async function markEmpowerlinkAccountCreated(
 ): Promise<{ accountCreatedAt: string | null; emailSentAt: string | null }> {
   if (!supabase) throw new Error("Supabase not configured");
 
-  const { data, error } = await supabase.rpc("mark_empowerlink_account_created", {
+  // Mismo motivo que el metodo de pago: si el proxy del candidato se cae justo
+  // aqui, el panel se queda sin saber que la cuenta se creo, y el usuario ya
+  // esta en la pantalla final. Es un update idempotente, asi que reintentar es
+  // seguro.
+  const data = await rpcIdempotente<any>("mark_empowerlink_account_created", {
     p_id: id,
     p_email_sent: emailSent,
   });
 
-  if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return {
     accountCreatedAt: row?.account_created_at ?? null,
@@ -250,6 +253,71 @@ export async function saveDigitalSignature(blob: Blob): Promise<string> {
 //                       reclutador", no "algo fallo".
 //   - excepcion      -> problema de red o de Supabase.
 // ============================================================
+
+// ============================================================
+// Reintentos para lo que es fallo de red
+// ------------------------------------------------------------
+// Medido el 2026-09-27 en produccion: el POST de
+// `upsert_payment_method_on_apply` fallo con `net::ERR_PROXY_CONNECTION_FAILED`
+// -> `TypeError: Failed to fetch`, con los RPC de un par de segundos antes
+// respondiendo 200. El origen es el proxy/tunel del navegador del candidato, no
+// Supabase ni este codigo, y dura segundos. Como la postulacion YA esta
+// guardada cuando se llama, ese fallo solo costaba el Binance ID.
+//
+// Dos reglas, y las dos importan:
+//   1. Solo se reintenta lo que es de RED. Un error de datos (permisos, una
+//      constraint, un RPC inexistente) no se arregla solo y reintentarlo solo
+//      demora el aviso que el usuario ya tiene.
+//   2. Solo en RPC idempotentes (upserts), para que un reintento no duplique
+//      nada. Los de lectura no necesitan esto.
+//
+// El fallo de red se distingue por el mensaje, no por el tipo: supabase-js
+// devuelve un `PostgresError` con `message: "TypeError: Failed to fetch"` cuando
+// no hubo respuesta, y un error de Postgres con su propio texto cuando si la
+// hubo. Un 5xx de Supabase (message "FetchError"/"Internal Server Error") tambien
+// se reintenta: es pasajero y no lo produce el candidato.
+const REINTENTOS_RED = 3;
+const ESPERA_RED_MS = 700;
+
+const dormir = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function esFalloDeRed(error: unknown): boolean {
+  const mensaje = String((error as { message?: string } | null)?.message ?? error ?? "").toLowerCase();
+  return (
+    mensaje.includes("failed to fetch") || // TypeError del navegador
+    mensaje.includes("network") || // NetworkError de supabase-js
+    mensaje.includes("load failed") ||
+    mensaje.includes("proxy") || // ERR_PROXY_CONNECTION_FAILED
+    mensaje.includes("timeout") ||
+    mensaje.includes("aborted") ||
+    mensaje.includes("server error") // 5xx de Supabase/PostgREST
+  );
+}
+
+/**
+ * Llama a un RPC de escritura reintentando SOLO los fallos de red.
+ *
+ * Lanza el ultimo error, igual que hacia `supabase.rpc` a secas, para que quien
+ * llama no cambie su manejo de errores.
+ */
+async function rpcIdempotente<T>(
+  fn: string,
+  params: Record<string, unknown>
+): Promise<T> {
+  if (!supabase) throw new Error("Supabase not configured");
+
+  let ultimoError: unknown = new Error(`${fn}: sin respuesta`);
+  for (let intento = 1; intento <= REINTENTOS_RED; intento++) {
+    const { data, error } = await supabase.rpc(fn, params);
+    if (!error) return data as T;
+    ultimoError = error;
+    if (!esFalloDeRed(error) || intento === REINTENTOS_RED) break;
+    // Espera creciente y corta: el proxy se levanta solo, y el candidato ya
+    // esta viendo la pantalla final. 0,7s y 1,4s alcanzan para el caso real.
+    await dormir(ESPERA_RED_MS * intento);
+  }
+  throw ultimoError;
+}
 
 export interface PaymentState {
   ok: boolean;
@@ -336,21 +404,25 @@ export async function savePaymentMethodOnApply(payload: {
 }): Promise<{ ok: boolean; locked?: boolean }> {
   if (!supabase) return { ok: false };
 
-  const { data, error } = await supabase.rpc("upsert_payment_method_on_apply", {
-    p_recruit_id: payload.recruitId,
-    p_binance_id: payload.binanceId,
-    p_skipped: payload.skipped,
-    p_source: "apply",
-    p_full_name: payload.fullName || null,
-    p_id_number: payload.idNumber || null,
-    p_email: payload.email || null,
-    p_recruiter: payload.recruiterId || null,
-    p_ip: null,
-    p_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
-  });
+  // `upsert` + reintentos solo ante fallo de red: un proxy que se cae un
+  // segundo ya no le cuesta el Binance ID al candidato.
+  const data = await rpcIdempotente<{ ok: boolean; locked?: boolean } | null>(
+    "upsert_payment_method_on_apply",
+    {
+      p_recruit_id: payload.recruitId,
+      p_binance_id: payload.binanceId,
+      p_skipped: payload.skipped,
+      p_source: "apply",
+      p_full_name: payload.fullName || null,
+      p_id_number: payload.idNumber || null,
+      p_email: payload.email || null,
+      p_recruiter: payload.recruiterId || null,
+      p_ip: null,
+      p_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+    }
+  );
 
-  if (error) throw error;
-  return (data as { ok: boolean; locked?: boolean }) ?? { ok: false };
+  return data ?? { ok: false };
 }
 
 export async function updateApplicationStatus(

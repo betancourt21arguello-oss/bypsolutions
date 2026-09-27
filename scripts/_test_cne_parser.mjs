@@ -20,6 +20,7 @@ import {
   partirNombre,
   sinPrefijo,
   decodificar,
+  onRequest,
 } from "../functions/cedula-ve.js";
 
 let fallos = 0;
@@ -123,6 +124,115 @@ const unido = [n4.primer_nombre, n4.segundo_nombre, n4.primer_apellido, n4.segun
   .filter(Boolean)
   .join(" ");
 ok("ida y vuelta del nombre", unido === "ALFREDO JOSE SANCHEZ PACHECO", unido);
+
+// --------------------------------------------------------------------------
+// 8. La Function completa, con `fetch` simulado
+// --------------------------------------------------------------------------
+// Aqui no hay red: se reemplaza `fetch` por una version que responde lo que cada
+// caso necesita y se llama a `onRequest` como lo llamaria Pages. Es lo que fija
+// el orden de las fuentes (CNE primero), el apagado cuando el CNE no esta, y el
+// contrato de la respuesta -que en produccion se comprobo el 2026-09-27: el
+// navegador recibia el HTML de la landing en vez de JSON porque `_routes.json`
+// no incluyo la ruta, y por eso `res.json()` reventaba con
+// "Unexpected token '<' ... is not valid JSON".
+const PAGINA_CNE = `<table>
+<tr><td>Cédula</td><td>V-19276400</td></tr>
+<tr><td>Nombre y Apellido</td><td>RAUL EDUARDO BETANCOURT ARGUELLO</td></tr>
+<tr><td>Estado</td><td>DISTRITO CAPITAL</td></tr>
+<tr><td>Municipio</td><td>MP. CHACAO</td></tr>
+<tr><td>Parroquia</td><td>PARROQUIA CHACAO</td></tr>
+</table>`;
+
+const RESPUESTA_CEDULAVE = {
+  error: false,
+  data: {
+    primer_nombre: "RAUL",
+    segundo_nombre: "EDUARDO",
+    primer_apellido: "BETANCOURT",
+    segundo_apellido: "ARGUELLO",
+    rif: "V192764005",
+    cne: { estado: "DISTRITO CAPITAL", municipio: "CHACAO", parroquia: "CHACAO", centro_electoral: "CENTRO X" },
+  },
+};
+
+const pedir = (cedula, env = {}, ip = "203.0.113.9") =>
+  onRequest({
+    request: new Request(`https://sitio.local/cedula-ve?nacionalidad=V&cedula=${cedula}`, {
+      headers: { "CF-Connecting-IP": ip },
+    }),
+    env,
+  });
+
+let llamadas = [];
+const cneLlamadas = () => llamadas.filter((u) => u.includes("cne.")).length;
+
+// a) CNE vivo: gana el CNE y no se toca la cuota de la API.
+globalThis.fetch = async (url) => {
+  llamadas.push(String(url));
+  return new Response(PAGINA_CNE, { status: 200, headers: { "content-type": "text/html" } });
+};
+llamadas = [];
+let cuerpo = await (await pedir("19276400")).json();
+ok("funcion: con el CNE vivo responde found:true", cuerpo.found === true, JSON.stringify(cuerpo));
+ok("funcion: marca que la fuente es el CNE", cuerpo.fuente === "cne", cuerpo.fuente);
+ok(
+  "funcion: parte el nombre y limpia los prefijos",
+  cuerpo.primer_nombre === "RAUL" &&
+    cuerpo.segundo_nombre === "EDUARDO" &&
+    cuerpo.primer_apellido === "BETANCOURT" &&
+    cuerpo.segundo_apellido === "ARGUELLO" &&
+    cuerpo.cne.municipio === "CHACAO" &&
+    cuerpo.cne.estado === "DISTRITO CAPITAL",
+  JSON.stringify(cuerpo.cne)
+);
+ok("funcion: con el CNE vivo no llama a la API", llamadas.length === 1, `llamadas=${llamadas.length}`);
+
+// b) CNE caido y credenciales puestas: cae a CedulaVE y mapea su respuesta.
+globalThis.fetch = async (url) => {
+  const u = String(url);
+  llamadas.push(u);
+  if (u.includes("cne.")) throw new Error("DNS: no such host");
+  return new Response(JSON.stringify(RESPUESTA_CEDULAVE), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+};
+llamadas = [];
+cuerpo = await (
+  await pedir("19276400", { CEDULA_APP_ID: "app", CEDULA_TOKEN: "tok" }, "203.0.113.10")
+).json();
+ok("funcion: con el CNE caido usa CedulaVE", cuerpo.found === true && cuerpo.rif === "V192764005", JSON.stringify(cuerpo));
+ok("funcion: la respuesta de CedulaVE no lleva 'fuente'", !("fuente" in cuerpo));
+ok("funcion: primero se intento el CNE", llamadas[0]?.includes("cne."), llamadas[0]);
+
+// c) Cortocircuito: la consulta siguiente ya no gasta 5,5 s preguntando.
+const antes = cneLlamadas();
+cuerpo = await (
+  await pedir("19276401", { CEDULA_APP_ID: "app", CEDULA_TOKEN: "tok" }, "203.0.113.10")
+).json();
+ok("funcion: la segunda consulta no vuelve a preguntar al CNE", cneLlamadas() === antes, `antes=${antes} ahora=${cneLlamadas()}`);
+ok("funcion: y aun asi contesta", cuerpo.found === true, JSON.stringify(cuerpo));
+
+// d) CNE caido y sin credenciales: motivo claro, sin inventar datos.
+cuerpo = await (await pedir("19276402", {}, "203.0.113.11")).json();
+ok(
+  "funcion: sin CNE ni credenciales -> sin_configuracion",
+  cuerpo.found === false && cuerpo.reason === "sin_configuracion",
+  JSON.stringify(cuerpo)
+);
+
+// e) Cedula corta y nacionalidad rara: se cortan antes de tocar la red.
+cuerpo = await (await pedir("12")).json();
+ok("funcion: cedula corta -> cedula_invalida", cuerpo.reason === "cedula_invalida", JSON.stringify(cuerpo));
+cuerpo = await (
+  await onRequest({
+    request: new Request("https://sitio.local/cedula-ve?nacionalidad=X&cedula=19276400", {
+      headers: { "CF-Connecting-IP": "203.0.113.12" },
+    }),
+    env: {},
+  })
+).json();
+ok("funcion: nacionalidad desconocida -> nacionalidad_invalida", cuerpo.reason === "nacionalidad_invalida", JSON.stringify(cuerpo));
 
 console.log(fallos === 0 ? "\nTODO OK" : `\n${fallos} FALLOS`);
 process.exit(fallos === 0 ? 0 : 1);

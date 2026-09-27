@@ -46,12 +46,47 @@ export function useEmpowerBridge(
   const prefillRef = useRef(prefillValues);
   prefillRef.current = prefillValues;
 
+  /**
+   * El bridge del iframe YA se presento en este documento.
+   *
+   * Importa mas de lo que parece. Un `<iframe src=...>` empieza siendo
+   * `about:blank`, y `about:blank` tiene origen `null`. Postearle
+   * `window.location.origin` mientras tanto no lanza excepcion (asi que el
+   * try/catch de abajo no lo evita): el navegador descarta el mensaje y escribe
+   * en consola
+   *
+   *     Failed to execute 'postMessage' on 'DOMWindow': the target origin
+   *     provided ('https://bypsolutionsbpo.com') does not match the recipient
+   *     window's origin ('null')
+   *
+   * Eso se vio en produccion el 2026-09-27, y ademas hacia perder el prefill.
+   *
+   * Aqui solo se escribe cuando el bridge hablo primero, que es justo cuando ya
+   * se sabe que su documento es del nuestro origen. Y vuelve a `false` en cada
+   * carga del iframe, porque validacion.html -> registro.html son documentos
+   * distintos y el nuevo arranca sin bridge.
+   */
+  const listoRef = useRef(false);
+
+  // Cada documento nuevo del iframe arranca sin bridge: hay que volver a
+  // presentarlo antes de escribirle.
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const onLoad = () => {
+      listoRef.current = false;
+    };
+    frame.addEventListener("load", onLoad);
+    return () => frame.removeEventListener("load", onLoad);
+  }, [frameRef]);
+
   // Enviar el prefill al iframe. Se usa tanto desde 'ready' como desde el
   // reintento manual, asi que vive aqui y no dentro del efecto.
   const push = useCallback(
     (kind: "prefill" | "ping") => {
       const frame = frameRef.current;
-      if (!frame) return;
+      // Sin handshake no se escribe: ver `listoRef` arriba.
+      if (!frame || !listoRef.current) return;
       try {
         frame.contentWindow?.postMessage(
           kind === "prefill"
@@ -77,6 +112,10 @@ export function useEmpowerBridge(
       const data = ev.data as BridgeOutbound | undefined;
       if (!data || data.channel !== BRIDGE_CHANNEL) return;
 
+      // Hablo el bridge del documento actual: su origen es el nuestro y su
+      // listener esta montado, asi que desde aqui SI se le puede escribir.
+      listoRef.current = true;
+
       switch (data.kind) {
         case "ready":
           // Aqui esta el arreglo. El portal navega de validacion.html a
@@ -87,6 +126,14 @@ export function useEmpowerBridge(
           // nada. El prefill solo se disparaba por un setTimeout al
           // montar, cuando el iframe todavia estaba en validacion.html
           // (donde no hay ningun campo que rellenar).
+          push("prefill");
+          break;
+        case "ping":
+          // El bridge cierra su arranque con un 'ping' para pedir los datos por
+          // si su 'ready' llego antes de que este listener existiera. Esa era
+          // la "red de seguridad" que en realidad hacia un temporizador a
+          // ciegas. Se responde con el PREFILL, nunca con otro 'ping': eso
+          // seria el bucle de antes.
           push("prefill");
           break;
         case "prefilled":

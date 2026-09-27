@@ -23,6 +23,10 @@ export type BridgeInbound =
 
 export type BridgeOutbound =
   | { channel: typeof BRIDGE_CHANNEL; kind: "ready"; page: string }
+  // El bridge cierra su arranque con un 'ping' para pedir los datos aunque su
+  // 'ready' se hubiera perdido (ver boot() en BRIDGE_SOURCE). El padre lo
+  // responde con el prefill: NUNCA con otro 'ping', que seria un bucle.
+  | { channel: typeof BRIDGE_CHANNEL; kind: "ping" }
   | { channel: typeof BRIDGE_CHANNEL; kind: "step"; step: string; label: string }
   | { channel: typeof BRIDGE_CHANNEL; kind: "status"; state: "ok" | "error" | "idle"; text: string }
   | { channel: typeof BRIDGE_CHANNEL; kind: "submitted" }

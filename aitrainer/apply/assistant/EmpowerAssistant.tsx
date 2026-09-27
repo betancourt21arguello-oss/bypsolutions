@@ -100,6 +100,12 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
 
   // Red de seguridad: si el iframe ya estaba listo antes de montar este
   // efecto, el 'ready' se perdio. Este reintento lo cubre.
+  //
+  // Desde el arreglo del 2026-09-27 esto es inofensivo pero casi nunca hace
+  // falta: `push` no escribe hasta que el bridge se presento, y a los 700 ms el
+  // iframe casi siempre sigue cargando (o sea, este intento se descarta sin
+  // ruido en consola). El handshake real es el 'ping'/'ready' del bridge, que si
+  // llega tarde. Se conserva por si el bridge no cargara.
   useEffect(() => {
     const t = window.setTimeout(() => sendPrefill(), 700);
     return () => window.clearTimeout(t);
