@@ -7,7 +7,9 @@
 
 // v2.1.0: paso 5 "Metodo de pago" (Binance ID) + portal
 // /aitrainer/apply/addpaymentmethod?id=<uuid>&t=<token> con candado `locked`.
-export const APP_VERSION = "v2.1.0-20260925";
+
+// v2.2.0: paso 0 "Cédula de Identidad" lookup antes del Aviso de Dispositivo
+export const APP_VERSION = "v2.2.0-20260927";
 
 
 // Build timestamp (auto-generated, do not modify)

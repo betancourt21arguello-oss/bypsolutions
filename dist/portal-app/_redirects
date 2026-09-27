@@ -1,2 +1,0 @@
-# SPA routing for candidate registration under /aitrainer/apply/
-/aitrainer/apply/*  /aitrainer/apply/index.html  200

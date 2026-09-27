@@ -1,2 +1,0 @@
-# SPA routing: all routes serve index.html
-/aitrainer/apply/*  /aitrainer/apply/index.html  200

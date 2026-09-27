@@ -1,6 +1,19 @@
 export type Lang = "es";
 
+/**
+ * Nacionalidad de la cedula. Solo se usa como prefijo de presentacion
+ * ("V-12345678"): el lookup real compara solo digitos, porque en la base el
+ * mismo numero esta guardado con y sin prefijo.
+ */
+export type CedulaNacionalidad = "V" | "E";
+
 export interface FormState {
+  // --- Paso 0: cedula (busqueda de postulacion previa) ---
+  step0_cedula_nacionalidad: CedulaNacionalidad;
+  /** Solo digitos. El campo del formulario escribe aqui, ya normalizado. */
+  step0_cedula: string;
+  // --- Paso 1: correo, cuando la cedula no aparece ---
+  step1_email: string;
   step0_accepted: boolean;
   step0_phone_model: string;
   step0_device_brand: "" | "iphone" | "samsung" | "pixel";

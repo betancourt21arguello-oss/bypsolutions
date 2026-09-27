@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 
+console.log('VITE CWD', process.cwd());
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: '/aitrainer/apply/',

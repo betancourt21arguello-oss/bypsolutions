@@ -85,6 +85,42 @@ ON CONFLICT (linea) DO UPDATE
 
 
 -- ---------------------------------------------------------------------------
+-- 3b) Semilla: quien es COMERCIAL
+--
+-- Se siembran los 17 nombres aunque 16 ya entren por la regla del nombre. Es
+-- deliberado: (a) la fila explicita documenta la decision en la base, (b) el
+-- calculo queda auditable sin depender de un LIKE sobre el nombre, y (c) si
+-- alguien se llama "Asesor Comercial 018" manana, la regla lo cubre sin que
+-- haya que tocar nada, pero el historico de estos 17 queda fijo.
+--
+-- VALIDACION: con esta semilla el comercial da 125.49h, exactamente lo que
+-- reporta partner_mi_generado. Sin Alejandro Davila daba 98.99h (faltaban sus
+-- 26.50h): la regla del nombre NO lo cubre porque no es "Asesor Comercial".
+-- ---------------------------------------------------------------------------
+INSERT INTO public.agente_linea (nombre, linea, nota) VALUES
+  ('Alejandro Davila', 'comercial', 'Empresa / comercial (confirmado por el usuario 2026-09-27)'),
+  ('Asesor Comercial 001', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 002', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 003', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 004', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 005', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 006', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 007', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 008', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 009', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 010', 'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 12',  'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 13',  'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 14',  'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 15',  'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 16',  'comercial', 'Regla: nombre Asesor Comercial'),
+  ('Asesor Comercial 17',  'comercial', 'Regla: nombre Asesor Comercial')
+ON CONFLICT (nombre) DO UPDATE
+  SET linea = EXCLUDED.linea,
+      nota = EXCLUDED.nota,
+      actualizado = now();
+
+-- ---------------------------------------------------------------------------
 -- 3) Resolucion de linea: tabla -> regla del nombre -> residencial
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.linea_de_agente(p_nombre text)

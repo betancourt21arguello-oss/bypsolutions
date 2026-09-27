@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Prueba la migracion 20240101000053 (pagos a supervisores) sobre PGlite, con
  * datos que replican el caso real de septiembre 2026.
  *
@@ -81,7 +81,7 @@ console.log("");
 await db.exec(`
   INSERT INTO equipo_empowerlink (nombre, supervisor) VALUES
     ('Ana Perez',    'Francisco Campos'),
-    ('Luis Gomez',   'Francisco Campos'),
+    ('Asesor Comercial 009', 'Francisco Campos'),
     ('Maria Lopez',  'Carian Silvera'),
     ('Asesor Comercial 001', 'Daniela Paez'),
     ('Alejandro Davila',      'Daniela Paez'),
@@ -90,7 +90,7 @@ await db.exec(`
   INSERT INTO daily_podio (fecha, nombre, horas_del_dia, horas_aprobadas_dia, fuente_verif) VALUES
     ('2026-09-01', 'Ana Perez', 10, 10, now()),
     ('2026-09-02', 'Ana Perez',  5,  5, now()),
-    ('2026-09-01', 'Luis Gomez', 4, 4, now()),
+    ('2026-09-01', 'Asesor Comercial 009', 4, 4, now()),
     ('2026-09-01', 'Maria Lopez', 7, 7, now()),
     ('2026-09-01', 'Asesor Comercial 001', 20, 20, now()),
     ('2026-09-01', 'Alejandro Davila', 6, 6, now()),
@@ -114,18 +114,21 @@ const porNombre = new Map(sup.map((r) => [r.supervisor, r]));
 
 const fc = porNombre.get("Francisco Campos");
 check(Number(fc.personas) === 2, `Francisco Campos tiene 2 personas -> ${fc.personas}`);
-check(r2(Number(fc.horas_comercial)) === 15, `15h comerciales (Ana) -> ${fc.horas_comercial}`);
-check(r2(Number(fc.horas_residencial)) === 4, `4h residenciales (Luis) -> ${fc.horas_residencial}`);
+check(r2(Number(fc.horas_residencial)) === 15, `15h residenciales (Ana) -> ${fc.horas_residencial}`);
+check(r2(Number(fc.horas_comercial)) === 4, `4h comerciales (Asesor Comercial 009) -> ${fc.horas_comercial}`);
 check(
-  r2(Number(fc.pago_total)) === r2(15 * 0.7 + 4 * 0.3),
-  `pago = 15x0.70 + 4x0.30 = 11.70 -> ${fc.pago_total}`
+  r2(Number(fc.pago_total)) === r2(15 * 0.3 + 4 * 0.7),
+  `pago = 15x0.30 + 4x0.70 = 7.30 -> ${fc.pago_total}`
 );
 
 const car = porNombre.get("Carian Silvera");
 check(r2(Number(car.pago_total)) === r2(7 * 0.3), `Carian solo residencial: 7x0.30 = 2.10 -> ${car.pago_total}`);
 
+// Daniela: Asesor Comercial 001 (20h com) + Alejandro Davila (6h com, sembrado
+// como comercial). Los dos al 0.70: 14.00 + 4.20 = 18.20.
 const dan = porNombre.get("Daniela Paez");
-check(r2(Number(dan.pago_total)) === r2(20 * 0.7 + 6 * 0.3), `Daniela mixta: 20x0.70+6x0.30 = 15.80 -> ${dan.pago_total}`);
+check(r2(Number(dan.horas_comercial)) === 26, `26h comerciales (AC001 + Davila) -> ${dan.horas_comercial}`);
+check(r2(Number(dan.pago_total)) === r2(26 * 0.7), `Daniela 26x0.70 = 18.20 -> ${dan.pago_total}`);
 
 console.log("\n--- 3) Sin supervisor no se pierde ---");
 check(porNombre.has("Sin supervisor"), 'aparece el grupo "Sin supervisor"');
@@ -136,7 +139,8 @@ console.log("\n--- 4) Totales ---");
 const totH = sup.reduce((a, r) => a + Number(r.horas_total), 0);
 const totP = sup.reduce((a, r) => a + Number(r.pago_total), 0);
 check(r2(totH) === 55, `total horas = 55 (excluye las 999 de agosto) -> ${r2(totH)}`);
-check(r2(totP) === r2(11.7 + 2.1 + 15.8 + 0.9), `total a pagar = 30.50 -> ${r2(totP)}`);
+// 7.30 Francisco + 2.10 Carian + 15.80 Daniela + 0.90 sin supervisor
+check(r2(totP) === r2(7.3 + 2.1 + 18.2 + 0.9), `total a pagar = 28.50 -> ${r2(totP)}`);
 
 console.log("\n--- 5) Detalle por agente ---");
 const det = (await db.query("SELECT * FROM public.get_pagos_detalle('2026-09-01'::date, 'Daniela Paez')")).rows;
@@ -158,12 +162,19 @@ console.log(failed === 0 ? "\nRESULTADO: TODO CORRECTO" : `\nRESULTADO: ${failed
 process.exit(failed === 0 ? 0 : 1);
 
 
-await db.query("INSERT INTO agente_linea (nombre, linea) VALUES ($1, $2)", ["Asesor Comercial 001", "residencial"]);
-check((await lineaDe("Asesor Comercial 001")) === "residencial", "la fila de agente_linea GANA sobre la regla");
-await db.query("UPDATE agente_linea SET linea='comercial' WHERE nombre=$1", ["Asesor Comercial 001"]);
+// La migracion siembra 17 comerciales, entre ellos "Asesor Comercial 001". Para
+// probar que la fila explicita GANA sobre la regla del nombre se usa un nombre
+// que la semilla NO toca.
+const GANADOR = "Zelador Comercial 999";
+await db.query("INSERT INTO agente_linea (nombre, linea) VALUES ($1, $2)", [GANADOR, "residencial"]);
+check((await lineaDe("Asesor Comercial 999")) === "residencial", "la fila de agente_linea GANA sobre la regla");
+await db.query("DELETE FROM agente_linea WHERE nombre = $1", [GANADOR]);
 
-// Se prueba la marcacion manual con un nombre aparte, para no dejar a Ana Perez
-// en comercial y ensuciar los totales de la seccion 2.
+// Y que la semilla no se haya pisado con la prueba.
+check((await lineaDe("Asesor Comercial 001")) === "comercial", "la semilla deja 'Asesor Comercial 001' en comercial");
+check((await lineaDe("Alejandro Davila")) === "comercial", "la semilla deja 'Alejandro Davila' en comercial");
+
+// La marcacion manual sobre un nombre normal.
 await db.query("INSERT INTO agente_linea (nombre, linea) VALUES ($1, $2)", ["Zona Manual", "comercial"]);
 check((await lineaDe("Zona Manual")) === "comercial", "se puede marcar comercial a mano");
 await db.query("DELETE FROM agente_linea WHERE nombre = $1", ["Zona Manual"]);

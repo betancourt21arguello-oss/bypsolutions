@@ -7,7 +7,7 @@ import {
   saveApplication,
   savePaymentMethodOnApply,
 } from "./supabaseClient";
-import { FormState } from "./types";
+import { type CedulaNacionalidad, type FormState } from "./types";
 import {
   detectEquipo,
   mensajeBloqueo,
@@ -16,9 +16,18 @@ import {
   type PhoneChoice,
   verificarSeleccion,
 } from "./device-check";
-import { getRecruiterFromQuery, getReferrerFromQuery, searchRecruits, Recruit } from "./recruiters";
+import {
+  checkEmailCedulaBinding,
+  findRecruitByCedula,
+  getRecruiterFromQuery,
+  getReferrerFromQuery,
+  searchRecruits,
+  type Recruit,
+  type RecruitRecord,
+} from "./recruiters";
 import { VENEZUELA } from "./venezuela";
 import { ZOOM_OFFICES } from "./zoomOffices";
+import { mismoLugar, prefillFromCedulaVE, validateCedulaVE } from "./cedulaVE";
 import {
   BinanceIdField,
   PAYMENT_COPY,
@@ -45,7 +54,21 @@ import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 const PAYMENT_PORTAL_BASE =
   "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
 
-type Step = 0 | 1 | 2 | 3 | 4 | "empowerlink" | "submitting" | "done" | "closed";
+/**
+ * Los siete pasos que ve el candidato, en orden.
+ *
+ * 0 cedula -> 1 correo -> 2 dispositivo -> 3 datos -> 4 ubicacion ->
+ * 5 oficina ZOOM -> 6 metodo de pago, y despues las pantallas que ya no son
+ * captura (`empowerlink`, `submitting`, `done`, `closed`).
+ *
+ * Los dos primeros son los que se agregaron para que el postulante que ya
+ * existe pueda volver a su postulacion en vez de empezar de cero. Antes de ellos
+ * el formulario arrancaba en el aviso de dispositivo.
+ */
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | "empowerlink" | "submitting" | "done" | "closed";
+
+/** Cuantos pasos hay que ver en la barra. Coincide con los numeros de arriba. */
+const TOTAL_STEPS = 7;
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
@@ -54,6 +77,40 @@ const I18N: Record<string, string> = {
   welcomeSubtitle:
     "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
   allianceNote: "Este es un proyecto en Alianza con EmpowerLink BPO",
+  cedulaTitle: "¿Ya te habías postulado?",
+  cedulaIntro:
+    "Escribe tu cédula y buscamos tu registro anterior para que no tengas que llenar todo de nuevo.",
+  cedulaLabel: "Cédula de identidad",
+  cedulaPh: "12345678",
+  cedulaNationality: "Nacionalidad",
+  cedulaVenezuela: "Venezolana (V)",
+  cedulaForeign: "Extranjera (E)",
+  cedulaVerify: "Buscar mi registro",
+  cedulaVerifying: "Buscando…",
+  cedulaTooShort: "La cédula tiene al menos 6 dígitos.",
+  cedulaNotFound:
+    "No encontramos un registro con esa cédula. Continúa con el formulario y crea el tuyo.",
+  cedulaNotFoundAutofill: "No encontramos un registro con esa cédula, pero pudimos leerla del padrón y vamos a ahorro de escribir tus datos.",
+  cedulaFoundNew: "Ya tienes un registro con nosotros. Te precargamos lo que ya habías enviado.",
+  cedulaFoundPending: "Ya estás registrado y tu cuenta de EmpowerLink está creada. Te llevamos directo a esa pantalla.",
+  cedulaContinue: "Continuar con el formulario",
+  cedulaGoEmpowerlink: "Ir a EmpowerLink",
+  cedulaLoadingFailed:
+    "No pudimos consultar en este momento. Puedes continuar igual y escribir tus datos.",
+  emailTitle: "¿Cuál es tu correo?",
+  emailIntro:
+    "No encontramos tu cédula, así que creamos tu registro desde cero. Con el correo te avisamos cada paso.",
+  emailLabel: "Correo electrónico",
+  emailPh: "tu@correo.com",
+  emailVerify: "Verificar correo",
+  emailVerifying: "Verificando…",
+  emailInvalid: "Escribe un correo válido.",
+  emailTakenOtherCedula:
+    "Ese correo ya está registrado con otra cédula. Escríbele a tu reclutador para que lo revisen.",
+  emailTakenSameCedula: "Ese correo ya es el de tu cédula. Continuamos.",
+  emailFree: "Correo listo. Continuamos con tus datos.",
+  emailCheckFailed:
+    "No pudimos verificar el correo. Continúa igual; lo confirmaremos al final.",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
   deviceDisclaimerBody:
     "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo. ¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
@@ -119,6 +176,9 @@ const I18N: Record<string, string> = {
 };
 
 const emptyForm = (): FormState => ({
+  step0_cedula_nacionalidad: "V",
+  step0_cedula: "",
+  step1_email: "",
   step0_accepted: false,
   step0_phone_model: "",
   step0_device_brand: "",
@@ -193,6 +253,25 @@ export default function App() {
   const [accountCreated, setAccountCreated] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const applicationStorageKey = "byp_apply_application_id";
+
+  // ------------------------------------------------------------------
+  // Estado del paso 0 (cedula) y del paso 1 (correo)
+  // ------------------------------------------------------------------
+  // Vive en useState y NO en FormState a proposito: son estados de pantalla
+  // (spinners, mensajes, el record que trajo el lookup). Lo unico que pasa al
+  // FormState es lo que al final se manda a Supabase.
+  const [cedulaBusy, setCedulaBusy] = useState(false);
+  const [cedulaNotice, setCedulaNotice] = useState<string | null>(null);
+  /** Postulacion previa hallada por cedula, si la hubo. */
+  const [cedulaHit, setCedulaHit] = useState<RecruitRecord | null>(null);
+  /** La API de CedulaVE trajo nombre y ubicacion aunque no exista la postulacion. */
+  const [cedulaAutofill, setCedulaAutofill] = useState(false);
+  /** Suspende el avance cuando la cedula ya tiene la cuenta de EmpowerLink lista. */
+  const [cedulaAlreadyDone, setCedulaAlreadyDone] = useState(false);
+
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
+  const [emailBlocked, setEmailBlocked] = useState(false);
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -270,6 +349,175 @@ export default function App() {
     []
   );
 
+  // ------------------------------------------------------------------
+  // Paso 0 · Cedula
+  // ------------------------------------------------------------------
+
+  /**
+   * Copia los datos de una postulacion previa al formulario.
+   *
+   * Cada campo se precarga SOLO si viene informado. Si el registro guardado
+   * tiene el municipio vacio, el `select` de municipio arranca vacio en vez de
+   * quedar apuntando a una opcion que no existe.
+   *
+   * Para el nombre se usa el guardado, no el de CedulaVE: la base es la fuente
+   * de verdad de lo que el postulante ya habia mandado.
+   */
+  const precargarDesde = useCallback(
+    (r: RecruitRecord) => {
+      const parche: Partial<FormState> = {};
+      if (r.full_name) parche.step2_full_name = r.full_name;
+      if (r.email) parche.step2_email = r.email;
+      if (r.whatsapp) parche.step2_whatsapp = r.whatsapp;
+      if (r.birth_date) parche.step2_birth_date = r.birth_date;
+      if (r.address) parche.step2_address = r.address;
+      if (r.estado) parche.step2_estado = r.estado;
+      if (r.municipio) parche.step2_municipio = r.municipio;
+      if (r.parroquia) parche.step2_parroquia = r.parroquia;
+      if (r.zoom_office) parche.step2_zoom_office = r.zoom_office;
+      if (r.business_name) parche.step2_business_name = r.business_name;
+      if (r.referred_by) parche.step2_referred_by = r.referred_by;
+      if (r.refer_id) parche.step2_refer_id = r.refer_id;
+      if (r.recruiter_id) parche.step2_recruiter_id = r.recruiter_id;
+      if (Object.keys(parche).length) update(parche);
+    },
+    [update]
+  );
+
+  /**
+   * Busca la cedula y decide a donde va el candidato.
+   *
+   * El orden importa:
+   *   1. la base primero, porque es la fuente de verdad de "ya me postule";
+   *   2. CedulaVE despues, y solo como autocompletar, nunca como veredicto;
+   *   3. si nada, se ofrece el paso 1 para crear el registro con un correo.
+   *
+   * Ninguna de las tres ramas puede frenar el avance por una caida de red. Si
+   * Supabase no responde se avisa y se deja continuar, porque un postulante al
+   * que se le cae el WIFI a mitad de postulacion no puede quedar atrapado en
+   * una pantalla de spinner.
+   */
+  const verificarCedula = useCallback(async () => {
+    const digitos = form.step0_cedula.replace(/\D/g, "");
+    if (digitos.length < 6) {
+      setError(I18N.cedulaTooShort);
+      return;
+    }
+
+    setCedulaBusy(true);
+    setCedulaNotice(null);
+    setCedulaHit(null);
+    setCedulaAutofill(false);
+    setCedulaAlreadyDone(false);
+    setError(null);
+
+    const found = await findRecruitByCedula(
+      supabase,
+      form.step0_cedula_nacionalidad,
+      digitos
+    );
+
+    if (found) {
+      setCedulaHit(found);
+      if (found.email) update({ step1_email: found.email });
+      precargarDesde(found);
+
+      // Si la cuenta de EmpowerLink ya esta creada, repetir el formulario solo
+      // genera una postulacion duplicada. Se corta el avance y se le manda a la
+      // pantalla que corresponde.
+      if (found.empowerlink_account_created_at) {
+        setCedulaAlreadyDone(true);
+        setCedulaNotice(I18N.cedulaFoundPending);
+      } else {
+        setCedulaNotice(I18N.cedulaFoundNew);
+      }
+
+      setCedulaBusy(false);
+      return;
+    }
+
+    // No hay postulacion previa. Se intenta el padron externo solo para
+    // autocompletar; que falle o responda "no existe" es lo mismo para el
+    // candidato, asi que se resuelven en el mismo bloque.
+    const ve = await validateCedulaVE(form.step0_cedula_nacionalidad, digitos);
+    if (ve.success && ve.data) {
+      const pf = prefillFromCedulaVE(ve.data);
+
+      // La API y las listas del formulario escriben los lugares distinto, y un
+      // valor que no esta en el `<select>` deja el campo en blanco aunque se
+      // haya escrito. Asi que se busca la opcion real antes de asignar nada, y
+      // lo que no coincide se deja para que lo escriba el candidato.
+      const estado = VENEZUELA.find((e) => mismoLugar(e.nombre, pf.estado));
+      const municipio = estado?.municipios.find((m) => mismoLugar(m.nombre, pf.municipio));
+      const parroquia = municipio?.parroquias.find((p) => mismoLugar(p.nombre, pf.parroquia));
+
+      const parche: Partial<FormState> = {};
+      if (pf.fullName) parche.step2_full_name = pf.fullName;
+      if (estado) parche.step2_estado = estado.nombre;
+      if (municipio) parche.step2_municipio = municipio.nombre;
+      if (parroquia) parche.step2_parroquia = parroquia.nombre;
+      update(parche);
+
+      // "autocompletar" solo si de verdad se cargo algo, para no prometer un
+      // ahorro de escritura que no ocurrio.
+      const relleno = Object.keys(parche).length > 0;
+      setCedulaAutofill(relleno);
+      setCedulaNotice(relleno ? I18N.cedulaNotFoundAutofill : I18N.cedulaNotFound);
+    } else {
+      setCedulaNotice(I18N.cedulaNotFound);
+    }
+
+    setCedulaBusy(false);
+  }, [form.step0_cedula, form.step0_cedula_nacionalidad, precargarDesde, supabase, update]);
+
+  // ------------------------------------------------------------------
+  // Paso 1 · Correo
+  // ------------------------------------------------------------------
+
+  /**
+   * Comprueba el correo antes de crear la postulacion.
+   *
+   * La unica razon para frenar es un cruce: el correo ya pertenece a OTRA
+   * cedula. Eso significa que hay dos personas claiming el mismo correo, y
+   * dejarlo pasar mezclaría los datos de una con los de la otra. Cuando el
+   * correo es de la misma cedula no hay conflicto, solo se confirma.
+   *
+   * Si la consulta falla se deja pasar. Un falso negativo aqui es un annoyance
+   * (se detecta el cruce al revisar en el panel); un falso positivo bloquea a
+   * alguien que si deberia poder seguir.
+   */
+  const verificarEmail = useCallback(async () => {
+    const correo = form.step1_email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      setError(I18N.emailInvalid);
+      return;
+    }
+
+    setEmailBusy(true);
+    setEmailNotice(null);
+    setEmailBlocked(false);
+    setError(null);
+
+    const binding = await checkEmailCedulaBinding(
+      supabase,
+      correo,
+      form.step0_cedula.replace(/\D/g, "")
+    );
+
+    update({ step1_email: correo, step2_email: correo });
+
+    if (!binding.emailTaken) {
+      setEmailNotice(I18N.emailFree);
+    } else if (binding.cedulaMatches) {
+      setEmailNotice(I18N.emailTakenSameCedula);
+    } else {
+      setEmailBlocked(true);
+      setEmailNotice(I18N.emailTakenOtherCedula);
+    }
+
+    setEmailBusy(false);
+  }, [form.step1_email, form.step0_cedula, supabase, update]);
+
   const handleDeviceChoice = useCallback(async (choice: PhoneChoice) => {
     setDeviceChecking(true);
     setError(null);
@@ -290,8 +538,40 @@ export default function App() {
       step0_device_verification: verdict.verificacion,
     });
     setDeviceChecking(false);
-    setTimeout(() => setStep(1), 400);
+    // Salta al aviso de dispositivo (paso 2). El 0 y el 1 ya quedaron atrás.
+    setTimeout(() => setStep(2), 400);
   }, [update]);
+
+  /** El paso 0 (cedula) solo pide 6 digitos: la validacion real la hace el RPC. */
+  const validateCedula = useCallback((): boolean => {
+    if (form.step0_cedula.replace(/\D/g, "").length < 6) {
+      setError(I18N.cedulaTooShort);
+      return false;
+    }
+    return true;
+  }, [form.step0_cedula]);
+
+  /**
+   * El correo se da por bueno si tiene forma de correo Y no esta atado a otra
+   * cedula.
+   *
+   * La segunda mitad solo se revisa si el candidato ya presiono "Verificar
+   * correo". Si solo escribio y le dio Continuar, se acepta: pedir una ronda
+   * extra de red por cada avance del formulario es la forma mas rapida de
+   // perder a alguien en el camino.
+   */
+  const validateEmail = useCallback((): boolean => {
+    const correo = form.step1_email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      setError(I18N.emailInvalid);
+      return false;
+    }
+    if (emailBlocked) {
+      setError(I18N.emailTakenOtherCedula);
+      return false;
+    }
+    return true;
+  }, [form.step1_email, emailBlocked]);
 
   const validateStep0 = useCallback((): boolean => {
     if (!form.step0_accepted) {
@@ -404,15 +684,32 @@ export default function App() {
     return true;
   }, [form.step4_binance_id, form.step4_binance_confirmed, form.step4_skip]);
 
+  /**
+   * Cedula canonica del postulante, en el unico formato que se guarda.
+   *
+   * Se arma desde el paso 0 con prefijo y guion ("V-12345678") porque en
+   * produccion conviven cinco formas de escribirla. Si el candidato llego sin
+   * pasar por el paso 0 se cae al campo del paso 3, que se sigue pidiendo.
+   */
+  const cedulaCanonical =
+    form.step0_cedula.replace(/\D/g, "").length > 0
+      ? `${form.step0_cedula_nacionalidad}-${form.step0_cedula.replace(/\D/g, "")}`
+      : form.step2_id_number.trim();
+
   const submitForm = useCallback(async () => {
     setSubmitting(true);
     setError(null);
 
     const payload: Record<string, any> = {
       full_name: form.step2_full_name,
-      id_number: form.step2_id_number,
+      // El paso 0 es el que manda: si el postulante empezo por ahi, la cedula
+      // que se guarda es la que el escribio, no la del campo repetido despues.
+      id_number: cedulaCanonical,
       whatsapp: form.step2_whatsapp,
-      email: form.step2_email,
+      // El correo se pide en el paso 1 y se vuelve a pedir en el paso 3. Se
+      // prefiere el del paso 3 por si el candidato lo cambio, y el del paso 1
+      // queda como respaldo cuando llego precargado desde una postulacion previa.
+      email: form.step2_email.trim() || form.step1_email,
       birth_date: form.step2_birth_date,
       adult_confirmed: form.step2_adult_confirmed,
       address: form.step2_address,
@@ -474,8 +771,8 @@ export default function App() {
         binanceId: form.step4_skip ? null : normalizeBinanceId(form.step4_binance_id),
         skipped: form.step4_skip,
         fullName: form.step2_full_name,
-        idNumber: form.step2_id_number,
-        email: form.step2_email,
+        idNumber: cedulaCanonical,
+        email: form.step2_email.trim() || form.step1_email,
         recruiterId: form.step2_recruiter_id,
       });
       setPaymentSkipped(form.step4_skip);
@@ -496,33 +793,76 @@ export default function App() {
 
   const next = useCallback(async () => {
     setError(null);
+
     if (step === 0) {
-      if (!validateStep0()) return;
-      setStep(1);
-    } else if (step === 1) {
-      if (!validateStep1()) return;
+      if (!validateCedula()) return;
+      // Si la cedula ya tiene la cuenta de EmpowerLink creada, el formulario no
+      // aplica: se manda directo a la pantalla final para no duplicar la
+      // postulacion.
+      if (cedulaAlreadyDone) {
+        setStep("empowerlink");
+        return;
+      }
+      // Con registro previo hay datos cargados, asi que el correo ya se
+      // conoce y el paso 1 sobra. Sin registro, el correo es lo siguiente.
+      setStep(cedulaHit ? 2 : 1);
+      return;
+    }
+
+    if (step === 1) {
+      if (!validateEmail()) return;
       setStep(2);
-    } else if (step === 2) {
-      if (!validateStep2()) return;
+      return;
+    }
+
+    if (step === 2) {
+      if (!validateStep0()) return;
       setStep(3);
-    } else if (step === 3) {
-      if (!validateStep3()) return;
+      return;
+    }
+    if (step === 3) {
+      if (!validateStep1()) return;
       setStep(4);
-    } else if (step === 4) {
+      return;
+    }
+    if (step === 4) {
+      if (!validateStep2()) return;
+      setStep(5);
+      return;
+    }
+    if (step === 5) {
+      if (!validateStep3()) return;
+      setStep(6);
+      return;
+    }
+    if (step === 6) {
       if (!validateStep4()) return;
       await submitForm();
     }
-  }, [step, form, validateStep0, validateStep1, validateStep2, validateStep3, validateStep4, submitForm]);
+  }, [
+    step,
+    form,
+    cedulaHit,
+    cedulaAlreadyDone,
+    validateCedula,
+    validateEmail,
+    validateStep0,
+    validateStep1,
+    validateStep2,
+    validateStep3,
+    validateStep4,
+    submitForm,
+  ]);
 
   const back = useCallback(() => {
     setError(null);
     if ((step as number) > 0) setStep(((step as number) - 1) as Step);
   }, [step]);
 
-  // La barra de progreso cubre los 5 pasos de captura. El paso 6 (el
-  // asistente) tiene su propio checklist, asi que no entra aqui: sin esto
-  // Number("empowerlink") seria NaN y los dots no se pintarian.
-  const totalSteps = 5;
+  // La barra de progreso cubre los 7 pasos de captura. Las pantallas de
+  // assisted ("empowerlink", "done") tienen su propio checklist, asi que no
+  // entran: sin esto Number("empowerlink") seria NaN y los dots no se pintarian.
+  const totalSteps = TOTAL_STEPS;
   const isWizardStep = typeof step === "number";
   const currentStepNum = isWizardStep ? (step as number) : totalSteps;
 

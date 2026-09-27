@@ -96,6 +96,118 @@ export async function getReferrerFromQuery(
 }
 
 /**
+ * Una postulacion guardada en `recruits`, tal y como la devuelve el RPC.
+ *
+ * Solo los campos que el paso 0 necesita para precargar. `Recruit` (arriba) es
+ * la versión corta que usa el autocompletado de referido y no alcanza acá.
+ */
+export interface RecruitRecord {
+  id: string;
+  id_number: string | null;
+  full_name: string | null;
+  email: string | null;
+  whatsapp: string | null;
+  birth_date: string | null;
+  address: string | null;
+  estado: string | null;
+  municipio: string | null;
+  parroquia: string | null;
+  zoom_office: string | null;
+  business_name: string | null;
+  referred_by: string | null;
+  refer_id: string | null;
+  recruiter_id: string | null;
+  empowerlink_registration_status: string | null;
+  empowerlink_account_created_at: string | null;
+  empowerlink_email_sent_at: string | null;
+}
+
+/**
+ * Paso 0: busca si la cedula ya tiene una postulacion guardada.
+ *
+ * Delega el criterio de comparacion en el servidor (RPC `get_recruit_by_cedula`,
+ * migracion 00054) porque `id_number` esta sucio en produccion: conviven
+ * '20077927', 'V-30995611', 'V25626947' y 'V 15022406' para el mismo numero, y
+ * hay 20 cedulas con filas repetidas. El servidor compara solo digitos y, si hay
+ * duplicados, devuelve la fila mejor informada.
+ *
+ * Por eso se manda `p_id_number` con el prefijo de nacionalidad pero la
+ * comparacion real la ignora: `V-12345678`, `12345678` y `V 12345678` dan la
+ * misma fila.
+ *
+ * NUNCA lanza. Si Supabase esta caido devuelve `null`, que el paso 0 trata
+ * igual que "no encontrado" y sigue al paso de correo.
+ */
+export async function findRecruitByCedula(
+  supabase: SupabaseClient | null,
+  nacionalidad: "V" | "E",
+  numero: string
+): Promise<RecruitRecord | null> {
+  if (!supabase) return null;
+
+  const digitos = numero.replace(/\D/g, "");
+  if (!digitos) return null;
+
+  const { data, error } = await supabase.rpc("get_recruit_by_cedula", {
+    p_id_number: `${nacionalidad}-${digitos}`,
+  });
+
+  if (error) {
+    console.warn("get_recruit_by_cedula fallo:", error.message);
+    return null;
+  }
+
+  const fila = Array.isArray(data) ? (data[0] as RecruitRecord | undefined) : null;
+  return fila ?? null;
+}
+
+/**
+ * Paso 0b: el correo ya esta atado a otra cedula?
+ *
+ * El RPC `check_email_cedula_binding` (migracion 00054) devuelve solo tres
+ * valores y a proposito NO devuelve la fila del tercero: asi el paso 0b puede
+ * frenar un cruce de identidades sin volverse un buscador de PII ajena.
+ *
+ * `cedulaMatches` solo tiene sentido cuando `emailTaken` es `true`.
+ */
+export interface EmailBinding {
+  emailTaken: boolean;
+  cedulaMatches: boolean;
+  storedIdNumber: string | null;
+}
+
+export async function checkEmailCedulaBinding(
+  supabase: SupabaseClient | null,
+  email: string,
+  cedula: string
+): Promise<EmailBinding> {
+  const vacio: EmailBinding = { emailTaken: false, cedulaMatches: false, storedIdNumber: null };
+  if (!supabase) return vacio;
+
+  const correo = email.trim().toLowerCase();
+  if (!correo) return vacio;
+
+  const { data, error } = await supabase.rpc("check_email_cedula_binding", {
+    p_email: correo,
+    p_cedula_digits: cedula.replace(/\D/g, ""),
+  });
+
+  if (error) {
+    console.warn("check_email_cedula_binding fallo:", error.message);
+    return vacio;
+  }
+
+  const fila = Array.isArray(data) ? data[0] : data;
+  if (!fila) return vacio;
+
+  return {
+    emailTaken: Boolean(fila.email_taken),
+    cedulaMatches: Boolean(fila.cedula_matches),
+    storedIdNumber: fila.stored_id_number ?? null,
+  };
+}
+
+/**
  * Interactive autocomplete for the "Referido Por" field. Searches `recruits`
  * by `full_name` via the SECURITY DEFINER RPC `search_recruits` (anon-safe).
  */

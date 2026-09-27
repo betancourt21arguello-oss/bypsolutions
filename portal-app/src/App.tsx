@@ -1,5 +1,6 @@
-﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
+import AdminDataSection from './components/AdminDataSection';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { InstallPWA } from './components/InstallPWA';
@@ -36,6 +37,7 @@ import {
   SlidersHorizontal,
   RotateCcw,
   AlertCircle,
+  Wallet,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -53,12 +55,13 @@ const APP_VERSION = '3.6';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'admindata';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'pool', label: 'Pool', icon: Users },
   { id: 'global', label: 'Global', icon: Globe },
+  { id: 'admindata', label: 'Pagos', icon: Wallet, supervisorOnly: true },
   { id: 'materials', label: 'Materiales', icon: FileText },
 ] as const;
 
@@ -380,7 +383,15 @@ function useEquipoGlobal() {
 
 export default function App() {
   const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
-  const [section, setSection] = useState<Section>('dashboard');
+  // La seccion inicial sale de la URL: /portal-app/admindata tiene que abrir
+  // esa pestana sola, no el dashboard. Es una SPA sin router, asi que se lee
+  // window.location.pathname y se escucha popstate para que el boton atras del
+  // navegador mueva la pestana.
+  const [section, setSection] = useState<Section>(() => {
+    const ruta = window.location.pathname.toLowerCase();
+    if (ruta.endsWith('/admindata')) return 'admindata';
+    return 'dashboard';
+  });
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -390,6 +401,18 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  // Boton atras / adelante del navegador: si la URL es /admindata, la seccion
+  // tiene que ser admindata. Sin esto la URL y la pantalla se desincronizan al
+  // navegar con el historial.
+  useEffect(() => {
+    const alPop = () => {
+      const ruta = window.location.pathname.toLowerCase();
+      setSection(ruta.endsWith('/admindata') ? 'admindata' : 'dashboard');
+    };
+    window.addEventListener('popstate', alPop);
+    return () => window.removeEventListener('popstate', alPop);
+  }, []);
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
@@ -466,7 +489,7 @@ export default function App() {
               </button>
             </div>
           <nav className="nav flex-1 overflow-y-auto">
-            {NAV_ITEMS.filter((item) => item.id !== 'global' || role === 'supervisor').map((item) => {
+            {NAV_ITEMS.filter((item) => !('supervisorOnly' in item) || role === 'supervisor').map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -536,11 +559,12 @@ export default function App() {
               {section === 'leaderboard' && <LeaderboardSection />}
               {section === 'global' && role === 'supervisor' && <GlobalSection />}
               {section === 'materials' && <MaterialsSection />}
+              {section === 'admindata' && role === 'supervisor' && <AdminDataSection />}
             </div>
           </main>
 
           <nav className="bottom-nav lg:hidden">
-            {NAV_ITEMS.filter((item) => item.id !== 'global' || role === 'supervisor').map((item) => {
+            {NAV_ITEMS.filter((item) => !('supervisorOnly' in item) || role === 'supervisor').map((item) => {
               const Icon = item.icon;
               return (
                 <button
