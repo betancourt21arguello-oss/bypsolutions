@@ -1,0 +1,17 @@
+▲ [WARNING] Duplicate key "build:quiz" in object literal [duplicate-object-key]
+
+    package.json:39:4:
+      39 │     "build:quiz": "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     ~~~~~~~~~~~~
+
+  The original key "build:quiz" is here:
+
+    package.json:30:4:
+      30 │     "build:quiz": "npm --prefix aitrainer/quiz run build",
+         ╵     ~~~~~~~~~~~~
+
+
+  VITE v7.3.6  ready in 385 ms
+
+  ➜  Local:   http://localhost:5173/portal-app/
+  ➜  Network: use --host to expose
