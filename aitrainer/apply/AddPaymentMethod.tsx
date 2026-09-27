@@ -63,12 +63,6 @@ function Shell({ children }: { children: React.ReactNode }) {
         </p>
       </header>
       <main className="px-4 max-w-lg mx-auto">{children}</main>
-      <div
-        className="text-center mt-6 text-[10px]"
-        style={{ color: "var(--muted)" }}
-      >
-        Tus datos están cifrados · Cumple GDPR
-      </div>
     </div>
   );
 }

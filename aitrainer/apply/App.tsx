@@ -1967,10 +1967,6 @@ export default function App() {
             </div>
           </div>
         )}
-
-        <div className="text-center mt-6 text-[10px]" style={{ color: "var(--muted)" }}>
-          Todos los campos están cifrados · Cumple GDPR
-        </div>
       </main>
     </div>
   );
