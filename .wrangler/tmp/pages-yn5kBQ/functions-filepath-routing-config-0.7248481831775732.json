@@ -1,0 +1,13 @@
+{
+  "routes": [
+    {
+      "routePath": "/empowerlink/:path*",
+      "mountPath": "/empowerlink",
+      "method": "",
+      "module": [
+        "empowerlink/[[path]].js:onRequest"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}
