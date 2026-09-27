@@ -29,8 +29,14 @@
 /** Proxy server-side. Debe existir en `functions/cedula-ve.js`. */
 const CEDULA_PROXY = "/cedula-ve";
 
-/** Pide la API, pero no se queda esperando indefinidamente. */
-const TIMEOUT_MS = 8000;
+/**
+ * Pide la API, pero no se queda esperando indefinidamente.
+ *
+ * El proxy pregunta primero al CNE (padron electoral) y despues a CedulaVE, y
+ * cada intento tiene su propio tope: 12s es el presupuesto de los dos. Mas que
+ * eso es un candidato mirando un spinner, que es peor que no autocompletar.
+ */
+const TIMEOUT_MS = 12000;
 
 export interface CedulaVEData {
   nacionalidad: string;
@@ -89,14 +95,25 @@ export async function validateCedulaVE(
     // se traduce al mismo "no hay datos prefabricados" que cualquier otro.
     if (!res.ok) return { success: false, reason: "sin_registro" };
 
-    const json = (await res.json()) as {
+    // El proxy contesta siempre JSON, pero si `public/_routes.json` no enruta
+    // `/cedula-ve` hacia la Function, lo que llega es el HTML de la landing con
+    // un 200 (el rewrite de `_redirects`). Sin esta guarda, `res.json()` revienta
+    // con `Unexpected token '<', "<!doctype "... is not valid JSON` y el error
+    // crudo queda en la consola del candidato. Revisando el encabezado antes de
+    // parsear, ese caso se trata como "respuesta_inesperada" y el flujo sigue.
+    const tipo = res.headers.get("content-type") || "";
+    if (!/application\/json/i.test(tipo)) {
+      return { success: false, reason: "respuesta_inesperada" };
+    }
+
+    const json = (await res.json().catch(() => null)) as {
       found?: boolean;
       primer_nombre?: string;
       segundo_nombre?: string;
       primer_apellido?: string;
       segundo_apellido?: string;
       cne?: Partial<CedulaVEData["cne"]>;
-    };
+    } | null;
 
     if (!json?.found) return { success: false, reason: "sin_registro" };
 

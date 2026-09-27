@@ -1,0 +1,20 @@
+1. titulo visible: true
+2. valor en el DOM: 20077927
+3. boton continuar: { disabled: false, tipo: 'submit', texto: 'Continuar' }
+t+4s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 👋 | ¡Bienvenid@ a ByP Solutions! | Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual. | 🤝 Este es un proyecto en Alia","botones":["Continuar","Continuar"]}
+t+8s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 | Formulario de registro | Abrir aparte | 👆 | Empieza abajo: confirma tu equipo para crear la cuen","botones":["copiar","copiar","copiar","copiar"]}
+t+12s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 · Elige tu equipo | Formulario de registro | Abrir aparte | 👆 | Confirma que tu equipo es el que v","botones":["copiar","copiar","copiar","copiar"]}
+t+16s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 · Elige tu equipo | Formulario de registro | Abrir aparte | 👆 | Confirma que tu equipo es el que v","botones":["copiar","copiar","copiar","copiar"]}
+t+20s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 · Elige tu equipo | Formulario de registro | Abrir aparte | 👆 | Confirma que tu equipo es el que v","botones":["copiar","copiar","copiar","copiar"]}
+t+24s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 · Elige tu equipo | Formulario de registro | Abrir aparte | 👆 | Confirma que tu equipo es el que v","botones":["copiar","copiar","copiar","copiar"]}
+t+28s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 · Elige tu equipo | Formulario de registro | Abrir aparte | 👆 | Confirma que tu equipo es el que v","botones":["copiar","copiar","copiar","copiar"]}
+t+32s: {"cuerpo":"Postúlate para unirte a nuestra red élite de talento virtual | 🤝 | Crea tu cuenta en EmpowerLink | EQUIPO-DANIELA | 0/5 · Elige tu equipo | Formulario de registro | Abrir aparte | 👆 | Confirma que tu equipo es el que v","botones":["copiar","copiar","copiar","copiar"]}
+
+--- consola y red ---
+console.log: %c🚀 ByP Solutions - Apply Form%c
+Version: v2.2.0-20260927
+Build: 2026-09-27T19:30:11.355Z color: #7257c7; font-weight: bold; font-size: 14px; color: #667085; font-size: 11px;
+RED 200 https://gqairkxdsezjodrlvsue.supabase.co/rest/v1/rpc/get_recruit_by_cedula
+RED 200 https://gqairkxdsezjodrlvsue.supabase.co/rest/v1/rpc/get_recruit_by_cedula
+RED 200 http://127.0.0.1:8788/empowerlink/assets/js/supabase.js?v=250
+RED 200 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.0/dist/umd/supabase.js

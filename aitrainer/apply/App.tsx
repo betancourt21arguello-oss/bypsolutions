@@ -275,9 +275,26 @@ export default function App() {
    * le falta la segunda parte. Se le lleva directo a la pantalla de EmpowerLink
    * con lo que ya habia enviado.
    */
-  const [cedulaPendingEmpowerlink, setCedulaPendingEmpowerlink] = useState(false);
+  // La bandera solo se escribe: en el render lo que se mira es `cedulaNotice`.
+  // El hueco del destructuring es para no declarar un valor que nadie lee (el
+  // `tsc -p tsconfig.check.json` del repo lo marca como error si se declara).
+  const [, setCedulaPendingEmpowerlink] = useState(false);
   /** El proceso ya termino (o fallo con error). No hay nada que seguir. */
   const [cedulaAlreadyDone, setCedulaAlreadyDone] = useState(false);
+  /**
+   * El nombre y el apellido vinieron de la cedula (CNE o CedulaVE). El campo se
+   * deja fijo: es el dato que se acaba de confirmar contra el documento, y
+   * reescribirlo a mano es la forma mas facil de que la postulacion quede
+   * guardada a nombre de otra persona. Si la consulta no trajo nombre, queda
+   * editable como antes.
+   */
+  const [nombreBloqueado, setNombreBloqueado] = useState(false);
+  /**
+   * El aviso de error. Vive al final del formulario, debajo de la tarjeta del
+   * paso, asi que en pantallas de celular puede quedar fuera de vista: este ref
+   * es para poder llevar la pantalla hasta el cuando algo no deja avanzar.
+   */
+  const errorRef = useRef<HTMLDivElement>(null);
 
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
@@ -359,6 +376,22 @@ export default function App() {
     []
   );
 
+  /**
+   * El campo de cedula del paso 3 es un espejo del paso 0, que es el que se
+   * verifico.
+   *
+   * Sin esta sincronizacion, el input muestra "V-12345678" mientras
+   * `step2_id_number` sigue vacio -el valor sale de `cedulaCanonical`-, y
+   * `validateStep1` corta con "Este campo es obligatorio" sobre una cedula que
+   * el candidato si escribio. Con el espejo, los dos son siempre el mismo dato.
+   */
+  useEffect(() => {
+    const digitos = form.step0_cedula.replace(/\D/g, "");
+    if (digitos.length < 6) return;
+    const canonica = `${form.step0_cedula_nacionalidad}-${digitos}`;
+    if (form.step2_id_number !== canonica) update({ step2_id_number: canonica });
+  }, [form.step0_cedula, form.step0_cedula_nacionalidad, form.step2_id_number, update]);
+
   // ------------------------------------------------------------------
   // Paso 0 · Cedula
   // ------------------------------------------------------------------
@@ -420,6 +453,9 @@ export default function App() {
     setCedulaAlreadyDone(false);
     setCedulaPendingEmpowerlink(false);
     setError(null);
+    // Cada consulta decide de nuevo si el nombre queda fijo: si el padron no
+    // contesta, el candidato tiene que poder escribirlo.
+    setNombreBloqueado(false);
 
     const found = await findRecruitByCedula(
       supabase,
@@ -507,6 +543,9 @@ export default function App() {
       if (municipio) parche.step2_municipio = municipio.nombre;
       if (parroquia) parche.step2_parroquia = parroquia.nombre;
       update(parche);
+      // El nombre sale del padron: se deja fijo en el paso 3 y el candidato solo
+      // lo ve escrito en el saludo y en el formulario.
+      setNombreBloqueado(Boolean(pf.fullName));
     }
 
     // Sin nombre (la cedula no esta en el padron) el saludo va sin el. Es
@@ -625,6 +664,12 @@ export default function App() {
     if (verdict.veredicto !== "ok") {
       setError(mensajeBloqueo(choice, verdict));
       setDeviceChecking(false);
+      // El aviso de error se dibuja al final del formulario, debajo de la
+      // tarjeta del paso: en un celular puede quedar fuera de la pantalla. Se
+      // espera un instante para que React lo haya pintado y se baja hasta el.
+      setTimeout(() => {
+        errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 120);
       return;
     }
     update({
@@ -636,8 +681,11 @@ export default function App() {
       step0_device_verification: verdict.verificacion,
     });
     setDeviceChecking(false);
-    // Salta al aviso de dispositivo (paso 2). El 0 y el 1 ya quedaron atrás.
-    setTimeout(() => setStep(2), 400);
+    // El equipo es el correcto: se entra solo a los datos personales (paso 3).
+    // Antes esto volvia al paso 2, que es la pantalla en la que ya estaba el
+    // candidato, asi que no pasaba nada visible y parecia que el boton no
+    // funcionaba.
+    setTimeout(() => setStep(3), AUTO_ADVANCE_MS);
   }, [update]);
 
   /** El paso 0 (cedula) solo pide 6 digitos: la validacion real la hace el RPC. */
@@ -1378,12 +1426,24 @@ export default function App() {
             <div className="space-y-4">
               <div>
                 <label className="label block mb-1">{I18N.fullName}</label>
+                {/* Cuando el nombre vino del padron se muestra fijo: se acaba de
+                    confirmar contra la cedula y reescribirlo a mano es la forma
+                    mas facil de que la postulacion quede a nombre de otra
+                    persona. Si la consulta no trajo nada, queda editable. */}
                 <input
                   className="field"
                   placeholder={I18N.fullNamePh}
                   value={form.step2_full_name}
+                  readOnly={nombreBloqueado}
+                  disabled={nombreBloqueado}
+                  style={nombreBloqueado ? { opacity: 0.75 } : undefined}
                   onChange={(e) => update({ step2_full_name: e.target.value })}
                 />
+                {nombreBloqueado && (
+                  <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+                    Lo tomamos de tu cédula.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="label block mb-1">{I18N.idNumber}</label>
@@ -1925,6 +1985,7 @@ export default function App() {
 
         {error && (
           <div
+            ref={errorRef}
             className="mt-4 p-4 rounded-xl text-sm"
             style={{
               background: "rgba(192,38,78,0.12)",

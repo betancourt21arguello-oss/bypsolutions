@@ -1,0 +1,52 @@
+
+ ⛅️ wrangler 4.123.0 (update available 4.142.0)
+───────────────────────────────────────────────
+✨ Parsed 7 valid redirect rules.
+The redirect rule /portal-app → 200 /portal-app/index.html could be made more performant by bringing it above any lines with splats or placeholders.
+The redirect rule /ingreso → 200 /ingreso/index.html could be made more performant by bringing it above any lines with splats or placeholders.
+The redirect rule /firebaseai/app.js → 200 /firebaseai/app.js could be made more performant by bringing it above any lines with splats or placeholders.
+The redirect rule /firebaseai → 200 /firebaseai/index.html could be made more performant by bringing it above any lines with splats or placeholders.
+✨ Parsed 11 valid header rules.
+Using secrets defined in .env
+Your Worker has access to the following bindings:
+Binding                                                                             Resource                  Mode
+env.CF_PAGES ("1")                                                                  Environment Variable      local
+env.CF_PAGES_BRANCH ("main")                                                        Environment Variable      local
+env.CF_PAGES_COMMIT_SHA ("e2405aec1f8ff749ec3d6f661a11c28d01bd3...")                Environment Variable      local
+env.CF_PAGES_URL ("https://e2405aec.byp-solutions.pages....")                       Environment Variable      local
+env.APP_NAME ("(hidden)")                                                           Environment Variable      local
+env.VITE_SUPABASE_URL ("(hidden)")                                                  Environment Variable      local
+env.VITE_SUPABASE_ANON_KEY ("(hidden)")                                             Environment Variable      local
+env.VITE_GOOGLE_SHEET_ID ("(hidden)")                                               Environment Variable      local
+env.VITE_GOOGLE_APPS_SCRIPT_URL ("(hidden)")                                        Environment Variable      local
+env.VITE_GOOGLE_APPS_SCRIPT_TOKEN ("(hidden)")                                      Environment Variable      local
+env.SUPABASE_ACCESS_TOKEN ("(hidden)")                                              Environment Variable      local
+env.TEMP_PASSWORD ("(hidden)")                                                      Environment Variable      local
+env.SUPABASE_SECRET_KEY ("(hidden)")                                                Environment Variable      local
+env.SUPABASE_SERVICE_ROLE_KEY ("(hidden)")                                          Environment Variable      local
+env.NEXT_PUBLIC_SUPABASE_URL ("(hidden)")                                           Environment Variable      local
+env.NEXT_PUBLIC_SUPABASE_ANON_KEY ("(hidden)")                                      Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8788
+[wrangler:info] GET /cedula-ve 200 OK (46ms)
+[wrangler:info] GET /cedula-ve 200 OK (197ms)
+[wrangler:info] GET /cedula-ve 200 OK (3036ms)
+[wrangler:info] GET /aitrainer/apply/ 200 OK (45ms)
+[wrangler:info] GET /ruta-que-no-existe 200 OK (31ms)
+[wrangler:info] GET /empowerlink/ 200 OK (766ms)
+[wrangler:info] GET / 200 OK (29ms)
+[wrangler:info] GET /aitrainer/apply/ 200 OK (44ms)
+[wrangler:info] GET /aitrainer/apply/favicon-DbiUoRr3.ico 200 OK (30ms)
+[wrangler:info] GET /empowerlink/validacion.html 200 OK (636ms)
+[wrangler:info] GET /empowerlink/assets/js/analytics.js 200 OK (96ms)
+[wrangler:info] GET /empowerlink/assets/img/icono.png 200 OK (246ms)
+[wrangler:info] GET /empowerlink/assets/img/logo.png 200 OK (259ms)
+[wrangler:info] GET /empowerlink/assets/js/supabase.js 200 OK (266ms)
+[wrangler:info] GET /aitrainer/apply/ 200 OK (92ms)
+[wrangler:info] GET /aitrainer/apply/favicon-DbiUoRr3.ico 200 OK (29ms)
+[wrangler:info] GET /empowerlink/validacion.html 200 OK (1882ms)
+[wrangler:info] GET /empowerlink/assets/js/analytics.js 200 OK (151ms)
+[wrangler:info] GET /empowerlink/assets/img/logo.png 200 OK (339ms)
+[wrangler:info] GET /empowerlink/assets/js/supabase.js 200 OK (365ms)
+[wrangler:info] GET /empowerlink/assets/img/icono.png 200 OK (377ms)

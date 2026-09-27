@@ -1,0 +1,106 @@
+▲ [WARNING] Duplicate key "build:quiz" in object literal [duplicate-object-key]
+
+    package.json:39:4:
+      39 │     "build:quiz": "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     ~~~~~~~~~~~~
+
+  The original key "build:quiz" is here:
+
+    package.json:30:4:
+      30 │     "build:quiz": "npm --prefix aitrainer/quiz run build",
+         ╵     ~~~~~~~~~~~~
+
+▲ [WARNING] Duplicate key "build:quiz" in object literal [duplicate-object-key]
+
+    package.json:39:4:
+      39 │     "build:quiz": "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     ~~~~~~~~~~~~
+
+  The original key "build:quiz" is here:
+
+    package.json:30:4:
+      30 │     "build:quiz": "npm --prefix aitrainer/quiz run build",
+         ╵     ~~~~~~~~~~~~
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mDuplicate key "build:quiz" in object literal[0m [duplicate-object-key]
+
+    ../package.json:39:4:
+[37m      39 │     [32m"build:quiz"[37m: "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     [32m~~~~~~~~~~~~[0m
+
+  The original key "build:quiz" is here:
+
+    ../package.json:30:4:
+[37m      30 │     [32m"build:quiz"[37m: "npm --prefix aitrainer/quiz run build",
+         ╵     [32m~~~~~~~~~~~~[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mFound 12 invalid redirect rules:[0m
+
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:6 | /invoice/* /invoice/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:9 | /track/* /track/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:12 | /crm/* /crm/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:18 | /aitrainer/crm/* /aitrainer/crm/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:21 | /aitrainer/reclutador/* /aitrainer/reclutador/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:31 | /portal-app/* /portal-app/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:34 | /aitrainer/apply/* /aitrainer/apply/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:37 | /form/* /form/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:41 | /ingreso/ /ingreso/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:42 | /ingreso/* /ingreso/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:50 | /firebaseai/* /firebaseai/index.html 200
+  
+  ▶︎ Infinite loop detected in this rule and has been ignored. This will cause a redirect to strip `.html` or `/index` and end up triggering this rule again. Please fix or remove this rule to silence this warning.
+      at dist\_redirects:53 | /* /index.html 200
+  
+  
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mDuplicate key "build:quiz" in object literal[0m [duplicate-object-key]
+
+    package.json:39:4:
+[37m      39 │     [32m"build:quiz"[37m: "npm --prefix aitrainer/quiz install && npm --pr...
+         ╵     [32m~~~~~~~~~~~~[0m
+
+  The original key "build:quiz" is here:
+
+    package.json:30:4:
+[37m      30 │     [32m"build:quiz"[37m: "npm --prefix aitrainer/quiz run build",
+         ╵     [32m~~~~~~~~~~~~[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mcedula-ve: el CNE no respondio: http://www.cne.gob.ve/web/registro_electoral/ce.php?nacionalidad=V&cedula=20077927 Error[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mcedula-ve: el CNE no respondio: http://www.cne.gov.ve/web/registro_electoral/ce.php?nacionalidad=V&cedula=20077927 Error[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mcedula-ve: el CNE no respondio: http://www.cne.gov.ve/web/registro_electoral/ce.php?nacionalidad=V&cedula=20077927 Error[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mcedula-ve: el CNE no respondio: http://200.44.45.5/web/registro_electoral/ce.php?nacionalidad=V&cedula=20077927 AbortError[0m
+
+
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mcedula-ve: sin respuesta del CNE y faltan CEDULA_APP_ID/CEDULA_TOKEN; se sigue sin autocompletar[0m
+
+
