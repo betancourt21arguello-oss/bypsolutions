@@ -1,5 +1,0 @@
-# SPA routing para la nueva ruta del registro de candidatos
-/aitrainer/apply/*  /aitrainer/apply/index.html  200
-
-# Evitar mezcla con la ruta vieja
-/portal-app/*  /aitrainer/apply/:splat  301
