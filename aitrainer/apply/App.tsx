@@ -1085,6 +1085,24 @@ export default function App() {
                 {I18N.cedulaGoEmpowerlink} <ArrowRight size={16} />
               </button>
             )}
+
+            {/*
+              En cuanto termina una busqueda este es el unico camino de salida
+              del paso 0, porque el pie de pagina se oculta aca para no poner
+              dos botones que parecen lo mismo. La condicion es `cedulaNotice` y
+              no `cedulaHit`: tambien tiene que aparecer cuando la cedula NO
+              existe, que es el caso mas comun, o el postulante nuevo se queda
+              sin forma de llegar al paso del correo.
+            */}
+            {cedulaNotice && !cedulaAlreadyDone && (
+              <button
+                type="button"
+                className="btn btn-primary w-full justify-center mt-3"
+                onClick={next}
+              >
+                {cedulaHit ? I18N.cedulaContinue : I18N.emailTitle} <ArrowRight size={16} />
+              </button>
+            )}
           </div>
         )}
 
