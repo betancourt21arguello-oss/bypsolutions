@@ -91,15 +91,14 @@ const I18N: Record<string, string> = {
     "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
   allianceNote: "Este es un proyecto en Alianza con EmpowerLink BPO",
   cedulaTitle: "Cédula de identidad",
-  cedulaIntro: "Para iniciar tu registro introduce tu cédula de identidad.",
+  cedulaIntro: "Inicia tu registro con tu número de cédula de identidad de Venezuela.",
+  cedulaHello: "Hola",
   cedulaLabel: "Cédula de identidad",
   cedulaPh: "12345678",
   cedulaNationality: "Nacionalidad",
   cedulaVerify: "Continuar",
   cedulaVerifying: "Verificando…",
   cedulaTooShort: "La cédula tiene al menos 6 dígitos.",
-  cedulaNotFound: "Cédula verificada. Te faltan algunos datos, sigue con tu correo.",
-  cedulaNotFoundAutofill: "Cédula verificada. Completamos tu nombre y ubicación con el padrón.",
   cedulaFoundNew: "Ya estás registrado. Cargaremos lo que habías enviado.",
   cedulaFoundDone:
     "Esta cédula ya completó todo el proceso, incluida la cuenta de EmpowerLink. Contacta a tu supervisor si necesitas algún cambio.",
@@ -271,8 +270,6 @@ export default function App() {
   const [cedulaNotice, setCedulaNotice] = useState<string | null>(null);
   /** Postulacion previa hallada por cedula, si la hubo. */
   const [cedulaHit, setCedulaHit] = useState<RecruitRecord | null>(null);
-  /** La API de CedulaVE trajo nombre y ubicacion aunque no exista la postulacion. */
-  const [cedulaAutofill, setCedulaAutofill] = useState(false);
   /**
    * La cedula tiene datos pero `empowerlink_account_created_at` esta en NULL:
    * le falta la segunda parte. Se le lleva directo a la pantalla de EmpowerLink
@@ -420,7 +417,6 @@ export default function App() {
     setCedulaBusy(true);
     setCedulaNotice(null);
     setCedulaHit(null);
-    setCedulaAutofill(false);
     setCedulaAlreadyDone(false);
     setCedulaPendingEmpowerlink(false);
     setError(null);
@@ -483,12 +479,19 @@ export default function App() {
       return;
     }
 
-    // No hay postulacion previa. Se intenta el padron externo solo para
-    // autocompletar; que falle o responda "no existe" es lo mismo para el
-    // candidato, asi que se resuelven en el mismo bloque.
+    // Cedula nueva: no hay postulacion previa. Se consulta el padron para
+    // autocompletar y, sobre todo, para poder saludar por su nombre.
+    //
+    // Lo que NO se le dice es que se comprobo que no existe su registro. Para
+    // quien esta empezando de cero eso no es informacion util, y en el peor
+    // caso suena a "ya lo buscamos y no hay nada tuyo aqui". Lo que se muestra
+    // es un saludo, que es lo unico que la persona espera ver.
     const ve = await validateCedulaVE(form.step0_cedula_nacionalidad, digitos);
+
+    let nombre = "";
     if (ve.success && ve.data) {
       const pf = prefillFromCedulaVE(ve.data);
+      nombre = pf.fullName;
 
       // La API y las listas del formulario escriben los lugares distinto, y un
       // valor que no esta en el `<select>` deja el campo en blanco aunque se
@@ -504,18 +507,16 @@ export default function App() {
       if (municipio) parche.step2_municipio = municipio.nombre;
       if (parroquia) parche.step2_parroquia = parroquia.nombre;
       update(parche);
-
-      // "autocompletar" solo si de verdad se cargo algo, para no prometer un
-      // ahorro de escritura que no ocurrio.
-      const relleno = Object.keys(parche).length > 0;
-      setCedulaAutofill(relleno);
-      setCedulaNotice(relleno ? I18N.cedulaNotFoundAutofill : I18N.cedulaNotFound);
-    } else {
-      setCedulaNotice(I18N.cedulaNotFound);
     }
 
+    // Sin nombre (la cedula no esta en el padron) el saludo va sin el. Es
+    // preferible un "Hola" a secas a inventar un nombre o a mostrar un guion.
+    setCedulaNotice(
+      nombre ? `${I18N.cedulaHello}, ${nombre}` : I18N.cedulaHello
+    );
+
     setCedulaBusy(false);
-    // Cedula nueva: el paso siguiente es el correo, y se entra solo.
+    // El paso siguiente es el correo, y se entra solo.
     setTimeout(() => setStep(1), AUTO_ADVANCE_MS);
   }, [form.step0_cedula, form.step0_cedula_nacionalidad, precargarDesde, supabase, update]);
 
@@ -1115,7 +1116,6 @@ export default function App() {
                       // Cualquier cambio invalida lo que se habia buscado antes.
                       setCedulaHit(null);
                       setCedulaNotice(null);
-                      setCedulaAutofill(false);
                       setCedulaAlreadyDone(false);
                       setCedulaPendingEmpowerlink(false);
                     }}
@@ -1145,7 +1145,25 @@ export default function App() {
               </button>
             </form>
 
-            {cedulaNotice && !error && (
+            {/*
+              El saludo de cédula nueva ("Hola, Maria") se muestra como
+              saludo: sin caja de color y centrado. En una caja verde de
+              "confirmado" se leeria como una notificacion del sistema, que es
+              justo lo que se quiere evitar. Los casos que SI son un
+              resultado de una consulta (ya registrado, proceso terminado)
+              siguen en su caja, porque ahi el color si comunica algo.
+            */}
+            {cedulaNotice && !error && !cedulaHit && !cedulaAlreadyDone && (
+              <p
+                className="mt-5 text-center text-lg font-bold grad-text"
+                role="status"
+                aria-live="polite"
+              >
+                {cedulaNotice}
+              </p>
+            )}
+
+            {cedulaNotice && !error && (cedulaHit || cedulaAlreadyDone) && (
               <div
                 className="mt-4 p-3 rounded-xl text-sm"
                 role="status"
@@ -1156,20 +1174,15 @@ export default function App() {
                         background: "rgba(199,119,0,0.12)",
                         border: "1px solid rgba(199,119,0,0.3)",
                       }
-                    : cedulaHit || cedulaAutofill
-                      ? {
-                          background: "rgba(22,163,107,0.12)",
-                          border: "1px solid rgba(22,163,107,0.28)",
-                        }
-                      : { background: "rgba(255,255,255,0.6)", border: "1px solid var(--line)" }
+                    : {
+                        background: "rgba(22,163,107,0.12)",
+                        border: "1px solid rgba(22,163,107,0.28)",
+                      }
                 }
               >
                 <p>{cedulaNotice}</p>
                 {cedulaHit?.full_name && (
                   <p className="mt-1 font-semibold">{cedulaHit.full_name}</p>
-                )}
-                {cedulaAutofill && form.step2_full_name && (
-                  <p className="mt-1 font-semibold">{form.step2_full_name}</p>
                 )}
               </div>
             )}
