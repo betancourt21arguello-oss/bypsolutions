@@ -1100,7 +1100,7 @@ export default function App() {
                 className="btn btn-primary w-full justify-center mt-3"
                 onClick={next}
               >
-                {cedulaHit ? I18N.cedulaContinue : I18N.emailTitle} <ArrowRight size={16} />
+                {I18N.saveAndContinue} <ArrowRight size={16} />
               </button>
             )}
           </div>
