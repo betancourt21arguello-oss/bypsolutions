@@ -118,6 +118,10 @@ export interface RecruitRecord {
   refer_id: string | null;
   recruiter_id: string | null;
   empowerlink_registration_status: string | null;
+  empowerlink_registration_started_at: string | null;
+  empowerlink_registration_attempts: number | null;
+  empowerlink_registration_error: string | null;
+  empowerlink_registration_org: string | null;
   empowerlink_account_created_at: string | null;
   empowerlink_email_sent_at: string | null;
 }
@@ -162,11 +166,16 @@ export async function findRecruitByCedula(
 }
 
 /**
- * Paso 0b: el correo ya esta atado a otra cedula?
+ * Paso 0b: el correo ya esta atado a otra cedula, y si no, a quien.
  *
- * El RPC `check_email_cedula_binding` (migracion 00054) devuelve solo tres
- * valores y a proposito NO devuelve la fila del tercero: asi el paso 0b puede
- * frenar un cruce de identidades sin volverse un buscador de PII ajena.
+ * El RPC `check_email_cedula_binding` (migracion 00055) devuelve la fila
+ * completa SOLO cuando la cedula tambien coincide. Cuando el correo pertenece
+ * a otra cedula, las columnas de PII vienen en NULL y lo unico que se sabe es
+ * que hay un conflicto.
+ *
+ * Esa asimetria es a proposito: permite cargarle los datos a quien esta
+ * volviendo a su propio registro sin darle a nadie la fila de un tercero solo
+ * por escribir un correo.
  *
  * `cedulaMatches` solo tiene sentido cuando `emailTaken` es `true`.
  */
@@ -174,6 +183,8 @@ export interface EmailBinding {
   emailTaken: boolean;
   cedulaMatches: boolean;
   storedIdNumber: string | null;
+  /** La postulacion hallada, o null si el correo es de otra cedula. */
+  recruit: RecruitRecord | null;
 }
 
 export async function checkEmailCedulaBinding(
@@ -181,7 +192,12 @@ export async function checkEmailCedulaBinding(
   email: string,
   cedula: string
 ): Promise<EmailBinding> {
-  const vacio: EmailBinding = { emailTaken: false, cedulaMatches: false, storedIdNumber: null };
+  const vacio: EmailBinding = {
+    emailTaken: false,
+    cedulaMatches: false,
+    storedIdNumber: null,
+    recruit: null,
+  };
   if (!supabase) return vacio;
 
   const correo = email.trim().toLowerCase();
@@ -200,10 +216,44 @@ export async function checkEmailCedulaBinding(
   const fila = Array.isArray(data) ? data[0] : data;
   if (!fila) return vacio;
 
+  const cedulaMatches = Boolean(fila.cedula_matches);
+  // Si el servidor no devolvio id es que no era la misma persona. No se
+  // intenta reconstruir la fila a mano: se respeta la decision del servidor.
+  const recruit =
+    cedulaMatches && fila.recruit_id
+      ? {
+          id: String(fila.recruit_id),
+          id_number: fila.stored_id_number ?? null,
+          full_name: fila.full_name ?? null,
+          email: fila.recruit_email ?? null,
+          whatsapp: fila.whatsapp ?? null,
+          birth_date: fila.birth_date ?? null,
+          address: fila.address ?? null,
+          estado: fila.estado ?? null,
+          municipio: fila.municipio ?? null,
+          parroquia: fila.parroquia ?? null,
+          zoom_office: fila.zoom_office ?? null,
+          business_name: fila.business_name ?? null,
+          referred_by: fila.referred_by ?? null,
+          refer_id: fila.refer_id ?? null,
+          recruiter_id: fila.recruiter_id ?? null,
+          empowerlink_registration_status: fila.empowerlink_registration_status ?? null,
+          empowerlink_registration_started_at:
+            fila.empowerlink_registration_started_at ?? null,
+          empowerlink_registration_attempts:
+            fila.empowerlink_registration_attempts ?? null,
+          empowerlink_registration_error: fila.empowerlink_registration_error ?? null,
+          empowerlink_registration_org: fila.empowerlink_registration_org ?? null,
+          empowerlink_account_created_at: fila.empowerlink_account_created_at ?? null,
+          empowerlink_email_sent_at: fila.empowerlink_email_sent_at ?? null,
+        }
+      : null;
+
   return {
     emailTaken: Boolean(fila.email_taken),
-    cedulaMatches: Boolean(fila.cedula_matches),
+    cedulaMatches,
     storedIdNumber: fila.stored_id_number ?? null,
+    recruit,
   };
 }
 

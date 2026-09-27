@@ -70,6 +70,19 @@ type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | "empowerlink" | "submitting" | "done" | 
 /** Cuantos pasos hay que ver en la barra. Coincide con los numeros de arriba. */
 const TOTAL_STEPS = 7;
 
+/**
+ * Pausa antes de cambiar de pantalla sola.
+ *
+ * Los pasos 0 y 1 se consultan contra el servidor, y cuando responden hay que
+ * darle tiempo a la persona a leer el resultado. Saltar de inmediato hace que
+ * el mensaje "ya estás registrado" o "esa cédula ya terminó" no llegue a verse
+ * nunca, y en el caso del cruce es peor: el avance automático se pierde y la
+ * persona cree que si pudo pasar.
+ *
+ * Suficiente para leer una linea, corto para que no se sienta un tirón.
+ */
+const AUTO_ADVANCE_MS = 1400;
+
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
   tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
@@ -77,40 +90,34 @@ const I18N: Record<string, string> = {
   welcomeSubtitle:
     "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
   allianceNote: "Este es un proyecto en Alianza con EmpowerLink BPO",
-  cedulaTitle: "¿Ya te habías postulado?",
-  cedulaIntro:
-    "Escribe tu cédula y buscamos tu registro anterior para que no tengas que llenar todo de nuevo.",
+  cedulaTitle: "Cédula de identidad",
+  cedulaIntro: "Para iniciar tu registro introduce tu cédula de identidad.",
   cedulaLabel: "Cédula de identidad",
   cedulaPh: "12345678",
   cedulaNationality: "Nacionalidad",
-  cedulaVenezuela: "Venezolana (V)",
-  cedulaForeign: "Extranjera (E)",
-  cedulaVerify: "Buscar mi registro",
-  cedulaVerifying: "Buscando…",
+  cedulaVerify: "Continuar",
+  cedulaVerifying: "Verificando…",
   cedulaTooShort: "La cédula tiene al menos 6 dígitos.",
-  cedulaNotFound:
-    "No encontramos un registro con esa cédula. Continúa con el formulario y crea el tuyo.",
-  cedulaNotFoundAutofill: "No encontramos un registro con esa cédula, pero pudimos leerla del padrón y vamos a ahorro de escribir tus datos.",
-  cedulaFoundNew: "Ya tienes un registro con nosotros. Te precargamos lo que ya habías enviado.",
-  cedulaFoundPending: "Ya estás registrado y tu cuenta de EmpowerLink está creada. Te llevamos directo a esa pantalla.",
-  cedulaContinue: "Continuar con el formulario",
-  cedulaGoEmpowerlink: "Ir a EmpowerLink",
-  cedulaLoadingFailed:
-    "No pudimos consultar en este momento. Puedes continuar igual y escribir tus datos.",
-  emailTitle: "¿Cuál es tu correo?",
-  emailIntro:
-    "No encontramos tu cédula, así que creamos tu registro desde cero. Con el correo te avisamos cada paso.",
+  cedulaNotFound: "Cédula verificada. Te faltan algunos datos, sigue con tu correo.",
+  cedulaNotFoundAutofill: "Cédula verificada. Completamos tu nombre y ubicación con el padrón.",
+  cedulaFoundNew: "Ya estás registrado. Cargaremos lo que habías enviado.",
+  cedulaFoundDone:
+    "Esta cédula ya completó todo el proceso, incluida la cuenta de EmpowerLink. Contacta a tu supervisor si necesitas algún cambio.",
+  cedulaFoundPending:
+    "Ya tienes tu registro, solo falta crear tu cuenta en EmpowerLink. Te llevamos directo ahí.",
+  cedulaFoundError:
+    "Tu registro anterior tuvo un problema al crear la cuenta de EmpowerLink. Contacta a tu supervisor para que lo revisen.",
+  emailTitle: "¿Cuál es tu email?",
+  emailIntro: "Para avisarte cada paso de tu registro necesitamos tu correo.",
   emailLabel: "Correo electrónico",
   emailPh: "tu@correo.com",
-  emailVerify: "Verificar correo",
+  emailVerify: "Continuar",
   emailVerifying: "Verificando…",
   emailInvalid: "Escribe un correo válido.",
   emailTakenOtherCedula:
-    "Ese correo ya está registrado con otra cédula. Escríbele a tu reclutador para que lo revisen.",
-  emailTakenSameCedula: "Ese correo ya es el de tu cédula. Continuamos.",
+    "Ese correo ya está registrado con otra cédula. Contacta a tu supervisor para que lo revisen.",
+  emailTakenSameCedula: "Ya está registrado con tu cédula. Continuamos.",
   emailFree: "Correo listo. Continuamos con tus datos.",
-  emailCheckFailed:
-    "No pudimos verificar el correo. Continúa igual; lo confirmaremos al final.",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
   deviceDisclaimerBody:
     "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo. ¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
@@ -266,7 +273,13 @@ export default function App() {
   const [cedulaHit, setCedulaHit] = useState<RecruitRecord | null>(null);
   /** La API de CedulaVE trajo nombre y ubicacion aunque no exista la postulacion. */
   const [cedulaAutofill, setCedulaAutofill] = useState(false);
-  /** Suspende el avance cuando la cedula ya tiene la cuenta de EmpowerLink lista. */
+  /**
+   * La cedula tiene datos pero `empowerlink_account_created_at` esta en NULL:
+   * le falta la segunda parte. Se le lleva directo a la pantalla de EmpowerLink
+   * con lo que ya habia enviado.
+   */
+  const [cedulaPendingEmpowerlink, setCedulaPendingEmpowerlink] = useState(false);
+  /** El proceso ya termino (o fallo con error). No hay nada que seguir. */
   const [cedulaAlreadyDone, setCedulaAlreadyDone] = useState(false);
 
   const [emailBusy, setEmailBusy] = useState(false);
@@ -409,6 +422,7 @@ export default function App() {
     setCedulaHit(null);
     setCedulaAutofill(false);
     setCedulaAlreadyDone(false);
+    setCedulaPendingEmpowerlink(false);
     setError(null);
 
     const found = await findRecruitByCedula(
@@ -422,17 +436,50 @@ export default function App() {
       if (found.email) update({ step1_email: found.email });
       precargarDesde(found);
 
-      // Si la cuenta de EmpowerLink ya esta creada, repetir el formulario solo
-      // genera una postulacion duplicada. Se corta el avance y se le manda a la
-      // pantalla que corresponde.
+      // Los campos empowerlink_* del registro dicen en que parte del proceso
+      // quedo esta persona. No son adorno: cada uno cambia a donde se le manda.
+      //
+      //   account_created_at con valor -> proceso completo. Reenviar el
+      //     formulario solo genera una postulacion duplicada.
+      //   registration_error con valor -> el intento de alta fallo. Volver a
+      //     pedirle los datos no lo arregla; necesita una persona.
+      //   account_created_at NULL, con datos -> le falta la segunda parte, que
+      //     es la cuenta de EmpowerLink. Se le lleva ahi con los datos ya
+      //     cargados.
+      //   account_created_at NULL, sin datos -> registro a medio hacer. Se
+      //     sigue por el formulario normal.
       if (found.empowerlink_account_created_at) {
         setCedulaAlreadyDone(true);
-        setCedulaNotice(I18N.cedulaFoundPending);
-      } else {
-        setCedulaNotice(I18N.cedulaFoundNew);
+        setCedulaNotice(I18N.cedulaFoundDone);
+        setCedulaBusy(false);
+        return;
       }
 
+      if (found.empowerlink_registration_error) {
+        setCedulaAlreadyDone(true);
+        setCedulaNotice(I18N.cedulaFoundError);
+        setCedulaBusy(false);
+        return;
+      }
+
+      const tieneDatos = Boolean(
+        found.full_name || found.whatsapp || found.address || found.estado
+      );
+      if (tieneDatos) {
+        // Ya hizo la parte de datos. Lo que falta es el alta en EmpowerLink, y
+        // el asistente de esa pantalla rellena solo con lo que se le pasa.
+        setCedulaPendingEmpowerlink(true);
+        setCedulaNotice(I18N.cedulaFoundPending);
+        setCedulaBusy(false);
+        // Ya hizo la parte de datos: lo unico que falta es la cuenta. Se entra
+        // directo a esa pantalla, que le rellena los campos sola.
+        setTimeout(() => setStep("empowerlink"), AUTO_ADVANCE_MS);
+        return;
+      }
+
+      setCedulaNotice(I18N.cedulaFoundNew);
       setCedulaBusy(false);
+      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
       return;
     }
 
@@ -468,6 +515,8 @@ export default function App() {
     }
 
     setCedulaBusy(false);
+    // Cedula nueva: el paso siguiente es el correo, y se entra solo.
+    setTimeout(() => setStep(1), AUTO_ADVANCE_MS);
   }, [form.step0_cedula, form.step0_cedula_nacionalidad, precargarDesde, supabase, update]);
 
   // ------------------------------------------------------------------
@@ -506,17 +555,65 @@ export default function App() {
 
     update({ step1_email: correo, step2_email: correo });
 
+    // Tres salidas, y solo una frena:
+    //   - el correo es nuevo             -> se crea el registro, sigue el formulario
+    //   - es la misma cedula             -> se le cargan sus datos, como cuando
+    //                                       la cedula si existia
+    //   - pertenece a otra cedula       -> cruce, se dice que hable con su
+    //                                       supervisor y no se sigue
     if (!binding.emailTaken) {
       setEmailNotice(I18N.emailFree);
-    } else if (binding.cedulaMatches) {
-      setEmailNotice(I18N.emailTakenSameCedula);
-    } else {
-      setEmailBlocked(true);
-      setEmailNotice(I18N.emailTakenOtherCedula);
+      setEmailBusy(false);
+      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
+      return;
     }
 
+    if (binding.cedulaMatches) {
+      setEmailNotice(I18N.emailTakenSameCedula);
+      if (binding.recruit) {
+        // El correo lo trajo a un registro que la busqueda por cedula no
+        // encuentra. Ocurre cuando la cedula esta guardada con otro formato
+        // raro, o cuando la postulacion se creo desde otro canal. Mismo
+        // tratamiento que un acierto por cedula.
+        setCedulaHit(binding.recruit);
+        precargarDesde(binding.recruit);
+
+        if (binding.recruit.empowerlink_account_created_at) {
+          setCedulaAlreadyDone(true);
+          setEmailNotice(I18N.cedulaFoundDone);
+          setEmailBusy(false);
+          return;
+        }
+        if (binding.recruit.empowerlink_registration_error) {
+          setCedulaAlreadyDone(true);
+          setEmailNotice(I18N.cedulaFoundError);
+          setEmailBusy(false);
+          return;
+        }
+
+        const tieneDatos = Boolean(
+          binding.recruit.full_name ||
+            binding.recruit.whatsapp ||
+            binding.recruit.address ||
+            binding.recruit.estado
+        );
+        if (tieneDatos) {
+          setCedulaPendingEmpowerlink(true);
+          setEmailNotice(I18N.cedulaFoundPending);
+          setEmailBusy(false);
+          setTimeout(() => setStep("empowerlink"), AUTO_ADVANCE_MS);
+          return;
+        }
+      }
+      setEmailBusy(false);
+      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
+      return;
+    }
+
+    setEmailBlocked(true);
+    setEmailNotice(I18N.emailTakenOtherCedula);
     setEmailBusy(false);
-  }, [form.step1_email, form.step0_cedula, supabase, update]);
+  }, [form.step1_email, form.step0_cedula, precargarDesde, supabase, update]);
 
   const handleDeviceChoice = useCallback(async (choice: PhoneChoice) => {
     setDeviceChecking(true);
@@ -1020,6 +1117,7 @@ export default function App() {
                       setCedulaNotice(null);
                       setCedulaAutofill(false);
                       setCedulaAlreadyDone(false);
+                      setCedulaPendingEmpowerlink(false);
                     }}
                   />
                 </div>
@@ -1076,31 +1174,21 @@ export default function App() {
               </div>
             )}
 
-            {cedulaAlreadyDone && (
-              <button
-                type="button"
-                className="btn btn-ghost w-full justify-center mt-3"
-                onClick={() => setStep("empowerlink")}
-              >
-                {I18N.cedulaGoEmpowerlink} <ArrowRight size={16} />
-              </button>
-            )}
-
             {/*
-              En cuanto termina una busqueda este es el unico camino de salida
-              del paso 0, porque el pie de pagina se oculta aca para no poner
-              dos botones que parecen lo mismo. La condicion es `cedulaNotice` y
-              no `cedulaHit`: tambien tiene que aparecer cuando la cedula NO
-              existe, que es el caso mas comun, o el postulante nuevo se queda
-              sin forma de llegar al paso del correo.
+              El avance lo hace solo la pantalla cuando la consulta responde
+              (AUTO_ADVANCE_MS). Este boton queda como red de seguridad para lo
+              que no depende del temporizador: si la persona prefiere no
+              esperar, si el auto-avance se perdio por un cambio de pestana, o
+              si esta usando lector de pantalla y no quiere que la pantalla le
+              cambie sola.
             */}
             {cedulaNotice && !cedulaAlreadyDone && (
               <button
                 type="button"
-                className="btn btn-primary w-full justify-center mt-3"
+                className="btn btn-ghost w-full justify-center mt-2 text-xs"
                 onClick={next}
               >
-                {I18N.saveAndContinue} <ArrowRight size={16} />
+                {I18N.saveAndContinue} <ArrowRight size={14} />
               </button>
             )}
           </div>
@@ -1146,7 +1234,7 @@ export default function App() {
               />
               <button
                 type="submit"
-                className="btn btn-ghost w-full justify-center mt-2"
+                className="btn btn-primary w-full justify-center mt-3"
                 disabled={emailBusy}
                 style={emailBusy ? { opacity: 0.6 } : undefined}
               >
@@ -1155,7 +1243,9 @@ export default function App() {
                     <span className="animate-spin">◌</span> {I18N.emailVerifying}
                   </>
                 ) : (
-                  I18N.emailVerify
+                  <>
+                    {I18N.emailVerify} <ArrowRight size={16} />
+                  </>
                 )}
               </button>
             </form>
@@ -1180,6 +1270,17 @@ export default function App() {
               >
                 {emailNotice}
               </div>
+            )}
+
+            {/* Red de seguridad del auto-avance. Ver nota en el pie de pagina. */}
+            {emailNotice && !emailBlocked && (
+              <button
+                type="button"
+                className="btn btn-ghost w-full justify-center mt-2 text-xs"
+                onClick={next}
+              >
+                {I18N.saveAndContinue} <ArrowRight size={14} />
+              </button>
             )}
           </div>
         )}
@@ -1823,14 +1924,16 @@ export default function App() {
         )}
 
         {/*
-          El paso 0 tiene su propio boton de ancho completo ("Buscar mi
-          registro") porque hace una consulta: poner un "Continuar" al lado
-          dejaria dos botones que parecen lo mismo y uno de los dos se
-          saltaria la busqueda. En el paso 1 si conviven, porque "Verificar
-          correo" y "Continuar" son cosas distintas y el estilo ghost del
-          primero ya marca cual manda.
+          Los pasos 0 y 1 NO muestran este pie. Cada uno tiene su propio boton de
+          ancho completo, que hace la consulta y despues avanza solo
+          (AUTO_ADVANCE_MS). Con el pie aparte quedarian dos "Continuar" a la
+          vista y no quedaria claro cual de los dos hace la consulta: el que
+          no la hace deja al postulante saltandose la verificacion.
+
+          El boton chico que si queda en el paso 0 y el 1 es la red de seguridad
+          del auto-avance, no un segundo camino.
         */}
-        {(step as number) >= 1 && (step as number) < totalSteps && (
+        {(step as number) >= 2 && (step as number) < totalSteps && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}
