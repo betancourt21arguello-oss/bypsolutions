@@ -704,7 +704,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .av2.c { background: rgba(251,191,36,.15); color: var(--amber); }
 .av2.d { background: rgba(244,63,94,.15); color: var(--accent-2); }
 
-/* Ranking podium â€” classic 2-1-3 layout */
+/* Ranking podium — classic 2-1-3 layout */
 .podium {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -933,7 +933,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .movement.down { color: var(--accent); }
 .movement.same { color: var(--text-3); }
 
-/* Rank rows (4th onwards) â€” clean + expandable */
+/* Rank rows (4th onwards) — clean + expandable */
 .rank-list { padding: 6px 4px; }
 .rank-row {
   display: flex;
@@ -1298,7 +1298,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .btn-mat-store span small { font-size: 10.5px; font-weight: 600; color: var(--m-text-3); letter-spacing: .04em; text-transform: uppercase; }
 .btn-mat-store span { font-size: 15px; }
 
-/* ============ MOBILE (Galaxy S23 â‰ˆ 360px) ============ */
+/* ============ MOBILE (Galaxy S23 ≈ 360px) ============ */
 @media (max-width: 1023px) {
   #app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; }
@@ -1616,7 +1616,7 @@ html[data-theme="light"] .pwa-install-banner {
 }
 .toggle.off .dot { background: #94a3b8; }
 
-/* Tracker de equipo: bloque de stats bajo el tÃ­tulo */
+/* Tracker de equipo: bloque de stats bajo el título */
 .tracker-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1649,7 +1649,7 @@ html[data-theme="light"] .pwa-install-banner {
   color: var(--text-3);
 }
 @media (max-width: 720px) {
-  /* 2x2 en vez de 1 columna: los KPIs siguen siendo legibles en mÃ³vil
+  /* 2x2 en vez de 1 columna: los KPIs siguen siendo legibles en móvil
      (el ajuste a 2 columnas vive en el bloque mobile del final). */
   .tracker-stats { grid-template-columns: 1fr 1fr; }
 }
@@ -1694,7 +1694,7 @@ html[data-theme="light"] .pwa-install-banner {
   background: rgba(96, 165, 250, .18);
 }
 
-/* Estado del agente cuando es clickeable (botÃ³n) */
+/* Estado del agente cuando es clickeable (botón) */
 .estado-chip-clickable {
   border: none;
   cursor: pointer;
@@ -1725,10 +1725,10 @@ html[data-theme="light"] .pwa-install-banner {
 }
 
 /* ============================================================
-   GLOBAL Â· Buscador, rail de supervisores y filtros
+   GLOBAL · Buscador, rail de supervisores y filtros
    ============================================================ */
 
-/* â”€â”€ Barra de herramientas (buscador + botÃ³n filtros) â”€â”€ */
+/* ── Barra de herramientas (buscador + botón filtros) ── */
 .g-toolbar { display: flex; gap: 8px; align-items: stretch; }
 .g-search {
   position: relative;
@@ -1838,7 +1838,7 @@ html[data-theme="light"] .pwa-install-banner {
 html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3); }
 .g-filters-btn:not(.on) .g-filters-count { background: var(--accent); color: #fff; }
 
-/* â”€â”€ Bloque de supervisores â”€â”€ */
+/* ── Bloque de supervisores ── */
 .g-sup-block {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1937,7 +1937,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 .g-sup.on .g-sup-txt em { opacity: .85; }
 .g-sup.is-sin .g-sup-av { opacity: .8; }
 
-/* â”€â”€ Panel de filtros â”€â”€ */
+/* ── Panel de filtros ── */
 .g-filter-panel { padding: 16px; }
 .g-filter-grid {
   display: grid;
@@ -2038,7 +2038,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
   pointer-events: none;
 }
 
-/* â”€â”€ Tokens de filtros activos â”€â”€ */
+/* ── Tokens de filtros activos ── */
 .g-tokens {
   display: flex;
   align-items: center;
@@ -2104,7 +2104,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 .g-clear:hover { color: var(--accent-2); border-color: var(--accent); }
 .g-clear svg { width: 13px; height: 13px; stroke: currentColor; }
 
-/* â”€â”€ Error â”€â”€ */
+/* ── Error ── */
 .g-error {
   display: flex;
   align-items: flex-start;
@@ -2140,7 +2140,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 }
 .g-error-btn:hover { filter: brightness(1.1); }
 
-/* â”€â”€ Grupos por supervisor (acordeÃ³n) â”€â”€ */
+/* ── Grupos por supervisor (acordeón) ── */
 .g-group { padding: 0; overflow: hidden; }
 .g-group-head {
   display: flex;
@@ -2196,7 +2196,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 .g-group-chev.closed { transform: rotate(-90deg); }
 .g-group-body { padding: 0 18px 6px; border-top: 1px solid var(--border); }
 
-/* â”€â”€ Fila de agente â”€â”€ */
+/* ── Fila de agente ── */
 .agent-row { flex-wrap: wrap; padding: 13px 2px; gap: 12px; }
 .agent-row:last-child { border-bottom: none; }
 .agent-row-meta { flex: 1; min-width: 0; }
@@ -2239,7 +2239,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 }
 .agent-actions .btn-ghost { font-size: 12px; padding: 5px 11px; min-height: 32px; }
 
-/* â”€â”€ DiÃ¡logo de cambio de estado â”€â”€ */
+/* ── Diálogo de cambio de estado ── */
 .g-estado-opts { display: flex; flex-direction: column; gap: 8px; }
 .g-estado-opt {
   width: 100%;
@@ -2264,7 +2264,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 
 
 /* ============================================================
-   GLOBAL Â· Overrides mobile (<= 768px) y medium (769â€“1023px)
+   GLOBAL · Overrides mobile (<= 768px) y medium (769–1023px)
    ============================================================ */
 @media (max-width: 1023px) {
   .g-sup-txt b { max-width: 118px; font-size: 12.5px; }
@@ -2274,7 +2274,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 }
 
 @media (max-width: 768px) {
-  /* Buscador a pantalla completa, botÃ³n de filtros compacto */
+  /* Buscador a pantalla completa, botón de filtros compacto */
   .g-toolbar { position: sticky; top: 0; z-index: 30; gap: 7px; }
   .g-search input { padding: 12px 40px 12px 38px; font-size: 16px; /* evita zoom iOS */ }
   .g-search { border-radius: 13px; }
@@ -2282,7 +2282,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
   .g-filters-btn span:not(.g-filters-count) { display: none; }
   .g-filters-btn .g-filters-count { display: inline-grid; }
 
-  /* Supervisores: rail con snap y avatares algo mÃ¡s chicos */
+  /* Supervisores: rail con snap y avatares algo más chicos */
   .g-sup-block { padding: 12px 12px 10px; border-radius: 16px; }
   .g-sup-rail { gap: 7px; margin: 0 -2px; padding: 2px 2px 4px; scroll-snap-type: x mandatory; }
   .g-sup { padding: 6px 12px 6px 6px; }
@@ -2298,7 +2298,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
   .tracker-stat-lbl { font-size: 11.5px; }
   .tracker-stat-sub { font-size: 10.5px; }
 
-  /* Panel de filtros: chips mÃ¡s grandes para el dedo */
+  /* Panel de filtros: chips más grandes para el dedo */
   .g-filter-panel { padding: 14px 13px; border-radius: 16px; }
   .g-chip { min-height: 38px; padding: 8px 13px; font-size: 13px; }
   .g-select { min-height: 44px; font-size: 16px; }
@@ -2324,7 +2324,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
   .agent-actions .estado-chip { min-height: 28px; padding: 6px 11px; font-size: 11.5px; }
   .agent-note { font-size: 11.5px; }
 
-  /* DiÃ¡logo de estado a pantalla completa en vertical */
+  /* Diálogo de estado a pantalla completa en vertical */
   .g-estado-opt { min-height: 48px; font-size: 14px; }
 }
 
@@ -2341,7 +2341,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 }
 
 /* ============================================================
-   GLOBAL Â· Contraste (WCAG AA) en tema claro
+   GLOBAL · Contraste (WCAG AA) en tema claro
    --text-3 (#8891A5) queda en 3.1:1 sobre fondo claro, por debajo del
    4.5:1 que exige AA para texto normal. Estos overrides oscurecen solo los
    textos secundarios de la vista Global, sin tocar el token global.
@@ -2407,7 +2407,7 @@ html[data-theme="light"] .agent-row .av2.c { color: #B45309; background: #FEF3C7
 html[data-theme="light"] .g-sup-av.av2.d,
 html[data-theme="light"] .agent-row .av2.d { color: #BE123C; background: #FFE4E6; }
 
-/* Chips de estado y de aprobaciÃ³n */
+/* Chips de estado y de aprobación */
 html[data-theme="light"] .estado-chip.aceptado { color: #334155; background: #E2E8F0; }
 html[data-theme="light"] .estado-chip.activo { color: #047857; background: #D1FAE5; }
 html[data-theme="light"] .estado-chip.inactivo { color: #BE123C; background: #FFE4E6; }

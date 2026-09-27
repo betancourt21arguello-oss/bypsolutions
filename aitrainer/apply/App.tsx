@@ -965,6 +965,209 @@ export default function App() {
               </div>
             </div>
 
+            <h3 className="text-lg font-bold mb-1">{I18N.cedulaTitle}</h3>
+            <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+              {I18N.cedulaIntro}
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void verificarCedula();
+              }}
+            >
+              <div className="flex gap-2">
+                <label className="sr-only" htmlFor="cedula-nac">
+                  {I18N.cedulaNationality}
+                </label>
+                <select
+                  id="cedula-nac"
+                  className="field"
+                  style={{ width: 96, flexShrink: 0 }}
+                  value={form.step0_cedula_nacionalidad}
+                  onChange={(e) =>
+                    update({
+                      step0_cedula_nacionalidad: e.target.value as CedulaNacionalidad,
+                    })
+                  }
+                >
+                  <option value="V">V</option>
+                  <option value="E">E</option>
+                </select>
+
+                <div className="flex-1">
+                  <label className="sr-only" htmlFor="cedula-num">
+                    {I18N.cedulaLabel}
+                  </label>
+                  <input
+                    id="cedula-num"
+                    className="field mono"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="search"
+                    placeholder={I18N.cedulaPh}
+                    value={form.step0_cedula}
+                    // Se queda solo con digitos mientras se escribe: el guion y
+                    // la letra los pone el prefijo de la izquierda, y aceptarlos
+                    // aqui es la forma de que el mismo numero acabe guardado de
+                    // cinco maneras distintas.
+                    onChange={(e) => {
+                      const solo = e.target.value.replace(/\D/g, "").slice(0, 8);
+                      update({ step0_cedula: solo });
+                      // Cualquier cambio invalida lo que se habia buscado antes.
+                      setCedulaHit(null);
+                      setCedulaNotice(null);
+                      setCedulaAutofill(false);
+                      setCedulaAlreadyDone(false);
+                    }}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className={clsx("btn btn-primary w-full justify-center mt-3")}
+                disabled={cedulaBusy || form.step0_cedula.replace(/\D/g, "").length < 6}
+                style={
+                  cedulaBusy || form.step0_cedula.replace(/\D/g, "").length < 6
+                    ? { opacity: 0.6, pointerEvents: "none" }
+                    : undefined
+                }
+              >
+                {cedulaBusy ? (
+                  <>
+                    <span className="animate-spin">◌</span> {I18N.cedulaVerifying}
+                  </>
+                ) : (
+                  <>
+                    {I18N.cedulaVerify} <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {cedulaNotice && !error && (
+              <div
+                className="mt-4 p-3 rounded-xl text-sm"
+                role="status"
+                aria-live="polite"
+                style={
+                  cedulaAlreadyDone
+                    ? {
+                        background: "rgba(199,119,0,0.12)",
+                        border: "1px solid rgba(199,119,0,0.3)",
+                      }
+                    : cedulaHit || cedulaAutofill
+                      ? {
+                          background: "rgba(22,163,107,0.12)",
+                          border: "1px solid rgba(22,163,107,0.28)",
+                        }
+                      : { background: "rgba(255,255,255,0.6)", border: "1px solid var(--line)" }
+                }
+              >
+                <p>{cedulaNotice}</p>
+                {cedulaHit?.full_name && (
+                  <p className="mt-1 font-semibold">{cedulaHit.full_name}</p>
+                )}
+                {cedulaAutofill && form.step2_full_name && (
+                  <p className="mt-1 font-semibold">{form.step2_full_name}</p>
+                )}
+              </div>
+            )}
+
+            {cedulaAlreadyDone && (
+              <button
+                type="button"
+                className="btn btn-ghost w-full justify-center mt-3"
+                onClick={() => setStep("empowerlink")}
+              >
+                {I18N.cedulaGoEmpowerlink} <ArrowRight size={16} />
+              </button>
+            )}
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="glass rounded-2xl p-5 fade-in">
+            <h2 className="text-lg font-bold mb-1">{I18N.emailTitle}</h2>
+            <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+              {I18N.emailIntro}
+            </p>
+
+            <p
+              className="mono text-sm mb-4 inline-block px-3 py-1.5 rounded-lg"
+              style={{ background: "rgba(255,255,255,0.7)", border: "1px solid var(--line)" }}
+            >
+              {cedulaCanonical || "—"}
+            </p>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void verificarEmail();
+              }}
+            >
+              <label className="label block mb-1" htmlFor="email-step1">
+                {I18N.emailLabel}
+              </label>
+              <input
+                id="email-step1"
+                className="field"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                enterKeyHint="send"
+                placeholder={I18N.emailPh}
+                value={form.step1_email}
+                onChange={(e) => {
+                  update({ step1_email: e.target.value });
+                  setEmailNotice(null);
+                  setEmailBlocked(false);
+                }}
+              />
+              <button
+                type="submit"
+                className="btn btn-ghost w-full justify-center mt-2"
+                disabled={emailBusy}
+                style={emailBusy ? { opacity: 0.6 } : undefined}
+              >
+                {emailBusy ? (
+                  <>
+                    <span className="animate-spin">◌</span> {I18N.emailVerifying}
+                  </>
+                ) : (
+                  I18N.emailVerify
+                )}
+              </button>
+            </form>
+
+            {emailNotice && (
+              <div
+                className="mt-4 p-3 rounded-xl text-sm"
+                role="status"
+                aria-live="polite"
+                style={
+                  emailBlocked
+                    ? {
+                        background: "rgba(192,38,78,0.12)",
+                        border: "1px solid rgba(192,38,78,0.3)",
+                        color: "var(--bad)",
+                      }
+                    : {
+                        background: "rgba(22,163,107,0.12)",
+                        border: "1px solid rgba(22,163,107,0.28)",
+                      }
+                }
+              >
+                {emailNotice}
+              </div>
+            )}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="glass rounded-2xl p-5 fade-in">
             <h3 className="text-lg font-bold mb-1">
               {I18N.deviceDisclaimerTitle}
             </h3>
@@ -1037,7 +1240,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 1 && (
+        {step === 3 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.personalTitle}</h2>
             <div className="space-y-4">
@@ -1052,12 +1255,20 @@ export default function App() {
               </div>
               <div>
                 <label className="label block mb-1">{I18N.idNumber}</label>
+                {/* La cedula se escribio en el paso 0 y ya se uso para buscar la
+                    postulacion previa. Dejarla editable aca permitiria guardar una
+                    cedula distinta de la que se verifico, y el registro quedaria
+                    partido en dos sin que nadie lo note. Se muestra fija. */}
                 <input
-                  className="field"
-                  placeholder={I18N.idNumberPh}
-                  value={form.step2_id_number}
-                  onChange={(e) => update({ step2_id_number: e.target.value })}
+                  className="field mono"
+                  value={cedulaCanonical}
+                  readOnly
+                  disabled
+                  style={{ opacity: 0.75 }}
                 />
+                <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+                  La confirmamos con tu cédula en el paso 1.
+                </p>
               </div>
               <div>
                 <label className="label block mb-1">{I18N.whatsapp}</label>
@@ -1153,7 +1364,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 4 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-4">{I18N.locationTitle}</h2>
             <div className="space-y-4">
@@ -1222,7 +1433,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 3 && (
+        {step === 5 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">{I18N.zoomOfficeTitle}</h2>
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
@@ -1380,7 +1591,7 @@ export default function App() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 6 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">{PAYMENT_COPY.title}</h2>
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
@@ -1593,7 +1804,15 @@ export default function App() {
           </div>
         )}
 
-        {(step as number) >= 0 && (step as number) < totalSteps && (
+        {/*
+          El paso 0 tiene su propio boton de ancho completo ("Buscar mi
+          registro") porque hace una consulta: poner un "Continuar" al lado
+          dejaria dos botones que parecen lo mismo y uno de los dos se
+          saltaria la busqueda. En el paso 1 si conviven, porque "Verificar
+          correo" y "Continuar" son cosas distintas y el estilo ghost del
+          primero ya marca cual manda.
+        */}
+        {(step as number) >= 1 && (step as number) < totalSteps && (
           <div
             className="mt-8 pt-6 flex flex-col gap-3"
             style={{ borderTop: "1px solid var(--line)" }}
@@ -1601,11 +1820,7 @@ export default function App() {
             <div className="flex items-center justify-between gap-4">
               <button
                 onClick={back}
-                disabled={step === 0}
-                className={clsx(
-                  "btn btn-ghost",
-                  step === 0 && "opacity-40 pointer-events-none"
-                )}
+                className="btn btn-ghost"
               >
                 ← {I18N.back}
               </button>

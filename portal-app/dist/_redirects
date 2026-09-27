@@ -1,2 +1,6 @@
 # SPA routing: all routes serve index.html
 /aitrainer/apply/*  /aitrainer/apply/index.html  200
+# El portal-app es una SPA sin router: la seccion se elige por el path (ver
+# App.tsx, useState<Section> leyendo window.location.pathname). Sin esta regla
+# /portal-app/admindata da 404 en vez de abrir la pestana.
+/portal-app/*  /portal-app/index.html 200
