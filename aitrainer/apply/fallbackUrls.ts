@@ -32,6 +32,8 @@ export const FALLBACK_RECRUITER_URLS: FallbackRecruiterUrl[] = [
   { alias: "david", url: "https://app.empowerlinkbpo.com/validacion.html?org=DAVID" },
   { alias: "paola", url: "https://app.empowerlinkbpo.com/validacion.html?org=PAOLA" },
     { alias: "raquel", url: "https://app.empowerlinkbpo.com/validacion.html?org=RAQUEL" },
+        { alias: "gledys", url: "https://app.empowerlinkbpo.com/validacion.html?org=GLEDYS" },
+
 
 ];
 
