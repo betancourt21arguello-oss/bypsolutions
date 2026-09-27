@@ -95,7 +95,9 @@ export async function validateCedulaVE(
       data?: CedulaVEData | false | null;
     };
 
-    if (json.error || !json.data || json.data === true) {
+    // `data: false` es lo que devuelve la API cuando no encuentra la cedula, y
+    // eso ya cae en el `!json.data`.
+    if (json.error || !json.data) {
       return { success: false, reason: "sin_registro" };
     }
     return { success: true, data: json.data };

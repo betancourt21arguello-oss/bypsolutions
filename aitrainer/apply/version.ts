@@ -5,10 +5,10 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
-// v2.1.0: paso 5 "Metodo de pago" (Binance ID) + portal
-// /aitrainer/apply/addpaymentmethod?id=<uuid>&t=<token> con candado `locked`.
-
-// v2.2.0: paso 0 "Cédula de Identidad" lookup antes del Aviso de Dispositivo
+// v2.2.0: paso 0 "Cédula de Identidad" (busca postulación previa) y paso 1
+// "correo" antes del aviso de dispositivo. El lookup normaliza la cédula a
+// dígitos porque en la base está escrita de cinco formas distintas, y hay 20
+// cédulas con filas repetidas. Ver migración 20240101000054.
 export const APP_VERSION = "v2.2.0-20260927";
 
 
