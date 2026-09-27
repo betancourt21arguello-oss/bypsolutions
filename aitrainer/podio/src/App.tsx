@@ -425,17 +425,17 @@ export default function App() {
           <>
             {members.length > 0 && (
               <section>
-                <RachaResumen members={members} />
-              </section>
-            )}
-
-            {members.length > 0 && (
-              <section>
                 <PodiumSpotlight
                   members={members}
                   referralStats={referralStats}
                   onSelectAgent={openAgent}
                 />
+              </section>
+            )}
+
+            {members.length > 0 && (
+              <section>
+                <RachaResumen members={members} />
               </section>
             )}
 
