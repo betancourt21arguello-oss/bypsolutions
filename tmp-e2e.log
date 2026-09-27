@@ -1,4 +1,0 @@
-PASS  paso 0: se escribio la cedula :: 20077927
-FAIL  la prueba se corto: Timeout esperando el paso 1 (email) (45000 ms). Ultimo: false
-
-1 FALLOS

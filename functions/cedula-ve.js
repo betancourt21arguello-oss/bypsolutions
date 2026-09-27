@@ -508,3 +508,12 @@ export async function onRequest(context) {
     clearTimeout(t);
   }
 }
+
+// ------------------------------------------------------------
+// Exportado solo para la prueba
+// ------------------------------------------------------------
+// `scripts/_test_cne_parser.mjs` prueba el lector de la tabla del CNE con
+// paginas de ejemplo. Pages trata como handler unicamente las exportaciones
+// `onRequest*`, asi que estas cuatro no cambian nada del despliegue: son la
+// unica forma de ejercer el parseo sin salir a la red.
+export { datosDeCNE, partirNombre, sinPrefijo, decodificar };
