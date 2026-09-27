@@ -9,23 +9,25 @@
 // devuelve `{ success: false }` en cualquier fallo, y el llamador trata eso como
 // "no hay datos prefabricados", no como un error.
 //
-// PRIVACIDAD
-// Cada consulta manda la cedula del candidato a un tercero desde el navegador.
-// Se pide solo cuando el candidato escribe "Verificar" (nunca en cada tecla) y
-// solo para autocompletar, no para decidir si puede seguir. El paso 0 nunca
-// bloquea a alguien por como responda este servicio.
+// POR QUE SE VA POR /cedula-ve Y NO DIRECTO A LA API
 //
-// Las credenciales van por VITE_* y NO son secretas: `npm run build:apply`
-// genera un bundle de un solo archivo, asi que todo lo que se lea de
-// import.meta.env queda visible en el JS que descarga el navegador. Por eso el
-// token vive en .env y no en el fuente, pero se entiende como token de cliente
-// con cuota, no como una llave de servidor.
+// api.cedula.com.ve no manda `Access-Control-Allow-Origin` en ningun origen, ni
+// al de produccion. O sea que llamarla desde aca no falla "por un problema de
+// red": el navegador la bloquea antes de que salga. Se comprobo en el deploy
+// real y el unico sintoma era un error de CORS en la consola.
+//
+// Ademas, el token es una credencial con cuota. Este proyecto construye un HTML
+// de un solo archivo, asi que cualquier cosa leida de import.meta.env queda a la
+// vista en el JS que descarga el navegador. El proxy `functions/cedula-ve.js`
+// deja el token en el entorno de Cloudflare y resuelve las dos cosas de una.
+//
+// Si el proxy no estuviera desplegado, este fetch devuelve 404 y caemos en
+// `sin_red`, que es el mismo camino que una caida de la API: sin autocompletar
+// y sin romper el formulario.
 // ============================================================
 
-const CEDULA_API_BASE = "https://api.cedula.com.ve/api/v1";
-
-const APP_ID = (import.meta.env.VITE_CEDULA_APP_ID as string | undefined) ?? "9527";
-const TOKEN = (import.meta.env.VITE_CEDULA_TOKEN as string | undefined) ?? "";
+/** Proxy server-side. Debe existir en `functions/cedula-ve.js`. */
+const CEDULA_PROXY = "/cedula-ve";
 
 /** Pide la API, pero no se queda esperando indefinidamente. */
 const TIMEOUT_MS = 8000;
@@ -64,15 +66,11 @@ export async function validateCedulaVE(
   nacionalidad: "V" | "E",
   cedula: string
 ): Promise<CedulaVEResult> {
-  if (!TOKEN) return { success: false, reason: "sin_credenciales" };
-
-  const digitos = cedula.replace(/\D/g, "");
+  const digitos = cedula.replace(/\D/g, "").slice(0, 8);
   if (digitos.length < 6) return { success: false, reason: "sin_registro" };
 
   const url =
-    `${CEDULA_API_BASE}?app_id=${encodeURIComponent(APP_ID)}` +
-    `&token=${encodeURIComponent(TOKEN)}` +
-    `&nacionalidad=${encodeURIComponent(nacionalidad)}` +
+    `${CEDULA_PROXY}?nacionalidad=${encodeURIComponent(nacionalidad)}` +
     `&cedula=${encodeURIComponent(digitos)}`;
 
   // AbortController en vez de Promise.race: ademas de cortar la espera, cancela
@@ -87,20 +85,40 @@ export async function validateCedulaVE(
       signal: ctrl.signal,
     });
 
+    // 429 es el corte de ritmo del proxy. No es un error que haya que mostrar:
+    // se traduce al mismo "no hay datos prefabricados" que cualquier otro.
     if (!res.ok) return { success: false, reason: "sin_registro" };
 
     const json = (await res.json()) as {
-      error?: boolean;
-      error_str?: string | boolean;
-      data?: CedulaVEData | false | null;
+      found?: boolean;
+      primer_nombre?: string;
+      segundo_nombre?: string;
+      primer_apellido?: string;
+      segundo_apellido?: string;
+      cne?: Partial<CedulaVEData["cne"]>;
     };
 
-    // `data: false` es lo que devuelve la API cuando no encuentra la cedula, y
-    // eso ya cae en el `!json.data`.
-    if (json.error || !json.data) {
-      return { success: false, reason: "sin_registro" };
-    }
-    return { success: true, data: json.data };
+    if (!json?.found) return { success: false, reason: "sin_registro" };
+
+    return {
+      success: true,
+      data: {
+        nacionalidad,
+        cedula: digitos,
+        rif: "",
+        primer_nombre: json.primer_nombre || "",
+        segundo_nombre: json.segundo_nombre || "",
+        primer_apellido: json.primer_apellido || "",
+        segundo_apellido: json.segundo_apellido || "",
+        cne: {
+          estado: json.cne?.estado || "",
+          municipio: json.cne?.municipio || "",
+          parroquia: json.cne?.parroquia || "",
+          centro_electoral: json.cne?.centro_electoral || "",
+        },
+        request_date: "",
+      },
+    };
   } catch (e) {
     // Incluye el AbortError del timeout: se da por caida la API y se sigue sin
     // autocompletar, que es justo el comportamiento que pide el paso 0.
