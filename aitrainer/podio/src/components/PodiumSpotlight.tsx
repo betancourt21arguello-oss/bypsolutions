@@ -143,10 +143,10 @@ export default function PodiumSpotlight({
 
   return (
     <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5 items-end">
-      {/* 2do a la izquierda */}
-      <div className="order-1">{renderCard(second, 2, "h-[220px] sm:h-[240px]")}</div>
       {/* 1ro en el centro elevado */}
       <div className="order-2">{renderCard(first, 1, "h-[250px] sm:h-[275px]")}</div>
+      {/* 2do a la izquierda */}
+      <div className="order-1">{renderCard(second, 2, "h-[220px] sm:h-[240px]")}</div>
       {/* 3ro a la derecha */}
       <div className="order-3">{renderCard(third, 3, "h-[210px] sm:h-[228px]")}</div>
     </div>
