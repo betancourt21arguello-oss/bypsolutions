@@ -73,6 +73,58 @@ export function evaluarContrasena(valor: string | null | undefined): ResultadoCo
   return { cumple: reglas.every((r) => r.ok), reglas };
 }
 
+/**
+ * Los requisitos que la contrasena NO cumple todavia, en el MISMO orden en que
+ * se los muestra al usuario.
+ *
+ * Se devuelven como las propias reglas y no como ids sueltos para que quien los
+ * pinte no tenga que volver a buscarlos.
+ */
+export function requisitosPendientes(valor: string | null | undefined): ReglaContrasena[] {
+  const r = evaluarContrasena(valor);
+  return REGLAS_CONTRASENA.filter((_regla, i) => !r.reglas[i].ok);
+}
+
+/**
+ * Los IDS de los requisitos pendientes, y solo eso.
+ *
+ * Es lo unico que cruza del iframe al padre: el texto de la contrasena se
+ * queda adentro. El padre reconstruye los textos con REGLAS_CONTRASENA, de modo
+ * que el mensaje de arriba y la lista del portal no pueden quedar distintos.
+ */
+export function idsPendientes(valor: string | null | undefined): string[] {
+  return requisitosPendientes(valor).map((r) => r.id);
+}
+
+/** Baja la inicial de un texto para que encaje dentro de una frase. */
+function enMinuscula(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
+
+/**
+ * Los textos de los requisitos con esos ids, en el orden de la lista y sin
+ * mayuscula inicial ("Al menos 8 caracteres" -> "al menos 8 caracteres").
+ */
+export function textosDe(ids: string[]): string[] {
+  const pedidos = new Set(ids);
+  return REGLAS_CONTRASENA.filter((r) => pedidos.has(r.id)).map((r) => enMinuscula(r.texto));
+}
+
+/**
+ * El mensaje de bloqueo: "Falta: una minuscula" / "Faltan: una mayuscula, un numero".
+ *
+ * Dice QUE falta, no "contrasena invalida". Ese matiz es todo el trabajo: el
+ * caso que motivo esto era un rechazo en ingles que no explicaba nada, y el
+ * usuario no tenia forma de saber que le faltaba una sola cosa.
+ *
+ * Se usa el mismo texto arriba (en el coach) y abajo (en el hint del portal).
+ */
+export function mensajeFaltante(ids: string[]): string {
+  const textos = textosDe(ids);
+  if (textos.length === 0) return "";
+  return `${textos.length === 1 ? "Falta" : "Faltan"}: ${textos.join(", ")}`;
+}
+
 /** Datos que se interpolan dentro del script del bridge. */
 export const REGLAS_PARA_BRIDGE = {
   reglas: REGLAS_CONTRASENA,

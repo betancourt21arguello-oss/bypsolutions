@@ -26,6 +26,10 @@ import {
   REGLAS_PARA_BRIDGE,
   evaluarContrasena,
   explicarErrorPortal,
+  idsPendientes,
+  mensajeFaltante,
+  requisitosPendientes,
+  textosDe,
 } from "../aitrainer/apply/assistant/portalCoach.ts";
 
 let fallos = 0;
@@ -136,6 +140,41 @@ ok("el bridge inserta el hint del campo", fuente.includes("byp-pw-hint"));
 ok("el bridge avisa cuando la contrasena cumple", fuente.includes("pwRules"));
 ok("el bridge reporta la pantalla de la contrasena", fuente.includes("screenPassword"));
 ok("el bridge enlaza el hint con el campo", fuente.includes('aria-describedby'));
+
+// --- 6. El mensaje de bloqueo: que le falta, en concreto ----------------
+// La puerta del formulario se apoya en esto. Se fija que:
+//   1. con una contrasena incompleta dice QUE falta, no "no vale",
+//   2. acierta en singular y en plural,
+//   3. y que el texto sale de este modulo, para que el coach de arriba y el
+//      hint del portal no puedan decir cosas distintas.
+const sinAcentos = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+ok("sin pendientes no hay mensaje", mensajeFaltante([]) === "");
+ok("una contrasena completa no tiene pendientes", requisitosPendientes(EJEMPLO_CONTRASENA).length === 0);
+ok("ni ids pendientes", idsPendientes(EJEMPLO_CONTRASENA).length === 0);
+
+// "234567890-98998M" es la cedula de la captura del caso real: larga, con
+// mayuscula, numero y simbolo, pero SIN minuscula. Solo falla una cosa, asi que
+// el mensaje tiene que poder decir CUAL.
+const CEDULA = "234567890-98998M";
+ok("la cedula solo falla la minuscula", JSON.stringify(idsPendientes(CEDULA)), JSON.stringify(["minus"]));
+ok("lo dice en singular", /^Falta: una m/i.test(mensajeFaltante(idsPendientes(CEDULA))), mensajeFaltante(idsPendientes(CEDULA)));
+ok("no dice 'Faltan' en singular", !/Faltan/.test(mensajeFaltante(idsPendientes(CEDULA))));
+
+const cortas = idsPendientes("abc");
+ok("'abc' deja varias cosas", cortas.length > 1, String(cortas.length));
+ok("y lo dice en plural", /^Faltan: /.test(mensajeFaltante(cortas)), mensajeFaltante(cortas));
+ok("el mensaje no se queda corto", sinAcentos(mensajeFaltante(cortas)).length > 20);
+ok("cada pendiente tiene su texto", textosDe(cortas).length === cortas.length);
+ok(
+  "los textos van en el orden de la lista",
+  textosDe(["simbolo", "largo"])[0].startsWith("al menos"),
+  JSON.stringify(textosDe(["simbolo", "largo"]))
+);
+ok("bajan la mayuscula inicial para encajar en la frase", textosDe(["minus"])[0].startsWith("una"), JSON.stringify(textosDe(["minus"])));
+ok("un id inexistente no inventa texto", textosDe(["no-existe"]).length === 0);
+ok("y su mensaje queda vacio", mensajeFaltante(["no-existe"]) === "");
+ok("requisitosPendientes devuelve la regla entera", requisitosPendientes("abc")[0].patron.length > 0);
 
 const crudo = fuente.slice(
   fuente.indexOf("String.raw`") + "String.raw`".length,

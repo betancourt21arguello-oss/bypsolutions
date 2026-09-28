@@ -39,6 +39,10 @@ export type BridgeOutbound =
   // el usuario escribe en `#password`; el padre solo recibe el veredicto, nunca
   // el valor.
   | { channel: typeof BRIDGE_CHANNEL; kind: "pwRules"; cumple: boolean }
+  // El usuario intento continuar sin cumplir los requisitos. El bridge YA
+  // intercepto el envio, asi que esto no es un fallo: es informacion de por que
+  // no se avanza, con los ids de lo que falta (nunca el texto de la contrasena).
+  | { channel: typeof BRIDGE_CHANNEL; kind: "pwBlocked"; faltan: string[] }
   | { channel: typeof BRIDGE_CHANNEL; kind: "prefilled" };
 
 // Como el proxy reescribe window.location.origin, el unico origen valido
@@ -174,8 +178,13 @@ export const BRIDGE_SOURCE = String.raw`
   //
   // NUNCA sale el valor de aqui: 'marcarReglas' lo lee para pintar los ✓/✘ y
   // devuelve un booleano, que es lo unico que se le manda al padre.
+  //
+  // Guarda ADEMAS que reglas fallan (solo los ids, jamas el texto), que es lo
+  // que necesita el bloqueo para decir 'te falta esto' en vez de 'no vale'.
+  var ultimosPendientes = [];
   function marcarReglas(valor) {
     var ok = true;
+    ultimosPendientes = [];
     for (var i = 0; i < REGLAS.reglas.length; i++) {
       var r = REGLAS.reglas[i];
       var cumple = new RegExp(r.patron).test(valor || '');
@@ -184,11 +193,100 @@ export const BRIDGE_SOURCE = String.raw`
         marca.textContent = cumple ? '\u2713' : '\u2022';
         marca.style.color = cumple ? '#1a7f37' : '#8a6d1f';
       }
-      if (!cumple) ok = false;
+      if (!cumple) { ok = false; ultimosPendientes.push(r.id); }
     }
     var estado = document.getElementById('byp-pw-estado');
-    if (estado) estado.textContent = ok ? 'Cumple los requisitos' : '';
+    if (estado) {
+      estado.textContent = ok ? 'Cumple los requisitos' : '';
+      estado.style.color = '#1a7f37';
+    }
+    if (ok) ocultarAviso();
     return ok;
+  }
+
+  // Reevalua lo que el usuario ha escrito y devuelve los ids que faltan. No
+  // pinta nada: solo contesta.
+  function pendientesActuales() {
+    var inp = $('password');
+    if (!inp) return [];
+    var faltan = [];
+    for (var i = 0; i < REGLAS.reglas.length; i++) {
+      var r = REGLAS.reglas[i];
+      if (!new RegExp(r.patron).test(inp.value || '')) faltan.push(r.id);
+    }
+    return faltan;
+  }
+
+  // 'Falta: una minuscula' / 'Faltan: una mayuscula, un numero'. Se arma con los
+  // textos que ya trae REGLAS, para que el mensaje no pueda desincronizarse de
+  // la lista de arriba.
+  function fraseFalta(ids) {
+    var textos = [];
+    for (var i = 0; i < REGLAS.reglas.length; i++) {
+      for (var j = 0; j < ids.length; j++) {
+        if (REGLAS.reglas[i].id === ids[j]) {
+          textos.push(String(REGLAS.reglas[i].texto).charAt(0).toLowerCase() + REGLAS.reglas[i].texto.slice(1));
+        }
+      }
+    }
+    if (!textos.length) return '';
+    return (textos.length === 1 ? 'Falta: ' : 'Faltan: ') + textos.join(', ');
+  }
+
+  // --- BLOQUEO: no se pasa de paso con una contrasena incompleta ----------
+  // Lo que hace el portal, si le dejan: valida 8 caracteres en el navegador,
+  // llama a Supabase, y Supabase devuelve el rechazo en ingles. El usuario ve
+  // 'intenta de nuevo' y no se entera de que le faltaba una minuscula.
+  //
+  // Aqui se corta ANTES: se intercepta el envio, se le dice que falta, y no se
+  // manda nada. Sigue sin pulsarse el boton: interceptar el submit NO es
+  // enviar el formulario. Es impedir un envio que ya se sabe que va a fallar.
+  function avisoFalta(ids) {
+    var inp = $('password');
+    if (!inp || !inp.parentNode) return;
+    var caja = document.getElementById('byp-pw-falta');
+    if (!caja) {
+      caja = document.createElement('div');
+      caja.id = 'byp-pw-falta';
+      caja.setAttribute('role', 'alert');
+      caja.setAttribute('aria-live', 'assertive');
+      caja.style.cssText =
+        'margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid #f0b6a8;' +
+        'background:#fdf1ee;color:#8a2a10;font-size:12.5px;line-height:1.5;font-weight:600';
+      var padre = inp.parentNode;
+      var conBoton = false;
+      try { conBoton = !!(padre.querySelector && padre.querySelector('button')); } catch (e) {}
+      if (conBoton && padre.parentNode) padre.parentNode.insertBefore(caja, padre.nextSibling);
+      else padre.insertBefore(caja, inp.nextSibling);
+    }
+    caja.textContent = 'No puedes continuar todavia. ' + fraseFalta(ids) + '.';
+  }
+  function ocultarAviso() {
+    var caja = document.getElementById('byp-pw-falta');
+    if (caja && caja.remove) caja.remove();
+  }
+
+  // Se engancha al 'submit' del FORMULARIO en fase de captura: corre antes que
+  // cualquier listener del portal, y preventDefault impide que se envie nada.
+  // Se escucha el submit y no el click del boton a proposito: asi tambien corta
+  // el envio por la tecla Enter dentro del campo, que es como mucha gente da.
+  function bloquearEnvio() {
+    var form = document.querySelector('form') ||
+      (document.getElementById('password') || {}).form;
+    if (!form || !form.addEventListener) return false;
+    if (form.getAttribute && form.getAttribute('data-byp-bloqueo') === '1') return true;
+    form.setAttribute('data-byp-bloqueo', '1');
+    form.addEventListener('submit', function (ev) {
+      var faltan = pendientesActuales();
+      if (!faltan.length) return; // cumple: que siga su curso, no intervene
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      marcarReglas(($('password') || {}).value || '');
+      avisoFalta(faltan);
+      post({ kind: 'pwBlocked', faltan: faltan });
+    }, true);
+    return true;
   }
 
   function ayudaContrasena() {
@@ -252,6 +350,7 @@ export const BRIDGE_SOURCE = String.raw`
     var inp = $('password');
     if (!inp) return;
     ayudaContrasena();
+    bloquearEnvio();
     if (inp.getAttribute('data-byp-pw') === '1') return; // listener ya puesto
     inp.setAttribute('data-byp-pw', '1');
     inp.addEventListener('input', function () {

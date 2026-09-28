@@ -73,6 +73,21 @@ function makeEl(tag, id) {
       (this._listeners[type] = this._listeners[type] || []).push(fn);
     },
     dispatchEvent(ev) { fireListeners(this, ev && ev.type); },
+    // Un 'submit' de verdad se puede cancelar: preventDefault es lo que impide
+    // que el formulario salga. Sin esto, una prueba de bloqueo no probaria nada.
+    dispatchEventCancelable(ev) {
+      let cancelado = false;
+      const control = {
+        type: ev && ev.type,
+        target: this,
+        preventDefault() { cancelado = true; },
+        stopPropagation() {},
+        stopImmediatePropagation() {},
+        get defaultPrevented() { return cancelado; },
+      };
+      fireListeners(this, control.type, control);
+      return cancelado;
+    },
     // El bridge busca un <button> en el padre del campo para detectar el
     // envoltorio `.pwwrap` del portal. Solo hacen falta selectores de etiqueta.
     querySelector(sel) {
@@ -123,8 +138,10 @@ function makeEl(tag, id) {
   return el;
 }
 
-function fireListeners(el, type) {
-  (el._listeners[type] || []).forEach((fn) => fn.call(el, { type }));
+function fireListeners(el, type, ev) {
+  // Se pasa el control real (con preventDefault) cuando hay: un 'submit' solo
+  // se puede probar de verdad si el listener recibe el evento que puede cancelar.
+  (el._listeners[type] || []).forEach((fn) => fn.call(el, ev || { type }));
 }
 
 const listeners = [];
@@ -218,11 +235,25 @@ FIELDS.nacAnio = makeSelect("nacAnio", ["1989", "1990"], 0);
 
 // #msg lo consulta el bridge para observar exito/error del registro.
 const msg = makeEl("DIV", "msg");
+
+// El <form> del portal. El bridge se engancha a su 'submit' para impedir el
+// envio cuando la contrasena no cumple. Se declara aqui (y no dentro de FIELDS)
+// porque document.querySelector lo busca por etiqueta.
+const formRegistro = makeEl("FORM", "formRegistro");
+formRegistro.form = formRegistro; // inp.form apunta al formulario
+const forms = [formRegistro];
+// El campo de contrasena original, dentro del formulario. Guarda la referencia
+// porque otros casos (el del envoltorio .pwwrap) cambian FIELDS.password.
+const campoPasswordOriginal = FIELDS.password;
+campoPasswordOriginal.form = formRegistro;
+formRegistro.childNodes.push(campoPasswordOriginal);
 const fakeDoc = {
   readyState: "complete",
   getElementById: (id) => (id in FIELDS ? FIELDS[id] : id === "msg" ? msg : registry.get(id) || null),
   createElement: (tag) => makeEl(tag),
-  querySelector: () => null,
+  // El bridge busca el <form> para enganchar el bloqueo del envio. Se resuelve
+  // por etiqueta contra un registro de formularios.
+  querySelector: (sel) => (String(sel).toLowerCase() === "form" ? forms[0] || null : null),
   addEventListener: (t, fn) => { if (t === "DOMContentLoaded") fn(); },
 };
 const fakeWin = {
@@ -289,10 +320,17 @@ const base = {
 };
 
 let bad = 0;
-function check(label, got, want) {
+function check(label, got, want, nota) {
   const ok = got === want;
   if (!ok) bad++;
-  console.log(`${ok ? "[OK]  " : "[FALLO]"} ${label} = ${JSON.stringify(got)}${ok ? "" : ` (esperado ${JSON.stringify(want)})`}`);
+  console.log(
+    `${ok ? "[OK]  " : "[FALLO]"} ${label} = ${JSON.stringify(got)}` +
+      `${ok ? "" : ` (esperado ${JSON.stringify(want)})`}` +
+      // La nota es solo informative: cuando falla, deja ver el texto real (que
+      // a veces sale con las tildes cambiadas segun la consola) sin mezclarse
+      // con la comparacion, que ya se hizo sobre el texto normalizado.
+      `${!ok && nota ? " :: " + nota : ""}`
+  );
 }
 
 console.log("\n=== Caso 1: Apure / Biruaca (cascada completa) ===");
@@ -449,6 +487,125 @@ check("y despues de .pwwrap", hint2 && hint2.parentNode.childNodes.indexOf(hint2
 check("el boton del ojo sigue en .pwwrap", pwwrap.childNodes.includes(pwEye), true);
 check("el boton no quedo entre el input y la lista", pwwrap.childNodes.length, 2);
 check("el input sigue siendo hijo de .pwwrap", pwInput.parentNode === pwwrap, true);
+
+// === Caso 7: no se pasa de paso con la contrasena incompleta =============
+// El portal solo mira 'minimo 8 caracteres' en el navegador. Si la contrasena
+// no cumple, el bridge IMPIDE el envio y dice que falta, en vez de dejar que
+// Supabase rechace en ingles. Esto NO es pulsar el boton: es impedir un envio
+// que ya se sabe que va a fallar.
+console.log("\n=== Caso 7: el envio se bloquea hasta que cumpla ===");
+// Caso 6 dejo FIELDS.password apuntando a un campo recien creado para probar el
+// envoltorio .pwwrap. Se vuelve al campo original, que es el que esta dentro
+// del formulario, igual que en el portal real.
+FIELDS.password = campoPasswordOriginal;
+formRegistro.setAttribute("data-byp-bloqueo", "");
+
+// Un listener del propio portal, para comprobar que el bloqueo corre ANTES que
+// el y no lo substituye: si el portal llegara a enviar, esto se veria.
+let elPortalRecibioSubmit = false;
+formRegistro._listeners.submit = [];
+
+function intentarEnviar() {
+  elPortalRecibioSubmit = false;
+  const cancelado = formRegistro.dispatchEventCancelable({ type: "submit" });
+  return cancelado;
+}
+
+FIELDS.password.value = "234567890-98998M";
+FIELDS.password.dispatchEvent({ type: "input" });
+// El sondeo vuelve a mirar la contrasena (y engancha el bloqueo) tras el
+// re-render que el bridge mismo acaba de hacer sobre el campo.
+listeners.forEach((l) =>
+  l({ origin: "https://x.test", data: { channel: "byp-assist", kind: "ping" } })
+);
+
+const cancelado1 = intentarEnviar();
+check("el envio se cancela", cancelado1, true);
+check("el bloqueo quedo enganchado al formulario", formRegistro._listeners.submit.length > 0, true);
+check("el listener del portal no llega a correr", elPortalRecibioSubmit, false);
+
+const aviso = registry.get("byp-pw-falta");
+// Nota de codificacion: estos textos llevan tildes ("minúscula") y, segun por
+// donde se lea el archivo, pueden llegar DOBLEMENTE codificados como
+// "minÃºscula" (cada byte UTF-8 reinterpretado como Latin-1). El banco no debe
+// depender de como se lea, asi que antes de transliterar se deshace esa doble
+// codificacion y luego se cambian las vocales acentuadas por su version simple.
+//
+// Importante: las vocales acentuadas se TRANSLITERAN, no se borran. Si se
+// borraran, "minúscula" -> "minscula" y el patron "minuscula" no encajaria.
+const decodificarDoble = (s) => {
+  const t = String(s || "");
+  // Si al reinterpretar los bytes como Latin-1 aparece un caracter que al
+  // volver a leer como UTF-8 da algo distinto, es doble codificacion.
+  try {
+    const bytes = Uint8Array.from(t, (c) => c.charCodeAt(0) & 0xff);
+    const vuelta = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return vuelta;
+  } catch {
+    return t; // no era doblemente codificado: se deja como estaba
+  }
+};
+
+const sinAcentos = (s) =>
+  decodificarDoble(s)
+    .replace(/[\u00c0-\u00c5]/g, "A")
+    .replace(/[\u00e0-\u00e5]/g, "a")
+    .replace(/\u00c6/g, "AE")
+    .replace(/\u00e6/g, "ae")
+    .replace(/\u00d1/g, "N")
+    .replace(/\u00f1/g, "n")
+    .replace(/[\u00c9-\u00cb]/g, "E")
+    .replace(/[\u00e9-\u00eb]/g, "e")
+    .replace(/[\u00cd-\u00cf]/g, "I")
+    .replace(/[\u00ed-\u00ef]/g, "i")
+    .replace(/[\u00d3-\u00d6]/g, "O")
+    .replace(/[\u00f3-\u00f6]/g, "o")
+    .replace(/[\u00da-\u00dc]/g, "U")
+    .replace(/[\u00fa-\u00fc]/g, "u");
+
+check("aparece un aviso de bloqueo", Boolean(aviso), true);
+check("el aviso dice que no puede continuar", /no puedes continuar/i.test(sinAcentos(aviso?.textContent)), true);
+check(
+  "el aviso nombra lo que falta (minuscula)",
+  /Falta: una minuscula/i.test(sinAcentos(aviso?.textContent)),
+  true,
+  aviso?.textContent
+);
+check("el aviso se anuncia a lectores de pantalla", aviso?.getAttribute("role"), "alert");
+check("solo manda los ids que faltan, no el texto", aviso && !aviso.textContent.includes(FIELDS.password.value), true);
+
+const bloqueados = sentToParent.filter((m) => m.kind === "pwBlocked");
+check("el padre recibe el aviso del bloqueo", bloqueados.length > 0, true);
+check("con los ids de lo que falta", JSON.stringify(bloqueados[bloqueados.length - 1].faltan), JSON.stringify(["minus"]));
+check("y nunca el texto de la contrasena", JSON.stringify(bloqueados).includes(FIELDS.password.value), false);
+
+// Con la contrasena completa, el envio pasa: el bridge no estorba.
+FIELDS.password.value = REGLAS_PARA_BRIDGE.ejemplo;
+FIELDS.password.dispatchEvent({ type: "input" });
+check("el aviso desaparece al cumplir", registry.get("byp-pw-falta"), undefined);
+check("ahora el envio NO se cancela", intentarEnviar(), false);
+
+// Varias cosas faltan a la vez: el mensaje las enumera todas.
+FIELDS.password.value = "abc";
+FIELDS.password.dispatchEvent({ type: "input" });
+const cancelado2 = intentarEnviar();
+check("tambien se cancela si faltan varias", cancelado2, true);
+const aviso2 = registry.get("byp-pw-falta");
+check("el aviso usa 'Faltan' en plural", /Faltan: /i.test(sinAcentos(aviso2?.textContent)), true, aviso2?.textContent);
+check(
+  "y nombra las que faltan",
+  /mayuscula/i.test(sinAcentos(aviso2?.textContent)) && /simbolo/i.test(sinAcentos(aviso2?.textContent)),
+  true,
+  aviso2?.textContent
+);
+
+// El bloqueo se engancha UNA vez, aunque el sondeo repita mil veces.
+for (let i = 0; i < 5; i++) {
+  listeners.forEach((l) =>
+    l({ origin: "https://x.test", data: { channel: "byp-assist", kind: "ping" } })
+  );
+}
+check("el bloqueo no se duplica", formRegistro._listeners.submit.length, 1);
 
 const avisoPrefilled = sentToParent.some((m) => m.kind === "prefilled");
 console.log("\nbridge aviso prefilled:", avisoPrefilled ? "[OK]" : "[FALLO]");

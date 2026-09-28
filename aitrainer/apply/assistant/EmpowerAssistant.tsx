@@ -22,7 +22,7 @@ import { Copy, ExternalLink } from "lucide-react";
 import type { FormState } from "../types";
 import { markEmpowerlinkAccountCreated } from "../supabaseClient";
 import { buildPrefillSummary, buildPrefillValues } from "./prefill";
-import { EJEMPLO_CONTRASENA, RESUMEN_REGLAS, explicarErrorPortal } from "./portalCoach";
+import { EJEMPLO_CONTRASENA, RESUMEN_REGLAS, explicarErrorPortal, textosDe } from "./portalCoach";
 import { useEmpowerBridge } from "./useEmpowerBridge";
 import { proxyUrlFor, type OrgResolution } from "./org";
 
@@ -184,6 +184,15 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
    */
   const explicacion = useMemo(() => explicarErrorPortal(state.message), [state.message]);
 
+  /**
+   * Que le falta a la contrasena, en palabras.
+   *
+   * Derivado durante el render con useMemo: depende solo de los ids, y asi el
+   * array mantiene la misma referencia entre renders mientras no cambie nada.
+   * De ahi sale el texto de la puerta, sin duplicar la lista de requisitos.
+   */
+  const faltan = useMemo(() => textosDe(state.contrasenaFaltan), [state.contrasenaFaltan]);
+
   return (
     <div className="space-y-3">
       {/* ---- Cabecera compacta: el progreso no debe robar altura al
@@ -274,11 +283,39 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
         </div>
       )}
 
-      {/* ---- La contrasena ya cumple: aviso para que no le dan al boton ---- */}
+      {/* ---- La contrasena: puerta ------------------------------------------
+          Mientras falte un requisito NO se deja continuar. El bridge ya
+          intercepta el envio dentro del iframe, asi que esto no es solo
+          decoracion: es el aviso de por que el boton no avanzaba.
+
+          Se enumeran los requisitos que faltan EN CONCRETO ("te falta una
+          minuscula"), no un "contrasena invalida" generico: el problema que
+          motivo todo esto era no saber que corregir. Los textos salen de
+          REGLAS_CONTRASENA, la misma lista que se pinta bajo el campo. */}
       {esPantallaDeContrasena(state.step) && state.contrasenaCumple === true && (
         <p className="text-[13px] font-semibold" style={{ color: "var(--good)" }}>
           ✓ Tu contraseña cumple los requisitos. Ya puedes crear la cuenta.
         </p>
+      )}
+      {esPantallaDeContrasena(state.step) && state.contrasenaCumple === false && faltan.length > 0 && (
+        <div
+          className="p-3.5 rounded-2xl text-[13px]"
+          style={{
+            background: "rgba(192,38,78,0.10)",
+            border: "1px solid rgba(192,38,78,0.28)",
+            color: "var(--bad)",
+          }}
+          role="alert"
+        >
+          <p className="font-semibold">Todavía no puedes continuar</p>
+          <p className="mt-0.5">
+            {faltan.length === 1 ? "Te falta:" : "Te faltan:"} {faltan.join(", ")}.
+          </p>
+          <p className="mt-1 text-[12px]" style={{ color: "var(--muted)" }}>
+            El portal no avisaba qué pedía, así que se bloqueó el envío para
+            dejarte adivinar. Corrige la contraseña y vuelve a intentar.
+          </p>
+        </div>
       )}
 
       {/* ---- Errores del portal -------------------------------------------

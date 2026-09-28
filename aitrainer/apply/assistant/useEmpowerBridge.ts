@@ -29,6 +29,15 @@ export type BridgeState = {
    * lee ahi y manda solo este booleano.
    */
   contrasenaCumple: boolean | null;
+  /**
+   * Que requisitos le faltan a la contrasena, por id (`largo`, `mayus`...).
+   *
+   * Vacio = cumple todo (o todavia no se sabe, si `contrasenaCumple` es null).
+   * Son ids, nunca el texto de la contrasena: el padre los vuelve a mirar en
+   * REGLAS_CONTRASENA para armar el mensaje, de modo que el texto que ve el
+   * usuario arriba y el que ve junto al campo no pueden divergir.
+   */
+  contrasenaFaltan: string[];
 };
 
 const INITIAL: BridgeState = {
@@ -38,6 +47,7 @@ const INITIAL: BridgeState = {
   submitting: false,
   prefilled: false,
   contrasenaCumple: null,
+  contrasenaFaltan: [],
 };
 
 export function useEmpowerBridge(
@@ -155,8 +165,25 @@ export function useEmpowerBridge(
             s.contrasenaCumple === data.cumple ? s : { ...s, contrasenaCumple: data.cumple }
           );
           break;
+        case "pwBlocked":
+          // El bridge impidio el envio. Guardamos QUE falta para poder decirlo
+          // con palabras; el texto de la contrasena nunca sale del iframe.
+          setState((s) => ({ ...s, contrasenaCumple: false, contrasenaFaltan: data.faltan }));
+          break;
         case "step":
-          setState((s) => (s.step === data.label ? s : { ...s, step: data.label }));
+          setState((s) => {
+            if (s.step === data.label) return s;
+            // Al salir de la pantalla de la contrasena se limpia lo que sabia de
+            // ella: si no, un 'aun falta una minuscula' de hace dos pantallas
+            // se queda colgando en un paso donde ya no significa nada.
+            const sigueEnClave = /screenpassword/i.test(data.label);
+            const limpia = !sigueEnClave && (s.contrasenaCumple !== null || s.contrasenaFaltan.length > 0);
+            return {
+              ...s,
+              step: data.label,
+              ...(limpia ? { contrasenaCumple: null, contrasenaFaltan: [] } : {}),
+            };
+          });
           break;
         case "submitted":
           setState((s) => ({ ...s, submitting: true }));
