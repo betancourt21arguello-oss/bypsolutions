@@ -20,6 +20,7 @@ import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
+import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
 
 /**
@@ -484,9 +485,12 @@ export default function App() {
           <p className="text-[10px] font-bold text-slate-400">
             Comunidad ByP • Robot Androide Gamificado • Conectado a Supabase
           </p>
-          <p className="text-[10px] font-bold text-slate-400">
-            Racha semanal de 25h (cierra domingo 8:00 pm) · $2.00/h sin racha · $2.50/h con racha o
-            meta de 100h · $3.3344/h por hora extra
+          <p className="text-[10px] font-black text-slate-500">
+            Racha semanal de 25h (cierra domingo 8:00 pm) · $
+            {TARIFA_BASE.toFixed(2)}/h hasta 100h del mes · $
+            {TARIFA_RACHA.toFixed(2)}/h al alcanzar 100h · $
+            {TARIFA_EXCEDENTE.toFixed(4)}/h por hora extra. La racha se reconoce
+            en verde, pero la tarifa depende solo de las horas.
           </p>
           <p className="text-[11px] font-black text-slate-500 mt-1">
             Total equipo: {totalEquipoHoras}h

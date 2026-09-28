@@ -106,8 +106,10 @@ export function getCompensationInfo(member: MiembroSalario | null | undefined): 
     return {
       level: 2,
       label: "En racha",
-      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h`,
-      rate: TARIFA_RACHA,
+      // La racha no cambia la tarifa: el nivel distingue a quién va bien, pero
+      // el dinero depende solo de las horas del mes (ver utils/tarifas.ts).
+      subLabel: `$${TARIFA_BASE.toFixed(2)}/h · sube al llegar a 100h`,
+      rate: TARIFA_BASE,
       payment: pago.pagoTotal,
       horas,
       nextLevelAt: META_MENSUAL_HORAS,

@@ -23,10 +23,13 @@ export interface LightLevel {
 }
 
 /**
- * Nivel visual del androide (tarjetas, badges y barra de progreso).
- *   100h+ del mes  → META ALCANZADA: robot iluminado, $2.50/h + $3.3344/h extra.
- *   con racha      → RACHA: robot motivado (nunca en reposo), $2.50/h.
- *   sin racha      → EN CARGA: bot en reposo, $2.00/h hasta llegar a 100h.
+ * Nivel VISUAL del androide (tarjetas, badges y barra de progreso).
+ * No decide cuánto se cobra: eso lo calcula `calcPago` y depende SOLO de las
+ * horas del mes (ver utils/tarifas.ts). Aquí la racha solo cambia el color y
+ * la animación.
+ *   100h+ del mes  → META ALCANZADA: robot iluminado. $2.50/h + $3.3344/h extra.
+ *   con racha      → RACHA: robot motivadísimo (nunca en reposo), verde.
+ *   sin racha      → EN CARGA: bot en reposo. $2.00/h hasta llegar a 100h.
  */
 export function getNeonLevel(horas: number, enRacha = false): LightLevel {
   if (horas >= META_MENSUAL_HORAS) {
@@ -49,8 +52,11 @@ export function getNeonLevel(horas: number, enRacha = false): LightLevel {
     return {
       key: "racha",
       name: "RACHA",
-      tag: "Racha activa · 25h semanales · $2.50/h",
-      rate: TARIFA_RACHA,
+      // OJO: la racha NO sube la tarifa. El texto lo dice explícitamente para
+      // que nadie lea "en racha" y espere $2.50/h: el premium es la meta de
+      // 100h, y con menos de eso se sigue cobrando la tarifa base.
+      tag: "Racha activa · 25h semanales · tu tarifa no cambia",
+      rate: TARIFA_BASE,
       hex: "#10B981",
       hexSoft: "rgba(16,185,129,0.16)",
       text: "text-emerald-700",

@@ -55,13 +55,18 @@ export default function AgentProgressHero({
     ? "bg-slate-200 text-slate-600"
     : "bg-rose-100 text-rose-700 border border-rose-200";
 
+  // El badge dice la tarifa REAL que se está cobrando (`pago.tarifaBase`), que
+  // depende solo de la meta de 100h. Antes ponía $2.50/h en racha, lo que
+  // prometía una tarifa que la racha ya no da: "en racha" es reconocimiento
+  // visual, el premium es la meta del mes.
+  const tarifaReal = pago.tarifaBase;
   const estadoTexto = rachaVisible
     ? pendiente
-      ? `RACHA PENDIENTE DE QC · $${TARIFA_RACHA.toFixed(2)}/h`
-      : `RACHA ACTIVA · $${TARIFA_RACHA.toFixed(2)}/h`
+      ? `RACHA PENDIENTE DE QC · $${tarifaReal.toFixed(2)}/h`
+      : `RACHA ACTIVA · $${tarifaReal.toFixed(2)}/h`
     : racha?.estadoSemana === "sin-datos"
     ? "RACHA EN EVALUACIÓN"
-    : `SIN RACHA · $${TARIFA_BASE.toFixed(2)}/h`;
+    : `SIN RACHA · $${tarifaReal.toFixed(2)}/h`;
 
   return (
     <motion.div
@@ -246,8 +251,7 @@ export default function AgentProgressHero({
                 ).toFixed(1)}
                 h
               </span>{" "}
-              en aprobación de QC: cuando QC las acepte, el cobro queda completo y
-              mantienes ${TARIFA_RACHA.toFixed(2)}/h.
+              en aprobación de QC: cuando QC las acepte queda todo cobrado.
             </p>
           )}
 
@@ -453,9 +457,11 @@ export default function AgentProgressHero({
         </div>
 
         <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
-          Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h sin racha · ${TARIFA_RACHA.toFixed(2)}/h con
-          racha o meta de 100h · ${TARIFA_EXCEDENTE.toFixed(4)}/h por cada hora por encima de 100h.
-          El mes se recalcula completo con la racha activa (el tramo de $2.80/h quedó eliminado).
+          Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h hasta las 100h del mes · $
+          {TARIFA_RACHA.toFixed(2)}/h al alcanzar las 100h · $
+          {TARIFA_EXCEDENTE.toFixed(4)}/h por cada hora por encima de 100h. La
+          racha semanal de 25h es reconocimiento: mantiene la semana en verde y
+          el robot encendido, pero no cambia la tarifa.
         </p>
       </div>
     </motion.div>
