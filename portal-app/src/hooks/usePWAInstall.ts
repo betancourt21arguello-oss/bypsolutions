@@ -9,16 +9,24 @@ export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
-    // Detect mobile device (UA + touch capability)
-    const detectMobile = () => {
+    // Check global window object for pre-captured prompt event
+    if ((window as any).deferredPWAInstallPrompt) {
+      setDeferredPrompt((window as any).deferredPWAInstallPrompt);
+    }
+
+    // Detect mobile and iOS device
+    const detectDevice = () => {
       const ua = navigator.userAgent;
+      const ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const isMobileUA = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|IEMobile/i.test(ua);
       const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      setIsIOS(ios);
       setIsMobile(isMobileUA || isTouch);
     };
-    detectMobile();
+    detectDevice();
 
     // Check if already running as installed PWA (standalone)
     const isStandalone =
@@ -27,16 +35,15 @@ export function usePWAInstall() {
     setIsInstalled(isStandalone);
 
     const handleBeforeInstallPrompt = (e: Event) => {
-      // Capture the event so we can trigger the prompt later from a USER GESTURE
-      // (a click on the custom "Instalar" button). Calling prompt() here would throw
-      // NotAllowedError because beforeinstallprompt is not a user gesture.
       e.preventDefault();
+      (window as any).deferredPWAInstallPrompt = e;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      delete (window as any).deferredPWAInstallPrompt;
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -48,22 +55,31 @@ export function usePWAInstall() {
     };
   }, []);
 
-  // Only invoked from a click handler (user gesture) — required by the browser.
+  // Invoked from a click handler
   const promptInstall = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === 'accepted') {
-      setIsInstalled(true);
+    const promptEvent = deferredPrompt || (window as any).deferredPWAInstallPrompt;
+    if (!promptEvent) return false;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsInstalled(true);
+      }
+      setDeferredPrompt(null);
+      delete (window as any).deferredPWAInstallPrompt;
+      return true;
+    } catch (err) {
+      console.warn('PWA install prompt error:', err);
+      return false;
     }
-    setDeferredPrompt(null);
   };
 
   return {
-    canInstall: !!deferredPrompt && !isInstalled,
+    canInstall: !isInstalled,
+    hasNativePrompt: !!deferredPrompt || !!(window as any).deferredPWAInstallPrompt,
     isInstalled,
     isMobile,
+    isIOS,
     promptInstall,
   };
 }
