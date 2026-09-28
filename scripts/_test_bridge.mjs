@@ -2,11 +2,118 @@
 // y comprueba que la rama 'prefill' rellena los campos. No sustituye a una
 // prueba en navegador, pero atrapa el fallo si el mapeo de IDs esta roto.
 import fs from "fs";
+import { REGLAS_PARA_BRIDGE, evaluarContrasena } from "../aitrainer/apply/assistant/portalCoach.ts";
 
 const src = fs.readFileSync(new URL("../aitrainer/apply/assistant/bridge.ts", import.meta.url), "utf8");
 const m = src.match(/String\.raw`([\s\S]*?)`;/);
 if (!m) { console.error("no se pudo extraer BRIDGE_SOURCE"); process.exit(1); }
-let code = m[1].split("'${BRIDGE_CHANNEL}'").join("'byp-assist'");
+
+// BRIDGE_SOURCE es una PLANTILLA: lo que el bundler interpola hay que ponerlo
+// aqui, o el codigo que se evalua no es JavaScript valido. Se resuelve con los
+// MISMOS datos que pondra el bundler (importando el modulo real, no una copia),
+// y si aparece una interpolacion que este banco no conoce se dice en voz alta
+// en vez de reventar con un SyntaxError a 200 lineas de la causa.
+// OJO con las comillas: en el template la interpolacion va DENTRO de comillas
+// simples (`var CH = '${BRIDGE_CHANNEL}'`), asi que aqui se pone el valor PELADO.
+// En cambio REGLAS va sin comillas (`var REGLAS = ${JSON.stringify(...)}`), y ahi
+// lo que se pone es el JSON. Meter las comillas de mas en CH hacia que el
+// bridge comparara contra '"byp-assist"' (con comillas) y no reconociera nada:
+// el sintoma es 'no rellena nada', sin ningun error visible.
+const REEMPLAZOS = {
+  BRIDGE_CHANNEL: "byp-assist",
+  "JSON.stringify(REGLAS_PARA_BRIDGE)": JSON.stringify(REGLAS_PARA_BRIDGE),
+};
+const code = m[1].replace(/\$\{([^}]*)\}/g, (_, expr) => {
+  const valor = REEMPLAZOS[expr.trim()];
+  if (valor === undefined) {
+    console.error(`BRIDGE_SOURCE interpola algo que este banco no sabe sustituir: ${expr}`);
+    process.exit(1);
+  }
+  return valor;
+});
+
+// --- DOM minimo ---------------------------------------------------------
+// El bridge cuelga un bloque de ayuda junto a #password, asi que el simulador
+// necesita lo que hace ese codigo y no solo `value`: padres, hermanos,
+// atributos, createElement e insertBefore. Se implementa lo justo, pero de
+// verdad (los ids que aparecen en un innerHTML se registran), para que las
+// pruebas puedan comprobar de verdad que las marcas se pintan.
+const registry = new Map();
+
+function makeEl(tag, id) {
+  const el = {
+    tagName: String(tag || "DIV").toUpperCase(),
+    style: {},
+    attrs: {},
+    childNodes: [],
+    parentNode: null,
+    nextSibling: null,
+    hidden: false,
+    textContent: "",
+    value: "",
+    _html: "",
+    _id: "",
+    _listeners: {},
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+      if (k === "id") this.id = v;
+    },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener(type, fn) {
+      (this._listeners[type] = this._listeners[type] || []).push(fn);
+    },
+    dispatchEvent(ev) { fireListeners(this, ev && ev.type); },
+    insertBefore(child, ref) {
+      this.childNodes.push(child);
+      child.parentNode = this;
+      child.nextSibling = ref || null;
+      if (ref) {
+        const i = this.childNodes.indexOf(ref);
+        if (i !== -1) this.childNodes.splice(this.childNodes.length - 1, 0, ...this.childNodes.splice(i, 1));
+      }
+      return child;
+    },
+    remove() {
+      const p = this.parentNode;
+      if (p) {
+        const i = p.childNodes.indexOf(this);
+        if (i !== -1) p.childNodes.splice(i, 1);
+      }
+      this.parentNode = null;
+      if (this._id) registry.delete(this._id);
+    },
+  };
+  Object.defineProperty(el, "id", {
+    get: () => el._id,
+    set: (v) => {
+      el._id = v == null ? "" : String(v);
+      if (el._id) registry.set(el._id, el);
+    },
+  });
+  // Un innerHTML real crea elementos. Aqui se registra al menos lo que el
+  // bridge despues busca por getElementById: los <span id="byp-pw-*">.
+  Object.defineProperty(el, "innerHTML", {
+    get: () => el._html,
+    set: (v) => {
+      el._html = String(v);
+      for (const m of el._html.matchAll(/id="([^"]+)"/g)) {
+        const hijo = makeEl("span", m[1]);
+        hijo.parentNode = el;
+        el.childNodes.push(hijo);
+      }
+    },
+  });
+  if (id) el.id = id;
+  return el;
+}
+
+function fireListeners(el, type) {
+  (el._listeners[type] || []).forEach((fn) => fn.call(el, { type }));
+}
+
+const listeners = [];
+const sentToParent = [];
 
 // OJO: cada campo debe ser un OBJETO { value }. Si fuera un string
 // primitivo, 'el.value = x' se asignaria a un temporal y se perderia:
@@ -16,38 +123,40 @@ const FIELDS = {};
 // Select del portal: sus <option> NO llevan atributo value, el valor util
 // es el texto. Se replican las opciones reales de registro.html.
 function makeSelect(id, texts, selectedIndex = 0) {
+  const el = makeEl("SELECT", id);
   const options = texts.map((t) => ({ textContent: t, value: t }));
-  return {
-    id,
-    tagName: "SELECT",
-    options,
-    selectedIndex,
-    get value() { return options[this.selectedIndex]?.value ?? ""; },
-    set value(v) {
+  el.options = options;
+  el.selectedIndex = selectedIndex;
+  Object.defineProperty(el, "value", {
+    get() { return options[this.selectedIndex]?.value ?? ""; },
+    set(v) {
       const i = options.findIndex((o) => o.value === v);
       this.selectedIndex = i === -1 ? this.selectedIndex : i;
     },
-    dispatchEvent(ev) {
-      // El portal encadena los selects: change en `pais` repuebla
-      // departamento, y change en departamento repuebla ciudadSel.
-      if (ev.type !== "change") return;
-      if (id === "pais") {
-        const esVE = this.value === "VE";
-        FIELDS.departamento.options.length = 0;
-        (esVE ? PORTAL_ESTADOS : ["Bogota D.C.", "Medellin"]).forEach((t) =>
-          FIELDS.departamento.options.push({ textContent: t, value: t })
-        );
-        FIELDS.departamento.selectedIndex = 0;
-      } else if (id === "departamento") {
-        FIELDS.ciudadSel.options.length = 0;
-        (this.value === "Apure"
-          ? ["Biruaca", "Achaguas", "Pao de San Juan Bautista"]
-          : ["Municipio 1", "Municipio 2"]
-        ).forEach((t) => FIELDS.ciudadSel.options.push({ textContent: t, value: t }));
-        FIELDS.ciudadSel.selectedIndex = 0;
-      }
-    },
+  });
+  el.dispatchEvent = function (ev) {
+    // Primero los listeners que el bridge haya puesto, luego la cascada.
+    fireListeners(this, ev && ev.type);
+    // El portal encadena los selects: change en `pais` repuebla
+    // departamento, y change en departamento repuebla ciudadSel.
+    if (ev.type !== "change") return;
+    if (id === "pais") {
+      const esVE = this.value === "VE";
+      FIELDS.departamento.options.length = 0;
+      (esVE ? PORTAL_ESTADOS : ["Bogota D.C.", "Medellin"]).forEach((t) =>
+        FIELDS.departamento.options.push({ textContent: t, value: t })
+      );
+      FIELDS.departamento.selectedIndex = 0;
+    } else if (id === "departamento") {
+      FIELDS.ciudadSel.options.length = 0;
+      (this.value === "Apure"
+        ? ["Biruaca", "Achaguas", "Pao de San Juan Bautista"]
+        : ["Municipio 1", "Municipio 2"]
+      ).forEach((t) => FIELDS.ciudadSel.options.push({ textContent: t, value: t }));
+      FIELDS.ciudadSel.selectedIndex = 0;
+    }
   };
+  return el;
 }
 
 const PORTAL_ESTADOS = [
@@ -58,14 +167,20 @@ const PORTAL_ESTADOS = [
   "Yaracuy", "Zulia",
 ];
 
-// Inputs de texto.
+// Inputs de texto. En el portal cada campo cuelga de un contenedor (el <div>
+// del campo), y el bridge necesita ese padre: cuelga el hint con
+// inp.parentNode.insertBefore(...). Sin parentNode no se inserta nada.
 for (const id of [
   "pnom", "pape", "sape", "email", "cedula", "telefono", "direccion",
   "unidad", "referencia", "parroquia", "ciudad", "password",
 ]) {
-  FIELDS[id] = { tagName: "INPUT", value: "", dispatchEvent() {} };
+  const campo = makeEl("INPUT", id);
+  const fila = makeEl("DIV", "fila-" + id);
+  fila.childNodes.push(campo);
+  campo.parentNode = fila;
+  FIELDS[id] = campo;
 }
-FIELDS.aceptaPolitica = { tagName: "INPUT", value: "", dispatchEvent() {} };
+FIELDS.aceptaPolitica = makeEl("INPUT", "aceptaPolitica");
 
 // Selects, con el estado inicial real del portal: pais = Colombia.
 // OJO: el `value` real de las <option> de `pais` es el CODIGO (CO, VE, PE),
@@ -86,12 +201,12 @@ FIELDS.nacDia = makeSelect("nacDia", ["1", "2", "3", "4"], 0);
 FIELDS.nacMes = makeSelect("nacMes", ["1", "2", "3"], 0);
 FIELDS.nacAnio = makeSelect("nacAnio", ["1989", "1990"], 0);
 
-const listeners = [];
-const sentToParent = [];
+// #msg lo consulta el bridge para observar exito/error del registro.
+const msg = makeEl("DIV", "msg");
 const fakeDoc = {
   readyState: "complete",
-  getElementById: (id) =>
-    id === "msg" ? { className: "", textContent: "" } : (id in FIELDS ? FIELDS[id] : null),
+  getElementById: (id) => (id in FIELDS ? FIELDS[id] : id === "msg" ? msg : registry.get(id) || null),
+  createElement: (tag) => makeEl(tag),
   querySelector: () => null,
   addEventListener: (t, fn) => { if (t === "DOMContentLoaded") fn(); },
 };
@@ -114,6 +229,7 @@ const sandbox = {
   Array,
   String,
   JSON,
+  RegExp,
   location: { origin: "https://x.test", pathname: "/empowerlink/registro.html", search: "" },
   setTimeout,
   setInterval: () => 0,
@@ -201,5 +317,74 @@ runPrefill(base);
 check("pnom intacto", FIELDS.pnom.value, "JUAN");
 check("pais si cambia", FIELDS.pais.value, "VE");
 
-console.log("\nbridge aviso prefilled:", sentToParent.some((m) => m.kind === "prefilled") ? "[OK]" : "[FALLO]");
+// === Caso 5: la ayuda de la contrasena =================================
+// El portal solo valida 'minimo 8 caracteres' en el navegador; la complejidad la
+// exige Supabase DESPUES y llega como un rechazo en ingles. El bridge cuelga la
+// lista de requisitos junto al campo y va marcando cada punto al escribir.
+console.log("\n=== Caso 5: ayuda de la contrasena bajo el campo ===");
+reset();
+runPrefill(base);
+
+// Al entrar en la pantalla el campo vacio ya vale 'no cumple': el coach de
+// arriba no debe esperar a que el usuario escriba la primera letra. Se mira el
+// PRIMERO 'pwRules' de la lista, no el mensaje [0]: al arrancar el bridge manda
+// antes un 'ready', asi que el indice fijo no seria este.
+const primerPwRules = sentToParent.find((m) => m.kind === "pwRules");
+check("al entrar, con el campo vacio, ya avisa el veredicto", Boolean(primerPwRules), true);
+check("y es 'no cumple'", primerPwRules?.cumple, false);
+
+const hint = registry.get("byp-pw-hint");
+check("el hint se cuelga junto al campo", Boolean(hint), true);
+check("el hint cuelga del mismo padre que el campo", hint && hint.parentNode === FIELDS.password.parentNode, true);
+check(
+  "sale justo detras del campo",
+  hint && FIELDS.password.parentNode.childNodes.indexOf(hint) === FIELDS.password.parentNode.childNodes.indexOf(FIELDS.password) + 1,
+  true
+);
+check("el campo lo anuncia para lectores de pantalla", FIELDS.password.getAttribute("aria-describedby"), "byp-pw-hint");
+check("el hint trae los 5 requisitos", (hint ? hint.innerHTML.match(/<li>/g) || [] : []).length, 5);
+check("el ejemplo del modulo esta en el hint", hint && hint.innerHTML.includes(REGLAS_PARA_BRIDGE.ejemplo), true);
+check("el aviso contra 123456 esta en el hint", hint && hint.innerHTML.includes("123456"), true);
+
+// El veredicto: el puente lo manda al padre, el valor no sale nunca.
+function ultimoPwRules() {
+  const lista = sentToParent.filter((m) => m.kind === "pwRules");
+  return lista.length ? lista[lista.length - 1] : null;
+}
+
+FIELDS.password.value = "abc123";
+FIELDS.password.dispatchEvent({ type: "input" });
+check("una contrasena corta se marca como NO cumple", ultimoPwRules()?.cumple, false);
+check("y coincide con el modulo", ultimoPwRules()?.cumple, evaluarContrasena("abc123").cumple);
+// Las marcas se pintan de verdad: la de longitud en rojo, la de mayuscula aun vacia.
+check("la marca de mayuscula sigue sin cumplirse", registry.get("byp-pw-mayus").textContent, "\u2022");
+check("el estado no dice que cumple todavia", registry.get("byp-pw-estado").textContent, "");
+
+FIELDS.password.value = REGLAS_PARA_BRIDGE.ejemplo;
+FIELDS.password.dispatchEvent({ type: "input" });
+check("una contrasena valida se marca como cumple", ultimoPwRules()?.cumple, true);
+check("y coincide con el modulo", ultimoPwRules()?.cumple, evaluarContrasena(REGLAS_PARA_BRIDGE.ejemplo).cumple);
+check("las 5 marcas quedan en verde", REGLAS_PARA_BRIDGE.reglas.every((r) => registry.get("byp-pw-" + r.id).style.color === "#1a7f37"), true);
+check("el estado lo dice", registry.get("byp-pw-estado").textContent, "Cumple los requisitos");
+
+// La garantia que mas importa: el valor NUNCA cruza al padre.
+const conValor = sentToParent.filter((m) => JSON.stringify(m).includes(REGLAS_PARA_BRIDGE.ejemplo) || JSON.stringify(m).includes("abc123"));
+check("la contrasena nunca se publica al padre", conValor.length, 0);
+check("pwRules solo lleva el veredicto", Object.keys(ultimoPwRules() || {}).sort().join(","), "channel,cumple,kind");
+check("el listener de input se puso una sola vez", FIELDS.password.getAttribute("data-byp-pw"), "1");
+
+// Idempotencia: el portal re-renderiza el formulario y el sondeo vuelve a
+// llamar a vigilarContrasena(). No debe duplicar el hint.
+const antes = FIELDS.password.parentNode.childNodes.length;
+FIELDS.password.dispatchEvent({ type: "input" });
+check("el hint no se duplica al re-renderizar el portal", FIELDS.password.parentNode.childNodes.length, antes);
+
+const avisoPrefilled = sentToParent.some((m) => m.kind === "prefilled");
+console.log("\nbridge aviso prefilled:", avisoPrefilled ? "[OK]" : "[FALLO]");
+if (!avisoPrefilled) bad++;
+
+// Salir con codigo de error si algo fallo. Sin esto el script terminaba en 0
+// aunque hubiera 13 comprobaciones en rojo, y `npm run test:apply` daba verde:
+// un banco de pruebas que no puede fallar no vigila nada.
 console.log(bad === 0 ? "\nRESULTADO: TODO CORRECTO" : `\nRESULTADO: ${bad} comprobacion(es) fallan`);
+process.exit(bad === 0 ? 0 : 1);

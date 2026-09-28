@@ -22,8 +22,23 @@ import { Copy, ExternalLink } from "lucide-react";
 import type { FormState } from "../types";
 import { markEmpowerlinkAccountCreated } from "../supabaseClient";
 import { buildPrefillSummary, buildPrefillValues } from "./prefill";
+import { EJEMPLO_CONTRASENA, RESUMEN_REGLAS, explicarErrorPortal } from "./portalCoach";
 import { useEmpowerBridge } from "./useEmpowerBridge";
 import { proxyUrlFor, type OrgResolution } from "./org";
+
+/**
+ * Pantallas donde el portal esta pidiendo la cuenta: la clave, la politica y el
+ * envio. El bridge reporta `screenPassword` mientras el campo de contrasena esta
+ * a la vista, y `data-paso=1` / `gateCk` en el resto de ese bloque.
+ */
+function esPantallaDeCuenta(step: string): boolean {
+  return /screenpassword|paso 1|pol.tica/i.test(step);
+}
+
+/** El campo de contrasena esta a la vista: hay que poder recordar la regla. */
+function esPantallaDeContrasena(step: string): boolean {
+  return /screenpassword/i.test(step);
+}
 
 interface Props {
   form: FormState;
@@ -124,19 +139,31 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
     }
   };
   const doneCount = MILESTONES.filter((m) => milestones.has(m.key)).length;
+  // Que hito esta en curso. La pantalla de la contrasena cuenta como "cuenta",
+  // porque el bridge la reporta aparte para poder recordar la regla.
   const isCurrentKey = (key: MilestoneKey) =>
     !milestones.has(key) &&
     (key === "device"
       ? /equipo|modelo|elige|confirma/i.test(state.step)
       : key === "account"
-        ? /paso 1|paso 2|pol.tica/i.test(state.step) || state.submitting
+        ? esPantallaDeCuenta(state.step) || state.submitting
         : false);
 
-  // Que le toca hacer al usuario ahora. Es lo unico que el coach dice de
-  // forma imperativa, para no dejarle adivinar.
+  /**
+   * Que le toca hacer al usuario ahora.
+   *
+   * En la pantalla de la contrasena se le da la regla, porque el portal solo
+   * anuncia "Mínimo 8 caracteres" y la complejidad la descubre el usuario cuando
+   * le rechazan la clave con un texto en ingles. El hint del portal ya esta bajo
+   * el campo; esto es el mismo recordatorio aqui arriba, que es donde se mira
+   * primero.
+   */
   const accion = (() => {
     if (confirmed) return null;
-    if (/paso 1|paso 2|pol.tica/i.test(state.step)) {
+    if (esPantallaDeContrasena(state.step)) {
+      return `Elige tu contraseña: ${RESUMEN_REGLAS}. Ejemplo: ${EJEMPLO_CONTRASENA}`;
+    }
+    if (esPantallaDeCuenta(state.step)) {
       return "Elige tu contraseña, acepta la política y pulsa «Crear mi cuenta».";
     }
     if (/equipo|modelo|elige|confirma/i.test(state.step)) {
@@ -145,6 +172,17 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
     if (state.step) return "Continúa en el formulario de abajo.";
     return "Empieza abajo: confirma tu equipo para crear la cuenta.";
   })();
+
+  /**
+   * Que dice el error del portal, en palabras del usuario.
+   *
+   * El portal responde en ingles y esconde la causa real entre parentesis
+   * ("... (Detalle: Password is known to be weak and easy to guess)"). Con la
+   * traduccion, lo importante va arriba; el texto crudo queda plegado para
+   * soporte. Si no se reconoce el error, `explicacion` es null y se muestra
+   * tal cual: mejor el original en ingles que inventar una causa.
+   */
+  const explicacion = useMemo(() => explicarErrorPortal(state.message), [state.message]);
 
   return (
     <div className="space-y-3">
@@ -236,7 +274,18 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
         </div>
       )}
 
-      {/* ---- Errores del portal: el texto es el real de #msg ---- */}
+      {/* ---- La contrasena ya cumple: aviso para que no le dan al boton ---- */}
+      {esPantallaDeContrasena(state.step) && state.contrasenaCumple === true && (
+        <p className="text-[13px] font-semibold" style={{ color: "var(--good)" }}>
+          ✓ Tu contraseña cumple los requisitos. Ya puedes crear la cuenta.
+        </p>
+      )}
+
+      {/* ---- Errores del portal -------------------------------------------
+          Cuando se reconoce la causa, se explica arriba y el texto crudo del
+          portal queda plegado: el usuario no tiene que leer ingles ni adivinar,
+          y soporte sigue teniendo la frase exacta. Si no se reconoce, se
+          muestra el original tal cual (nunca inventamos una causa). */}
       {isError && state.message && (
         <div
           className="p-4 rounded-2xl text-[13px]"
@@ -247,8 +296,36 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
           }}
           role="alert"
         >
-          <p className="font-semibold mb-1">Revisa este dato:</p>
-          <p>{state.message}</p>
+          <p className="font-semibold mb-1">
+            {explicacion ? explicacion.titulo : "Revisa este dato:"}
+          </p>
+          {explicacion ? (
+            <>
+              <p>{explicacion.detalle}</p>
+              {explicacion.pasos.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5 list-disc pl-4">
+                  {explicacion.pasos.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              )}
+              {explicacion.ejemplo && (
+                <p className="mt-1.5">
+                  Ejemplo: <code className="mono px-1 rounded">{explicacion.ejemplo}</code>
+                </p>
+              )}
+              <details className="mt-2">
+                <summary className="cursor-pointer text-xs" style={{ color: "var(--muted)" }}>
+                  Texto que escribió el portal
+                </summary>
+                <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+                  {state.message}
+                </p>
+              </details>
+            </>
+          ) : (
+            <p>{state.message}</p>
+          )}
         </div>
       )}
 

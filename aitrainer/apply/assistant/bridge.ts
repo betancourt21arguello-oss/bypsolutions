@@ -17,6 +17,11 @@
 
 export const BRIDGE_CHANNEL = "byp-assist";
 
+// Los requisitos de la contrasena viven en un solo modulo (portalCoach.ts) y
+// entran al script interpolados: la lista que ve el usuario junto al campo y la
+// que usa la traduccion del error son, por construccion, las mismas.
+import { REGLAS_PARA_BRIDGE } from "./portalCoach";
+
 export type BridgeInbound =
   | { channel: typeof BRIDGE_CHANNEL; kind: "prefill"; values: Record<string, string> }
   | { channel: typeof BRIDGE_CHANNEL; kind: "ping" };
@@ -30,6 +35,10 @@ export type BridgeOutbound =
   | { channel: typeof BRIDGE_CHANNEL; kind: "step"; step: string; label: string }
   | { channel: typeof BRIDGE_CHANNEL; kind: "status"; state: "ok" | "error" | "idle"; text: string }
   | { channel: typeof BRIDGE_CHANNEL; kind: "submitted" }
+  // Estado de los requisitos de la contrasena. Lo manda el bridge cada vez que
+  // el usuario escribe en `#password`; el padre solo recibe el veredicto, nunca
+  // el valor.
+  | { channel: typeof BRIDGE_CHANNEL; kind: "pwRules"; cumple: boolean }
   | { channel: typeof BRIDGE_CHANNEL; kind: "prefilled" };
 
 // Como el proxy reescribe window.location.origin, el unico origen valido
@@ -41,6 +50,9 @@ export const BRIDGE_SOURCE = String.raw`
   window.__bypBridge = true;
 
   var CH = '${BRIDGE_CHANNEL}';
+  // Requisitos de la contrasena, desde portalCoach.ts. Solo datos: el codigo de
+  // abajo los pinta y los marca, y NO publica el valor que el usuario escribe.
+  var REGLAS = ${JSON.stringify(REGLAS_PARA_BRIDGE)};
   function post(msg) {
     try { parent.postMessage(Object.assign({ channel: CH }, msg), location.origin); } catch (e) {}
   }
@@ -153,6 +165,68 @@ export const BRIDGE_SOURCE = String.raw`
 
     post({ kind: 'prefilled' });
   }
+  // --- Ayuda de la contrasena -------------------------------------------
+  // El campo del portal anuncia 'Mínimo 8 caracteres' y eso es lo UNICO que
+  // valida en el navegador. La complejidad la exige Supabase DESPUES, y llega
+  // como un rechazo en ingles que el portal envuelve en un "intenta de nuevo".
+  // Este bloque pone los requisitos a la vista, junto al campo, y los va marcando
+  // mientras se escribe: el usuario deja de adivinar.
+  //
+  // NUNCA sale el valor de aqui: 'marcarReglas' lo lee para pintar los ✓/✘ y
+  // devuelve un booleano, que es lo unico que se le manda al padre.
+  function marcarReglas(valor) {
+    var ok = true;
+    for (var i = 0; i < REGLAS.reglas.length; i++) {
+      var r = REGLAS.reglas[i];
+      var cumple = new RegExp(r.patron).test(valor || '');
+      var marca = document.getElementById('byp-pw-' + r.id);
+      if (marca) {
+        marca.textContent = cumple ? '\u2713' : '\u2022';
+        marca.style.color = cumple ? '#1a7f37' : '#8a6d1f';
+      }
+      if (!cumple) ok = false;
+    }
+    var estado = document.getElementById('byp-pw-estado');
+    if (estado) estado.textContent = ok ? 'Cumple los requisitos' : '';
+    return ok;
+  }
+
+  function ayudaContrasena() {
+    var inp = $('password');
+    if (!inp || !inp.parentNode) return;
+    var hint = document.getElementById('byp-pw-hint');
+    // El portal re-renderiza el formulario al cambiar los selects: si nuestro
+    // bloque quedo huerfano se rehace, en vez de dejar un duplicado.
+    if (hint && hint.parentNode) return; // ya esta puesto y bien
+    if (hint) hint.remove(); // huerfano tras un re-render: se descarta
+    hint = document.createElement('div');
+    hint.id = 'byp-pw-hint';
+    hint.setAttribute('aria-live', 'polite');
+    hint.style.cssText = 'margin-top:6px;font-size:12px;line-height:1.55;color:#5b5b5b';
+    var html = '<strong>Tu contraseña necesita:</strong><ul style="margin:4px 0 0 18px;padding:0">';
+    for (var i = 0; i < REGLAS.reglas.length; i++) {
+      var r = REGLAS.reglas[i];
+      html += '<li><span id="byp-pw-' + r.id + '" style="font-weight:700">\u2022</span> ' + r.texto + '</li>';
+    }
+    html += '</ul><div style="margin-top:4px">Ejemplo: <code>' + REGLAS.ejemplo + '</code></div>';
+    html += '<div style="margin-top:2px">' + REGLAS.aviso + '</div>';
+    html += '<div id="byp-pw-estado" style="margin-top:4px;font-weight:700;color:#1a7f37"></div>';
+    hint.innerHTML = html;
+    inp.parentNode.insertBefore(hint, inp.nextSibling);
+    try { inp.setAttribute('aria-describedby', 'byp-pw-hint'); } catch (e) {}
+  }
+
+  function vigilarContrasena() {
+    var inp = $('password');
+    if (!inp) return;
+    ayudaContrasena();
+    if (inp.getAttribute('data-byp-pw') === '1') return; // listener ya puesto
+    inp.setAttribute('data-byp-pw', '1');
+    inp.addEventListener('input', function () {
+      post({ kind: 'pwRules', cumple: marcarReglas(this.value) });
+    }, true);
+    post({ kind: 'pwRules', cumple: marcarReglas(inp.value || '') });
+  }
   // --- Deteccion de pantalla / step ------------------------------------
   var STEP_LABELS = {
     screenDevice: 'Elige tu equipo',
@@ -163,7 +237,10 @@ export const BRIDGE_SOURCE = String.raw`
     verdictBloqueo: 'Equipo bloqueado',
     'data-paso=1': 'Paso 1 de 2 - Tu cuenta',
     'data-paso=2': 'Paso 2 de 2 - Contacto y envio',
-    gateCk: 'Acepta la politica de datos'
+    gateCk: 'Acepta la politica de datos',
+    // Paso propio para cuando el campo de contrasena esta a la vista: el coach
+    // de arriba aprovecha para recordar los requisitos con el ejemplo.
+    screenPassword: 'Elige tu contrasena'
   };
   function detectStep() {
     // registro.html marca el paso con [data-paso] hidden.
@@ -171,7 +248,11 @@ export const BRIDGE_SOURCE = String.raw`
     var p2 = document.querySelector('[data-paso="2"]');
     if (p1 && p2) {
       if (visible(p2)) return { step: 'data-paso=2', label: STEP_LABELS['data-paso=2'] };
-      if (visible(p1)) return { step: 'data-paso=1', label: STEP_LABELS['data-paso=1'] };
+      if (visible(p1)) {
+        var pw = $('password');
+        if (pw && visible(pw)) return { step: 'screenPassword', label: STEP_LABELS.screenPassword };
+        return { step: 'data-paso=1', label: STEP_LABELS['data-paso=1'] };
+      }
     }
     var gate = $('gateCk');
     if (gate && visible(gate)) return { step: 'gateCk', label: STEP_LABELS.gateCk };
@@ -188,7 +269,23 @@ export const BRIDGE_SOURCE = String.raw`
     if (s && s.step !== lastStep) {
       lastStep = s.step;
       post({ kind: 'step', step: s.step, label: s.label });
+      // El portal reescribe el formulario al validar el equipo y al cambiar de
+      // paso. Al llegar a la contrasena se reinicia la ventana de sondeo para
+      // tener otros 10s para volver a colgar el hint si el portal lo borra.
+      if (s.step === 'screenPassword') arrancarSondeo();
     }
+    // Idempotente: si el hint quedo huerfano, lo vuelve a poner.
+    vigilarContrasena();
+  }
+  var iv = null;
+  var ticks = 0;
+  function arrancarSondeo() {
+    if (iv) clearInterval(iv);
+    ticks = 0;
+    iv = setInterval(function () {
+      pollStep();
+      if (++ticks > 40) clearInterval(iv); // ~10s a 250ms
+    }, 250);
   }
 
   // --- Observacion de #msg (exito / error del registro) ----------------
@@ -223,11 +320,8 @@ export const BRIDGE_SOURCE = String.raw`
     pollStep();
     // El portal reescribe el DOM al validar el equipo; sondeamos un poco
     // para que el coach siga la pantalla sin un observer por cada pantalla.
-    var ticks = 0;
-    var iv = setInterval(function () {
-      pollStep();
-      if (++ticks > 40) clearInterval(iv); // ~10s a 250ms
-    }, 250);
+    arrancarSondeo();
+    vigilarContrasena();
 
     window.addEventListener('message', function (ev) {
       if (ev.origin !== location.origin) return;

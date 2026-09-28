@@ -21,6 +21,14 @@ export type BridgeState = {
   status: "idle" | "ok" | "error";
   submitting: boolean;
   prefilled: boolean;
+  /**
+   * Si la contrasena que el usuario esta escribiendo cumple los requisitos.
+   *
+   * `null` = todavia no se sabe (no hay campo de contrasena a la vista, o el
+   * portal todavia no ha avisado). El valor NUNCA sale del iframe: el bridge lo
+   * lee ahi y manda solo este booleano.
+   */
+  contrasenaCumple: boolean | null;
 };
 
 const INITIAL: BridgeState = {
@@ -29,6 +37,7 @@ const INITIAL: BridgeState = {
   status: "idle",
   submitting: false,
   prefilled: false,
+  contrasenaCumple: null,
 };
 
 export function useEmpowerBridge(
@@ -138,6 +147,13 @@ export function useEmpowerBridge(
           break;
         case "prefilled":
           setState((s) => ({ ...s, prefilled: true }));
+          break;
+        case "pwRules":
+          // Solo el veredicto de los requisitos; la contrasena se queda ahi
+          // adentro, que es justo lo que hay que garantizar.
+          setState((s) =>
+            s.contrasenaCumple === data.cumple ? s : { ...s, contrasenaCumple: data.cumple }
+          );
           break;
         case "step":
           setState((s) => (s.step === data.label ? s : { ...s, step: data.label }));
