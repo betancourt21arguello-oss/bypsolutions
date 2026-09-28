@@ -6,6 +6,7 @@ import {
   fetchRecruitsFromSupabase,
   fetchDailyPodio,
   fetchPodioMes,
+  fetchPodioSemanal,
   cleanupReferrals,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
@@ -81,12 +82,18 @@ export default function App() {
       // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
       await cleanupReferrals();
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows] = await Promise.all([
-        fetchMembersFromSupabase(),
-        fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
-        fetchDailyPodio(),
-        fetchPodioMes(),
-      ]);
+      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows] =
+        await Promise.all([
+          fetchMembersFromSupabase(),
+          fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
+          fetchDailyPodio(),
+          fetchPodioMes(),
+          // Foto semanal oficial (podio_semanal). Es la fuente de verdad de la
+          // racha: el rollup ya la calculó con la ventana real de 8 días. Si la
+          // RPC falla devuelve [] y el motor cae al cálculo diario, que con la
+          // ventana de 8 días da el mismo número.
+          fetchPodioSemanal(),
+        ]);
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
       const podioMembers = liveMembers.filter(
@@ -98,11 +105,17 @@ export default function App() {
 
       const refStats = computeReferralStats(podioRecruits, podioMembers);
 
-      // RACHA SEMANAL (25h, domingo 8:01 pm → domingo 8:00 pm) y meta del mes,
-      // calculadas desde las horas REALES por día de daily_podio. Se adjunta
-      // `racha` a cada fila para que todas las vistas la lean sin recalcular
-      // ni volver a pedir datos.
-      const rachaMap = construirRachaDailyMap(podioMembers, dailyRows, mesRows);
+      // RACHA SEMANAL (25h, domingo 8:01 pm → domingo 8:00 pm) y meta del mes.
+      // Se calcula desde la foto semanal oficial (podio_semanal) y, para las
+      // semanas que aún no están ahí, desde las horas REALES por día de
+      // daily_podio. Se adjunta `racha` a cada fila para que todas las vistas la
+      // lean sin recalcular ni volver a pedir datos.
+      const rachaMap = construirRachaDailyMap(
+        podioMembers,
+        dailyRows,
+        mesRows,
+        semanalRows
+      );
       const conRacha = podioMembers.map((m) => ({
         ...m,
         racha: rachaMap.get(m.nombre) ?? null,

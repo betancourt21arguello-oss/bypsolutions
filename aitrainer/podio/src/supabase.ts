@@ -1,6 +1,13 @@
 /// <reference types="vite/client" />
 import { createClient } from "@supabase/supabase-js";
-import { EquipoMember, PodioDiaRow, PodioMesRow, Recruit } from "./types";
+import {
+  EquipoMember,
+  PodioDiaRow,
+  PodioMesRow,
+  PodioSemanalResumenRow,
+  PodioSemanalRow,
+  Recruit,
+} from "./types";
 import { DIAS_HISTORIAL_DAILY } from "./utils/rachaDaily";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "";
@@ -91,13 +98,7 @@ export const fetchDailyPodio = async (
     }
     // La RPC devuelve jsonb: puede venir como array (scalar jsonb) o envuelto
     // en { get_podio_daily: [...] } según la versión de PostgREST.
-    const crudo = data as unknown;
-    if (Array.isArray(crudo)) return crudo as PodioDiaRow[];
-    if (crudo && typeof crudo === "object" && "get_podio_daily" in (crudo as object)) {
-      const envuelto = (crudo as { get_podio_daily: PodioDiaRow[] }).get_podio_daily;
-      return Array.isArray(envuelto) ? envuelto : [];
-    }
-    return [];
+    return desempaquetarRpc<PodioDiaRow>(data, "get_podio_daily");
   } catch (e) {
     console.warn("[podio] no se pudieron cargar las horas diarias:", e);
     return [];
@@ -105,12 +106,85 @@ export const fetchDailyPodio = async (
 };
 
 /**
- * Totales del mes por agente (RPC get_podio_mes), con el QC desglosado.
+ * Foto SEMANAL por persona desde public.podio_semanal (RPC get_podio_semanal).
  *
- * `mes_cubierto` indica si daily_podio cubre el mes completo. En producción
- * arranca el 13/09, no el día 1: mientras sea false, `horas_mes` es un piso y
- * NO debe usarse para calcular el pago (utils/rachaDaily.ts lo respeta).
+ * Es la fuente de verdad de la racha: el rollup ya calculó cada semana con la
+ * ventana real de 8 días (domingo 20:01 → domingo 20:00), mientras que el
+ * frontend antes la re-derivaba con 7 días (lunes→domingo) y perdía el domingo
+ * de apertura. Medido en la semana 2026-09-27: 0 verdes de 106 personas en vez
+ * de 2 (Brandy 23.79→25.64h, Diosmary 12.49→25.11h).
+ *
+ * SECURITY DEFINER en la RPC (migración 20240101000056): podio_semanal tiene
+ * RLS habilitado sin policies, así que un .from() con la clave anon devolvería
+ * 0 filas sin error. Si la RPC no estuviera, se devuelve [] y el motor cae al
+ * cálculo diario de 8 días, que da el mismo número.
+ *
+ * OJO con el formato: devuelve UN jsonb (un array dentro de una fila), no un
+ * table, porque PostgREST corta las respuestas en 1000 filas y 149 personas ×
+ * 8 semanas las supera.
  */
+export const fetchPodioSemanal = async (
+  semanas = 8,
+  nombre?: string
+): Promise<PodioSemanalRow[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_semanal", {
+      p_semanas: semanas,
+      p_nombre: nombre ?? null,
+    });
+    if (error) {
+      console.warn("[podio] get_podio_semanal no disponible:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<PodioSemanalRow>(data, "get_podio_semanal");
+  } catch (e) {
+    console.warn("[podio] no se pudo cargar la foto semanal:", e);
+    return [];
+  }
+};
+
+/**
+ * Agregado por semana del equipo (RPC get_podio_semanal_resumen). Alimenta el
+ * encabezado de RachaResumen sin que el cliente sume 149 objetos de racha.
+ */
+export const fetchPodioSemanalResumen = async (
+  semanas = 8
+): Promise<PodioSemanalResumenRow[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_semanal_resumen", {
+      p_semanas: semanas,
+    });
+    if (error) {
+      console.warn("[podio] get_podio_semanal_resumen no disponible:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<PodioSemanalResumenRow>(
+      data,
+      "get_podio_semanal_resumen"
+    );
+  } catch (e) {
+    console.warn("[podio] no se pudo cargar el resumen semanal:", e);
+    return [];
+  }
+};
+
+/**
+ * Las RPC que devuelven jsonb llegan como array plano o envueltas en
+ * { <nombre_rpc>: [...] } según la versión de PostgREST. Se normalizan acá
+ * para que el llamador no tenga que distinguir.
+ */
+function desempaquetarRpc<T>(data: unknown, nombreRpc: string): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === "object" && nombreRpc in (data as object)) {
+    const envuelto = (data as Record<string, T[]>)[nombreRpc];
+    return Array.isArray(envuelto) ? envuelto : [];
+  }
+  return [];
+}
 export const fetchPodioMes = async (): Promise<PodioMesRow[]> => {
   if (!supabase) return [];
 

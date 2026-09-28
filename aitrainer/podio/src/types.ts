@@ -149,6 +149,62 @@ export interface PodioMesRow {
   verificado?: boolean;
 }
 
+/**
+ * Una fila de public.podio_semanal vía RPC get_podio_semanal(): la foto
+ * SEMANAL ya calculada por el rollup (podio_semanal.js).
+ *
+ * Es la fuente correcta para la racha porque la ventana es la real de 8 días
+ * (domingo de apertura 20:01 → domingo de cierre 20:00). El frontend antes la
+ * re-derivaba en el cliente con 7 días (lunes→domingo) y por eso perdía el
+ * domingo de apertura: en la semana 2026-09-27 eso daba 0 verdes de 106
+ * personas en vez de 2 (Brandy 23.79→25.64h, Diosmary 12.49→25.11h).
+ */
+export interface PodioSemanalRow {
+  /** Domingo de CIERRE de la semana ('YYYY-MM-DD'). Clave de la semana. */
+  semana: string;
+  nombre: string;
+  /** Domingo de apertura (20:01). */
+  fecha_inicio: string;
+  /** Domingo de cierre (20:00). */
+  fecha_fin: string;
+  /** Suma de horas_del_dia en la ventana. La que se PAGA y la que da el verde. */
+  horas_producidas: number;
+  /** Suma de lo aprobado en los días CON dato de QC. */
+  horas_aprobadas: number;
+  /**
+   * Producción de los días con QC menos lo aprobado, con piso en 0.
+   * `null` = SIN DATO DE QC (no es cero): la UI no debe afirmar que no hay nada
+   * pendiente cuando en realidad el dato no llegó.
+   */
+  horas_en_espera_qc: number | null;
+  /** Días calendario que caen en la ventana (8 en una semana completa). */
+  dias_registrados: number;
+  dias_con_produccion: number;
+  dias_con_aprobacion: number;
+  mejor_dia: number | null;
+  mejor_fecha: string | null;
+  calculado_at?: string | null;
+}
+
+/**
+ * Agregado por semana del equipo vía RPC get_podio_semanal_resumen().
+ * Alimenta el encabezado de RachaResumen sin sumar 149 objetos en el cliente.
+ */
+export interface PodioSemanalResumenRow {
+  semana: string;
+  fecha_inicio: string;
+  fecha_fin: string;
+  agentes: number;
+  horas_producidas: number;
+  horas_aprobadas: number;
+  horas_en_espera_qc: number;
+  /** Agentes que alcanzaron 25h PRODUCIDAS: el criterio de verde del podio. */
+  agentes_verdes: number;
+  /** Cuántos de esos ya tienen 25h APPROVED (el resto espera QC). */
+  agentes_verdes_aprobadas: number;
+  agentes_con_qc: number;
+}
+
 /** Rango semanal en el que se evalúa la racha (domingo 20:01 → domingo 20:00). */
 export interface RangoSemana {
   /** 'YYYY-MM-DD' del domingo de apertura (20:01). */
@@ -159,10 +215,15 @@ export interface RangoSemana {
   abreMs: number;
 }
 
-/** Una semana ya cerrada, con las horas aprobadas computadas para la racha. */
+/** Una semana ya cerrada, con las horas computadas para la racha. */
 export interface SemanaRacha {
   inicio: string;
   fin: string;
+  /**
+   * Horas PRODUCIDAS de la semana. Es la que se compara contra la meta de 25h:
+   * el agente cumple la meta con las horas que trabajó, y el QC es un trámite
+   * posterior (decisión de negocio 2026-09-28).
+   */
   horas: number;
   cumple: boolean;
   evaluable: boolean;
@@ -171,6 +232,21 @@ export interface SemanaRacha {
   /** Se contabilizó por suma de deltas diarios (cambio de mes / correcciones). */
   porDeltas: boolean;
   esDelMes: boolean;
+  /** true si la fila viene de podio_semanal (foto oficial del rollup). */
+  desdeTabla?: boolean;
+  /**
+   * Horas APROBADAS de la semana, cuando el dato existe. `null` cuando la
+   * semana no es evaluable: se distingue de 0 real igual que hace QC.
+   */
+  horasAprobadas?: number | null;
+  /** QC pendiente de esa semana cerrada. `null` = sin dato de QC. */
+  qc?: number | null;
+  /** Días con producción (>0) dentro de la ventana. */
+  diasConProduccion?: number;
+  /** Mejor día de esa semana. `null`/`undefined` cuando no hubo producción. */
+  mejorDia?: number | null;
+  /** Fecha del mejor día. */
+  mejorFecha?: string | null;
 }
 
 /** Estado diario dentro de la semana en curso (para la racha diaria). */
@@ -211,15 +287,19 @@ export interface RachaInfo {
   // --- Semana en curso ---
   semana: RangoSemana;
   /**
-   * Horas APROBADAS de la semana. Es lo que compara contra `metaSemanal`: la
-   * meta de 25h se cumple con horas aprobadas (ver computeRachaDaily).
+   * Horas PRODUCIDAS de la semana. Es lo que compara contra `metaSemanal`: la
+   * meta de 25h se cumple con las horas que el agente trabajó y el QC es un
+   * trámite posterior (decisión de negocio 2026-09-28). Antes se medía sobre
+   * horas APROBADAS, lo que mezclaba dos reglas según la semana estuviera
+   * cerrada o en curso.
    */
   horasSemana: number;
   /**
-   * Horas PRODUCIDAS de la semana, que es lo que se PAGA. Puede ser mayor que
-   * `horasSemana` cuando hay QC pendiente: esa diferencia es el QC.
+   * Horas APROBADAS de la semana, cuando el dato existe. Se muestra aparte
+   * porque es lo que el agente va a cobrar: la diferencia con `horasSemana`
+   * es el QC pendiente.
    */
-  horasSemanaProducidas: number;
+  horasSemanaAprobadas: number | null;
   metaSemanal: number;
   faltanSemana: number;
   pctSemana: number;
@@ -270,6 +350,27 @@ export interface RachaInfo {
   verdesMeta: number;
   semanasCerradas: SemanaRacha[];
   semanasMes: SemanaRacha[];
+
+  /**
+   * HISTORIAL COMPLETO de rachas, de la más reciente a la más antigua.
+   * Incluye la semana en curso al final, para poder pintar la racha "en vivo"
+   * junto con las pasadas sin tener que cruzarlas en la UI.
+   *
+   * Viene de podio_semanal (foto oficial del rollup) y, para las semanas que
+   * aún no están en esa tabla, se completa con las horas diarias. Antes este
+   * dato se calculaba pero ninguna vista lo mostraba.
+   */
+  historial: SemanaRacha[];
+
+  /** Máximo de semanas verdes seguidas de todo el historial. */
+  mejorRacha: number;
+  /** Semanas verdes cerradas contadas en todo el historial. */
+  totalVerdes: number;
+  /** Semanas evaluables en todo el historial (denominador del %). */
+  totalEvaluadas: number;
+  /** % de semanas evaluables que fueron verdes, 0-100. */
+  pctCumplimiento: number;
+
   horasMes: number;
   /**
    * true cuando las horas del mes vienen de get_podio_mes (fila real en

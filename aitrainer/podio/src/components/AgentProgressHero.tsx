@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, FlaskConical } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
+import HistorialRachas from "./HistorialRachas";
 import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
 import { fechaCorta } from "../utils/racha";
@@ -177,14 +178,18 @@ export default function AgentProgressHero({
         {/* Progreso 0 → 25h, con el desglose aprobado / en QC */}
         <div className="mt-3">
           <div className="flex justify-between text-[10px] font-mono font-bold text-slate-500 mb-1">
-            {/* Aclaracion necesaria: `horasSemana` son las horas APROBADAS de la
-                semana, que es contra lo que corre la meta de 25h. Antes de la
-                verificacion contra la RPC era indistinguible de la produccion y
-                se leia como "horas trabajadas". La produccion de la semana esta
-                en `horasSemanaProducidas` y se paga. */}
-            <span title="Horas aprobadas por QC. La meta de 25h se mide sobre estas.">
-              {(racha?.horasSemana ?? 0).toFixed(1)}h aprobadas esta semana
+            {/* La meta de 25h se mide sobre lo PRODUCIDO: el agente cumple con
+                las horas que trabajó y el QC es un trámite posterior. Lo
+                aprobado se muestra aparte porque es lo que termina cobrando. */}
+            <span title="Horas producidas esta semana. La meta de 25h se mide sobre estas.">
+              {(racha?.horasSemana ?? 0).toFixed(1)}h producidas esta semana
             </span>
+            {racha?.horasSemanaAprobadas != null &&
+              Math.abs(racha.horasSemanaAprobadas - racha.horasSemana) > 0.05 && (
+                <span className="text-amber-600">
+                  {racha.horasSemanaAprobadas.toFixed(1)}h aprobadas
+                </span>
+              )}
             <span className={enRacha ? "text-emerald-600" : "text-slate-500"}>
               {racha && racha.faltanSemana > 0
                 ? `${racha.faltanSemana.toFixed(1)}h para 25h`
@@ -229,16 +234,20 @@ export default function AgentProgressHero({
               es justo lo que el agente necesita saber. */}
           {pendiente && (
             <p className="mt-1.5 text-[9.5px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 leading-snug">
-              Tu racha cuenta desde ya: sumas{" "}
+              Ya produjiste{" "}
               <span className="font-mono font-black">
-                {(racha?.horasSemanaProyectado ?? 0).toFixed(1)}h
-              </span>{" "}
-              (aprobadas + QC). Te faltan{" "}
+                {(racha?.horasSemana ?? 0).toFixed(1)}h
+              </span>
+              , así que la semana cuenta. Te faltan{" "}
               <span className="font-mono font-black">
-                {(racha?.faltanSemana ?? 0).toFixed(1)}h
+                {((racha?.horasSemanaAprobadas ?? 0) < 25
+                  ? 25 - (racha?.horasSemanaAprobadas ?? 0)
+                  : 0
+                ).toFixed(1)}
+                h
               </span>{" "}
-              en aprobación de QC: cuando QC las acepte, la racha queda consolidada
-              y mantienes ${TARIFA_RACHA.toFixed(2)}/h.
+              en aprobación de QC: cuando QC las acepte, el cobro queda completo y
+              mantienes ${TARIFA_RACHA.toFixed(2)}/h.
             </p>
           )}
 
@@ -247,9 +256,10 @@ export default function AgentProgressHero({
             <p className="mt-1.5 text-[9.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
               <FlaskConical className="w-3 h-3 shrink-0 mt-px" />
               <span>
-                {qcSemana.toFixed(1)}h en QC. Con lo aprobado quedarías en{" "}
+                {qcSemana.toFixed(1)}h en QC, a la espera de aprobación. Con lo
+                aprobado quedarías en{" "}
                 <span className="font-mono font-black">
-                  {(racha?.horasSemanaProyectado ?? 0).toFixed(1)}h
+                  {((racha?.horasSemanaAprobadas ?? 0) + qcSemana).toFixed(1)}h
                 </span>{" "}
                 {racha?.cumpleProyectado
                   ? pendiente
@@ -265,10 +275,11 @@ export default function AgentProgressHero({
         </div>
 
         {/* Racha diaria: un bloque por día de la semana (meta 5h/día).
-            Cada bloque muestra las horas REALES del día: un 0 con `sinDatos`
-            (el exportador no corrió) se distingue de un 0 real, y un ámbar
-            bajo el número señala las horas que están en QC. */}
-        <div className="grid grid-cols-7 gap-1 mt-3">
+            Son 8 columnas porque la semana va de domingo a domingo (20:01 →
+            20:00), no de lunes a domingo. Cada bloque muestra las horas REALES del
+            día: un 0 con `sinDatos` (el exportador no corrió) se distingue de un
+            0 real, y un ámbar bajo el número señala las horas que están en QC. */}
+        <div className="grid grid-cols-8 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
             const lleno = d.horas >= (racha?.metaDiaria ?? 5);
             const conQc = (d.qc ?? 0) > 0;
@@ -312,6 +323,10 @@ export default function AgentProgressHero({
             );
           })}
         </div>
+
+        {/* Rachas pasadas: el historial de semanas cerradas. Antes este dato se
+            calculaba pero no se mostraba en ninguna vista. */}
+        <HistorialRachas racha={racha} />
 
         {/* Frase + ritmo */}
         <div className="mt-3 space-y-1.5">

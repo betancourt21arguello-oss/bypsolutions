@@ -32,9 +32,9 @@ export default function RachaResumen({ members }: RachaResumenProps) {
   });
 
   const verdesMes = members.filter((m) => (m.racha?.verdes ?? 0) >= VERDES_META_MES).length;
-  // Suma de horas APROBADAS de la semana: es la base de la meta de 25h y del
-  // anillo de avance del equipo. La produccion de la semana se paga, no se
-  // usa para medir el cumplimiento de la meta.
+  // Suma de horas PRODUCIDAS de la semana: es la base de la meta de 25h y del
+  // anillo de avance del equipo. Lo aprobado se muestra aparte, en el bloque de
+  // QC, porque es lo que el agente termina cobrando.
   const horasSemana = members.reduce((s, m) => s + (m.racha?.horasSemana ?? 0), 0);
   // Anillo radial: avance promedio del equipo hacia las 25h de la semana.
   const pctEquipo = Math.round(
@@ -250,6 +250,66 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           <span className="text-slate-400">{evaluando.length} en evaluación (sin historial)</span>
         )}
       </div>
+
+      {/* Rachas del equipo, semana por semana. Resume el historial que ahora
+          calcula la foto semanal oficial (podio_semanal), para que el equipo
+          vea de un vistazo cómo viene la racha sin entrar a cada ficha. */}
+      {(() => {
+        // Se cuentan las semanas CERRADAS en común entre todos los agentes con
+        // historial, de la más reciente a la más antigua.
+        const porSemana = new Map<string, { verdes: number; evaluados: number }>();
+        for (const m of members) {
+          const hist = m.racha?.historial;
+          if (!hist) continue;
+          for (let i = 1; i < hist.length; i++) {
+            const s = hist[i];
+            if (!s.evaluable) continue;
+            const clave = s.fin;
+            const actual = porSemana.get(clave) ?? { verdes: 0, evaluados: 0 };
+            actual.evaluados += 1;
+            if (s.cumple) actual.verdes += 1;
+            porSemana.set(clave, actual);
+          }
+        }
+        const semanas = [...porSemana.entries()]
+          .sort((a, b) => b[0].localeCompare(a[0]))
+          .slice(0, 6);
+        if (semanas.length === 0) return null;
+        return (
+          <div className="relative mt-2.5">
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+              Rachas del equipo
+            </span>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {semanas.map(([fin, { verdes, evaluados }]) => (
+                <span
+                  key={fin}
+                  title={`Semana cerrada el ${fechaCorta(fin)}: ${verdes} de ${evaluados} agentes con 25h`}
+                  className={`inline-flex items-center gap-1.5 text-[10px] font-bold rounded-full border px-2 py-1 ${
+                    verdes > 0
+                      ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                      : "bg-slate-50 border-slate-200 text-slate-500"
+                  }`}
+                >
+                  <span className="font-mono text-[9px] text-slate-500">
+                    {fechaCorta(fin)}
+                  </span>
+                  <span
+                    className={`font-mono font-black ${
+                      verdes > 0 ? "text-emerald-700" : "text-slate-400"
+                    }`}
+                  >
+                    {verdes}
+                  </span>
+                  <span className="font-mono text-[9px] text-slate-400">
+                    de {evaluados}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </motion.div>
   );
 }

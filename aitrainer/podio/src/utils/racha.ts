@@ -45,8 +45,14 @@ export const VERDES_META_MES = 4;
 
 /** Días de snapshots que se piden a Supabase (y ventana que se evalúa). */
 export const DIAS_HISTORIAL_RACHA = 60;
-/** Semanas cerradas hacia atrás que se evalúan para la cadena de racha. */
-export const SEMANAS_EVALUADAS = 6;
+/**
+ * Semanas cerradas que se piden y se evalúan.
+ *
+ * 8 (y no 6) porque es lo que cubre `daily_podio` desde el 2026-08-15 con la
+ * ventana de 8 días, que es lo que permite pintar el historial de rachas
+ * pasadas sin huecos. La RPC trae 8 filas de podio_semanal por persona.
+ */
+export const SEMANAS_EVALUADAS = 8;
 /**
  * Hora (Caracas) a la que se considera que el snapshot del día ya debería
  * existir (el exportador corre ~01:13; se deja margen). Antes de esa hora el
