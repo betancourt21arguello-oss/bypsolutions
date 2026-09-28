@@ -55,6 +55,23 @@ const PAYMENT_PORTAL_BASE =
   "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
 
 /**
+ * La aplicacion web de EmpowerLink: donde el postulante entra con su correo y
+ * contigua la capacitacion, el examen y la firma.
+ *
+ * Es el DESTINO de toda postulacion que llego lejos, sin excepcion:
+ *
+ *   - la que se acaba de registrar y ya creo su cuenta (pantalla "done");
+ *   - la que vuelve con una cedula que ya completo el proceso, y esta en la
+ *     etapa de examen (pantalla "portal", la nueva);
+ *   - la que se salta el metodo de pago (pantalla suelta de pago).
+ *
+ * Vive en una constante y no en las tres pantallas porque si alguien la cambia
+ * en un sitio y no en los otros dos, el postulante sale del embudo por una
+ * puerta y los otros dos lo dejan tirado en una pantalla final sin salida.
+ */
+const EMPOWERLINK_APP_URL = "https://app.empowerlinkbpo.com/app";
+
+/**
  * Los siete pasos que ve el candidato, en orden.
  *
  * 0 cedula -> 1 correo -> 2 dispositivo -> 3 datos -> 4 ubicacion ->
@@ -64,8 +81,14 @@ const PAYMENT_PORTAL_BASE =
  * Los dos primeros son los que se agregaron para que el postulante que ya
  * existe pueda volver a su postulacion en vez de empezar de cero. Antes de ellos
  * el formulario arrancaba en el aviso de dispositivo.
+ *
+ * `portal` no es un paso mas: es la salida para quien ya tiene cuenta creada y
+ * lo que le queda es hacer el examen. Va aparte de `done` porque `done` es el
+ * final de quien acaba de registrarse aqui mismo, y este es el final de quien
+ * vuelve: las dos terminan en EmpowerLink, pero la explicacion que se le da es
+ * distinta.
  */
-type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | "empowerlink" | "submitting" | "done" | "closed";
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | "empowerlink" | "submitting" | "done" | "portal" | "closed";
 
 /** Cuantos pasos hay que ver en la barra. Coincide con los numeros de arriba. */
 const TOTAL_STEPS = 7;
@@ -101,7 +124,7 @@ const I18N: Record<string, string> = {
   cedulaTooShort: "La cédula tiene al menos 6 dígitos.",
   cedulaFoundNew: "Ya estás registrado. Cargaremos lo que habías enviado.",
   cedulaFoundDone:
-    "Esta cédula ya completó todo el proceso, incluida la cuenta de EmpowerLink. Contacta a tu supervisor si necesitas algún cambio.",
+    "Ya estás registrado y tu cuenta de EmpowerLink está creada. Te llevamos directo a la aplicación para que hagas el examen.",
   cedulaFoundPending:
     "Ya tienes tu registro, solo falta crear tu cuenta en EmpowerLink. Te llevamos directo ahí.",
   cedulaFoundError:
@@ -168,6 +191,18 @@ const I18N: Record<string, string> = {
   emailPendingMsg:
     "Tu solicitud quedó registrada. Te enviamos un correo para que confirmes tu cuenta y poder seguir con la capacitación.",
   backHome: "Regresar al Inicio",
+  // Pantalla "portal": la salida de quien vuelve con una cedula que ya tiene
+  // cuenta creada. El titulo y el cuerpo van dirigidos a la persona, no a la
+  // base de datos: lo que le interesa es saber que solo le falta el examen y
+  // que la direccion para entrar ya esta lista.
+  portalTitle: "¡Ya estás registrado!",
+  portalMsg:
+    "Tu cuenta de EmpowerLink ya está creada y tu registro está completo. Solo te falta hacer el examen y la firma.",
+  portalEnter: "Ir a la aplicación de EmpowerLink",
+  portalHint:
+    "Entra con el correo que registraste. Ahí te aparece el examen, la capacitación y la firma.",
+  portalHelp:
+    "¿No te deja entrar? Escríbele a tu reclutador para que revise tu cuenta.",
   closedTitle: "Formulario Cerrado",
   closedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
   fieldRequired: "Este campo es obligatorio",
@@ -281,6 +316,15 @@ export default function App() {
   const [, setCedulaPendingEmpowerlink] = useState(false);
   /** El proceso ya termino (o fallo con error). No hay nada que seguir. */
   const [cedulaAlreadyDone, setCedulaAlreadyDone] = useState(false);
+  /**
+   * Nombre de quien ya esta dado de alta, para saludarlo en la pantalla `portal`.
+   *
+   * Va aparte de `cedulaHit` porque el camino que llena esto no siempre pasa por
+   * el acierto por cedula: tambien se llega desde el paso 1, cuando el correo
+   * resulto ser el mismo. Guardar el nombre aqui evita tener que reconstruirlo
+   * en el render desde un estado que quizas ya se limpio.
+   */
+  const [portalName, setPortalName] = useState<string | null>(null);
   /**
    * El nombre y el apellido vinieron de la cedula (CNE o CedulaVE). El campo se
    * deja fijo: es el dato que se acaba de confirmar contra el documento, y
@@ -472,7 +516,9 @@ export default function App() {
       // quedo esta persona. No son adorno: cada uno cambia a donde se le manda.
       //
       //   account_created_at con valor -> proceso completo. Reenviar el
-      //     formulario solo genera una postulacion duplicada.
+      //     formulario solo genera una postulacion duplicada, asi que se le
+      //     lleva directo a la aplicacion de EmpowerLink: es lo que le queda
+      //     (examen y firma), no volver a escribir sus datos.
       //   registration_error con valor -> el intento de alta fallo. Volver a
       //     pedirle los datos no lo arregla; necesita una persona.
       //   account_created_at NULL, con datos -> le falta la segunda parte, que
@@ -483,7 +529,13 @@ export default function App() {
       if (found.empowerlink_account_created_at) {
         setCedulaAlreadyDone(true);
         setCedulaNotice(I18N.cedulaFoundDone);
+        setPortalName(found.full_name?.split(/\s+/)[0] || null);
         setCedulaBusy(false);
+        // Se muestra el aviso y, AUTO_ADVANCE_MS despues, la pantalla `portal`.
+        // Antes se quedaba aqui para siempre con un "contacta a tu supervisor":
+        // el postulante ya estaba dado de alta, no tenia nada pendiente aqui y
+        // se iba sin hacer el examen, que es justo lo que si le tocaba.
+        setTimeout(() => setStep("portal"), AUTO_ADVANCE_MS);
         return;
       }
 
@@ -621,7 +673,11 @@ export default function App() {
         if (binding.recruit.empowerlink_account_created_at) {
           setCedulaAlreadyDone(true);
           setEmailNotice(I18N.cedulaFoundDone);
+          setPortalName(binding.recruit.full_name?.split(/\s+/)[0] || null);
           setEmailBusy(false);
+          // Mismo criterio que en el paso 0: la cuenta ya existe, asi que lo
+          // que le falta es el examen, no volver a llenar el formulario.
+          setTimeout(() => setStep("portal"), AUTO_ADVANCE_MS);
           return;
         }
         if (binding.recruit.empowerlink_registration_error) {
@@ -945,8 +1001,16 @@ export default function App() {
       // Si la cedula ya tiene la cuenta de EmpowerLink creada, el formulario no
       // aplica: se manda directo a la pantalla final para no duplicar la
       // postulacion.
+      //
+      // A `portal`, NO a `empowerlink`. Este `next` es la red de seguridad del
+      // auto-avance y tambien lo llama el boton de la pantalla de cedula: si
+      // caia en `empowerlink`, alguien que ya tiene cuenta creada landing en el
+      // asistente para CREAR una cuenta nueva, que es justo el error que se
+      // reporto (la cedula "dejaba pasar" y la persona terminaba en el alta en
+      // vez de en el examen). `portal` es la unica salida correcta para quien
+      // ya esta dado de alta.
       if (cedulaAlreadyDone) {
-        setStep("empowerlink");
+        setStep("portal");
         return;
       }
       // Con registro previo hay datos cargados, asi que el correo ya se
@@ -1242,6 +1306,14 @@ export default function App() {
               esperar, si el auto-avance se perdio por un cambio de pestana, o
               si esta usando lector de pantalla y no quiere que la pantalla le
               cambie sola.
+
+              Se oculta con `cedulaAlreadyDone` a proposito. Cuando la cedula ya
+              esta dada de alta, la unica accion correcta es ir a la aplicacion
+              de EmpowerLink: dejarlo mostrar este boton era la forma de que
+              alguien lo pulsara y volviera al formulario para pedirle todo de
+              nuevo, perdiendo el examen por el camino. El temporizador ya lo
+              lleva a `portal`; este boton solo existe para cuando el
+              temporizador se perdio, y en ese caso la pantalla final lo cubre.
             */}
             {cedulaNotice && !cedulaAlreadyDone && (
               <button
@@ -1965,11 +2037,65 @@ export default function App() {
               </div>
             )}
 
-            {accountCreated && (
-              <a className="btn btn-primary" href="https://app.empowerlinkbpo.com/app" target="_blank" rel="noreferrer">
-                Entrar al portal de EmpowerLink
-              </a>
-            )}
+            {/*
+              El portal SIEMPRE se ofrece, no solo cuando `accountCreated` es
+              true. Antes el boton estaba atado a esa bandera, asi que un
+              registro exitoso cuyo marcado de cuenta fallo (por ejemplo por un
+              corte de red en `mark_empowerlink_account_created`) terminaba en
+              una pantalla de celebracion sin ninguna salida: la persona se
+              iba sin saber donde hacer el examen. La regla del proyecto es
+              que todo registro exitoso termine en EmpowerLink, y esta pantalla
+              es la ultima del camino: aunque nuestro marcado haya fallado, la
+              cuenta en EmpowerLink si se creo, asi que el enlace es valido.
+            */}
+            <a
+              className="btn btn-primary w-full justify-center"
+              href={EMPOWERLINK_APP_URL}
+              target="_blank"
+              rel="noreferrer"
+              style={{ textDecoration: "none" }}
+            >
+              {I18N.portalEnter}
+            </a>
+          </div>
+        )}
+
+        {step === "portal" && (
+          <div className="glass rounded-2xl p-8 text-center fade-in">
+            <div className="text-5xl mb-4">🎓</div>
+            <h2 className="text-xl font-bold mb-2">
+              {portalName ? `${I18N.portalTitle.replace("!", `, ${portalName}!`)}` : I18N.portalTitle}
+            </h2>
+            <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
+              {I18N.portalMsg}
+            </p>
+
+            <div
+              className="p-4 rounded-2xl text-sm text-left mb-5"
+              style={{
+                background: "rgba(22,163,107,0.1)",
+                border: "1px solid rgba(22,163,107,0.24)",
+              }}
+            >
+              <p style={{ color: "var(--muted)" }}>{I18N.portalHint}</p>
+            </div>
+
+            <a
+              className="btn btn-primary w-full justify-center"
+              href={EMPOWERLINK_APP_URL}
+              target="_blank"
+              rel="noreferrer"
+              style={{ textDecoration: "none" }}
+            >
+              {I18N.portalEnter}
+            </a>
+
+            <p
+              className="mt-5 text-xs"
+              style={{ color: "var(--muted)", lineHeight: 1.6 }}
+            >
+              {I18N.portalHelp}
+            </p>
           </div>
         )}
 
