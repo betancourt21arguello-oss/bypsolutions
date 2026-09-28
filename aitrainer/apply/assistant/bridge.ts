@@ -197,7 +197,21 @@ export const BRIDGE_SOURCE = String.raw`
     var hint = document.getElementById('byp-pw-hint');
     // El portal re-renderiza el formulario al cambiar los selects: si nuestro
     // bloque quedo huerfano se rehace, en vez de dejar un duplicado.
-    if (hint && hint.parentNode) return; // ya esta puesto y bien
+    //
+    // OJO: 'huerfano' se mira con isConnected, NO con parentNode. Cuando el
+    // portal re-renderiza, arranca el formulario viejo del documento, pero los
+    // nodos SEPARADOS siguen teniendo parentNode (apuntan al padre viejo, que
+    // tampoco esta en el documento). Preguntar solo por parentNode contestaba
+    // 'ya esta bien' y la lista se perdia para siempre: el sondeo volvia a
+    // llamar a esta funcion y se iba siempre por el 'return' de arriba.
+    var colgado = false;
+    if (hint) {
+      if (hint.isConnected != null) colgado = !!hint.isConnected;
+      else if (document.documentElement && document.documentElement.contains) {
+        colgado = document.documentElement.contains(hint);
+      } else colgado = !!hint.parentNode; // navegador sin isConnected
+    }
+    if (colgado) return; // ya esta puesto y bien
     if (hint) hint.remove(); // huerfano tras un re-render: se descarta
     hint = document.createElement('div');
     hint.id = 'byp-pw-hint';
@@ -212,7 +226,25 @@ export const BRIDGE_SOURCE = String.raw`
     html += '<div style="margin-top:2px">' + REGLAS.aviso + '</div>';
     html += '<div id="byp-pw-estado" style="margin-top:4px;font-weight:700;color:#1a7f37"></div>';
     hint.innerHTML = html;
-    inp.parentNode.insertBefore(hint, inp.nextSibling);
+
+    // DONDE va la lista. El portal envuelve el campo en '<div class="pwwrap">'
+    // junto al boton de mostrar/ocultar, y ese boton ('.pweye') esta
+    // 'position:absolute; top:50%' TOMANDO COMO REFERENCIA '.pwwrap'.
+    //
+    // Colgar la lista como hermana del input (lo obvio) la deja DENTRO de
+    // '.pwwrap', entre el input y el boton. Ahi se descuadra todo: el boton
+    // pasa a centrarse respecto a una caja que ahora mide la lista entera, y la
+    // lista se dibuja dentro del recuadro del campo en vez de debajo.
+    //
+    // Asi que: si el padre trae un boton (el caso real del portal), la lista se
+    // cuelga despues del ENVOLTORIO, no dentro. Sin boton, el comportamiento de
+    // antes, que es el correcto para un input suelto.
+    var padre = inp.parentNode;
+    var conBoton = false;
+    try { conBoton = !!(padre.querySelector && padre.querySelector('button')); } catch (e) {}
+    if (conBoton && padre.parentNode) padre.parentNode.insertBefore(hint, padre.nextSibling);
+    else padre.insertBefore(hint, inp.nextSibling);
+
     try { inp.setAttribute('aria-describedby', 'byp-pw-hint'); } catch (e) {}
   }
 

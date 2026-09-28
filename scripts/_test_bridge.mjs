@@ -53,7 +53,16 @@ function makeEl(tag, id) {
     value: "",
     _html: "",
     _id: "",
+    _root: true,
     _listeners: {},
+    // Un nodo separado del documento (el portal re-renderizo el formulario)
+    // SIGUE teniendo parentNode. Por eso hay que mirar isConnected: se sube
+    // hasta la raiz y se pregunta si esa raiz sigue en el documento.
+    get isConnected() {
+      let n = this;
+      while (n.parentNode) n = n.parentNode;
+      return n._root === true;
+    },
     setAttribute(k, v) {
       this.attrs[k] = String(v);
       if (k === "id") this.id = v;
@@ -64,6 +73,12 @@ function makeEl(tag, id) {
       (this._listeners[type] = this._listeners[type] || []).push(fn);
     },
     dispatchEvent(ev) { fireListeners(this, ev && ev.type); },
+    // El bridge busca un <button> en el padre del campo para detectar el
+    // envoltorio `.pwwrap` del portal. Solo hacen falta selectores de etiqueta.
+    querySelector(sel) {
+      const quiere = String(sel).toLowerCase();
+      return this.childNodes.find((c) => c.tagName.toLowerCase() === quiere) || null;
+    },
     insertBefore(child, ref) {
       this.childNodes.push(child);
       child.parentNode = this;
@@ -378,6 +393,62 @@ check("el listener de input se puso una sola vez", FIELDS.password.getAttribute(
 const antes = FIELDS.password.parentNode.childNodes.length;
 FIELDS.password.dispatchEvent({ type: "input" });
 check("el hint no se duplica al re-renderizar el portal", FIELDS.password.parentNode.childNodes.length, antes);
+
+// === Caso 6: el envoltorio real del portal (.pwwrap + boton del ojo) =====
+// Este caso copia el markup REAL del portal (leido de una pagina guardada del
+// propio empowerlink, no inventado aqui):
+//
+//   <div class="field">
+//     <label for="password">Contrasena</label>
+//     <div class="pwwrap">                      <- position:relative
+//       <input id="password" ...>
+//       <button class="pweye" id="pwEye">      <- position:absolute; top:50%
+//     </div>
+//   </div>
+//
+// El ojo se posiciona respecto a `.pwwrap`. Si la lista de requisitos se
+// colgara DENTRO de `.pwwrap` (como hermana del input, que es lo obvio), el
+// ojo pasaria a centrarse respecto a una caja que ahora es toda la lista: se
+// descuadra y la lista se dibuja dentro del recuadro del campo. Por eso la
+// lista tiene que ir despues del envoltorio.
+console.log("\n=== Caso 6: la lista no se mete dentro de .pwwrap ===");
+reset();
+
+// Lo que hace el portal de verdad: re-escribe el formulario y entrega un campo
+// NUEVO. El arbol viejo se separa del documento, pero SUS NODOS SIGUEN TENIENDO
+// parentNode (apuntan al padre viejo, que tampoco esta en el documento). Si el
+// bridge(confundiera "separado" con "colgado"), creeria que la lista sigue
+// puesta y no volveria a colgarla: se perderia para siempre.
+const filaVieja = FIELDS.password.parentNode;
+filaVieja._root = false; // el portal arranco el formulario viejo del documento
+check("el hint viejo quedo separado pero con parentNode", Boolean(registry.get("byp-pw-hint")?.parentNode), true);
+check("...y aun asi NO esta conectado", registry.get("byp-pw-hint")?.isConnected, false);
+
+const field = makeEl("DIV", "pw-field");
+const pwwrap = makeEl("DIV", "pwwrap");
+const pwInput = makeEl("INPUT", "password");
+const pwEye = makeEl("BUTTON", "pwEye");
+pwwrap.childNodes.push(pwInput, pwEye);
+pwInput.parentNode = pwwrap;
+pwEye.parentNode = pwwrap;
+field.childNodes.push(pwwrap);
+pwwrap.parentNode = field;
+FIELDS.password = pwInput;
+// El sondeo reintenta cada 250 ms: basta con un 'ping' para que vuelva a
+// vigilar la contrasena y cuelgue la lista sobre esta estructura.
+listeners.forEach((l) =>
+  l({ origin: "https://x.test", data: { channel: "byp-assist", kind: "ping" } })
+);
+
+const hint2 = registry.get("byp-pw-hint");
+check("la lista se colgo", Boolean(hint2), true);
+check("queda conectada al documento", hint2?.isConnected, true);
+check("NO quedo dentro de .pwwrap", hint2 && hint2.parentNode !== pwwrap, true);
+check("quedo en el contenedor del campo", hint2 && hint2.parentNode === field, true);
+check("y despues de .pwwrap", hint2 && hint2.parentNode.childNodes.indexOf(hint2) === field.childNodes.indexOf(pwwrap) + 1, true);
+check("el boton del ojo sigue en .pwwrap", pwwrap.childNodes.includes(pwEye), true);
+check("el boton no quedo entre el input y la lista", pwwrap.childNodes.length, 2);
+check("el input sigue siendo hijo de .pwwrap", pwInput.parentNode === pwwrap, true);
 
 const avisoPrefilled = sentToParent.some((m) => m.kind === "prefilled");
 console.log("\nbridge aviso prefilled:", avisoPrefilled ? "[OK]" : "[FALLO]");

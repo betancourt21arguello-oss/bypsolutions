@@ -151,6 +151,16 @@ try {
   detalle = String(e.message).slice(0, 120);
 }
 ok("el script que se inyecta en el portal es JS valido", puenteValido, detalle);
+
+// Un backtick de mas DENTRO del String.raw cierra la plantilla antes de tiempo
+// y parte el build en error de sintaxis. Los comentarios del script (se leen en
+// el .ts pero se copian tal cual al portal) son la via facil de colarlo. Se
+// comprueba que no quede ninguno dentro del cuerpo de la plantilla.
+ok(
+  "no hay backticks sueltos dentro de la plantilla",
+  (crudo.match(/`/g) || []).length === 0,
+  `encontrados: ${(crudo.match(/`/g) || []).length}`
+);
 ok(
   "el bridge no publica el valor de la contrasena",
   !/kind:\s*'pwRules',\s*(valor|clave|pass)/i.test(sinInterpolaciones)
