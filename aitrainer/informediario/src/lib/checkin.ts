@@ -1,0 +1,419 @@
+/**
+ * Lector de los mensajes de CHECK-IN que llegan por el grupo de WhatsApp.
+ *
+ * POR QUE EXISTE
+ *   Nadie va a teclear 71 formularios cada manana. El supervisor copia el
+ *   bloque de mensajes del grupo, lo pega en el portal y el programa tiene que
+ *   sacar de ahi, solo, quien trabajo, a que hora empezo, cuanto tiempo
+ *   proyectaba y cuantas tareas.
+ *
+ * POR QUE NO ES UN REGEX UNICO
+ *   El grupo NO escribe dos veces igual. Los dos formatos reales que entraron
+ *   en el mismo bloque de 6 mensajes el 2026-09-29:
+ *
+ *   A) Con emojis y etiquetas:            B) Sin emojis y con puntos:
+ *      [8:08 a. m., 29/9/2026]              [8:17 a. m., 29/9/2026]
+ *      Daniela Paez: 🟢 CHECK-IN | LOTE     Carian: Check in lote pov
+ *      POV                                  Recolector florimelda
+ *                                           Fecha 29/10/2026
+ *      👤 Recolector: Daymir Rojas          Hora de inicio 7:30
+ *      📅 Fecha: 29 de septiembre 2026      Tiempo proyectado 3 horas
+ *      🕐 Hora de inicio: 11am              Tareas proyectadas. 6
+ *      ⏱️ Tiempo proyectado: 4 horas
+ *      🥇 Tareas proyectadas:  6 tareas
+ *
+ *   Nada de A se repite en B: ni los emojis, ni los dos puntos, ni el separador
+ *   de la etiqueta, ni la tilde de "Paez". Por eso el lector va por capas:
+ *   primero separa los mensajes, despues busca etiquetas con separador
+ *   OPCIONAL, y al final limpia los emojis de los valores. Un solo regex
+ *   gigante contra esto se rompe con el primer mensaje escrito distinto.
+ *
+ * LO QUE NO HACE (a proposito)
+ *   No adivina un nombre ambiguo. Si tres personas del equipo se llaman
+ *   "Valentina" y el grupo escribio "Valentina", devuelve estado 'ambiguo' con
+ *   las tres candidatas y el supervisor elige. Inventar el match seria peor
+ *   que preguntar: justificaria a quien no trabajo.
+ */
+
+import { normalizarNombre, tokens } from "./fechas";
+import type { AgenteRoster, CheckinCrudo, CheckinResuelto } from "../types";
+
+/** Bloque de mensaje ya separado del pegado completo. */
+interface Bloque {
+  remitente: string | null;
+  horaMensaje: string | null;
+  fechaMensaje: string | null;
+  texto: string;
+}
+
+const MESES: Record<string, number> = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
+  julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10,
+  noviembre: 11, diciembre: 12,
+};
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Cabeceras de mensaje que produce WhatsApp. Se aceptan las tres familias
+ * porque el mismo grupo se lee desde Android, iPhone y WhatsApp Web, y cada
+ * cliente copia la fecha/hora en un orden distinto:
+ *
+ *   [8:08 a. m., 29/9/2026] Daniela Paez: ...   Android / iPhone (corchete)
+ *   [08:17, 29/09/2026] Carian: ...             Android en formato 24h
+ *   29/9/2026, 8:08 a. m. - Daniela Paez: ...   WhatsApp Web / escritorio
+ *   29/9/26 8:08 - Carian: ...                  Android viejo
+ */
+const CABECERAS: RegExp[] = [
+  /^\[(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?)[,\s]+(\d{1,2}\/\d{1,2}\/\d{2,4})\]\s*([^:\n]{1,80}?)\s*:\s*/i,
+  /^(\d{1,2}\/\d{1,2}\/\d{2,4})[,\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s*m\.?)?)\s*[-–]\s*([^:\n]{1,80}?)\s*:\s*/i,
+];
+
+/** Quita emojis y variantes para poder leer el valor de una etiqueta. */
+function sinEmojis(v: string): string {
+  return v
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu, "")
+    .replace(/[^\S\r\n]+/g, " ")
+    .trim();
+}
+
+/** 'd/m/aa', 'd/m/aaaa' o '29 de septiembre 2026' -> 'YYYY-MM-DD'. */
+export function parsearFecha(texto: string): string | null {
+  const t = sinEmojis(texto).toLowerCase().replace(/\.$/, "").trim();
+
+  // 2026-09-29
+  let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${pad2(+m[2])}-${pad2(+m[3])}`;
+
+  // 29 de septiembre 2026 / 29 de septiembre de 2026
+  m = t.match(/(\d{1,2})\s*(?:de\s+)?([a-záéíóúñ]+)\s*(?:de\s+)?(\d{4})/);
+  if (m && MESES[m[2]]) {
+    return `${m[3]}-${pad2(MESES[m[2]])}-${pad2(+m[1])}`;
+  }
+
+  // 29/9/2026  |  29/09/26   (dia primero: es el orden de WhatsApp en Venezuela)
+  m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (m) {
+    const anio = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${anio}-${pad2(+m[2])}-${pad2(+m[1])}`;
+  }
+
+  return null;
+}
+
+/**
+ * "4 horas", "4hrs", "3h", "2 horas", "4 horas y media" -> numero de horas.
+ * Se acepta coma decimal porque el exportador de EmpowerLink tambien la usa.
+ */
+export function parsearHoras(texto: string): number | null {
+  const t = sinEmojis(texto).toLowerCase();
+  const m = t.match(/(\d+(?:[.,]\d+)?)/);
+  if (!m) return null;
+  let n = parseFloat(m[1].replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  // "4 horas y media" y "4 y 30": el medio dia se pierde si no se suma, y en
+  // produccion aparece escrito asi.
+  if (/y\s*media|y\s*30/.test(t)) n += 0.5;
+  // El techo de 24h tambien esta como CHECK en la tabla: si el parseo se fue de
+  // rango es un error de lectura, no un dato. Mejor null que un numero falso.
+  return n > 0 && n <= 24 ? n : null;
+}
+
+/** "6 tareas", "6 tar" -> 6 */
+export function parsearTareas(texto: string): number | null {
+  const t = sinEmojis(texto).toLowerCase();
+  const m = t.match(/(\d+)/);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Separar el pegado completo en bloques de mensaje. */
+export function separarBloques(pegado: string): Bloque[] {
+  const lineas = pegado.replace(/\r\n?/g, "\n").split("\n");
+  const bloques: Bloque[] = [];
+  let actual: Bloque | null = null;
+
+  for (const linea of lineas) {
+    let cabecera: Bloque | null = null;
+    let m = linea.match(CABECERAS[0]);
+
+    // Formato con corchete: [hora, fecha] Remitente: contenido
+    if (m) {
+      cabecera = {
+        horaMensaje: sinEmojis(m[1]).trim(),
+        fechaMensaje: parsearFecha(m[2]),
+        remitente: sinEmojis(m[3]),
+        texto: linea.slice(m[0].length),
+      };
+    } else {
+      // Formato sin corchete: fecha, hora - Remitente: contenido
+      m = linea.match(CABECERAS[1]);
+      if (m) {
+        cabecera = {
+          horaMensaje: sinEmojis(m[2]).trim(),
+          fechaMensaje: parsearFecha(m[1]),
+          remitente: sinEmojis(m[3]),
+          texto: linea.slice(m[0].length),
+        };
+      }
+    }
+
+    if (cabecera) {
+      if (actual) bloques.push(actual);
+      actual = cabecera;
+    } else if (actual) {
+      // Continuacion del mensaje anterior (los check-in son multilinea).
+      actual.texto += `\n${linea}`;
+    } else if (linea.trim()) {
+      // Texto pegado SIN cabecera: pasa cuando se copia un solo mensaje. Se
+      // arranca un bloque anonimo para no perderlo.
+      actual = { remitente: null, horaMensaje: null, fechaMensaje: null, texto: linea };
+    }
+  }
+  if (actual) bloques.push(actual);
+  return bloques;
+}
+
+/** Busca el valor de una etiqueta, con separador opcional. */
+function valorEtiqueta(texto: string, etiquetas: string[]): string | null {
+  for (const etiqueta of etiquetas) {
+    // ^ con flag m: la etiqueta empieza una linea (los check-in son
+    // "Etiqueta: valor" uno por linea). [^\p{L}]* traga el emoji que quedo
+    // delante o el guion que algunos escriben.
+    const re = new RegExp(`^[^\\p{L}]*${etiqueta}\\s*[:.\\-–]?\\s*(.+)$`, "imu");
+    const m = texto.match(re);
+    if (m) {
+      const v = sinEmojis(m[1]);
+      if (v) return v;
+    }
+  }
+  return null;
+}
+
+/**
+ * Marca si el bloque es un check-in. Tres senales, de mas fuerte a mas debil:
+ * la palabra "check-in" (con o sin guion, con cualquier acento), la etiqueta
+ * "Recolector" (que solo aparece en los check-in) o el par hora de inicio +
+ * tiempo proyectado.
+ */
+export function esCheckin(texto: string): boolean {
+  if (/check\s*[-–]?\s*in/i.test(texto)) return true;
+  if (/^\s*[^\p{L}]*recolector/imu.test(texto)) return true;
+  if (
+    /hora\s*(?:de\s*)?(?:inicio|entrada)/i.test(texto) &&
+    /tiempo\s*(?:de\s*)?proyectado/i.test(texto)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** Lee un bloque y devuelve el check-in crudo (sin resolver el agente). */
+export function parsearCheckin(bloque: Bloque): CheckinCrudo | null {
+  if (!esCheckin(bloque.texto)) return null;
+  const texto = bloque.texto;
+
+  const recolector =
+    valorEtiqueta(texto, [
+      "recolector(?:a)?",
+      "agente",
+      "nombre(?:\\s+del\\s+agente)?",
+    ]) ?? "";
+
+  const horaInicio = valorEtiqueta(texto, [
+    "hora\\s*(?:de\\s*)?(?:inicio|entrada|comienzo|start)",
+    "inicio\\s*(?:de\\s*)?(?:labores|jornada)",
+  ]);
+
+  const horasRaw = valorEtiqueta(texto, [
+    "tiempo\\s*(?:de\\s*)?proyectad[oa]s?",
+    "horas?\\s*(?:proyectadas?|estimadas?|planificadas?)",
+  ]);
+
+  const tareasRaw = valorEtiqueta(texto, [
+    "tareas?\\s*(?:proyectadas?|estimadas?|planificadas?)",
+    "tareas?\\s*(?:del\\s*d[ií]a)?",
+  ]);
+
+  const fechaRaw = valorEtiqueta(texto, ["fecha"]);
+
+  const faltantes: string[] = [];
+  if (!recolector) faltantes.push("recolector");
+  if (!horaInicio) faltantes.push("hora de inicio");
+  if (horasRaw === null) faltantes.push("tiempo proyectado");
+  if (tareasRaw === null) faltantes.push("tareas proyectadas");
+
+  // Sin nombre no hay nada que cruzar: el bloque se descarta aunque tenga el
+  // resto, porque asignarle horas a alguien al azar contamina el informe.
+  if (!recolector) return null;
+
+  return {
+    recolector,
+    horaInicio,
+    horasProyectadas: horasRaw === null ? null : parsearHoras(horasRaw),
+    tareasProyectadas: tareasRaw === null ? null : parsearTareas(tareasRaw),
+    fechaDeclarada: fechaRaw === null ? null : parsearFecha(fechaRaw),
+    remitente: bloque.remitente,
+    horaMensaje: bloque.horaMensaje,
+    crudo: texto.trim(),
+    faltantes,
+  };
+}
+
+/** Resultado de resolver un nombre contra el equipo. */
+export interface Resolucion {
+  estado: "resuelto" | "ambiguo" | "desconocido";
+  agente: string | null;
+  candidatos: string[];
+  nivel: number | null;
+}
+
+/**
+ * Cruza un nombre escrito a mano con el equipo.
+ *
+ * Los niveles son los MISMOS que aplica public._informe_agente_canonico() en
+ * SQL, y el candado tambien: un nivel solo vale si identifica a UNA persona.
+ * Si la funcion de la base y esta divergieran, el portal diria "vincule 6" y
+ * el RPC rechazaria una fila.
+ *
+ *   0. texto exacto
+ *   1. sin tildes / mayusculas / espacios dobles
+ *   2. subconjunto de palabras con el mismo nombre de pila
+ *        "Daymir Rojas" -> "Daymir Gabriela Rojas Ceballos"
+ *   3. una sola palabra que aparece en el nombre completo
+ *        "vanessa" -> "Liliana Vanessa Castro Pereira"
+ *   4. subconjunto de palabras sin exigir el nombre de pila
+ *        "valentina rojas" -> "Alejandra Valentina Rojas Cumana"
+ */
+export function resolverAgente(escrito: string, roster: AgenteRoster[]): Resolucion {
+  const exacto = (escrito || "").trim();
+  const norm = normalizarNombre(exacto);
+  if (!norm) return { estado: "desconocido", agente: null, candidatos: [], nivel: null };
+
+  const inTokens = tokens(exacto);
+  const primerTokenEntrada = inTokens[0];
+
+  const porNivel = new Map<number, string[]>();
+  const agregar = (nivel: number, nombre: string) => {
+    const lista = porNivel.get(nivel) ?? [];
+    lista.push(nombre);
+    porNivel.set(nivel, lista);
+  };
+
+  for (const a of roster) {
+    const nombre = a.nombre;
+    const cNorm = normalizarNombre(nombre);
+
+    if (nombre === exacto) {
+      agregar(0, nombre);
+      continue;
+    }
+    if (cNorm === norm) {
+      agregar(1, nombre);
+      continue;
+    }
+
+    const cTokens = tokens(nombre);
+    // Cuantas palabras del NOMBRE aparecen en lo escrito. La interseccion no
+    // puede superar a las palabras escritas, asi que "tantas como las
+    // escritas" equivale a "todas las escritas estan en el nombre".
+    const enComun = cTokens.filter((t) => inTokens.includes(t)).length;
+
+    if (enComun === inTokens.length && cTokens[0] === primerTokenEntrada) {
+      agregar(2, nombre);
+      continue;
+    }
+    if (enComun === 1 && inTokens.length === 1) {
+      agregar(3, nombre);
+      continue;
+    }
+    // Escrito con varias palabras que estan TODAS en el nombre, pero sin que la
+    // primera coincida. Es el caso "valentina rojas" -> "Alejandra Valentina
+    // Rojas Cumana": el grupo escribio el segundo nombre y el primer apellido.
+    // Sigue protegido por el candado de unicidad.
+    if (enComun === inTokens.length) {
+      agregar(4, nombre);
+    }
+  }
+
+  for (const nivel of [0, 1, 2, 3, 4]) {
+    const lista = porNivel.get(nivel);
+    if (!lista || lista.length === 0) continue;
+    if (lista.length === 1) {
+      return { estado: "resuelto", agente: lista[0], candidatos: [], nivel };
+    }
+    // Mas de una persona en el mismo nivel: no se adivina.
+    return { estado: "ambiguo", agente: null, candidatos: lista.sort(), nivel };
+  }
+
+  return { estado: "desconocido", agente: null, candidatos: [], nivel: null };
+}
+
+export interface ResultadoParseo {
+  checkins: CheckinResuelto[];
+  /** Bloques leidos que no eran check-in (charla del grupo). */
+  otros: number;
+  /** Check-in que quedaron sin vincular (ambiguos o desconocidos). */
+  sinVincular: number;
+  /** Check-in donde el mismo agente aparece dos veces (se conserva el ultimo). */
+  duplicados: number;
+  /** Check-in a los que les falta algun campo. */
+  incompletos: number;
+}
+
+/**
+ * Lee el pegado completo y lo cruza contra el equipo.
+ *
+ * Sobre los duplicados: si el mismo agente mando dos check-in, gana el ULTIMO
+ * (los reenvios suelen ser correcciones de la hora o del tiempo proyectado) y
+ * se cuenta cuantos hubo, para poder avisarlo en pantalla.
+ */
+export function parsearYResolver(
+  pegado: string,
+  roster: AgenteRoster[]
+): ResultadoParseo {
+  const bloques = separarBloques(pegado);
+  const checkins: CheckinResuelto[] = [];
+  let otros = 0;
+  let incompletos = 0;
+
+  for (const b of bloques) {
+    const crudo = parsearCheckin(b);
+    if (!crudo) {
+      if (b.texto.trim()) otros++;
+      continue;
+    }
+    if (crudo.faltantes.length) incompletos++;
+    const r = resolverAgente(crudo.recolector, roster);
+    checkins.push({ ...crudo, ...r });
+  }
+
+  // Deduplicar por agente resuelto, quedando el ultimo. Los que no resolvieron
+  // no se pueden deduplicar (no tienen llave) asi que pasan tal cual.
+  const porAgente = new Map<string, CheckinResuelto>();
+  const sinLlave: CheckinResuelto[] = [];
+  let duplicados = 0;
+
+  for (const c of checkins) {
+    if (!c.agente) {
+      sinLlave.push(c);
+      continue;
+    }
+    if (porAgente.has(c.agente)) duplicados++;
+    porAgente.set(c.agente, c);
+  }
+
+  const finales = [...porAgente.values(), ...sinLlave].sort((a, b) =>
+    (a.agente ?? a.recolector).localeCompare(b.agente ?? b.recolector, "es")
+  );
+
+  return {
+    checkins: finales,
+    otros,
+    sinVincular: finales.filter((c) => c.estado !== "resuelto").length,
+    duplicados,
+    incompletos,
+  };
+}
+

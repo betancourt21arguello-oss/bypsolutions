@@ -1,0 +1,222 @@
+# Informe Diario de Rendimiento — `aitrainer/informediario`
+
+Portal de una página para el **cierre diario** del equipo EmpowerLink: quién se
+conectó, cuánto dijo que iba a trabajar, cuánto trabajó y por qué los que no lo
+hicieron no lo hicieron.
+
+Build: `npm run build:informediario` → `dist/aitrainer/informediario/index.html`
+(bundle autocontenido, mismo patrón que `aitrainer/podio`).
+
+---
+
+## 1. De dónde sale cada dato
+
+| Qué | Fuente | Cómo se lee |
+|---|---|---|
+| Quién entra al informe | `equipo_empowerlink` | RPC `get_informe_roster()` |
+| Qué hizo **hoy** | `podio_hoy` (vista) | `.from()` directo, ya es pública para `anon` |
+| Horas de la **semana** | `v_daily_podio` | RPC `get_podio_daily(30)` (ya existía) |
+| Check-in + justificación del día | `informe_diario` (nueva) | RPC `get_informe_rango()` / `upsert_informe_checkins()` / `set_informe_justificacion()` |
+
+Todo en la migración `supabase/migrations/20240101000057_informe_diario_portal.sql`
+(aditiva e idempotente; ver la cabecera del archivo para el porqué de cada cosa).
+
+### Por qué el padrón va por RPC y las horas no
+
+`equipo_empowerlink` tiene RLS y su única política `SELECT` es `TO authenticated`.
+Con la clave `anon` un `.from()` devuelve **0 filas sin error** — el mismo bug que
+dejó la página del podio vacía (migración `20240101000031`). Por eso el padrón va
+por una RPC `SECURITY DEFINER`.
+
+`podio_hoy` es una **vista** y sí se lee directo con `anon` (verificado en vivo:
+HTTP 206, 154 filas). Envolverla en otra RPC no añadiría seguridad, solo una capa
+de indirección.
+
+---
+
+## 2. La regla del filtro (la pidió el negocio)
+
+Entra al informe todo agente con:
+
+```
+head_mount = 'entregado'
+AND estado NOT IN ('inactivo', 'debe entregar headmount')
+```
+
+Medido el 2026-09-29 sobre 156 filas:
+
+| head_mount | estado | filas | ¿entra? |
+|---|---|---|---|
+| entregado | activo | 57 | ✅ |
+| entregado | en proceso | 14 | ✅ |
+| entregado | inactivo | 6 | ❌ |
+| entregado | debe entregar headmount | 5 | ❌ |
+| por_enviar | cualquiera | 74 | ❌ |
+
+→ **71 agentes en el informe, 85 fuera.** La pantalla lo dice, con el desglose
+del motivo, para que el denominador no parezca un error.
+
+### Los marcadores `Asesor Comercial 001..015`
+
+15 de esas 71 filas son **marcadores de posición, no agentes**. Se dejan
+visibles por defecto (la regla es del negocio y no se cambia por cuenta propia)
+pero hay un interruptor **“Solo agentes reales”** en la barra de filtros, porque
+15 rojos permanentes tapan a los reales.
+
+---
+
+## 3. El semáforo
+
+**Verde = hizo login hoy.** Cuentan **dos** señales, y cualquiera de las dos:
+
+- el agente mandó **check-in** en el grupo, o
+- `podio_hoy` le registró **horas > 0**.
+
+Un agente que produjo pero no avisó **sí entró a trabajar**: pintarlo de rojo
+generaría una incidencia falsa, que en un informe de incidencias es el peor
+error posible. El color nunca es la única señal: cada tarjeta dice “Con login” /
+“Sin login” y “✓ Check-in” / “✕ Sin horas”.
+
+**Rojo = no hay ningún registro.** Ahí aparece el botón de justificación.
+
+---
+
+## 4. Pegar los mensajes de WhatsApp
+
+El botón **📋 Pegar check-ins** abre un cuadro donde se pega el bloque del grupo.
+El lector (`src/lib/checkin.ts`) se encarga de los dos formatos que conviven en
+ese mismo chat:
+
+```
+A) Con emojis y etiquetas            B) Sin emojis y con puntos
+   🟢 CHECK-IN | LOTE POV               Check in lote pov
+   👤 Recolector: Daymir Rojas           Recolector florimelda
+   ⏱️ Tiempo proyectado: 4 horas         Tareas proyectadas. 6
+```
+
+También acepta cabecera de WhatsApp Web (`29/9/2026, 8:08 a. m. - Nombre:`),
+formato 24 h, CRLF de Windows y un mensaje suelto sin cabecera.
+
+### Cómo empareja los nombres con el equipo
+
+Cinco niveles, **el mismo orden que `public._informe_agente_canonico()` en SQL**,
+con el mismo candado: *un nivel solo vale si identifica a una sola persona*.
+
+| Nivel | Regla | Ejemplo real |
+|---|---|---|
+| 0 | Texto exacto | `Maite Lorena Chacon Macias` |
+| 1 | Sin tildes / mayúsculas | `Florimelda Sanchez Sanchez` |
+| 2 | Subconjunto de palabras, mismo nombre de pila | `Daymir Rojas` → `Daymir Gabriela Rojas Ceballos` |
+| 3 | Una palabra que aparece en el nombre | `vanessa` → `Liliana Vanessa Castro Pereira` |
+| 4 | Subconjunto sin exigir el nombre de pila | `valentina rojas` → `Alejandra Valentina Rojas Cumana` |
+
+**Nunca adivina un nombre ambiguo.** Con tres “Valentina” en el equipo devuelve
+`ambiguo` con las tres candidatas y el supervisor elige. Inventar el match
+significaría atribuirle horas y una justificación a la persona equivocada.
+
+> Si esa lista cambia, hay que mover **los dos lados** (el parser y el RPC): el
+> portal diría “vinculé 6” y la base rechazaría una fila al guardar.
+
+### Antes de guardar
+
+El pegado se parsea en vivo y se muestra: cuántos se detectaron, cuántos se
+vincularon, cuántos quedaron ambiguos, cuántos incompletos, cuántos reenvíos y
+cuántos mensajes de charla se ignoraron. Las horas proyectadas se pueden corregir
+a mano en la fila. Nada se guarda hasta que se pulsa el botón.
+
+El texto pegado se guarda en `localStorage` **por día** mientras se escribe (si
+se recarga a mitad, no se pierden 40 líneas) y se borra al confirmar el guardado.
+
+---
+
+## 5. El informe
+
+El botón **📊 Generar informe** abre dos vistas:
+
+- **Resumen** — KPI, metas del día, incidencias con su justificación, tabla por
+  supervisor y top del día. Preparado para imprimir/PDF.
+- **Texto WhatsApp** — el reporte listo para pegar en el grupo, con la sintaxis de
+  WhatsApp (`*negrita*`, `_cursiva_`), sin tablas y sin columnas alineadas: en un
+  teléfono las columnas se rompen.
+
+Dos botones de copiado: el informe completo y un **resumen de 5 líneas** para
+cuando alguien pide “mándame el número”.
+
+La lista de incidencias se corta en 15 y **siempre dice cuántos quedaron fuera**,
+para que el número no parezca más chico de lo que es.
+
+### Dos números que se confunden
+
+- **Cumplimiento (%)** = horas hechas *por los que reportaron* ÷ horas que
+  declararon. Comparar lo hecho por todos contra lo proyectado por 16 inflaría el
+  porcentaje y taparía justo a quien hay que mirar.
+- **Horas hechas** = producción real de `podio_hoy` de los 71, estén o no
+  hayan reportado.
+
+Cuando no se ha pegado ningún check-in todavía, el reporte lo dice explícitamente
+(“_Todavía no se han pegado los check-ins de hoy_”) en vez de mostrar un `0%` que
+a las 9 de la mañana se lee como si el equipo hubiera fallado.
+
+---
+
+## 6. Las metas
+
+| Meta | Valor | Dónde sale |
+|---|---|---|
+| Diaria | **5 h** por agente | `META_DIARIA_HORAS` en `lib/fechas.ts` |
+| Semanal | **25 h** por agente | `META_SEMANAL_HORAS` (ventana domingo 20:01 → domingo 20:00) |
+
+Son las **mismas reglas** que usa `aitrainer/podio` (copiadas, no importadas:
+cada portal se empaqueta como bundle autocontenido). Si cambia la regla de la
+semana, hay que mover las dos copias.
+
+### “En riesgo” vs. “déficit”
+
+`enRiesgoSemanal` = quién **no llega** a 25 h ni trabajando 5 h todos los días
+que quedan. Está en 0 casi toda la semana (con 6 días por delante, empezar hoy a
+5 h/día **sí** alcanza), así que solo se activa hacia el final.
+
+Por eso existe `deficitSemanal` = horas que le faltan **sumadas** al equipo para
+que todos cierren en 25 h. El martes ya vale ~1700 h, y ese es el número que
+dispara la conversación con el equipo.
+
+---
+
+## 7. Seguridad
+
+`informe_diario` es la **única** tabla que este portal escribe, y solo a través
+de dos RPC acotadas:
+
+- `upsert_informe_checkins` → escribe 6 columnas de check-in. Nunca la justificación.
+- `set_informe_justificacion` → escribe 3 columnas de justificación.
+
+Ambas revalidan que el agente exista en `equipo_empowerlink` y que la fecha caiga
+en una ventana de ±15 días, así que el máximo escribible es 15 × 71 = **1065
+filas**: no hay vector de llenado de disco. Ninguna toca `equipo_empowerlink`,
+`podio_hoy`, `daily_podio` ni `recruits`.
+
+Además, el RPC del padrón **devuelve el WhatsApp y el correo solo de los agentes
+elegibles**: de un inactivo o sin headmount no hay razón para publicar su
+contacto en una página sin sesión.
+
+**Para exigir sesión de supervisor** (el portal sigue funcionando, pero solo
+autenticado) hay que cambiar los `GRANT ... TO anon, authenticated` del final de
+la migración por `TO authenticated` y añadir la verificación de rol que ya usan
+las RPC de `20240101000039_equipo_empowerlink_global_rpcs.sql`.
+
+---
+
+## 8. Comandos
+
+```powershell
+npm run build:informediario    # build -> dist/aitrainer/informediario/
+npm run check:informediario    # tsc --noEmit
+npm run test:informediario     # 74 pruebas del parser de WhatsApp (offline)
+npm run verify:informediario   # humo contra el proyecto real (online)
+```
+
+`verify:informediario` es la que sirve: corre el **mismo código** que la app
+contra la base real con la misma clave `anon`, comprueba que el cruce por nombre
+no deja a nadie fuera, que los KPI cuadran y que el reporte se genera. Imprime
+además el reporte que saldría hoy.
+
