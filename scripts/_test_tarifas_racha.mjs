@@ -12,8 +12,22 @@
 // ("Streaks are visual progress indicators only").
 import { buildSync } from "esbuild";
 
+// Se empaqueta un módulo virtual que reexporta lo que hace falta de las tres
+// utilidades que deciden el texto que ve el agente. Todas comparten types.ts,
+// que es solo interfaces, así que el bundle no arrastra nada de React.
 const salida = buildSync({
-  entryPoints: ["aitrainer/podio/src/utils/tarifas.ts"],
+  stdin: {
+    contents: `
+      export { calcPago, TARIFA_BASE, TARIFA_RACHA, TARIFA_EXCEDENTE, META_MENSUAL_HORAS }
+        from "./aitrainer/podio/src/utils/tarifas.ts";
+      export { getMotivationalCopy, getCompensationInfo }
+        from "./aitrainer/podio/src/utils/compensation.ts";
+      export { fraseRacha }
+        from "./aitrainer/podio/src/utils/rachaDaily.ts";
+    `,
+    resolveDir: process.cwd(),
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
   platform: "neutral",
@@ -25,7 +39,16 @@ const salida = buildSync({
 const t = await import(
   "data:text/javascript;base64," + Buffer.from(salida).toString("base64")
 );
-const { calcPago, TARIFA_BASE, TARIFA_RACHA, TARIFA_EXCEDENTE, META_MENSUAL_HORAS } = t;
+const {
+  calcPago,
+  TARIFA_BASE,
+  TARIFA_RACHA,
+  TARIFA_EXCEDENTE,
+  META_MENSUAL_HORAS,
+  getMotivationalCopy,
+  getCompensationInfo,
+  fraseRacha,
+} = t;
 
 let failed = 0;
 const check = (ok, msg) => {
@@ -87,6 +110,66 @@ check(calcPago(0, false).tarifaBase === TARIFA_BASE, "0h sin racha = tarifa base
 check(calcPago(-5, true).pagoTotal === 0, "horas negativas se truncan a 0");
 check(calcPago(30, true).metaAlcanzada === false,
   "30h no cuenta como meta alcanzada aunque esté en racha");
+
+// --- La COPYA no puede prometer una tarifa que ya no se cobra --------------
+// Arreglado el cálculo en calcPago, el texto vuelve a prometer $2.50 por la
+// racha en cuanto se toca una vista: un badge que dice $2.50 sin cobrarlo es una
+// promesa rota, y la gente la reclama. Estas dos reglas cubren toda la UI.
+const PROHIBIDO = [
+  "conservas $2.50",
+  "recuperar los $2.50",
+  "Tus horas valen $2.50",
+  "subir a $2.50",
+  "cobran $2.50",
+  "racha $2.50",
+];
+
+/** RachaInfo mínima: solo los campos que leen fraseRacha/getMotivationalCopy. */
+const racha = (over = {}) => ({
+  estadoSemana: "racha",
+  qc: { horasSemana: 0, desactualizado: false, ultimaFecha: null },
+  verificado: false,
+  rachaPendienteAprobacion: false,
+  enRacha: true,
+  semanasEnRacha: 3,
+  faltanSemana: 0,
+  cumpleProyectado: true,
+  horasSemana: 25.6,
+  horasSemanaAprobadas: 25.6,
+  ...over,
+});
+
+const sinRacha = (over = {}) =>
+  racha({ enRacha: false, estadoSemana: "sin-racha", semanasEnRacha: 0, ...over });
+
+const frases = [
+  ["fraseRacha · en racha", fraseRacha(racha())],
+  ["fraseRacha · sin racha", fraseRacha(sinRacha({ faltanSemana: 12.5, cumpleProyectado: false }))],
+  ["fraseRacha · sin datos", fraseRacha(null)],
+  ["copy · meta 100h", getMotivationalCopy(105, racha())],
+  ["copy · en racha", getMotivationalCopy(30, racha())],
+  ["copy · sin racha y faltan", getMotivationalCopy(30, sinRacha({ faltanSemana: 12.5 }))],
+  ["copy · sin racha y completo", getMotivationalCopy(30, sinRacha({}))],
+  ["copy · sin racha", getMotivationalCopy(30, null)],
+  // 120 − 50 = 70h de mes: nivel 2, en racha, y por debajo de la meta.
+  ["badge · en racha", getCompensationInfo({ horas_aprobadas: 120, prev_month: 50, racha: racha() }).subLabel],
+  ["badge · base", getCompensationInfo({ horas_aprobadas: 60, prev_month: 0, racha: sinRacha() }).subLabel],
+  ["badge · meta 100h", getCompensationInfo({ horas_aprobadas: 120, prev_month: 0, racha: racha() }).subLabel],
+];
+
+for (const [nombre, txt] of frases) {
+  const malos = PROHIBIDO.filter((p) => txt.includes(p));
+  check(
+    malos.length === 0,
+    `${nombre}: no promete la tarifa de la racha${malos.length ? " -> " + malos.join(" | ") : ""}`
+  );
+  // Si aparece un $2.50 tiene que aparecer la meta que lo causa, para que nadie
+  // lo lea como "por estar en racha".
+  check(
+    !txt.includes("$2.50") || txt.includes("100h"),
+    `${nombre}: si nombra $2.50, nombra también la meta de 100h -> "${txt}"`
+  );
+}
 
 console.log(failed === 0 ? "\nRESULTADO: TODO CORRECTO" : `\nRESULTADO: ${failed} FALLO(S)`);
 process.exit(failed === 0 ? 0 : 1);

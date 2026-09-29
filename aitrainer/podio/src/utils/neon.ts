@@ -85,7 +85,7 @@ export function getNeonLevel(horas: number, enRacha = false): LightLevel {
 
 /**
  * Tarifa de las primeras 100h del mes (lo que se muestra como "$X/h"):
- *   $2.50/h con racha activa o al alcanzar la meta de 100h; $2.00/h sin racha.
+ *   $2.50/h al alcanzar la meta de 100h; $2.00/h por debajo, tenga o no racha.
  * Nunca devuelve $2.80: ese tramo quedó eliminado junto con 140h/160h.
  */
 export function getRate(horas: number, enRacha = false): number {
@@ -123,7 +123,8 @@ export function getReferralBonus(nombre: string, referralStats: ReferralStat[]):
 
 /**
  * Ingreso total = pago por horas del mes + bono por referidos.
- * El pago depende de la racha activa ($2.50/h) o de la meta de 100h del mes.
+ * El pago depende solo de las horas del mes: la meta de 100h sube la tarifa a
+ * $2.50/h. La racha no interviene en el cálculo (ver utils/tarifas.ts).
  */
 export function getIngresoTotal(
   member:

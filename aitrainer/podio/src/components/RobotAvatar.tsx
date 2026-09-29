@@ -17,6 +17,7 @@ interface RobotAvatarProps {
  *                  "⚡ Meta 100h alcanzada" ($2.50/h + $3.3344/h extra).
  *  - RACHA       : robot motivado (nunca en reposo): aura esmeralda, brasas
  *                  subiendo, rayos, anillo de energía y ojos de racha.
+ *                  Reconocimiento visual: aquí la tarifa sigue en $2.00/h.
  *  - REPOSO      : ojos cerrados + Zzz y tarifa base $2.00/h.
  */
 export default function RobotAvatar({

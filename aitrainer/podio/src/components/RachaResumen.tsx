@@ -144,7 +144,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           <span className="block text-lg font-black font-mono text-emerald-700 mt-0.5">
             {withRacha.length}
           </span>
-          <span className="text-[9px] text-slate-500 font-mono">cobran $2.50/h</span>
+          <span className="text-[9px] text-slate-500 font-mono">25h esta semana</span>
         </div>
 
         <div className="rounded-2xl bg-white border border-amber-200 p-3 text-center shadow-xs">

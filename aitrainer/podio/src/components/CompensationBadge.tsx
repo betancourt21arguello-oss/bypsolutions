@@ -14,7 +14,8 @@ interface Props {
 
 /**
  * Badge de compensación con el sistema de rachas:
- *   base $2.00/h · racha $2.50/h · meta 100h $2.50/h + $3.3344/h por hora extra.
+ *   base $2.00/h · racha (visual, sin cambio de tarifa) · meta 100h $2.50/h +
+ *   $3.3344/h por hora extra.
  */
 export default function CompensationBadge({
   member,

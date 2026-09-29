@@ -277,7 +277,7 @@ export interface QcInfo {
 }
 
 export interface RachaInfo {
-  /** ¿Cumple la meta semanal HOY? Define la tarifa ($2.50 vs $2.00). */
+  /** ¿Cumple la meta semanal HOY? Es visual: NO define la tarifa (ver utils/tarifas.ts). */
   enRacha: boolean;
   /** Semanas cerradas consecutivas con 25h+ (la cadena de la racha). */
   semanasEnRacha: number;

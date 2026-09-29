@@ -7,7 +7,7 @@ type MiembroSalario = Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "rac
 /**
  * Colores del nivel alcanzado por horas del MES CORRIENTE.
  *   100h+    → Meta alcanzada (dorado, robot iluminado)
- *   en racha → Racha activa (esmeralda, $2.50/h)
+ *   en racha → Racha activa (esmeralda; la racha NO cambia la tarifa)
  *   resto    → En camino (gris, $2.00/h)
  */
 export function getVisualLevelColor(horas: number, enRacha = false) {
@@ -56,12 +56,12 @@ export function getMotivationalCopy(
   }
   if (enRacha) {
     const faltan = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
-    return `¡Racha activa! Tus horas valen $2.50/h. Faltan ${faltan}h para la meta del mes 🔥`;
+    return `¡Racha activa! Semana en verde 🔥 Faltan ${faltan}h para llegar a las 100h del mes, que es lo que sube la tarifa a $2.50/h.`;
   }
   const faltanRacha = racha ? racha.faltanSemana : 0;
   const faltanMes = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
   if (faltanRacha > 0) {
-    return `Sin racha ($2.00/h): te faltan ${faltanRacha.toFixed(1)}h esta semana para subir a $2.50/h 🚀`;
+    return `Te faltan ${faltanRacha.toFixed(1)}h esta semana para cerrar en verde 🔥 La racha no cambia la tarifa ($2.00/h): el $2.50/h llega con las 100h del mes.`;
   }
   return `Asegura 25h esta semana: faltan ${faltanMes}h para encender la meta de 100h y cobrar $2.50/h ⚡`;
 }
@@ -83,7 +83,9 @@ export function getCompensationInfo(member: MiembroSalario | null | undefined): 
     return {
       level: 3,
       label: "Meta alcanzada",
-      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h + $${TARIFA_EXCEDENTE.toFixed(4)}/h extra`,
+      // El "$2.50/h desde 100h" va dicho porque este subLabel se lee suelto: sin
+      // el 100h al lado parece la tarifa de la racha, y la racha no la da.
+      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h desde 100h + $${TARIFA_EXCEDENTE.toFixed(4)}/h extra`,
       rate: pago.tarifaEfectiva,
       payment: pago.pagoTotal,
       horas,

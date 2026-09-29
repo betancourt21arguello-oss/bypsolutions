@@ -730,7 +730,10 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   }
   if (racha.enRacha) {
     const semanas = `${racha.semanasEnRacha} semana${racha.semanasEnRacha === 1 ? "" : "s"}`;
-    return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales y conservas $2.50/h.${sufijoQc}`;
+    // La racha NO sube la tarifa: es reconocimiento visual. El único premium es
+    // la meta de 100h del mes, así que el $2.50/h se nombra siempre junto a 100h
+    // para no prometer una tarifa que la racha ya no da.
+    return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales; la racha pinta la semana en verde y suma al mes, y la tarifa sube a $2.50/h al llegar a 100h.${sufijoQc}`;
   }
   if (racha.faltanSemana <= 0) {
     return `Sumaste 25h esta semana: cierra verde el domingo a las 8:00 pm.${sufijoQc}`;
@@ -741,5 +744,5 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   if (racha.cumpleProyectado) {
     return `Sin racha: te faltan ${racha.faltanSemana.toFixed(1)}h aprobadas, pero con tu QC pendiente la semana cerraría en verde.${sufijoQc}`;
   }
-  return `Sin racha: faltan ${racha.faltanSemana.toFixed(1)}h para recuperar los $2.50/h.${sufijoQc}`;
+  return `Sin racha: faltan ${racha.faltanSemana.toFixed(1)}h para cerrar la semana en verde. El $2.50/h depende de las 100h del mes, no de la racha.${sufijoQc}`;
 }

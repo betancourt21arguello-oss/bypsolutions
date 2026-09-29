@@ -19,7 +19,7 @@ export default function PodiumSpotlight({
       // `horas` = horas del MES CORRIENTE (acumulado − prev_month): es lo que se
       // muestra en la tarjeta y lo que define el nivel/tarifa del badge.
       const horas = getHorasMes(m);
-      // El pago usa la racha activa ($2.50/h) o la meta de 100h del mes.
+      // El pago depende solo de las horas del mes y de su meta de 100h.
       const pagoHoras = getPago(m).pagoTotal;
       const refInfo = getReferralBonus(m.nombre, referralStats);
       const ingresoTotal = pagoHoras + refInfo.bonus;
