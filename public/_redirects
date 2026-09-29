@@ -26,8 +26,8 @@
 # ---------- PORTAL APP (Reclutadores) ----------
 /portal-app /portal-app/index.html 200
 
-# El portal-app es una SPA sin router: elige la seccion leyendo el path (App.tsx).
-# Sin esto /portal-app/admindata da 404 en vez de abrir la pestana.
+# El portal-app es una SPA sin router: toda subruta cae en su index.html.
+# Sin esto /portal-app/<algo> da 404 en vez de abrir el portal.
 /portal-app/* /portal-app/index.html 200
 
 # ---------- AITRAINER - APPLY FORM ----------

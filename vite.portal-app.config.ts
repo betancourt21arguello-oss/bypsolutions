@@ -10,8 +10,11 @@ import tailwindcss from "@tailwindcss/vite";
  *
  * Cada entrada produce dist/portal-app/<ruta>/index.html. Si agregas una
  * seccion nueva, agregala aqui; si no, abrirla por URL va a servir la landing.
+ *
+ * Vacio: la seccion "Pagos" (admindata) se elimino del portal, asi que su ruta
+ * ya no se publica. Sin esta lista, /portal-app/admindata sirve la landing.
  */
-const RUTAS_CON_ARCHIVO = ["admindata"];
+const RUTAS_CON_ARCHIVO: string[] = [];
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
