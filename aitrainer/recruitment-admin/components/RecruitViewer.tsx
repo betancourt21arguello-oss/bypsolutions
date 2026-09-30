@@ -1,6 +1,40 @@
 import { useState } from "react";
 import { useRecruitViewer } from "@/hooks/useRecruitViewer";
-import { paymentLinkFor, type PaymentMethodRow } from "@/lib/supabase";
+import { paymentLinkFor, type PaymentMethodRow, type HeadmountContractRow } from "@/lib/supabase";
+
+/**
+ * Resumen del contrato de comodato en una linea.
+ *
+ * Solo dice SI firmo y CUANDO. La fecha importa mas que el documento: lo que el
+ * reclutador necesita de un vistazo es "esta persona ya firmo, no tengo que
+ * pedirlo", y la imagen de la firma vive en el modal de detalle, donde no
+ * estorba a la lectura de la tabla.
+ *
+ * La celda vacia (`—`) y "sin firmar" son cosas distintas a proposito: la
+ * primera es "nunca llego a este paso" y la segunda es "llego pero no firmo".
+ * Con el filtro "solo sin firmar" la diferencia importa.
+ */
+function ContractBadge({ row }: { row?: HeadmountContractRow }) {
+  if (!row) {
+    return <span className="text-pastel-muted text-xs" title="Nunca llegó al paso del contrato">—</span>;
+  }
+  if (!row.signed_at) {
+    return (
+      <span className="chip" style={{ background: "rgba(192,38,78,0.12)" }} title="Llegó al paso pero no firmó">
+        Sin firmar
+      </span>
+    );
+  }
+  const dia = new Date(row.signed_at).toLocaleDateString("es-VE");
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="chip" style={{ background: "rgba(22,163,107,0.16)" }}>
+        Firmado
+      </span>
+      <span className="mono text-xs text-pastel-muted">{dia}</span>
+    </span>
+  );
+}
 
 /**
  * Resumen de una sola linea del metodo de pago.
@@ -53,6 +87,8 @@ export default function RecruitViewer() {
   const {
     recruits,
     payments,
+    contracts,
+    signatureUrls,
     loading,
     error,
     filters,
@@ -61,6 +97,8 @@ export default function RecruitViewer() {
     rejectRecruit,
     toggleLock,
     regenerateLink,
+    openContractPdf,
+    resolveSignature,
     refetch,
   } = useRecruitViewer();
   const [rejectingId, setRejectingId] = useState<string | null>(null);
@@ -81,6 +119,12 @@ export default function RecruitViewer() {
       return false;
     }
     if (filters.payment === "locked" && !payments[r.id]?.locked) return false;
+    // El del contrato mira SI hay `signed_at`. Quien nunca llego al paso y
+    // quien llego pero no firmo se separan con el filtro "sin firmar" porque
+    // son dos situaciones distintas: a la primera no hay que preguntarle nada,
+    // a la segunda si.
+    if (filters.contract === "unsigned" && contracts[r.id]?.signed_at) return false;
+    if (filters.contract === "signed" && !contracts[r.id]?.signed_at) return false;
     if (filters.search) {
       const s = filters.search.toLowerCase();
       return r.full_name?.toLowerCase().includes(s) || r.email?.toLowerCase().includes(s);
@@ -131,6 +175,7 @@ export default function RecruitViewer() {
 
   const detailRecruit = recruits.find((r) => r.id === detailId);
   const detailPayment = detailId ? payments[detailId] : undefined;
+  const detailContract = detailId ? contracts[detailId] : undefined;
 
   return (
     <div className="space-y-6">
@@ -173,6 +218,16 @@ export default function RecruitViewer() {
             <option value="sent">Pago: enviado</option>
             <option value="locked">Pago: bloqueado</option>
           </select>
+          <select
+            className="field max-w-[180px]"
+            value={filters.contract}
+            onChange={(e) => setFilters({ contract: e.target.value })}
+            aria-label="Filtrar por estado del contrato de comodato"
+          >
+            <option value="">Contrato: todos</option>
+            <option value="unsigned">Contrato: sin firmar</option>
+            <option value="signed">Contrato: firmado</option>
+          </select>
           <button onClick={refetch} className="btn btn-ghost text-xs">Actualizar</button>
         </div>
         {loading && (
@@ -192,6 +247,7 @@ export default function RecruitViewer() {
                 <th className="p-2">Device</th>
                 <th className="p-2">Status</th>
                 <th className="p-2">Pago</th>
+                <th className="p-2">Contrato</th>
                 <th className="p-2">Link</th>
                 <th className="p-2">Score</th>
                 <th className="p-2">Acciones</th>
@@ -205,6 +261,7 @@ export default function RecruitViewer() {
                   <td className="p-2 text-pastel-muted">{r.phone_model}</td>
                   <td className="p-2"><span className="chip">{r.status}</span></td>
                   <td className="p-2"><PaymentBadge row={payments[r.id]} /></td>
+                  <td className="p-2"><ContractBadge row={contracts[r.id]} /></td>
                   <td className="p-2">
                     {payments[r.id] ? (
                       <button
@@ -221,7 +278,18 @@ export default function RecruitViewer() {
                   <td className="p-2 text-pastel-muted">{r.score_test ?? "-"}</td>
                   <td className="p-2">
                     <div className="flex gap-2">
-                      <button onClick={() => setDetailId(r.id)} className="btn btn-ghost text-xs">Ver</button>
+                      <button
+                    onClick={() => {
+                      setDetailId(r.id);
+                      // La firma se pide al ABRIR el modal, no al pintar la
+                      // tabla. Son decenas de imagenes y hacen falta solo
+                      // cuando alguien mira UN recruit en detalle.
+                      void resolveSignature(r.id);
+                    }}
+                    className="btn btn-ghost text-xs"
+                  >
+                    Ver
+                  </button>
                       {r.status === "new" && (
                         <button onClick={() => handleApprove(r.id)} className="btn btn-primary text-xs">Aprobar</button>
                       )}
@@ -360,6 +428,88 @@ export default function RecruitViewer() {
                       <p className="text-xs mt-2" style={{ color: "var(--warn)" }}>
                         Está desbloqueado: el candidato puede cambiar su Binance ID
                         con el enlace que le mandaste.
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* ---- Contrato de comodato: aca va la firma y el PDF ---- */}
+              {/* Va DESPUES del metodo de pago y ANTES del volcado de todos los
+                  campos: es lo que el reclutador mira cuando tiene una duda
+                  ("firmo esto?"), y por eso esta arriba y no al final de la
+                  lista, donde quedaria debajo de veinte filas de PII. */}
+              <div className="rounded-2xl p-4 mb-4 bg-pastel-sky/5 border border-pastel-blue/20">
+                <p className="font-bold mb-2 text-pastel-text">Contrato de comodato</p>
+
+                {!detailContract || !detailContract.signed_at ? (
+                  <p className="text-sm text-pastel-muted">
+                    Este candidato todavía no firmó el contrato de comodato.
+                  </p>
+                ) : (
+                  <>
+                    <div className="flex justify-between text-xs border-b border-pastel-blue/20 pb-1 mb-1">
+                      <span className="text-pastel-muted">Firmó</span>
+                      <span className="text-pastel-text">
+                        {new Date(detailContract.signed_at).toLocaleString("es-VE")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-xs border-b border-pastel-blue/20 pb-1 mb-1">
+                      <span className="text-pastel-muted">Documento</span>
+                      <span className="mono text-pastel-text text-[11px]">
+                        {detailContract.document_version}
+                      </span>
+                    </div>
+                    {detailContract.ip_address && (
+                      <div className="flex justify-between text-xs border-b border-pastel-blue/20 pb-1 mb-1">
+                        <span className="text-pastel-muted">IP</span>
+                        <span className="mono text-pastel-text">{detailContract.ip_address}</span>
+                      </div>
+                    )}
+
+                    {/* La firma. La URL se pide al abrir el modal, no al pintar
+                        la tabla: son dezenas de imagenes que no hacen falta
+                        hasta que alguien abre UN recruit. */}
+                    {signatureUrls[detailContract.recruit_id] && (
+                      <div className="mt-3">
+                        <p className="text-xs text-pastel-muted mb-1">Firma</p>
+                        <div
+                          className="rounded-xl bg-white border border-pastel-blue/20 p-2"
+                          style={{ maxWidth: 320 }}
+                        >
+                          <img
+                            src={signatureUrls[detailContract.recruit_id]}
+                            alt="Firma del candidato"
+                            className="w-full"
+                            style={{ maxHeight: 90, objectFit: "contain" }}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      <button
+                        onClick={() => {
+                          void openContractPdf(detailContract.recruit_id).then(({ url, error }) => {
+                            if (url) window.open(url, "_blank", "noopener");
+                            else if (error) setError(error);
+                          });
+                        }}
+                        disabled={!detailContract.pdf_path || busyId === detailId}
+                        className="btn btn-primary text-xs"
+                        title="Abre el PDF firmado. El enlace es temporal (1 hora)."
+                      >
+                        Ver contrato firmado (PDF)
+                      </button>
+                    </div>
+
+                    {detailContract.document_sha256 && (
+                      <p
+                        className="text-[10px] mt-2 mono break-all"
+                        style={{ color: "var(--pastel-muted, #667085)" }}
+                        title="SHA-256 del texto que firmó. Cambia si algún día se edita el contrato."
+                      >
+                        sha256: {detailContract.document_sha256.slice(0, 24)}…
                       </p>
                     )}
                   </>

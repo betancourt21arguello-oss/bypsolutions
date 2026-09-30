@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # ByP Solutions - Redirect Rules Simplificados
 # ============================================================
 
@@ -25,6 +25,9 @@
 
 # ---------- PORTAL APP (Reclutadores) ----------
 /portal-app /portal-app/index.html 200
+
+# El portal-app es una SPA sin router: toda subruta cae en su index.html.
+# Sin esto /portal-app/<algo> da 404 en vez de abrir el portal.
 /portal-app/* /portal-app/index.html 200
 
 # ---------- AITRAINER - APPLY FORM ----------
@@ -48,3 +51,4 @@
 
 # ---------- ROOT ----------
 /* /index.html 200
+

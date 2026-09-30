@@ -1,5 +1,6 @@
 {
   "version": 1,
-  "include": ["/empowerlink/*"],
+  "include": ["/empowerlink/*", "/cedula-ve", "/cedula-ve/*"],
   "exclude": []
 }
+

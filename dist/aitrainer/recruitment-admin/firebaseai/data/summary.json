@@ -1,0 +1,24 @@
+{
+ "generatedAt": "2026-09-30T20:25:32.335Z",
+ "accounts": 2,
+ "accountsOk": 2,
+ "orgs": 3,
+ "totalTasks": 194,
+ "totalSessions": 171,
+ "totalMinutes": 2718.61,
+ "totalHours": 45.31,
+ "approvedSessions": 171,
+ "flaggedSessions": 0,
+ "flaggedReasons": [],
+ "tasksWithRecordings": 17,
+ "firebase": {
+  "auth": true,
+  "realtimeDatabase": false,
+  "firestore": false,
+  "cloudStorage": false
+ },
+ "access": {
+  "adminEndpointsAvailable": 0,
+  "adminEndpointsBlocked": 21
+ }
+}

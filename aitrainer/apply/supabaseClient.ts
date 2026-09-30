@@ -425,6 +425,156 @@ export async function savePaymentMethodOnApply(payload: {
   return data ?? { ok: false };
 }
 
+// ============================================================
+// Contrato de comodato del Headmount
+// ------------------------------------------------------------
+// El candidato firma DENTRO del formulario, justo despues de que
+// `submit_application` le devuelve el id de su postulacion. Por eso aqui NO
+// hay token como en el metodo de pago: el `recruit_id` se conoce porque se
+// acaba de crear, y la garantia de que es el suyo la pone el servidor, que
+// exige que la cedula que mandamos coincida con la de `recruits`.
+//
+// Ver migracion 00058.
+// ============================================================
+
+/** Rutas de los dos archivos ya subidos. */
+export interface ContractFiles {
+  signaturePath: string;
+  pdfPath: string;
+}
+
+/**
+ * Sube la firma y el PDF al bucket `headmount_contracts`.
+ *
+ * Se suben los DOS y no solo el PDF porque sirven para cosas distintas: el PDF
+ * es lo que se archiva y lo que el reclutador reimprime; la firma suelta es lo
+ * que se muestra de un vistazo en el panel, sin descargar un archivo para
+ * poder ver si esa persona firmo.
+ *
+ * El sufijo aleatorio del nombre NO es decorativo: sin el, dos firmas del
+ * mismo recruit tendrian la misma ruta y la segunda pisaria a la primera. Con
+ * `upsert: true` eso ademas no fallaria, que es peor: creeriamos que se guardo
+ * la nueva cuando en realidad se perdio la anterior.
+ */
+export async function uploadContractFiles(args: {
+  recruitId: string;
+  /** La firma en bytes PNG. Es la misma que va incrustada en el PDF. */
+  firmaPng: Uint8Array;
+  pdfBytes: Uint8Array;
+}): Promise<ContractFiles> {
+  if (!supabase) throw new Error("Supabase not configured");
+
+  const sello = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const base = `headmount_contracts/${args.recruitId}`;
+
+  const firmaPath = `${base}/firma-${sello}.png`;
+  const pdfPath = `${base}/contrato-${sello}.pdf`;
+
+  await uploadFileToSupabase("headmount_contracts", firmaPath, toFile(args.firmaPng, "firma.png", "image/png"));
+  await uploadFileToSupabase(
+    "headmount_contracts",
+    pdfPath,
+    toFile(args.pdfBytes, "contrato.pdf", "application/pdf")
+  );
+
+  return { signaturePath: firmaPath, pdfPath: pdfPath };
+}
+
+/**
+ * `File` es lo que espera `uploadFileToSupabase`, y no hay constructor comodo a
+ * partir de bytes sueltos.
+ *
+ * El `ArrayBuffer` se pasa con `slice()` antes: pdf-lib puede devolver un
+ * `Uint8Array` que es una VISTA sobre un buffer mas grande que el PDF, y si se
+ * submiera entero, el archivo guardado tendria bytes de mas al final. Un PDF
+ * con basura al final se sigue abriendo, pero deja de pesar lo que dice y no
+ * vale la pena arriesgarlo.
+ */
+function toFile(bytes: Uint8Array, nombre: string, tipo: string): File {
+  const limpio = bytes.slice().buffer as ArrayBuffer;
+  return new File([limpio], nombre, { type: tipo });
+}
+
+/**
+ * SHA-256 del texto del contrato, en hex.
+ *
+ * Se guarda junto a la firma para poder demostrar QUE documento se firmo, sin
+ * tener que comparar el PDF entero. Si el texto del contrato cambia y el
+ * hash guardado no, la diferencia se ve a simple vista en el panel.
+ *
+ * Devuelve `null` si la API no esta disponible (ver nota): es una mejora, no
+ * un requisito, y bloquear la firma por no poder calcular un hash seria
+ * exactamente lo contrario de lo que se busca.
+ *
+ * `crypto.subtle` solo existe en contexto seguro (HTTPS o localhost). La
+ * pagina se sirve por HTTPS, asi que en produccion esta; el caso raro es
+ * alguien probando por IP de la red local en http.
+ */
+export async function sha256Hex(texto: string): Promise<string | null> {
+  const subtle = typeof crypto !== "undefined" ? crypto.subtle : undefined;
+  if (!subtle) return null;
+  try {
+    const buf = await subtle.digest("SHA-256", new TextEncoder().encode(texto));
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  } catch {
+    return null;
+  }
+}
+
+export interface SignContractPayload {
+  recruitId: string;
+  /** La cedula tal y como la mando el candidato: es la que se compara. */
+  idNumber: string;
+  signaturePath: string;
+  pdfPath?: string | null;
+  documentVersion: string;
+  documentSha256?: string | null;
+  fullName?: string;
+  email?: string | null;
+  ip?: string | null;
+}
+
+export interface SignContractResult {
+  ok: boolean;
+  reason?: "missing_signature" | "invalid_id" | "id_mismatch" | "unknown";
+  signedAt?: string | null;
+  documentVersion?: string | null;
+}
+
+/**
+ * Registra la firma del contrato.
+ *
+ * Va por `rpcIdempotente` por el mismo motivo que el metodo de pago: el proxy
+ * del navegador del candidato se cae unos segundos cada tanto (medido en
+ * produccion el 2026-09-27) y, como la firma ya esta subida a Storage, un
+ * reintento no puede duplicar nada.
+ */
+export async function signHeadmountContract(
+  payload: SignContractPayload
+): Promise<SignContractResult> {
+  if (!supabase) return { ok: false, reason: "unknown" };
+
+  const data = await rpcIdempotente<SignContractResult | null>(
+    "sign_headmount_contract",
+    {
+      p_recruit_id: payload.recruitId,
+      p_id_number: payload.idNumber,
+      p_signature_path: payload.signaturePath,
+      p_pdf_path: payload.pdfPath ?? null,
+      p_document_version: payload.documentVersion,
+      p_document_sha256: payload.documentSha256 ?? null,
+      p_full_name: payload.fullName ?? null,
+      p_email: payload.email ?? null,
+      p_ip: payload.ip ?? null,
+      p_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+    }
+  );
+
+  return data ?? { ok: false, reason: "unknown" };
+}
+
 export async function updateApplicationStatus(
   id: string,
   status: string,

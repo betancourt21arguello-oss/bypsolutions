@@ -53,6 +53,31 @@ try {
   mkdirSync(paymentDir, { recursive: true });
   copyFileSync(applyDst, paymentDst);
   console.log(`copy-apply: copied ${applyDst} -> ${paymentDst}`);
+
+  // ---------------------------------------------------------------------
+  // Contrato de comodato en PDF (el documento en blanco, sin firmar)
+  // ---------------------------------------------------------------------
+  // El paso 6 del formulario ya genera el PDF firmado en el navegador del
+  // candidato, asi que este archivo NO es necesario para que el flujo
+  // funcione. Se copia igual, y con un nombre sin espacios ni parentesis, por
+  // dos razones:
+  //
+  //   1. El nombre de origen tiene un "(1)" y espacios, que es como vuelve de
+  //      un editor de texto y como se rompe en un enlace o un `Content-Type`
+  //      mal armado. Se publica como `contrato-comodato-headmount.pdf`.
+  //   2. Queda disponible el documento en blanco, que es lo que se necesita
+  //      para reimprimir, para enviar por otro canal o para comparar contra la
+  //      version firmada sin abrir un PDF generado.
+  const contractSrc = "aitrainer/apply/CONTRATO DE COMODATO - ENTRENADORES (1).pdf";
+  const contractDst = "dist/aitrainer/apply/contrato-comodato-headmount.pdf";
+  if (existsSync(contractSrc)) {
+    copyFileSync(contractSrc, contractDst);
+    console.log(`copy-apply: copied ${contractSrc} -> ${contractDst}`);
+  } else {
+    // No es fatal: el paso 6 genera el suyo. Solo avisa, para que nadie pase
+    // semanas buscando un enlace roto sin saber por que.
+    console.warn(`copy-apply: AVISO, no existe ${contractSrc} (el PDF en blanco no se publicara).`);
+  }
 } catch (e) {
   console.error(`copy-apply failed:`, e.message);
   process.exit(1);

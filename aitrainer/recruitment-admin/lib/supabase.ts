@@ -277,6 +277,87 @@ export async function rotatePaymentToken(
   return { ok: Boolean(data?.ok), token: data?.payment_token, error };
 }
 
+/**
+ * Contrato de comodato firmado.
+ *
+ * Solo tiene las columnas que el panel muestra. `pdf_path` y `signature_path`
+ * son rutas de un bucket PRIVADO: por eso el panel no arma una URL publica (no
+ * la hay) sino una FIRMA temporal con `signedContractUrl()`, que es lo unico
+ * que Supabase permite para leer un bucket privado.
+ */
+export interface HeadmountContractRow {
+  recruit_id: string;
+  full_name: string | null;
+  id_number: string | null;
+  email: string | null;
+  document_version: string;
+  document_sha256: string | null;
+  signature_path: string | null;
+  pdf_path: string | null;
+  signed_at: string | null;
+  ip_address: string | null;
+  locked: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Cuanto vive el enlace al PDF. Es una sesion de trabajo, no un archivo publico. */
+const FIRMA_PDF_MINUTOS = 60;
+
+/**
+ * Lista los contratos firmados.
+ *
+ * `list_headmount_contracts` esta REVOCADO para `anon` (ver migracion 00058):
+ * devolveria los contratos de todos los postulantes a cualquiera que adivine
+ * el nombre del RPC. Solo el panel, con sesion, puede llamarlo.
+ */
+export async function fetchHeadmountContracts(
+  onlyUnsigned = false
+): Promise<{ data: HeadmountContractRow[]; error: any }> {
+  if (!supabase) return { data: [], error: { message: "Supabase not configured" } };
+  const { data, error } = await supabase.rpc("list_headmount_contracts", {
+    p_only_unsigned: onlyUnsigned,
+  });
+  return { data: (data as HeadmountContractRow[]) || [], error };
+}
+
+/**
+ * Enlace temporal al PDF firmado de un candidato.
+ *
+ * El bucket es privado (a diferencia de `signatures` y `applications`), asi
+ * que no hay URL publica que copiar. `createSignedUrl` con una hora de vida es
+ * lo justo para que el reclutador abra el documento y lo guarde, sin dejar una
+ * direccion permanente de un contrato firmado circulando.
+ */
+export async function signedContractUrl(
+  path: string | null
+): Promise<{ url: string | null; error: any }> {
+  if (!supabase) return { url: null, error: { message: "Supabase not configured" } };
+  if (!path) return { url: null, error: null };
+  const { data, error } = await supabase.storage
+    .from("headmount_contracts")
+    .createSignedUrl(path, FIRMA_PDF_MINUTOS * 60);
+  return { url: data?.signedUrl ?? null, error };
+}
+
+/**
+ * Enlace temporal a la firma suelta.
+ *
+ * Va aparte de la del PDF porque la firma se mira seguido (es la columna de la
+ * tabla) y la imagen es mucho mas ligera que el PDF completo: con una sola
+ * llamada se pinta toda la columna sin descargar documentos.
+ */
+export async function signedSignatureUrl(
+  path: string | null
+): Promise<{ url: string | null; error: any }> {
+  if (!supabase) return { url: null, error: { message: "Supabase not configured" } };
+  if (!path) return { url: null, error: null };
+  const { data, error } = await supabase.storage
+    .from("headmount_contracts")
+    .createSignedUrl(path, FIRMA_PDF_MINUTOS * 60);
+  return { url: data?.signedUrl ?? null, error };
+}
+
 export async function rejectRecruit(
   recruitId: string,
   reason?: string

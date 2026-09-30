@@ -1,13 +1,25 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import clsx from "clsx";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import {
   supabase,
   HAS_SUPABASE,
   saveApplication,
   savePaymentMethodOnApply,
+  sha256Hex,
+  signHeadmountContract,
+  uploadContractFiles,
 } from "./supabaseClient";
 import { type CedulaNacionalidad, type FormState } from "./types";
+import ContractStep from "./ContractStep";
+import {
+  CONTRACT_VERSION,
+  contractTextFor,
+  dataUrlToBytes,
+  ventanaComodato,
+  type ContractVars,
+} from "./headmountContract";
+import { buildSignedContractPdf, descargarPdf } from "./contractPdf";
 import {
   detectEquipo,
   mensajeBloqueo,
@@ -72,15 +84,28 @@ const PAYMENT_PORTAL_BASE =
 const EMPOWERLINK_APP_URL = "https://app.empowerlinkbpo.com/app";
 
 /**
- * Los siete pasos que ve el candidato, en orden.
+ * Los ocho pasos que ve el candidato, en orden.
  *
  * 0 cedula -> 1 correo -> 2 dispositivo -> 3 datos -> 4 ubicacion ->
- * 5 oficina ZOOM -> 6 metodo de pago, y despues las pantallas que ya no son
- * captura (`empowerlink`, `submitting`, `done`, `closed`).
+ * 5 oficina ZOOM -> 6 contrato de comodato -> 7 metodo de pago, y despues las
+ * pantallas que ya no son captura (`empowerlink`, `submitting`, `done`, `closed`).
  *
  * Los dos primeros son los que se agregaron para que el postulante que ya
  * existe pueda volver a su postulacion en vez de empezar de cero. Antes de ellos
  * el formulario arrancaba en el aviso de dispositivo.
+ *
+ * EL CONTRATO VA ANTES DEL PAGO, Y POR ESO EL ALTA SE PARTIO EN DOS
+ * ---------------------------------------------------------------
+ * El paso 6 (contrato) guarda la firma contra el `recruits.id`, asi que la
+ * fila tiene que existir ANTES. Por eso al entrar al contrato se corre
+ * `guardarSolicitud()`, que es la mitad de arriba de lo que antes era
+ * `submitForm()`. La otra mitad (el metodo de pago) queda en el paso 7.
+ *
+ * Esa division es la unica forma de que el contrato quede guardado contra la
+ * postulacion correcta: si se firmara despues del alta, habria que esperar a
+ * que exista un `recruits.id`, y en ese momento el candidato ya esta en otra
+ * pantalla. Guardar el PDF antes de alta y unirlo despues seria dos pasos y un
+ * estado intermedio que se puede perder.
  *
  * `portal` no es un paso mas: es la salida para quien ya tiene cuenta creada y
  * lo que le queda es hacer el examen. Va aparte de `done` porque `done` es el
@@ -88,10 +113,10 @@ const EMPOWERLINK_APP_URL = "https://app.empowerlinkbpo.com/app";
  * vuelve: las dos terminan en EmpowerLink, pero la explicacion que se le da es
  * distinta.
  */
-type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | "empowerlink" | "submitting" | "done" | "portal" | "closed";
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | "empowerlink" | "submitting" | "done" | "portal" | "closed";
 
 /** Cuantos pasos hay que ver en la barra. Coincide con los numeros de arriba. */
-const TOTAL_STEPS = 7;
+const TOTAL_STEPS = 8;
 
 /**
  * Pausa antes de cambiar de pantalla sola.
@@ -293,6 +318,28 @@ export default function App() {
   // Confirmacion de que el correo de alta llego: lo reporta el bridge.
   const [accountCreated, setAccountCreated] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  // ------------------------------------------------------------------
+  // Estado del contrato de comodato (paso 6)
+  // ------------------------------------------------------------------
+  // El texto del contrato se arma UNA vez con `contractVars` y se usa tanto
+  // para la pantalla como para el PDF. Si se calculara dos veces y el
+  // candidato volviera atras y cambiara un dato, la pantalla y el PDF
+  // acabarían mostrando textos distintos, que es justo lo que no puede pasar
+  // en un documento firmado.
+  const [contractRead, setContractRead] = useState(false);
+  const [contractAccepted, setContractAccepted] = useState(false);
+  /** Firma como data URL PNG. Vive en memoria: todavia no hay donde guardarla. */
+  const [contractSignature, setContractSignature] = useState<string | null>(null);
+  const [contractSigning, setContractSigning] = useState(false);
+  /** Aviso de que la firma quedo guardada (o de que no se pudo guardar). */
+  const [contractWarning, setContractWarning] = useState<string | null>(null);
+  const [contractDone, setContractDone] = useState(false);
+  // Espejo de `applicationId` para leerlo DENTRO de un `useCallback` sin que
+  // este se vuelva a crear en cada cambio de estado, y para que el guarda de
+  // "ya guardado" sea fiable: si solo miramos `applicationId` del closure,
+  // dos llamadas seguidas dentro del mismo render verian `null` las dos y
+  // crearian dos postulaciones.
+  const applicationIdRef = useRef<string | null>(null);
   const applicationStorageKey = "byp_apply_application_id";
 
   // ------------------------------------------------------------------
@@ -898,7 +945,24 @@ export default function App() {
       ? `${form.step0_cedula_nacionalidad}-${form.step0_cedula.replace(/\D/g, "")}`
       : form.step2_id_number.trim();
 
-  const submitForm = useCallback(async () => {
+  /**
+   * El alta en `recruits`, en su propia mitad.
+   *
+   * Se separo de `submitForm()` porque el paso 6 (contrato) necesita el
+   * `recruits.id` para colgar la firma, y ese paso va ANTES del pago. Al
+   * entrar al contrato se corre esto una vez; el resto del formulario ya
+   * trabaja contra `applicationId`.
+   *
+   * Es idempotente por ACCION, no por la base: si `applicationId` ya esta
+   * puesto, no vuelve a llamar a `submit_application`. Eso importa porque el
+   * boton "Atras" del paso 7 al 6 y otra vez al 7 pasaria por aqui dos veces, y
+   * sin este guarda cada pasada crearia una postulacion duplicada.
+   *
+   * @returns `true` si hay un id utilizable (nuevo o ya existente).
+   */
+  const guardarSolicitud = useCallback(async (): Promise<boolean> => {
+    if (applicationIdRef.current) return true;
+
     setSubmitting(true);
     setError(null);
 
@@ -938,30 +1002,194 @@ export default function App() {
       created_at: new Date().toISOString(),
     };
 
-    // Se declara fuera del try porque despues la necesita la llamada del
-    // metodo de pago, que va en su propio try (y no debe morir si esta falla).
-    let savedId: string;
     try {
-      savedId = await saveApplication(payload);
+      const savedId = await saveApplication(payload);
       if (!savedId) {
         throw new Error("La solicitud se envió pero no se recibió confirmación de guardado.");
       }
       localStorage.setItem(applicationStorageKey, savedId);
+      applicationIdRef.current = savedId;
       setApplicationId(savedId);
+      return true;
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
       console.error("saveApplication failed:", e);
-      setSubmitting(false);
       setError("No pudimos guardar tu solicitud. Verifica tu conexión a internet y vuelve a intentarlo. Detalle: " + detail);
+      return false;
+    } finally {
+      setSubmitting(false);
+    }
+  }, [form, cedulaCanonical]);
+
+  // ------------------------------------------------------------------
+  // Paso 6: el contrato de comodato
+  // ------------------------------------------------------------------
+
+  /**
+   * Los datos con los que se arma el texto del contrato.
+   *
+   * Se calcula con `useMemo` y no en cada render porque tiene que ser el
+   * MISMO objeto para la pantalla y para el PDF. Si `ventanaComodato()` se
+   * llamara dos veces en el mismo render podria cruzar medianoche y la
+   * pantalla diria "29 de septiembre" mientras el PDF dice "30": el
+   * candidato leeria un documento y firmaria otro.
+   */
+  const contractVars = useMemo<ContractVars>(() => {
+    const { inicio, fin } = ventanaComodato();
+    return {
+      nombre: form.step2_full_name.trim(),
+      cedula: cedulaCanonical,
+      direccion: form.step2_address.trim(),
+      oficina: form.step2_zoom_office.trim(),
+      inicio,
+      fin,
+    };
+  }, [
+    form.step2_full_name,
+    form.step2_address,
+    form.step2_zoom_office,
+    cedulaCanonical,
+  ]);
+
+  /**
+   * Firma el contrato y deja el PDF descargado.
+   *
+   * El orden importa y no es negociable:
+   *
+   *   1. validar (las tres cosas),
+   *   2. generar el PDF con la firma dentro,  -> de aqui sale lo que descarga
+   *   3. descargarlo al usuario,              -> ya tiene su copia
+   *   4. subirlo y registrar la fila,          -> el reclutador lo tiene
+   *   5. recién ahi avanzar al paso de pago.
+   *
+   * La descarga va ANTES de subir nada, a proposito. El paso 4 puede fallar
+   * (red, Storage) y en ese caso se avisa y se sigue, pero el PDF ya esta en
+   * manos del candidato: que su copia dependa de que Supabase este de pie es
+   * exactamente lo que hace que alguien se postule dos veces para no perderla.
+   */
+  const firmarContrato = useCallback(async (): Promise<boolean> => {
+    if (!contractRead) {
+      setError("Lee el contrato completo antes de firmar.");
+      return false;
+    }
+    if (!contractSignature) {
+      setError("Firma en el recuadro para continuar.");
+      return false;
+    }
+    if (!contractAccepted) {
+      setError("Acepta las condiciones del contrato para continuar.");
+      return false;
+    }
+
+    setContractSigning(true);
+    setError(null);
+    setContractWarning(null);
+
+    // El alta tiene que existir antes de firmar: la fila del contrato cuelga
+    // del `recruits.id`. En el camino normal ya se guardo al entrar al paso.
+    if (!applicationIdRef.current) {
+      const ok = await guardarSolicitud();
+      if (!ok) {
+        setContractSigning(false);
+        return false;
+      }
+    }
+    const recruitId = applicationIdRef.current;
+    if (!recruitId) {
+      setContractSigning(false);
+      setError("No pudimos guardar tu solicitud. Recarga la página e inténtalo de nuevo.");
+      return false;
+    }
+
+    try {
+      const firmadoEn = new Date();
+
+      // --- 2. El PDF, con la firma dentro.
+      // La data URL del canvas se pasa a bytes con `fetch`: es lo unico que
+      // convierte base64 -> Uint8Array sin traer un decodificador.
+      const png = await dataUrlToBytes(contractSignature);
+      const { bytes, filename } = await buildSignedContractPdf(contractVars, png, firmadoEn);
+
+      // --- 3. La copia del candidato. Antes de tocar la red.
+      descargarPdf(bytes, filename);
+
+      // --- 4. Subir y registrar.
+      const correo = form.step2_email.trim() || form.step1_email;
+      const files = await uploadContractFiles({ recruitId, firmaPng: png, pdfBytes: bytes });
+      const hash = await sha256Hex(contractTextFor(contractVars));
+      const res = await signHeadmountContract({
+        recruitId,
+        idNumber: cedulaCanonical,
+        signaturePath: files.signaturePath,
+        pdfPath: files.pdfPath,
+        documentVersion: CONTRACT_VERSION,
+        documentSha256: hash,
+        fullName: form.step2_full_name,
+        email: correo,
+        ip: form.ip_address,
+      });
+
+      if (!res.ok) {
+        // El PDF ya esta descargado, asi que el candidato tiene su copia igual:
+        // se avisa y se deja avanzar. Un id_mismatch aqui significa que la
+        // cedula del formulario no es la del registro, que es un dato del
+        // servidor, no algo que el candidato pueda arreglar.
+        console.warn("sign_headmount_contract no acepto la firma:", res.reason);
+        setContractWarning(
+          res.reason === "id_mismatch"
+            ? "Tu contrato quedó descargado, pero no pudimos asociarlo a tu registro. Escríbele a tu reclutador para avisarle."
+            : "Tu contrato quedó descargado, pero no pudimos guardarlo en nuestro sistema. Escríbele a tu reclutador para avisarle."
+        );
+      } else {
+        setContractDone(true);
+      }
+
+      return true;
+    } catch (e) {
+      // El PDF se genero ANTES de este bloque, pero la descarga tambien pudo
+      // fallar si el navegador la bloquea. En cualquiera de los dos casos, lo
+      // honesto es no dejar avanzar dando por firmado algo que no se guardo:
+      // se avisa y se reintenta.
+      console.error("firmarContrato failed:", e);
+      setError(
+        "No pudimos preparar tu contrato firmado. Revisa tu conexión a internet y vuelve a intentarlo."
+      );
+      return false;
+    } finally {
+      setContractSigning(false);
+    }
+  }, [
+    contractRead,
+    contractSignature,
+    contractAccepted,
+    contractVars,
+    form.step2_email,
+    form.step1_email,
+    form.step2_full_name,
+    form.ip_address,
+    cedulaCanonical,
+    guardarSolicitud,
+  ]);
+
+  const submitForm = useCallback(async () => {
+    // El alta ya se guardo al entrar al paso del contrato. Este `next` es la
+    // red de seguridad del boton: si alguien llega aqui sin `applicationId` (por
+    // ejemplo porque entro por una recarga en medio del paso 6), se guarda
+    // antes de seguir. En el camino normal es un no-op.
+    if (!applicationId) {
+      const ok = await guardarSolicitud();
+      if (!ok) return;
+    }
+
+    const savedId = applicationIdRef.current;
+    if (!savedId) {
+      setError("No pudimos guardar tu solicitud. Recarga la página y vuelve a intentarlo.");
       return;
     }
 
-    setSubmitting(false);
-
     // ---------------------------------------------------------- metodo de pago
-    // Va DESPUES de guardar la solicitud, y su fallo NO la invalida.
-    //
-    // La postulacion ya esta en `recruits`. Si esto falla (red caída, Supabase
+    // Su fallo NO invalida nada: la postulacion ya esta en `recruits` y el
+    // contrato ya esta firmado. Si esto falla (red caída, Supabase
     // intermitente) el candidato ya se postulo igual, y bloquearlo aqui solo
     // lo haria perder el trabajo por un dato que se puede mandar despues. Asi
     // que se avisa y se sigue al asistente de EmpowerLink: el link del portal
@@ -988,10 +1216,10 @@ export default function App() {
       );
     }
 
-    // La solicitud ya esta guardada. Ahora el usuario crea su propia cuenta
-    // en EmpowerLink desde el paso 6; no hay ningun worker detras.
+    // Todo guardado. El usuario crea su propia cuenta en EmpowerLink; no hay
+    // ningun worker detras.
     setStep("empowerlink");
-  }, [form]);
+  }, [form, applicationId, guardarSolicitud]);
 
   const next = useCallback(async () => {
     setError(null);
@@ -1042,10 +1270,29 @@ export default function App() {
     }
     if (step === 5) {
       if (!validateStep3()) return;
+      // Antes de mostrar el contrato se guarda el alta. La firma cuelga del
+      // `recruits.id`, y esperar a guardarla hasta el final del formulario
+      // obligaria al candidato a firmar "en el aire" y unir el PDF despues, que
+      // es justo el estado que se pierde con un cierre de pestana.
+      //
+      // El paso se cambia SIEMPRE, incluso si el alta falla: el candidato
+      // tiene que poder ver el contrato y firmarlo de todos modos, y su PDF
+      // se le descarga igual. El error queda mostrado arriba y el paso 7 lo
+      // reintenta. Frenar aqui dejaria a alguien sin poder avanzar por una
+      // caida de red, con los datos ya escritos.
+      void guardarSolicitud();
       setStep(6);
       return;
     }
     if (step === 6) {
+      // El unico camino al pago pasa por firmar. `firmarContrato` valida las
+      // tres condiciones y solo devuelve true si la firma quedo resuelta.
+      const ok = await firmarContrato();
+      if (!ok) return;
+      setStep(7);
+      return;
+    }
+    if (step === 7) {
       if (!validateStep4()) return;
       await submitForm();
     }
@@ -1061,6 +1308,8 @@ export default function App() {
     validateStep2,
     validateStep3,
     validateStep4,
+    guardarSolicitud,
+    firmarContrato,
     submitForm,
   ]);
 
@@ -1856,6 +2105,49 @@ export default function App() {
         )}
 
         {step === 6 && (
+          <ContractStep
+            vars={contractVars}
+            read={contractRead}
+            onReadChange={setContractRead}
+            accepted={contractAccepted}
+            onAcceptedChange={setContractAccepted}
+            signature={contractSignature}
+            onSignatureChange={setContractSignature}
+            disabled={contractSigning}
+          />
+        )}
+
+        {step === 6 && contractWarning && (
+          <div
+            className="mt-4 p-4 rounded-xl text-sm"
+            style={{
+              background: "rgba(199,119,0,0.12)",
+              border: "1px solid rgba(199,119,0,0.3)",
+              color: "var(--text)",
+            }}
+            role="alert"
+          >
+            {contractWarning}
+          </div>
+        )}
+
+        {step === 6 && contractDone && (
+          <div
+            className="mt-4 p-3 rounded-xl text-xs flex items-start gap-2"
+            style={{
+              background: "rgba(22,163,107,0.1)",
+              border: "1px solid rgba(22,163,107,0.24)",
+            }}
+          >
+            <CheckCircle2 size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
+            <span>
+              Contrato firmado y guardado. Si no te empezó a llegar el PDF,
+              búscalo en las descargas de tu celular.
+            </span>
+          </div>
+        )}
+
+        {step === 7 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">{PAYMENT_COPY.title}</h2>
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
