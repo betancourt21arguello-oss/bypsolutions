@@ -19,6 +19,8 @@
     "test:migration": "node scripts/_test_migration_file.mjs",
     "test:migration:payment": "node scripts/_test_payment_methods.mjs",
     "test:migration:headmount": "node scripts/_test_migration_headmount.mjs",
+    "test:storage:upsert": "node scripts/_test_storage_upsert_rls.mjs",
+    "probe:storage:headmount": "node scripts/_probe_headmount_upload.mjs",
     "verify:payment:live": "node scripts/verify-payment-methods-live.mjs",
     "verify:payment:portal": "node scripts/verify-payment-portal-live.mjs",
     "payment:links": "node scripts/generate-payment-links.mjs",

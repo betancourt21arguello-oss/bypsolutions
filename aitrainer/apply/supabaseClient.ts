@@ -9,15 +9,40 @@ export const supabase = HAS_SUPABASE
   ? createClient(supabaseUrl as string, supabaseAnonKey as string)
   : null;
 
+/**
+ * Sube un archivo a un bucket.
+ *
+ * `upsert` esta en `false` POR DEFECTO, y es deliberado: `upsert: true` no es
+ * "INSERT si no existe", Storage lo resuelve como
+ * `INSERT ... ON CONFLICT (bucket_id, name) DO UPDATE`, y esa sentencia esta
+ * sujeta a las politicas de RLS de la tabla COMPLETA. Con solo una politica de
+ * INSERT -que es lo que tienen TODOS los buckets de este proyecto- el
+ * `ON CONFLICT` no puede pasar y Storage responde:
+ *
+ *   400 "new row violates row-level security policy"
+ *
+ * Medido en produccion el 2026-09-30 sobre `headmount_contracts` (script
+ * `scripts/_probe_headmount_upload.mjs`): sin `upsert` 200, con `upsert` 400.
+ * El mecanismo esta reproducido en `scripts/_test_storage_upsert_rls.mjs`.
+ *
+ * Ojo con el "arreglo" de dar UPDATE/SELECT a `anon` para que el upsert pase:
+ * abriria la lectura de los contratos firmados de todos los postulantes. Por
+ * eso el arreglo es NO pedir upsert, y el bucket se queda cerrado.
+ *
+ * Para los dos casos de este proyecto, INSERT a pelo es ademas lo correcto:
+ * los nombres llevan `Date.now()` + random, asi que no hay nada que pisar.
+ */
 export async function uploadFileToSupabase(
   bucket: string,
   path: string,
-  file: File
+  file: File,
+  opts: { upsert?: boolean } = {}
 ): Promise<string> {
   if (!supabase) throw new Error("Supabase not configured");
   const { error } = await supabase.storage.from(bucket).upload(path, file, {
     cacheControl: "3600",
-    upsert: true,
+    // Ver el comentario de arriba: por que NO se puede pedir upsert aqui.
+    upsert: opts.upsert ?? false,
   });
   if (error) {
     const detail =
@@ -455,6 +480,10 @@ export interface ContractFiles {
  * mismo recruit tendrian la misma ruta y la segunda pisaria a la primera. Con
  * `upsert: true` eso ademas no fallaria, que es peor: creeriamos que se guardo
  * la nueva cuando en realidad se perdio la anterior.
+ *
+ * Los dos archivos se suben SIN `upsert` a proposito (ver `uploadFileToSupabase`):
+ * con el nombre unico que ya lleva el sello, no hay nada que reemplazar, y
+ * pedirlo devolvia un 400 por RLS que rompia la firma entera.
  */
 export async function uploadContractFiles(args: {
   recruitId: string;
