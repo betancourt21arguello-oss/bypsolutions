@@ -3793,7 +3793,7 @@ const loadReferidos = async () => {
 
         {/* ── KPIs ── */}
         <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
-          <div className="glass kpi" style={{ borderColor: con100h.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}>
+          <div className={`glass kpi${con100h.length > 0 ? ' kpi-tint-green' : ''}`}>
             <div className="ic green">
               <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
                 <path d="M20 6 9 17l-5-5" />
@@ -3801,13 +3801,15 @@ const loadReferidos = async () => {
             </div>
             <div className="num">{con100h.length}</div>
             <div className="lbl">Referidos que han hecho 100 horas</div>
+            <div className="kpi-short" aria-hidden="true">Con 100 h</div>
           </div>
-          <div className="glass kpi" style={{ borderColor: sin100h.length > 0 ? 'rgba(251,191,36,0.4)' : undefined }}>
+          <div className={`glass kpi${sin100h.length > 0 ? ' kpi-tint-amber' : ''}`}>
             <div className="ic amber">
               <Clock className="w-5 h-5" />
             </div>
             <div className="num">{sin100h.length}</div>
             <div className="lbl">Referidos que aún no llegan a 100 horas</div>
+            <div className="kpi-short" aria-hidden="true">Sin 100 h</div>
           </div>
         </div>
 
