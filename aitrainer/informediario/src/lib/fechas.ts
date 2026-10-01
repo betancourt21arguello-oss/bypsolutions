@@ -25,6 +25,23 @@ export const META_SEMANAL_HORAS = 25;
 /** Meta diaria de referencia: 25h / 5 dias. */
 export const META_DIARIA_HORAS = 5;
 
+/**
+ * Corte del dia operativo del INFORME (no de la semana).
+ *
+ * El dia termina a las 8:00 pm y el siguiente arranca a las 8:01 pm: hay UN
+ * minuto (las 20:00 exactas) entre ambos, y ese minuto es del dia que se
+ * acaba de cerrar. Por eso el corte esta en 20:01 y no en 20:00 — es la misma
+ * convencion que ya usa la semana (domingo 20:01 -> domingo 20:00).
+ *
+ * Que el dia se cierre a las 8 pm y no a medianoche no es un detalle de reloj:
+ * los check-ins se pegan a mano DESPUES de cerrar el dia (el supervisor
+ * recoge el bloque del grupo al final del turno), asi que si la clave del
+ * informe saltara a medianoche, a las 8:30 pm todavia estariamos escribiendo
+ * sobre el dia que ya se cerro y el parte caeria en la fecha equivocada.
+ */
+export const HORA_CIERRE_DIA = 20;
+export const MINUTO_ARRANQUE_DIA = 1;
+
 const NOMBRE_DIAS = ["dom", "lun", "mar", "mie", "jue", "vie", "sab"];
 const NOMBRE_DIAS_LARGO = [
   "domingo",
@@ -73,6 +90,63 @@ export function sumarDias(key: string, dias: number): string {
   const [y, m, d] = key.split("-").map(Number);
   const v = new Date(Date.UTC(y, m - 1, d + dias));
   return `${v.getUTCFullYear()}-${pad2(v.getUTCMonth() + 1)}-${pad2(v.getUTCDate())}`;
+}
+
+/** ¿Ya arranco el dia de hoy (8:01 pm) o todavia sigue el de ayer? */
+export function diaArrancado(ahora: Date = new Date()): boolean {
+  const p = partesCaracas(ahora);
+  return (
+    p.hh > HORA_CIERRE_DIA ||
+    (p.hh === HORA_CIERRE_DIA && p.mm >= MINUTO_ARRANQUE_DIA)
+  );
+}
+
+/**
+ * Clave del dia del INFORME: el dia que esta corriendo AHORA, no el del calendario.
+ *
+ *   antes de las 8:01 pm  ->  clave de HOY   (el dia sigue vivo)
+ *   8:01 pm en adelante   ->  clave de MAÑANA (el dia de hoy ya cerro)
+ *
+ * Ojo con el nombre: esto NO es `claveCaracas()`. `claveCaracas` responde "¿que
+ * fecha dice el reloj?"; esta responde "¿que dia del informe estoy mirando?".
+ * Entre las 8:00 pm y la medianoche las dos dan cosas distintas, y es justo ahi
+ * donde el supervisor pega el check-in del dia que acaba de cerrar.
+ *
+ * Se usa la MISMA regla que la semana (abrir a las 20:01), para que el dia del
+ * informe y la semana de racha no se corten en instants distintos: si el dia
+ * cerrara a medianoche y la semana a las 8:01 pm, el lunes a las 9 pm el informe
+ * contaria un dia que la semana todavia no ha contabilizado.
+ */
+export function claveDiaInforme(ahora: Date = new Date()): string {
+  const hoy = claveCaracas(ahora);
+  return diaArrancado(ahora) ? sumarDias(hoy, 1) : hoy;
+}
+
+/**
+ * Hora (Caracas) a la que el informe rota solo al dia siguiente.
+ *
+ * Se usa para programar el temporizador de renovacion: el portal se deja
+ * abierto en una tablet durante el turno, y si nadie recarga a las 8:01 pm
+ * seguiria mostrando el dia cerrado con todos sus datos viejos.
+ */
+export function msParaRotarDia(ahora: Date = new Date()): number {
+  const p = partesCaracas(ahora);
+  const minutosDia = p.hh * 60 + p.mm;
+  const corte = HORA_CIERRE_DIA * 60 + MINUTO_ARRANQUE_DIA;
+  const faltan = minutosDia < corte ? corte - minutosDia : 1440 - minutosDia + corte;
+  // Segundos y milisegundos del instante actual: sin esto, rotaria hasta 59 s tarde.
+  const resto = ahora.getTime() % 60_000;
+  return faltan * 60_000 - resto;
+}
+
+/** "en 42 min", "en 3 h 12 min" — para el aviso de renovacion. */
+export function textoHastaRotar(ms: number): string {
+  if (ms <= 0) return "ahora";
+  const min = Math.ceil(ms / 60_000);
+  if (min < 60) return `en ${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m === 0 ? `en ${h} h` : `en ${h} h ${m} min`;
 }
 
 /** Dias calendario completos entre dos claves 'YYYY-MM-DD' (hasta - desde). */

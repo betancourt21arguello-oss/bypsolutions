@@ -19,6 +19,7 @@
 import {
   META_DIARIA_HORAS,
   META_SEMANAL_HORAS,
+  claveCaracas,
   diasEntre,
   normalizarNombre,
   sumarDias,
@@ -101,16 +102,29 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
 
   // --- Semana de racha en curso (domingo 20:01 -> domingo 20:00) -----------
   const semana = ventanaSemana(ahora);
+
+  // Las filas de `daily` vienen etiquetadas por la FECHA DE CALENDARIO del
+  // snapshot, no por el dia operativo. Por eso el recorte de arriba no puede
+  // usar `fecha` tal cual: despues de las 8:01 pm `fecha` ya es la clave de
+  // MANANA, y comparar `d.fecha > fecha` dejaria pasar las filas de manana
+  // (todavia no existen) pero, sobre todo, haria que el informe de un dia nuevo
+  // arrancara sin las horas que se produjeron hasta las 8 pm del dia que acaba
+  // de cerrar.
+  //
+  // El tope es `hoy` de calendario: nunca mas alla del dia real, nunca menos.
+  const hoyCalendario = claveCaracas(ahora);
+  const topeHoras = hoyCalendario > fecha ? hoyCalendario : fecha;
+
   const idxSemana = new Map<string, { horas: number; dias: number }>();
   const idxQcHoy = new Map<string, number>();
   for (const d of daily) {
     const k = normalizarNombre(d.nombre);
-    if (d.fecha === fecha) {
+    if (d.fecha === hoyCalendario) {
       idxQcHoy.set(k, numeroSeguro(d.qc_efectivo));
     }
-    // Se corta en `fecha`: el informe es de hoy y no puede sumar horas de dias
-    // que todavia no pasaron.
-    if (d.fecha < semana.inicio || d.fecha > fecha) continue;
+    // Se corta en `topeHoras`: el informe no puede sumar horas de dias que
+    // todavia no pasaron.
+    if (d.fecha < semana.inicio || d.fecha > topeHoras) continue;
     const acc = idxSemana.get(k) ?? { horas: 0, dias: 0 };
     const h = numeroSeguro(d.horas_del_dia);
     acc.horas += h;

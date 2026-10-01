@@ -15,7 +15,14 @@ import {
   type ClaveCorte,
   type ContextoCorte,
 } from "./lib/metricas";
-import { claveCaracas, fechaBonita, horaCaracas, sumarDias } from "./lib/fechas";
+import {
+  claveDiaInforme,
+  fechaBonita,
+  horaCaracas,
+  msParaRotarDia,
+  sumarDias,
+  textoHastaRotar,
+} from "./lib/fechas";
 import { cn } from "./lib/cn";
 import AgentCard from "./components/AgentCard";
 import KpiStrip from "./components/KpiStrip";
@@ -38,7 +45,20 @@ interface Aviso {
 }
 
 export default function App() {
-  const [fecha] = useState(() => claveCaracas(new Date()));
+  /**
+   * Clave del dia que se esta reportando.
+   *
+   * NO es la fecha de calendario: despues de las 8:01 pm el dia siguiente ya
+   * arranco, asi que el informe pasa a mirar manana aunque el reloj siga en
+   * hoy. Es lo que pide el negocio para que el check-in pegado a las 8:30 pm
+   * caiga en el dia nuevo y no en el que ya cerro.
+   *
+   * Es estado y no una constante de modulo porque tiene que ROTAR SOLO: el
+   * portal se deja abierto en una tablet durante el turno entero, y al llegar
+   * las 8:01 pm tiene que cambiar de dia sin que nadie recargue (ver el
+   * temporizador mas abajo).
+   */
+  const [fecha, setFecha] = useState(() => claveDiaInforme(new Date()));
 
   const [roster, setRoster] = useState<AgenteRoster[]>([]);
   const [podioHoy, setPodioHoy] = useState<PodioHoyRow[]>([]);
@@ -125,6 +145,56 @@ export default function App() {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  /**
+   * Renovacion diaria: el informe rota solo al dia siguiente a las 8:01 pm.
+   *
+   * Se programa con setTimeout al instante exacto en vez de con un setInterval
+   * de un minuto, porque un interval se acumula con la latencia de cada vuelta
+   * y en una tablet que lleva horas abierta se va desviendo. Aparte, un chequeo
+   * de respaldo por si la laptop estuvo dormida y el timeout se quedo
+   * congelado en segundo plano (cosa que si pasa al suspender el equipo).
+   *
+   * Al rotar se limpian los filtros: un corte de "meta 5 h" del dia anterior
+   * sobre el dia nuevo daria una cuadricula vacia sin explicacion, y el filtro
+   * de supervisor es el unico dato que el supervisor deberia tener queritable
+   * de un dia a otro.
+   */
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+
+    const programar = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(rotar, Math.max(1000, msParaRotarDia(new Date()) + 500));
+    };
+
+    const rotar = () => {
+      const nueva = claveDiaInforme(new Date());
+      if (nueva !== fecha) {
+        setFecha(nueva);
+        setCorteActivo(null);
+        setCorteAbierto(null);
+        setObjetivoJustificar(null);
+        setAviso({ tipo: "ok", texto: `Comenzó el día del ${fechaBonita(nueva)}.` });
+      }
+      programar();
+    };
+
+    programar();
+
+    // Respaldo: si la pestana estuvo dormida, el timeout no se dispara solo.
+    const alVolver = () => {
+      if (document.visibilityState === "visible") rotar();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", alVolver);
+
+    return () => {
+      if (t) clearTimeout(t);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", alVolver);
+    };
+  }, [fecha]);
 
   /** Recarga solo el parte guardado: justification y check-in, sin re-buscar
    *  el padron completo, para que guardar se sienta instantaneo. */
@@ -267,6 +337,12 @@ export default function App() {
 
   const k = informe.kpis;
 
+  // Cuando falta poco para el corte, el supervisor tiene que verlo. Pegar el
+  // check-in despues de las 8:01 pm cae en el dia NUEVO, y si no se dice, un
+  // parte cae en la fecha equivocada sin que nadie entienda por que.
+  const msAlCorte = msParaRotarDia(new Date());
+  const cercaDelCorte = msAlCorte < 45 * 60_000;
+
   return (
     <div className="min-h-screen">
       {/* ---------------- Cabecera ---------------- */}
@@ -280,6 +356,14 @@ export default function App() {
               {fechaBonita(fecha)} · {k.total} agentes en el informe
               {k.rosterTotal !== k.total && ` (de ${k.rosterTotal})`}
             </p>
+            {/* Cuenta regresiva al corte. Solo aparece cerca del cierre: un reloj
+                permanente arriba distrae de lo que si importa, que es el numero. */}
+            {cercaDelCorte && (
+              <p className="mt-0.5 text-[10px] font-medium text-amber-600">
+                El día cierra a las 8:00 pm ({textoHastaRotar(msAlCorte)}); después
+                de las 8:01 pm los check-ins van al día siguiente.
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button

@@ -220,6 +220,63 @@ que sigue a la anterior.
 
 ---
 
+## 6bis. El día rota a las 8:01 pm
+
+**El día del informe no es el día del calendario.** Termina a las **8:00 pm** y
+el siguiente arranca a las **8:01 pm**:
+
+| Hora (Caracas) | Día del informe | Por qué |
+|---|---|---|
+| 7:59 pm | hoy | el día sigue vivo |
+| **8:00 pm** | **hoy** | ese minuto es del día que se cierra |
+| **8:01 pm** | **mañana** | ya arrancó el día siguiente |
+| 11:59 pm | mañana | sigue siendo el nuevo día |
+| 00:01 am | mañana | el reloj ya cambió, el día no |
+
+`claveDiaInforme()` en `lib/fechas.ts` es la única que decide esto.
+`claveCaracas()` sigue existiendo y sigue significando “qué fecha dice el
+reloj” — **no son la misma cosa**, y confundirlas es el error fácil.
+
+### Por qué 8:01 pm y no medianoche
+
+Porque **los check-ins se pegan a mano al final del turno**. El supervisor
+recoge el bloque del grupo *después* de cerrar el día, entre las 8 y las 9 de la
+noche. Si la clave saltara a medianoche, a las 8:30 pm el portal seguiría
+escribiendo sobre el día que ya se cerró y el parte caería en la fecha
+equivocada. Con el corte en 20:01, ese check-in entra directo en el día nuevo.
+
+Es la **misma** convención que ya usa la semana de racha (domingo 20:01 →
+domingo 20:00), y a propósito: si el día cerrara a medianoche y la semana a las
+8:01 pm, el lunes a las 9 pm el informe contaría un día que la semana todavía no
+ha contabilizado. `_verify_corte_dia.mjs` verifica que ambas rotan en el mismo
+minuto.
+
+### Se renueva sola
+
+La página se queda abierta en una tablet durante el turno entero, así que a las
+8:01 pm **rota sola**: un `setTimeout` programado al instante exacto del corte
+(`msParaRotarDia()`), más un chequeo en `visibilitychange`/`focus` por si la
+pestaña estuvo dormida y el temporizador se quedó congelado. Al rotar se
+limpian los filtros (un corte de “meta 5 h” del día anterior sobre el día nuevo
+daría una cuadrícula vacía sin explicación) y se avisa con
+“Comenzó el día del …”.
+
+En la cabecera, cuando faltan menos de 45 minutos, aparece la cuenta atrás: sin
+eso, un parte caería en la fecha equivocada sin que nadie entienda por qué.
+
+### Una trampa: las horas NO se rotan
+
+`daily_podio.fecha` lo etiqueta un **exportador externo por fecha de calendario**,
+no por día operativo. Por eso `construirInforme()` recorta las horas con un tope
+explícito (`topeHoras`), no con `fecha`: después de las 8:01 pm, comparar
+`d.fecha > fecha` dejaría el informe del día nuevo **sin las horas que se
+produjeron hasta las 8 pm del día que acaba de cerrar**.
+
+> Si algún día el exportador pasa a etiquetar por día operativo, `topeHoras`
+> sobra y hay que quitarlo. Está aislado por eso.
+
+---
+
 ## 7. Seguridad
 
 `informe_diario` es la **única** tabla que este portal escribe, y solo a través
@@ -249,7 +306,7 @@ las RPC de `20240101000039_equipo_empowerlink_global_rpcs.sql`.
 ```powershell
 npm run build:informediario    # build -> dist/aitrainer/informediario/
 npm run check:informediario    # tsc --noEmit
-npm run test:informediario     # 74 del parser de WhatsApp + 43 del drill-down (offline)
+npm run test:informediario     # 74 del parser + 43 del drill-down + 47 del corte de día (offline)
 npm run verify:informediario   # humo contra el proyecto real (online)
 ```
 

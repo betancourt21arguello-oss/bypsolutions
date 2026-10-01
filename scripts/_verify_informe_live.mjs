@@ -55,7 +55,7 @@ const cargarModulo = (entry) =>
 
 const { construirInforme } = await cargarModulo("aitrainer/informediario/src/lib/metricas.ts");
 const { reporteWhatsApp, resumenWhatsApp } = await cargarModulo("aitrainer/informediario/src/lib/reporte.ts");
-const { claveCaracas } = await cargarModulo("aitrainer/informediario/src/lib/fechas.ts");
+const { claveCaracas, claveDiaInforme } = await cargarModulo("aitrainer/informediario/src/lib/fechas.ts");
 
 const rpc = async (fn, body = {}) => {
   const r = await fetch(`${URL_BASE}/rest/v1/rpc/${fn}`, {
@@ -67,8 +67,17 @@ const rpc = async (fn, body = {}) => {
   return r.json();
 };
 
-const fecha = claveCaracas(new Date());
-console.log(`Fecha del informe (Caracas): ${fecha}\n`);
+// La MISMA clave que usa la pagina (claveDiaInforme, no claveCaracas): entre las
+// 8:01 pm y la medianoche no coinciden, y un verificador que mirara un dia
+// distinto del que vera el supervisor estaria validando otra cosa.
+const fecha = claveDiaInforme(new Date());
+const hoy = claveCaracas(new Date());
+console.log(`Fecha del informe (Caracas): ${fecha}`);
+if (fecha !== hoy) {
+  console.log(`  (hoy en el reloj es ${hoy}: ya arranco el dia siguiente, corte 8:01 pm)\n`);
+} else {
+  console.log("");
+}
 
 // --- 1. Las 4 fuentes, con la MISMA clave anon que usa la pagina ------------
 const roster = await rpc("get_informe_roster");
