@@ -5,6 +5,22 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
+// v2.5.0: DOS CAMBIOS EN EL PASO 5 Y EL 6 DEL FORMULARIO.
+//
+// 1. Ya NO se le entrega ningun PDF al candidato. Se quitan las cuatro cosas que
+//    lo ofrecian: el aviso "Al continuar te descargas una copia...", el rotulo
+//    "Version comodato-headmount-v1", el boton "Abrir el contrato en PDF" y la
+//    descarga automatica del PDF firmado. El PDF se SIGUE generando y subiendo a
+//    Storage, porque es el documento que lee el panel de recruiters y el registro
+//    legal de la firma; lo unico que se quito es la copia del candidato.
+//
+// 2. TERCER checkbox de consentimiento, debajo del de WhatsApp: aceptar reportar
+//    a diario los check-ins y check-outs, y avisar las incidencias que impidan
+//    cumplir la meta. Es obligatorio y sin el no se avanza. Se guarda en sus
+//    propias columnas (`daily_checkin_accepted` / `_at`, migracion 00059), que
+//    ademas entran en el gate que decide si la postulacion queda lista o pasa a
+//    revision.
+//
 // v2.4.1: HOTFIX de la firma del contrato, que estaba ROTA en produccion desde
 // el deploy de la v2.4.0 (2026-09-30). Firmar fallaba siempre con:
 //
@@ -54,7 +70,7 @@
 //
 // Además, la pantalla `done` ahora ofrece el portal siempre, no solo cuando se
 // logró persistir el marcado de cuenta creada.
-export const APP_VERSION = "v2.4.1-20260930";
+export const APP_VERSION = "v2.5.0-20261001";
 
 
 // Build timestamp (auto-generated, do not modify)

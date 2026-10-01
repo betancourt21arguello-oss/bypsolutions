@@ -19,7 +19,7 @@ import {
   ventanaComodato,
   type ContractVars,
 } from "./headmountContract";
-import { buildSignedContractPdf, descargarPdf } from "./contractPdf";
+import { buildSignedContractPdf } from "./contractPdf";
 import {
   detectEquipo,
   mensajeBloqueo,
@@ -270,6 +270,7 @@ const emptyForm = (): FormState => ({
   step2_recruiter_id: null,
   step2_consent_accepted: false,
   step2_commitment_accepted: false,
+  step2_checkin_accepted: false,
   step4_binance_id: "",
   step4_binance_confirmed: false,
   step4_skip: false,
@@ -907,6 +908,10 @@ export default function App() {
       setError("Acepta la política de tratamiento de datos y el contacto por WhatsApp.");
       return false;
     }
+    if (!form.step2_checkin_accepted) {
+      setError("Confirma que reportarás a diario tus check-ins y check-outs a tu supervisor.");
+      return false;
+    }
     return true;
   }, [form]);
 
@@ -981,6 +986,10 @@ export default function App() {
       address: form.step2_address,
       empowerlink_consent_accepted: form.step2_consent_accepted,
       empowerlink_commitment_accepted: form.step2_commitment_accepted,
+      // El tercer consentimiento del paso 5. Va con su propia clave porque en la
+      // base son columnas distintas (migracion 00059): si se mandara bajo la clave
+      // del compromiso de las 100 horas, se perderian los dos.
+      daily_checkin_accepted: form.step2_checkin_accepted,
       empowerlink_consent_version: "cookies-v4-a1",
       estado: form.step2_estado,
       municipio: form.step2_municipio,
@@ -1052,20 +1061,30 @@ export default function App() {
   ]);
 
   /**
-   * Firma el contrato y deja el PDF descargado.
+   * Firma el contrato y lo guarda.
    *
    * El orden importa y no es negociable:
    *
    *   1. validar (las tres cosas),
-   *   2. generar el PDF con la firma dentro,  -> de aqui sale lo que descarga
-   *   3. descargarlo al usuario,              -> ya tiene su copia
-   *   4. subirlo y registrar la fila,          -> el reclutador lo tiene
-   *   5. recién ahi avanzar al paso de pago.
+   *   2. generar el PDF con la firma dentro,
+   *   3. subirlo y registrar la fila,   -> el reclutador lo tiene
+   *   4. recién ahi avanzar al paso de pago.
    *
-   * La descarga va ANTES de subir nada, a proposito. El paso 4 puede fallar
-   * (red, Storage) y en ese caso se avisa y se sigue, pero el PDF ya esta en
-   * manos del candidato: que su copia dependa de que Supabase este de pie es
-   * exactamente lo que hace que alguien se postule dos veces para no perderla.
+   * YA NO SE DESCARGA NADA (cambio del 2026-10-01, pedido explicito):
+   * antes el paso 3 era `descargarPdf()`, y el paso 4 era "subirlo". Ahora el PDF
+   * se genera igual y sube igual a Storage, pero el CANDIDATO no se lleva ningun
+   * archivo: no descarga, no aparece ningun aviso de descarga y no hay ninguna
+   * forma de que se le entregue un PDF.
+   *
+   * QUE NO SE ROMPE CON ESTO
+   * -------------------------
+   * El PDF se sigue generando y subiendo, porque es lo que lee el panel de
+   * recruiters con su enlace temporal (`createSignedUrl`) y es el registro legal
+   * de la firma. Lo que se quito es solo la COPIA del candidato.
+   *
+   * Si en el futuro hiciera falta volver a darselo, el camino es el de siempre:
+   * que el reclutador comparta el enlace temporal, o un boton en el panel. No
+   * hace falta tocar el navegador del candidato para eso.
    */
   const firmarContrato = useCallback(async (): Promise<boolean> => {
     if (!contractRead) {
@@ -1108,12 +1127,14 @@ export default function App() {
       // La data URL del canvas se pasa a bytes con `fetch`: es lo unico que
       // convierte base64 -> Uint8Array sin traer un decodificador.
       const png = await dataUrlToBytes(contractSignature);
-      const { bytes, filename } = await buildSignedContractPdf(contractVars, png, firmadoEn);
+      // `filename` ya no se usa: era el nombre de la descarga del candidato, que
+      // se elimino. Los archivos que suben a Storage llevan su propio nombre con
+      // sello de tiempo (ver `uploadContractFiles`), asi que no hace falta.
+      const { bytes } = await buildSignedContractPdf(contractVars, png, firmadoEn);
 
-      // --- 3. La copia del candidato. Antes de tocar la red.
-      descargarPdf(bytes, filename);
-
-      // --- 4. Subir y registrar.
+      // --- 3. Subir y registrar.
+      // El PDF se guarda igual aunque el candidato ya no lo descargue: es el
+      // documento que lee el panel de recruiters y el registro de la firma.
       const correo = form.step2_email.trim() || form.step1_email;
       const files = await uploadContractFiles({ recruitId, firmaPng: png, pdfBytes: bytes });
       const hash = await sha256Hex(contractTextFor(contractVars));
@@ -2083,6 +2104,25 @@ export default function App() {
                   />
                   <span>Acepto la Política de Tratamiento de Datos y autorizo el contacto por WhatsApp para coordinar mi participación.</span>
                 </label>
+                {/* El TERCER consentimiento. Va debajo del de WhatsApp, no junto al
+                    de las 100 horas: los dos de arriba ya se leen como "lo que
+                    acepto del proyecto" y este es lo que acepto del DIA A DIA, que
+                    es lo que se revisa en el seguimiento. */}
+                <label className="flex items-start gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.step2_checkin_accepted}
+                    onChange={(e) => update({ step2_checkin_accepted: e.target.checked })}
+                    className="mt-1 h-4 w-4 accent-[#7257c7]"
+                  />
+                  <span>
+                    Entiendo que debo reportar diariamente a mi supervisor mis
+                    check-ins y check-outs, así como cualquier incidencia que no
+                    me permita cumplir con la meta diaria, y que la ausencia sin
+                    justificación podría resultar en la terminación de mi
+                    participación en el programa.
+                  </span>
+                </label>
               </div>
               <div className="mt-6 pt-4" style={{ borderTop: "1px solid var(--line)" }}>
               <h3 className="text-sm font-bold mb-2">{I18N.summaryTitle}</h3>
@@ -2141,8 +2181,8 @@ export default function App() {
           >
             <CheckCircle2 size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
             <span>
-              Contrato firmado y guardado. Si no te empezó a llegar el PDF,
-              búscalo en las descargas de tu celular.
+              Contrato firmado y registrado con tu postulación. Si necesitas
+              una copia, escríbele a tu reclutador.
             </span>
           </div>
         )}

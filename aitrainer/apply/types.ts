@@ -39,6 +39,15 @@ export interface FormState {
   step2_recruiter_id: string | null;
   step2_consent_accepted: boolean;
   step2_commitment_accepted: boolean;
+  /**
+   * Tercer consentimiento del paso 5: aceptar reportar a diario los check-ins y
+   * check-outs, y avisar las incidencias que impidan cumplir la meta.
+   *
+   * Va aparte de `step2_commitment_accepted` (las 100 horas) y no se fusiona con
+   * el, porque son obligaciones distintas y se leen por separado: quien acepta
+   * trabajar 100 horas no esta aceptando todavia la regla de reporte.
+   */
+  step2_checkin_accepted: boolean;
   // Paso 5: metodo de pago (Binance ID).
   step4_binance_id: string;
   step4_binance_confirmed: boolean;

@@ -55,29 +55,22 @@ try {
   console.log(`copy-apply: copied ${applyDst} -> ${paymentDst}`);
 
   // ---------------------------------------------------------------------
-  // Contrato de comodato en PDF (el documento en blanco, sin firmar)
+  // Ya NO se publica el PDF en blanco del contrato.
   // ---------------------------------------------------------------------
-  // El paso 6 del formulario ya genera el PDF firmado en el navegador del
-  // candidato, asi que este archivo NO es necesario para que el flujo
-  // funcione. Se copia igual, y con un nombre sin espacios ni parentesis, por
-  // dos razones:
+  // Antes se copiaba `CONTRATO DE COMODATO - ENTRENADORES (1).pdf` a
+  // `contrato-comodato-headmount.pdf` para que el paso 6 tuviera un link "Abrir
+  // el contrato en PDF". Ese link se elimino el 2026-10-01 (pedido explicito):
+  // el candidato lee el contrato en la pantalla y ya no se le entrega ningun
+  // archivo, ni el PDF en blanco ni el firmado.
   //
-  //   1. El nombre de origen tiene un "(1)" y espacios, que es como vuelve de
-  //      un editor de texto y como se rompe en un enlace o un `Content-Type`
-  //      mal armado. Se publica como `contrato-comodato-headmount.pdf`.
-  //   2. Queda disponible el documento en blanco, que es lo que se necesita
-  //      para reimprimir, para enviar por otro canal o para comparar contra la
-  //      version firmada sin abrir un PDF generado.
-  const contractSrc = "aitrainer/apply/CONTRATO DE COMODATO - ENTRENADORES (1).pdf";
-  const contractDst = "dist/aitrainer/apply/contrato-comodato-headmount.pdf";
-  if (existsSync(contractSrc)) {
-    copyFileSync(contractSrc, contractDst);
-    console.log(`copy-apply: copied ${contractSrc} -> ${contractDst}`);
-  } else {
-    // No es fatal: el paso 6 genera el suyo. Solo avisa, para que nadie pase
-    // semanas buscando un enlace roto sin saber por que.
-    console.warn(`copy-apply: AVISO, no existe ${contractSrc} (el PDF en blanco no se publicara).`);
-  }
+  // Por que NO se borra el archivo del repo: `aitrainer/apply/CONTRATO DE
+  // COMODATO - ENTRENADORES (1).pdf` es el documento original que el cliente
+  // aprobo. Aunque hoy no se sirva, es la referencia de la redaccion vigente y
+  // hay que conservarla para reimprimir o comparar contra una version firmada.
+  // Lo que se dejo de hacer es publicarlo.
+  //
+  // Si alguna vez hay que volver a exponerlo, se copia aqui y se enlaza desde
+  // donde corresponda; no se reactiva por casualidad.
 } catch (e) {
   console.error(`copy-apply failed:`, e.message);
   process.exit(1);

@@ -30,9 +30,13 @@
 // ============================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eraser, FileDown, PenLine, ShieldCheck } from "lucide-react";
+import { Eraser, PenLine, ShieldCheck } from "lucide-react";
+// `CONTRACT_VERSION` ya no se importa: el rotulo "Version comodato-headmount-v1"
+// se elimino de la pantalla (2026-10-01). La version NO se perdio: sigue yendo
+// dentro del PDF, en el pie de pagina, y en la columna `document_version` de la
+// base. Esos son los lugares donde sirve (para demostrar QUE texto se firmo), y
+// no hacen falta para que el candidato sepa en que version esta.
 import {
-  CONTRACT_VERSION,
   buildContract,
   type ContractBlock,
   type ContractVars,
@@ -364,31 +368,13 @@ export default function ContractStep(props: ContractStepProps) {
             border: "1px solid rgba(22,163,107,0.24)",
           }}
         >
-          <FileDown size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
+          <ShieldCheck size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
           <span>
-            Al continuar te descargas una copia del contrato ya firmada, para
-            que la guardes.
+            Tu firma queda registrada con este contrato. Si necesitas una copia
+            del documento firmado, escríbele a tu reclutador.
           </span>
         </div>
       )}
-
-      <p className="text-[10px] mt-3 text-center" style={{ color: "var(--muted)" }}>
-        Versión {CONTRACT_VERSION}
-      </p>
-
-      {/* El PDF en blanco. Se ofrece porque hay gente que quiere leerlo con
-          calma fuera de la pantalla (imprimirlo, guardarlo, mandarselo a
-          alguien). Es un archivo real en el servidor, no un PDF generado: por
-          eso el nombre es fijo y se puede enlazar desde un correo. */}
-      <a
-        href="/aitrainer/apply/contrato-comodato-headmount.pdf"
-        target="_blank"
-        rel="noreferrer"
-        className="btn btn-ghost w-full justify-center text-xs mt-3"
-        style={{ textDecoration: "none" }}
-      >
-        <FileDown size={13} aria-hidden /> Abrir el contrato en PDF
-      </a>
     </div>
   );
 }

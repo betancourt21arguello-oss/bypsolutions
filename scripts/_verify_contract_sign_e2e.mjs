@@ -92,18 +92,44 @@ const objetos = [];
 
 try {
   // --- 1. El alta, que es de donde sale el recruit_id ---------------------
+  // `daily_checkin_accepted: true` es el TERCER checkbox del paso 5 (migracion
+  // 00059). Se manda aqui para comprobar en el mismo recorrido que la columna
+  // existe, que el RPC la guarda y que el gate de los tres consentimientos deja
+  // la postulacion en 'awaiting_user_form'.
   const { data: id, error: errAlta } = await anon.rpc("submit_application", {
     p_data: {
       full_name: NOMBRE,
       id_number: CEDULA,
       phone_model: "iPhone 13",
       email: "prueba-automatica@example.invalid",
+      adult_confirmed: true,
+      empowerlink_consent_accepted: true,
+      empowerlink_commitment_accepted: true,
+      daily_checkin_accepted: true,
       created_at: new Date().toISOString(),
     },
   });
   if (errAlta) throw new Error(`submit_application fallo: ${errAlta.message}`);
   recruitId = id;
   ok("1. el alta devolvio un recruit_id", Boolean(recruitId), String(recruitId));
+
+  // El tercer checkbox llego a la base, con su fecha y sin romper el gate.
+  const leido = await admin
+    .from("recruits")
+    .select("daily_checkin_accepted, daily_checkin_accepted_at, empowerlink_registration_status")
+    .eq("id", recruitId)
+    .single();
+  const f = leido.data;
+  ok(
+    "1b. el TERCER checkbox se guardo con su fecha",
+    f?.daily_checkin_accepted === true && Boolean(f?.daily_checkin_accepted_at),
+    `acepto=${f?.daily_checkin_accepted} cuando=${f?.daily_checkin_accepted_at}`
+  );
+  ok(
+    "1c. con los tres consentimientos la postulacion queda lista",
+    f?.empowerlink_registration_status === "awaiting_user_form",
+    String(f?.empowerlink_registration_status)
+  );
 
   // --- 2. Los dos archivos, con la firma realmente dibujada ---------------
   // No se manda un PNG de mentira: `buildSignedContractPdf` hace `embedPng`,
@@ -169,8 +195,11 @@ try {
   ok("5. una cedula AJENA no puede firmar este contrato", mal?.ok === false && mal?.reason === "id_mismatch", JSON.stringify(mal));
 
   // --- 6. El panel podria leerlo ------------------------------------------
-  const { data: leido } = await admin.storage.from(BUCKET).createSignedUrl(pdfPath, 60);
-  ok("6. el panel (service role) puede abrir el PDF con enlace temporal", Boolean(leido?.signedUrl));
+  // Aunque el candidato ya NO descarga el PDF, el panel tiene que poder abrirlo:
+  // es el registro legal de la firma. Esta comprobacion existe para que quitarle
+  // el PDF al candidato no termine quitandoselo al reclutador.
+  const { data: enlace } = await admin.storage.from(BUCKET).createSignedUrl(pdfPath, 60);
+  ok("6. el panel (service role) puede abrir el PDF con enlace temporal", Boolean(enlace?.signedUrl));
 } catch (e) {
   fallos++;
   console.log(`FAIL  la prueba reviento: ${e.message}`);

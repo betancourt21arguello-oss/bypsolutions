@@ -269,11 +269,121 @@ for (const pag of paginas) {
 }
 ok("ningun texto cae bajo el margen inferior", debajo === 0, `${debajo} textos`);
 
+// --- El bloque de firmas NO puede montarse encima del texto del contrato.
+// ESTA es la comprobacion que faltaba y quecia exactamente este bug (2026-10-01,
+// reportado con captura): el bloque se dibujaba en una Y fija tomada del alto de
+// la pagina, asi que cuando el texto se acababa mas abajo las firmas salian
+// encima de las ultimas clausulas. Ni el desborde horizontal ni el margen
+// inferior lo detectan: el texto seguia dentro de la pagina, solo que encima de
+// otro texto.
+//
+// QUE SE COMPRUEBA
+// ----------------
+// El bloque de firmas es lo ULTIMO del documento, asi que en la pagina donde
+// vive, el techo del bloque tiene que quedar POR DEBAJO del ultimo renglon del
+// cuerpo del contrato. Con el bug, el bloque se dibujaba en una Y absoluta
+// (~616) y el texto lo sobrepasaba: eso es exactamente lo que se mide.
+//
+// COMO SE IDENTIFICA EL BLOQUE (y por que no por texto)
+// -----------------------------------------------------
+// El contrato menciona "EL COMODANTE"/"EL COMODATARIO" un monton de veces, asi
+// que buscar esas palabras no sirve. El rotulo del bloque se distingue por:
+//   - estar SOLO, es decir ser el unico item con exactamente ese texto en la
+//     pagina, y
+//   - estar pegado a la columna derecha (x > 200), que es donde se dibuja el
+//     rotulo del COMODATARIO.
+// Un parrafo del contrato nunca cumple las dos: si aparece dos veces, no es un
+// rotulo unico.
+const SOLAPES = [];
+let paginaFirmas = -1;
+let techoFirmas = -Infinity;
+let ultimoCuerpo = -Infinity;
+
+// Alto de la banda en la que se busca texto intrusionado.
+//
+// El valor NO se importa de `contractPdf.ts` a proposito: si el test usara la
+// misma constante que el codigo, un error en esa constante haria que los dos
+// salieran bien a la vez y el test no serviria para nada. Aqui va el numero que
+// se MIDIO en el PDF con el bug (el bloque ocupaba ~139 pt), redondeado a 150
+// para dar margen.
+const ALTO_BLOQUE_FIRMAS_TEST = 150;
+
+for (let i = 0; i < paginas.length; i++) {
+  const contenido = await paginas[i].getTextContent();
+  const items = contenido.items
+    .filter((it) => it.str && it.str.trim())
+    .map((it) => ({ y: it.transform[5], x: it.transform[4], s: it.str.trim() }));
+
+  // El rotulo del bloque: "EL COMODATARIO" unico en la pagina y en la columna
+  // derecha. Si no es unico, esta pagina NO tiene el bloque y se sigue.
+  const candidatos = items.filter((it) => it.s === "EL COMODATARIO" && it.x > 200);
+  if (candidatos.length !== 1) continue;
+
+  paginaFirmas = i;
+  techoFirmas = candidatos[0].y;
+
+  // Las lineas propias del bloque, para no contarlas como cuerpo del contrato.
+  const esDelBloque = (s) =>
+    s === "EL COMODANTE" || s === "EL COMODATARIO" || s === COMODANTE ||
+    s === VARS.nombre || /^Caracas, \d/.test(s) || /firmado el \d{4}-/.test(s) ||
+    /^\d \/ \d$/.test(s);
+
+  // LA BANDA VERTICAL DEL BLOQUE: desde el techo (el rotulo) hasta abajo del todo.
+  // Esta es la medicion que delata el bug. Con el codigo roto, el bloque se
+  // dibuja en una Y absoluta (~597) mientras el texto sigue bajando por debajo
+  // (~572 y siguientes, hasta donde le toque): hay renglones del contrato DENTRO
+  // de la banda del bloque, que es literalmente lo que se ve en la captura.
+  //
+  // La banda se mide desde el rotulo porque es su parte mas ALTA de texto: la
+  // imagen y las lineas de firma quedan por encima de el, asi que acotar por
+  // aqui es la forma conservadora de no dejar pasar un solape real.
+  const bandaAlta = techoFirmas + 6;
+  const bandaBaja = techoFirmas - ALTO_BLOQUE_FIRMAS_TEST;
+
+  const dentroDeLaBanda = items.filter(
+    (it) => !esDelBloque(it.s) && it.y > 60 && it.y <= bandaAlta && it.y >= bandaBaja
+  );
+  if (dentroDeLaBanda.length) {
+    SOLAPES.push(
+      `pagina ${i + 1}: ${dentroDeLaBanda.length} renglon(es) del contrato DENTRO del bloque de firmas ` +
+        `(banda y=${bandaBaja.toFixed(0)}..${bandaAlta.toFixed(0)}) -> ` +
+        dentroDeLaBanda.slice(0, 3).map((e) => `"${e.s.slice(0, 40)}" @y=${e.y.toFixed(0)}`).join(" , ")
+    );
+  }
+
+  // Y el ultimo renglon del cuerpo tiene que quedar por encima del bloque, o
+  // el contrato se leeria debajo de su propia firma.
+  const cuerpo = items.filter((it) => !esDelBloque(it.s) && it.y > 60 && it.y > bandaAlta);
+  ultimoCuerpo = cuerpo.length ? Math.max(...cuerpo.map((c) => c.y)) : -Infinity;
+}
+
+if (paginaFirmas === -1) {
+  SOLAPES.push("no se encontro el bloque de firmas en ninguna pagina");
+}
+ok(
+  "el bloque de firmas va DEBAJO del texto, nunca montado encima",
+  SOLAPES.length === 0,
+  SOLAPES.length
+    ? SOLAPES.join(" || ")
+    : `pagina ${paginaFirmas + 1}: ultimo texto del cuerpo y=${ultimoCuerpo.toFixed(0)}, bloque de firmas empieza y=${techoFirmas.toFixed(0)}`
+);
+
 // --- Se deja el archivo en disco para poder abrirlo a ojo una vez.
 const salida = new URL("../.tmp-contrato-prueba.pdf", import.meta.url);
 fs.writeFileSync(salida, raw);
 console.log(`\nPDF de prueba escrito en ${salida.pathname} (${raw.length} bytes)`);
 
+if (process.env.DEBUG_FIRMAS) {
+  console.log("\n--- Y de cada texto, por pagina (de arriba hacia abajo) ---");
+  for (let i = 0; i < paginas.length; i++) {
+    const c = await paginas[i].getTextContent();
+    console.log(`\npagina ${i + 1}:`);
+    for (const it of c.items) {
+      if (!it.str || !it.str.trim()) continue;
+      console.log(`   y=${it.transform[5].toFixed(0).padStart(3)}  "${it.str.trim().slice(0, 52)}"`);
+    }
+  }
+}
+
 console.log(fallos === 0 ? "\nTODO OK" : `\n${fallos} FALLOS`);
 process.exit(fallos === 0 ? 0 : 1);
-

@@ -58,6 +58,44 @@ const GAP_P = 7;
 /** Sangria de los incisos a), b), c)... */
 const INDENT_LI = 22;
 
+// ============================================================
+// El bloque de firmas, en un solo sitio
+// ------------------------------------------------------------
+// Todas las medidas de la zona de firmas viven aqui, y el alto que reserva se
+// DERIVA de ellas. Esa derivacion es el punto: antes el bloque se dibujaba en
+// una Y fija calculada desde el alto de la pagina, asi que cuando el texto
+// terminaba a media hoja las firmas salian ENCIMA de las ultimas lineas del
+// contrato. Con estas medidas, el bloque se coloca donde termino el texto y se
+// pasa de hoja solo si de verdad no cabe entero.
+//
+//   alto reservado = aire + caja de la firma + los tres renglones de abajo
+const ANCHO_FIRMA = 210;      // ancho de cada columna
+const SEP_FIRMAS = 46;        // aire entre las dos columnas
+const ALTO_CAJA_FIRMA = 74;   // alto de la caja donde va la firma
+const PAD_CAJA = 8;           // la firma nunca toca el borde de su caja
+const AIRE_ANTES = 16;        // aire entre el ultimo parrafo y la firma
+const SALTO_ROL = 13;         // linea de firma -> "EL COMODANTE"
+const SALTO_NOMBRE = 13;      // "EL COMODANTE" -> nombre
+const SALTO_FECHA = 14;       // nombre -> "Caracas, <fecha>"
+const RESPIRO = 6;            // lo que baja la fecha (descendentes) y sobra
+
+/**
+ * Alto que el bloque de firmas necesita por completo.
+ *
+ * Se deriva de los saltos de arriba en vez de escribirse a mano, para que
+ * cambiar cualquiera de ellos no pueda dejar el bloque mas alto de lo que se
+ * reserva: ese desajuste es el que hacia que las firmas se montaran sobre el
+ * texto, asi que no puede depender de que alguien recuerde actualizar un numero.
+ */
+const ALTO_BLOQUE_FIRMAS =
+  AIRE_ANTES +
+  PAD_CAJA +
+  (ALTO_CAJA_FIRMA - PAD_CAJA) +
+  SALTO_ROL +
+  SALTO_NOMBRE +
+  SALTO_FECHA +
+  RESPIRO;
+
 export interface SignedContractPdf {
   /** Los bytes del PDF. Es lo que se descarga y lo que se sube a Storage. */
   bytes: Uint8Array;
@@ -133,6 +171,19 @@ function pieDePagina(
  * bloque. Se saca a su propia funcion para que el recorrido del texto se lea
  * de un tirón.
  *
+ * RECIBE DONDE TERMINO EL TEXTO, y de ahi saca todas sus coordenadas.
+ * ------------------------------------------------------------------
+ * Este es el arreglo del 2026-10-01: antes las Y se sacaban del alto de la
+ * pagina (`pagina.getHeight() - MARGIN - ...`), o sea que el bloque salia SIEMPRE
+ * a la misma altura, en la parte alta de la hoja. Cuando el texto se acababa mas
+ * abajo, las firmas se dibujaban encima de las ultimas clausulas y el PDF era
+ * un desastre ilegible (ver el reporte con captura). Ahora `yCursor` es la Y del
+ * final del texto y el bloque se dibuja DEBAJO, nunca encima.
+ *
+ * @param yCursor Y donde se quedo el texto. El bloque se dibuja hacia abajo desde
+ *                ahi, y el llamante garantiza que haya espacio (si no, pasa de
+ *                hoja antes de llamar).
+ *
  * `firmadoEn` se imprime bajo la firma del COMODATARIO: es la evidencia de
  * CUANDO se firmo, que junto con la imagen es lo que hace que un contrato
  * firmado tenga valor. Sin fecha, la firma es solo un dibujo.
@@ -144,15 +195,19 @@ async function bloqueDeFirmas(
   negrita: PDFFont,
   vars: ContractVars,
   firmaPng: Uint8Array,
-  firmadoEn: Date
+  firmadoEn: Date,
+  yCursor: number
 ): Promise<void> {
-  const ancho = 210;
-  const altoFirma = 74;
-  const sep = 46;
-  const yFirma = pagina.getHeight() - MARGIN - altoFirma - 46;
+  const ancho = ANCHO_FIRMA;
+  const sep = SEP_FIRMAS;
+
+  // Todas las Y cuelgan de yCursor. El orden va de arriba hacia abajo: primero
+  // la parte de arriba de la caja de la firma, despues la linea donde se firma,
+  // y de ahi los tres renglones que la explican.
+  const yFirma = yCursor - AIRE_ANTES - ALTO_CAJA_FIRMA;
   const yLinea = yFirma - 6;
-  const yRol = yLinea - 13;
-  const yNombre = yRol - 13;
+  const yRol = yLinea - SALTO_ROL;
+  const yNombre = yRol - SALTO_NOMBRE;
 
   const xIzq = MARGIN + 4;
   const xDer = MARGIN + sep + ancho;
@@ -173,8 +228,13 @@ async function bloqueDeFirmas(
   });
 
   // La firma, encima de la linea de la derecha.
+  //
+  // Se escala para que quepa en la caja SIN deformarse: `Math.min` de las dos
+  // razones (ancho y alto) mantiene la proporcion de lo que dibujo el candidato.
+  // Un `Math.max` deforma la rubrica, y una firma deformada en un contrato es
+  // exactamente el tipo de detalle que despista a quien lo tiene que evaluar.
   const img = await pdf.embedPng(firmaPng);
-  const escala = Math.min(ancho / img.width, (altoFirma - 8) / img.height);
+  const escala = Math.min(ancho / img.width, (ALTO_CAJA_FIRMA - PAD_CAJA) / img.height);
   const w = img.width * escala;
   const h = img.height * escala;
   pagina.drawImage(img, {
@@ -288,12 +348,22 @@ export async function buildSignedContractPdf(
     y -= bloque.kind === "li" ? 3 : GAP_P;
   }
 
-  // Bloque de firmas: hoja nueva si no cabe entero, porque una firma partida
-  // entre dos paginas es un problema, no un detalle de maquetacion.
-  if (y - 190 < PISO) paginaNueva();
-  else y -= 24;
+  // ---------------------------------------------------------------------
+  // Bloque de firmas
+  // ---------------------------------------------------------------------
+  // Pasa de hoja si no cabe ENTERO, porque una firma partida entre dos paginas
+  // es un problema, no un detalle de maquetacion: es la parte del documento que
+  // da valor al contrato.
+  //
+  // La reserva es `ALTO_BLOQUE_FIRMAS`, que se deriva de las medidas del bloque
+  // (ver arriba). Antes era el numero fijo `190`, que no coincidia con lo que el
+  // bloque ocupaba de verdad: o se pasaba de hoja con espacio de sobra, o -
+  // peor - se dibujaba encima del texto. Comparar contra el alto DERIVADO hace
+  // que las dos cosas no puedan pasar.
+  if (y - ALTO_BLOQUE_FIRMAS < PISO) paginaNueva();
 
-  await bloqueDeFirmas(pdf, pagina, fuente, negrita, vars, firmaPng, firmadoEn);
+  // `y` es donde termino el texto, y el bloque se dibuja de ahi hacia abajo.
+  await bloqueDeFirmas(pdf, pagina, fuente, negrita, vars, firmaPng, firmadoEn, y);
 
   pieDePagina(pdf, fuente, firmadoEn);
 
@@ -306,27 +376,18 @@ export async function buildSignedContractPdf(
   };
 }
 
-/**
- * Descarga un Blob en el navegador.
- *
- * Se usa un `<a download>` con una URL de objeto y NO `window.open`: en iOS,
- * `window.open` de un blob abre una pestana nueva que el usuario tiene que
- * cerrar a mano, y en varios Android abre la vista previa sin descargarla. Con
- * `download` el archivo cae en Descargas, que es lo que se pide.
- */
-export function descargarPdf(bytes: Uint8Array, filename: string): void {
-  // `bytes` viene de pdf-lib y puede estar sobre un buffer grande; se copia
-  // a uno limpio del tamaño exacto que espera `Blob`.
-  const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: "application/pdf" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  // Se revoca despues de un tick: si se revoca de inmediato, en algunos
-  // navegadores la descarga ya habia empezado y se cancela.
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
+// ---------------------------------------------------------------------
+// NOTA: aqui ya NO vive `descargarPdf`.
+// ---------------------------------------------------------------------
+// Antes este archivo exportaba tambien la funcion que le descargaba el PDF al
+// candidato (un `<a download>` con una URL de objeto). Se elimino el 2026-10-01
+// por pedido explicito: el candidato ya no recibe ningun archivo.
+//
+// El PDF se sigue GENERANDO (`buildSignedContractPdf`) y SUBIENDO a Storage, que
+// es lo que lee el panel de recruiters y el registro legal de la firma. Lo que se
+// quito es solo la entrega del archivo al candidato.
+//
+// Si alguna vez hay que volver a dartelo, no se re-resucita esta funcion: el
+// camino correcto es que el reclutador comparta el enlace temporal que ya genera
+// el panel (`createSignedUrl`), o que se anada un boton de descarga alli. El
+// navegador del candidato no deberia volver a ser el deposito del documento.
