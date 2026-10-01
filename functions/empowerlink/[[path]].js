@@ -27,12 +27,67 @@
 //     el prefill deje de rellenar.
 //   - Se eliminan las cabeceras que impedirian el embebido y se fija una
 //     CSP propia, minima.
+//   - NO se sirve su `assets/js/analytics.js`, para que ninguno de sus
+//     pixeles (Meta, Google Ads, TikTok) se dispare bajo nuestro dominio
+//     (ver BLOQUEAR_ANALYTICS).
 // ============================================================
 
 import { BRIDGE_SOURCE } from "../../aitrainer/apply/assistant/bridge";
 
 const UPSTREAM = "https://app.empowerlinkbpo.com";
 const PREFIX = "/empowerlink";
+
+// ============================================================
+// BLOQUEAR_ANALYTICS
+// ------------------------------------------------------------
+// Que su `analytics.js` NO se sirva bajo nuestro dominio.
+//
+// Por que
+// -------
+// El portal trae un solo archivo que carga los tres pixeles del cliente:
+// Meta (3193315427544322), Google Ads (AW-18316694955) y TikTok
+// (DAQ34G3C77UFS4KR5KGG), mas el banner de cookies que los autoriza.
+//
+// Como el proxy re-serve ese HTML bajo bypsolutionsbpo.com, el navegador
+// lo ejecutaba AQUI, y TikTok veia page_url = bypsolutionsbpo.com/
+// empowerlink/... Es decir, el cliente encontraba trafico suyo por un
+// dominio que no es el suyo y sobre el que no tiene control. El cliente
+// loaignaló y selingsolicitó quitarlo.
+//
+// Que se filtra
+// ------------
+//   - Meta / Google Ads / TikTok: los carga EXCLUSIVAMENTE
+//     analytics.js. Los `track` que hay sueltos en las paginas
+//     (registro, capacitacion, examen, firma) ya estan guardados con
+//     `typeof fbq === 'function'` / `typeof gtag === 'function'` /
+//     `if (window.ttq)`, dentro de try/catch. Sin el archivo, esos
+//     globales no existen y esas lineas no hacen nada.
+//
+// Que NO se pierde (verificado en las 8 paginas de la allowlist)
+// --------------------------------------------------------------
+//   - La atribucion (`el_fuente` con utm/fbclid/gclid/ref y `el_org`)
+//     la escriben scripts INLINE de validacion.html, no analytics.js.
+//   - Ninguna pagina de la allowlist llama a `reabrirCookies()` ni tiene
+//     enlace "Configuracion de cookies": eso solo esta en el sitio
+//     principal del cliente, que este proxy no sirve.
+//   - El aviso de cookies desaparece con el archivo, que es lo correcto:
+//     aqui no queda ningun pixel al que haya que consentir.
+//   - `EL_COOKIES_VERSION` lo leia registro.html al invocar
+//     `evidencia-consentimiento` (tipo 'cookies_registro'), pero con
+//     fallback `|| 'cookies-v1'`, asi que no rompe. OJO: eso significa que
+//     su Supabase sigue recibiendo un registro de consentimiento de
+//     cookies sin que se haya mostrado banner. Conviene avisarselo.
+//
+// Decision, no efecto colateral
+// -----------------------------
+// El cliente PIDIÓ esto, pero conviene que sepa lo que deja de medir:
+// las conversiones que le llegaban de postulantes que entraron por el
+// formulario de ByP (CompleteRegistration, CapcitacionCompleta,
+// ExamenAprobado, Activo). Ese trafico ya no lo vera en su panel.
+//
+// Para revertirlo: poner en false. No hay ningun otro cambio pendiente.
+// ============================================================
+const BLOQUEAR_ANALYTICS = true;
 
 // Paginas del portal que tienen sentido dentro del flujo de alta.
 // El puerto del portal lo sabe manejar el asistente; si se abre uno que no
@@ -111,21 +166,40 @@ const STRIP_RESPONSE_HEADERS = [
 // que aqui ya nos sirve, porque el iframe y la pagina padre se sirven desde el
 // MISMO origen (bypsolutionsbpo.com). 'upgrade-insecure-requests' tambien se
 // mantiene, ya que el sitio es https.
-const CSP = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'self'",
-  "upgrade-insecure-requests",
-  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://connect.facebook.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://analytics.tiktok.com",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://www.facebook.com https://*.supabase.co https://www.google.com https://www.google.com.co https://www.google.co.ve https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://analytics.tiktok.com",
-  "media-src 'self' blob: https://*.supabase.co https://pub-41ce403a1e6c428f87520adfd699204f.r2.dev",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://connect.facebook.net https://www.facebook.com https://www.google.com https://www.google.com.co https://www.google.co.ve https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://analytics.tiktok.com",
-  "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
-  "form-action 'self'",
-].join("; ");
+//
+// CON BLOQUEAR_ANALYTICS se quitan ademas los origenes de publicidad. Es
+// defensa en profundidad: quitar el <script> de analytics.js ya impide que
+// los pixeles corran, pero si el upstream anadiera otra etiqueta de marketing
+// en un archivo que NO sea analytics.js, esta CSP la frena sin que haya que
+// tocar nada mas.
+//
+// Se quitan SOLO los hostnames que sirven pixeles de anuncios. www.google.com
+// y www.google.co.ve se dejan: pueden estar sirviendo otra cosa del portal
+// (captcha, imagenes) y no son de un pixel concreto.
+const ORIGENES_PUBLICIDAD =
+  /https:\/\/connect\.facebook\.net|https:\/\/www\.facebook\.com|https:\/\/analytics\.tiktok\.com|https:\/\/www\.googletagmanager\.com|https:\/\/www\.googleadservices\.com|https:\/\/googleads\.g\.doubleclick\.net|https:\/\/ad\.doubleclick\.net/g;
+
+function construirCsp() {
+  const base = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    "upgrade-insecure-requests",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://connect.facebook.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://analytics.tiktok.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://www.facebook.com https://*.supabase.co https://www.google.com https://www.google.com.co https://www.google.co.ve https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://analytics.tiktok.com",
+    "media-src 'self' blob: https://*.supabase.co https://pub-41ce403a1e6c428f87520adfd699204f.r2.dev",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://connect.facebook.net https://www.facebook.com https://www.google.com https://www.google.com.co https://www.google.co.ve https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://analytics.tiktok.com",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+    "form-action 'self'",
+  ];
+  if (!BLOQUEAR_ANALYTICS) return base.join("; ");
+  return base
+    .map((d) => d.replace(ORIGENES_PUBLICIDAD, "").replace(/\s{2,}/g, " ").trim())
+    .join("; ");
+}
 
 // Opera sobre el path RELATIVO al prefijo (ya decodificado y sin slash
 // inicial): 'assets/js/geo.js' o 'registro.html'.
@@ -170,6 +244,24 @@ function rewriteHtml(html) {
     out = out.replace(
       new RegExp("(\\shref=)(['\"])" + escaped + "\\2", "g"),
       "$1$2" + PREFIX + "/" + page + "$2"
+    );
+  }
+
+  // 3c) Su archivo de marketing NO se sirve bajo nuestro dominio. Es el unico
+  //     que carga los pixeles de Meta, Google Ads y TikTok, y al re-servirlo
+  //     aqui el cliente encontraba trafico suyo en bypsolutionsbpo.com, que no
+  //     es su dominio ni un dominio que controle. Ver BLOQUEAR_ANALYTICS.
+  //
+  //     El <script> se elimina DESPUES del paso 2, que ya le pone el prefijo,
+  //     asi que el patron cubre las dos formas en que puede venir escrito
+  //     ('assets/js/analytics.js' y '/empowerlink/assets/js/analytics.js'),
+  //     con o sin query de cache busting. Se descarta el elemento entero
+  //     (<script ...></script>), no solo la etiqueta de apertura: dejar un
+  //     cierre huerfano invalidaria el resto del documento.
+  if (BLOQUEAR_ANALYTICS) {
+    out = out.replace(
+      /<script\b[^>]*\bsrc=["'][^"']*\/assets\/js\/analytics\.js[^"']*["'][^>]*>\s*<\/script>/gi,
+      "<!-- analytics.js no se sirve bajo este dominio (BLOQUEAR_ANALYTICS) -->"
     );
   }
 
@@ -222,6 +314,18 @@ export async function onRequest(context) {
     return new Response("Not Found", { status: 404 });
   }
 
+  // Su archivo de marketing tampoco se sirve si alguien lo pide directo
+  // (/empowerlink/assets/js/analytics.js). Quitar el <script> del HTML ya
+  // impide que los pixeles corran, pero sin esto el proxy seguia siendo una
+  // copia accesible de su codigo de tracking bajo nuestro dominio, y el
+  // cliente ya nos habia preoccupation por ese motivo.
+  if (BLOQUEAR_ANALYTICS && /^assets\/js\/analytics\.js$/i.test(decoded)) {
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   const upstreamUrl = UPSTREAM + "/" + decoded + url.search;
 
   const headers = new Headers();
@@ -246,7 +350,7 @@ export async function onRequest(context) {
   for (const [k, v] of upstream.headers) {
     if (!STRIP_RESPONSE_HEADERS.includes(k.toLowerCase())) outHeaders.set(k, v);
   }
-  outHeaders.set("Content-Security-Policy", CSP);
+  outHeaders.set("Content-Security-Policy", construirCsp());
   outHeaders.set("X-Content-Type-Options", "nosniff");
   outHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
 

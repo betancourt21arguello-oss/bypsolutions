@@ -5,6 +5,32 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
+// v2.4.1: HOTFIX de la firma del contrato, que estaba ROTA en produccion desde
+// el deploy de la v2.4.0 (2026-09-30). Firmar fallaba siempre con:
+//
+//   POST /storage/v1/object/headmount_contracts/... 400 (Bad Request)
+//   Upload a bucket "headmount_contracts" falló (400):
+//   new row violates row-level security policy
+//
+// El paso 6 no era un problema de RLS mal configurado: la politica de INSERT del
+// bucket estaba aplicada y era la correcta. La causa era `upsert: true` en
+// `uploadFileToSupabase`. `upsert: true` no es "INSERT si no existe", Storage lo
+// resuelve como `INSERT ... ON CONFLICT (bucket_id, name) DO UPDATE`, y esa
+// sentencia esta sujeta a las politicas de RLS de la tabla COMPLETA. El bucket
+// es de solo-INSERT (a proposito: es privado y nadie lo lee desde el navegador),
+// asi que el ON CONFLICT no podia pasar.
+//
+// Medido en produccion con la anon key del candidato: sin `upsert` 200, con
+// `upsert` 400. Mecanismo reproducido en scripts/_test_storage_upsert_rls.mjs.
+//
+// El arreglo NO fue abrir el bucket: dar SELECT a `anon` habria dejado leer los
+// contratos firmados de todos los postulantes. Es no pedir upsert. Los nombres de
+// los archivos ya llevan `Date.now()` + random, asi que no hay nada que
+// reemplazar y INSERT a pelo es lo correcto.
+//
+// Sin esto, ningun candidato pudo firmar el contrato de comodato desde que salio
+// la v2.4.0.
+//
 // v2.4.0: paso NUEVO (el 6 de 8) con el CONTRATO DE COMODATO del Headmount. Se
 // firma antes del metodo de pago y antes de entrar a EmpowerLink, y es
 // obligatorio: no hay forma de avanzar sin haberlo leido y firmado.
@@ -28,7 +54,7 @@
 //
 // Además, la pantalla `done` ahora ofrece el portal siempre, no solo cuando se
 // logró persistir el marcado de cuenta creada.
-export const APP_VERSION = "v2.4.0-20260930";
+export const APP_VERSION = "v2.4.1-20260930";
 
 
 // Build timestamp (auto-generated, do not modify)

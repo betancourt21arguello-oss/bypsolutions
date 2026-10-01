@@ -105,13 +105,24 @@ console.log(
     (errE ? ` :: [${errE.status ?? "?"}] ${errE.message}` : " :: 200")
 );
 
-const { data: listado } = await admin.storage.from(BUCKET).list("probe", { limit: 100 });
-const { data: listado2 } = await admin.storage.from(BUCKET).list("headmount_contracts/probe", { limit: 100 });
-const quedan = [...(listado ?? []), ...(listado2 ?? [])].map((o) => o.name).filter((n) => n.includes(sello));
-if (quedan.length) {
-  for (const carpeta of ["probe", "headmount_contracts/probe"]) {
-    await admin.storage.from(BUCKET).remove([`${carpeta}/${quedan.find((n) => n.includes(sello))}`]);
-  }
-  console.log(`\nlimpieza: borrados ${quedan.length} objeto(s) de prueba`);
+// Limpieza.
+//
+// OJO: `list()` devuelve SOLO el nombre del archivo, sin la carpeta, asi que los
+// objetos de las dos carpetas NO se pueden mezclar en una sola llamada a
+// `remove`: hay que volver a prefijar cada uno con la carpeta de la que salio.
+// La primera version mezclaba las dos listas y ademas usaba `.find()` (un solo
+// elemento), asi que borraba un objeto de mas y dejaba el resto. Esto deja el
+// bucket limpio de verdad, que es lo que hace falta para que el sondeo se pueda
+// repetir sin ir acumulando basura.
+const CARPETAS = ["probe", "headmount_contracts/probe"];
+let borrados = 0;
+for (const carpeta of CARPETAS) {
+  const { data: lista } = await admin.storage.from(BUCKET).list(carpeta, { limit: 100 });
+  const mios = (lista ?? []).map((o) => `${carpeta}/${o.name}`).filter((p) => p.includes(sello));
+  if (!mios.length) continue;
+  const { error } = await admin.storage.from(BUCKET).remove(mios);
+  if (error) console.log(`\nAVISO limpiando "${carpeta}": ${error.message}`);
+  else borrados += mios.length;
 }
+if (borrados) console.log(`\nlimpieza: ${borrados} objeto(s) de prueba borrados del bucket`);
 console.log("fin del sondeo");
