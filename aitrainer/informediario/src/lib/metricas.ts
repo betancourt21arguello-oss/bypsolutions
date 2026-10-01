@@ -70,6 +70,22 @@ export interface SalidaInforme {
   filas: FilaAgente[];
   kpis: Kpis;
   supervisores: FilaSupervisor[];
+  /**
+   * Dias que le quedan a la semana de racha, contando hoy. Se expone porque el
+   * drill-down de los KPI (describirCorte) necesita la MISMA ventana para
+   * repetir la regla de "en riesgo"; si el modal recalculara la semana por su
+   * cuenta, podria listar a alguien que el numero de la tarjeta no cuenta.
+   */
+  diasRestantes: number;
+}
+
+/**
+ * Regla de "en riesgo", aislada para que el KPI y el listado usen exactamente
+ * el mismo predicado: no llega a 25h ni trabajando 5h todos los dias que
+ * quedan de la semana (domingo 20:01 -> domingo 20:00).
+ */
+export function enRiesgoSemanal(f: FilaAgente, diasRestantes: number): boolean {
+  return f.horasSemana + META_DIARIA_HORAS * diasRestantes < META_SEMANAL_HORAS;
 }
 
 export function construirInforme(entrada: EntradaInforme): SalidaInforme {
@@ -202,10 +218,10 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     cumplenMetaDiaria: filas.filter((f) => f.horasHoy >= META_DIARIA_HORAS).length,
     cumplenMetaSemanal: filas.filter((f) => f.horasSemana >= META_SEMANAL_HORAS).length,
     // En riesgo = ni trabajando 5h TODOS los dias que quedan de la semana llega
-    // a las 25h. Es la alerta que el informe existe para dar.
-    enRiesgoSemanal: filas.filter(
-      (f) => f.horasSemana + META_DIARIA_HORAS * diasRestantes < META_SEMANAL_HORAS
-    ).length,
+    // a las 25h. Es la alerta que el informe existe para dar. El predicado vive
+    // en enRiesgoSemanal() para que el listado del drill-down use esta MISMA
+    // regla y no haya forma de que el numero y la lista se contradigan.
+    enRiesgoSemanal: filas.filter((f) => enRiesgoSemanal(f, diasRestantes)).length,
     deficitSemanal: r2(
       filas.reduce(
         (s, f) => s + Math.max(0, META_SEMANAL_HORAS - f.horasSemana),
@@ -259,7 +275,203 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     })
     .sort((a, b) => b.total - a.total || a.supervisor.localeCompare(b.supervisor, "es"));
 
-  return { filas, kpis, supervisores };
+  return { filas, kpis, supervisores, diasRestantes };
+}
+
+/**
+ * ============================================================================
+ * CORTES: el drill-down de los KPI ("¿y QUIÉNES son?")
+ * ============================================================================
+ * Cada tarjeta de la franja de arriba es un numero sin nombre. Al ver "Meta 5h
+ * hoy: 31" lo que el supervisor necesita no es volver a contar 31, es la LISTA
+ * de esas 31 personas: es el dato que va al grupo y el que decide a quien
+ * presionar hoy.
+ *
+ * Cada clave declara tres cosas: quienes pertenecen al grupo, en que orden se
+ * leen y por que (la `regla`, que se muestra en pantalla). El tablero, el chip
+ * de filtro y el modal consumen ESTA MISMA funcion, de modo que el numero de la
+ * tarjeta y las filas del listado salen del mismo predicado: si divergieran,
+ * "31" y la lista de 31 serian dos verdades distintas y nadie lo notaria hasta
+ * que el nombre no estuviera en el reporte.
+ *
+ * `contraparte` es el salto del "si" al "no" (los 31 que llegaron / los que
+ * faltan) sin volver a la franja: es la pregunta que sigue a la anterior.
+ */
+export type ClaveCorte =
+  | "todos"
+  | "conLogin"
+  | "sinLogin"
+  | "sinJustificar"
+  | "conCheckin"
+  | "sinCheckin"
+  | "metaDiaria"
+  | "faltanMetaHoy"
+  | "metaSemanal"
+  | "riesgo";
+
+export type OrdenCorte =
+  | "horasHoyDesc"
+  | "horasHoyAsc"
+  | "horasSemanaDesc"
+  | "horasSemanaAsc";
+
+export interface DescripcionCorte {
+  clave: ClaveCorte;
+  /** Etiqueta corta: chip del filtro y encabezado del modal. */
+  titulo: string;
+  /** La regla en palabras, para que el listado nunca sea una caja negra. */
+  regla: string;
+  /**
+   * Descendente = el mejor primero, que es lo que se quiere perseguir.
+   * Ascendente = el peor primero, que es lo que hay que corregir.
+   */
+  orden: OrdenCorte;
+  coincide: (f: FilaAgente) => boolean;
+  contraparte?: { clave: ClaveCorte; etiqueta: string };
+}
+
+export interface ContextoCorte {
+  diasRestantes: number;
+}
+
+export function describirCorte(clave: ClaveCorte, ctx: ContextoCorte): DescripcionCorte {
+  const { diasRestantes } = ctx;
+  switch (clave) {
+    case "todos":
+      return {
+        clave,
+        titulo: "En el informe",
+        regla:
+          "Todos los agentes elegibles (headmount entregado y no inactivo). Los que " +
+          "quedan fuera no se evaluan hoy.",
+        orden: "horasHoyDesc",
+        coincide: () => true,
+      };
+    case "conLogin":
+      return {
+        clave,
+        titulo: "Con login",
+        regla:
+          "Mandaron check-in en el grupo o el portal les registró horas > 0 hoy. Las " +
+          "dos señales cuentan: quien produjo pero no avisó sí entró a trabajar.",
+        orden: "horasHoyDesc",
+        coincide: (f) => f.semaforo === "verde",
+        contraparte: { clave: "sinLogin", etiqueta: "Ver los que no registraron" },
+      };
+    case "sinLogin":
+      return {
+        clave,
+        titulo: "Sin login",
+        regla: "No hay ningún registro de entrada hoy. Son las incidencias del día.",
+        orden: "horasHoyAsc",
+        coincide: (f) => f.semaforo === "rojo",
+        contraparte: { clave: "sinJustificar", etiqueta: "Ver los que faltan por justificar" },
+      };
+    case "sinJustificar":
+      return {
+        clave,
+        titulo: "Sin login y sin justificar",
+        regla: "No registraron entrada y todavía no tienen motivo escrito.",
+        orden: "horasHoyAsc",
+        coincide: (f) => f.semaforo === "rojo" && !(f.justificacion ?? "").trim(),
+      };
+    case "conCheckin":
+      return {
+        clave,
+        titulo: "Con check-in",
+        regla:
+          "Declararon en el grupo cuántas horas iban a hacer. Es el grupo que sostiene " +
+          "el % de cumplimiento: proyectado vs hecho se mide solo entre ellos.",
+        orden: "horasHoyDesc",
+        coincide: (f) => f.tieneCheckin,
+        contraparte: { clave: "sinCheckin", etiqueta: "Ver los que no reportaron" },
+      };
+    case "sinCheckin":
+      return {
+        clave,
+        titulo: "Sin check-in",
+        regla:
+          "No declararon horas proyectadas. Pueden haber trabajado igual, por eso se " +
+          "pregunta por la producción, no por el aviso.",
+        orden: "horasHoyDesc",
+        coincide: (f) => !f.tieneCheckin,
+        contraparte: { clave: "conCheckin", etiqueta: "Ver los que reportaron" },
+      };
+    case "metaDiaria":
+      return {
+        clave,
+        titulo: `Llegaron a ${META_DIARIA_HORAS} h hoy`,
+        regla: `El portal les registró ${META_DIARIA_HORAS} h o más en podio_hoy hoy.`,
+        orden: "horasHoyDesc",
+        coincide: (f) => f.horasHoy >= META_DIARIA_HORAS,
+        contraparte: {
+          clave: "faltanMetaHoy",
+          etiqueta: `Ver los que no llegan a ${META_DIARIA_HORAS} h`,
+        },
+      };
+    case "faltanMetaHoy":
+      return {
+        clave,
+        titulo: `No llegan a ${META_DIARIA_HORAS} h hoy`,
+        regla:
+          "Llevan menos de la meta diaria. Aquí van las horas que todavía se pueden " +
+          "recuperar antes del cierre.",
+        orden: "horasHoyDesc",
+        coincide: (f) => f.horasHoy < META_DIARIA_HORAS,
+        contraparte: {
+          clave: "metaDiaria",
+          etiqueta: `Ver los que sí llegaron a ${META_DIARIA_HORAS} h`,
+        },
+      };
+    case "metaSemanal":
+      return {
+        clave,
+        titulo: `Ya cerraron ${META_SEMANAL_HORAS} h`,
+        regla: `Acumulan ${META_SEMANAL_HORAS} h o más en la semana de racha en curso.`,
+        orden: "horasSemanaDesc",
+        coincide: (f) => f.horasSemana >= META_SEMANAL_HORAS,
+        contraparte: { clave: "riesgo", etiqueta: "Ver los que están en riesgo" },
+      };
+    case "riesgo":
+      return {
+        clave,
+        titulo: `En riesgo de los ${META_SEMANAL_HORAS} h`,
+        regla:
+          `No llegarían a ${META_SEMANAL_HORAS} h ni trabajando ${META_DIARIA_HORAS} h ` +
+          `todos los días que quedan (${diasRestantes}).`,
+        orden: "horasSemanaAsc",
+        coincide: (f) => enRiesgoSemanal(f, diasRestantes),
+        contraparte: {
+          clave: "metaSemanal",
+          etiqueta: `Ver los que ya cerraron ${META_SEMANAL_HORAS} h`,
+        },
+      };
+  }
+}
+
+/**
+ * Filtra y ordena las filas de un corte. Ordena por la metrica del corte y
+ * desempata por la otra, para que la lista sea estable: a igualdad de horas de
+ * hoy manda el que va mas atras en la semana, que es el que hay que empujar.
+ */
+export function aplicarCorte(
+  filas: FilaAgente[],
+  clave: ClaveCorte,
+  ctx: ContextoCorte
+): FilaAgente[] {
+  const d = describirCorte(clave, ctx);
+  return filas.filter(d.coincide).sort((a, b) => {
+    switch (d.orden) {
+      case "horasHoyDesc":
+        return b.horasHoy - a.horasHoy || b.horasSemana - a.horasSemana;
+      case "horasHoyAsc":
+        return a.horasHoy - b.horasHoy || a.horasSemana - b.horasSemana;
+      case "horasSemanaDesc":
+        return b.horasSemana - a.horasSemana || b.horasHoy - a.horasHoy;
+      case "horasSemanaAsc":
+        return a.horasSemana - b.horasSemana || a.horasHoy - b.horasHoy;
+    }
+  });
 }
 
 /**

@@ -1,19 +1,35 @@
 import { META_DIARIA_HORAS, META_SEMANAL_HORAS } from "../lib/fechas";
+import type { ClaveCorte } from "../lib/metricas";
 import { cn } from "../lib/cn";
 import type { Kpis } from "../types";
 
+/**
+ * Una tarjeta de la franja.
+ *
+ * Cuando trae `corte` se convierte en un <button> de verdad (no un div con
+ * onClick): asi entra al tabulador, se abre con Enter y el lector de pantalla
+ * lo anuncia. Sin eso, el unico modo de llegar a la lista de quienes llegaron
+ * a la meta seria adivinar donde hacer clic.
+ */
 function Tile({
   etiqueta,
   valor,
   detalle,
   tono = "neutro",
   barra,
+  corte,
+  onAbrirCorte,
+  activo = false,
 }: {
   etiqueta: string;
   valor: string;
   detalle?: string;
   tono?: "neutro" | "verde" | "rojo" | "ambar";
   barra?: number;
+  corte?: ClaveCorte;
+  onAbrirCorte?: (c: ClaveCorte) => void;
+  /** Este corte es el que esta filtrando el tablero ahora mismo. */
+  activo?: boolean;
 }) {
   const colorValor =
     tono === "verde"
@@ -32,8 +48,22 @@ function Tile({
           ? "bg-amber-500"
           : "bg-rose-500";
 
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+  const interior = (
+    <>
+      {/* Chevron: la unica senal de que la tarjeta se abre. Se queda siempre
+          visible (no solo en :hover) porque el objetivo se usa en una tablet
+          compartida, donde el puntero casi nunca esta encima. */}
+      {corte && onAbrirCorte && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute right-1.5 top-1.5 text-[11px] leading-none transition-colors",
+            activo ? "text-sky-600" : "text-slate-300 group-hover:text-sky-500"
+          )}
+        >
+          ▸
+        </span>
+      )}
       <p className="truncate text-[11px] text-slate-500">{etiqueta}</p>
       <p className={cn("mt-0.5 text-2xl font-bold leading-none", colorValor)}>{valor}</p>
       {detalle && <p className="mt-1 truncate text-[10px] text-slate-400">{detalle}</p>}
@@ -52,8 +82,38 @@ function Tile({
           />
         </div>
       )}
-    </div>
+    </>
   );
+
+  const base =
+    "relative rounded-xl border border-slate-200 bg-white p-3 shadow-sm text-left";
+
+  if (corte && onAbrirCorte) {
+    return (
+      <button
+        type="button"
+        onClick={() => onAbrirCorte(corte)}
+        title={`${etiqueta}: ver quiénes`}
+        aria-label={`${etiqueta}, ${valor}. Ver quiénes son`}
+        aria-pressed={activo}
+        className={cn(
+          base,
+          "group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1",
+          // El corte aplicado se queda marcado: si no, al filtrar por "meta 5h"
+          // no hay forma de saber desde la franja por que la cuadricula esta
+          // recortada.
+          activo
+            ? "border-sky-400 bg-sky-50/60 ring-1 ring-sky-200"
+            : "hover:bg-white"
+        )}
+      >
+        {interior}
+      </button>
+    );
+  }
+
+  return <div className={base}>{interior}</div>;
 }
 
 const n1 = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
@@ -67,13 +127,26 @@ const pct = (p: number, t: number) => (t > 0 ? Math.round((p / t) * 100) : 0);
  * cuanto hicieron, y al final el frente semanal de 25h (la meta que realmente
  * genera la conversacion con el agente).
  */
-export default function KpiStrip({ kpis }: { kpis: Kpis }) {
+export default function KpiStrip({
+  kpis,
+  onAbrirCorte,
+  corteActivo = null,
+}: {
+  kpis: Kpis;
+  /** Si viene, las tarjetas se vuelven pulsables. Si falta, son informacion. */
+  onAbrirCorte?: (c: ClaveCorte) => void;
+  /** Corte que esta filtrando el tablero: la tarjeta se queda resaltada. */
+  corteActivo?: ClaveCorte | null;
+}) {
   return (
     <section aria-label="Resumen del día" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
       <Tile
         etiqueta="En el informe"
         valor={String(kpis.total)}
         detalle={`de ${kpis.rosterTotal} en la base`}
+        corte="todos"
+        onAbrirCorte={onAbrirCorte}
+        activo={corteActivo === "todos"}
       />
       <Tile
         etiqueta="Con login"
@@ -81,6 +154,9 @@ export default function KpiStrip({ kpis }: { kpis: Kpis }) {
         detalle={`${pct(kpis.verdes, kpis.total)}% del equipo`}
         tono="verde"
         barra={pct(kpis.verdes, kpis.total)}
+        corte="conLogin"
+        onAbrirCorte={onAbrirCorte}
+        activo={corteActivo === "conLogin"}
       />
       <Tile
         etiqueta="Sin login"
@@ -92,18 +168,27 @@ export default function KpiStrip({ kpis }: { kpis: Kpis }) {
         }
         tono="rojo"
         barra={pct(kpis.rojos, kpis.total)}
+        corte="sinLogin"
+        onAbrirCorte={onAbrirCorte}
+        activo={corteActivo === "sinLogin"}
       />
       <Tile
         etiqueta="Proyectado / hecho"
         valor={`${n1(kpis.horasHechas)} h`}
         detalle={`proyectaron ${n1(kpis.horasProyectadas)} h · ${kpis.pctCumplimiento}%`}
         tono={kpis.pctCumplimiento >= 100 ? "verde" : kpis.pctCumplimiento >= 80 ? "ambar" : "rojo"}
+        corte="conCheckin"
+        onAbrirCorte={onAbrirCorte}
+        activo={corteActivo === "conCheckin"}
       />
       <Tile
         etiqueta={`Meta ${META_DIARIA_HORAS}h hoy`}
         valor={`${kpis.cumplenMetaDiaria}`}
         detalle={`faltan ${n1(kpis.brechaDiaria)} h`}
         tono={kpis.cumplenMetaDiaria >= kpis.total * 0.6 ? "verde" : "ambar"}
+        corte="metaDiaria"
+        onAbrirCorte={onAbrirCorte}
+        activo={corteActivo === "metaDiaria"}
       />
       <Tile
         etiqueta={`Meta ${META_SEMANAL_HORAS}h semana`}
@@ -114,6 +199,9 @@ export default function KpiStrip({ kpis }: { kpis: Kpis }) {
             : `${n1(kpis.deficitSemanal)} h de déficit`
         }
         tono={kpis.enRiesgoSemanal === 0 ? "verde" : "rojo"}
+        corte="riesgo"
+        onAbrirCorte={onAbrirCorte}
+        activo={corteActivo === "riesgo"}
       />
     </section>
   );

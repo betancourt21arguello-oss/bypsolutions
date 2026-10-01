@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchInformeRango,
   fetchPodioDaily,
@@ -7,11 +7,19 @@ import {
   guardarCheckins,
   guardarJustificacion,
 } from "./supabase";
-import { construirInforme, esPlaceholder, type CheckinParaGuardar } from "./lib/metricas";
+import {
+  construirInforme,
+  describirCorte,
+  esPlaceholder,
+  type CheckinParaGuardar,
+  type ClaveCorte,
+  type ContextoCorte,
+} from "./lib/metricas";
 import { claveCaracas, fechaBonita, horaCaracas, sumarDias } from "./lib/fechas";
 import { cn } from "./lib/cn";
 import AgentCard from "./components/AgentCard";
 import KpiStrip from "./components/KpiStrip";
+import DetalleCorteModal from "./components/DetalleCorteModal";
 import PasteModal from "./components/PasteModal";
 import JustifyModal from "./components/JustifyModal";
 import ReportModal from "./components/ReportModal";
@@ -54,6 +62,25 @@ export default function App() {
    * limpian (ver esPlaceholder en lib/metricas).
    */
   const [soloReales, setSoloReales] = useState(false);
+
+  /**
+   * Drill-down de los KPI: que grupo de la franja se esta mirando.
+   *
+   * `corteAbierto` es el modal de "¿quienes son?"; `corteActivo` es el mismo
+   * grupo aplicado como filtro de la cuadricula. Son dos pasos a proposito:
+   * ver la lista y dejar el tablero recortado son decisiones distintas, y
+   * aplicar el filtro solo con un clic robaria la vista completa que el
+   * supervisor acaba de abrir.
+   */
+  const [corteAbierto, setCorteAbierto] = useState<ClaveCorte | null>(null);
+  const [corteActivo, setCorteActivo] = useState<ClaveCorte | null>(null);
+
+  /**
+   * Al aplicar un corte hay que bajar a la cuadricula: el filtro vive mas
+   * arriba y, si no se hace scroll, el tablero recortado queda fuera de
+   * pantalla y parece que no paso nada.
+   */
+  const refCuadricula = useRef<HTMLDivElement | null>(null);
 
   // Modales
   const [abrirPaste, setAbrirPaste] = useState(false);
@@ -120,17 +147,43 @@ export default function App() {
     [informe.filas]
   );
 
+  /**
+   * Contexto de los cortes: la ventana semanal se resuelve UNA vez y se reparte
+   * a los tres consumidores (modal, chip y cuadricula).
+   */
+  const ctxCorte = useMemo<ContextoCorte>(
+    () => ({ diasRestantes: informe.diasRestantes }),
+    [informe.diasRestantes]
+  );
+
+  /** Cuantos hay en cada corte activo, para el chip de la barra de filtros. */
+  const nCorteActivo = useMemo(() => {
+    if (!corteActivo) return 0;
+    return informe.filas.filter(describirCorte(corteActivo, ctxCorte).coincide).length;
+  }, [corteActivo, ctxCorte, informe.filas]);
+
   const filasFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
+    const corte = corteActivo ? describirCorte(corteActivo, ctxCorte).coincide : null;
     return informe.filas.filter((f) => {
       if (vista === "verdes" && f.semaforo !== "verde") return false;
       if (vista === "rojos" && f.semaforo !== "rojo") return false;
+      if (corte && !corte(f)) return false;
       if (supervisor !== "todos" && f.supervisor !== supervisor) return false;
       if (soloReales && esPlaceholder(f.nombre)) return false;
       if (q && !`${f.nombre} ${f.supervisor}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [informe.filas, vista, supervisor, soloReales, busqueda]);
+  }, [informe.filas, vista, supervisor, soloReales, busqueda, corteActivo, ctxCorte]);
+
+  /** Aplica el corte al tablero, cierra el modal y baja a ver la cuadricula. */
+  const aplicarCorteEnTablero = (c: ClaveCorte) => {
+    setCorteActivo(c);
+    setCorteAbierto(null);
+    requestAnimationFrame(() => {
+      refCuadricula.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
   /** Cuantos marcadores de posicion hay ocultos ahora mismo. */
   const ocultos = useMemo(
@@ -271,7 +324,13 @@ export default function App() {
           </div>
         )}
 
-        <KpiStrip kpis={k} />
+        {/* Las tarjetas abren el listado de quienes son ese numero. El "meta 5h
+            hoy" es el que mas se usa: es la pregunta del cierre del dia. */}
+        <KpiStrip
+          kpis={k}
+          onAbrirCorte={setCorteAbierto}
+          corteActivo={corteActivo}
+        />
 
         {/* Explicacion del criterio. Sin esto, un supervisor no sabe por que
             alguien sin check-in aparece en verde (si produjo horas) ni por que
@@ -340,6 +399,20 @@ export default function App() {
             aria-label="Buscar agente"
           />
 
+          {corteActivo && (
+          <span className="flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-800">
+            {describirCorte(corteActivo, ctxCorte).titulo} · {nCorteActivo}
+            <button
+              type="button"
+              onClick={() => setCorteActivo(null)}
+              aria-label="Quitar el filtro de la tarjeta de métrica"
+              className="rounded px-1 text-sky-500 transition-colors hover:bg-sky-100 hover:text-sky-800"
+            >
+              ✕
+            </button>
+          </span>
+        )}
+
           <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] text-slate-600">
             <input
               type="checkbox"
@@ -357,6 +430,7 @@ export default function App() {
         </div>
 
         {/* ---------------- Cuadricula ---------------- */}
+        <div ref={refCuadricula} className="scroll-mt-24">
         {filasFiltradas.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
             <p className="text-sm font-semibold text-slate-600">
@@ -373,6 +447,7 @@ export default function App() {
             ))}
           </div>
         )}
+        </div>
 
         <footer className="pt-2 text-center text-[10px] text-slate-400">
           Fuentes: equipo_empowerlink · podio_hoy · v_daily_podio · informe_diario — datos
@@ -399,6 +474,17 @@ export default function App() {
       />
 
       <ReportModal abierto={abrirReporte} onCerrar={() => setAbrirReporte(false)} datos={informe} />
+
+      {/* El listado de "quienes son" sale del MISMO informe que ya esta en
+          memoria, asi que abrirlo no vuelve a pegarle a la base. */}
+      <DetalleCorteModal
+        corte={corteAbierto}
+        filas={informe.filas}
+        ctx={ctxCorte}
+        fecha={fecha}
+        onCerrar={() => setCorteAbierto(null)}
+        onFiltrar={aplicarCorteEnTablero}
+      />
     </div>
   );
 }

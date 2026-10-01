@@ -182,6 +182,44 @@ dispara la conversación con el equipo.
 
 ---
 
+### Las tarjetas de métrica son pulsables
+
+La franja de arriba mostraba seis **números sin nombre**. Al ver “Meta 5 h hoy:
+31” lo que falta no es volver a contar 31, es **la lista de esas 31 personas**:
+es lo que va al grupo y lo que decide a quién presionar hoy. Así que cada
+tarjeta abre ese listado (`components/DetalleCorteModal.tsx`).
+
+| Tarjeta | Abre |
+|---|---|
+| En el informe | Los elegibles, ordenados por horas de hoy |
+| Con login / Sin login | Los verdes / los rojos |
+| Proyectado / hecho | Los que mandaron check-in (los que sostienen el %) |
+| **Meta 5 h hoy** | **Los que llegaron, y un salto a los que no** |
+| Meta 25 h semana | Los que están en riesgo de no cerrarla |
+
+Cada listado dice **la regla por la que está ahí** (qué 5 h significan, desde
+qué ventana), porque un listado sin explicar por qué alguien aparece se vuelve
+una acusación sin respuesta. Ordena al peor primero cuando hay que corregir
+(sin login) y al mejor primero cuando hay que perseguir (meta cumplida), y
+desempata por las horas de semana.
+
+El modal ofrece tres salidas: **Filtrar el tablero** (deja la cuadrícula
+recortada a ese grupo, con un chip en la barra de filtros que lo quita),
+**Copiar nombres** —con las horas de hoy, listo para pegar en el grupo— y el
+**salto a la contraparte** (“ver los que no llegan a 5 h”), que es la pregunta
+que sigue a la anterior.
+
+> **El número y la lista salen del mismo predicado.** `describirCorte()` /
+> `aplicarCorte()` en `lib/metricas.ts` son el único lugar que decide quién
+> entra en cada grupo, y la regla de “en riesgo” se factorizó a
+> `enRiesgoSemanal()` para que el KPI y el listado no puedan contar cosas
+> distintas. Si divergieran, “31” y una lista de 29 serían dos verdades
+> distintas y solo se notaría cuando el nombre no estuviera en el reporte.
+> Eso es exactamente lo que verifica `scripts/_verify_cortes_informe.mjs`
+> (43 casos, incluido el invariante número = largo de la lista).
+
+---
+
 ## 7. Seguridad
 
 `informe_diario` es la **única** tabla que este portal escribe, y solo a través
@@ -211,7 +249,7 @@ las RPC de `20240101000039_equipo_empowerlink_global_rpcs.sql`.
 ```powershell
 npm run build:informediario    # build -> dist/aitrainer/informediario/
 npm run check:informediario    # tsc --noEmit
-npm run test:informediario     # 74 pruebas del parser de WhatsApp (offline)
+npm run test:informediario     # 74 del parser de WhatsApp + 43 del drill-down (offline)
 npm run verify:informediario   # humo contra el proyecto real (online)
 ```
 
