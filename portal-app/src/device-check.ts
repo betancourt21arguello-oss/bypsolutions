@@ -46,11 +46,24 @@ export interface EquipoVerificacion {
   verificacion: Verificacion;
 }
 
+/**
+ * Prefijos Samsung compatibles (Galaxy S21 en adelante).
+ *
+ * El modelo NO se compara entero: se compara el PREFIJO de la gama, que es
+ * "SM-" + la letra de la familia + sus 3 digitos. Asi, "SM-S942B",
+ * "SM-S942B/DS" (el dual-SIM) y "sm-s942b" caen todos en la clave "SM-S942".
+ * Ver `normalizarModelo`.
+ *
+ * La ultima fila es la familia S26 (S942 = base, S947 = Plus, S948 = Ultra) y
+ * el S25 FE, que el navegador reporta como "SM-S942B/DS".
+ */
 const SAM_OK = new Set([
   "SM-G990", "SM-G991", "SM-G996", "SM-G998",
   "SM-S711", "SM-S721", "SM-S731", "SM-S901", "SM-S906", "SM-S908",
   "SM-S911", "SM-S916", "SM-S918", "SM-S921", "SM-S926", "SM-S928",
-  "SM-S931", "SM-S936", "SM-S937", "SM-S938", "SM-S942", "SM-S947", "SM-S948",
+  "SM-S931", "SM-S936", "SM-S937", "SM-S938",
+  // Galaxy S26 / S25 FE. El S25 FE y los dual-SIM llegan como "SM-S942B/DS".
+  "SM-S942", "SM-S947", "SM-S948",
 ]);
 const OTRAS_MARCAS: Array<[string, string]> = [
   ["MOTO", "Motorola"], ["REDMI", "Redmi"], ["XIAOMI", "Xiaomi"],
@@ -84,11 +97,27 @@ export async function detectEquipo(timeoutMs = 1500): Promise<DeviceDetection> {
   return result;
 }
 
+/**
+ * Normaliza el modelo tal y como lo reporta el navegador antes de compararlo.
+ *
+ * Samsung cuelga la variante al final del modelo: el dual-SIM es "/DS"
+ * ("SM-S942B/DS"), el de operadora "/DSN", etc. Ese sufijo no cambia la gama,
+ * asi que se corta en la primera barra. Tambien se pasa a mayusculas, porque el
+ * User-Agent puede venir en minusculas.
+ *
+ * Es lo que hace que "SM-S942B/DS", "SM-S942B" y "sm-s942b" se clasifiquen
+ * igual (prefijo "SM-S942", que esta en SAM_OK) en vez de que la barra deje el
+ * equipo fuera de la whitelist y se pierda la postulacion entera.
+ */
+export function normalizarModelo(modelo: string): string {
+  return String(modelo || "").trim().toUpperCase().split("/")[0].trim();
+}
+
 export function clasificarEquipo(modelo: string, iphone: boolean): EquipoClasificacion {
   if (iphone) return { clase: "ok", marca: "iphone", detalle: "iPhone" };
   const value = String(modelo || "").trim();
   if (!value || value.toUpperCase() === "K") return { clase: "sindato", marca: null, detalle: "" };
-  const upper = value.toUpperCase();
+  const upper = normalizarModelo(value);
   const pixel = upper.match(/PIXEL\s*(\d+)/);
   if (pixel) return Number(pixel[1]) >= 6
     ? { clase: "ok", marca: "pixel", detalle: `Pixel ${Number(pixel[1])}` }

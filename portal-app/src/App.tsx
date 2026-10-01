@@ -824,13 +824,15 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
 interface KPICardProps {
   icon: React.ReactNode;
   label: string;
+  /** Abreviatura que se ve SOLO en movil, donde `.lbl` esta oculto. */
+  short?: string;
   value: number;
   deltaUp?: { value: string };
   deltaDown?: { value: string };
   iconColor?: 'rose' | 'green' | 'blue' | 'amber';
 }
 
-function KPICard({ icon, label, value, deltaUp, deltaDown, iconColor = 'rose' }: KPICardProps) {
+function KPICard({ icon, label, short, value, deltaUp, deltaDown, iconColor = 'rose' }: KPICardProps) {
   return (
     <div className="kpi glass">
       {(deltaUp || deltaDown) && (
@@ -852,6 +854,7 @@ function KPICard({ icon, label, value, deltaUp, deltaDown, iconColor = 'rose' }:
       <div className={`ic ${iconColor}`}>{icon}</div>
       <div className="num">{value}</div>
       <div className="lbl">{label}</div>
+      {short && <div className="kpi-short" aria-hidden="true">{short}</div>}
     </div>
   );
 }
@@ -1242,25 +1245,27 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
         <KPICard
           icon={<Users className="w-5 h-5" />}
           label="Mi equipo"
+          short="Equipo"
           value={regularTeam.length}
           iconColor="rose"
         />
         <KPICard
           icon={<TrendingUp className="w-5 h-5" />}
           label="Horas totales"
+          short="Horas"
           value={totalHorasAprobadas}
           iconColor="green"
         />
         <KPICard
           icon={<Clock className="w-5 h-5" />}
           label="Horas no aprobadas"
+          short="No aprob."
           value={totalHorasNoAprobadas}
           iconColor="blue"
         />
         <button
           onClick={() => setShowDetail(showDetail === 'sin100' ? null : 'sin100')}
-          className="kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors"
-          style={{ borderColor: sin100Horas.length > 0 ? 'rgba(244,63,94,0.4)' : undefined }}
+          className={`kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors${sin100Horas.length > 0 ? ' kpi-tint-rose' : ''}`}
         >
           <div className="ic amber">
             <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
@@ -1271,14 +1276,14 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           </div>
           <div className="num">{sin100Horas.length}</div>
           <div className="lbl">Sin 100 horas</div>
+          <div className="kpi-short" aria-hidden="true">Sin 100 h</div>
           {sin100Horas.length > 0 && (
             <div className="delta" style={{ color: 'var(--accent-2)' }}>⚠</div>
           )}
         </button>
         <button
           onClick={() => setShowDetail(showDetail === 'con100' ? null : 'con100')}
-          className="kpi glass text-left cursor-pointer hover-border-green-400 transition-colors"
-          style={{ borderColor: con100Horas.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}
+          className={`kpi glass text-left cursor-pointer hover-border-green-400 transition-colors${con100Horas.length > 0 ? ' kpi-tint-green' : ''}`}
         >
           <div className="ic green">
             <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
@@ -1287,31 +1292,32 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           </div>
           <div className="num">{con100Horas.length}</div>
           <div className="lbl">Con 100 horas</div>
+          <div className="kpi-short" aria-hidden="true">Con 100 h</div>
         </button>
         <button
           onClick={() => setShowDetail(showDetail === 'enRacha' ? null : 'enRacha')}
-          className="kpi glass text-left cursor-pointer hover:border-green-400 transition-colors"
-          style={{ borderColor: !sinDatosRacha && agentesEnRacha.length > 0 ? 'rgba(52,211,153,0.4)' : undefined }}
+          className={`kpi glass text-left cursor-pointer hover:border-green-400 transition-colors${!sinDatosRacha && agentesEnRacha.length > 0 ? ' kpi-tint-green' : ''}`}
         >
           <div className="ic green">
             <Flame className="w-5 h-5" />
           </div>
           <div className="num">{rachaLoading || sinDatosRacha ? '—' : agentesEnRacha.length}</div>
           <div className="lbl">Agentes en racha</div>
+          <div className="kpi-short" aria-hidden="true">En racha</div>
           {!sinDatosRacha && !rachaLoading && agentesEnRacha.length > 0 && (
             <div className="delta">🔥</div>
           )}
         </button>
         <button
           onClick={() => setShowDetail(showDetail === 'sinRacha' ? null : 'sinRacha')}
-          className="kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors"
-          style={{ borderColor: !sinDatosRacha && agentesSinRacha.length > 0 ? 'rgba(244,63,94,0.4)' : undefined }}
+          className={`kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors${!sinDatosRacha && agentesSinRacha.length > 0 ? ' kpi-tint-rose' : ''}`}
         >
           <div className="ic amber">
             <TrendingDown className="w-5 h-5" />
           </div>
           <div className="num">{rachaLoading || sinDatosRacha ? '—' : agentesSinRacha.length}</div>
           <div className="lbl">Agentes sin racha</div>
+          <div className="kpi-short" aria-hidden="true">Sin racha</div>
           {!sinDatosRacha && !rachaLoading && agentesSinRacha.length > 0 && (
             <div className="delta down">⚠</div>
           )}
@@ -1323,8 +1329,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             se ve en ese breakpoint. */}
         <button
           onClick={() => setShowDetail(showDetail === 'sinLogin' ? null : 'sinLogin')}
-          className="kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors"
-          style={{ borderColor: !sinDatosLogin && resumenLogin.sinLogin > 0 ? 'rgba(244,63,94,0.4)' : undefined }}
+          className={`kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors${!sinDatosLogin && resumenLogin.sinLogin > 0 ? ' kpi-tint-rose' : ''}`}
         >
           <div className="ic rose">
             <AlertCircle className="w-5 h-5" />
@@ -1338,8 +1343,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
         </button>
         <button
           onClick={() => setShowDetail(showDetail === 'sinMeta' ? null : 'sinMeta')}
-          className="kpi glass text-left cursor-pointer hover:border-amber-400 transition-colors"
-          style={{ borderColor: !sinDatosLogin && resumenLogin.sinMeta > 0 ? 'rgba(251,191,36,0.4)' : undefined }}
+          className={`kpi glass text-left cursor-pointer hover:border-amber-400 transition-colors${!sinDatosLogin && resumenLogin.sinMeta > 0 ? ' kpi-tint-amber' : ''}`}
         >
           <div className="ic amber">
             <Clock className="w-5 h-5" />

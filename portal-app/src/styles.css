@@ -602,6 +602,13 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .kpi .ic.amber { background: rgba(251,191,36,.13); }
 .kpi .ic.amber svg { stroke: var(--amber); }
 
+/* Borde de acento cuando el contador tiene algo que reportar. Son clases y no
+   estilos en linea a proposito: asi el bloque de movil puede apagarlos todos
+   con una sola regla, sin !important peleando con el atributo style. */
+.kpi-tint-rose  { border-color: rgba(244,63,94,.40); }
+.kpi-tint-green { border-color: rgba(52,211,153,.40); }
+.kpi-tint-amber { border-color: rgba(251,191,36,.40); }
+
 .kpi .num { font-size: 30px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .kpi .lbl { font-size: 12.5px; color: var(--text-2); margin-top: 3px; }
 
@@ -718,12 +725,12 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 @media (max-width: 768px) {
   .kpi .kpi-short {
     display: block;
-    font-size: 9.5px;
-    font-weight: 700;
+    font-size: 10.5px;
+    font-weight: 600;
     line-height: 1;
-    letter-spacing: .01em;
-    color: var(--text-3);
-    max-width: 62px;
+    letter-spacing: .005em;
+    color: var(--text-2);
+    max-width: 78px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1647,13 +1654,51 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   .page-head h2 { font-size: 21px; }
   .page-head { margin-bottom: 18px; margin-left: 12px; padding-left: 6px; }
 
-  .kpis { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  /* KPIs: tira horizontal de contadores, minimalista.
+     En movil hay 11 tarjetas en 320px, no caben de otra forma, asi que el
+     criterio es quitar color, no quitar informacion: icono sin fondo tintado,
+     numero como protagonista, y el color reservado para lo que de verdad
+     requiere atencion (el delta ⚠ y el borde de la tarjeta con incidencias). */
+  .kpis { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   .kpis::-webkit-scrollbar { display: none; }
-  .kpi { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; }
-  .kpi .delta { position: static; top: auto; right: auto; display: inline; font-size: 12px; margin-left: 2px; line-height: 1; }
-  .kpi .ic { width: 24px; height: 24px; margin-bottom: 0; flex-shrink: 0; border-radius: 8px; }
-  .kpi .ic svg { width: 13px; height: 13px; }
-  .kpi .num { font-size: 15px; line-height: 1; }
+  .kpi { flex: 0 0 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; gap: 7px; padding: 9px 11px; }
+  .kpi .delta { position: static; top: auto; right: auto; display: inline; font-size: 11px; margin-left: 1px; line-height: 1; }
+  .kpi .num { font-size: 16px; line-height: 1; letter-spacing: -.02em; }
+
+  /* Icono plano: sin caja de color. El `stroke` neutral mantiene los cuatro
+     tonos distinguibles por FORMA (check, aviso, rayas, grafico) sin gritar.
+     Se usa --text-2 y no --text-3 porque en tema oscuro --text-3 (#6B7488) deja
+     el glifo en ~3.3:1, por debajo del 4.5:1 de AA; --text-2 gris neutro lo deja
+     legible en los dos temas sin reintroducir color.
+
+     La especificidad tiene que GANAR a `.kpi .ic.rose svg` (0,3,1), que existe
+     mas arriba: un media query NO anade especificidad, asi que `.kpi .ic svg`
+     (0,2,1) se perderia y los iconos saldrian igual de saturados. Por eso se
+     replica el bloque de las cuatro clases de color. */
+  .kpi .ic,
+  .kpi .ic.rose,
+  .kpi .ic.green,
+  .kpi .ic.blue,
+  .kpi .ic.amber {
+    width: 18px;
+    height: 18px;
+    margin-bottom: 0;
+    flex-shrink: 0;
+    border-radius: 0;
+    background: none !important;
+  }
+  .kpi .ic svg,
+  .kpi .ic.rose svg,
+  .kpi .ic.green svg,
+  .kpi .ic.blue svg,
+  .kpi .ic.amber svg { width: 15px; height: 15px; stroke: var(--text-2); }
+
+  /* El borde de acento se apaga en la tira: 5 tarjetas con borde de color
+     seguidas se leen como alarma en todas, que es justo lo que no es. */
+  .kpi.kpi-tint-rose,
+  .kpi.kpi-tint-green,
+  .kpi.kpi-tint-amber { border-color: var(--border); }
+
   .kpi .lbl { display: none; }
 
   .aff { padding: 17px; margin-bottom: 16px; }

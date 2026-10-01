@@ -5,6 +5,27 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
+// v2.5.1: TRES CAMBIOS PEDIDOS EL 2026-10-01.
+//
+// 1. EQUIPO. El Galaxy que el navegador reporta como "SM-S942B/DS" (Galaxy S26
+//    o S25 FE, dual-SIM) ya no depende de que el sufijo de variante no rompa la
+//    comparacion. Se normaliza el modelo antes de clasificarlo (se corta en "/"
+//    y se pasa a mayusculas), asi que "SM-S942B/DS", "SM-S942B" y "sm-s942b"
+//    caen en el mismo prefijo "SM-S942", que esta en la whitelist. Ver
+//    `normalizarModelo` en device-check.ts.
+//
+// 2. COOKIES. El portal de EmpowerLink, servido por el proxy /empowerlink/*,
+//    enviaba a su Supabase la evidencia 'cookies_registro' SIN haber mostrado
+//    banner (el banner vivia en assets/js/analytics.js, que el proxy no sirve
+//    por pedido del cliente). Ahora el bridge inyectado muestra un aviso de
+//    cookies y SOLO deja pasar esa evidencia si el usuario acepta de forma
+//    explicita; sin decision, no se firma nada.
+//
+// 3. WHITELIST DEL PORTAL. El proxy garantiza que la lista de equipos del
+//    portal (el objeto SAM_OK, inline en validacion.html y mantenido por el
+//    cliente) incluya siempre la familia S942/S947/S948, para no depender de
+//    que se acuerden de anadir el modelo al otro lado.
+//
 // v2.5.0: DOS CAMBIOS EN EL PASO 5 Y EL 6 DEL FORMULARIO.
 //
 // 1. Ya NO se le entrega ningun PDF al candidato. Se quitan las cuatro cosas que
@@ -70,7 +91,7 @@
 //
 // Además, la pantalla `done` ahora ofrece el portal siempre, no solo cuando se
 // logró persistir el marcado de cuenta creada.
-export const APP_VERSION = "v2.5.0-20261001";
+export const APP_VERSION = "v2.5.1-20261001";
 
 
 // Build timestamp (auto-generated, do not modify)

@@ -70,13 +70,17 @@ const PREFIX = "/empowerlink";
 //   - Ninguna pagina de la allowlist llama a `reabrirCookies()` ni tiene
 //     enlace "Configuracion de cookies": eso solo esta en el sitio
 //     principal del cliente, que este proxy no sirve.
-//   - El aviso de cookies desaparece con el archivo, que es lo correcto:
-//     aqui no queda ningun pixel al que haya que consentir.
+//   - El aviso de cookies desaparece con el archivo (el banner vivia ahi).
+//     Pero registro.html SEGUIA enviando a su Supabase la evidencia
+//     `evidencia-consentimiento` (tipo 'cookies_registro') como si el usuario
+//     hubiera aceptado: se firmaba un consentimiento que nadie dio. El bridge
+//     inyectado ahora muestra un aviso de cookies propio y NO deja pasar esa
+//     llamada salvo que el usuario acepte de forma explicita. Ver el bloque de
+//     consentimiento en `aitrainer/apply/assistant/bridge.ts`.
 //   - `EL_COOKIES_VERSION` lo leia registro.html al invocar
-//     `evidencia-consentimiento` (tipo 'cookies_registro'), pero con
-//     fallback `|| 'cookies-v1'`, asi que no rompe. OJO: eso significa que
-//     su Supabase sigue recibiendo un registro de consentimiento de
-//     cookies sin que se haya mostrado banner. Conviene avisarselo.
+//     `evidencia-consentimiento`; con el bridge, esa llamada solo viaja si el
+//     usuario acepto. Si no decide, no se registra nada (y no se pierde nada:
+//     aqui no queda ningun pixel que consentir).
 //
 // Decision, no efecto colateral
 // -----------------------------
@@ -211,6 +215,38 @@ function isAllowed(rel) {
   return ALLOWED_PAGES.has(rel);
 }
 
+// ============================================================
+// MODELOS SAMSUNG GARANTIZADOS
+// ------------------------------------------------------------
+// La validacion del equipo del portal vive INLINE en validacion.html, dentro
+// de un objeto `SAM_OK`. Es codigo del cliente y puede cambiar sin avisarnos,
+// asi que este proxy GARANTIZA que la familia S942/S947/S948 (Galaxy S26 y el
+// S25 FE, que el navegador reporta como "SM-S942B/DS") este siempre permitida.
+// Un equipo de esa gama bloqueado por una lista desactualizada cuesta la
+// postulacion entera, y el candidato no puede arreglarlo desde el formulario.
+//
+// El portal compara el PREFIJO ("SM-" + letra + 3 digitos), asi que
+// "SM-S942", "SM-S942B" y "SM-S942B/DS" caen todos en la misma clave. Basta
+// con que la clave este.
+//
+// Se inyectan justo despues de la llave de apertura: en un objeto literal las
+// claves repetidas son validas (gana la ultima, con el mismo valor), asi que
+// si el portal ya las trae -como hoy- esto no cambia nada, y si dejara de
+// traerlas quedan cubiertas igual.
+//
+// Si el HTML no trae `SAM_OK = {`, no se toca nada: no inventamos un parser de
+// su app.
+// ============================================================
+const MODELOS_SAMSUNG_GARANTIZADOS =
+  "'SM-S942':'galaxy','SM-S947':'galaxy','SM-S948':'galaxy',";
+
+function garantizarWhitelistPortal(html) {
+  if (html.indexOf("SAM_OK") === -1) return html;
+  return html.replace(/SAM_OK(\s*)=(\s*)\{/, function (m) {
+    return m + " " + MODELOS_SAMSUNG_GARANTIZADOS;
+  });
+}
+
 /**
  * Reescribe el HTML servido para que siga funcionando bajo /empowerlink/*.
  * Todo lo que no sea estrictamente necesario se deja intacto.
@@ -264,6 +300,11 @@ function rewriteHtml(html) {
       "<!-- analytics.js no se sirve bajo este dominio (BLOQUEAR_ANALYTICS) -->"
     );
   }
+
+  // 3d) La whitelist de equipos del portal. La lista la mantiene el cliente
+  //     inline en validacion.html; aqui se GARANTIZA que la familia S942/S947/
+  //     S948 este siempre. Ver MODELOS_SAMSUNG_GARANTIZADOS.
+  out = garantizarWhitelistPortal(out);
 
   // 4) Inyectamos el bridge antes de cerrar el body.
   const tag = "<script data-byp-bridge>\n" + BRIDGE_SOURCE + "\n</script>";

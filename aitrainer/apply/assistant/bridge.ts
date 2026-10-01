@@ -443,6 +443,103 @@ export const BRIDGE_SOURCE = String.raw`
     b.addEventListener('click', function () { post({ kind: 'submitted' }); }, true);
   }
 
+  // --- Consentimiento de cookies ---------------------------------------
+  // El banner de cookies del portal venia DENTRO de assets/js/analytics.js,
+  // que este proxy no sirve (ver BLOQUEAR_ANALYTICS en functions/empowerlink).
+  // Sin ese archivo no corre ningun pixel, pero registro.html seguia enviando a
+  // su Supabase la evidencia 'cookies_registro' como si el usuario hubiera
+  // aceptado. Eso es firmar un consentimiento que nadie dio.
+  //
+  // Desde aqui: se muestra un aviso de cookies propio y esa evidencia SOLO
+  // viaja si el usuario acepta de forma explicita. La decision se recuerda en
+  // localStorage, que es el mismo origen para el iframe y la pagina padre.
+  var CLAVE_CONSENT = 'byp_cookies_consent';
+  function consentLeer() {
+    try { return localStorage.getItem(CLAVE_CONSENT); } catch (e) { return null; }
+  }
+  function consentGuardar(v) {
+    try { localStorage.setItem(CLAVE_CONSENT, v); } catch (e) {}
+  }
+
+  // Envuelve el cliente de Supabase del portal para no dejar pasar la evidencia
+  // de consentimiento de cookies sin decision del usuario. Todo lo demas
+  // (aviso-firma, RPC del flujo) pasa intacto.
+  function vigilarConsentimiento() {
+    var sb = window.sb;
+    if (!sb || !sb.functions || typeof sb.functions.invoke !== 'function') return false;
+    if (sb.functions.invoke.__bypConsent) return true;
+    var orig = sb.functions.invoke.bind(sb.functions);
+    var envuelto = function (fn, opts) {
+      try {
+        var body = opts && opts.body;
+        if (fn === 'evidencia-consentimiento' && body && body.tipo === 'cookies_registro' && consentLeer() !== 'accepted') {
+          // No se firma: el usuario no acepto (todavia) las cookies.
+          return Promise.resolve({ data: null, error: null, skipped: 'byp-consent' });
+        }
+      } catch (e) {}
+      return orig(fn, opts);
+    };
+    envuelto.__bypConsent = true;
+    sb.functions.invoke = envuelto;
+    return true;
+  }
+
+  // Engancha un hijo al padre con lo que haya disponible. El DOM del portal es
+  // real, pero el bridge tambien corre en simuladores de DOM con menos API, y
+  // el aviso de cookies es una mejora: no puede tumbar el resto del bridge.
+  function adjuntar(padre, hijo) {
+    if (!padre) return false;
+    try {
+      if (typeof padre.appendChild === 'function') { padre.appendChild(hijo); return true; }
+      if (typeof padre.insertBefore === 'function') { padre.insertBefore(hijo, null); return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function bannerCookies() {
+    try {
+      if (consentLeer()) return;
+      if (!document.getElementById || document.getElementById('byp-ck')) return;
+      var caja = document.createElement('div');
+      caja.id = 'byp-ck';
+      caja.setAttribute('role', 'dialog');
+      caja.setAttribute('aria-label', 'Cookies');
+      caja.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#fff;color:#241F52;box-shadow:0 -10px 34px rgba(12,9,32,.3);padding:14px 16px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center';
+      var txt = document.createElement('div');
+      txt.style.cssText = 'flex:1 1 260px;max-width:560px';
+      txt.innerHTML = '<b>Cookies</b><br>Esta pagina no carga pixeles de seguimiento ni publicidad. Solo usamos las cookies necesarias para completar tu registro.';
+      var ok = document.createElement('button');
+      ok.type = 'button';
+      ok.textContent = 'Aceptar';
+      ok.style.cssText = 'border:0;border-radius:10px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer;background:#241F52;color:#fff';
+      var min = document.createElement('button');
+      min.type = 'button';
+      min.textContent = 'Solo las necesarias';
+      min.style.cssText = 'border:1px solid #C9C5DE;border-radius:10px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#241F52';
+      function cerrar(v) {
+        consentGuardar(v);
+        try { if (caja.parentNode && typeof caja.parentNode.removeChild === 'function') caja.parentNode.removeChild(caja); } catch (e) {}
+      }
+      ok.addEventListener('click', function () { cerrar('accepted'); });
+      min.addEventListener('click', function () { cerrar('minimal'); });
+      adjuntar(caja, txt);
+      adjuntar(caja, ok);
+      adjuntar(caja, min);
+      adjuntar(document.body || document.documentElement, caja);
+    } catch (e) {}
+  }
+
+  function iniciarConsentimiento() {
+    bannerCookies();
+    vigilarConsentimiento();
+    // El portal crea su cliente de Supabase en su propio script; si por lo que
+    // sea todavia no existe cuando corremos, se reintenta un momento y ya.
+    var n = 0;
+    var iv = setInterval(function () {
+      if (vigilarConsentimiento() || ++n > 40) clearInterval(iv);
+    }, 150);
+  }
+
   // --- Arranque -------------------------------------------------------
   function boot() {
     post({ kind: 'ready', page: location.pathname });
@@ -453,6 +550,7 @@ export const BRIDGE_SOURCE = String.raw`
     // para que el coach siga la pantalla sin un observer por cada pantalla.
     arrancarSondeo();
     vigilarContrasena();
+    iniciarConsentimiento();
 
     window.addEventListener('message', function (ev) {
       if (ev.origin !== location.origin) return;
