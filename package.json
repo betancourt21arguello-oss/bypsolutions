@@ -46,6 +46,8 @@
     "build:informediario": "vite build --config vite.informediario.config.ts",
     "check:informediario": "tsc -p aitrainer/informediario/tsconfig.json --noEmit",
     "test:informediario": "node scripts/_test_checkin_parser.mjs && node scripts/_verify_cortes_informe.mjs && node scripts/_verify_corte_dia.mjs",
+    "test:portal-app": "node scripts/_test_login_hoy.mjs",
+    "verify:login-hoy": "node scripts/_verify_login_hoy_live.mjs",
     "verify:informediario": "node scripts/_verify_informe_live.mjs",
     "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.ingreso.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && npm run build:quiz && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.informediario.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js",
     "data:firebaseai": "node scripts/firebaseai/collect.cjs",

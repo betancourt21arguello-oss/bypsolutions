@@ -689,6 +689,47 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .lead .meta span { font-size: 12px; color: var(--text-3); }
 .lead .btn-ghost { min-height: 36px; padding: 7px 13px; flex-shrink: 0; }
 
+/* Chips agrupados de una fila .lead (login de hoy + estado del flags). En
+   móvil se apilan y se alinean a la derecha para no empujar el nombre. */
+.lead-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 560px) {
+  .lead { flex-wrap: wrap; }
+  .lead-chips { width: 100%; justify-content: flex-start; padding-left: 53px; }
+}
+
+/* Pie de la tarjeta de login: declara el denominador. Sin el, "sin login: 3"
+   no se puede defender en una reunión. */
+.login-foot {
+  margin: -8px 0 22px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* Abreviado de las tarjetas de login. Solo existe en móvil, donde .kpi .lbl
+   está oculto y 11 números sueltos no dicen nada. En escritorio se oculta. */
+.kpi-short { display: none; }
+@media (max-width: 768px) {
+  .kpi .kpi-short {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: .01em;
+    color: var(--text-3);
+    max-width: 62px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .av2 {
   width: 40px;
   height: 40px;
@@ -1129,6 +1170,271 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .mat-sub { font-size: 14px; color: var(--m-text-2); margin-top: 4px; }
 
 .mat-stack { display: flex; flex-direction: column; gap: 18px; }
+
+/* ============================================================
+   GUÍAS DE ENVÍO (mini programa)
+   Se apoya en los tokens --m-* que define .matsec, así que hereda el
+   sub-tema azul sin declarar ni un color propio.
+   ============================================================ */
+.guias {
+  background: var(--m-surface);
+  border: 1px solid var(--m-border);
+  border-radius: 20px;
+  padding: 22px;
+  margin-bottom: 18px;
+  box-shadow: var(--m-shadow-sm);
+}
+.guias-head { display: flex; align-items: center; gap: 13px; margin-bottom: 18px; }
+.guias-head-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--m-accent-soft);
+  color: var(--m-accent-deep);
+  flex-shrink: 0;
+}
+.guias-head-badge svg { width: 22px; height: 22px; stroke: currentColor; }
+.guias-title { font-size: 19px; font-weight: 800; letter-spacing: -.01em; color: var(--m-text); }
+.guias-sub { font-size: 13.5px; color: var(--m-text-2); margin-top: 3px; }
+
+.guias-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.guias-search { position: relative; flex: 1; min-width: 220px; }
+.guias-search input {
+  width: 100%;
+  padding: 13px 40px 13px 40px;
+  border-radius: 14px;
+  border: 1px solid var(--m-border-strong);
+  background: #fff;
+  color: var(--m-text);
+  font-size: 16px; /* por debajo de 16px iOS hace zoom al enfocar */
+  font-family: inherit;
+}
+.guias-search input:focus {
+  outline: 2px solid var(--m-accent);
+  outline-offset: 1px;
+  border-color: var(--m-accent);
+}
+.guias-search-ic {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 17px;
+  height: 17px;
+  color: var(--m-text-3);
+  pointer-events: none;
+}
+.guias-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--m-text-3);
+  cursor: pointer;
+}
+.guias-search-clear:hover { background: var(--m-accent-soft-2); color: var(--m-text); }
+
+.guias-count { font-size: 12.5px; color: var(--m-text-2); margin-bottom: 12px; }
+.guias-vacio { font-size: 13.5px; color: var(--m-text-2); padding: 18px 2px; }
+
+.guias-aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 13px;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.guias-aviso.ok { color: #047857; background: #D1FAE5; border: 1px solid #A7F3D0; }
+.guias-aviso.error { color: #BE123C; background: #FFE4E6; border: 1px solid #FBCDD6; }
+
+.guias-error {
+  background: #FFF1F3;
+  border: 1px solid #FBCDD6;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.guias-error p { font-size: 13px; color: #BE123C; margin-bottom: 10px; }
+.guias-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid #FBCDD6;
+  background: #fff;
+  color: #BE123C;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.guias-retry:hover { background: #FFE4E6; }
+
+.guias-fallback {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 11px 18px;
+  border-radius: 14px;
+  background: var(--m-accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.guias-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+.guiacard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-radius: 16px;
+}
+/* El estado no depende solo del color: el borde pasa a verde Y el botón
+   cambia de texto, así que se lee sin distinguir verde de gris. */
+.guiacard.done { background: #F0FDF4; border-color: #86EFAC; }
+.guiacard-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.guiacard-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--m-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.guiacard-guia {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  color: var(--m-accent-deep);
+  background: var(--m-accent-soft-2);
+  border: 1px solid var(--m-border);
+  border-radius: 8px;
+  padding: 2px 8px;
+  user-select: all;
+}
+
+.guiacard-meta { display: flex; gap: 18px; flex-wrap: wrap; }
+.guiacard-meta dt {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  font-weight: 700;
+  color: var(--m-text-3);
+}
+.guiacard-meta dd { font-size: 13px; color: var(--m-text); margin: 0; }
+
+.guiacard-dir {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border-strong);
+  background: #fff;
+  color: var(--m-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.guiacard-dir:disabled { opacity: .5; cursor: default; }
+
+.guiacard-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.guiacard-zoom { text-decoration: none; }
+.guiacard-sinlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 12.5px;
+  color: var(--m-text-3);
+  font-style: italic;
+}
+/* Fila propia y ancho completo: objetivo táctil de 44px, se usa con el dedo. */
+.guiacard-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1 1 100%;
+  min-height: 44px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--m-border-strong);
+  background: #fff;
+  color: var(--m-text);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.guiacard-toggle:hover { border-color: var(--m-accent); }
+.guiacard-toggle:disabled { opacity: .6; cursor: progress; }
+.guiacard-toggle.on {
+  background: #D1FAE5;
+  border: 2px solid #059669;
+  color: #047857;
+}
+.guiacard-com { flex: 0 0 auto; }
+
+.guiacard-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid var(--m-accent);
+  border-radius: 14px;
+}
+.guiacard-editor textarea {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--m-border-strong);
+  padding: 10px 12px;
+  font-size: 16px; /* idem: iOS no debe hacer zoom */
+  font-family: inherit;
+  color: var(--m-text);
+  resize: vertical;
+}
+.guiacard-editor textarea:focus { outline: 2px solid var(--m-accent); outline-offset: 1px; }
+.guiacard-editor-row { display: flex; align-items: center; gap: 8px; }
+.guiacard-counter { flex: 1; font-size: 11.5px; color: var(--m-text-3); }
+
+.guiacard-note {
+  font-size: 13px;
+  color: var(--m-text-2);
+  background: var(--m-accent-soft-2);
+  border-left: 3px solid var(--m-accent);
+  border-radius: 0 10px 10px 0;
+  padding: 8px 12px;
+}
+
+@media (max-width: 640px) {
+  .guias { padding: 16px; border-radius: 18px; }
+  .guias-toolbar { flex-direction: column; align-items: stretch; }
+  /* La barra inferior fija no debe tapar la última tarjeta. */
+  .guias-list { padding-bottom: 8px; }
+}
 
 .matcat {
   background: var(--m-surface);
@@ -2439,3 +2745,14 @@ html[data-theme="light"] .agent-actions .toggle.off { color: #4B5563; }
 html[data-theme="light"] .agent-note { color: #475569; }
 html[data-theme="light"] .agent-note strong { color: #0F172A; }
 html[data-theme="light"] .agent-note > span { color: #475569; }
+
+/* ============================================================
+   LOGIN DE HOY (Panel / Mi equipo) · contraste en tema claro
+   --text-3 queda en 3.1:1 sobre fondo claro, por debajo del 4.5:1 de AA,
+   igual que en la vista Global. Los chips con fondo tintado también.
+   ============================================================ */
+html[data-theme="light"] .login-foot { color: #5A6274; }
+html[data-theme="light"] .lead-chips .chip.green { color: #047857; background: #D1FAE5; }
+html[data-theme="light"] .lead-chips .chip.rose { color: #BE123C; background: #FFE4E6; }
+html[data-theme="light"] .lead-chips .chip.blue { color: #1D4ED8; background: #DBEAFE; }
+html[data-theme="light"] .lead-chips .chip.amber { color: #B45309; background: #FEF3C7; }

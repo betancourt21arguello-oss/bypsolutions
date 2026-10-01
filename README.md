@@ -179,11 +179,95 @@ dist/
 └── ...
 ```
 
+## Mini programa "Guías de envío" (portal-app → Materiales)
+
+Lista las 68 guías de la hoja `#de guias` con buscador, link de Zoom y marcado de recibido.
+Escribe en la misma hoja que edita el equipo a mano, mediante un Apps Script propio.
+
+**Ojo con el ID de la hoja:** `1ezbA9CHXicd8oBzYzsFjy8FV7slckxuv-tGvEa2Hux8`, con
+j **minúscula** en `Fjy8`. En mayúscula (`FJy8`) Google responde **404**, que parece un
+problema de permisos y hace perder horas.
+
+### Por qué hace falta el Apps Script
+
+- La columna F es un `HYPERLINK`. `gviz` y `export?format=csv` devuelven el **texto** de la
+  celda (`Rastrear Envío` / `No encontrado en DB`), nunca el destino, así que sin
+  `getRichTextValue()`/`getFormula()` el front no puede abrir el link de Zoom.
+- Compartir la hoja como editor **no** habilita escritura desde el navegador: la API de
+  Sheets es de servidor.
+
+### Despliegue
+
+1. Crear un proyecto de Apps Script **nuevo** (no reutilizar
+   `scripts/google-apps-script/Code.gs`, que es de otro dominio: `syncRecruits`).
+2. Pegar `scripts/guias-envio-apps-script/Code.gs`.
+3. Abrir **⚙ Configuración del proyecto → Propiedades de secuencia de comandos** y crear
+   `GUIAS_TOKEN` con un valor largo y aleatorio.
+4. Guardar el proyecto, ejecutar `setTokenOnce()` **una sola vez** y después borrar o vaciar
+   esa función: es el único momento en que el token queda en el historial.
+5. **Implementar → Nueva implementación → Aplicación web**:
+   - Ejecutar como: **Yo (la cuenta propietaria)**
+   - Acceso: **Cualquiera**
+6. Copiar la URL `/exec` a `VITE_GUIAS_GAS_URL` y el token a `VITE_GUIAS_GAS_TOKEN`
+   (en `.env` local y en las variables del build de `portal-app`).
+
+### Smoke test del despliegue
+
+```bash
+GAS_URL="https://script.google.com/macros/s/.../exec"
+TOKEN="el-valor-de-GUIAS_TOKEN"
+
+# Lectura con token válido
+curl "$GAS_URL?action=filas&token=$TOKEN"
+
+# Lectura con token inválido -> { ok:false, error:'token invalido' }
+curl "$GAS_URL?action=filas&token=churro"
+
+# Marcado: columna I = SI  (verificar en la hoja)
+curl -X POST "$GAS_URL" --data-urlencode \
+  "payload={\"token\":\"$TOKEN\",\"fila\":2,\"recibido\":\"SI\"}"
+
+# Comentario: columna H
+curl -X POST "$GAS_URL" --data-urlencode \
+  "payload={\"token\":\"$TOKEN\",\"fila\":2,\"comentario\":\"entregado en persona\"}"
+
+# Guardas: fila 1, fila 99999 y recibido arbitrario deben RECHAZARSE
+curl -X POST "$GAS_URL" --data-urlencode "payload={\"token\":\"$TOKEN\",\"fila\":1,\"recibido\":\"SI\"}"
+curl -X POST "$GAS_URL" --data-urlencode "payload={\"token\":\"$TOKEN\",\"fila\":99999,\"recibido\":\"SI\"}"
+curl -X POST "$GAS_URL" --data-urlencode "payload={\"token\":\"$TOKEN\",\"fila\":2,\"recibido\":\"SI'; DROP\"}"
+```
+
+También conviene confirmar que la respuesta llega con `Access-Control-Allow-Origin: *`
+(Apps Script lo manda en `ContentService`). Si no llegara, el fallback estándar es JSONP
+envuelto en un callback (`?callback=`).
+
+### Riesgos conocidos
+
+- **El GAS queda como endpoint público**, mitigado por el token en las tres operaciones
+  (lectura incluida). Para rotarlo: cambiar la Script Property y las dos variables de entorno.
+- **El GAS escribe con la cuenta del dueño.** Si esa persona sale de la organización, el
+  mini programa deja de poder escribir (seguirá leyendo).
+- **La hoja la edita gente a mano.** H e I se escriben celda a celda por fila, nunca por
+  rango, y el front aplica la fila que devuelve el GAS, no su propio estado local.
+
+### Sin credenciales
+
+`VITE_GUIAS_GAS_URL` o `VITE_GUIAS_GAS_TOKEN` vacíos: la lista **no** se renderiza y se
+muestra una tarjeta con el enlace directo a la hoja. Es una degradación a propósito.
+
+### PWA
+
+Todo el código nuevo entra en el bundle de Vite (`assets/*.js`, hash en el nombre), que
+`public/sw.js` ya sirve network-first. **No** hay que tocar `public/sw.js` ni
+`vite.portal-app.config.ts`; solo subir `CACHE_NAME` si algún día se toca `public/`.
+
 ## Comandos Útiles
 
 - `npm run build:gana-con-ia` - Construye solo el módulo gana-con-ia
 - `npm run build:vendedor` - Construye el módulo vendedor
 - `npm run build:reclutador` - Construye el módulo reclutador
+- `npm run build:portal-app` - Construye el portal (config de producción)
+- `npm run test:portal-app` - Pruebas de la lógica pura de login de hoy
 - `npm run lint` - Ejecuta linting en todos los módulos
 - `npm run typecheck` - Verifica tipos en todos los módulos
 

@@ -42,10 +42,22 @@ import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern'
 import {
   construirRachaMap,
   tieneRacha,
+  normalizarNombre,
+  META_DIARIA_HORAS,
   DIAS_HISTORIAL_RACHA,
   type RachaInfo,
   type SnapshotRow,
 } from './lib/racha';
+import { useLoginHoy } from './hooks/useLoginHoy';
+import {
+  construirLoginHoy,
+  cruzarHeadmount,
+  sinLogin as filtrarSinLogin,
+  sinMeta as filtrarSinMeta,
+  noEncontrados,
+  type LoginHoyMiembro,
+} from './lib/loginHoy';
+import MaterialesGuias from './components/MaterialesGuias';
 
 const BUILD_VERSION = '2026-09-22-v3.6';
 const APP_VERSION = '3.6';
@@ -849,7 +861,13 @@ interface DashboardProps {
   onOpenLeaderboard: () => void;
 }
 
-function EquipoPreview({ team }: { team: EquipoMember[] }) {
+function EquipoPreview({
+  team,
+  loginMap,
+}: {
+  team: EquipoMember[];
+  loginMap: Map<string, LoginHoyMiembro>;
+}) {
   const [expanded, setExpanded] = useState(false);
   const PREVIEW_COUNT = 5;
   const previewTeam = expanded ? team : team.slice(0, PREVIEW_COUNT);
@@ -883,7 +901,11 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
         />
       ) : (
         <div>
-          {previewTeam.map((member, idx) => (
+          {previewTeam.map((member, idx) => {
+            // Un nombre que no cruza con podio_hoy ni con el parte queda
+            // `undefined`: se declara fuera del conteo, no como "sin login".
+            const hoy = loginMap.get(normalizarNombre(member.nombre));
+            return (
             <div key={member.nombre} className="lead">
               <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
                 {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
@@ -897,11 +919,27 @@ function EquipoPreview({ team }: { team: EquipoMember[] }) {
                   {member.flag ? ` · ${member.flag}` : ''}
                 </span>
               </div>
-              <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
-                {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
-              </span>
+              <div className="lead-chips">
+                {hoy?.tieneHeadmount && (
+                  <span
+                    className={`chip ${hoy.tieneCheckin || hoy.horasHoy > 0 ? 'green' : 'rose'}`}
+                    title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}`}
+                  >
+                    {hoy.tieneCheckin || hoy.horasHoy > 0 ? 'Con login' : 'Sin login'}
+                  </span>
+                )}
+                {hoy?.tieneHeadmount && (
+                  <span className="chip blue">
+                    {hoy.horasHoy.toFixed(1)} / {META_DIARIA_HORAS} h
+                  </span>
+                )}
+                <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
+                  {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
+                </span>
+              </div>
             </div>
-          ))}
+            );
+          })}
           {!expanded && hiddenCount > 0 && (
             <div className="text-center text-xs text-slate-500 mt-2">
               +{hiddenCount} más — presiona "Ver todos" para expandir
@@ -987,7 +1025,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
-  const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | 'enRacha' | 'sinRacha' | null>(null);
+  const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | 'enRacha' | 'sinRacha' | 'sinLogin' | 'sinMeta' | null>(null);
   const { leaders } = useLeaderboard();
   const {
     regularTeam,
@@ -1017,6 +1055,49 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   );
   // Sin snapshots no se puede calcular la racha: los KPIs muestran "—".
   const sinDatosRacha = !rachaLoading && snapshots.length === 0;
+
+  // LOGIN DE HOY: "quién entró hoy" + meta de 5 h.
+  // El roster (regularTeam, de get_equipo) NO trae tiene_headmount: se cruza
+  // contra el global. El hook solo lee las dos fuentes de datos de HOY.
+  const { data: loginHoy, loading: loginLoading } = useLoginHoy();
+  const { team: equipoGlobal } = useEquipoGlobal();
+  const loginMap = useMemo(() => {
+    const headmount = cruzarHeadmount(
+      regularTeam.map((m) => m.nombre),
+      equipoGlobal
+    );
+    const out = new Map<string, LoginHoyMiembro>();
+    for (const m of regularTeam) {
+      const k = normalizarNombre(m.nombre);
+      out.set(k, {
+        nombre: m.nombre,
+        tieneHeadmount: headmount.get(k) ?? false,
+        horasHoy: loginHoy.horasPorNombre.get(k) ?? 0,
+        tieneCheckin: loginHoy.checkinPorNombre.get(k) ?? false,
+      });
+    }
+    return out;
+  }, [regularTeam, equipoGlobal, loginHoy]);
+
+  const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
+  const resumenLogin = useMemo(() => construirLoginHoy(miembrosLogin), [miembrosLogin]);
+  const faltantesLogin = useMemo(() => filtrarSinLogin(miembrosLogin), [miembrosLogin]);
+  const faltantesMeta = useMemo(() => filtrarSinMeta(miembrosLogin), [miembrosLogin]);
+
+  // Sin roster, o con el roster todavía cargando, los contadores no significan
+  // nada: la tarjeta muestra "—" y NO se pinta la alerta (un 0 en rojo a las 8
+  // de la mañana sería una incidencia que no existe).
+  const sinDatosLogin = teamLoading || loginLoading || regularTeam.length === 0;
+
+  // Nombres que no cruzaron: se loguean para diagnosticar un eventual desajuste
+  // de escritura entre podio_hoy y equipo_empowerlink. No son incidencias.
+  useEffect(() => {
+    if (sinDatosLogin) return;
+    const perdidos = noEncontrados(miembrosLogin, loginHoy.vistos);
+    if (perdidos.length > 0) {
+      console.warn('[login-hoy] sin fila en podio_hoy ni en el parte:', perdidos);
+    }
+  }, [sinDatosLogin, miembrosLogin, loginHoy.vistos]);
 
   // La alerta urgente solo aplica a agentes CON flag bloqueante Y con 100 horas
   // aprobadas o más: los agentes por debajo de 100 h NO disparan la alerta.
@@ -1133,6 +1214,30 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
         </div>
       )}
 
+      {/* Sin roster o sin datos de hoy no hay alerta: un 0 en rojo a las 8 de la
+          mañana sería una incidencia que no existe. El contador queda en "—". */}
+      {!sinDatosLogin && resumenLogin.sinLogin > 0 && (
+        <div className="urgent-alert" role="alert" aria-live="assertive">
+          <div className="urgent-alert-head">
+            <span className="urgent-dot" />
+            <strong>Sin login hoy</strong>
+            <span className="urgent-count">{resumenLogin.sinLogin}</span>
+          </div>
+          <ul className="urgent-list">
+            {faltantesLogin.map((m) => (
+              <li key={m.nombre} className="urgent-item">
+                <span className="urgent-name">{m.nombre}</span>
+                <span className="urgent-flag">Sin check-in y sin horas</span>
+              </li>
+            ))}
+          </ul>
+          <p className="urgent-foot">
+            Sin check-in y sin producción registrada hoy. Si alguno está trabajando, que avise su
+            check-in en el grupo: la tarjeta lo recounta sin marcar nada.
+          </p>
+        </div>
+      )}
+
       <div className="kpis">
         <KPICard
           icon={<Users className="w-5 h-5" />}
@@ -1211,7 +1316,70 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             <div className="delta down">⚠</div>
           )}
         </button>
+
+        {/* --- Login de hoy (portal-app/src/lib/loginHoy.ts) ---
+            En móvil (.kpi .lbl está oculto) los 11 contadores son números sueltos
+            sin contexto, así que cada tarjeta nueva lleva un abreviado que solo
+            se ve en ese breakpoint. */}
+        <button
+          onClick={() => setShowDetail(showDetail === 'sinLogin' ? null : 'sinLogin')}
+          className="kpi glass text-left cursor-pointer hover:border-rose-400 transition-colors"
+          style={{ borderColor: !sinDatosLogin && resumenLogin.sinLogin > 0 ? 'rgba(244,63,94,0.4)' : undefined }}
+        >
+          <div className="ic rose">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <div className="num">{sinDatosLogin ? '—' : resumenLogin.sinLogin}</div>
+          <div className="lbl">Sin login hoy</div>
+          <div className="kpi-short" aria-hidden="true">Sin login</div>
+          {!sinDatosLogin && resumenLogin.sinLogin > 0 && (
+            <div className="delta down">⚠</div>
+          )}
+        </button>
+        <button
+          onClick={() => setShowDetail(showDetail === 'sinMeta' ? null : 'sinMeta')}
+          className="kpi glass text-left cursor-pointer hover:border-amber-400 transition-colors"
+          style={{ borderColor: !sinDatosLogin && resumenLogin.sinMeta > 0 ? 'rgba(251,191,36,0.4)' : undefined }}
+        >
+          <div className="ic amber">
+            <Clock className="w-5 h-5" />
+          </div>
+          <div className="num">{sinDatosLogin ? '—' : resumenLogin.sinMeta}</div>
+          <div className="lbl">Sin cumplir la meta</div>
+          <div className="kpi-short" aria-hidden="true">Sin meta</div>
+          {!sinDatosLogin && resumenLogin.sinMeta > 0 && (
+            <div className="delta down">⚠</div>
+          )}
+        </button>
+        <div className="kpi glass">
+          <div className="ic green">
+            <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </div>
+          <div className="num">{sinDatosLogin ? '—' : resumenLogin.conLogin}</div>
+          <div className="lbl">Con login hoy</div>
+          <div className="kpi-short" aria-hidden="true">Con login</div>
+        </div>
+        <div className="kpi glass">
+          <div className="ic green">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div className="num">{sinDatosLogin ? '—' : resumenLogin.conMeta}</div>
+          <div className="lbl">Meta {META_DIARIA_HORAS} h cumplida</div>
+          <div className="kpi-short" aria-hidden="true">Meta ok</div>
+        </div>
       </div>
+
+      {/* El denominador tiene que poder defenderse en una reunión: sin headmount
+          no hay forma de que la persona haya entrado al podio, así que se
+          declara aparte y no se cuenta como incidencia. */}
+      {!sinDatosLogin && (
+        <p className="login-foot">
+          {resumenLogin.evaluados} evaluados · {resumenLogin.sinHeadmount} sin headmount (fuera del conteo)
+          {!loginHoy.hayCheckins && ' · sin check-in: solo producción'}
+        </p>
+      )}
 
       {showDetail === 'sin100' && sin100Horas.length > 0 && (
         <div className="glass panel">
@@ -1351,6 +1519,66 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
         </div>
       )}
 
+      {showDetail === 'sinLogin' && !sinDatosLogin && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Sin login hoy</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
+              {faltantesLogin.length} de {resumenLogin.evaluados}
+            </span>
+          </div>
+          <div>
+            {faltantesLogin.map((m, idx) => (
+              <div key={m.nombre} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                  {m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="meta">
+                  <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                    <b>{m.nombre}</b>
+                  </a>
+                  <span>Sin check-in y sin producción registrada hoy</span>
+                </div>
+                <span className="chip rose">Sin login</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showDetail === 'sinMeta' && !sinDatosLogin && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Sin cumplir la meta de {META_DIARIA_HORAS} h</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+              {faltantesMeta.length} de {resumenLogin.evaluados}
+            </span>
+          </div>
+          <div>
+            {faltantesMeta.map((m, idx) => (
+              <div key={m.nombre} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                  {m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="meta">
+                  <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                    <b>{m.nombre}</b>
+                  </a>
+                  <span>
+                    {m.horasHoy.toFixed(1)} h hoy · faltan{' '}
+                    {(META_DIARIA_HORAS - m.horasHoy).toFixed(1)} h
+                    {m.tieneCheckin ? ' · con check-in' : ''}
+                  </span>
+                </div>
+                <span className="chip amber">
+                  {m.horasHoy.toFixed(1)} / {META_DIARIA_HORAS} h
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {supUrl && (
         <div className="aff">
           <p className="overline">Tu enlace de afiliado</p>
@@ -1371,7 +1599,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       )}
 
       <div className="dash-cols">
-        <EquipoPreview team={regularTeam} />
+        <EquipoPreview team={regularTeam} loginMap={loginMap} />
         <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
 
@@ -3316,6 +3544,8 @@ function MaterialsSection() {
             <p className="mat-sub">Flyers, videos, textos y enlaces listos para usar</p>
           </div>
         </div>
+
+        <MaterialesGuias />
 
         <div className="mat-stack">
           {materials.map((category) => {
