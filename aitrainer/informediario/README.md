@@ -18,8 +18,9 @@ Build: `npm run build:informediario` → `dist/aitrainer/informediario/index.htm
 | Horas de la **semana** | `v_daily_podio` | RPC `get_podio_daily(30)` (ya existía) |
 | Check-in + justificación del día | `informe_diario` (nueva) | RPC `get_informe_rango()` / `upsert_informe_checkins()` / `set_informe_justificacion()` |
 
-Todo en la migración `supabase/migrations/20240101000057_informe_diario_portal.sql`
-(aditiva e idempotente; ver la cabecera del archivo para el porqué de cada cosa).
+Todo en las migraciones `supabase/migrations/20240101000057_informe_diario_portal.sql`
+y `20240101000060_informe_diario_fuente_entrada_manda.sql`
+(aditivas e idempotentes; ver la cabecera de cada archivo para el porqué de cada cosa).
 
 ### Por qué el padrón va por RPC y las horas no
 
@@ -110,6 +111,76 @@ con el mismo candado: *un nivel solo vale si identifica a una sola persona*.
 | 3 | Una palabra que aparece en el nombre | `vanessa` → `Liliana Vanessa Castro Pereira` |
 | 4 | Subconjunto sin exigir el nombre de pila | `valentina rojas` → `Alejandra Valentina Rojas Cumana` |
 
+### Cómo corta el pegado (por qué antes sólo reconocía 1)
+
+El primer lector cortaba los mensajes **sólo por la cabecera de WhatsApp**
+(`[5:30 a. m., 2/10/2026] Carian:`). Ese separador no siempre viene: se copia
+desde el móvil sin la línea de fecha/hora, se reenvía un bloque copiado a mano, o
+la cabecera está **sólo en el primer mensaje** porque el supervisor selecciona
+desde ahí hasta el final.
+
+En esos casos los N mensajes caían dentro de **un solo bloque**, el parser leía
+**un único `Recolector`** y los otros N−1 desaparecían **sin avisar**. Pegado un
+bloque de 6, la pantalla decía *"Detectado: 1"*. En un informe de incidencias
+ese es el peor error posible: parece que esas personas no trabajaron.
+
+Ahora el corte es por **cuatro fronteras**, y cada una se acepta sólo si el
+bloque en curso ya tiene con qué cortarse:
+
+| # | Frontera | Por qué |
+|---|---|---|
+| 1 | Cabecera de WhatsApp | Corte seguro, siempre |
+| 2 | Banner repetido (`🟢 CHECK-IN \| LOTE POV`) | El grupo lo repite en cada mensaje |
+| 3 | Segundo `Recolector` | Es como arranca el formato sin emojis |
+| 4 | Línea en blanco | **Sólo** si además viene otro check-in detrás (mira la línea siguiente con contenido) |
+
+La #4 es la peligrosa y por eso mira hacia adelante: un blanco **dentro** de un
+check-in (`Recolector` arriba, `Hora de inicio` dos líneas más abajo) no lo
+parte, porque lo que sigue no es un check-in nuevo.
+
+El banner está **anclado al principio de la línea** a propósito. Si fuera una
+búsqueda laxa, un mensaje de cualquiera de los 71 —*"no olviden el check-in"*—
+abriría un bloque vacío en medio del pegado. Hay un caso exacto en el banco de
+pruebas: `charla con 'check-in': el check-in de al lado sigue completo`.
+
+### El CHECK-OUT no es un CHECK-IN
+
+El grupo también manda **salidas**, y son otro formato:
+
+```
+🔴 CHECK-OUT | LOTE POV
+👤 Recolector: Fihama
+🕐 Hora de finalización: 11:00 pm
+⏱️ Tiempo total invertido: 2 horas
+✅ Tareas realizadas: hacer la cama y recoger juguetes o ropa
+```
+
+Una salida dice *"salí a las 11 y llevaba 2 horas"*, **no** *"iba a trabajar 4"*.
+Si se tratara como check-in:
+
+- el `upsert` guardaría `horas_proyectadas = NULL` para alguien que **sí**
+  declaró, y el % de cumplimiento del día caería por un dato que existe;
+- y al revés: sumarla al grupo *"proyectó N horas"* metería a alguien al
+  **numerador** del % sin sumar al **denominador**, que es justo como un
+  porcentaje de cumplimiento se infla solo.
+
+Por eso la salida se marca (`esCheckOut`), se guarda con su propia fuente
+(`whatsapp_salida`) y **`tieneCheckin` no la cuenta** (`esFilaSalida()` en
+`lib/metricas.ts`). La tarjeta de esa persona se sigue mostrando igual:|reportó
+en el grupo, y eso es una señal válida.
+
+Cuando la misma persona manda entrada y salida, **gana la entrada**, en cualquier
+orden. La regla vive en los dos lados:
+
+- `parsearYResolver()` — dentro de un mismo pegado
+- `upsert_informe_checkins()` (migración `…060`) — entre pegados distintos
+
+> La migración `20240101000060` cierra el caso *across pegados*: hasta entonces un
+> re-pegado con la salida sola flipeaba `fuente` y dejaba una fila
+> incoherente (4 horas proyectadas a la vista, pero `tieneCheckin = false`).
+
+### Nunca adivina un nombre ambiguo
+
 **Nunca adivina un nombre ambiguo.** Con tres “Valentina” en el equipo devuelve
 `ambiguo` con las tres candidatas y el supervisor elige. Inventar el match
 significaría atribuirle horas y una justificación a la persona equivocada.
@@ -120,9 +191,10 @@ significaría atribuirle horas y una justificación a la persona equivocada.
 ### Antes de guardar
 
 El pegado se parsea en vivo y se muestra: cuántos se detectaron, cuántos se
-vincularon, cuántos quedaron ambiguos, cuántos incompletos, cuántos reenvíos y
-cuántos mensajes de charla se ignoraron. Las horas proyectadas se pueden corregir
-a mano en la fila. Nada se guarda hasta que se pulsa el botón.
+vincularon, cuántos quedaron ambiguos, cuántos incompletos, cuántos reenvíos,
+cuántos check-out y cuántos mensajes de charla se ignoraron. Cada fila lleva su
+etiqueta 🟢 entrada / 🔴 salida. Las horas proyectadas se pueden corregir a mano en
+la fila. Nada se guarda hasta que se pulsa el botón.
 
 El texto pegado se guarda en `localStorage` **por día** mientras se escribe (si
 se recarga a mitad, no se pierden 40 líneas) y se borra al confirmar el guardado.
@@ -306,7 +378,7 @@ las RPC de `20240101000039_equipo_empowerlink_global_rpcs.sql`.
 ```powershell
 npm run build:informediario    # build -> dist/aitrainer/informediario/
 npm run check:informediario    # tsc --noEmit
-npm run test:informediario     # 74 del parser + 43 del drill-down + 47 del corte de día (offline)
+npm run test:informediario     # 99 del parser + 43 del drill-down + 47 del corte de día (offline)
 npm run verify:informediario   # humo contra el proyecto real (online)
 ```
 

@@ -3,7 +3,7 @@ import { parsearYResolver, type ResultadoParseo } from "../lib/checkin";
 import { fechaBonita } from "../lib/fechas";
 import { cn } from "../lib/cn";
 import type { AgenteRoster } from "../types";
-import type { CheckinParaGuardar } from "../lib/metricas";
+import { FUENTE_SALIDA, type CheckinParaGuardar } from "../lib/metricas";
 
 /** Una fila editable del pegado, ya resuelta contra el equipo. */
 interface Fila {
@@ -18,6 +18,14 @@ interface Fila {
   faltantes: string[];
   fechaDeclarada: string | null;
   crudo: string;
+  /**
+   * El mensaje es un CHECK-OUT (salida), no una entrada.
+   *
+   * No es un detalle cosmetico: la salida no trae "tiempo proyectado", asi que
+   * si se guardara como check-in dejaria las horas proyectadas de esa persona
+   * en NULL y el % de cumplimiento del dia caeria por un dato que si existe.
+   */
+  esCheckOut: boolean;
 }
 
 /**
@@ -106,6 +114,7 @@ export default function PasteModal({
         faltantes: c.faltantes,
         fechaDeclarada: c.fechaDeclarada,
         crudo: c.crudo,
+        esCheckOut: c.esCheckOut,
       }))
     );
   }, [texto, roster, abierto]);
@@ -126,7 +135,10 @@ export default function PasteModal({
       hora_inicio: f.horaInicio,
       horas_proyectadas: f.horasProyectadas,
       tareas_proyectadas: f.tareasProyectadas,
-      fuente: "whatsapp",
+      // La salida se guarda con su propia fuente: queda registrada (la persona
+      // reporto en el grupo) sin entrar en el grupo "proyecto N horas", que es
+      // donde vive el % de cumplimiento.
+      fuente: f.esCheckOut ? FUENTE_SALIDA : "whatsapp",
     }));
 
   if (!abierto) return null;
@@ -205,6 +217,14 @@ export default function PasteModal({
               {resumen.duplicados} reenvíos (se conserva el último)
             </span>
           )}
+          {resumen && resumen.checkOuts > 0 && (
+            <span
+              className="rounded bg-violet-100 px-1.5 py-0.5 font-bold text-violet-700"
+              title="Mensajes de CHECK-OUT: la persona avisó que salió. Se guardan, pero no cuentan como horas proyectadas."
+            >
+              {resumen.checkOuts} check-out (salida)
+            </span>
+          )}
           {resumen && resumen.otros > 0 && (
             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">
               {resumen.otros} mensajes de charla (ignorados)
@@ -232,6 +252,16 @@ export default function PasteModal({
                   f.estado === "resuelto" ? "border-emerald-200" : "border-amber-300"
                 )}
               >
+                <span
+                  className={cn(
+                    "flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    f.esCheckOut
+                      ? "bg-violet-100 text-violet-700"
+                      : "bg-emerald-100 text-emerald-700"
+                  )}
+                >
+                  {f.esCheckOut ? "🔴 salida" : "🟢 entrada"}
+                </span>
                 <span
                   className="w-28 shrink-0 truncate font-medium text-slate-500"
                   title={f.recolector}

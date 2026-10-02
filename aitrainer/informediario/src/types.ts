@@ -128,6 +128,15 @@ export interface CheckinCrudo {
   crudo: string;
   /** Campos del check-in que faltaban. Vacio = bloque completo. */
   faltantes: string[];
+  /**
+   * El mensaje es un CHECK-OUT (salida) y no un CHECK-IN.
+   *
+   * El grupo manda los dos. Un check-out NO lleva "tiempo proyectado" (lleva
+   * "tiempo total invertido"), asi que tratado como check-in guardaria las
+   * horas proyectadas de esa persona en NULL: un dato que SI existe se
+   * borraria del parte y el % de cumplimiento del dia caeria sin motivo.
+   */
+  esCheckOut: boolean;
 }
 
 export type EstadoResolucion = "resuelto" | "ambiguo" | "desconocido";

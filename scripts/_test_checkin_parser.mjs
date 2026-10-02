@@ -280,6 +280,181 @@ ok(
 
 
 // ---------------------------------------------------------------------------
+// 4bis. PEGADO MULTIPLE SIN CABECERA EN CADA MENSAJE (el bug reportado).
+//
+//   El pegado de UN mensaje no tiene cabecera, y eso esta bien: se lee igual.
+//   El problema es cuando se pegan VARIOS y solo el primero trae la linea
+//   "[5:30 a. m., 2/10/2026] Carian:", o ninguno la trae. El separador por
+//   cabecera se caia y los N mensajes se leian como UNO solo: el parser sacaba
+//   un unico "Recolector" y los otros N-1 desaparecian sin avisar. Pegado un
+//   bloque de 6, el portal decia "1 detectado".
+//
+//   Por eso el corte es por cuatro fronteras y no solo por cabecera. Todas las
+//   formas siguientes tienen que dar los mismos check-ins.
+// ---------------------------------------------------------------------------
+
+const SIN_CABECERA = `Check in lote pov
+Recolector florimelda
+Fecha 29/10/2026
+Hora de inicio 7:30
+Tiempo proyectado 3 horas
+Tareas proyectadas. 6
+Check in lote pov
+Recolector Daymir
+Fecha 29/10/2026
+Hora de inicio 11am
+Tiempo proyectado 4 horas
+Tareas proyectadas. 6 tareas`;
+
+const rSC = parsearYResolver(SIN_CABECERA, EQUIPO);
+ok("multiple sin cabecera: detecta los 2 (antes: 1)", rSC.checkins.length === 2, `detectados=${rSC.checkins.length}`);
+ok(
+  "multiple sin cabecera: cada mensaje con SU recolector",
+  rSC.checkins.map((c) => c.recolector).sort().join(",") === "Daymir,florimelda",
+  rSC.checkins.map((c) => c.recolector).sort().join(",")
+);
+ok(
+  "multiple sin cabecera: el 2do trae sus propias horas (no las del 1ro)",
+  rSC.checkins.find((c) => c.recolector === "Daymir")?.horasProyectadas === 4,
+  String(rSC.checkins.find((c) => c.recolector === "Daymir")?.horasProyectadas)
+);
+ok("multiple sin cabecera: no inventa charla", rSC.otros === 0, `otros=${rSC.otros}`);
+
+// Cabecera solo en el PRIMER mensaje: el caso mas frecuente, porque el
+// supervisor selecciona desde la primera linea del chat hasta el final.
+const CABECERA_SOLO_PRIMERO = `[5:30 a. m., 2/10/2026] Carian: 🟢 CHECK-IN | LOTE POV
+
+👤 Recolector: Maite
+📅 Fecha: 02/10/2026
+🕐 Hora de inicio: 8:30am
+⏱️ Tiempo proyectado: 2,5hrs
+🥇 Tareas proyectadas: 4
+🟢 CHECK-IN | LOTE POV
+
+👤 Recolector: vanessa
+📅 Fecha: 02/10/2026
+🕐 Hora de inicio: 12pm
+⏱️ Tiempo proyectado: 3hrs
+🥇 Tareas proyectadas: 4`;
+
+const rCP = parsearYResolver(CABECERA_SOLO_PRIMERO, EQUIPO);
+ok("cabecera en el 1ro: detecta los 2 (antes: 1)", rCP.checkins.length === 2, `detectados=${rCP.checkins.length}`);
+ok(
+  "cabecera en el 1ro: el 2do mensaje trae sus propias horas",
+  rCP.checkins.find((c) => c.recolector === "vanessa")?.horasProyectadas === 3,
+  String(rCP.checkins.find((c) => c.recolector === "vanessa")?.horasProyectadas)
+);
+
+
+// El bloque REAL que reporto el supervisor, sin cabeceras: 4 mensajes con
+// CHECK-IN y CHECK-OUT, y las horas escritas de varias formas ("4hrs", "4h").
+const PEGADO_REAL = `🟢 CHECK-IN | LOTE POV
+👤 Recolector: Valentina
+📅 Fecha: 02/10/2026
+🕐 Hora de inicio: 8:30am
+⏱️ Tiempo proyectado: 4hrs
+🥇 Tareas proyectadas: 5
+🔴 CHECK-OUT | LOTE POV
+👤 Recolector: Maite
+📅 Fecha: 01/10/2026
+🕐 Hora de finalización: 11:00 pm
+⏱️ Tiempo total invertido: 2 horas
+🎥 Tiempo grabado en Minute: 1,9 hrs
+✅ Tareas realizadas: hacer la cama y recoger juguetes o ropa
+📤 Estado de la carga: subido
+⚠️ Incidencias:
+🟢 CHECK-IN | LOTE POV
+👤 Recolector: vanessa
+📅 Fecha: 02/10/2026
+🕐 Hora de inicio: 12pm
+⏱️ Tiempo proyectado: 3hrs
+🥇 Tareas proyectadas: 4
+🟢 CHECK-IN | LOTE POV
+👤 Recolector: Daymir
+🕐 Hora de inicio: 7:30 am
+⏱️ Tiempo proyectado: 4h
+🥇 Tareas proyectadas: 6`;
+
+const rReal = parsearYResolver(PEGADO_REAL, EQUIPO);
+ok("bloque real: los 4 mensajes (antes: 1)", rReal.checkins.length === 4, `detectados=${rReal.checkins.length}`);
+ok("bloque real: ninguna charla inventada", rReal.otros === 0, `otros=${rReal.otros}`);
+ok(
+  "bloque real: cada uno con su recolector y sus horas",
+  rReal.checkins.map((c) => `${c.recolector}=${c.horasProyectadas}`).sort().join(" | ") ===
+    "Daymir=4 | Maite=null | Valentina=4 | vanessa=3",
+  rReal.checkins.map((c) => `${c.recolector}=${c.horasProyectadas}`).sort().join(" | ")
+);
+
+// --- El corte por linea en blanco NO puede partir un check-in --------------
+// El grupo mete lineas en blanco donde le da la gana. Si un blanco cortara
+// siempre, "Recolector" se separaria de sus horas y la fila saldria vacia.
+const BLANCO_DENTRO = `👤 Recolector: Maite
+📅 Fecha: 29/09/2026
+
+🕐 Hora de inicio: 7:40am
+⏱️ Tiempo proyectado: 4 horas
+🥇 Tareas proyectadas: 5`;
+
+const rBD = parsearYResolver(BLANCO_DENTRO, EQUIPO);
+ok("blanco interno: NO parte el check-in", rBD.checkins.length === 1, `detectados=${rBD.checkins.length}`);
+ok(
+  "blanco interno: conserva las horas de abajo del blanco",
+  rBD.checkins[0]?.horasProyectadas === 4,
+  String(rBD.checkins[0]?.horasProyectadas)
+);
+
+// --- La charla que menciona "check-in" no puede partir el pegado ------------
+// Si el detector de banner fuera un "test" laxo, este mensaje abriria un
+// bloque vacio en medio del check-in de Maite y se perderian sus horas.
+const CH_TARDE = `[8:10 a. m., 29/9/2026] Carian: Recuerden todos mandar su check-in temprano porfa
+[8:12 a. m., 29/9/2026] Carian: Check in lote pov
+Recolector Maite
+Hora de inicio 7:40am
+Tiempo proyectado 4 horas
+Tareas proyectadas 5`;
+
+const rCT = parsearYResolver(CH_TARDE, EQUIPO);
+ok("charla con 'check-in': cuenta como charla, no corta el pegado", rCT.otros === 1, `otros=${rCT.otros}`);
+ok("charla con 'check-in': el check-in de al lado sigue completo", rCT.checkins[0]?.horasProyectadas === 4, String(rCT.checkins[0]?.horasProyectadas));
+
+// ---------------------------------------------------------------------------
+// 4ter. CHECK-OUT: el grupo tambien manda salidas y NO son una proyeccion.
+//
+//   Un check-out dice "sali a las 11 y llevaba 2 horas", no "iba a trabajar 4".
+//   Si se tratara como check-in, el upsert guardaria horas_proyectadas = NULL
+//   para alguien que SI declaro, y el % de cumplimiento del dia caeria por un
+//   dato que existe. En el pegado real de arriba hay uno.
+// ---------------------------------------------------------------------------
+const filaSalida = rReal.checkins.find((c) => c.esCheckOut);
+ok("check-out: se detecta el mensaje de salida", Boolean(filaSalida), rReal.checkins.map((c) => c.recolector).join(","));
+ok("check-out: el de salida es Maite", filaSalida?.recolector === "Maite", String(filaSalida?.recolector));
+ok(
+  "check-out: no se marca 'tiempo proyectado' como faltante",
+  filaSalida?.faltantes.length === 1 && filaSalida.faltantes[0] === "hora de inicio",
+  JSON.stringify(filaSalida?.faltantes)
+);
+ok("check-out: se cuenta aparte", rReal.checkOuts === 1, `checkOuts=${rReal.checkOuts}`);
+
+// Si la MISMA persona manda entrada y salida, gana la entrada: su proyeccion
+// existe y no se puede perder.
+const ENTRADA_Y_SALIDA = `Check in lote pov
+Recolector Maite
+Hora de inicio 7:40am
+Tiempo proyectado 4 horas
+Tareas proyectadas 5
+Check out lote pov
+Recolector Maite
+Hora de finalización 12:00 pm
+Tiempo total invertido 4 horas`;
+
+const rEYS = parsearYResolver(ENTRADA_Y_SALIDA, EQUIPO);
+ok("entrada+salida: queda UNA fila", rEYS.checkins.length === 1, `filas=${rEYS.checkins.length}`);
+ok("entrada+salida: gana la ENTRADA, no se pierde la proyeccion", rEYS.checkins[0]?.horasProyectadas === 4, String(rEYS.checkins[0]?.horasProyectadas));
+ok("entrada+salida: la fila no se marca como salida", rEYS.checkins[0]?.esCheckOut === false, String(rEYS.checkins[0]?.esCheckOut));
+ok("entrada+salida: se cuenta como reenvio", rEYS.duplicados === 1, `duplicados=${rEYS.duplicados}`);
+
+
+// ---------------------------------------------------------------------------
 // 5. Duplicados: el mismo agente reenvia el check-in corregido. Gana el ULTIMO
 //    y se avisa cuantos hubo, para no registrar dos veces a la misma persona.
 // ---------------------------------------------------------------------------

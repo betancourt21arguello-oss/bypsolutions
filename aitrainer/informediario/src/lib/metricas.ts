@@ -154,7 +154,12 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     const inf = idxInforme.get(k);
 
     const horasHoy = p ? numeroSeguro(p.horas_del_dia) : 0;
-    const tieneCheckin = Boolean(inf?.checkin_at);
+    // Una fila de CHECK-OUT (fuente 'whatsapp_salida') NO cuenta como check-in:
+    // la persona aviso que salio, pero no declaro horas. Incluirla inflaria el
+    // % de cumplimiento, porque sumaria al numerador sin sumar al denominador.
+    // Como senal de "reporto en el grupo" sigue valiendo, asi que la tarjeta la
+    // muestra igual.
+    const tieneCheckin = Boolean(inf?.checkin_at) && !esFilaSalida(inf);
     const tieneHoras = horasHoy > 0;
     const s = idxSemana.get(k) ?? { horas: 0, dias: 0 };
 
@@ -520,5 +525,22 @@ export interface CheckinParaGuardar {
   horas_proyectadas: number | null;
   tareas_proyectadas: number | null;
   fuente: string;
+}
+
+/**
+ * `informe_diario.fuente` de una fila que viene de un CHECK-OUT (salida).
+ *
+ * El grupo manda entradas y salidas. La salida dice "terminé a las 11 y
+ * llevaba 2 horas", NO "iba a trabajar 4": no hay proyeccion que guardar. Se
+ * guarda aparte para que la persona no desaparezca del dia, pero `tieneCheckin`
+ * NO la cuenta: sumarla al grupo "proyectado" con 0 horas declaradas meteria en
+ * el numerador del % de cumplimiento a alguien sin denominador, que es
+ * exactamente como un % de cumplimiento se infla solo.
+ */
+export const FUENTE_SALIDA = "whatsapp_salida";
+
+/** La fila viene de un CHECK-OUT: se guardo, pero no es una proyeccion. */
+export function esFilaSalida(inf: InformeDiaRow | undefined | null): boolean {
+  return Boolean(inf?.checkin_at) && inf?.fuente === FUENTE_SALIDA;
 }
 

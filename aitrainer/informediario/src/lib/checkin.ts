@@ -77,6 +77,48 @@ function sinEmojis(v: string): string {
     .trim();
 }
 
+/**
+ * El banner que abre un mensaje de check-in / check-out.
+ *
+ * ANCLADO al principio de la linea a proposito. Un busqueda laxa ("test" en
+ * cualquier parte) partiria el pegado a la mitad con un mensaje de cualquiera
+ * de los 71: basta con que alguien escriba "no olviden el check-in". Aqui solo
+ * cuenta lo que el grupo escribe como encabezado: "🟢 CHECK-IN | LOTE POV",
+ * "🔴 CHECK-OUT | LOTE POV", "Check in lote pov".
+ */
+const ES_BANNER = /^[^\p{L}]*check[\s\-–]*(?:in|out)\b/iu;
+
+/**
+ * La linea que nombra a la persona: "👤 Recolector: X" / "Recolector florimelda".
+ *
+ * Sin `\b` a proposito, igual que el predicado de `esCheckin`: "Recolectores:"
+ * (plural) tambien tiene que entrar.
+ */
+const ES_RECOLECTOR = /^[^\p{L}]*recolector/imu;
+
+/**
+ * La linea es el banner de un check-in / check-out.
+ *
+ * Se mira SOLO la primera linea del texto: cuando se le pasa un bloque entero
+ * (para decidir si el bloque ya era un banner) tiene que seguir siendo la
+ * linea de apertura, no cualquier linea que mentione check-in.
+ */
+function esBanner(texto: string): boolean {
+  const t = sinEmojis(texto.split("\n")[0]);
+  const m = t.match(ES_BANNER);
+  if (!m) return false;
+  // Tope de palabras despues del banner: "CHECK-IN | LOTE POV (corregido)" entra
+  // (3), "check in que les recuerdo a todos" no. Es una segunda red, la
+  // principal es el ancla del principio de linea.
+  return (t.slice(m[0].length).match(/\p{L}+/gu) ?? []).length <= 5;
+}
+
+/** El mensaje es una SALIDA (check-out) y no una entrada. */
+function esMensajeCheckOut(texto: string): boolean {
+  const banner = texto.split("\n").find((l) => esBanner(l));
+  return banner ? /check[\s\-–]*out/iu.test(sinEmojis(banner)) : false;
+}
+
 /** 'd/m/aa', 'd/m/aaaa' o '29 de septiembre 2026' -> 'YYYY-MM-DD'. */
 export function parsearFecha(texto: string): string | null {
   const t = sinEmojis(texto).toLowerCase().replace(/\.$/, "").trim();
@@ -128,50 +170,112 @@ export function parsearTareas(texto: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-/** Separar el pegado completo en bloques de mensaje. */
+/**
+ * La linea abre un check-in nuevo dentro del bloque que ya se viene leyendo.
+ *
+ * Deliberadamente conservadora: solo corta si el bloque en curso ya tiene un
+ * "Recolector" (o ya era un banner). Asi un check-in de varias lineas nunca se
+ * parte por la mitad, y la charla que menciona "check-in" tampoco.
+ */
+function abreCheckin(textoActual: string, linea: string): boolean {
+  const conNombre = ES_RECOLECTOR.test(textoActual);
+  if (ES_RECOLECTOR.test(linea)) return conNombre;
+  if (esBanner(linea)) return conNombre || esBanner(textoActual);
+  return false;
+}
+
+/**
+ * Separar el pegado completo en bloques de mensaje.
+ *
+ * POR QUE NO SOLO POR CABECERAS
+ *   La cabecera de WhatsApp es la forma mas comoda de cortar, pero NO esta
+ *   siempre: se copia desde el movil sin la linea de fecha/hora, se reenvia un
+ *   bloque copiado a mano, o la cabecera solo viene en el primer mensaje. En
+ *   esos casos TODO caia en un unico bloque y el parser leia un solo
+ *   "Recolector": de 6 check-ins pegados se reconocia 1, y los otros 5
+ *   desaparecian SIN avisar — que en un informe de incidencias es el peor
+ *   error posible, porque pareceria que no trabajan.
+ *
+ * POR QUE CUATRO FRONTERAS
+ *   1. Cabecera de WhatsApp  -> corte seguro, siempre.
+ *   2. Banner repetido       -> el grupo repite "🟢 CHECK-IN | LOTE POV".
+ *   3. Segundo "Recolector"  -> es como arranca el formato sin emojis.
+ *   4. Linea en blanco       -> solo si ademas viene otro check-in detras (se
+ *                               mira la linea siguiente de contenido). Un
+ *                               blanco DENTRO de un check-in no lo parte.
+ */
 export function separarBloques(pegado: string): Bloque[] {
   const lineas = pegado.replace(/\r\n?/g, "\n").split("\n");
   const bloques: Bloque[] = [];
   let actual: Bloque | null = null;
 
-  for (const linea of lineas) {
-    let cabecera: Bloque | null = null;
-    let m = linea.match(CABECERAS[0]);
+  const cerrar = () => {
+    // Un bloque sin texto no tiene nada que leer: se descarta. Asi un pegado
+    // vacio o en blanco devuelve 0 bloques y no 1 fantasma.
+    if (actual && actual.texto.trim()) bloques.push(actual);
+    actual = null;
+  };
 
-    // Formato con corchete: [hora, fecha] Remitente: contenido
-    if (m) {
-      cabecera = {
-        horaMensaje: sinEmojis(m[1]).trim(),
-        fechaMensaje: parsearFecha(m[2]),
-        remitente: sinEmojis(m[3]),
-        texto: linea.slice(m[0].length),
+  /** Aniadir una linea al bloque en curso, abriendo uno anonimo si no habia. */
+  const anadir = (linea: string) => {
+    if (!actual) {
+      actual = { remitente: null, horaMensaje: null, fechaMensaje: null, texto: "" };
+    }
+    actual.texto = actual.texto.length ? `${actual.texto}\n${linea}` : linea;
+  };
+
+  /** La primera linea con contenido a partir de `desde` (para mirar el futuro). */
+  const siguienteConTexto = (desde: number): string | null => {
+    for (let j = desde; j < lineas.length; j++) {
+      if (lineas[j].trim()) return lineas[j];
+    }
+    return null;
+  };
+
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i];
+
+    // 1) Cabecera de WhatsApp, con o sin corchete.
+    const m = linea.match(CABECERAS[0]);
+    const m2 = m ? null : linea.match(CABECERAS[1]);
+    if (m || m2) {
+      cerrar();
+      const g = (m ?? m2)!;
+      const conCorchete = m !== null; // con corchete la hora va primero
+      actual = {
+        horaMensaje: sinEmojis(conCorchete ? g[1] : g[2]).trim(),
+        fechaMensaje: parsearFecha(conCorchete ? g[2] : g[1]),
+        remitente: sinEmojis(g[3]),
+        texto: linea.slice(g[0].length),
       };
-    } else {
-      // Formato sin corchete: fecha, hora - Remitente: contenido
-      m = linea.match(CABECERAS[1]);
-      if (m) {
-        cabecera = {
-          horaMensaje: sinEmojis(m[2]).trim(),
-          fechaMensaje: parsearFecha(m[1]),
-          remitente: sinEmojis(m[3]),
-          texto: linea.slice(m[0].length),
-        };
-      }
+      continue;
     }
 
-    if (cabecera) {
-      if (actual) bloques.push(actual);
-      actual = cabecera;
-    } else if (actual) {
-      // Continuacion del mensaje anterior (los check-in son multilinea).
-      actual.texto += `\n${linea}`;
-    } else if (linea.trim()) {
-      // Texto pegado SIN cabecera: pasa cuando se copia un solo mensaje. Se
-      // arranca un bloque anonimo para no perderlo.
-      actual = { remitente: null, horaMensaje: null, fechaMensaje: null, texto: linea };
+    // 2) Linea en blanco. Solo corta si el bloque ya trae nombre Y lo que sigue
+    //    vuelve a abrir un check-in; si no, es un corte dentro del mismo
+    //    mensaje y se perderian los campos de abajo.
+    if (!linea.trim()) {
+      const sig = siguienteConTexto(i + 1);
+      const corta =
+        actual !== null &&
+        ES_RECOLECTOR.test(actual.texto) &&
+        sig !== null &&
+        (CABECERAS[0].test(sig) ||
+          CABECERAS[1].test(sig) ||
+          esBanner(sig) ||
+          ES_RECOLECTOR.test(sig));
+      if (corta) cerrar();
+      else anadir(linea);
+      continue;
     }
+
+    // 3) La linea vuelve a abrir un check-in dentro del mensaje en curso.
+    if (actual && abreCheckin(actual.texto, linea)) cerrar();
+
+    anadir(linea);
   }
-  if (actual) bloques.push(actual);
+
+  cerrar();
   return bloques;
 }
 
@@ -199,7 +303,7 @@ function valorEtiqueta(texto: string, etiquetas: string[]): string | null {
  */
 export function esCheckin(texto: string): boolean {
   if (/check\s*[-–]?\s*in/i.test(texto)) return true;
-  if (/^\s*[^\p{L}]*recolector/imu.test(texto)) return true;
+  if (ES_RECOLECTOR.test(texto)) return true;
   if (
     /hora\s*(?:de\s*)?(?:inicio|entrada)/i.test(texto) &&
     /tiempo\s*(?:de\s*)?proyectado/i.test(texto)
@@ -238,10 +342,15 @@ export function parsearCheckin(bloque: Bloque): CheckinCrudo | null {
 
   const fechaRaw = valorEtiqueta(texto, ["fecha"]);
 
+  const esCheckOut = esMensajeCheckOut(texto);
+
   const faltantes: string[] = [];
   if (!recolector) faltantes.push("recolector");
   if (!horaInicio) faltantes.push("hora de inicio");
-  if (horasRaw === null) faltantes.push("tiempo proyectado");
+  // El CHECK-OUT no lleva "tiempo proyectado" por diseno: lleva "tiempo total
+  // invertido". Avisar que falta un campo que el formato de salida jamas trae
+  // seria ruido: marcaria en amarillo una fila que esta completa.
+  if (horasRaw === null && !esCheckOut) faltantes.push("tiempo proyectado");
   if (tareasRaw === null) faltantes.push("tareas proyectadas");
 
   // Sin nombre no hay nada que cruzar: el bloque se descarta aunque tenga el
@@ -258,6 +367,7 @@ export function parsearCheckin(bloque: Bloque): CheckinCrudo | null {
     horaMensaje: bloque.horaMensaje,
     crudo: texto.trim(),
     faltantes,
+    esCheckOut,
   };
 }
 
@@ -360,6 +470,8 @@ export interface ResultadoParseo {
   duplicados: number;
   /** Check-in a los que les falta algun campo. */
   incompletos: number;
+  /** Mensajes de CHECK-OUT (salida). No cuentan como proyeccion de horas. */
+  checkOuts: number;
 }
 
 /**
@@ -400,7 +512,19 @@ export function parsearYResolver(
       sinLlave.push(c);
       continue;
     }
-    if (porAgente.has(c.agente)) duplicados++;
+    const previa = porAgente.get(c.agente);
+    if (previa) {
+      duplicados++;
+      // Un CHECK-OUT NUNCA pisa el CHECK-IN del mismo dia, este o el anterior.
+      //
+      // El de salida no trae "tiempo proyectado" (trae "tiempo total
+      // invertido"), asi que si llegara a ganar el upsert guardaria
+      // horas_proyectadas = NULL para alguien que SI declaro, y el % de
+      // cumplimiento del dia caeria por un dato que existe. Da igual el orden
+      // en que se peguen los dos: el de entrada manda. La salida se guarda
+      // sola cuando esa persona no mando entrada.
+      if (c.esCheckOut && !previa.esCheckOut) continue;
+    }
     porAgente.set(c.agente, c);
   }
 
@@ -414,6 +538,7 @@ export function parsearYResolver(
     sinVincular: finales.filter((c) => c.estado !== "resuelto").length,
     duplicados,
     incompletos,
+    checkOuts: finales.filter((c) => c.esCheckOut).length,
   };
 }
 
