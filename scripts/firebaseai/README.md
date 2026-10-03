@@ -18,6 +18,64 @@ Firebase.
 | `scripts/firebaseai/install-daily-task.ps1` | Registra la tarea programada diaria |
 | `scripts/firebaseai/smoke-test.cjs` | Valida el portal en un DOM simulado |
 
+## Scraper horario -> tabla Supabase `minute_scrapper`
+
+Guarda la actividad de los agentes de Minute en Supabase.
+
+| Ruta | Qué es |
+| --- | --- |
+| `supabase/migrations/20240101000061_create_minute_scrapper.sql` | Tabla `minute_scrapper` (50 columnas, RLS solo service_role) |
+| `scripts/firebaseai/minute-scraper.cjs` | El scraper (login Firebase + API de Minute + upsert) |
+| `scripts/firebaseai/scraper-credentials.json` | Cuentas a scrapear (**no versionado**) |
+| `scripts/firebaseai/.scraper-pass.txt` | Password (**no versionado**) |
+| `scripts/firebaseai/run-scraper.ps1` | Una pasada del scraper (la usa la tarea programada) |
+| `scripts/firebaseai/install-hourly-task.ps1` | Registra la tarea de Windows 06:00-21:00 Caracas |
+
+### Comandos
+
+```powershell
+npm run scrape:minute:dry     # genera las filas sin escribir en Supabase
+npm run scrape:minute         # ejecuta y escribe en Supabase
+npm run scrape:minute:run     # igual, via run-scraper.ps1 (lee .scraper-pass.txt)
+npm run scrape:minute:task    # registra/actualiza la tarea programada
+
+Unregister-ScheduledTask -TaskName MinuteScrapper-Hourly -Confirm:$false   # quitar
+```
+
+### Estructura de la tabla
+
+La tabla tiene dos tipos de fila, distinguidos por `row_type`:
+
+- **`row_type = 'video'`** — una fila por video subido (`dedupe_key = 'video:<uploadId>'`):
+  `user_email`, `session_id`, `upload_id`, `log_id`, `task_id`, `task_name`,
+  `task_category`, `duration_ms`, `duration_minutes`, `quality_overall` +
+  `quality_clarity/variety/task`, `quality_json`, `size_bytes`, `blob_path`,
+  `upload_status`, `approval`, `rejection_reason`, `recorded_at`, `uploaded_at`,
+  `video_date` y los metadatos en `session_meta` / `upload_meta`.
+- **`row_type = 'daily_summary'`** — una fila por usuario y día
+  (`dedupe_key = 'daily:<email>:<fecha>'`):
+  `day_total_minutes`, `day_session_count`, `day_video_count`,
+  `logged_in_today` y `last_activity_at`.
+
+El upsert es idempotente por `dedupe_key`, así que correr el scraper cada hora
+actualiza el mismo registro en lugar de duplicarlo.
+
+### Nota sobre `logged_in_today`
+
+No se usa el `lastLoginAt` de Firebase porque **el propio scraper hace login cada
+hora** y eso siempre devolvería `true`. El campo significa: el usuario tuvo una
+sesión o un video con actividad hoy (fecha `America/Caracas`).
+
+### Zona horaria
+
+La franja es **06:00-21:00 hora de Venezuela (UTC-4)**. `install-hourly-task.ps1`
+convierte cada hora de Caracas a la hora local del equipo antes de crear los
+disparadores (en un equipo UTC-6 quedan 04:00-19:00 locales), porque Task
+Scheduler no permite acotar una repetición horaria a un rango.
+
+Las fechas del scraper (`video_date`) siempre se calculan con
+`Intl.DateTimeFormat` en `America/Caracas`, sin importar la zona del equipo.
+
 ## Comandos
 
 ```powershell

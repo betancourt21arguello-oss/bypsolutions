@@ -1,50 +1,19 @@
-.env
-node_modules/
+scripts/.env
+logs/
+*.apk
+ps-minute.png
+playstore-minute.png
+node_modules
 
-# Next.js build output (aitrainer) - regenerated on every build
-aitrainer/quiz/.next/cache/
-aitrainer/gana-con-ia/.next/build/
-aitrainer/gana-con-ia/.next/server/
-aitrainer/vendedor/.next/build/
-aitrainer/vendedor/.next/server/
-
-# Kilo agent scratch files and local worktrees
-.kilo/
-
-# Informes generados (contienen correos de agentes, cuotas y URLs de video)
-informe_rendimiento_agentes_*.xlsx
-informe_rendimiento_agentes_*.json
-
-# Minute / FirebaseAI collector credentials and generated snapshots
-# (contain account passwords, user emails and time-limited video URLs)
+# Credenciales y datos sensibles (nunca versionar)
 scripts/firebaseai/credentials.json
-scripts/firebaseai/update.log
+scripts/firebaseai/scraper-credentials.json
+scripts/firebaseai/.scraper-pass.txt
+scripts/firebaseai/*.log
+scripts/firebaseai/data/
+scripts/firebaseai/last-run.json
+# snapshots del portal: contienen correos y URLs de video
 public/firebaseai/data/
 dist/firebaseai/data/
-
-# Intermediate single-file build outputs that are renamed into place by the
-# deploy copy scripts (e.g. dist/apply.html -> dist/aitrainer/apply/index.html).
-# Keep these out of the repo so a build can't be committed before the rename
-# step runs (which would leave the deployed page stale).
-dist/apply.html
-dist/form.html
-
-# Token de sesion de EmpowerLink (solo lectura, expira ~1h). NO versionar.
-.empower_token
-
-# Volcados de la RPC de EmpowerLink: datos de produccion cruda de ~250KB. Un volcado
-# desactualizado en el repo invitaba a correr el backfill con datos viejos sin
-# darse cuenta. Se regeneran desde la consola con _backfill_console.mjs.txt.
-scripts/backfill_dump.json
-scripts/podio_daily_dump.json
-
-# Fixture de 2 personas para probar _backfill_desde_rpc.mjs --simular. NO es el
-# volcado real: escribir con esto solo rellenaria 2 de 142 agentes.
-scripts/_fixture_dump.json
-
-# .next/ de Next.js: artefactos de compilacion, se regeneran con npm run build.
-# Antes solo se ignoraba .next/cache/, asi que el build inundaba el estado de git.
-aitrainer/quiz/.next/
-aitrainer/gana-con-ia/.next/
-aitrainer/vendedor/.next/
-aitrainer/reclutador/.next/
+minute_scrapper*.json
+informe_rendimiento_agentes_*

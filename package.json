@@ -54,6 +54,10 @@
     "data:firebaseai:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/install-daily-task.ps1",
     "data:firebaseai:update": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/update-daily.ps1",
     "report:agentes": "node scripts/firebaseai/agent-report.cjs",
+    "scrape:minute": "node scripts/firebaseai/minute-scraper.cjs",
+    "scrape:minute:dry": "node scripts/firebaseai/minute-scraper.cjs --dry-run",
+    "scrape:minute:run": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/run-scraper.ps1",
+    "scrape:minute:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/install-hourly-task.ps1",
     "preview": "vite preview && npm --prefix aitrainer/quiz run start"
   },
   "dependencies": {
