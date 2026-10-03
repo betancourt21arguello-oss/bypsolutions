@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchInformeRango,
+  fetchMinuteDia,
   fetchPodioDaily,
   fetchPodioHoy,
   fetchRoster,
@@ -26,13 +27,21 @@ import {
   ventanaDiaInforme,
 } from "./lib/fechas";
 import { cn } from "./lib/cn";
+import { coincideNombre, nombreVisible } from "./lib/nombre";
 import AgentCard from "./components/AgentCard";
 import KpiStrip from "./components/KpiStrip";
 import DetalleCorteModal from "./components/DetalleCorteModal";
 import PasteModal from "./components/PasteModal";
 import JustifyModal from "./components/JustifyModal";
 import ReportModal from "./components/ReportModal";
-import type { AgenteRoster, FilaAgente, InformeDiaRow, PodioDiaRow, PodioHoyRow } from "./types";
+import type {
+  AgenteRoster,
+  FilaAgente,
+  InformeDiaRow,
+  MinuteDiaRow,
+  PodioDiaRow,
+  PodioHoyRow,
+} from "./types";
 
 /** Dias de historico de check-ins que se piden para la reincidencia. */
 const DIAS_REINCIDENCIA = 7;
@@ -67,6 +76,17 @@ export default function App() {
   const [informeHoy, setInformeHoy] = useState<InformeDiaRow[]>([]);
   const [daily, setDaily] = useState<PodioDiaRow[]>([]);
   const [informe7d, setInforme7d] = useState<InformeDiaRow[]>([]);
+  /**
+   * Actividad de Minute del dia, por POSICION de "Asesor Comercial NNN".
+   *
+   * Es la unica fuente que no sale del portal: la RPC get_minute_dia() la lee de
+   * minute_scrapper (migracion ...062). Va en su propio estado y NO se mezcla con
+   * las horas porque son dos relojes distintos. `[]` significa "no se pudo leer"
+   * y no "nadie produjo": el motor lo distingue con su propio indicador.
+   */
+  const [minute, setMinute] = useState<MinuteDiaRow[]>([]);
+  /** ¿Respondio la RPC de Minute? Un `[]` puede ser un cero o una caida. */
+  const [minuteOk, setMinuteOk] = useState(false);
 
   const [cargando, setCargando] = useState(true);
   const [errorFatal, setErrorFatal] = useState<string | null>(null);
@@ -121,18 +141,23 @@ export default function App() {
     try {
       // El roster es lo UNICO que si es imprescindible: sin el no hay
       // informe. El resto degrada a vacio con un aviso en consola.
-      const [r, ph, ih, dl, i7] = await Promise.all([
+      const [r, ph, ih, dl, i7, mn] = await Promise.all([
         fetchRoster(),
         fetchPodioHoy(),
         fetchInformeRango(fecha, fecha),
         fetchPodioDaily(DIAS_HORAS),
         fetchInformeRango(sumarDias(fecha, -DIAS_REINCIDENCIA), fecha),
+        fetchMinuteDia(fecha),
       ]);
       setRoster(r);
       setPodioHoy(ph);
       setInformeHoy(ih);
       setDaily(dl);
       setInforme7d(i7);
+      // Minute va en dos piezas: las filas y si la RPC contesto. Guardar solo las
+      // filas pierde la diferencia entre "nadie produjo" y "no se pudo leer".
+      setMinute(mn.filas);
+      setMinuteOk(mn.ok);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setErrorFatal(
@@ -201,17 +226,22 @@ export default function App() {
   /** Recarga solo el parte guardado: justification y check-in, sin re-buscar
    *  el padron completo, para que guardar se sienta instantaneo. */
   const recargarParte = useCallback(async () => {
-    const [ih, i7] = await Promise.all([
+    const [ih, i7, mn] = await Promise.all([
       fetchInformeRango(fecha, fecha),
       fetchInformeRango(sumarDias(fecha, -DIAS_REINCIDENCIA), fecha),
+      fetchMinuteDia(fecha),
     ]);
     setInformeHoy(ih);
     setInforme7d(i7);
+    // Minute se relee aqui tambien: si se guarda un check-in y el scrape acaba de
+    // pasar, este es el momento en que el supervisor espera ver el dato nuevo.
+    setMinute(mn.filas);
+    setMinuteOk(mn.ok);
   }, [fecha]);
 
   const informe = useMemo(
-    () => construirInforme({ fecha, roster, podioHoy, informeHoy, daily, informe7d }),
-    [fecha, roster, podioHoy, informeHoy, daily, informe7d]
+    () => construirInforme({ fecha, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk }),
+    [fecha, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk]
   );
 
   const supervisores = useMemo(
@@ -243,7 +273,8 @@ export default function App() {
       if (corte && !corte(f)) return false;
       if (supervisor !== "todos" && f.supervisor !== supervisor) return false;
       if (soloReales && esPlaceholder(f.nombre)) return false;
-      if (q && !`${f.nombre} ${f.supervisor}`.toLowerCase().includes(q)) return false;
+      if (q && !coincideNombre(q, f.nombre) && !`${f.supervisor}`.toLowerCase().includes(q))
+        return false;
       return true;
     });
   }, [informe.filas, vista, supervisor, soloReales, busqueda, corteActivo, ctxCorte]);
@@ -275,7 +306,7 @@ export default function App() {
         tipo: "ok",
         texto: descartados
           ? `Guardados ${res.guardados} check-in. ${descartados} no se guardaron: ${res.ignorados
-              .map((i) => `${i.entrada} (${i.motivo})`)
+              .map((i) => `${nombreVisible(i.entrada)} (${i.motivo})`)
               .join(", ")}.`
           : `Guardados ${res.guardados} check-in.`,
       });
@@ -295,7 +326,9 @@ export default function App() {
       setObjetivoJustificar(null);
       setAviso({
         tipo: "ok",
-        texto: texto ? `Justificación guardada para ${agente}.` : `Justificación de ${agente} borrada.`,
+        texto: texto
+          ? `Justificación guardada para ${nombreVisible(agente)}.`
+          : `Justificación de ${nombreVisible(agente)} borrada.`,
       });
     } catch (e) {
       setAviso({ tipo: "error", texto: `No se pudo guardar: ${e}` });
@@ -545,7 +578,15 @@ export default function App() {
               className="accent-slate-700"
             />
             Solo agentes reales
-            <span className="text-slate-400">({ocultos} marcadores ocultos)</span>
+            {/* La etiqueta decia "(N marcadores ocultos)" siempre, tambien con el
+                interruptor APAGADO, cuando no habia nada oculto: contaba lo que
+                se ocultaria, no lo que estaba oculto. Ahora dice cual de las dos
+                cosas es. */}
+            <span className="text-slate-400">
+              {soloReales
+                ? `(${ocultos} ocultos ahora)`
+                : `(${ocultos} marcadores en el tablero)`}
+            </span>
           </label>
 
           <span className="text-[11px] text-slate-400">

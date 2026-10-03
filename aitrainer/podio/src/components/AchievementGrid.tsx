@@ -1,6 +1,7 @@
 import { Award, CheckCircle } from "lucide-react";
 import { EquipoMember, SupervisorStat } from "../types";
 import { getHorasMes } from "../utils/neon";
+import { nombreVisible } from "../utils/nombre";
 
 interface AchievementGridProps {
   members: EquipoMember[];
@@ -31,7 +32,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       colorClass: "from-amber-500/10 to-amber-500/20 text-amber-400 border-amber-500/20",
       unlockedBy: members
         .filter((m) => getHorasMes(m) >= 100)
-        .map((m) => m.nombre)
+        .map((m) => nombreVisible(m.nombre))
     },
     {
       id: "elite-global",
@@ -42,7 +43,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       colorClass: "from-violet-500/10 to-violet-500/20 text-violet-400 border-violet-500/20",
       unlockedBy: members
         .filter((m) => getHorasMes(m) >= 150)
-        .map((m) => m.nombre)
+        .map((m) => nombreVisible(m.nombre))
     },
     {
       id: "inmaculado",
@@ -53,7 +54,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       colorClass: "from-emerald-500/10 to-emerald-500/20 text-emerald-400 border-emerald-500/20",
       unlockedBy: members
         .filter((m) => getHorasMes(m) >= 50 && parseHours(m.no_aprobadas) === 0)
-        .map((m) => m.nombre)
+        .map((m) => nombreVisible(m.nombre))
     },
     {
       id: "super-division",
@@ -64,7 +65,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       colorClass: "from-blue-500/10 to-blue-500/20 text-blue-400 border-blue-500/20",
       unlockedBy: supervisors
         .filter((s) => s.total_aprobadas >= 400)
-        .map((s) => `Supervisor: ${s.nombre}`)
+        .map((s) => `Supervisor: ${nombreVisible(s.nombre)}`)
     },
     {
       id: "sinergia",
@@ -75,7 +76,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
       colorClass: "from-cyan-500/10 to-cyan-500/20 text-cyan-400 border-cyan-500/20",
       unlockedBy: supervisors
         .filter((s) => s.total_miembros >= 3)
-        .map((s) => `Supervisor: ${s.nombre}`)
+        .map((s) => `Supervisor: ${nombreVisible(s.nombre)}`)
     },
     {
       id: "efecto-empower",
@@ -93,7 +94,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
           const noApp = parseHours(m.no_aprobadas);
           return app >= 40 && (app / (app + noApp)) * 100 >= 95;
         })
-        .map((m) => m.nombre)
+        .map((m) => nombreVisible(m.nombre))
     }
   ];
 

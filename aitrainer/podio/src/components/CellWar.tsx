@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Swords, Zap } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getHorasMes } from "../utils/neon";
+import { nombreVisible } from "../utils/nombre";
 
 interface CellWarProps {
   members: EquipoMember[];
@@ -96,7 +97,7 @@ export default function CellWar({ members }: CellWarProps) {
                   </span>
                   <div>
                     <span className="text-sm font-black text-slate-900">
-                      Célula {cell.nombre.split(" ")[0]}
+                      Célula {nombreVisible(cell.nombre).split(" ")[0]}
                     </span>
                     {isTop && (
                       <span className="ml-1.5 text-[9.5px] font-black text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">

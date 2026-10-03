@@ -36,6 +36,7 @@
  */
 
 import { normalizarNombre, tokens } from "./fechas";
+import { nombreVisible } from "./nombre";
 import type { AgenteRoster, CheckinCrudo, CheckinResuelto } from "../types";
 
 /** Bloque de mensaje ya separado del pegado completo. */
@@ -395,6 +396,11 @@ export interface Resolucion {
  *        "vanessa" -> "Liliana Vanessa Castro Pereira"
  *   4. subconjunto de palabras sin exigir el nombre de pila
  *        "valentina rojas" -> "Alejandra Valentina Rojas Cumana"
+ *
+ * Cada persona se evalua con su nombre registral Y con el nombre visible: el
+ * informe que se manda al grupo ya sale con el visible, asi que el grupo va a
+ * responder con ese. El resultado sigue siendo el nombre CRUDO del roster, que
+ * es la llave con la que se guarda.
  */
 export function resolverAgente(escrito: string, roster: AgenteRoster[]): Resolucion {
   const exacto = (escrito || "").trim();
@@ -405,24 +411,25 @@ export function resolverAgente(escrito: string, roster: AgenteRoster[]): Resoluc
   const primerTokenEntrada = inTokens[0];
 
   const porNivel = new Map<number, string[]>();
+  // Sin esta deduplicacion, la misma persona entra dos veces al mismo nivel (una
+  // por su nombre registral y otra por su visible) y el candado la declararia
+  // ambigua consigo misma.
   const agregar = (nivel: number, nombre: string) => {
     const lista = porNivel.get(nivel) ?? [];
-    lista.push(nombre);
+    if (!lista.includes(nombre)) lista.push(nombre);
     porNivel.set(nivel, lista);
   };
 
-  for (const a of roster) {
-    const nombre = a.nombre;
+  /**
+   * Nivel de acierto de un nombre del roster contra lo escrito, o null si no
+   * llego a cruzarse. Se evalua una vez con el nombre tal cual y, si el nombre
+   * tiene alias, otra con el visible: el grupo responde con el que vio en el
+   * informe, no con el registral.
+   */
+  const nivelDe = (nombre: string): number | null => {
     const cNorm = normalizarNombre(nombre);
 
-    if (nombre === exacto) {
-      agregar(0, nombre);
-      continue;
-    }
-    if (cNorm === norm) {
-      agregar(1, nombre);
-      continue;
-    }
+    if (cNorm === norm) return 1;
 
     const cTokens = tokens(nombre);
     // Cuantas palabras del NOMBRE aparecen en lo escrito. La interseccion no
@@ -430,20 +437,32 @@ export function resolverAgente(escrito: string, roster: AgenteRoster[]): Resoluc
     // escritas" equivale a "todas las escritas estan en el nombre".
     const enComun = cTokens.filter((t) => inTokens.includes(t)).length;
 
-    if (enComun === inTokens.length && cTokens[0] === primerTokenEntrada) {
-      agregar(2, nombre);
-      continue;
-    }
-    if (enComun === 1 && inTokens.length === 1) {
-      agregar(3, nombre);
-      continue;
-    }
+    if (enComun === inTokens.length && cTokens[0] === primerTokenEntrada) return 2;
+    if (enComun === 1 && inTokens.length === 1) return 3;
     // Escrito con varias palabras que estan TODAS en el nombre, pero sin que la
     // primera coincida. Es el caso "valentina rojas" -> "Alejandra Valentina
     // Rojas Cumana": el grupo escribio el segundo nombre y el primer apellido.
     // Sigue protegido por el candado de unicidad.
-    if (enComun === inTokens.length) {
-      agregar(4, nombre);
+    if (enComun === inTokens.length) return 4;
+
+    return null;
+  };
+
+  for (const a of roster) {
+    const nombre = a.nombre;
+
+    if (nombre === exacto) {
+      agregar(0, nombre);
+      continue;
+    }
+
+    const nivel = nivelDe(nombre);
+    if (nivel !== null) agregar(nivel, nombre);
+
+    const visible = nombreVisible(nombre);
+    if (visible !== nombre) {
+      const nivelVisible = nivelDe(visible);
+      if (nivelVisible !== null) agregar(nivelVisible, nombre);
     }
   }
 

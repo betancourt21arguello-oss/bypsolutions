@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { parsearYResolver, type ResultadoParseo } from "../lib/checkin";
 import { fechaBonita } from "../lib/fechas";
 import { cn } from "../lib/cn";
+import { nombreVisible } from "../lib/nombre";
 import type { AgenteRoster } from "../types";
 import { FUENTE_SALIDA, type CheckinParaGuardar } from "../lib/metricas";
 
@@ -274,7 +275,7 @@ export default function PasteModal({
 
                 {f.estado === "resuelto" ? (
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">
-                    {f.agente}
+                    {f.agente ? nombreVisible(f.agente) : ""}
                     {f.faltantes.length > 0 && (
                       <span className="ml-1 text-[10px] font-normal text-amber-700">
                         (falta {f.faltantes.join(", ")})
@@ -293,7 +294,7 @@ export default function PasteModal({
                       <option value="">— elige —</option>
                       {f.candidatos.map((c) => (
                         <option key={c} value={c}>
-                          {c}
+                          {nombreVisible(c)}
                         </option>
                       ))}
                     </select>

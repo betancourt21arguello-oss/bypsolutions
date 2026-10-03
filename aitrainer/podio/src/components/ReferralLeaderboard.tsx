@@ -1,5 +1,6 @@
 ﻿import { ReferralStat, Recruit } from "../types";
 import { Trophy, Users, DollarSign, CheckCircle, Clock } from "lucide-react";
+import { inicialesNombre, nombreVisible } from "../utils/nombre";
 
 interface Props {
   referralStats: ReferralStat[];
@@ -55,10 +56,10 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
 
                 <div className="flex items-center gap-3 mb-3">
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-sm border-2 ${isFirst ? "bg-gradient-to-br from-amber-200 to-yellow-400 border-amber-200 text-amber-900" : "bg-slate-100 border-slate-200 text-slate-700"}`}>
-                    {stat.referrerName.substring(0, 2).toUpperCase()}
+                    {inicialesNombre(stat.referrerName)}
                   </div>
                   <div>
-                    <div className="font-bold text-slate-800 text-[13px] leading-tight">{stat.referrerName}</div>
+                    <div className="font-bold text-slate-800 text-[13px] leading-tight">{nombreVisible(stat.referrerName)}</div>
                     <div className="text-[10px] text-slate-500 font-mono mt-0.5">ID: {stat.referrerId.slice(0, 8)}...</div>
                   </div>
                 </div>
@@ -83,7 +84,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                   <div className="space-y-1 max-h-[72px] overflow-y-auto">
                     {stat.referidos.slice(0, 3).map(r => (
                       <div key={r.id} className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-1 border border-slate-100">
-                        <span className="font-medium text-slate-700 truncate max-w-[120px]">{r.full_name}</span>
+                        <span className="font-medium text-slate-700 truncate max-w-[120px]">{nombreVisible(r.full_name)}</span>
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ (r.horas_aprobadas_mock||0) >=100 ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{r.horas_aprobadas_mock?.toFixed(0)}h</span>
                       </div>
                     ))}
@@ -124,9 +125,9 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                   </td>
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-[11px] text-blue-700">{stat.referrerName.substring(0,2).toUpperCase()}</div>
+                      <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center font-bold text-[11px] text-blue-700">{inicialesNombre(stat.referrerName)}</div>
                       <div>
-                        <div className="text-[12px] font-semibold text-slate-800">{stat.referrerName}</div>
+                        <div className="text-[12px] font-semibold text-slate-800">{nombreVisible(stat.referrerName)}</div>
                         <div className="text-[10px] text-slate-500 font-mono">{stat.referrerId.slice(0,8)}...</div>
                       </div>
                     </div>
@@ -138,7 +139,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                   <td className="py-3 px-4">
                     <div className="flex flex-wrap gap-1 max-w-[200px]">
                       {stat.referidos.slice(0,3).map(r => (
-                        <span key={r.id} className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 border border-blue-100 text-blue-700 truncate max-w-[70px]">{r.full_name.split(' ')[0]}</span>
+                        <span key={r.id} className="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 border border-blue-100 text-blue-700 truncate max-w-[70px]">{nombreVisible(r.full_name).split(' ')[0]}</span>
                       ))}
                       {stat.referidos.length>3 && <span className="text-[9px] text-slate-400">+{stat.referidos.length-3}</span>}
                     </div>

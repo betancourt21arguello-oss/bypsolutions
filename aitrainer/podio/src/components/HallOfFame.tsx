@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Crown, ChevronDown, CheckCircle2, XCircle, Users } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import { getNeonLevel, getPago, getIngresoTotal, getReferralBonus, getHorasMes, fmt, nombreCorto } from "../utils/neon";
+import { inicialesNombre } from "../utils/nombre";
 
 interface HallOfFameProps {
   members: EquipoMember[];
@@ -96,7 +97,7 @@ export default function HallOfFame({
         <div className="relative flex items-center gap-3.5 mb-4">
           <div className="relative">
             <div className="w-13 h-13 w-[52px] h-[52px] rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-black text-white text-base shadow-sm">
-              {leader.member.nombre.substring(0, 2).toUpperCase()}
+              {inicialesNombre(leader.member.nombre)}
             </div>
             <motion.span
               className="absolute -top-3 left-1/2 -translate-x-1/2 text-lg"
@@ -202,7 +203,7 @@ export default function HallOfFame({
                     color: lvl.hex,
                   }}
                 >
-                  {item.member.nombre.substring(0, 2).toUpperCase()}
+                  {inicialesNombre(item.member.nombre)}
                 </div>
 
                 <div className="min-w-0">

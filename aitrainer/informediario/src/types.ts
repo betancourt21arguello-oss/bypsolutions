@@ -9,7 +9,10 @@
  *   podio_hoy           -> .from() directo            (VISTA publica para anon)
  *   v_daily_podio       -> RPC get_podio_daily()      (jsonb, no SETOF)
  *   informe_diario      -> RPC get_informe_rango()    (jsonb, no SETOF)
+ *   minute_scrapper     -> RPC get_minute_dia()       (jsonb, RLS lo cierra a anon)
  */
+
+import type { MinuteDia } from "./lib/minute";
 
 /**
  * Fila de public.equipo_empowerlink via RPC get_informe_roster().
@@ -89,6 +92,17 @@ export interface PodioDiaRow {
   verificado?: boolean | null;
   es_provisional?: boolean | null;
 }
+
+/**
+ * Una posicion de "Asesor Comercial NNN" con su actividad de Minute del dia, via
+ * RPC get_minute_dia(p_fecha) (jsonb). Ver src/lib/minute.ts para la regla de
+ * mapeo por numero.
+ *
+ * OJO: `minutos` NO son horas trabajadas. Son minutos de video producido, y el
+ * scraper solo corre de 06:00 a 21:00 (America/Caracas), asi que es un minimo,
+ * nunca el total del dia.
+ */
+export type MinuteDiaRow = MinuteDia;
 
 /** Fila de public.informe_diario via RPC get_informe_rango() (jsonb). */
 export interface InformeDiaRow {
@@ -228,6 +242,30 @@ export interface FilaAgente {
    */
   sinConfirmar: boolean;
   whatsapp: string | null;
+
+  // --- Minute (quinta fuente, get_minute_dia) --------------------------------
+  //
+  // Solo se rellena para las filas que son un marcador "Asesor Comercial NNN" Y
+  // ademas tienen una cuenta de Minute que coincida por numero. El resto queda
+  // en null, que es distinto de 0: null = no hay dato para esta persona,
+  // 0 = hay dato y no produjo. Ver lib/minute.ts.
+
+  /**
+   * Minutos de video produzido HOY en Minute, o null si esta fila no tiene
+   * cuenta de Minute.
+   *
+   * NO son horas trabajadas: el scraper solo corre de 06:00 a 21:00 Caracas,
+   * asi que es un minimo del dia, no el total.
+   */
+  minuteMinutos: number | null;
+  /** Videos subidos hoy, o null si no hay dato. */
+  minuteVideos: number | null;
+  /** Videos marcados (flagged) hoy, o null si no hay dato. */
+  minuteFlagged: number | null;
+  /** Videos aprobados hoy, o null si no hay dato. */
+  minuteAprobados: number | null;
+  /** Etiqueta con la que Minute llama a esta posicion ("Asesor Comercial 14"). */
+  minuteLabel: string | null;
 }
 
 /** Agregados del dia que alimentan la cabecera y el informe. */
@@ -292,6 +330,23 @@ export interface Kpis {
   excluidosSinHeadmount: number;
   /** Cuantos agentes tiene el roster completo. */
   rosterTotal: number;
+
+  // --- Minute ---------------------------------------------------------------
+  //
+  // Aislados del resto a proposito: son de otra naturaleza (minutos de video, no
+  // horas del portal) y mezclarlos con `horasHechas` haria que un numero que
+  // viene de otra fuente se leyera como si fuera del mismo reloj.
+
+  /** false si get_minute_dia no respondio: entonces estos 5 valen 0 y no se pintan. */
+  minuteOk: boolean;
+  /** Cuentas de Minute con actividad hoy. */
+  minuteConActividad: number;
+  /** Cuentas de Minute que existen para hoy (con o sin actividad). */
+  minuteCuentas: number;
+  /** Suma de minutos de video de las cuentas con actividad. */
+  minuteMinutos: number;
+  /** Videos marcados hoy entre todas las cuentas. */
+  minuteFlagged: number;
 }
 
 /** Fila agregada por supervisor para el informe. */

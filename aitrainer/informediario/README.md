@@ -17,9 +17,11 @@ Build: `npm run build:informediario` → `dist/aitrainer/informediario/index.htm
 | Qué hizo **hoy** | `podio_hoy` (vista) | `.from()` directo, ya es pública para `anon` |
 | Horas de la **semana** | `v_daily_podio` | RPC `get_podio_daily(30)` (ya existía) |
 | Check-in + justificación del día | `informe_diario` (nueva) | RPC `get_informe_rango()` / `upsert_informe_checkins()` / `set_informe_justificacion()` |
+| Producción de video en **Minute** | `minute_scrapper` | RPC `get_minute_dia(fecha)` |
 
-Todo en las migraciones `supabase/migrations/20240101000057_informe_diario_portal.sql`
-y `20240101000060_informe_diario_fuente_entrada_manda.sql`
+Todo en las migraciones `supabase/migrations/20240101000057_informe_diario_portal.sql`,
+`20240101000060_informe_diario_fuente_entrada_manda.sql` y
+`20240101000062_informe_diario_minute.sql`
 (aditivas e idempotentes; ver la cabecera de cada archivo para el porqué de cada cosa).
 
 ### Por qué el padrón va por RPC y las horas no
@@ -426,6 +428,112 @@ produjeron hasta las 8 pm del día que acaba de cerrar**.
 
 ---
 
+## 6ter. Minute: producción de video por posición
+
+Es la **única fuente que no sale del portal**. Todo lo demás viene de
+`equipo_empowerlink` / `daily_podio`; Minute es otra plataforma, leída por scrape
+(`minute_scrapper` vía la RPC `get_minute_dia(p_fecha)`, migración
+`20240101000062`). Sirve sobre todo para los marcadores `Asesor Comercial NNN`,
+que no tienen login propio en el portal y por eso siempre salen en rojo.
+
+### Por qué el cruce es por NÚMERO y no por nombre
+
+El mismo puesto se escribe de varias formas según de dónde venga:
+
+```
+roster  (get_equipo)     "Asesor Comercial 001"  |  "Asesor Comercial 14"
+Minute  (user_label)     "Asesor Comercial"      |  "Asesor Comercial 14"
+```
+
+Comparar textos haría que `"Asesor Comercial"` (que es el 001) nunca encontrara a
+`"Asesor Comercial 001"`, y el error **no se vería como fallo**: se vería como una
+fila sin datos. Por eso las dos partes se reducen a un número y se cruzan por
+número:
+
+- **Lado Minute**: `posicion` ya viene calculada en el SQL y el cliente **no la
+  recalcula**. Si el cliente lo hiciera, la regla estaría en dos sitios y
+  divergirían — que es como una persona acabaría con los minutos de otra.
+- **Lado roster**: `posicionDeNombre()` reduce `"Asesor Comercial 001"` → `1`,
+  `"… 014"` → `14`. Sin dígitos solo puede ser el puesto 1. Los ceros a la
+  izquierda se admiten a propósito: es la misma posición con padding.
+- **Todo lo que no sea marcador devuelve `null`, no `1`.** Un `1` silencioso le
+  daría a un agente real los minutos del puesto 1. Por eso
+  `"Alejandro Davila Comercial"` (rol pegado al nombre) y
+  `"Comercialización Norte"` no entran al cruce, aunque `esPlaceholder()` sí los
+  considere marcadores: el filtro de la pantalla es una regla más ancha que la
+  del cruce, y no son la misma regla a propósito.
+
+### `null` y `0` son cosas distintas
+
+Es la distinción que el informe no puede confundir:
+
+| Estado | Significa | Se pinta |
+|---|---|---|
+| `null` | No hay fila de Minute para esa posición | “Sin dato” / el corte no lo incluye |
+| `0` | Hay fila y no registra producción | “Sin producción registrada” |
+
+Un `0` **no** es “no trabajó”. El scrape corre de 06:00 a 21:00 y escribe un
+resumen por día, así que un `0` puede ser una jornada sin scrapear o el corte de
+las 06:05, donde todavía no había nada que registrar. Lo único que el dato
+permite afirmar es que **no hay producción registrada**. Por eso
+`lineaMinute()` tiene tres cadenas distintas y ninguna de las dos dice “no
+trabajó”.
+
+### Por qué `fetchMinuteDia()` devuelve `{ ok, filas }`
+
+Porque el vacío es un dato, no una ausencia:
+
+| | `filas` | `ok` | Qué se pinta |
+|---|---|---|---|
+| Nadie produjo hoy | `[]` | `true` | Bloque **sí**, en cero |
+| La RPC no respondió | `[]` | `false` | Bloque **no** |
+| La RPC no existe | `[]` | `false` | Bloque **no** |
+
+Con un `[]` pelado los tres se ven igual y la pantalla mentiría: pintaría
+“0 de 0 cuentas con actividad”, que se lee como “hoy no movió nadie”, sobre una
+RPC caída. `minuteOk` viaja aparte del arreglo por eso, y con él también se
+decide si la línea de fuentes cita `minute_scrapper`: no se cita una fuente que
+no se pudo leer.
+
+### Los minutos NO son horas
+
+No se suman a ninguna hora del portal ni entran en el cumplimiento de las metas:
+son **minutos de video producido**, no horas de jornada, y van en su propia
+tarjeta y su propio badge para que no se comparen con “Meta 5h hoy”. En la
+tarjeta de cada agente el badge es explícito sobre su naturaleza
+(“video producido en Minute (06:00–21:00). No son horas de jornada”).
+
+### Dos advertencias, siempre
+
+Van en el reporte de WhatsApp y en el resumen corto, **también cuando los números
+son buenos**, porque son la condición para poder leer el bloque y no una nota al
+pie:
+
+1. **El corte es por día de CALENDARIO**, no por la ventana del informe (que va
+   de D-1 20:01 a D 20:00, §6bis). Son las horas de Minute del mismo día del
+   título, sin la cola de la noche anterior.
+2. **El scrape corre de 06:00 a 21:00**, así que los minutos son un **mínimo**
+   del día, no el total.
+
+### El módulo está duplicado a propósito
+
+`src/lib/minute.ts` existe también en `portal-app/src/lib/minute.ts`. Cada portal
+se empaqueta como bundle autocontenido y comparte código solo por copia (igual
+que `META_DIARIA_HORAS` en `racha.ts` / `fechas.ts`). **Si cambia la regla, hay
+que mover las dos copias.**
+
+`npm run test:informediario` verifica el par por **comportamiento** (mismas
+entradas → mismas salidas en las dos copias), no por bytes: las dos copias usan
+comillas distintas y un diff textual daría ruido. Ese mismo script extrae el
+regexp del SQL de la migración y lo compara con el del cliente, que es la única
+forma de verificar un par SQL/JS sin base de datos.
+
+```powershell
+node scripts/_verify_minute_mapa.mjs   # 79 pruebas, todas offline
+```
+
+---
+
 ## 7. Seguridad
 
 `informe_diario` es la **única** tabla que este portal escribe, y solo a través
@@ -455,7 +563,7 @@ las RPC de `20240101000039_equipo_empowerlink_global_rpcs.sql`.
 ```powershell
 npm run build:informediario    # build -> dist/aitrainer/informediario/
 npm run check:informediario    # tsc --noEmit
-npm run test:informediario     # 99 del parser + 43 del drill-down + 72 del corte de día (offline)
+npm run test:informediario     # 99 del parser + 43 del drill-down + 72 del corte de día + 79 del mapa de Minute (offline)
 npm run verify:informediario   # humo contra el proyecto real (online)
 ```
 

@@ -45,7 +45,7 @@
     "build:podio": "vite build --config vite.podio.config.ts",
     "build:informediario": "vite build --config vite.informediario.config.ts",
     "check:informediario": "tsc -p aitrainer/informediario/tsconfig.json --noEmit",
-    "test:informediario": "node scripts/_test_checkin_parser.mjs && node scripts/_verify_cortes_informe.mjs && node scripts/_verify_corte_dia.mjs",
+    "test:informediario": "node scripts/_test_checkin_parser.mjs && node scripts/_verify_cortes_informe.mjs && node scripts/_verify_corte_dia.mjs && node scripts/_verify_minute_mapa.mjs",
     "test:portal-app": "node scripts/_test_login_hoy.mjs",
     "verify:login-hoy": "node scripts/_verify_login_hoy_live.mjs",
     "verify:informediario": "node scripts/_verify_informe_live.mjs",

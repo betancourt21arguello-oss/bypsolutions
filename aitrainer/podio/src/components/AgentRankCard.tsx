@@ -2,6 +2,7 @@ import { Crown, Zap, Flame, Star } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getVisualLevelColor } from "../utils/compensation";
 import { nombreCorto, getHorasMes } from "../utils/neon";
+import { inicialesNombre } from "../utils/nombre";
 
 interface AgentRankCardProps {
   member: EquipoMember;
@@ -71,7 +72,7 @@ export default function AgentRankCard({
               : "bg-slate-100 text-slate-600"
           }`}
         >
-          {member.nombre.substring(0, 2).toUpperCase()}
+          {inicialesNombre(member.nombre)}
         </div>
 
         {/* CENTRO: Nombre corto y nombre del Supervisor en texto diminuto (text-xs text-gray-400) */}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fechaBonita } from "../lib/fechas";
 import { cn } from "../lib/cn";
+import { nombreVisible } from "../lib/nombre";
 import type { FilaAgente } from "../types";
 
 /**
@@ -61,7 +62,7 @@ export default function JustifyModal({
               {yaTenia ? "Editar justificación" : "Justificar ausencia"}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              {fila.nombre} · {fila.supervisor} · {fechaBonita(fechaInforme)}
+              {nombreVisible(fila.nombre)} · {fila.supervisor} · {fechaBonita(fechaInforme)}
             </p>
           </div>
           <button

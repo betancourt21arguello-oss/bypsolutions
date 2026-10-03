@@ -1,5 +1,7 @@
 import { META_DIARIA_HORAS, META_SEMANAL_HORAS, horaCaracas } from "../lib/fechas";
 import { cn } from "../lib/cn";
+import { lineaMinute } from "../lib/minute";
+import { nombreVisible } from "../lib/nombre";
 import type { FilaAgente } from "../types";
 
 /**
@@ -68,6 +70,12 @@ export default function AgentCard({
   const verde = fila.semaforo === "verde";
   const justificada = Boolean((fila.justificacion ?? "").trim());
 
+  // Minute: NO es una fuente de horas del mismo reloj que el portal, asi que se
+  // pinta aparte y nunca suma a las barras. Solo se muestra cuando hay fila de
+  // Minute: ensenar "Sin dato" en 65 tarjetas para 6 cuentas seria ruido.
+  const tieneMinute = fila.minuteMinutos !== null;
+  const produjoMinute = (fila.minuteVideos ?? 0) > 0 || (fila.minuteMinutos ?? 0) > 0;
+
   return (
     <article
       className={cn(
@@ -85,8 +93,8 @@ export default function AgentCard({
           )}
         />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-bold leading-tight text-slate-800" title={fila.nombre}>
-            {fila.nombre}
+          <h3 className="truncate text-sm font-bold leading-tight text-slate-800" title={nombreVisible(fila.nombre)}>
+            {nombreVisible(fila.nombre)}
           </h3>
           <p className="truncate text-[11px] text-slate-500">
             {fila.supervisor}
@@ -132,6 +140,36 @@ export default function AgentCard({
           <span className="text-slate-400">aviso {horaCaracas(fila.checkinAt)}</span>
         )}
       </div>
+
+      {/* Minute: la unica senal de los marcadores "Asesor Comercial NNN", que no
+          tienen login propio en el portal y por eso salen rojos. Va como badge
+          y NO como barra: los minutos son de video producido entre 06:00 y
+          21:00, no horas de jornada, y ponerlos junto a las metas los haria
+          comparables, que es exactamente lo que no son. */}
+      {tieneMinute && (
+        <p
+          className={cn(
+            "rounded px-1.5 py-0.5 text-[10px] font-medium",
+            produjoMinute ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-400"
+          )}
+          title={
+            (produjoMinute
+              ? "Minutos de video producido en Minute (06:00-21:00). No son horas de jornada."
+              : "Minute no registra produccion para hoy. Puede ser una jornada sin scrapear.") +
+            (fila.minuteLabel ? ` · cuenta: “${fila.minuteLabel}”` : "")
+          }
+        >
+          {produjoMinute ? "✓ Minute " : "— Minute "}
+          {lineaMinute({
+            minutos: fila.minuteMinutos ?? 0,
+            videos: fila.minuteVideos ?? 0,
+            flagged: fila.minuteFlagged ?? 0,
+            // El desglose de calidad no se guarda aplanado en la fila: el badge
+            // solo ensena lo que se puede sostener con lo que hay.
+            bonus: 0,
+          })}
+        </p>
+      )}
 
       {/* Progreso: dia y semana. Son las dos metas del negocio. */}
       <div className="space-y-2">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { reporteWhatsApp, resumenWhatsApp, type DatosReporte } from "../lib/reporte";
 import { META_DIARIA_HORAS, META_SEMANAL_HORAS, fechaBonita, horaCaracas } from "../lib/fechas";
 import { cn } from "../lib/cn";
+import { nombreVisible } from "../lib/nombre";
 
 /**
  * Copiar al portapapeles con respaldo.
@@ -248,7 +249,7 @@ export default function ReportModal({
                             key={f.nombre}
                             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-100 bg-rose-50/50 px-2.5 py-1.5 text-xs"
                           >
-                            <span className="font-medium text-slate-700">{f.nombre}</span>
+                            <span className="font-medium text-slate-700">{nombreVisible(f.nombre)}</span>
                             <span className="text-[10px] text-slate-400">{f.supervisor}</span>
                           </li>
                         ))}
@@ -266,7 +267,7 @@ export default function ReportModal({
                             key={f.nombre}
                             className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"
                           >
-                            <b>{f.nombre}</b> — {f.justificacion}
+                            <b>{nombreVisible(f.nombre)}</b> — {f.justificacion}
                           </li>
                         ))}
                       </ul>
@@ -323,7 +324,7 @@ export default function ReportModal({
                   {top.map((f, i) => (
                     <li key={f.nombre} className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-slate-700">
-                        {["🥇", "🥈", "🥉", "4️⃣", "5️⃣"][i]} {f.nombre}
+                        {["🥇", "🥈", "🥉", "4️⃣", "5️⃣"][i]} {nombreVisible(f.nombre)}
                       </span>
                       <span className="font-semibold text-slate-800">{n1(f.horasHoy)} h</span>
                     </li>

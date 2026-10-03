@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { EquipoMember, ReferralStat } from "../types";
 import { getNeonLevel, getPago, getReferralBonus, getHorasMes, fmt, nombreCorto } from "../utils/neon";
+import { inicialesNombre } from "../utils/nombre";
 
 interface PodiumSpotlightProps {
   members: EquipoMember[];
@@ -108,7 +109,7 @@ export default function PodiumSpotlight({
           <div
             className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl ${placeStyles.avatarBg} ${placeStyles.ring} flex items-center justify-center font-black text-sm sm:text-base shadow-sm mb-1.5`}
           >
-            {member.nombre.substring(0, 2).toUpperCase()}
+            {inicialesNombre(member.nombre)}
           </div>
           <span className="text-xs sm:text-sm font-black text-slate-800 line-clamp-1">
             {shortName}

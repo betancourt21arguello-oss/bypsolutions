@@ -8,6 +8,8 @@ import {
   type ContextoCorte,
 } from "../lib/metricas";
 import { cn } from "../lib/cn";
+import { lineaMinute } from "../lib/minute";
+import { coincideNombre, nombreVisible } from "../lib/nombre";
 import type { FilaAgente } from "../types";
 
 /**
@@ -78,7 +80,10 @@ export default function DetalleCorteModal({
     const base = aplicarCorte(filas, corte, ctx);
     const q = busca.trim().toLowerCase();
     if (!q) return base;
-    return base.filter((f) => `${f.nombre} ${f.supervisor}`.toLowerCase().includes(q));
+    return base.filter((f) => {
+      if (coincideNombre(q, f.nombre)) return true;
+      return `${f.supervisor}`.toLowerCase().includes(q);
+    });
   }, [corte, filas, ctx, busca]);
 
   // Escape cierra. Sin esto el modal solo se sale con el raton, y el supervisor
@@ -111,9 +116,29 @@ export default function DetalleCorteModal({
   const accionContraparte = desc.contraparte?.etiqueta ?? "";
   const horasDelGrupo = lista.reduce((s, f) => s + f.horasHoy, 0);
 
+  // Los cortes de Minute se leen distinto: la columna que decide es Minute, no
+  // las horas del portal, y el total del grupo es de video producido. Sin esto,
+  // abrir "Produjeron en Minute" ensenaria una tabla que no habla de Minute.
+  const esMinute = corte === "conMinute" || corte === "sinMinute";
+  const minutosDelGrupo = lista.reduce((s, f) => s + (f.minuteMinutos ?? 0), 0);
+
+  /**
+   * El nombre que se copia al portapapeles, con la metrica del corte pegado.
+   * Sin `esMinute`, mandar la lista de "quienes produjeron en Minute" al grupo
+   * obligaria a cruzarla a mano con los minutos.
+   */
+  const textoDe = (f: FilaAgente) =>
+    esMinute
+      ? `${nombreVisible(f.nombre)} (${lineaMinute({
+          minutos: f.minuteMinutos ?? 0,
+          videos: f.minuteVideos ?? 0,
+          flagged: f.minuteFlagged ?? 0,
+          bonus: 0,
+        })})`
+      : `${nombreVisible(f.nombre)} (${n1(f.horasHoy)} h)`;
+
   const copiarNombres = async () => {
-    const texto = lista.map((f) => `${f.nombre} (${n1(f.horasHoy)} h)`).join("\n");
-    setCopiado(await copiar(texto));
+    setCopiado(await copiar(lista.map(textoDe).join("\n")));
   };
 
   return (
@@ -159,7 +184,11 @@ export default function DetalleCorteModal({
             className="min-w-40 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:max-w-56"
           />
           {lista.length > 0 && (
-            <span className="text-[11px] text-slate-400">{n1(horasDelGrupo)} h en total</span>
+            <span className="text-[11px] text-slate-400">
+              {esMinute
+                ? `${n1(minutosDelGrupo / 60)} h de video · ${n1(horasDelGrupo)} h en el portal`
+                : `${n1(horasDelGrupo)} h en total`}
+            </span>
           )}
           <button
             type="button"
@@ -191,6 +220,11 @@ export default function DetalleCorteModal({
                   <th scope="col" className="py-1 px-2 text-right font-semibold">
                     Semana
                   </th>
+                  {esMinute && (
+                    <th scope="col" className="py-1 px-2 text-right font-semibold">
+                      Minute
+                    </th>
+                  )}
                   <th scope="col" className="py-1 pl-2 font-semibold">
                     Señal
                   </th>
@@ -203,7 +237,7 @@ export default function DetalleCorteModal({
                   return (
                     <tr key={f.nombre} className="border-t border-slate-100">
                       <td className="py-1.5 pr-2">
-                        <span className="font-medium text-slate-700">{f.nombre}</span>
+                        <span className="font-medium text-slate-700">{nombreVisible(f.nombre)}</span>
                         <span className="block text-[10px] text-slate-400">{f.supervisor}</span>
                       </td>
                       {/* El color de hoy es el del semaforo del tablero: la lista
@@ -233,6 +267,38 @@ export default function DetalleCorteModal({
                           </span>
                         )}
                       </td>
+                      {esMinute && (
+                        <td className="px-2 py-1.5 text-right tabular-nums">
+                          {f.minuteMinutos === null ? (
+                            <span className="text-slate-300">—</span>
+                          ) : (
+                            <span
+                              className={cn(
+                                "font-semibold",
+                                (f.minuteVideos ?? 0) > 0 || f.minuteMinutos > 0
+                                  ? "text-indigo-700"
+                                  : "text-slate-400"
+                              )}
+                            >
+                              {n1(f.minuteMinutos / 60)} h
+                              <span className="block text-[10px] font-normal text-slate-400">
+                                {f.minuteVideos ?? 0} videos
+                                {/* El desglose aprobado/marcado es lo que hace
+                                    util el dato: no es lo mismo 4 videos
+                                    aprobados que 4 sin marcar. */}
+                                {(f.minuteAprobados ?? 0) > 0 &&
+                                  ` · ${f.minuteAprobados} aprob.`}
+                                {(f.minuteFlagged ?? 0) > 0 && (
+                                  <span className="text-rose-500">
+                                    {" "}
+                                    · {f.minuteFlagged} marc.
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                          )}
+                        </td>
+                      )}
                       <td className="py-1.5 pl-2">
                         <span className="text-[10px]">
                           {f.tieneCheckin ? (

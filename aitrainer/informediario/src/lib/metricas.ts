@@ -25,6 +25,7 @@ import {
   sumarDias,
   ventanaSemana,
 } from "./fechas";
+import { mapPorPosicion, posicionDeNombre } from "./minute";
 import type {
   AgenteRoster,
   CapturaHoy,
@@ -32,6 +33,7 @@ import type {
   FilaSupervisor,
   InformeDiaRow,
   Kpis,
+  MinuteDiaRow,
   PodioDiaRow,
   PodioHoyRow,
 } from "../types";
@@ -59,6 +61,20 @@ export interface EntradaInforme {
   informeHoy: InformeDiaRow[];
   /** v_daily_podio, ventana amplia (>= la semana en curso). */
   daily: PodioDiaRow[];
+  /**
+   * Actividad de Minute del dia, por posicion de "Asesor Comercial NNN"
+   * (get_minute_dia). Solo afecta a las filas que son marcadores de Asesor
+   * Comercial; el resto del equipo no tiene cuenta de Minute.
+   *
+   * El VACIO ES UN DATO, por eso van las dos piezas:
+   *   filas = []  +  minuteOk = true   → hoy nadie produjo (se puede afirmar)
+   *   filas = []  +  minuteOk = false  → no se pudo leer (no se puede afirmar)
+   *   (sin el campo)                   → lo mismo que false
+   * El informe sale igual en los tres casos, solo que sin el bloque.
+   */
+  minute?: MinuteDiaRow[];
+  /** ¿La RPC de Minute respondio? Va aparte de `minute.length` a proposito. */
+  minuteOk?: boolean;
   /**
    * informe_diario de los ultimos 7 dias, para contar reincidencia de
    * ausencias (cuantos dias de la semana no mando check-in).
@@ -194,6 +210,15 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     diasConCheckin7.set(k, set);
   }
 
+  // --- Minute: por POSICION de puesto, nunca por nombre ------------------------
+  //
+  // El cruce no es por texto porque el mismo puesto se escribe de varias formas
+  // ("Asesor Comercial" es el 001, y en el roster esta como "Asesor Comercial
+  // 001"). Ver la regla en lib/minute.ts. `posicionDeNombre` devuelve null para
+  // cualquiera que NO sea un marcador de Asesor Comercial, y eso es lo que
+  // impide que un agente de nombre real acabe con los minutos de una cuenta.
+  const minuteIdx = mapPorPosicion(entrada.minute ?? []);
+
   // --- Las filas del tablero -----------------------------------------------
   const filas: FilaAgente[] = [];
 
@@ -212,6 +237,12 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     const tieneCheckin = Boolean(inf?.checkin_at) && !esFilaSalida(inf);
     const tieneHoras = horasHoy > 0;
     const s = idxSemana.get(k) ?? { horas: 0, dias: 0 };
+
+    // Minute: null cuando esta persona no tiene cuenta de Minute, que NO es lo
+    // mismo que tenerla con 0. Un 0 afirma que no produjo; un null dice que no
+    // hay lectura. El informe no puede confonder las dos cosas.
+    const pos = posicionDeNombre(a.nombre);
+    const mt = pos != null ? minuteIdx.get(pos) : undefined;
 
     filas.push({
       nombre: a.nombre,
@@ -245,6 +276,12 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
       // "no entro". Se marca para que el informe no lo cuente como incidencia.
       sinConfirmar: !tieneHoras && !tieneCheckin && !capturaHoy.hay,
       whatsapp: a.whatsapp?.trim() || null,
+
+      minuteMinutos: mt ? mt.minutos : null,
+      minuteVideos: mt ? mt.videos : null,
+      minuteFlagged: mt ? mt.flagged : null,
+      minuteAprobados: mt ? mt.aprobados : null,
+      minuteLabel: mt?.user_label ?? null,
     });
   }
 
@@ -270,6 +307,21 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
   // Solo las horas de quienes reportaron: son el numerador honesto del
   // "proyectado vs hecho".
   const horasHechasDeReportaron = r2(conCheckin.reduce((s, f) => s + f.horasHoy, 0));
+
+  // --- Minute: agregados del dia --------------------------------------------
+  //
+  // Se cuentan sobre las CUENTAS de Minute (minuteIdx), no sobre las filas del
+  // tablero: una cuenta puede tener actividad y su fila del roster no ser
+  // elegible, y al reves. Los dos numeros se responden a preguntas distintas
+  // ("cuanto produjo Minute" vs "de los 71, cuantos tenian cuenta").
+  const minuteConActividad = [...minuteIdx.values()].filter(
+    (m) => m.videos > 0 || m.minutos > 0
+  ).length;
+  const minuteMinutosTotales = [...minuteIdx.values()].reduce(
+    (s, m) => s + (m.videos > 0 || m.minutos > 0 ? m.minutos : 0),
+    0
+  );
+  const minuteFlaggedTotales = [...minuteIdx.values()].reduce((s, m) => s + m.flagged, 0);
 
   // Dias que le quedan a la semana de racha, contando HOY. Si hoy es lunes y la
   // semana cierra el domingo, quedan 7 (lun..dom).
@@ -323,6 +375,18 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
       (a) => !a.elegible && (a.motivo_exclusion ?? "").startsWith("headmount")
     ).length,
     rosterTotal: roster.length,
+
+    // --- Minute ------------------------------------------------------------
+    // `minuteOk` decide si la pantalla pinta o no este bloque, y sale de la
+    // RESPUESTA de la RPC (`entrada.minuteOk`), NO de si trajo filas: una RPC que
+    // responde "hoy nadie produjo" tambien devuelve [], y ese caso SI se puede
+    // pintar (un cero honesto). Lo que no se puede pintar es una RPC caida, que
+    // se veria identica ("0 de 0 cuentas") y se leeria como "hoy no movio nadie".
+    minuteOk: Boolean(entrada.minuteOk),
+    minuteCuentas: entrada.minute?.length ?? 0,
+    minuteConActividad: minuteConActividad,
+    minuteMinutos: r2(minuteMinutosTotales),
+    minuteFlagged: minuteFlaggedTotales,
   };
 
   // --- Agregado por supervisor --------------------------------------------
@@ -380,13 +444,17 @@ export type ClaveCorte =
   | "metaDiaria"
   | "faltanMetaHoy"
   | "metaSemanal"
-  | "riesgo";
+  | "riesgo"
+  | "conMinute"
+  | "sinMinute";
 
 export type OrdenCorte =
   | "horasHoyDesc"
   | "horasHoyAsc"
   | "horasSemanaDesc"
-  | "horasSemanaAsc";
+  | "horasSemanaAsc"
+  | "minuteDesc"
+  | "minuteAsc";
 
 export interface DescripcionCorte {
   clave: ClaveCorte;
@@ -519,6 +587,30 @@ export function describirCorte(clave: ClaveCorte, ctx: ContextoCorte): Descripci
           etiqueta: `Ver los que ya cerraron ${META_SEMANAL_HORAS} h`,
         },
       };
+    case "conMinute":
+      return {
+        clave,
+        titulo: "Produjeron en Minute",
+        regla:
+          "Los marcadores 'Asesor Comercial NNN' que tienen cuenta en Minute y " +
+          "subieron al menos un video hoy. Los minutos son de video producido " +
+          "entre 06:00 y 21:00, no horas de trabajo.",
+        orden: "minuteDesc",
+        coincide: (f) => f.minuteVideos !== null && f.minuteVideos > 0,
+        contraparte: { clave: "sinMinute", etiqueta: "Ver los que no produjeron" },
+      };
+    case "sinMinute":
+      return {
+        clave,
+        titulo: "Sin producción en Minute",
+        regla:
+          "Cuentas de Minute sin ningún video hoy, más los marcadores que no " +
+          "tienen cuenta. Un 0 aquí solo se afirma si HAY lectura: fuera de la " +
+          "franja 06:00-21:00 no se sabe nada.",
+        orden: "minuteAsc",
+        coincide: (f) => f.minuteMinutos !== null && f.minuteVideos === 0,
+        contraparte: { clave: "conMinute", etiqueta: "Ver los que produjeron" },
+      };
   }
 }
 
@@ -543,6 +635,14 @@ export function aplicarCorte(
         return b.horasSemana - a.horasSemana || b.horasHoy - a.horasHoy;
       case "horasSemanaAsc":
         return a.horasSemana - b.horasSemana || a.horasHoy - b.horasHoy;
+      // El desempate NO es horasHoy: esta lista mezcla gente con 0 h en el
+      // portal y gente con 5 h, y ordenar por horas haria parecer que el orden
+      // tiene algo que ver con Minute cuando lo unico que sabemos es lo que
+      // subieron alli. El desempate es alfabetico, que no insinua nada.
+      case "minuteDesc":
+        return (b.minuteMinutos ?? -1) - (a.minuteMinutos ?? -1) || a.nombre.localeCompare(b.nombre, "es");
+      case "minuteAsc":
+        return (a.minuteMinutos ?? -1) - (b.minuteMinutos ?? -1) || a.nombre.localeCompare(b.nombre, "es");
     }
   });
 }

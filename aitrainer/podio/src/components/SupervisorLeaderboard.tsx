@@ -3,6 +3,7 @@ import { Users, Shield, ChevronDown, ChevronUp, Star } from "lucide-react";
 import { EquipoMember, SupervisorStat } from "../types";
 import { getCompensationInfo, formatCurrency } from "../utils/compensation";
 import { nombreCorto, getHorasMes } from "../utils/neon";
+import { nombreVisible } from "../utils/nombre";
 
 interface SupervisorLeaderboardProps {
   members: EquipoMember[];
@@ -79,7 +80,7 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
                 <div className="flex items-center gap-3">
                   <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs border-2 ${isTop ? "bg-amber-100 border-amber-200 text-amber-800" : "bg-slate-50 border-slate-200 text-slate-600"}`}>{idx + 1}</div>
                   <div>
-                    <div className="flex items-center gap-2"><span className="text-[13px] font-bold text-slate-800">{sup.nombre}</span>{isTop && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-200 text-amber-800 text-[9px] font-bold uppercase"><Star className="w-3 h-3 fill-amber-500" /> Líder</span>}</div>
+                    <div className="flex items-center gap-2"><span className="text-[13px] font-bold text-slate-800">{nombreVisible(sup.nombre)}</span>{isTop && <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-200 text-amber-800 text-[9px] font-bold uppercase"><Star className="w-3 h-3 fill-amber-500" /> Líder</span>}</div>
                     <span className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5"><Users className="w-3 h-3" /> {sup.total_miembros} miembros • Pago equipo: {formatCurrency(totalPayment)}</span>
                   </div>
                 </div>

@@ -58,6 +58,14 @@ import {
   type LoginHoyMiembro,
 } from './lib/loginHoy';
 import MaterialesGuias from './components/MaterialesGuias';
+import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
+import { useMinuteHoy } from './hooks/useMinuteHoy';
+import {
+  lineaMinute,
+  mapPorPosicion,
+  posicionDeNombre,
+  type MinuteDia,
+} from './lib/minute';
 
 const BUILD_VERSION = '2026-09-22-v3.6';
 const APP_VERSION = '3.6';
@@ -911,11 +919,11 @@ function EquipoPreview({
             return (
             <div key={member.nombre} className="lead">
               <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                {inicialesNombre(member.nombre)}
               </div>
               <div className="meta">
                 <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                  <b>{member.nombre}</b>
+                  <b>{nombreVisible(member.nombre)}</b>
                 </a>
                 <span>
                   {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
@@ -989,10 +997,10 @@ function TopRecruitersPreview({ leaders, currentUserId }: { leaders: Leader[]; c
                 {index + 1}
               </span>
               <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', ...avatarStyles[index] }}>
-                {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                {inicialesNombre(leader.name)}
               </div>
               <div className="meta">
-                <b>{leader.name}{isCurrentUser ? ' · Tú' : ''}</b>
+                <b>{nombreVisible(leader.name)}{isCurrentUser ? ' · Tú' : ''}</b>
                 <div className="sub">
                   <span className={`tier ${tier.cls}`}>{tier.label}</span>
                   <span className="dim">{leader.teamSize} en equipo</span>
@@ -1064,6 +1072,26 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
   // contra el global. El hook solo lee las dos fuentes de datos de HOY.
   const { data: loginHoy, loading: loginLoading } = useLoginHoy();
   const { team: equipoGlobal } = useEquipoGlobal();
+  // MINUTE: minutos/videos de cada "Asesor Comercial NNN" (get_minute_dia).
+  // Degrada a [] sin romper el panel: si no hay dato, la fila lo dice.
+  const { data: minuteHoy } = useMinuteHoy();
+  const minuteMap = useMemo(
+    () => mapPorPosicion(minuteHoy.filas),
+    [minuteHoy.filas]
+  );
+  // El resumen va arriba porque el número que decide es "¿cuántos MOVEIERON?",
+  // y la cobertura del scrape (06:00-21:00) es la condición de comparabilidad.
+  const resumenMinute = useMemo(() => {
+    const conDatos = minuteHoy.filas.filter((m) => m.videos > 0 || m.minutos > 0);
+    const flagged = conDatos.reduce((s, m) => s + m.flagged, 0);
+    return {
+      ok: minuteHoy.ok,
+      conActividad: conDatos.length,
+      total: minuteHoy.filas.length,
+      minutos: Math.round(conDatos.reduce((s, m) => s + m.minutos, 0) * 100) / 100,
+      flagged,
+    };
+  }, [minuteHoy.filas, minuteHoy.ok]);
   const loginMap = useMemo(() => {
     const headmount = cruzarHeadmount(
       regularTeam.map((m) => m.nombre),
@@ -1206,7 +1234,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
               <ul className="urgent-list">
                 {flaggedMembers.map((m) => (
                   <li key={m.nombre} className="urgent-item">
-                    <span className="urgent-name">{m.nombre}</span>
+                    <span className="urgent-name">{nombreVisible(m.nombre)}</span>
                     <span className="urgent-flag">{m.flag}</span>
                   </li>
                 ))}
@@ -1229,7 +1257,7 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
           <ul className="urgent-list">
             {faltantesLogin.map((m) => (
               <li key={m.nombre} className="urgent-item">
-                <span className="urgent-name">{m.nombre}</span>
+                <span className="urgent-name">{nombreVisible(m.nombre)}</span>
                 <span className="urgent-flag">Sin check-in y sin horas</span>
               </li>
             ))}
@@ -1397,11 +1425,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             {sin100Horas.map((member, idx) => (
               <div key={member.nombre} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                  {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  {inicialesNombre(member.nombre)}
                 </div>
                 <div className="meta">
                   <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                    <b>{member.nombre}</b>
+                    <b>{nombreVisible(member.nombre)}</b>
                   </a>
                   <span>
                     {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
@@ -1428,11 +1456,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             {con100Horas.map((member, idx) => (
               <div key={member.nombre} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                  {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  {inicialesNombre(member.nombre)}
                 </div>
                 <div className="meta">
                   <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                    <b>{member.nombre}</b>
+                    <b>{nombreVisible(member.nombre)}</b>
                   </a>
                   <span>
                     {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
@@ -1469,11 +1497,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
               return (
                 <div key={member.nombre} className="lead">
                   <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                    {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                    {inicialesNombre(member.nombre)}
                   </div>
                   <div className="meta">
                     <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                      <b>{member.nombre}</b>
+                      <b>{nombreVisible(member.nombre)}</b>
                     </a>
                     <span>
                       {r
@@ -1503,11 +1531,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
               return (
                 <div key={member.nombre} className="lead">
                   <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                    {member.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                    {inicialesNombre(member.nombre)}
                   </div>
                   <div className="meta">
                     <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                      <b>{member.nombre}</b>
+                      <b>{nombreVisible(member.nombre)}</b>
                     </a>
                     <span>
                       {r
@@ -1535,11 +1563,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             {faltantesLogin.map((m, idx) => (
               <div key={m.nombre} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                  {m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  {inicialesNombre(m.nombre)}
                 </div>
                 <div className="meta">
                   <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                    <b>{m.nombre}</b>
+                    <b>{nombreVisible(m.nombre)}</b>
                   </a>
                   <span>Sin check-in y sin producción registrada hoy</span>
                 </div>
@@ -1562,11 +1590,11 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
             {faltantesMeta.map((m, idx) => (
               <div key={m.nombre} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                  {m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  {inicialesNombre(m.nombre)}
                 </div>
                 <div className="meta">
                   <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                    <b>{m.nombre}</b>
+                    <b>{nombreVisible(m.nombre)}</b>
                   </a>
                   <span>
                     {m.horasHoy.toFixed(1)} h hoy · faltan{' '}
@@ -1615,8 +1643,34 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
               {asesoresComerciales.length} activos
             </span>
           </div>
+          {/* Resumen de Minute. Solo se pinta si la RPC respondió: un "0/6" sin
+              dato se lee como "no movió nadie", que es justo lo que NO sabemos. */}
+          {resumenMinute.ok && resumenMinute.total > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3 text-[11px] text-slate-500">
+              <span>
+                <b className="text-slate-700">{resumenMinute.conActividad}</b> de{' '}
+                {resumenMinute.total} con actividad hoy en Minute
+              </span>
+              <span className="text-slate-400">
+                {(resumenMinute.minutos / 60).toFixed(1).replace('.', ',')} h de video
+                {resumenMinute.flagged > 0 ? ` · ${resumenMinute.flagged} marcado${resumenMinute.flagged === 1 ? '' : 's'}` : ''}
+              </span>
+              {/* La cobertura del scrape es la condición de comparabilidad: entre
+                  las 21:00 y las 06:00 no se recoge nada, así que un 0 a esa hora
+                  no significa que no se haya trabajado. */}
+              <span className="text-slate-400" title="El scraper corre de 06:00 a 21:00 (America/Caracas). Fuera de esa franja no hay lectura: un 0 significa 'sin lectura', no 'no trabajó'.">
+                · cobertura 06:00–21:00
+              </span>
+            </div>
+          )}
           <div>
-            {asesoresComerciales.map((member, idx) => (
+            {asesoresComerciales.map((member, idx) => {
+              // El cruce es por NÚMERO de puesto, nunca por texto: "Asesor
+              // Comercial" (el 001) y "Asesor Comercial 001" son la misma fila.
+              const pos = posicionDeNombre(member.nombre);
+              const minuto: MinuteDia | undefined =
+                pos != null ? minuteMap.get(pos) : undefined;
+              return (
               <div key={member.nombre} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
                 <div className="meta">
@@ -1627,12 +1681,21 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
                     {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
                     {member.flag ? ` · ${member.flag}` : ''}
                   </span>
+                  {/* La línea de Minute. Tres estados distintos y deliberados:
+                      con datos / con datos y cero (SÍ sabemos que no produjo) /
+                      sin cuenta ("Sin dato", que NO es lo mismo que no trabajar). */}
+                  {resumenMinute.ok && minuto !== undefined && (
+                    <span className="block mt-0.5 text-violet-600">
+                      · {lineaMinute(minuto)}
+                    </span>
+                  )}
                 </div>
                 <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
                   {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
                 </span>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1798,13 +1861,17 @@ function GlobalSection() {
     if (!skip.horas && horasFilter === 'sub100' && !(h > 0 && h < 100)) return false;
     if (!skip.horas && horasFilter === 'sobre100' && h < 100) return false;
     if (!skip.query) {
-      const q = search.trim().toLowerCase();
+      const q = search.trim();
       if (q) {
-        const hay = [m.nombre, m.supervisor, m.flag, m.justificacion, m.fuente, estadoLabel(m.estado)]
+        // El nombre se cruza con `coincideNombre`: acepta el registral y el
+        // visible, asi que buscar "Elionira" encuentra a la persona aunque en
+        // la base su nombre sea el otro.
+        if (coincideNombre(q, m.nombre)) return true;
+        const hay = [m.supervisor, m.flag, m.justificacion, m.fuente, estadoLabel(m.estado)]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q.toLowerCase())) return false;
       }
     }
     return true;
@@ -1874,7 +1941,7 @@ function GlobalSection() {
       counts.set(k, (counts.get(k) || 0) + 1);
     }
     return Array.from(counts.entries())
-      .map(([key, count]) => ({ key, count, label: key === SUP_SIN ? 'Sin supervisor' : key }))
+      .map(([key, count]) => ({ key, count, label: key === SUP_SIN ? 'Sin supervisor' : nombreVisible(key) }))
       .sort((a, b) => {
         if (a.key === SUP_SIN) return 1;
         if (b.key === SUP_SIN) return -1;
@@ -2135,7 +2202,7 @@ function GlobalSection() {
     const showAlert = horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
     const isSaving = !!saving[m.nombre];
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
-    const initials = m.nombre.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+    const initials = inicialesNombre(m.nombre);
 
     // Estado: derivamos la clave de filtro, la clase del chip y el label.
     const key = estadoKeyDe(m);
@@ -2154,7 +2221,7 @@ function GlobalSection() {
         <div className={`av2 ${ESTADO_AVATONE[key] || 'a'}`}>{initials || '??'}</div>
         <div className="meta agent-row-meta">
           <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="agent-name">
-            <b>{m.nombre}</b>
+            <b>{nombreVisible(m.nombre)}</b>
           </a>
           <span className="agent-sub">
             {m.horas_aprobadas
@@ -2594,7 +2661,7 @@ function GlobalSection() {
           <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Cambiar estado</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
-              {estadoPromptTarget.nombre}
+              {nombreVisible(estadoPromptTarget.nombre)}
             </p>
             <div className="g-estado-opts">
               {(() => {
@@ -2653,7 +2720,7 @@ function GlobalSection() {
               {justifyTarget.justificacion?.trim() ? 'Editar comentario' : 'Agregar comentario'}
             </h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
-              {justifyTarget.nombre}
+              {nombreVisible(justifyTarget.nombre)}
             </p>
             <form onSubmit={submitJustify}>
               <textarea
@@ -2956,7 +3023,7 @@ function PoolSection() {
         <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
           <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Razón de descalificación</h3>
           <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
-            {lead?.nombre || 'Este lead'}
+            {nombreVisible(lead?.nombre) || 'Este lead'}
           </p>
           <form onSubmit={handleDisqualifySubmit}>
             <textarea
@@ -3042,14 +3109,14 @@ function PoolSection() {
         ) : (
           <div>
             {leads.map((lead) => {
-              const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+              const initials = inicialesNombre(lead.nombre);
               return (
                 <div key={lead.id} className="lead">
                   <div className="av2 a">
                     {initials || '??'}
                   </div>
                   <div className="meta">
-                    <b>{lead.nombre || 'Sin nombre'}</b>
+                    <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
                     <span>
                       {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
                     </span>
@@ -3113,14 +3180,14 @@ function PoolSection() {
         ) : (
           <div>
             {claimedLeads.map((lead) => {
-              const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+              const initials = inicialesNombre(lead.nombre);
               return (
                 <div key={lead.id} className="lead">
                   <div className="av2 a">
                     {initials || '??'}
                   </div>
                   <div className="meta">
-                    <b>{lead.nombre || 'Sin nombre'}</b>
+                    <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
                     <span>
                       {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'} · {getTimeAgo(lead.claimed_at)}
                     </span>
@@ -3190,14 +3257,14 @@ function PoolSection() {
         ) : (
           <div className="disqualified-list-box">
             {disqualifiedLeads.map((lead) => {
-              const initials = (lead.nombre || '').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+              const initials = inicialesNombre(lead.nombre);
               return (
                 <div key={lead.id} className="lead">
                   <div className="av2 a" style={{ background: 'linear-gradient(135deg,#F43F5E,#FB7185)' }}>
                     {initials || '??'}
                   </div>
                   <div className="meta">
-                    <b>{lead.nombre || 'Sin nombre'}</b>
+                    <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
                     <span>
                       {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'}
                     </span>
@@ -3232,7 +3299,7 @@ function SidebarLeaderboard() {
         {leaders.slice(0, 3).map((leader, index) => (
           <div key={leader.id} className="flex items-center gap-2">
             <span className="text-xs font-bold text-rose-600 w-4">#{index + 1}</span>
-            <span className="text-xs text-slate-700 truncate flex-1">{leader.name}</span>
+            <span className="text-xs text-slate-700 truncate flex-1">{nombreVisible(leader.name)}</span>
             <span className="text-xs text-slate-500">{leader.score} pts</span>
           </div>
         ))}
@@ -3295,8 +3362,9 @@ function LeaderboardSection() {
   const rest = leaders.slice(3);
 
   const smartName = (name: string): string => {
-    const parts = name.trim().split(/\s+/);
-    return parts.length >= 2 ? `${parts[0]} ${parts[1]}` : name;
+    const visible = nombreVisible(name);
+    const parts = visible.trim().split(/\s+/).filter(Boolean);
+    return parts.length >= 2 ? `${parts[0]} ${parts[1]}` : visible;
   };
 
   return (
@@ -3363,7 +3431,7 @@ function LeaderboardSection() {
               <div key={leader.id} className={`pod ${posClass}`}>
                 <div className={`podium-card pos-${visualOrder}`}>
                   <div className="podium-avatar" data-pos={visualOrder}>
-                    {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                    {inicialesNombre(leader.name)}
                   </div>
                   <b className="podium-name">{smartName(leader.name)}</b>
                   <span className={`tier ${tier.cls}`}>{tier.label}</span>
@@ -3396,7 +3464,7 @@ function LeaderboardSection() {
                 </span>
                 <div className="avatar" style={{ width: '34px', height: '34px', fontSize: '12px', flexShrink: 0,
                   background: 'linear-gradient(135deg,#60A5FA,#3B82F6)' }}>
-                  {leader.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                  {inicialesNombre(leader.name)}
                 </div>
                 <div className="rank-meta" onClick={() => setExpandedId(isExpanded ? null : leader.id)}>
                   <div className="rank-main">
@@ -3844,10 +3912,10 @@ const loadReferidos = async () => {
                   {con100h.map((r, idx) => (
                     <div key={r.id} className="lead">
                       <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                        {(r.full_name || '??').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                        {inicialesNombre(r.full_name) || '??'}
                       </div>
                       <div className="meta">
-                        <b>{r.full_name}</b>
+                        <b>{nombreVisible(r.full_name) || 'Sin nombre'}</b>
                         <span>{formatHours(String(r.horas))} h aprobadas</span>
                       </div>
                       <span className="chip green">Completado</span>
@@ -3871,10 +3939,10 @@ const loadReferidos = async () => {
                     return (
                       <div key={r.id} className="lead">
                         <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                          {(r.full_name || '??').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+                          {inicialesNombre(r.full_name) || '??'}
                         </div>
                         <div className="meta">
-                          <b>{r.full_name}</b>
+                          <b>{nombreVisible(r.full_name) || 'Sin nombre'}</b>
                           <span>{formatHours(String(r.horas))} h de 100 h</span>
                           <div className="prog" style={{ marginTop: 4 }}>
                             <i style={{ width: `${pct}%` }} />

@@ -139,7 +139,15 @@ export default function KpiStrip({
   corteActivo?: ClaveCorte | null;
 }) {
   return (
-    <section aria-label="Resumen del día" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+    <section
+      aria-label="Resumen del día"
+      className={cn(
+        "grid grid-cols-2 gap-2.5 sm:grid-cols-3",
+        // Una columna mas cuando Minute responde: con 7 tarjetas en 6 columnas
+        // la ultima caeria sola a una fila nueva y pareceria de otra franja.
+        kpis.minuteOk ? "lg:grid-cols-7" : "lg:grid-cols-6"
+      )}
+    >
       <Tile
         etiqueta="En el informe"
         valor={String(kpis.total)}
@@ -203,6 +211,26 @@ export default function KpiStrip({
         onAbrirCorte={onAbrirCorte}
         activo={corteActivo === "riesgo"}
       />
+      {/* Minute va al final y con su propio tono por dos razones: es la unica
+          metrica que NO sale del portal (sale de otra plataforma, via scrape) y
+          sus minutos NO son horas de jornada. Ponerla entre las metas la haria
+          parecer comparable a "Meta 5h hoy".
+          El detalle lleva la cobertura a proposito: "4 con actividad" sin la
+          base ("de 6 cuentas") invita a leer 4/71, que no es lo que dice. */}
+      {kpis.minuteOk && (
+        <Tile
+          etiqueta="Minutos Minute"
+          valor={`${n1(kpis.minuteMinutos / 60)} h`}
+          detalle={
+            `${kpis.minuteConActividad} de ${kpis.minuteCuentas} cuentas` +
+            (kpis.minuteFlagged > 0 ? ` · ${kpis.minuteFlagged} marcados` : "")
+          }
+          tono="neutro"
+          corte="conMinute"
+          onAbrirCorte={onAbrirCorte}
+          activo={corteActivo === "conMinute"}
+        />
+      )}
     </section>
   );
 }

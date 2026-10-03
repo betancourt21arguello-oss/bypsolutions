@@ -1,8 +1,10 @@
 /// <reference types="vite/client" />
 import { createClient } from "@supabase/supabase-js";
+import { num } from "./lib/minute";
 import type {
   AgenteRoster,
   InformeDiaRow,
+  MinuteDiaRow,
   PodioDiaRow,
   PodioHoyRow,
 } from "./types";
@@ -125,6 +127,62 @@ export const fetchInformeRango = async (
   } catch (e) {
     console.warn("[informe] no se pudo cargar el parte guardado:", e);
     return [];
+  }
+};
+
+/**
+ * Actividad de Minute del dia por posicion de "Asesor Comercial NNN", via
+ * get_minute_dia(p_fecha).
+ *
+ * Va por RPC porque minute_scrapper tiene RLS ACTIVADO y sin policies para anon
+ * (migracion 20240101000061): con la clave anon un .from() devolveria 0 filas
+ * SIN error, que es el mismo fallo que vacio la pagina del podio.
+ *
+ * POR QUE DEVUELVE `ok` Y NO SOLO LAS FILAS
+ *   Aqui el vacio es un DATO, no una ausencia: la RPC devuelve `[]` cuando nadie
+ *   produjo hoy, y ese caso hay que poder distinguirlo de "no se pudo leer". Con
+ *   un `[]` pelado los dos se ven igual y la pantalla mintiria: pintaria "0 de 0
+ *   cuentas" (que se lee "hoy no movio nadie") sobre una RPC caida. Por eso la
+ *   firma lleva `ok`, igual que ResumenGuardado.
+ *
+ * NO lanza NUNCA: Minute es una quinta fuente que se puede sumar, y el informe
+ * tiene que salir igual sin ella. Un fallo deja ok=false y filas=[].
+ */
+export const fetchMinuteDia = async (
+  fecha: string
+): Promise<{ ok: boolean; filas: MinuteDiaRow[] }> => {
+  if (!supabase) return { ok: false, filas: [] };
+  try {
+    const { data, error } = await supabase.rpc("get_minute_dia", { p_fecha: fecha });
+    if (error) {
+      console.warn("[informe] get_minute_dia no disponible:", error.message);
+      return { ok: false, filas: [] };
+    }
+    const crudas = desempaquetarRpc<Record<string, unknown>>(data, "get_minute_dia");
+    // Todo pasa por num(): las columnas numeric llegan como texto segun como las
+    // serialice PostgREST, y un undefined pintado en la tarjeta se lee como un
+    // dato roto en vez de como un cero.
+    const filas = crudas.map((f) => ({
+      posicion: num(f.posicion),
+      user_label: (f.user_label as string) ?? null,
+      organizacion: (f.organizacion as string) ?? null,
+      video_date: (f.video_date as string) ?? "",
+      minutos: num(f.minutos),
+      sesiones: num(f.sesiones),
+      videos: num(f.videos),
+      aprobados: num(f.aprobados),
+      flagged: num(f.flagged),
+      bonus: num(f.bonus),
+      tareas: num(f.tareas),
+      minutos_video: num(f.minutos_video),
+      calidad: (f.calidad as string) ?? null,
+      logged_in_today: Boolean(f.logged_in_today),
+      last_activity_at: (f.last_activity_at as string) ?? null,
+    }));
+    return { ok: true, filas };
+  } catch (e) {
+    console.warn("[informe] no se pudo leer la actividad de Minute:", e);
+    return { ok: false, filas: [] };
   }
 };
 

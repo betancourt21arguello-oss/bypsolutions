@@ -19,6 +19,8 @@ import {
   horaCaracas,
   ventanaDiaInforme,
 } from "./fechas";
+import { nombreVisible } from "./nombre";
+import { lineaMinute } from "./minute";
 import type { FilaAgente, FilaSupervisor, Kpis } from "../types";
 
 /** Cuantas incidencias se listan antes de resumir el resto. */
@@ -178,7 +180,7 @@ export function reporteWhatsApp(datos: DatosReporte): string {
     if (incidentesListados.length) {
       L.push("");
       for (const f of incidentesListados) {
-        L.push(`• ${f.nombre} _(${f.supervisor})_ — sin justificar`);
+        L.push(`• ${nombreVisible(f.nombre)} _(${f.supervisor})_ — sin justificar`);
       }
       if (restantes > 0) L.push(`_…y ${restantes} más sin justificar._`);
     }
@@ -186,7 +188,7 @@ export function reporteWhatsApp(datos: DatosReporte): string {
       L.push("");
       L.push("✅ *Justificados*");
       for (const f of justificados.slice(0, MAX_INCIDENCIAS_WHATSAPP)) {
-        L.push(`• ${f.nombre} — "${(f.justificacion ?? "").trim()}"`);
+        L.push(`• ${nombreVisible(f.nombre)} — "${(f.justificacion ?? "").trim()}"`);
       }
       const restoJ = justificados.length - MAX_INCIDENCIAS_WHATSAPP;
       if (restoJ > 0) L.push(`_…y ${restoJ} más._`);
@@ -206,12 +208,65 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   }
   L.push("");
 
-  // --- 6. Top --------------------------------------------------------------
+  // --- 6. Minute -----------------------------------------------------------
+  // Minute es la unica fuente que NO sale del portal: son minutos de video
+  // producido en otra plataforma, leidos por scrape. Por eso va despues de las
+  // metas y antes del top, y NO entra en ningun total de horas: sumarla a
+  // "horas del portal" seria sumar dos relojes distintos.
+  //
+  // Se pinta solo si la RPC respondio (`minuteOk`). Sin dato, un "0 de 0
+  // cuentas" se leeria como "hoy no movio nadie", que es justo lo que NO se
+  // sabe cuando el scrape no corrio.
+  if (kpis.minuteOk) {
+    L.push("\u{1F3AC} *MINUTE \u2014 PRODUCCI\u00D3N DE VIDEO*");
+    L.push(
+      `${barra(kpis.minuteConActividad, kpis.minuteCuentas)} ${kpis.minuteConActividad} de ${kpis.minuteCuentas} cuentas con actividad \u00B7 *${n1(
+        kpis.minuteMinutos / 60
+      )} h* de video`
+    );
+    if (kpis.minuteFlagged > 0) {
+      L.push(`\u26A0\uFE0F *${kpis.minuteFlagged}* videos marcados hoy.`);
+    }
+
+    // Quienes produjeron, de mayor a menor. La lista es corta porque solo las
+    // posiciones "Asesor Comercial NNN" tienen cuenta de Minute.
+    const conMinute = filas
+      .filter((f) => (f.minuteVideos ?? 0) > 0)
+      .sort((a, b) => (b.minuteMinutos ?? 0) - (a.minuteMinutos ?? 0));
+    if (conMinute.length) {
+      L.push("");
+      for (const f of conMinute.slice(0, MAX_TOP)) {
+        L.push(
+          `\u2022 ${nombreVisible(f.nombre)} \u2014 *${lineaMinute({
+            minutos: f.minuteMinutos ?? 0,
+            videos: f.minuteVideos ?? 0,
+            flagged: f.minuteFlagged ?? 0,
+            bonus: 0,
+          })}*`
+        );
+      }
+      const restoMinute = conMinute.length - MAX_TOP;
+      if (restoMinute > 0) L.push(`_\u2026y ${restoMinute} m\u00E1s._`);
+    }
+
+    // Las dos advertencias van SIEMPRE, tambien cuando los numeros son buenos:
+    // son la condicion para poder leer el bloque, no una nota al pie.
+    L.push("");
+    L.push(
+      "_\u{1F4C5} El corte es por d\u00EDa de CALENDARIO, no por la ventana del informe: son las horas de Minute del mismo d\u00EDa del t\u00EDtulo, sin la cola de la noche anterior._"
+    );
+    L.push(
+      "_\u23F1\uFE0F El scrape corre de 06:00 a 21:00: los minutos son un m\u00EDnimo del d\u00EDa, no el total. Solo entran las posiciones con cuenta de Minute; el resto no aparece ni como cero._"
+    );
+    L.push("");
+  }
+
+  // --- 7. Top --------------------------------------------------------------
   if (top.length) {
     L.push(`🏆 *TOP DEL DÍA* (${fechaCorta(kpis.fecha)})`);
     top.forEach((f, i) => {
       const medalla = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"][i] ?? "•";
-      L.push(`${medalla} ${f.nombre} — *${n1(f.horasHoy)} h*`);
+      L.push(`${medalla} ${nombreVisible(f.nombre)} — *${n1(f.horasHoy)} h*`);
     });
     L.push("");
   }
@@ -219,9 +274,11 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   L.push(
     // horaCaracas() ya termina en punto ("1:57 p. m."); sin el recorte sale
     // "1:57 p. m.." en el mensaje del grupo.
-    `🔎 _Fuente: equipo_empowerlink + daily_podio (horas de ${ventanaTexto}) + informe_diario. Generado ${horaCaracas(
-      generado.toISOString()
-    ).replace(/\.$/, "")}._`
+    // minute_scrapper se lista solo si respondio: citar una fuente que no se
+    // pudo leer al lado de los numeros los haria parecer respaldados por ella.
+    `🔎 _Fuente: equipo_empowerlink + daily_podio (horas de ${ventanaTexto}) + informe_diario${
+      kpis.minuteOk ? " + minute_scrapper" : ""
+    }. Generado ${horaCaracas(generado.toISOString()).replace(/\.$/, "")}._`
   );
 
   return L.join("\n");
@@ -248,6 +305,14 @@ export function resumenWhatsApp(datos: DatosReporte): string {
       ? `🚨 ${kpis.rojos} sin registro (${kpis.rojosSinConfirmar} sin dato, no confirmados)`
       : `🚨 ${kpis.rojos} sin login · ${kpis.rojosSinJustificar} sin justificar`,
     `🎯 ${kpis.enRiesgoSemanal} en riesgo de no llegar a ${META_SEMANAL_HORAS}h`,
+    // Una sola linea, y con las dos cosas que la hacen legible: de cuantas
+    // cuentas y que la cifra es un minimo. Pegarle "🎬 18,4 h" a secas invita a
+    // compararlo con las horas del portal, que es lo que no se puede hacer.
+    ...(kpis.minuteOk
+      ? [
+          `🎬 Minute: ${n1(kpis.minuteMinutos / 60)} h de video · ${kpis.minuteConActividad} de ${kpis.minuteCuentas} cuentas _(mínimo, corte 06:00-21:00)_`,
+        ]
+      : []),
   ].join("\n");
 }
 

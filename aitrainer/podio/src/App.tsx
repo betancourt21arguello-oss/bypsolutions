@@ -19,6 +19,7 @@ import RachaResumen from "./components/RachaResumen";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
+import { nombreVisible } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
@@ -175,8 +176,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
+  // La llave del roster es el nombre CRUDO, pero la URL puede venir con el
+  // nombre visible ("?agente=Elionira Juárez"): se aceptan las dos formas.
   const targetAgent = agentFromUrl
-    ? members.find((m) => m.nombre === agentFromUrl) || null
+    ? members.find((m) => m.nombre === agentFromUrl) ||
+      members.find((m) => nombreVisible(m.nombre) === agentFromUrl) ||
+      null
     : null;
 
   // Obtener link de referido en runtime via RPC (fallback al JSON estatico)
@@ -375,8 +380,8 @@ export default function App() {
                           {myStat.referidos.map((recruit) => {
                             const hrs = recruit.horas_aprobadas_mock || 0;
                             const califica = hrs >= 100;
-                            const parts = (recruit.full_name || "").trim().split(/\s+/);
-                            const shortName = parts.length === 1 ? parts[0] : parts[0] + " " + parts[1].charAt(0);
+                            const parts = nombreVisible(recruit.full_name).split(/\s+/).filter(Boolean);
+                            const shortName = parts.length <= 1 ? (parts[0] ?? "") : parts[0] + " " + parts[1].charAt(0);
                             return (
                               <div key={recruit.id} className={"flex items-center justify-between rounded-2xl px-4 py-3 border transition-all " + (califica ? "bg-emerald-50/80 border-emerald-200" : "bg-white border-slate-100")}>
                                 <div className="flex items-center gap-3 min-w-0">
@@ -424,7 +429,7 @@ export default function App() {
                   Agente no encontrado
                 </p>
                 <p className="text-xs text-slate-500 leading-relaxed break-all">
-                  No existe ningún miembro con el nombre "{agentFromUrl}" en el equipo.
+                  No existe ningún miembro con el nombre "{nombreVisible(agentFromUrl)}" en el equipo.
                 </p>
                 <button
                   onClick={backToPodium}

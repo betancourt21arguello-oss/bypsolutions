@@ -4,6 +4,7 @@ import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
 import { fechaCorta } from "../utils/racha";
 import { fraseRacha } from "../utils/rachaDaily";
@@ -107,7 +108,7 @@ export default function AgentProgressHero({
 
         <div className="flex-1 min-w-0">
           <h2 className="text-xl font-black tracking-tight text-slate-900 leading-tight">
-            Hola, {member.nombre.split(" ")[0]} 🤖
+            Hola, {nombreVisible(member.nombre).split(" ")[0]} 🤖
           </h2>
           <p className="text-[11px] text-slate-500 mt-0.5 truncate">
             Célula {member.supervisor || "Comunidad ByP"} · Androide IA

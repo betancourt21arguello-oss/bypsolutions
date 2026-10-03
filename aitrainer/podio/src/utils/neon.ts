@@ -1,6 +1,7 @@
 import { EquipoMember, PagoInfo, ReferralStat } from "../types";
 import { calcPago, META_MENSUAL_HORAS, TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./tarifas";
 import { getHorasMes } from "./horas";
+import { nombreVisible } from "./nombre";
 
 // getNetHours / getHorasMes viven en utils/horas.ts (los usa también
 // utils/racha.ts, que no puede depender de este archivo sin crear un ciclo).
@@ -179,10 +180,13 @@ export const fmt = (n: number) =>
  * Ej: "Gerson Rodríguez"                    -> "Gerson R"
  *     "Leandra victoria Hernández"          -> "Leandra v"
  *     "Keisy Alexandra Palacios Guilarte"   -> "Keisy A"
+ *
+ * Primero pasa por `nombreVisible`: el nombre registral no se muestra nunca, y
+ * el corto sale del nombre que la persona quiere ver ("Elionira Juárez" -> "Elionira J").
  */
 export function nombreCorto(nombre: string): string {
-  const parts = (nombre || "").trim().split(/\s+/);
-  if (parts.length === 1) return parts[0];
+  const parts = nombreVisible(nombre).split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? "";
   return `${parts[0]} ${parts[1].charAt(0)}`;
 }
 

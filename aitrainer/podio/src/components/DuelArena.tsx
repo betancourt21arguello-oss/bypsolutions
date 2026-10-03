@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Zap, Swords, Flame, Trophy, TrendingUp, Sparkles } from "lucide-react";
 import { EquipoMember } from "../types";
 import { nombreCorto, getHorasMes } from "../utils/neon";
+import { nombreVisible } from "../utils/nombre";
 
 interface DuelArenaProps {
   members: EquipoMember[];
@@ -55,7 +56,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
     if (hoursA === hoursB) {
       return `🤝 ¡Empate técnico perfecto! Ambos registran exactamente ${hoursA}h aprobadas. ¡Competencia extrema!`;
     }
-    return `🎯 ${leader?.nombre} lleva el liderazgo con una ventaja de +${diff.toFixed(1)}h sobre ${chaser?.nombre}. ¡A apretar el paso!`;
+    return `🎯 ${leader ? nombreVisible(leader.nombre) : "—"} lleva el liderazgo con una ventaja de +${diff.toFixed(1)}h sobre ${chaser ? nombreVisible(chaser.nombre) : "—"}. ¡A apretar el paso!`;
   };
 
   return (
