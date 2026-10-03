@@ -57,6 +57,12 @@ import {
   noEncontrados,
   type LoginHoyMiembro,
 } from './lib/loginHoy';
+import { usePagos } from './hooks/usePagos';
+import {
+  construirPagosMap,
+  sinFilaPago,
+  type EstadoPago,
+} from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useMinuteHoy } from './hooks/useMinuteHoy';
@@ -875,20 +881,39 @@ interface DashboardProps {
 function EquipoPreview({
   team,
   loginMap,
+  pagosMap,
+  pagosOk,
 }: {
   team: EquipoMember[];
   loginMap: Map<string, LoginHoyMiembro>;
+  pagosMap: Map<string, EstadoPago>;
+  pagosOk: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const PREVIEW_COUNT = 5;
   const previewTeam = expanded ? team : team.slice(0, PREVIEW_COUNT);
   const hiddenCount = Math.max(0, team.length - PREVIEW_COUNT);
 
+  // "Faltan datos de pago" dentro de "Mi equipo". El contador va aparte del
+  // chip por fila: el supervisor necesita el número arriba para decidir a quién
+  // presionar hoy, no tiene que contar chips desplegando los 50 nombres.
+  const faltanPago = pagosOk
+    ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
+    : 0;
+
   return (
     <div className="panel glass">
       <div className="panel-head">
         <h3>Mi equipo</h3>
         <div className="flex items-center gap-2">
+          {pagosOk && faltanPago > 0 && (
+            <span
+              className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100"
+              title={`${faltanPago} de ${team.length} sin método de pago`}
+            >
+              {faltanPago} sin pago
+            </span>
+          )}
           <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
             {team.length} miembros
           </span>
@@ -916,6 +941,7 @@ function EquipoPreview({
             // Un nombre que no cruza con podio_hoy ni con el parte queda
             // `undefined`: se declara fuera del conteo, no como "sin login".
             const hoy = loginMap.get(normalizarNombre(member.nombre));
+            const pago = pagosMap.get(normalizarNombre(member.nombre));
             return (
             <div key={member.nombre} className="lead">
               <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
@@ -947,6 +973,31 @@ function EquipoPreview({
                 <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
                   {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
                 </span>
+                {/* El link va dentro del chip para que el texto Y el ícono abran
+                    el formulario: el supervisor apunta al rótulo, no al borde
+                    del chip. Sin fila no hay payment_token y por tanto no hay
+                    link: se pinta igual, pero sin href, para no mandar a nadie
+                    a una 404. */}
+                {pagosOk && pago?.falta &&
+                  (pago.link ? (
+                    <a
+                      href={pago.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="chip amber no-underline"
+                      title="Abrir el formulario para que complete su método de pago"
+                    >
+                      Faltan datos de pago
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    <span
+                      className="chip amber"
+                      title="Sin registro en el portal de pagos: el enlace se crea cuando se da de alta"
+                    >
+                      Faltan datos de pago
+                    </span>
+                  ))}
               </div>
             </div>
             );
@@ -1110,6 +1161,19 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
     return out;
   }, [regularTeam, equipoGlobal, loginHoy]);
 
+  // PAGOS: "faltan datos de pago" por miembro. Se cruza por nombre (ver
+  // lib/pagos.ts): es la única llave que `get_equipo` y
+  // `recruit_payment_methods` comparten hoy.
+  const { data: pagos } = usePagos();
+  const pagosMap = useMemo(
+    () =>
+      construirPagosMap(
+        regularTeam.map((m) => m.nombre),
+        pagos.filas
+      ),
+    [regularTeam, pagos.filas]
+  );
+
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
   const resumenLogin = useMemo(() => construirLoginHoy(miembrosLogin), [miembrosLogin]);
   const faltantesLogin = useMemo(() => filtrarSinLogin(miembrosLogin), [miembrosLogin]);
@@ -1129,6 +1193,24 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       console.warn('[login-hoy] sin fila en podio_hoy ni en el parte:', perdidos);
     }
   }, [sinDatosLogin, miembrosLogin, loginHoy.vistos]);
+
+  // Igual diagnóstico para el cruce de pagos. Casi todos los que no cruzan son
+  // agentes que jamás pasaron por el flujo de apply (entraron por otra vía), así
+  // que es informativo y no una incidencia: el chip los marca igual, solo que
+  // sin link, porque no hay payment_token que armarles.
+  useEffect(() => {
+    if (!pagos.ok || teamLoading || regularTeam.length === 0) return;
+    const sinFila = sinFilaPago(
+      regularTeam.map((m) => m.nombre),
+      pagos.filas
+    );
+    if (sinFila.length > 0) {
+      console.warn(
+        `[pagos] ${sinFila.length} de ${regularTeam.length} miembros sin fila en recruit_payment_methods:`,
+        sinFila
+      );
+    }
+  }, [pagos.ok, pagos.filas, teamLoading, regularTeam]);
 
   // La alerta urgente solo aplica a agentes CON flag bloqueante Y con 100 horas
   // aprobadas o más: los agentes por debajo de 100 h NO disparan la alerta.
@@ -1631,7 +1713,12 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       )}
 
       <div className="dash-cols">
-        <EquipoPreview team={regularTeam} loginMap={loginMap} />
+        <EquipoPreview
+          team={regularTeam}
+          loginMap={loginMap}
+          pagosMap={pagosMap}
+          pagosOk={pagos.ok}
+        />
         <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
 
