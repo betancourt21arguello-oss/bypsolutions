@@ -123,6 +123,37 @@ export function claveDiaInforme(ahora: Date = new Date()): string {
 }
 
 /**
+ * La ventana REAL del dia del informe, en piezas que se pueden mostrar.
+ *
+ * El dia D del informe no es el dia D de calendario: corre de
+ * `D-1 20:01` a `D 20:00`. Devolver solo la clave `D` obligaba a la pantalla a
+ * decir "2 de octubre" sin mas, que es justo la confusion que hay que evitar —
+ * a las 10 am del 2 de octubre, parte de esas horas se produjo la NOCHE DEL 1.
+ *
+ * Se expone aparte de `claveDiaInforme` (que sigue devolviendo la clave, porque
+ * asi la usan el resto de consultas) para que quien muestre la fecha pueda
+ * decir de verdad de que periodo esta hablando.
+ */
+export function ventanaDiaInforme(fecha: string): {
+  /** Clave del dia de calendario en que ABRE (el anterior, 20:01). */
+  inicio: string;
+  /** Clave del dia de calendario en que CIERRA (el de `fecha`, 20:00). */
+  fin: string;
+  /** "1/10 8:01 pm" */
+  inicioTexto: string;
+  /** "2/10 8:00 pm" */
+  finTexto: string;
+  /** "del 1/10 8:01 pm al 2/10 8:00 pm" */
+  texto: string;
+} {
+  const inicio = sumarDias(fecha, -1);
+  const dd = (k: string) => `${Number(k.split("-")[2])}/${Number(k.split("-")[1])}`;
+  const inicioTexto = `${dd(inicio)} 8:01 pm`;
+  const finTexto = `${dd(fecha)} 8:00 pm`;
+  return { inicio, fin: fecha, inicioTexto, finTexto, texto: `del ${inicioTexto} al ${finTexto}` };
+}
+
+/**
  * Hora (Caracas) a la que el informe rota solo al dia siguiente.
  *
  * Se usa para programar el temporizador de renovacion: el portal se deja

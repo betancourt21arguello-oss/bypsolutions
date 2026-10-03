@@ -139,5 +139,152 @@ for (const h of [0, 6, 12, 19, 20, 23]) {
   check(`clave válida a las ${h}:30`, /^\d{4}-\d{2}-\d{2}$/.test(k) && !Number.isNaN(Date.parse(k)), k);
 }
 
+// ---------------------------------------------------------------------------
+// LA VENTANA, en palabras.
+//
+// Importa porque la clave sola ("2026-10-02") no dice que el dia empieza la noche
+// del 1. Es el dato que hace que "solo muestre los logins reales de HOY" sea
+// comprobable por quien lee, y no solo por quien escribe el codigo.
+// ---------------------------------------------------------------------------
+const v = f.ventanaDiaInforme("2026-10-02");
+check("la ventana abre el día ANTERIOR", v.inicio === "2026-10-01", v.inicio);
+check("la ventana cierra en el día de la clave", v.fin === "2026-10-02", v.fin);
+check("abre a las 8:01 pm", v.inicioTexto.endsWith("8:01 pm"), v.inicioTexto);
+check("cierra a las 8:00 pm", v.finTexto.endsWith("8:00 pm"), v.finTexto);
+check("el texto nombra las dos puntas", v.texto === "del 1/10 8:01 pm al 2/10 8:00 pm", v.texto);
+
+// Cruce de mes: el 1 de mes abre en el ultimo dia del anterior.
+const vMes = f.ventanaDiaInforme("2026-10-01");
+check("cruce de mes: 1/10 abre el 30/9", vMes.inicio === "2026-09-30", vMes.inicio);
+check("cruce de mes: texto correcto", vMes.texto === "del 30/9 8:01 pm al 1/10 8:00 pm", vMes.texto);
+
+// ---------------------------------------------------------------------------
+// LAS HORAS QUE ENTRAN: solo las del dia del informe.
+//
+// Este es el banco del error que se corrigio. `podio_hoy` esta definida en SQL
+// como `daily_podio WHERE fecha = max(fecha)`: es la ULTIMA captura, no la del
+// dia que se reporta. Tomarla tal cual hacia que un tablero mostrara las horas
+// de AYER como si fueran las de HOY — 25 verdes y 42,75 h del 1 de octubre en el
+// parte del 2 — que es exactamente la acusacion que el portal no puede hacer.
+//
+// El corte: solo entran las filas cuya `fecha` es la del dia del informe.
+// ---------------------------------------------------------------------------
+const { construirInforme } = await cargar("aitrainer/informediario/src/lib/metricas.ts");
+
+const roster = (nombres) =>
+  nombres.map((nombre) => ({
+    nombre,
+    supervisor: "Carian Silvera",
+    suppervisot_id: null,
+    estado: "activo",
+    head_mount: "entregado",
+    elegible: true,
+    motivo_exclusion: null,
+    whatsapp: null,
+    correo_institucional: null,
+    participante_id: null,
+    buzon_creado: true,
+    clave_lista: true,
+    que_falta: null,
+    horas_aprobadas: "0",
+    no_aprobadas: "0",
+    prev_month: null,
+    updated_at: null,
+  }));
+
+const EQUIPO = roster(["Ana Trabajo", "Beto Trabajo", "Carla No"]);
+const fila = (nombre, horas, fecha, provisional = false) => ({
+  nombre,
+  fecha,
+  horas_del_dia: horas,
+  rank_dia: null,
+  personas_activas_dia: null,
+  mediana_equipo_dia: null,
+  mediana_activa_dia: null,
+  ratio_vs_mediana_activa_dia: null,
+  delta_vs_mediana_dia: null,
+  promedio_ventana_14d: null,
+  promedio_periodo_sitio: null,
+  ratio_periodo_sitio: null,
+  clasificacion: null,
+  es_provisional: provisional,
+});
+const DIA = "2026-10-02";
+const base = { fecha: DIA, roster: EQUIPO, informeHoy: [], daily: [], informe7d: [] };
+
+
+// 1) El caso real: la fuente trae AYER, el informe es de HOY.
+const r1 = construirInforme({
+  ...base,
+  podioHoy: [
+    fila("Ana Trabajo", 6, "2026-10-01"),
+    fila("Beto Trabajo", 5, "2026-10-01"),
+    fila("Carla No", 0, "2026-10-01"),
+  ],
+  ahora: caracas(2026, 10, 2, 10, 0),
+});
+check("no toma las horas de AYER", r1.kpis.horasHechas === 0, String(r1.kpis.horasHechas));
+check("el día SIN captura se declara", r1.captura.hay === false, String(r1.captura.hay));
+check("dice cuál es el último disponible", r1.captura.ultimaDisponible === "2026-10-01", String(r1.captura.ultimaDisponible));
+check("nadie queda verde por datos de otro día", r1.kpis.verdes === 0, String(r1.kpis.verdes));
+check(
+  "los rojos sin captura NO son incidencias confirmadas",
+  r1.kpis.rojosSinConfirmar === r1.kpis.rojos && r1.kpis.rojosSinConfirmar === 3,
+  `${r1.kpis.rojosSinConfirmar}/${r1.kpis.rojos}`
+);
+check("la brecha se calcula igual (meta completa, sin dato de horas)", r1.kpis.brechaDiaria === 15, String(r1.kpis.brechaDiaria));
+
+// 2) La fuente trae HOY: entra normal.
+const r2 = construirInforme({
+  ...base,
+  podioHoy: [
+    fila("Ana Trabajo", 6, DIA),
+    fila("Beto Trabajo", 5, DIA),
+    fila("Carla No", 0, DIA, true),
+  ],
+  ahora: caracas(2026, 10, 2, 10, 0),
+});
+check("con captura del día, las horas entran", r2.kpis.horasHechas === 11, String(r2.kpis.horasHechas));
+check("con captura, hay = true", r2.captura.hay === true, String(r2.captura.hay));
+check("con captura no quedan sin confirmar", r2.kpis.rojosSinConfirmar === 0, String(r2.kpis.rojosSinConfirmar));
+check("el verde real se reconoce", r2.kpis.verdes === 2, String(r2.kpis.verdes));
+check("la brecha se descuenta de las horas reales", r2.kpis.brechaDiaria === 5, String(r2.kpis.brechaDiaria));
+check("marca la captura provisional", r2.captura.provisional === true, String(r2.captura.provisional));
+
+// 3) MEZCLA: si la fuente trae los dos dias, el otro se descarta.
+const r3 = construirInforme({
+  ...base,
+  podioHoy: [
+    fila("Ana Trabajo", 6, DIA),
+    fila("Beto Trabajo", 99, "2026-10-01"),
+    fila("Carla No", 0, DIA),
+  ],
+  ahora: caracas(2026, 10, 2, 10, 0),
+});
+check("con los dos días en la fuente, solo cuenta el del informe", r3.kpis.horasHechas === 6, String(r3.kpis.horasHechas));
+check("el verde ajeno no entra", r3.kpis.verdes === 1, String(r3.kpis.verdes));
+
+// 4) DESPUÉS de las 8:01 pm el día del informe ya es el siguiente, y las horas de
+//    HOY de calendario (que incluyen las de 20:01 en adelante) NO son suyas.
+const r4 = construirInforme({
+  ...base,
+  fecha: "2026-10-03",
+  podioHoy: [fila("Ana Trabajo", 8, "2026-10-02"), fila("Beto Trabajo", 4, "2026-10-02")],
+  ahora: caracas(2026, 10, 2, 20, 30),
+});
+check("a las 20:30 no se usan las horas del día que acaba de cerrar", r4.kpis.horasHechas === 0, String(r4.kpis.horasHechas));
+check("a las 20:30 el día nuevo se declara sin captura", r4.captura.hay === false, String(r4.captura.hay));
+check("a las 20:30 el último disponible es el día que cerró", r4.captura.ultimaDisponible === "2026-10-02", String(r4.captura.ultimaDisponible));
+
+// 5) El inverso: un día viejo con captura propia SÍ cuenta sus horas. El corte
+//    descarta el dia equivocado, no todas las horas.
+const r5 = construirInforme({
+  ...base,
+  fecha: "2026-10-01",
+  podioHoy: [fila("Ana Trabajo", 7, "2026-10-01"), fila("Beto Trabajo", 0, "2026-10-01")],
+  ahora: caracas(2026, 10, 2, 10, 0),
+});
+check("un día con captura propia sí muestra sus horas", r5.kpis.horasHechas === 7, String(r5.kpis.horasHechas));
+
 console.log(`\n${fallos === 0 ? "TODO OK" : `${fallos} FALLOS`} — ${ok} pruebas`);
 process.exit(fallos === 0 ? 0 : 1);

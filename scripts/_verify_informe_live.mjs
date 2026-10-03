@@ -181,7 +181,31 @@ const texto = reporteWhatsApp(datos);
 const resumen = resumenWhatsApp(datos);
 ok("el reporte se genera con contenido", texto.length > 400, `${texto.length} caracteres`);
 ok("el reporte separa proyectado de hecho", texto.includes("PROYECTADO") && texto.includes("HECHO"));
-ok("el reporte lista las incidencias", texto.includes("INCIDENCIAS"));
+ok(
+  "el reporte lista quienes no registraron",
+  texto.includes("INCIDENCIAS") || texto.includes("QUEDARON SIN REGISTRO"),
+  "ninguno de los dos encabezados aparecio"
+);
+
+// El invariante que motiva todo el cambio: el informe nunca puede afirmar que
+// alguien no trabaja si no tiene ni una hora del dia. Sin captura, el reporte
+// lo dice; con captura, es correcto afirmar la ausencia y no hace falta el aviso.
+ok(
+  "sin captura, el reporte NO da por ausentes a quien no hay dato",
+  !informe.captura.hay
+    ? texto.includes("sin dato de producción") && k.rojosSinConfirmar === k.rojos
+    : k.rojosSinConfirmar === 0,
+  `captura=${informe.captura.hay} sinConfirmar=${k.rojosSinConfirmar}/${k.rojos}`
+);
+ok(
+  "el reporte dice de que ventana son las horas",
+  texto.includes("Ventana:") && texto.includes("8:01 pm") && texto.includes("8:00 pm")
+);
+ok(
+  "las horas del reporte son SOLO las del dia del informe",
+  !informe.captura.hay ? k.horasHechas === 0 : k.horasHechas > 0,
+  `horasHechas=${k.horasHechas} captura=${informe.captura.hay} ultimo=${informe.captura.ultimaDisponible}`
+);
 ok("el resumen corto son <= 6 lineas", resumen.split("\n").length <= 6, `${resumen.split("\n").length} lineas`);
 ok("el reporte cabe de sobra en un mensaje de WhatsApp", texto.length < 20000, `${texto.length}`);
 

@@ -156,6 +156,30 @@ export interface CheckinResuelto extends CheckinCrudo {
 
 export type Semaforo = "verde" | "rojo";
 
+/**
+ * Estado de la captura de HORAS del dia del informe.
+ *
+ * Existe porque `daily_podio` la etiqueta el exportador externo por fecha de
+ * calendario, y el dia del informe corre de `D-1 20:01` a `D 20:00`. Cuando el
+ * exportador todavia no capturo `D`, lo unico que hay son las horas de otro dia.
+ * Antes el portal las usaba igual; ahora se excluyen y esto dice por que, para
+ * que un tablero sin horas no se lea como "el equipo no trabajo".
+ */
+export interface CapturaHoy {
+  /** El dia del informe tiene horas propias en la fuente. */
+  hay: boolean;
+  /** Clave del dia del informe ('YYYY-MM-DD'), la que se busca. */
+  fecha: string;
+  /**
+   * Ultima clave de calendario realmente disponible, si hay alguna. Solo para
+   * poder decirla en pantalla ("lo último disponible es del 1/10"); NUNCA se usa
+   * para rellenar las horas de hoy.
+   */
+  ultimaDisponible: string | null;
+  /** El exportador marco la captura del dia como en curso. */
+  provisional: boolean;
+}
+
 /** Una tarjeta del tablero: un agente elegible con todo cruzado. */
 export interface FilaAgente {
   nombre: string;
@@ -192,6 +216,17 @@ export interface FilaAgente {
   qcHoy: number | null;
   /** true si podio_hoy lo marca provisional (dia en curso). */
   provisional: boolean;
+  /**
+   * El rojo NO se puede confirmar: no hay horas del dia para affirmar que esta
+   * persona no entro.
+   *
+   * Ocurre cuando el exportador todavia no capturo el dia (`CapturaHay.hay`
+   * = false). Pinta igual de rojo porque no hay nada mejor que pintar, pero el
+   * informe lo cuenta aparte y la pantalla lo avisa: dar por ausente a 51
+   * personas sin ningun dato de produccion es inventar la incidencia mas grave
+   * que tiene este portal.
+   */
+  sinConfirmar: boolean;
   whatsapp: string | null;
 }
 
@@ -202,10 +237,19 @@ export interface Kpis {
   total: number;
   verdes: number;
   rojos: number;
-  /** Rojos que ya tienen justificacion escrita. */
+  /** Agentes que dejaron justificacion escrita. */
   rojosJustificados: number;
-  /** Rojos sin justificacion todavia. */
+  /** Agentes que NO dejaron justificacion todavia. */
   rojosSinJustificar: number;
+  /**
+   * De los `rojos`, cuantos NO se pueden confirmar.
+   *
+   * Es 0 siempre que haya captura de horas del dia. Cuando el exportador aun no
+   * capturo, vale `rojos`: el informe no puede afirmar que esas personas no
+   * entraron, solo que no hay dato. Por eso el reporte de WhatsApp lista las
+   * incidencias como "sin dato" en vez de darlas por ausentes.
+   */
+  rojosSinConfirmar: number;
   /** Suma de horas reales de hoy. */
   horasHechas: number;
   /**

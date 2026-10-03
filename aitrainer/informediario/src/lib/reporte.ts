@@ -17,6 +17,7 @@ import {
   fechaBonita,
   fechaCorta,
   horaCaracas,
+  ventanaDiaInforme,
 } from "./fechas";
 import type { FilaAgente, FilaSupervisor, Kpis } from "../types";
 
@@ -50,6 +51,12 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   const { kpis, filas, supervisores } = datos;
   const generado = datos.generadoEn ?? new Date();
 
+  // La ventana del dia operativo, tal cual la muestra el portal. Va en la
+  // primera linea porque este texto se lee en un telefono, sin el contexto de la
+  // cabecera: sin ella, "2 de octubre" se lee como el dia entero.
+  const ventana = ventanaDiaInforme(kpis.fecha);
+  const ventanaTexto = ventana.texto;
+
   const rojos = filas.filter((f) => f.semaforo === "rojo");
   const top = [...filas]
     .filter((f) => f.horasHoy > 0)
@@ -68,6 +75,11 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   L.push("");
 
   // --- 1. Cobertura --------------------------------------------------------
+  // El dia del informe no es el dia de calendario. Decirlo en la PRIMERA linea
+  // es lo que evita que alguien lea "2 de octubre" y suponga que las horas son
+  // de la madrugada del 2 y no de la noche del 1 en adelante.
+  L.push(`🕗 _Ventana: ${ventanaTexto}_`);
+  L.push("");
   L.push("👥 *COBERTURA*");
   L.push(`En el informe: *${kpis.total}* agentes`);
   L.push(
@@ -76,6 +88,15 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   L.push(
     `${barra(kpis.rojos, kpis.total)} 🔴 Sin login: *${kpis.rojos}* (${pct(kpis.rojos, kpis.total)}%)`
   );
+  if (kpis.rojosSinConfirmar > 0) {
+    // La distincion que evita la incidencia inventada: sin captura de horas, un
+    // rojo es "no hay dato", no "no entro". Mandar 51 nombres al grupo como
+    // AUSENTES sin tener ni una hora del dia seria acusar al equipo de algo que
+    // el portal no sabe.
+    L.push(
+      `_\u{1F7E2} De esos, ${kpis.rojosSinConfirmar} están sin dato de producción: el portal todavía no subió las horas de este día, así que no se puede confirmar que no entraron._`
+    );
+  }
   if (kpis.rosterTotal !== kpis.total) {
     L.push(
       `_Entran los agentes con head_mount "entregado" y estado distinto de inactivo / debe entregar headmount. De ${kpis.rosterTotal} en la base quedan ${kpis.rosterTotal - kpis.total} fuera._`
@@ -85,7 +106,15 @@ export function reporteWhatsApp(datos: DatosReporte): string {
 
   // --- 2. Horas: lo que dicen vs lo que hacen ------------------------------
   L.push("⏱️ *HORAS: PROYECTADO vs HECHO*");
-  if (kpis.conCheckin === 0) {
+  if (kpis.rojosSinConfirmar > 0) {
+    // Sin horas del dia no hay nada que comparar. Decir "0,0 h" o "cumplimiento
+    // 0%" seria afirmar que el equipo no produjo, y no se sabe: lo que no hay es
+    // la captura.
+    L.push("_Todavía no hay horas registradas de este día._");
+    L.push(
+      "_Lo único que se muestra es lo Check-in declarado en el grupo. No se están usando horas de otro día._"
+    );
+  } else if (kpis.conCheckin === 0) {
     // Sin check-in pegado todavia, el 0% de cumplimiento no es un dato: es la
     // ausencia del dato. Decirlo asi evita que a las 9 de la manana el grupo
     // lea "el equipo cumplio 0%" cuando en realidad nadie ha pegado nada.
@@ -101,14 +130,24 @@ export function reporteWhatsApp(datos: DatosReporte): string {
       }`
     );
   }
-  L.push(
-    `Falta para la meta de ${META_DIARIA_HORAS}h por agente: *${n1(kpis.brechaDiaria)} h* (la meta del equipo hoy era ${kpis.metaDiariaTotal} h)`
-  );
+  // La brecha y la meta diaria salen de horas que, sin captura, valen 0 para
+  // todos: darian "faltan 380 h" como si el equipo no hubiera hecho nada. Se
+  // omiten y se dice por que, en vez de publicar un numero que no significa
+  // nada.
+  if (kpis.rojosSinConfirmar === 0) {
+    L.push(
+      `Falta para la meta de ${META_DIARIA_HORAS}h por agente: *${n1(kpis.brechaDiaria)} h* (la meta del equipo hoy era ${kpis.metaDiariaTotal} h)`
+    );
+  }
   L.push("");
 
   // --- 3. Metas ------------------------------------------------------------
   L.push(`🎯 *METAS (${META_DIARIA_HORAS}h/día · ${META_SEMANAL_HORAS}h/semana)*`);
-  L.push(`✅ Llegaron a ${META_DIARIA_HORAS}h hoy: *${kpis.cumplenMetaDiaria}*`);
+  if (kpis.rojosSinConfirmar === 0) {
+    L.push(`✅ Llegaron a ${META_DIARIA_HORAS}h hoy: *${kpis.cumplenMetaDiaria}*`);
+  } else {
+    L.push(`⏳ _La meta diaria de ${META_DIARIA_HORAS}h se evalúa cuando lleguen las horas del día._`);
+  }
   L.push(`🏁 Ya cerraron la semana en ${META_SEMANAL_HORAS}h: *${kpis.cumplenMetaSemanal}*`);
   L.push(
     `🚨 *En riesgo* de no llegar a ${META_SEMANAL_HORAS}h ni con ${META_DIARIA_HORAS}h diarias: *${kpis.enRiesgoSemanal}*`
@@ -117,13 +156,25 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   L.push("");
 
   // --- 4. Incidencias ------------------------------------------------------
-  L.push("🚨 *INCIDENCIAS — SIN LOGIN HOY*");
+  // El encabezado cambia segun haya datos o no. "SIN LOGIN HOY" afirma una
+  // ausencia; sin captura de horas esa ausencia no esta probada, y el titulo
+  // tiene que decirlo o el grupo se lleva 51 nombres sin poder responder.
+  L.push(
+    kpis.rojosSinConfirmar > 0
+      ? "🚨 *QUEDARON SIN REGISTRO (sin dato de producción)*"
+      : "🚨 *INCIDENCIAS — SIN LOGIN HOY*"
+  );
   if (rojos.length === 0) {
     L.push("_Ninguna. Todo el equipo registrado. 🎉_");
   } else {
     L.push(
       `*${rojos.length}* agentes no registraron entrada · ${sinJustificar.length} sin justificar · ${justificados.length} justificados`
     );
+    if (kpis.rojosSinConfirmar > 0) {
+      L.push(
+        `_⚠️ Sin las horas del día no se puede afirmar que no trabajaron: se lista a quien no mandó check-in, no a quien faltó._`
+      );
+    }
     if (incidentesListados.length) {
       L.push("");
       for (const f of incidentesListados) {
@@ -146,8 +197,11 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   // --- 5. Por supervisor ---------------------------------------------------
   L.push("📌 *POR SUPERVISOR*");
   for (const s of supervisores) {
+    // Sin captura, las horas de todos son 0.0 y la columna diria "0,0 h" 4 veces,
+    // que se lee como un dato y no como una ausencia de dato.
+    const horas = kpis.rojosSinConfirmar > 0 ? "" : ` · ${n1(s.horasHechas)} h`;
     L.push(
-      `• *${s.supervisor}*: ${s.total} agentes · 🟢 ${s.verdes} · 🔴 ${s.rojos} (${s.pctCheckin}% con login) · ${n1(s.horasHechas)} h`
+      `• *${s.supervisor}*: ${s.total} agentes · 🟢 ${s.verdes} · 🔴 ${s.rojos} (${s.pctCheckin}% con login)${horas}`
     );
   }
   L.push("");
@@ -165,7 +219,7 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   L.push(
     // horaCaracas() ya termina en punto ("1:57 p. m."); sin el recorte sale
     // "1:57 p. m.." en el mensaje del grupo.
-    `🔎 _Fuente: equipo_empowerlink + podio_hoy + informe_diario. Generado ${horaCaracas(
+    `🔎 _Fuente: equipo_empowerlink + daily_podio (horas de ${ventanaTexto}) + informe_diario. Generado ${horaCaracas(
       generado.toISOString()
     ).replace(/\.$/, "")}._`
   );
@@ -179,11 +233,20 @@ export function reporteWhatsApp(datos: DatosReporte): string {
  */
 export function resumenWhatsApp(datos: DatosReporte): string {
   const { kpis } = datos;
+  const ventana = ventanaDiaInforme(kpis.fecha);
+  // El resumen de 5 lineas es el que alguien copia en un chat: si no dice de
+  // que ventana son las horas, "0,0 h hechas" se lee como un dia perdido.
+  const horas =
+    kpis.rojosSinConfirmar > 0
+      ? "⏱️ _horas del día aún no subidas por el portal_"
+      : `⏱️ ${n1(kpis.horasHechas)} h hechas de ${n1(kpis.horasProyectadas)} h proyectadas`;
   return [
-    `*Informe ${fechaCorta(kpis.fecha)}*`,
+    `*Informe ${fechaCorta(kpis.fecha)}* _(${ventana.texto})_`,
     `🟢 ${kpis.verdes}/${kpis.total} con login (${pct(kpis.verdes, kpis.total)}%)`,
-    `⏱️ ${n1(kpis.horasHechas)} h hechas de ${n1(kpis.horasProyectadas)} h proyectadas`,
-    `🚨 ${kpis.rojos} sin login · ${kpis.rojosSinJustificar} sin justificar`,
+    horas,
+    kpis.rojosSinConfirmar > 0
+      ? `🚨 ${kpis.rojos} sin registro (${kpis.rojosSinConfirmar} sin dato, no confirmados)`
+      : `🚨 ${kpis.rojos} sin login · ${kpis.rojosSinJustificar} sin justificar`,
     `🎯 ${kpis.enRiesgoSemanal} en riesgo de no llegar a ${META_SEMANAL_HORAS}h`,
   ].join("\n");
 }

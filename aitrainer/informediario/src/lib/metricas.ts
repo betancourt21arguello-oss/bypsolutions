@@ -27,6 +27,7 @@ import {
 } from "./fechas";
 import type {
   AgenteRoster,
+  CapturaHoy,
   FilaAgente,
   FilaSupervisor,
   InformeDiaRow,
@@ -72,6 +73,12 @@ export interface SalidaInforme {
   kpis: Kpis;
   supervisores: FilaSupervisor[];
   /**
+   * Si el dia del informe tiene horas propias. La pantalla lo necesita para no
+   * presentar un tablero sin datos como si el equipo no hubiera trabajado, y
+   * para poder decir que dia es el ultimo disponible.
+   */
+  captura: CapturaHoy;
+  /**
    * Dias que le quedan a la semana de racha, contando hoy. Se expone porque el
    * drill-down de los KPI (describirCorte) necesita la MISMA ventana para
    * repetir la regla de "en riesgo"; si el modal recalculara la semana por su
@@ -93,9 +100,52 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
   const { fecha, roster, podioHoy, informeHoy, daily, informe7d } = entrada;
   const ahora = entrada.ahora ?? new Date();
 
-  // --- Indices por nombre normalizado --------------------------------------
+  // --- LAS HORAS DE HOY: solo las del dia del INFORME, nunca las de otro dia.
+  //
+  // `podio_hoy` esta definida como `daily_podio WHERE fecha = max(fecha)`: es la
+  // ULTIMA captura que hay, NO la del dia que se esta reportando. Y `daily_podio`
+  // esta etiquetado por FECHA DE CALENDARIO, mientras el dia del informe corre de
+  // `D-1 20:01` a `D 20:00`. Las dos cosas juntas producian el error mas grave
+  // posible en este portal — mostrar logins de otro dia como si fueran de hoy:
+  //
+  //   - Si el exportador todavia no capturo el dia, `max(fecha)` es AYER. El
+  //     2026-10-02 a las 10:11 am: `max(fecha)` = 2026-10-01, y el portal
+  //     pintaba de verde a 25 personas con 42,75 h de AYER como si hubieran
+  //     trabajado hoy. Medido en vivo, no es hipotesis.
+  //   - Despues de las 8:01 pm, `max(fecha)` sigue siendo HOY de calendario,
+  //     cuyas horas de 20:01 en adelante ya pertenecen al dia NUEVO. Tambien
+  //     se sumaban al dia que estaba cerrando.
+  //
+  // El dia D abarca `D-1 20:01 -> D 20:00`. El unico dia de calendario cuyas
+  // horas caen ENTERAS dentro de esa ventana es D (00:00 -> 20:00 de D). La cola
+  // de D-1 (20:01 -> 23:59) tambien esta dentro, pero va soldada a las horas de
+  // 00:00 -> 20:00 de ese mismo dia de calendario, que SI son del dia anterior:
+  // no hay dato horario con que separarlas, y meterlas seria exactamente el
+  // error que se quiere evitar. Por eso solo se usa D, y lo que no se puede
+  // medir se dice en pantalla en vez de rellenarse con el dia vecino.
+  //
+  // Como solo se mira el dia en curso, nunca se muestran horas de un dia ya
+  // cerrado: un dia D deja de ser visible a las 20:01, justo cuando su parte de
+  // las 20:00 en adelante pasa a pertenecer al siguiente.
   const idxPodio = new Map<string, PodioHoyRow>();
-  for (const p of podioHoy) idxPodio.set(normalizarNombre(p.nombre), p);
+  for (const p of podioHoy) {
+    if (p.fecha !== fecha) continue; // <- el corte
+    idxPodio.set(normalizarNombre(p.nombre), p);
+  }
+
+  // Que dia hay disponible de verdad, para poder decirlo en vez de mostrar
+  // ceros mudos que se leen como "el equipo no trabajo".
+  const fechasDisponibles = [...new Set(podioHoy.map((p) => p.fecha))].sort();
+  const ultimaDisponible = fechasDisponibles.length
+    ? fechasDisponibles[fechasDisponibles.length - 1]
+    : null;
+
+  const capturaHoy: CapturaHoy = {
+    hay: idxPodio.size > 0,
+    fecha,
+    ultimaDisponible,
+    provisional: [...idxPodio.values()].some((p) => p.es_provisional),
+  };
 
   const idxInforme = new Map<string, InformeDiaRow>();
   for (const i of informeHoy) idxInforme.set(normalizarNombre(i.agente), i);
@@ -191,6 +241,9 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
       rankHoy: p?.rank_dia ?? null,
       qcHoy: idxQcHoy.get(k) ?? null,
       provisional: p?.es_provisional ?? false,
+      // Sin captura de horas del dia, un rojo solo significa "no hay dato", no
+      // "no entro". Se marca para que el informe no lo cuente como incidencia.
+      sinConfirmar: !tieneHoras && !tieneCheckin && !capturaHoy.hay,
       whatsapp: a.whatsapp?.trim() || null,
     });
   }
@@ -229,6 +282,7 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     rojos: rojos.length,
     rojosJustificados: rojos.filter((f) => (f.justificacion ?? "").trim()).length,
     rojosSinJustificar: rojos.filter((f) => !(f.justificacion ?? "").trim()).length,
+    rojosSinConfirmar: rojos.filter((f) => f.sinConfirmar).length,
     horasHechas,
     horasHechasReportaron: horasHechasDeReportaron,
     horasProyectadas,
@@ -294,7 +348,7 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     })
     .sort((a, b) => b.total - a.total || a.supervisor.localeCompare(b.supervisor, "es"));
 
-  return { filas, kpis, supervisores, diasRestantes };
+  return { filas, kpis, supervisores, diasRestantes, captura: capturaHoy };
 }
 
 /**

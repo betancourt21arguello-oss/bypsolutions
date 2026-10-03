@@ -18,10 +18,12 @@ import {
 import {
   claveDiaInforme,
   fechaBonita,
+  fechaCorta,
   horaCaracas,
   msParaRotarDia,
   sumarDias,
   textoHastaRotar,
+  ventanaDiaInforme,
 } from "./lib/fechas";
 import { cn } from "./lib/cn";
 import AgentCard from "./components/AgentCard";
@@ -337,6 +339,11 @@ export default function App() {
 
   const k = informe.kpis;
 
+  // El dia del informe NO es el dia de calendario: corre del anterior 20:01 al
+  // actual 20:00. Decirlo en la cabecera es lo que evita la confusion de leer
+  // "2 de octubre" y suponer que son las horas de la madrugada del 2.
+  const ventana = ventanaDiaInforme(fecha);
+
   // Cuando falta poco para el corte, el supervisor tiene que verlo. Pegar el
   // check-in despues de las 8:01 pm cae en el dia NUEVO, y si no se dice, un
   // parte cae en la fecha equivocada sin que nadie entienda por que.
@@ -353,7 +360,7 @@ export default function App() {
               Informe diario de rendimiento
             </h1>
             <p className="text-[11px] text-slate-500">
-              {fechaBonita(fecha)} · {k.total} agentes en el informe
+              {fechaBonita(fecha)} · {ventana.texto} · {k.total} agentes en el informe
               {k.rosterTotal !== k.total && ` (de ${k.rosterTotal})`}
             </p>
             {/* Cuenta regresiva al corte. Solo aparece cerca del cierre: un reloj
@@ -394,6 +401,39 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-4">
+        {/* Sin captura de horas del dia, el tablero entero queda en cero. Sin este
+            aviso, 76 tarjetas rojas se leen como "el equipo no trabaja hoy", que
+            es justo lo que NO se sabe: lo que no hay son las horas. */}
+        {!informe.captura.hay && (
+          <div
+            role="status"
+            className="rounded-2xl border border-amber-300 bg-amber-50 p-4 ring-1 ring-amber-200"
+          >
+            <h2 className="text-sm font-bold text-amber-900">
+              Todavía no hay horas registradas de este día
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-amber-900">
+              Este informe cubre <strong>{ventana.texto}</strong> (día operativo:{" "}
+              {fechaBonita(fecha)}). El portal de EmpowerLink todavía no ha subido
+              las horas de ese día
+              {informe.captura.ultimaDisponible && (
+                <>
+                  ; lo último disponible es del{" "}
+                  <strong>{fechaCorta(informe.captura.ultimaDisponible)}</strong>
+                </>
+              )}
+              . <strong>No se están mostrando las de ese otro día</strong>, porque no
+              son las de hoy.
+            </p>
+            <p className="mt-1 text-xs text-amber-800">
+              Mientras tanto, el semáforo solo refleja los <strong>check-ins del
+              grupo</strong>: quien no mandó ninguno no aparece en rojo por falta
+              de horas, sino porque no hay dato. Los {k.rojosSinConfirmar} “sin
+              login” son <strong>sin dato</strong>, no ausencias confirmadas.
+            </p>
+          </div>
+        )}
+
         {aviso && (
           <div
             role="status"

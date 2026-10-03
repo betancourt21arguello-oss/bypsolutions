@@ -68,6 +68,80 @@ pero hay un interruptor **“Solo agentes reales”** en la barra de filtros, po
 
 ## 3. El semáforo
 
+### Las horas: SOLO las del día que se está reportando
+
+**Esta es la regla que evita que el informe acuse al equipo con datos de otro
+día.** Es el error más grave que puede tener este portal, así que va primero.
+
+#### El problema que corrigió
+
+`podio_hoy` no es "lo que pasó hoy". En SQL es:
+
+```sql
+SELECT ... FROM daily_podio d WHERE fecha = (SELECT max(fecha) FROM daily_podio)
+```
+
+O sea: **la última captura que exista**, y `daily_podio` la etiqueta el
+exportador externo por **fecha de calendario**. El día del informe, en cambio,
+corre de `D-1 20:01` a `D 20:00`. Las dos cosas juntas rompían de dos maneras:
+
+| Momento | Qué pasaba | Cómo se veía |
+|---|---|---|
+| **10:11 am del 2-oct** | El exportador todavía no había subido el 2-oct, así que `max(fecha)` = **1-oct** | El portal pintaba **25 verdes y 42,75 h del 1 de octubre** como si hubieran trabajado hoy |
+| **Después de las 8:01 pm** | `max(fecha)` es hoy de calendario, cuyas horas de 20:01 en adelante ya son del día **nuevo** | Se sumaban al día que estaba cerrando |
+
+Medido en vivo el 2026-10-02, no es hipótesis: el parte del 2 de octubre salía
+con las horas del 1. Y se comprobó el otro lado: a las 18:34, ya subido el
+2-oct, el mismo portal pasó a mostrar las 50,8 h correctas sin tocar nada.
+
+#### El corte
+
+```
+solo entran las filas con p.fecha === (clave del día del informe)
+```
+
+El día D abarca `D-1 20:01 → D 20:00`. El **único** día de calendario cuyas
+horas caen *enteras* dentro de esa ventana es **D** (00:00 → 20:00 de D). La cola
+de D-1 (20:01 → 23:59) también está dentro, pero va soldada a las horas de
+00:00 → 20:00 de ese mismo día de calendario, que **sí son del día anterior**:
+
+> **No hay granularidad horaria en ninguna fuente.** Se comprobó: `daily_podio`,
+> `v_daily_podio`, `podio_hoy`, `podio_evolucion_diaria`, `podio_semanal` y
+> `podio_resumen_personas` solo tienen `fecha` de calendario. Y no hay ninguna
+> RPC con datos más finos (`get_podio_*` leen todas de `daily_podio`).
+>
+> Por eso la cola de la noche no se puede recuperar. Se prefiere **no contarla**
+> a contarla con el día vecino: un dato incompleto que se dice incompleto
+> sirve; uno inflado con el día anterior se lee como verdad.
+
+Como solo se mira el día en curso, nunca se muestran horas de un día ya cerrado:
+un día D deja de ser visible a las 20:01, justo cuando su parte de las 20:00 en
+adelante pasa a pertenecer al siguiente.
+
+#### Cuando todavía no hay captura: silencio, no ceros
+
+Si el exportador aún no subió el día, `podio_hoy` no tiene filas de `D` y el
+tablero queda entero en cero. **Un tablero en cero se lee como "el equipo no
+trabajó"**, que es justo lo que el portal no sabe. Por eso:
+
+- `CapturaHoy` (`lib/metricas.ts`) expone `hay`, `fecha`, `ultimaDisponible` y
+  `provisional`.
+- La pantalla muestra un aviso ámbar con **la ventana exacta** y dice cuál es el
+  último día disponible — **sin usar esas horas**.
+- Cada rojo sin captura queda marcado `sinConfirmar`, y el KPI los cuenta
+  aparte en `rojosSinConfirmar`.
+- El reporte de WhatsApp cambia el encabezado de *INCIDENCIAS — SIN LOGIN HOY* a
+  *QUEDARON SIN REGISTRO (sin dato de producción)*, y **omite** la brecha, la
+  meta diaria y las horas por supervisor: darían "faltan 415 h" contra un dato
+  inexistente.
+
+La ventana en palabras la da `ventanaDiaInforme()` en `lib/fechas.ts`, y va en
+la cabecera, en la primera línea del reporte y en el resumen de 5 líneas:
+*"del 1/10 8:01 pm al 2/10 8:00 pm"*. La clave sola (`2026-10-02`) no dice que el
+día empieza la noche del 1.
+
+### Las dos señales
+
 **Verde = hizo login hoy.** Cuentan **dos** señales, y cualquiera de las dos:
 
 - el agente mandó **check-in** en el grupo, o
@@ -79,6 +153,9 @@ error posible. El color nunca es la única señal: cada tarjeta dice “Con logi
 “Sin login” y “✓ Check-in” / “✕ Sin horas”.
 
 **Rojo = no hay ningún registro.** Ahí aparece el botón de justificación.
+
+> `sinConfirmar` es una tercera capa sobre este mismo semáforo: no cambia el
+> color (no hay nada mejor que pintar), cambia lo que el informe **afirma**.
 
 ---
 
@@ -378,7 +455,7 @@ las RPC de `20240101000039_equipo_empowerlink_global_rpcs.sql`.
 ```powershell
 npm run build:informediario    # build -> dist/aitrainer/informediario/
 npm run check:informediario    # tsc --noEmit
-npm run test:informediario     # 99 del parser + 43 del drill-down + 47 del corte de día (offline)
+npm run test:informediario     # 99 del parser + 43 del drill-down + 72 del corte de día (offline)
 npm run verify:informediario   # humo contra el proyecto real (online)
 ```
 
@@ -386,4 +463,12 @@ npm run verify:informediario   # humo contra el proyecto real (online)
 contra la base real con la misma clave `anon`, comprueba que el cruce por nombre
 no deja a nadie fuera, que los KPI cuadran y que el reporte se genera. Imprime
 además el reporte que saldría hoy.
+
+Verifica también los dos invariantes que cuestan caro si se rompen:
+
+- **las horas del reporte son solo las del día del informe** — si la fuente aún
+  no tiene ese día, `horasHechas` tiene que ser 0, no las del último día
+  disponible;
+- **sin captura, el reporte no da por ausentes a quien no hay dato** —
+  `rojosSinConfirmar` tiene que ser igual a `rojos`, y el texto decirlo.
 
