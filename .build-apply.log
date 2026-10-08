@@ -5,3 +5,16 @@
 [36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
 transforming...
 [32m✓[39m 2047 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: apply-CtJWEbeV.js
+[plugin vite:singlefile] Inlining: style-BBrjV7PL.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m  180.64 kB[22m[1m[22m
+[2mdist/[22m[32mapply.html            [39m[1m[2m1,314.12 kB[22m[1m[22m[2m │ gzip: 394.30 kB[22m
+[32m✓ built in 19.30s[39m
+copy-apply: moved dist/apply.html -> dist/aitrainer/apply/index.html
+copy-apply: copied aitrainer/favicon.ico -> dist/aitrainer/apply/favicon.ico
+copy-apply: copied dist/aitrainer/apply/index.html -> dist/aitrainer/apply/addpaymentmethod/index.html

@@ -1,0 +1,23 @@
+Desplegando dist/ en el proyecto Pages "byp-solutions"...
+
+
+ ⛅️ wrangler 4.123.0
+────────────────────
+[33m▲ [43;33m[[43;30mWARNING[43;33m][0m [1mWarning: Your working directory is a git repo and has uncommitted changes[0m
+
+  To silence this warning, pass in --commit-dirty=true
+
+
+✨ Compiled Worker successfully
+Uploading... (591/602)
+Uploading... (594/602)
+Uploading... (598/602)
+Uploading... (602/602)
+✨ Success! Uploaded 11 files (591 already uploaded) (3.16 sec)
+
+✨ Uploading _headers
+✨ Uploading _redirects
+✨ Uploading Functions bundle
+✨ Uploading _routes.json
+🌎 Deploying...
+✨ Deployment complete! Take a peek over at https://9781ece1.byp-solutions.pages.dev

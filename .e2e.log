@@ -1,0 +1,4 @@
+paso: preLimpieza
+FAIL  excepcion :: The operation was aborted due to timeout
+
+ERROR: 1 falla(s)
