@@ -54,6 +54,16 @@ export interface FormState {
   // El candidato dijo "lo lleno en otro momento". La fila se crea igual, con
   // `skipped = true`, para que el panel sepa a quien hay que escribirle.
   step4_skip: boolean;
+
+  // --- Paso 8: informacion antes de postular (Likert discreto) ---
+  // Pregunta discreta que el candidato responde antes de confirmar su postulacion.
+  // El valor es un numero del 1 al 10 (1 = no esta interesado, 10 = muy interesado).
+  // Se usa para entender el interes del candidato y para mostrar informacion
+  // completa antes de que acepte postularse.
+  step8_like_rating: number | null;
+  /** Cuando el candidato hace click en el boton de "ver mas informacion". */
+  step8_info_viewed: boolean;
+
   ip_address: string;
   user_agent: string;
 }

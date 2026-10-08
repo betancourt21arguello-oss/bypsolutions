@@ -274,6 +274,8 @@ const emptyForm = (): FormState => ({
   step4_binance_id: "",
   step4_binance_confirmed: false,
   step4_skip: false,
+  step8_like_rating: null,
+  step8_info_viewed: false,
   ip_address: "",
   user_agent: "",
 });
@@ -319,6 +321,13 @@ export default function App() {
   // Confirmacion de que el correo de alta llego: lo reporta el bridge.
   const [accountCreated, setAccountCreated] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+
+  // Estado del link de informacion completa antes de postular.
+  const [infoLinkClicked, setInfoLinkClicked] = useState(false);
+
+  // Estado del Likert discreto (1-10) que el candidato responde antes de
+  // confirmar su postulacion. El valor 0 significa "sin respuesta".
+  const [likeRating, setLikeRating] = useState<number | null>(null);
   // ------------------------------------------------------------------
   // Estado del contrato de comodato (paso 6)
   // ------------------------------------------------------------------
@@ -467,6 +476,17 @@ export default function App() {
     (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch })),
     []
   );
+
+  // Sincroniza el estado del Likert y del link de informacion con el FormState.
+  // No se pierde al cambiar de paso ni al volver atras.
+  useEffect(() => {
+    if (likeRating !== null || infoLinkClicked) {
+      update({
+        step8_like_rating: likeRating,
+        step8_info_viewed: infoLinkClicked,
+      });
+    }
+  }, [likeRating, infoLinkClicked, update]);
 
   /**
    * El campo de cedula del paso 3 es un espejo del paso 0, que es el que se
@@ -1008,6 +1028,10 @@ export default function App() {
       phone_model: form.step0_phone_model,
       ip_address: form.ip_address,
       user_agent: form.user_agent,
+      // Información antes de postular: Likert discreto (1-10) y si el candidato
+      // vio la pagina de entrenamiento de IA.
+      step8_like_rating: form.step8_like_rating ?? null,
+      step8_info_viewed: form.step8_info_viewed,
       created_at: new Date().toISOString(),
     };
 
@@ -2196,6 +2220,82 @@ export default function App() {
 
             <div className="mb-4">
               <PaymentRules />
+            </div>
+
+            {/* ------------------------------------------------- informacion antes de postular */}
+            <div className="mb-5">
+              <h3 className="text-sm font-bold mb-3">Información antes de postular</h3>
+              <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+                Si quieres entender cómo funciona el entrenamiento de IA en ByP
+                Solutions, este es el lugar indicado. No necesarias
+                inscripción previa: solo tienes que entrar y ver el material.
+              </p>
+
+              <div className="likert-wrap mb-4">
+                <label className="likert-label" htmlFor="like-rating">
+                  ¿Qué tan interesado estás en capacitarte para entrenar IA?
+                </label>
+                <div className="likert-scale">
+                  {Array.from({ length: 10 }, (_, i) => {
+                    const value = i + 1;
+                    return (
+                      <div key={value} className="likert-group">
+                        <button
+                          type="button"
+                          id={`like-${value}`}
+                          aria-label={`Interesado ${value} de 10`}
+                          aria-pressed={likeRating === value}
+                          className={clsx(
+                            "likert-btn",
+                            likeRating === value && "selected",
+                            likeRating !== value && "unselected"
+                          )}
+                          disabled={submitting}
+                          onClick={() => setLikeRating(value)}
+                        >
+                          <span className="likert-value">{value}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {likeRating !== null && (
+                  <div
+                    className={`likert-feedback ${likeRating >= 7 ? "success" : "info"}`}
+                    role="status"
+                  >
+                    <span className="feedback-icon">
+                      {likeRating >= 7 ? "👍" : "🤔"}
+                    </span>
+                    <span>
+                      {likeRating >= 7
+                        ? "Gracias por tu interés. Siguiente paso: registra tu Binance ID."
+                        : "No te preocupes. También puedes continuar sin responder esto y tus datos se guardan igual."}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <a
+                href="https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/"
+                target="_blank"
+                rel="noreferrer"
+                className="info-link"
+                onClick={() => {
+                  setInfoLinkClicked(true);
+                  setLikeRating(null);
+                }}
+              >
+                <span className="link-icon" aria-hidden>
+                  🔗
+                </span>
+                <span className="link-label">
+                  ¿Quieres ver cómo funciona el entrenamiento de IA? Entra aquí
+                </span>
+                <span className="link-chevron" aria-hidden>
+                  →
+                </span>
+              </a>
             </div>
 
             {form.step4_skip ? (

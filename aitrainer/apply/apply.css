@@ -580,23 +580,201 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Likert scale */
-.likert-btn {
-  min-height: 48px;
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 14px;
-  transition: all 0.2s ease;
+.likert-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
+
+.likert-label {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #667085;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.likert-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.likert-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.likert-group:nth-child(odd) {
+  justify-content: flex-end;
+}
+
+.likert-group:nth-child(even) {
+  justify-content: flex-start;
+}
+
+.likert-btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.likert-btn:hover:not(.disabled) {
+  background: rgba(183, 156, 255, 0.16);
+  border-color: rgba(114, 87, 199, 0.24);
+  color: #44337a;
+}
+
+.likert-btn:focus-visible {
+  outline: none;
+  border-color: rgba(114, 87, 199, 0.6);
+  box-shadow: 0 0 0 4px rgba(183, 156, 255, 0.28);
+}
+
+.likert-btn.disabled,
+.likert-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.likert-btn.unselected {
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
 .likert-btn.selected {
   background: linear-gradient(135deg, #d9ccff, #bfe9f2 58%, #ffe2c9);
   color: #172033;
   border: 1px solid rgba(71, 85, 105, 0.18);
   box-shadow: 0 10px 28px -18px rgba(51, 65, 85, 0.55);
 }
-.likert-btn.unselected {
-  background: rgba(255, 255, 255, 0.68);
+
+.likert-btn .likert-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.likert-group:last-child .likert-btn {
+  border-radius: 10px 10px 0 0;
+}
+
+.likert-group:first-child .likert-btn {
+  border-radius: 0 0 10px 10px;
+}
+
+/* Feedback states */
+.likert-feedback {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  animation: fade 0.3s ease both;
+}
+
+.likert-feedback.hidden {
+  display: none;
+}
+
+.likert-feedback.success {
+  background: rgba(22, 163, 107, 0.12);
+  border: 1px solid rgba(22, 163, 107, 0.24);
+  color: var(--good);
+}
+
+.likert-feedback.info {
+  background: rgba(183, 156, 255, 0.12);
+  border: 1px solid rgba(114, 87, 199, 0.22);
+  color: #44337a;
+}
+
+.likert-feedback.warning {
+  background: rgba(199, 119, 0, 0.12);
+  border: 1px solid rgba(199, 119, 0, 0.28);
+  color: var(--warn);
+}
+
+.likert-feedback .feedback-icon {
+  font-size: 16px;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+/* Link to training info */
+.info-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.25s ease;
+  text-decoration: none;
+  cursor: pointer;
   border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.info-link:hover {
+  border-color: rgba(114, 87, 199, 0.4);
+  background: rgba(183, 156, 255, 0.14);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -16px rgba(71, 85, 105, 0.45);
+}
+
+.info-link:focus-visible {
+  outline: none;
+  border-color: rgba(114, 87, 199, 0.54);
+  box-shadow: 0 0 0 4px rgba(183, 156, 255, 0.28);
+}
+
+.info-link .link-icon {
+  flex-shrink: 0;
+}
+
+.info-link .link-label {
+  flex: 1;
+  text-align: center;
+}
+
+.info-link .link-chevron {
+  flex-shrink: 0;
   color: var(--muted);
+}
+
+/* Mobile refinements */
+@media (max-width: 480px) {
+  .likert-btn {
+    min-height: 40px;
+    min-width: 40px;
+    font-size: 12px;
+  }
+
+  .likert-scale {
+    gap: 6px;
+  }
+}
+
+@media (min-width: 768px) {
+  .likert-label {
+    font-size: 13px;
+  }
 }
 
 /* Signature canvas */
