@@ -65,17 +65,27 @@ const alta = async (p_data) => {
   console.log(`paso: alta (${p_data.full_name})`);
   let ultimo;
   for (let intento = 0; intento < 3; intento++) {
-    const r = await fetch(`${URL_}/rest/v1/rpc/submit_application`, {
-      method: "POST",
-      headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${ANON}` },
-      body: JSON.stringify({ p_data }),
-      ...to(),
-    });
-    const text = await r.text();
-    if (r.ok) return JSON.parse(text);
-    ultimo = `RPC HTTP ${r.status}: ${text.slice(0, 500)}`;
+    let text = "";
+    let status = 0;
+    try {
+      const r = await fetch(`${URL_}/rest/v1/rpc/submit_application`, {
+        method: "POST",
+        headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${ANON}` },
+        body: JSON.stringify({ p_data }),
+        ...to(),
+      });
+      status = r.status;
+      text = await r.text();
+      if (r.ok) return JSON.parse(text);
+    } catch (e) {
+      // AbortError (timeout del fetch): tambien es reintentable.
+      ultimo = `fetch: ${e?.message ?? e}`;
+      await new Promise((res) => setTimeout(res, 3000));
+      continue;
+    }
+    ultimo = `RPC HTTP ${status}: ${text.slice(0, 500)}`;
     // PGRST003/504 = pool de conexiones saturado: es transitorio, se reintenta.
-    if (r.status !== 504 && !text.includes("PGRST003")) break;
+    if (status !== 504 && !text.includes("PGRST003")) break;
     await new Promise((res) => setTimeout(res, 3000));
   }
   throw new Error(ultimo);
