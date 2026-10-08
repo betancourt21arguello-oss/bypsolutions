@@ -154,3 +154,29 @@
 [2026-10-08T15:15:50.022Z]    OK asesor.comercial17@empowerlinkbpo.net: 49 videos | hoy 70.08 min / 3 sesiones | logged_in_today=true
 [2026-10-08T15:15:51.968Z]    -> upsert 57 filas en minute_scrapper
 [2026-10-08T15:15:52.265Z] fin. filas procesadas: 493
+[2026-10-08T16:00:01.732Z] === minute-scraper run_2026-10-08T16-00-01-731Z ===
+[2026-10-08T16:00:01.809Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-08T16:04:15.580Z]    Datoric Commercial - LATAM: 242 sesiones, 241 videos, 39 dias con actividad
+[2026-10-08T16:04:15.584Z]    OK asesor.comercial@empowerlinkbpo.net: 241 videos | hoy 90 min / 3 sesiones | logged_in_today=true
+[2026-10-08T16:04:42.720Z]    -> upsert 280 filas en minute_scrapper
+[2026-10-08T16:04:42.721Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-08T16:06:06.908Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-08T16:06:06.910Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-08T16:07:10.741Z]    ! SUPABASE ERROR: Timed out acquiring connection from connection pool.
+[2026-10-08T16:07:10.741Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-08T16:07:29.594Z]    Datoric Commercial - LATAM: 20 sesiones, 19 videos, 6 dias con actividad
+[2026-10-08T16:07:29.595Z]    OK asesor.comercial14@empowerlinkbpo.net: 19 videos | hoy 29.27 min / 1 sesiones | logged_in_today=true
+[2026-10-08T16:07:48.225Z]    -> upsert 25 filas en minute_scrapper
+[2026-10-08T16:07:48.235Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-08T16:08:12.532Z]    Datoric Commercial - LATAM: 22 sesiones, 19 videos, 6 dias con actividad
+[2026-10-08T16:08:12.966Z]    OK asesor.comercial15@empowerlinkbpo.net: 19 videos | hoy 51.92 min / 4 sesiones | logged_in_today=true
+[2026-10-08T16:09:14.630Z]    ! SUPABASE ERROR: Timed out acquiring connection from connection pool.
+[2026-10-08T16:09:14.630Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-08T16:09:15.709Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-08T16:09:15.711Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-08T16:09:15.713Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-08T16:09:15.714Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-08T16:10:08.753Z]    Datoric Commercial - LATAM: 50 sesiones, 49 videos, 8 dias con actividad
+[2026-10-08T16:10:08.754Z]    OK asesor.comercial17@empowerlinkbpo.net: 49 videos | hoy 70.08 min / 3 sesiones | logged_in_today=true
+[2026-10-08T16:11:11.341Z]    ! SUPABASE ERROR: Timed out acquiring connection from connection pool.
+[2026-10-08T16:11:11.343Z] fin. filas procesadas: 496

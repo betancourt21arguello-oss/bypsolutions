@@ -137,7 +137,7 @@ const I18N: Record<string, string> = {
   welcomeTitle: "¡Bienvenid@ a ByP Solutions!",
   welcomeSubtitle:
     "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
-  allianceNote: "Este es un proyecto en Alianza con EmpowerLink BPO",
+  dossierNote: "Ver el dossier completo del programa",
   cedulaTitle: "Cédula de identidad",
   cedulaIntro: "Inicia tu registro con tu número de cédula de identidad de Venezuela.",
   cedulaHello: "Hola",
@@ -1457,16 +1457,20 @@ export default function App() {
               <p className="text-sm mt-2" style={{ color: "var(--muted)" }}>
                 {I18N.welcomeSubtitle}
               </p>
-              <div
-                className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold"
+              <a
+                href="https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/#formulario"
+                target="_blank"
+                rel="noreferrer"
+                className="dossier-pill mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold"
                 style={{
                   background: "rgba(183,156,255,0.16)",
                   border: "1px solid rgba(114,87,199,0.22)",
                   color: "#44337a",
+                  textDecoration: "none",
                 }}
               >
-                🤝 {I18N.allianceNote}
-              </div>
+                📲 {I18N.dossierNote}
+              </a>
             </div>
 
             <h3 className="text-lg font-bold mb-1">{I18N.cedulaTitle}</h3>

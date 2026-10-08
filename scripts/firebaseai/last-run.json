@@ -1,7 +1,7 @@
 {
-  "runId": "run_2026-10-08T15-00-26-939Z",
+  "runId": "run_2026-10-08T16-00-01-731Z",
   "dryRun": false,
-  "generatedAt": "2026-10-08T15:00:26.939Z",
+  "generatedAt": "2026-10-08T16:00:01.731Z",
   "report": [
     {
       "email": "asesor.comercial@empowerlinkbpo.net",
@@ -11,17 +11,17 @@
     {
       "email": "asesor.comercial2@empowerlinkbpo.net",
       "login": true,
-      "upserted": 109
+      "supabaseError": "Timed out acquiring connection from connection pool."
     },
     {
       "email": "asesor.comercial14@empowerlinkbpo.net",
       "login": true,
-      "upserted": 23
+      "upserted": 25
     },
     {
       "email": "asesor.comercial15@empowerlinkbpo.net",
       "login": true,
-      "upserted": 24
+      "supabaseError": "Timed out acquiring connection from connection pool."
     },
     {
       "email": "asesor.comercial16@empowerlinkbpo.net",
@@ -31,7 +31,7 @@
     {
       "email": "asesor.comercial17@empowerlinkbpo.net",
       "login": true,
-      "upserted": 57
+      "supabaseError": "Timed out acquiring connection from connection pool."
     }
   ]
 }

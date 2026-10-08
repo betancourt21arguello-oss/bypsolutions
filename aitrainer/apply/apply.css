@@ -758,6 +758,24 @@ input[type="range"]::-moz-range-thumb {
   color: var(--muted);
 }
 
+/* Dossier link pill on the welcome screen (step 0) */
+a.dossier-pill {
+  text-decoration: none;
+  transition: all 0.25s ease;
+}
+
+a.dossier-pill:hover {
+  background: rgba(183, 156, 255, 0.28);
+  border-color: rgba(114, 87, 199, 0.4);
+  transform: translateY(-1px);
+}
+
+a.dossier-pill:focus-visible {
+  outline: none;
+  border-color: rgba(114, 87, 199, 0.54);
+  box-shadow: 0 0 0 4px rgba(183, 156, 255, 0.28);
+}
+
 /* Mobile refinements */
 @media (max-width: 480px) {
   .likert-btn {
