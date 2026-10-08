@@ -35,6 +35,8 @@ export interface GuiaEnvio {
   reclutador: string;
   comentario: string;
   recibido: boolean;
+  /** Si la columna J (ocultar) es "Si", no se muestra en el portal. */
+  ocultar: boolean;
 }
 
 export function hayGasConfigurado(): boolean {
@@ -118,6 +120,7 @@ function normalizar(f: any): GuiaEnvio {
     reclutador: String(f.reclutador ?? ''),
     comentario: String(f.comentario ?? ''),
     recibido: f.recibido === true,
+    ocultar: String(f.ocultar ?? '').trim().toLowerCase() === 'si',
   };
 }
 

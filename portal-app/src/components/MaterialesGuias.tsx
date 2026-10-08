@@ -26,6 +26,8 @@ import {
   marcarRecibido,
   type GuiaEnvio,
 } from '../lib/guiasEnvio';
+import { guiaVisibleParaUsuario } from '../lib/guiasPorUsuario';
+import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { normalizarNombre } from '../lib/racha';
 
 type Aviso = { texto: string; tipo: 'ok' | 'error' } | null;
@@ -43,6 +45,8 @@ export default function MaterialesGuias() {
   const [direcciones, setDirecciones] = useState<Record<number, boolean>>({});
   const avisoTimer = useRef<number | null>(null);
   const configurado = hayGasConfigurado();
+  const { user } = useSupabaseAuth();
+  const userId = user?.id;
 
   const avisar = useCallback((texto: string, tipo: 'ok' | 'error') => {
     setAviso({ texto, tipo });
@@ -85,16 +89,22 @@ export default function MaterialesGuias() {
 
   const visibles = useMemo(() => {
     const q = normalizarNombre(busqueda.trim());
-    const filtradas = guias.filter((g) => coincide(g, q));
+    const filtradas = guias
+      .filter((g) => !g.ocultar)
+      .filter((g) => guiaVisibleParaUsuario(g.reclutador, userId))
+      .filter((g) => coincide(g, q));
     // Pendientes primero; dentro de cada grupo, alfabético es.
     return filtradas.sort((a, b) => {
       if (a.recibido !== b.recibido) return a.recibido ? 1 : -1;
       return a.nombre.localeCompare(b.nombre, 'es');
     });
-  }, [guias, busqueda, coincide]);
+  }, [guias, busqueda, coincide, userId]);
 
-  const pendientes = guias.filter((g) => !g.recibido).length;
-  const total = guias.length;
+  const guiasVisibles = guias.filter(
+    (g) => !g.ocultar && guiaVisibleParaUsuario(g.reclutador, userId)
+  );
+  const pendientes = guiasVisibles.filter((g) => !g.recibido).length;
+  const total = guiasVisibles.length;
 
   /**
    * Optimista CON REVERSIÓN: al marcar en el mostrador la app no puede quedarse
@@ -248,7 +258,9 @@ export default function MaterialesGuias() {
         <p className="guias-vacio">
           {guias.length === 0
             ? 'La hoja no tiene guías cargadas todavía.'
-            : 'Ninguna guía coincide con la búsqueda.'}
+            : guiasVisibles.length === 0
+              ? 'No tienes guías asignadas.'
+              : 'Ninguna guía coincide con la búsqueda.'}
         </p>
       )}
 
