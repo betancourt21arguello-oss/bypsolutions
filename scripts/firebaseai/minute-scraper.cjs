@@ -380,12 +380,36 @@ async function main() {
   const runId = 'run_' + startedAt.toISOString().replace(/[:.]/g, '-');
   log('=== minute-scraper ' + runId + (DRY_RUN ? ' (DRY-RUN)' : '') + ' ===');
 
-  const creds = JSON.parse(fs.readFileSync(CREDS_FILE, 'utf8'));
+  let creds = {};
+  try {
+    const rawCreds = fs.readFileSync(CREDS_FILE, 'utf8');
+    if (rawCreds.trim()) {
+      creds = JSON.parse(rawCreds);
+    }
+  } catch (e) {
+    if (e.code === 'ENOENT') {
+      // Archivo no existe, se usaran variables de entorno si estan disponibles
+    } else {
+      throw new Error('No se pudo leer ' + CREDS_FILE + ': ' + e.message);
+    }
+  }
+
   const passEnvName = creds.passwordEnv || 'MINUTE_SCRAPER_PASS';
   const pass = process.env[passEnvName];
   if (!pass) throw new Error('Falta la variable de entorno ' + passEnvName);
-  const accounts = (creds.accounts || []).filter(
-    (a) => !ONLY_ACCOUNTS.length || ONLY_ACCOUNTS.includes(a.email));
+
+  const apiKey = process.env.MINUTE_SCRAPER_API_KEY || creds.apiKey;
+  if (!apiKey) throw new Error('Falta la API key. Define MINUTE_SCRAPER_API_KEY o incluye apiKey en ' + CREDS_FILE);
+
+  const envAccounts = process.env.MINUTE_SCRAPER_ACCOUNTS;
+  let accounts;
+  if (envAccounts) {
+    accounts = envAccounts.split(',').map(e => e.trim()).filter(Boolean).map(email => ({ email, label: email }));
+  } else {
+    accounts = (creds.accounts || []).filter(
+      (a) => !ONLY_ACCOUNTS.length || ONLY_ACCOUNTS.includes(a.email));
+  }
+  if (!accounts.length) throw new Error('No hay cuentas. Define MINUTE_SCRAPER_ACCOUNTS o incluye accounts en ' + CREDS_FILE);
 
   const supabase = DRY_RUN ? null : createSupabase();
 
@@ -403,7 +427,7 @@ async function main() {
     log('-> ' + account.email);
     let r;
     try {
-      r = await scrapeAccount(account, pass, creds.apiKey, options);
+      r = await scrapeAccount(account, pass, apiKey, options);
     } catch (e) {
       log('   ERROR: ' + e.message);
       report.push({ email: account.email, login: false, error: e.message });

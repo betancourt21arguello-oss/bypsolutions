@@ -33,6 +33,13 @@
 # ---------- AITRAINER - APPLY FORM ----------
 /aitrainer/apply/* /aitrainer/apply/index.html 200
 
+# ---------- AITRAINER - INFORME DIARIO ----------
+/aitrainer/informediario/* /aitrainer/informediario/index.html 200
+
+# ---------- AITRAINER - EMPRESAS (asesores comerciales) ----------
+# El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank
+/aitrainer/empresas/* /aitrainer/empresas/index.html 200
+
 # ---------- AITRAINER - FORM ----------
 /form/* /form/index.html 200
 

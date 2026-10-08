@@ -72,6 +72,8 @@ import {
   posicionDeNombre,
   type MinuteDia,
 } from './lib/minute';
+import { useActivacionAuto } from './hooks/useActivacionAuto';
+import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
 const BUILD_VERSION = '2026-09-22-v3.6';
 const APP_VERSION = '3.6';
@@ -1907,6 +1909,61 @@ function GlobalSection() {
   // Si está definido, se muestra un prompt con las 4 opciones.
   const [estadoPromptTarget, setEstadoPromptTarget] = useState<EquipoMemberGlobal | null>(null);
 
+  // Auto-activación por horas de podio (últimos 3 días / últimos 7 días)
+  const [autoActivando, setAutoActivando] = useState(false);
+  const [autoDialogOpen, setAutoDialogOpen] = useState(false);
+  const [autoCambios, setAutoCambios] = useState<ActivacionMiembro[]>([]);
+  const { activaciones, loading: autoLoading, ok: autoOk, error: autoError, reload: autoReload } = useActivacionAuto(
+    team.map(m => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas }))
+  );
+
+  const autoActualizarEquipo = async () => {
+    setAutoActivando(true);
+    try {
+      const cambios = await autoReload();
+      const resumen = resumenActivacion(cambios);
+      if (resumen.cambios.length === 0) {
+        alert('No hay cambios pendientes: todo el equipo ya está al día.');
+        return;
+      }
+      setAutoCambios(resumen.cambios);
+      setAutoDialogOpen(true);
+    } finally {
+      setAutoActivando(false);
+    }
+  };
+
+  const aplicarAutoActivacion = async () => {
+    setSaving((prev) => ({ ...prev, ['auto-activacion']: true }));
+    try {
+      const promises: Promise<any>[] = [];
+      for (const cambio of autoCambios) {
+        if (cambio.estadoSugerido === 'activo') {
+          promises.push(
+            supabase.rpc('rpc_toggle_headmount', { p_nombre: cambio.nombre, p_tiene_headmount: true })
+              .then(() => supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'activo' }))
+              .catch((e) => console.error('Error auto-activando', cambio.nombre, e))
+          );
+        } else if (cambio.estadoSugerido === 'debe entregar headmount') {
+          promises.push(
+            supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'debe entregar headmount' })
+              .catch((e) => console.error('Error auto-desactivando', cambio.nombre, e))
+          );
+        }
+      }
+      await Promise.all(promises);
+      setAutoDialogOpen(false);
+      setAutoCambios([]);
+      await reload();
+    } finally {
+      setSaving((prev) => {
+        const next = { ...prev };
+        delete next['auto-activacion'];
+        return next;
+      });
+    }
+  };
+
   // ── Estado de los filtros ───────────────────────────────────────────
   const [search, setSearch] = useState('');
   const [supervisorFilter, setSupervisorFilter] = useState<string>(SUP_TODOS);
@@ -2416,6 +2473,14 @@ function GlobalSection() {
           <RotateCcw className="w-4 h-4" />
           Actualizar
         </button>
+        <button
+          type="button"
+          className="btn-ghost hidden md:inline-flex"
+          onClick={autoActualizarEquipo}
+          disabled={autoActivando || autoLoading}
+        >
+          {autoActivando ? 'Activando...' : 'Auto-activar'}
+        </button>
       </div>
 
       {/* ── Buscador + botón de filtros ── */}
@@ -2795,6 +2860,51 @@ function GlobalSection() {
             >
               Cancelar
             </button>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {autoDialogOpen && createPortal(
+        <div className="confirm-overlay" onClick={() => { setAutoDialogOpen(false); setAutoCambios([]); }}>
+          <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Auto-activación por horas</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
+              Se actualizarán <b>{autoCambios.length}</b> agentes basándose en las horas aprobadas de los últimos días.
+            </p>
+            <div style={{ maxHeight: 320, overflowY: 'auto', marginBottom: 14 }}>
+              {autoCambios.map(c => (
+                <div key={c.nombre} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+                  <b>{nombreVisible(c.nombre)}</b>
+                  <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-3)' }}>
+                    {c.estadoSugerido === 'activo' ? '✅ Activo' : '⚠️ Debe entregar headmount'}
+                  </span>
+                  <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-3)', display: 'block', marginTop: 2 }}>
+                    {c.razon}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button
+                type="button"
+                onClick={() => { setAutoDialogOpen(false); setAutoCambios([]); }}
+                className="bottom-sheet-close"
+                style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }}
+                disabled={autoActivando}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={aplicarAutoActivacion}
+                className="bottom-sheet-close"
+                style={{ background: 'var(--accent)', flex: 1 }}
+                disabled={autoActivando}
+              >
+                {autoActivando ? 'Guardando...' : 'Confirmar'}
+              </button>
+            </div>
           </div>
         </div>,
         document.body

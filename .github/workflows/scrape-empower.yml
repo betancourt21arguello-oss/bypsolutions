@@ -1,0 +1,36 @@
+name: Scrape EmpowerLink -> Supabase
+
+on:
+  schedule:
+    # Ejecutar cada hora, en el minuto 5 de cada hora
+    - cron: "5 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      EMPOWER_PASS: ${{ secrets.EMPOWER_PASS }}
+      EMPOWER_SCRAPER_LOG: scraper.log
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run empower scraper
+        run: node scripts/empowerlink/empower-scraper.mjs
+
+      - name: Upload scraper log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: empower-scraper-log
+          path: scripts/empowerlink/scraper.log
+          retention-days: 7

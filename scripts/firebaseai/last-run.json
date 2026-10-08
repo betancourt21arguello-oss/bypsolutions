@@ -1,0 +1,37 @@
+{
+  "runId": "run_2026-10-08T15-00-26-939Z",
+  "dryRun": false,
+  "generatedAt": "2026-10-08T15:00:26.939Z",
+  "report": [
+    {
+      "email": "asesor.comercial@empowerlinkbpo.net",
+      "login": true,
+      "upserted": 280
+    },
+    {
+      "email": "asesor.comercial2@empowerlinkbpo.net",
+      "login": true,
+      "upserted": 109
+    },
+    {
+      "email": "asesor.comercial14@empowerlinkbpo.net",
+      "login": true,
+      "upserted": 23
+    },
+    {
+      "email": "asesor.comercial15@empowerlinkbpo.net",
+      "login": true,
+      "upserted": 24
+    },
+    {
+      "email": "asesor.comercial16@empowerlinkbpo.net",
+      "login": true,
+      "upserted": 0
+    },
+    {
+      "email": "asesor.comercial17@empowerlinkbpo.net",
+      "login": true,
+      "upserted": 57
+    }
+  ]
+}

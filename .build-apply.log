@@ -1,0 +1,7 @@
+
+> crm-byp-solutions@2.0.0 build:apply
+> vite build --config vite.apply.config.ts && node scripts/copy-apply.js
+
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2047 modules transformed.

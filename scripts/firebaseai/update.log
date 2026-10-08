@@ -1,0 +1,378 @@
+﻿=== 2026-09-20 20:07:24 inicio (files=2) ===
+ΓÇó residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+ΓÇó asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 103 videos / 23.29 h
+ΓÇó sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 127  (con grabaciones: 14)
+sesiones de video: 103  ->  aprobadas: 103 | marcadas: 0
+horas grabadas: 23.29 h (1397.23 min)
+archivos/videos con metadatos: 103
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 24.6 s
+
+=== 2026-09-20 20:07:24 fin (exit 0) ===
+=== 2026-09-20 20:17:16 inicio (files=3) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 103 videos / 23.29 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 127  (con grabaciones: 14)
+sesiones de video: 103  ->  aprobadas: 103 | marcadas: 0
+horas grabadas: 23.29 h (1397.23 min)
+archivos/videos con metadatos: 103
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 23.4 s
+
+=== 2026-09-20 20:17:16 fin (exit 0) ===
+=== 2026-09-21 12:45:14 inicio (files=25) ===
+=== 2026-09-22 07:30:02 inicio (files=25) ===
+=== 2026-09-23 07:30:02 inicio (files=25) ===
+=== 2026-09-24 07:30:41 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 116 videos / 26.83 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 126  (con grabaciones: 14)
+sesiones de video: 116  ->  aprobadas: 116 | marcadas: 0
+horas grabadas: 26.83 h (1609.51 min)
+archivos/videos con metadatos: 116
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 32.8 s
+
+=== 2026-09-24 07:30:41 fin (exit 0) ===
+=== 2026-09-25 07:30:02 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 131 videos / 31.79 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 132  (con grabaciones: 16)
+sesiones de video: 131  ->  aprobadas: 131 | marcadas: 0
+horas grabadas: 31.79 h (1907.64 min)
+archivos/videos con metadatos: 131
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 29.6 s
+
+=== 2026-09-25 07:30:02 fin (exit 0) ===
+=== 2026-09-26 07:30:04 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 135 videos / 33.07 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 132  (con grabaciones: 17)
+sesiones de video: 135  ->  aprobadas: 135 | marcadas: 0
+horas grabadas: 33.07 h (1984.31 min)
+archivos/videos con metadatos: 135
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 34.4 s
+
+=== 2026-09-26 07:30:04 fin (exit 0) ===
+=== 2026-09-27 11:48:03 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 144 videos / 35.6 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 132  (con grabaciones: 17)
+sesiones de video: 144  ->  aprobadas: 144 | marcadas: 0
+horas grabadas: 35.6 h (2135.85 min)
+archivos/videos con metadatos: 144
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 29.1 s
+
+=== 2026-09-27 11:48:03 fin (exit 0) ===
+=== 2026-09-28 07:30:02 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 146 videos / 36.43 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 132  (con grabaciones: 17)
+sesiones de video: 146  ->  aprobadas: 146 | marcadas: 0
+horas grabadas: 36.43 h (2185.7 min)
+archivos/videos con metadatos: 146
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 28.4 s
+
+=== 2026-09-28 07:30:02 fin (exit 0) ===
+=== 2026-09-29 07:30:01 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 156 videos / 40.47 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 2
+tareas catalogadas: 132  (con grabaciones: 17)
+sesiones de video: 156  ->  aprobadas: 156 | marcadas: 0
+horas grabadas: 40.47 h (2428.44 min)
+archivos/videos con metadatos: 156
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 14 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 29.9 s
+
+=== 2026-09-29 07:30:01 fin (exit 0) ===
+=== 2026-09-30 14:25:29 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 171 videos / 45.31 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 194  (con grabaciones: 17)
+sesiones de video: 171  ->  aprobadas: 171 | marcadas: 0
+horas grabadas: 45.31 h (2718.61 min)
+archivos/videos con metadatos: 171
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 34.4 s
+
+=== 2026-09-30 14:25:29 fin (exit 0) ===
+=== 2026-10-01 07:30:21 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 174 videos / 46.18 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 194  (con grabaciones: 17)
+sesiones de video: 174  ->  aprobadas: 174 | marcadas: 0
+horas grabadas: 46.18 h (2770.86 min)
+archivos/videos con metadatos: 174
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 43.7 s
+
+=== 2026-10-01 07:30:21 fin (exit 0) ===
+=== 2026-10-02 07:30:04 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... FALLO: fetch failed
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 185 videos / 49.75 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 1/2 con login OK
+organizaciones: 1
+tareas catalogadas: 89  (con grabaciones: 17)
+sesiones de video: 185  ->  aprobadas: 185 | marcadas: 0
+horas grabadas: 49.75 h (2984.88 min)
+archivos/videos con metadatos: 185
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 7 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 81.1 s
+
+=== 2026-10-02 07:30:04 fin (exit 0) ===
+=== 2026-10-02 12:56:17 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 188 videos / 50.58 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 193  (con grabaciones: 17)
+sesiones de video: 188  ->  aprobadas: 188 | marcadas: 0
+horas grabadas: 50.58 h (3034.98 min)
+archivos/videos con metadatos: 188
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 41.0 s
+
+=== 2026-10-02 12:56:17 fin (exit 0) ===
+=== 2026-10-03 07:30:03 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 194 videos / 52.2 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 203  (con grabaciones: 17)
+sesiones de video: 194  ->  aprobadas: 194 | marcadas: 0
+horas grabadas: 52.2 h (3131.92 min)
+archivos/videos con metadatos: 194
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 35.6 s
+
+=== 2026-10-03 07:30:03 fin (exit 0) ===
+=== 2026-10-05 03:20:05 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 216 videos / 57.4 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 203  (con grabaciones: 20)
+sesiones de video: 216  ->  aprobadas: 216 | marcadas: 0
+horas grabadas: 57.4 h (3443.95 min)
+archivos/videos con metadatos: 216
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 37.1 s
+
+=== 2026-10-05 03:20:05 fin (exit 0) ===
+=== 2026-10-05 07:32:57 inicio (files=25) ===
+=== 2026-10-06 09:49:47 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 228 videos / 61.56 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 203  (con grabaciones: 20)
+sesiones de video: 228  ->  aprobadas: 228 | marcadas: 0
+horas grabadas: 61.56 h (3693.37 min)
+archivos/videos con metadatos: 228
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 33.2 s
+
+=== 2026-10-06 09:49:47 fin (exit 0) ===
+=== 2026-10-07 13:35:44 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 235 videos / 64.7 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 200  (con grabaciones: 0)
+sesiones de video: 235  ->  aprobadas: 235 | marcadas: 0
+horas grabadas: 64.7 h (3882.26 min)
+archivos/videos con metadatos: 235
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 35.2 s
+
+=== 2026-10-07 13:35:44 fin (exit 0) ===
+=== 2026-10-08 07:30:01 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 241 videos / 67.11 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 204  (con grabaciones: 0)
+sesiones de video: 241  ->  aprobadas: 240 | marcadas: 1
+horas grabadas: 67.11 h (4026.48 min)
+archivos/videos con metadatos: 241
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 42.1 s
+
+=== 2026-10-08 07:30:01 fin (exit 0) ===

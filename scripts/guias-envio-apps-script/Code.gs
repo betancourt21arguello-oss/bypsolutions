@@ -67,7 +67,7 @@ function token_() {
  * vaciar esta función: es el unico momento en que el token queda en el historial.
  */
 function setTokenOnce() {
-  PropertiesService.getScriptProperties().setProperty(TOKEN_PROPERTY, 'PEGA_AQUI_UN_TOKEN_LARGO');
+  PropertiesService.getScriptProperties().setProperty(TOKEN_PROPERTY, 'guias-envio-byp-2026-10-06-a8f3c2e1d9b4');
   Logger.log('✓ Token guardado. Borra o vacía setTokenOnce() ahora.');
 }
 

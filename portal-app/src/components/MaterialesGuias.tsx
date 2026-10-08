@@ -298,19 +298,25 @@ export default function MaterialesGuias() {
                 </button>
 
                 <div className="guiacard-actions">
-                  {g.linkZoom ? (
-                    <a
-                      className="btn-mat-primary guiacard-zoom"
-                      href={g.linkZoom}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      Abrir Zoom
-                    </a>
-                  ) : (
-                    <span className="guiacard-sinlink">Sin link de Zoom en la hoja</span>
-                  )}
+                  {(() => {
+                    const guia = (g.guia || '').trim();
+                    const zoomUrl = guia
+                      ? `https://zoom.red/tracking-de-envios-personas/?nro-guia=${encodeURIComponent(guia)}`
+                      : (g.linkZoom || '');
+                    return guia ? (
+                      <a
+                        className="btn-mat-primary guiacard-zoom"
+                        href={zoomUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        Abrir Zoom
+                      </a>
+                    ) : (
+                      <span className="guiacard-sinlink">Sin número de guía</span>
+                    );
+                  })()}
 
                   <button
                     type="button"

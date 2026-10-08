@@ -3,17 +3,13 @@ logs/
 *.apk
 ps-minute.png
 playstore-minute.png
-node_modules
 
-# Credenciales y datos sensibles (nunca versionar)
-scripts/firebaseai/credentials.json
 scripts/firebaseai/scraper-credentials.json
-scripts/firebaseai/.scraper-pass.txt
-scripts/firebaseai/*.log
-scripts/firebaseai/data/
-scripts/firebaseai/last-run.json
-# snapshots del portal: contienen correos y URLs de video
-public/firebaseai/data/
-dist/firebaseai/data/
-minute_scrapper*.json
-informe_rendimiento_agentes_*
+
+# Artefactos locales del scraper de EmpowerLink (scripts/empowerlink/).
+# El .log y el last-run.json son de la maquina que corre el scrape, no del repo.
+scripts/empowerlink/scraper.log
+scripts/empowerlink/last-run.json
+
+**/node_modules/
+node_modules
