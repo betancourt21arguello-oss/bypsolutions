@@ -43,17 +43,18 @@ var SHEET_ID = '1ezbA9CHXicd8oBzYzsFjy8FV7slckxuv-tGvEa2Hux8';
 var SHEET_NAME = '#de guias';
 var TOKEN_PROPERTY = 'GUIAS_TOKEN';
 
-// A..I
+// A..J
 var COL_NOMBRE = 1;
 var COL_CEDULA = 2;
 var COL_CELULAR = 3;
 var COL_GUIA = 4;
 var COL_OFICINA = 5;
-var COL_LINK_ZOOM = 6;
-var COL_RECLUTADOR = 7;
-var COL_COMENTARIO = 8;
-var COL_RECIBIDO = 9;
-var ULTIMA_COLUMNA = 9;
+var COL_RECLUTADOR = 6;  // Columna F
+var COL_LINK_ZOOM = 7;   // Columna G
+var COL_COMENTARIO = 8;  // Columna H
+var COL_RECIBIDO = 9;    // Columna I
+var COL_OCULTAR = 10;    // Columna J
+var ULTIMA_COLUMNA = 10;
 
 var RECIBIDO_SI = 'SI';
 var MAX_COMENTARIO = 1000;
@@ -111,6 +112,7 @@ function linkDeCelda_(celda) {
 
 function leerFila_(fila, valores, indice, linkZoom) {
   var recibido = texto_(valores[COL_RECIBIDO - 1]).toUpperCase();
+  var ocultar = texto_(valores[COL_OCULTAR - 1]).toUpperCase();
   return {
     fila: fila,
     nombre: texto_(valores[COL_NOMBRE - 1]),
@@ -121,7 +123,8 @@ function leerFila_(fila, valores, indice, linkZoom) {
     linkZoom: linkZoom || '',
     reclutador: texto_(valores[COL_RECLUTADOR - 1]),
     comentario: texto_(valores[COL_COMENTARIO - 1]),
-    recibido: recibido === RECIBIDO_SI
+    recibido: recibido === RECIBIDO_SI,
+    ocultar: ocultar === 'SI'
   };
 }
 

@@ -142,8 +142,8 @@ BEGIN
           ELSE 0
         END AS h
       FROM equipo_empowerlink eq
-      WHERE
-        CASE v_period_filter
+      WHERE COALESCE(eq.origen, 'equipo') <> 'apply'
+        AND CASE v_period_filter
           WHEN 'weekly'  THEN eq.created_at >= now() - interval '7 days'
           WHEN 'monthly' THEN eq.created_at >= now() - interval '1 month'
           ELSE true

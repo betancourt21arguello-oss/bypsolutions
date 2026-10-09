@@ -11,6 +11,7 @@
 -- executable by anon. The anon role reads the number, never the underlying
 -- rows (names, hours, supervisor, flags). nombre is the PK, so DISTINCT = the
 -- count of unique records.
+-- EXCLUYE filas origen='apply' (candidatos con datos de pago).
 -- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.get_equipo_count()
@@ -20,7 +21,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT COUNT(DISTINCT nombre)::int
-  FROM public.equipo_empowerlink;
+  FROM public.equipo_empowerlink
+  WHERE COALESCE(origen, 'equipo') <> 'apply';
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_equipo_count() TO anon, authenticated;

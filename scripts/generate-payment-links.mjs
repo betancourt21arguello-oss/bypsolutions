@@ -4,16 +4,15 @@
  *
  * POR QUE HACE FALTA ESTO
  * -----------------------
- * La tabla `recruit_payment_methods` nace con la migracion 00049, y la fila
- * (con su `payment_token`) la crea el formulario al enviarse. Los recruits que
- * ya existian se registraron ANTES de esa migracion, asi que ninguno tiene
- * fila y por tanto ninguno tiene token: para ellos el link
+ * La tabla `equipo_empowerlink` ahora contiene las columnas de pago.
+ * Los recruits que ya existian no tienen fila en equipo_empowerlink con
+ * payment_token: para ellos el link
  * `?id=<uuid>&t=<token>` todavia no se puede construir.
  *
  * Este script crea esas filas (sin binance_id, en estado 'pending') para que el
  * panel de recruiters y este listado ya puedan trabajar con todos.
  *
- * Es IDEMPOTENTE: usa ON CONFLICT (recruit_id) DO NOTHING, asi que se puede
+ * Es IDEMPOTENTE: usa ON CONFLICT (id) DO NOTHING, asi que se puede
  * ejecutar las veces que haga falta sin duplicar nada ni pisar a quien ya
  * mando su ID.
  *
@@ -45,12 +44,6 @@ if (!TOKEN || !PROJECT_REF) {
 }
 
 // BARRA FINAL OBLIGATORIA en el enlace.
-//
-// Se sirve el mismo bundle en `addpaymentmethod/index.html`, y Cloudflare
-// normaliza esa ruta a `/addpaymentmethod/` (con 308). Si el link va sin la
-// barra, el navegador recibe ese 308 y lo sigue, asi que funciona igual... pero
-// algunos clientes de WhatsApp y de/API no lo siguen, y el candidato acaba
-// viendo la landing. Con la barra no hay redireccion de por medio.
 const PORTAL = "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
 
 const args = process.argv.slice(2);
@@ -74,43 +67,42 @@ async function sql(query) {
   return JSON.parse(text);
 }
 
-// 1. Cuantos recruits hay y cuantos sin fila de pago.
+// 1. Cuantos recruits hay y cuantos sin fila de pago en equipo_empowerlink.
 const before = await sql(`
   select
     (select count(*)::int from public.recruits) as total,
-    (select count(*)::int from public.recruit_payment_methods) as con_fila;
+    (select count(*)::int from public.equipo_empowerlink where id is not null) as con_fila;
 `);
 
 console.log(`recruits totales: ${before[0].total}`);
-console.log(`con fila de pago: ${before[0].con_fila}`);
+console.log(`con fila de pago en equipo_empowerlink: ${before[0].con_fila}`);
 console.log(`sin fila de pago: ${before[0].total - before[0].con_fila}`);
 
-// 2. Backfill. ON CONFLICT DO NOTHING: no duplica y no toca a quien ya envio
+// 2. Backfill. ON CONFLICT (id) DO NOTHING: no duplica y no toca a quien ya envio
 //    su Binance ID (esas filas ya existen y se quedan como estan).
 if (doWrite) {
   const created = await sql(`
-    insert into public.recruit_payment_methods as pm (
-      recruit_id, full_name, id_number, email, method, binance_id,
-      status, skipped, source, recruiter_id
+    insert into public.equipo_empowerlink as e (
+      id, nombre, suppervisot_id, supervisor, fuente, origen,
+      binance_id, status, skipped
     )
     select
       r.id,
       r.full_name,
-      r.id_number,
-      r.email,
-      'binance',
+      r.recruiter_id,
+      r.recruiter_id::text,
+      'backfill',
+      'apply',
       null,
       'pending',
-      false,
-      'backfill',
-      r.recruiter_id
+      false
     from public.recruits r
     where not exists (
-      select 1 from public.recruit_payment_methods p
-      where p.recruit_id = r.id
+      select 1 from public.equipo_empowerlink e
+      where e.id = r.id
     )
-    on conflict (recruit_id) do nothing
-    returning recruit_id;
+    on conflict (id) do nothing
+    returning id;
   `);
   console.log(`\nfilas creadas: ${created.length}`);
 } else {
@@ -118,27 +110,24 @@ if (doWrite) {
 }
 
 // 3. Listado con el link ya armado.
-//
-// La tabla se lee con LEFT JOIN porque en `--no-write` todavia no hay filas y
-// el token no existiria. En ese caso `payment_token` sale NULL y el link se
-// marca como "(aun sin token: ejecuta el backfill)".
 const rows = await sql(`
   select
-    r.id::text            as recruit_id,
-    r.full_name,
+    e.id::text            as recruit_id,
+    COALESCE(e.nombre, r.full_name) as full_name,
     r.status              as recruit_status,
     r.email,
-    r.whatsapp,
+    r.id_number,
     rc.full_name          as recruiter,
     rc.alias              as recruiter_alias,
-    pm.status             as pago_status,
-    pm.binance_id,
-    pm.locked,
-    pm.payment_token
-  from public.recruits r
-  left join public.recruit_payment_methods pm on pm.recruit_id = r.id
+    e.status              as pago_status,
+    e.binance_id,
+    e.locked,
+    e.payment_token
+  from public.equipo_empowerlink e
+  join public.recruits r on r.id = e.id
   left join public.recruiters rc on rc.id = r.recruiter_id
-  order by rc.full_name nulls last, r.full_name
+  where e.id is not null
+  order by rc.full_name nulls last, COALESCE(e.nombre, r.full_name)
 `);
 
 const filtered = recFilter
@@ -151,8 +140,6 @@ const filtered = recFilter
 
 const lines = [];
 lines.push("=".repeat(78));
-// Sin acentos ni em-dash: el archivo se abre a veces en un bloc de notas de
-// Windows, y un caracter multibyte sale como "â€”" en pantalla.
 lines.push("LINKS DE METODO DE PAGO (Binance ID) - ByP Solutions");
 lines.push("=".repeat(78));
 lines.push(`Generado: ${new Date().toISOString().slice(0, 16)}`);
@@ -181,7 +168,7 @@ for (const r of filtered) {
         ? "omitia"
         : "pendiente";
   lines.push(`  ${(r.full_name || "").trim()}`);
-  lines.push(`    tel:  ${r.whatsapp || "-"}`);
+  lines.push(`    tel:  ${r.email || "-"}`);
   lines.push(`    estado: ${estado}`);
   lines.push(`    ${link}`);
   lines.push("");

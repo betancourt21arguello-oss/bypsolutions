@@ -43,6 +43,7 @@ CREATE POLICY "supervisor_update_own_team"
 --    (los supervisores ya pueden leer su propio equipo con get_equipo;
 --     este RPC es para Global y debe devolver TODOS los miembros
 --     sin filtrar por supervisor, porque Global los muestra todos).
+--    EXCLUYE filas origen='apply' (candidatos con datos de pago).
 DROP FUNCTION IF EXISTS public.get_equipo_global();
 CREATE OR REPLACE FUNCTION public.get_equipo_global()
 RETURNS TABLE (
@@ -67,7 +68,8 @@ AS $$
   SELECT nombre, horas_aprobadas, no_aprobadas, supervisor, flag,
          suppervisot_id, fuente, created_at, updated_at,
          tiene_headmount, justificacion, justificacion_at, justificacion_by
-  FROM public.equipo_empowerlink;
+  FROM public.equipo_empowerlink
+  WHERE COALESCE(origen, 'equipo') <> 'apply';
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_equipo_global() TO authenticated;

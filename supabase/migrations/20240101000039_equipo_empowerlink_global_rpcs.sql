@@ -58,7 +58,8 @@ BEGIN
   UPDATE public.equipo_empowerlink AS e
     SET tiene_headmount = p_tiene_headmount,
         estado = CASE WHEN p_tiene_headmount THEN NULL ELSE e.estado END
-    WHERE e.nombre = p_nombre;
+    WHERE e.nombre = p_nombre
+      AND COALESCE(e.origen, 'equipo') <> 'apply';
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;
@@ -111,7 +112,8 @@ BEGIN
 
   UPDATE public.equipo_empowerlink AS e
     SET estado = p_estado
-    WHERE e.nombre = p_nombre;
+    WHERE e.nombre = p_nombre
+      AND COALESCE(e.origen, 'equipo') <> 'apply';
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;
@@ -168,7 +170,8 @@ BEGIN
     SET justificacion = p_justificacion,
         justificacion_at = now(),
         justificacion_by = v_uid
-    WHERE e.nombre = p_nombre;
+    WHERE e.nombre = p_nombre
+      AND COALESCE(e.origen, 'equipo') <> 'apply';
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;

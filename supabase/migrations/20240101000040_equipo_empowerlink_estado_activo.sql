@@ -62,7 +62,8 @@ BEGIN
 
   UPDATE public.equipo_empowerlink AS e
     SET estado = p_estado
-    WHERE e.nombre = p_nombre;
+    WHERE e.nombre = p_nombre
+      AND COALESCE(e.origen, 'equipo') <> 'apply';
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'No se encontró el miembro "%"', p_nombre;

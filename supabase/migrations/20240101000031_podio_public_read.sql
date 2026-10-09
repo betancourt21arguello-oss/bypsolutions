@@ -35,7 +35,8 @@ SET search_path = public
 AS $$
   SELECT nombre, horas_aprobadas, no_aprobadas, supervisor, flag,
          suppervisot_id, updated_at, prev_month
-  FROM public.equipo_empowerlink;
+  FROM public.equipo_empowerlink
+  WHERE COALESCE(origen, 'equipo') <> 'apply';
 $$;
 
 CREATE OR REPLACE FUNCTION public.get_podio_recruits()

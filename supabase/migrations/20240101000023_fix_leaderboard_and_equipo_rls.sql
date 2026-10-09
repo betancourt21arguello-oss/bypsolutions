@@ -62,7 +62,8 @@ BEGIN
   RETURN QUERY
   SELECT e.nombre, e.horas_aprobadas, e.no_aprobadas, e.supervisor::text, e.flag
   FROM equipo_empowerlink e
-  WHERE e.suppervisot_id::text = p_supervisor_id;
+  WHERE e.suppervisot_id::text = p_supervisor_id
+    AND COALESCE(e.origen, 'equipo') <> 'apply';
 END;
 $$;
 

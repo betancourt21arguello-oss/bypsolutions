@@ -178,6 +178,7 @@ AS $fn$
          COALESCE(
            (SELECT e.supervisor FROM public.equipo_empowerlink e
              WHERE public._byp_norm(e.nombre) = public._byp_norm(h.nombre)
+               AND COALESCE(e.origen, 'equipo') <> 'apply'
              LIMIT 1),
            'Sin supervisor') AS supervisor,
          public.linea_de_agente(h.nombre) AS linea,

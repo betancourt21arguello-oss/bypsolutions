@@ -51,6 +51,7 @@ BEGIN
         ELSE 0
       END AS h
     FROM equipo_empowerlink
+    WHERE COALESCE(origen, 'equipo') <> 'apply'
   ) e ON e.suppervisot_id::text = r.id::text
   GROUP BY r.id, r.full_name
   ORDER BY

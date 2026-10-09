@@ -34,6 +34,7 @@ BEGIN
       WHERE trim(lower(e.nombre)) = trim(lower(r.full_name))
         AND e.horas_aprobadas ~ '^[0-9]+(\.[0-9]+)?$'
         AND e.horas_aprobadas::numeric >= 100
+        AND COALESCE(e.origen, 'equipo') <> 'apply'
     );
 
   GET DIAGNOSTICS v_count = ROW_COUNT;

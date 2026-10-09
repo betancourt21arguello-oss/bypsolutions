@@ -41,6 +41,7 @@ CREATE INDEX IF NOT EXISTS idx_equipo_empowerlink_estado
 --    escribir `estado` ya está autorizado. No hay que recrearla.
 
 -- 4) RPC: get_equipo_global — exponer la nueva columna
+--    EXCLUYE filas origen='apply' (candidatos con datos de pago).
 DROP FUNCTION IF EXISTS public.get_equipo_global();
 CREATE OR REPLACE FUNCTION public.get_equipo_global()
 RETURNS TABLE (
@@ -67,7 +68,8 @@ AS $$
          suppervisot_id, fuente, created_at, updated_at,
          tiene_headmount, justificacion, justificacion_at, justificacion_by,
          estado
-  FROM public.equipo_empowerlink;
+  FROM public.equipo_empowerlink
+  WHERE COALESCE(origen, 'equipo') <> 'apply';
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_equipo_global() TO authenticated;

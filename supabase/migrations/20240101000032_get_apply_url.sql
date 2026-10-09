@@ -39,18 +39,20 @@ DECLARE
 BEGIN
   IF p_member_name IS NULL OR btrim(p_member_name) = '' THEN RETURN; END IF;
 
-  SELECT string_to_array(public._byp_norm(e.nombre), ' ') INTO v_eq
-    FROM public.equipo_empowerlink e
-   WHERE public._byp_norm(e.nombre) = public._byp_norm(p_member_name)
-   LIMIT 1;
+SELECT string_to_array(public._byp_norm(e.nombre), ' ') INTO v_eq
+  FROM public.equipo_empowerlink e
+ WHERE public._byp_norm(e.nombre) = public._byp_norm(p_member_name)
+   AND COALESCE(e.origen, 'equipo') <> 'apply'
+ LIMIT 1;
   IF v_eq IS NULL OR array_length(v_eq, 1) IS NULL THEN RETURN; END IF;
   v_eqlast := v_eq[array_length(v_eq, 1)];
 
-  SELECT COALESCE(rc.alias, 'daniela') INTO v_alias
-    FROM public.equipo_empowerlink e
-    LEFT JOIN public.recruiters rc ON rc.id = e.suppervisot_id
-   WHERE public._byp_norm(e.nombre) = public._byp_norm(p_member_name)
-   LIMIT 1;
+SELECT COALESCE(rc.alias, 'daniela') INTO v_alias
+  FROM public.equipo_empowerlink e
+  LEFT JOIN public.recruiters rc ON rc.id = e.suppervisot_id
+ WHERE public._byp_norm(e.nombre) = public._byp_norm(p_member_name)
+   AND COALESCE(e.origen, 'equipo') <> 'apply'
+ LIMIT 1;
 
   -- Pase 1: subconjunto ordenado (matcher principal)
   FOR r IN SELECT id, full_name FROM public.recruits ORDER BY full_name, id

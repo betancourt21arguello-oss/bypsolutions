@@ -209,6 +209,7 @@ AS $fn$
     WHERE e.nombre IS NOT NULL
       AND btrim(e.nombre) <> ''
       AND i.norm <> ''
+      AND COALESCE(e.origen, 'equipo') <> 'apply'
   ),
   emparejado AS (
     SELECT c.nombre,
@@ -289,6 +290,7 @@ AS $fn$
     FROM public.equipo_empowerlink e
     WHERE e.nombre IS NOT NULL
       AND btrim(e.nombre) <> ''
+      AND COALESCE(e.origen, 'equipo') <> 'apply'
   )
   SELECT c.nombre,
          c.supervisor,

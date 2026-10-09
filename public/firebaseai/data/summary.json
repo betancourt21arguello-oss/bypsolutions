@@ -1,21 +1,15 @@
 {
- "generatedAt": "2026-10-08T13:30:02.561Z",
+ "generatedAt": "2026-10-09T13:30:02.162Z",
  "accounts": 2,
  "accountsOk": 2,
  "orgs": 3,
- "totalTasks": 204,
- "totalSessions": 241,
- "totalMinutes": 4026.48,
- "totalHours": 67.11,
- "approvedSessions": 240,
- "flaggedSessions": 1,
- "flaggedReasons": [
-  {
-   "sessionId": "7f1e8905-76d0-49dd-8976-f8a6ed22e650",
-   "task": "Shelf Restocking or Facing",
-   "reason": "videos marcados: 1"
-  }
- ],
+ "totalTasks": 118,
+ "totalSessions": 0,
+ "totalMinutes": 0,
+ "totalHours": 0,
+ "approvedSessions": 0,
+ "flaggedSessions": 0,
+ "flaggedReasons": [],
  "tasksWithRecordings": 0,
  "firebase": {
   "auth": true,

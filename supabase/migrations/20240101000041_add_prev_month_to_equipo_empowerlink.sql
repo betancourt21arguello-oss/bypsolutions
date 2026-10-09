@@ -50,7 +50,8 @@ BEGIN
     v_col := 'prev_month';
   END IF;
 
-  -- 3) Recrear el RPC devolviendo SIEMPRE la clave prev_month.
+-- 3) Recrear el RPC devolviendo SIEMPRE la clave prev_month.
+--    EXCLUYE filas origen='apply' (candidatos con datos de pago).
   EXECUTE format($fmt$
     CREATE OR REPLACE FUNCTION public.get_podio_equipo()
     RETURNS TABLE (
@@ -69,7 +70,8 @@ BEGIN
     AS $body$
       SELECT nombre, horas_aprobadas, no_aprobadas, supervisor, flag,
              suppervisot_id, updated_at, %I AS prev_month
-      FROM public.equipo_empowerlink;
+      FROM public.equipo_empowerlink
+      WHERE COALESCE(origen, 'equipo') <> 'apply';
     $body$;
   $fmt$, v_col);
 

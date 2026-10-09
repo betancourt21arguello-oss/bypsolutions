@@ -1,7 +1,7 @@
 {
-  "runId": "run_2026-10-08T21-00-02-860Z",
+  "runId": "run_2026-10-09T13-00-02-723Z",
   "dryRun": false,
-  "generatedAt": "2026-10-08T21:00:02.860Z",
+  "generatedAt": "2026-10-09T13:00:02.723Z",
   "report": [
     {
       "email": "asesor.comercial@empowerlinkbpo.net",
@@ -21,7 +21,7 @@
     {
       "email": "asesor.comercial15@empowerlinkbpo.net",
       "login": true,
-      "upserted": 29
+      "upserted": 34
     },
     {
       "email": "asesor.comercial16@empowerlinkbpo.net",
@@ -31,7 +31,7 @@
     {
       "email": "asesor.comercial17@empowerlinkbpo.net",
       "login": true,
-      "upserted": 58
+      "upserted": 62
     }
   ]
 }
