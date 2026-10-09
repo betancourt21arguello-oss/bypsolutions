@@ -1,12 +1,12 @@
 {
-  "runId": "run_2026-10-09T13-00-02-723Z",
+  "runId": "run_2026-10-09T14-00-02-857Z",
   "dryRun": false,
-  "generatedAt": "2026-10-09T13:00:02.723Z",
+  "generatedAt": "2026-10-09T14:00:02.857Z",
   "report": [
     {
-      "email": "asesor.comercial@empowerlinkbpo.net",
-      "login": true,
-      "upserted": 0
+      "email": "asesor.comercial@empowerlinkbpo.com",
+      "login": false,
+      "error": "login: asesor.comercial@empowerlinkbpo.com: INVALID_LOGIN_CREDENTIALS | asesor.comercial@empowerlinkbpo.net: The service is currently unavailable. | asesor.comercial@empowerlinkbpo.co: INVALID_LOGIN_CREDENTIALS"
     },
     {
       "email": "asesor.comercial2@empowerlinkbpo.net",
