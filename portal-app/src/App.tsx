@@ -138,6 +138,7 @@ function friendlyNetworkMessage(e: any, fallback: string): string {
 }
 
 const PODIO_BASE = 'https://bypsolutionsbpo.com/aitrainer/podio/';
+const INFORMEDIARIO_URL = 'https://bypsolutionsbpo.com/aitrainer/informediario/';
 
 function podioUrl(name: string): string {
   return `${PODIO_BASE}?agente=${encodeURIComponent(name)}`;
@@ -892,7 +893,15 @@ function EquipoPreview({
   pagosOk: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const PREVIEW_COUNT = 5;
+
+  const copyPaymentLink = useCallback((link: string, nombre: string) => {
+    navigator.clipboard.writeText(link).then(() => {
+      setCopiedLink(nombre);
+      setTimeout(() => setCopiedLink(null), 2000);
+    });
+  }, []);
   const previewTeam = expanded ? team : team.slice(0, PREVIEW_COUNT);
   const hiddenCount = Math.max(0, team.length - PREVIEW_COUNT);
 
@@ -980,26 +989,33 @@ function EquipoPreview({
                     del chip. Sin fila no hay payment_token y por tanto no hay
                     link: se pinta igual, pero sin href, para no mandar a nadie
                     a una 404. */}
-                {pagosOk && pago?.falta &&
-                  (pago.link ? (
-                    <a
-                      href={pago.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="chip amber no-underline"
-                      title="Abrir el formulario para que complete su método de pago"
-                    >
-                      Faltan datos de pago
+                {pagosOk && pago?.falta && pago.link && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      copyPaymentLink(pago.link!, member.nombre);
+                    }}
+                    className="chip amber no-underline"
+                    title={`Copiar enlace de pago de ${nombreVisible(member.nombre)} para compartirlo con tu equipo`}
+                    aria-label={`Copiar enlace de método de pago de ${nombreVisible(member.nombre)}`}
+                  >
+                    Faltan datos de pago
+                    {copiedLink === member.nombre ? (
+                      <span className="w-3 h-3 text-[10px]">✓</span>
+                    ) : (
                       <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : (
-                    <span
-                      className="chip amber"
-                      title="Sin registro en el portal de pagos: el enlace se crea cuando se da de alta"
-                    >
-                      Faltan datos de pago
-                    </span>
-                  ))}
+                    )}
+                  </button>
+                )}
+                {pagosOk && pago?.falta && !pago.link && (
+                  <span
+                    className="chip amber"
+                    title="Sin registro en el portal de pagos: el enlace se crea cuando se da de alta"
+                  >
+                    Faltan datos de pago
+                  </span>
+                )}
               </div>
             </div>
             );
@@ -1332,7 +1348,12 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       {/* Sin roster o sin datos de hoy no hay alerta: un 0 en rojo a las 8 de la
           mañana sería una incidencia que no existe. El contador queda en "—". */}
       {!sinDatosLogin && resumenLogin.sinLogin > 0 && (
-        <div className="urgent-alert" role="alert" aria-live="assertive">
+        <div
+          className="urgent-alert clickable"
+          role="alert"
+          aria-live="assertive"
+          onClick={() => window.open(INFORMEDIARIO_URL, '_blank', 'noopener,noreferrer')}
+        >
           <div className="urgent-alert-head">
             <span className="urgent-dot" />
             <strong>Sin login hoy</strong>
