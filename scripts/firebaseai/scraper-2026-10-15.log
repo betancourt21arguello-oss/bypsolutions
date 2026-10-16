@@ -1,0 +1,332 @@
+[2026-10-15T08:04:53.507Z] === minute-scraper run_2026-10-15T08-04-53-506Z ===
+[2026-10-15T08:04:53.651Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T08:04:55.344Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T08:04:57.966Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T08:04:57.970Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T08:04:57.971Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T08:06:37.522Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T08:06:37.523Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T08:06:38.668Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T08:06:38.668Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T08:07:18.468Z]    Datoric Commercial - LATAM: 45 sesiones, 45 videos, 10 dias con actividad
+[2026-10-15T08:07:18.468Z]    OK asesor.comercial14@empowerlinkbpo.net: 45 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T08:07:19.176Z]    -> upsert 55 filas en minute_scrapper
+[2026-10-15T08:07:19.177Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T08:07:58.942Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T08:07:58.944Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T08:07:59.729Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T08:07:59.729Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T08:08:01.172Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T08:08:01.173Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T08:08:01.173Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T08:08:01.174Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T08:09:15.842Z]    Datoric Commercial - LATAM: 82 sesiones, 82 videos, 13 dias con actividad
+[2026-10-15T08:09:15.844Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T08:09:16.878Z]    -> upsert 95 filas en minute_scrapper
+[2026-10-15T08:09:16.881Z] fin. filas procesadas: 318
+[2026-10-15T10:00:03.423Z] === minute-scraper run_2026-10-15T10-00-03-422Z ===
+[2026-10-15T10:00:03.525Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T10:00:05.471Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T10:00:05.572Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T10:00:05.572Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T10:00:05.573Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T10:01:30.257Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T10:01:30.258Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T10:01:31.708Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T10:01:31.708Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T10:02:30.760Z]    Datoric Commercial - LATAM: 45 sesiones, 45 videos, 10 dias con actividad
+[2026-10-15T10:02:30.761Z]    OK asesor.comercial14@empowerlinkbpo.net: 45 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T10:02:31.744Z]    -> upsert 55 filas en minute_scrapper
+[2026-10-15T10:02:31.744Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T10:03:23.245Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T10:03:23.245Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T10:03:24.010Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T10:03:24.010Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T10:03:24.910Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T10:03:24.910Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T10:03:24.911Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T10:03:24.911Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T10:04:39.866Z]    Datoric Commercial - LATAM: 82 sesiones, 82 videos, 13 dias con actividad
+[2026-10-15T10:04:39.867Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T10:04:40.634Z]    -> upsert 95 filas en minute_scrapper
+[2026-10-15T10:04:40.642Z] fin. filas procesadas: 318
+[2026-10-15T11:00:03.622Z] === minute-scraper run_2026-10-15T11-00-03-621Z ===
+[2026-10-15T11:00:03.849Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T11:00:06.155Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T11:00:06.218Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T11:00:06.219Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T11:00:06.219Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T11:01:31.496Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T11:01:31.497Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T11:01:32.756Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T11:01:32.756Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T11:02:14.945Z]    Datoric Commercial - LATAM: 45 sesiones, 45 videos, 10 dias con actividad
+[2026-10-15T11:02:14.946Z]    OK asesor.comercial14@empowerlinkbpo.net: 45 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T11:02:15.806Z]    -> upsert 55 filas en minute_scrapper
+[2026-10-15T11:02:15.807Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T11:03:10.443Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T11:03:10.445Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T11:03:10.835Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T11:03:10.835Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T11:03:11.818Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T11:03:11.819Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T11:03:11.819Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T11:03:11.819Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T11:04:43.432Z]    Datoric Commercial - LATAM: 82 sesiones, 82 videos, 13 dias con actividad
+[2026-10-15T11:04:43.435Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T11:04:44.270Z]    -> upsert 95 filas en minute_scrapper
+[2026-10-15T11:04:44.279Z] fin. filas procesadas: 318
+[2026-10-15T12:00:03.241Z] === minute-scraper run_2026-10-15T12-00-03-240Z ===
+[2026-10-15T12:00:03.311Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T12:00:04.574Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T12:00:04.631Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T12:00:04.631Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T12:00:04.632Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T13:03:04.239Z] === minute-scraper run_2026-10-15T13-03-04-237Z ===
+[2026-10-15T13:03:04.553Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T13:03:16.009Z]    ERROR: fetch failed
+[2026-10-15T13:03:16.010Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T13:03:28.310Z]    ERROR: fetch failed
+[2026-10-15T13:03:28.311Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T13:03:39.488Z]    ERROR: fetch failed
+[2026-10-15T13:03:39.489Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T13:06:04.301Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T13:06:04.304Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T13:06:06.412Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T13:06:06.412Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T13:06:07.979Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T13:06:07.980Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T13:06:07.980Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T13:06:07.981Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T13:07:37.773Z]    Datoric Commercial - LATAM: 82 sesiones, 82 videos, 13 dias con actividad
+[2026-10-15T13:07:37.774Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T13:07:38.905Z]    -> upsert 95 filas en minute_scrapper
+[2026-10-15T13:07:38.919Z] fin. filas procesadas: 148
+[2026-10-15T14:00:04.014Z] === minute-scraper run_2026-10-15T14-00-04-013Z ===
+[2026-10-15T14:00:04.146Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T14:00:19.229Z]    ERROR: fetch failed
+[2026-10-15T14:00:19.229Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T14:04:29.974Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T14:04:29.982Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T14:04:35.829Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T14:04:35.830Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T14:05:55.062Z]    ERROR: fetch failed
+[2026-10-15T14:05:55.064Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T14:07:24.971Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T14:07:24.972Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T14:07:26.439Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T14:07:26.444Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T14:07:28.520Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T14:07:28.521Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T14:07:28.521Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T14:07:28.522Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T14:08:56.404Z]    Datoric Commercial - LATAM: 82 sesiones, 82 videos, 13 dias con actividad
+[2026-10-15T14:08:56.436Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T14:08:57.096Z]    -> upsert 95 filas en minute_scrapper
+[2026-10-15T14:08:57.105Z] fin. filas procesadas: 263
+[2026-10-15T15:00:05.063Z] === minute-scraper run_2026-10-15T15-00-05-062Z ===
+[2026-10-15T15:00:05.395Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T15:00:07.376Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T15:00:07.487Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T15:00:07.487Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T15:00:07.488Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T15:03:25.883Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T15:03:25.884Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T15:03:27.939Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T15:03:27.939Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T15:04:49.260Z]    Datoric Commercial - LATAM: 45 sesiones, 45 videos, 10 dias con actividad
+[2026-10-15T15:04:49.261Z]    OK asesor.comercial14@empowerlinkbpo.net: 45 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T15:04:53.813Z]    -> upsert 55 filas en minute_scrapper
+[2026-10-15T15:04:53.813Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T15:05:53.213Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T15:05:53.214Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T15:05:54.096Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T15:05:54.096Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T15:05:54.942Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T15:05:54.942Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T15:05:54.943Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T15:05:54.943Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T15:07:52.406Z]    Datoric Commercial - LATAM: 82 sesiones, 82 videos, 13 dias con actividad
+[2026-10-15T15:07:52.407Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T15:07:53.623Z]    -> upsert 95 filas en minute_scrapper
+[2026-10-15T15:07:53.673Z] fin. filas procesadas: 318
+[2026-10-15T16:00:02.684Z] === minute-scraper run_2026-10-15T16-00-02-683Z ===
+[2026-10-15T16:00:02.776Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T16:00:04.216Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T16:00:04.331Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T16:00:04.332Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T16:00:04.332Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T16:01:39.692Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T16:01:39.696Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T16:01:41.396Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T16:01:41.397Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T16:02:28.306Z]    Datoric Commercial - LATAM: 45 sesiones, 45 videos, 10 dias con actividad
+[2026-10-15T16:02:28.307Z]    OK asesor.comercial14@empowerlinkbpo.net: 45 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T16:02:29.024Z]    -> upsert 55 filas en minute_scrapper
+[2026-10-15T16:02:29.026Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T16:03:14.726Z]    Datoric Commercial - LATAM: 43 sesiones, 43 videos, 10 dias con actividad
+[2026-10-15T16:03:14.727Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T16:03:15.531Z]    -> upsert 53 filas en minute_scrapper
+[2026-10-15T16:03:15.531Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T16:03:16.299Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T16:03:16.300Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T16:03:16.300Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T16:03:16.300Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T16:04:35.429Z]    Datoric Commercial - LATAM: 83 sesiones, 82 videos, 14 dias con actividad
+[2026-10-15T16:04:35.430Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 30 min / 1 sesiones | logged_in_today=true
+[2026-10-15T16:04:36.032Z]    -> upsert 96 filas en minute_scrapper
+[2026-10-15T16:04:36.051Z] fin. filas procesadas: 319
+[2026-10-15T17:00:02.204Z] === minute-scraper run_2026-10-15T17-00-02-203Z ===
+[2026-10-15T17:00:02.300Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-15T17:00:07.092Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T17:00:10.453Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T17:00:10.453Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T17:00:10.454Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-15T17:02:28.942Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-15T17:02:28.951Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T17:02:30.430Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-15T17:02:30.430Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-15T17:03:29.622Z]    Datoric Commercial - LATAM: 45 sesiones, 45 videos, 10 dias con actividad
+[2026-10-15T17:03:29.630Z]    OK asesor.comercial14@empowerlinkbpo.net: 45 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T17:03:30.662Z]    -> upsert 55 filas en minute_scrapper
+[2026-10-15T17:03:30.663Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-15T17:04:28.159Z]    Datoric Commercial - LATAM: 44 sesiones, 43 videos, 11 dias con actividad
+[2026-10-15T17:04:28.159Z]    OK asesor.comercial15@empowerlinkbpo.net: 43 videos | hoy 6.82 min / 1 sesiones | logged_in_today=true
+[2026-10-15T17:04:28.675Z]    -> upsert 54 filas en minute_scrapper
+[2026-10-15T17:04:28.675Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-15T17:04:29.468Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-15T17:04:29.469Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-15T17:04:29.469Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-15T17:04:29.469Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-15T17:06:58.581Z]    Datoric Commercial - LATAM: 84 sesiones, 82 videos, 14 dias con actividad
+[2026-10-15T17:06:58.596Z]    OK asesor.comercial17@empowerlinkbpo.net: 82 videos | hoy 50.01 min / 2 sesiones | logged_in_today=true
+[2026-10-15T17:06:59.830Z]    -> upsert 96 filas en minute_scrapper
+[2026-10-15T17:06:59.870Z] fin. filas procesadas: 320
+[2026-10-15T18:00:31.939Z] === minute-scraper run_2026-10-15T18-00-31-937Z ===
+[2026-10-15T18:00:32.099Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-15T19:00:02.741Z] === minute-scraper run_2026-10-15T19-00-02-738Z ===
+[2026-10-15T19:00:03.366Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-15T20:00:02.186Z] === minute-scraper run_2026-10-15T20-00-02-186Z ===
+[2026-10-15T20:00:02.258Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-15T21:00:03.168Z] === minute-scraper run_2026-10-15T21-00-03-167Z ===
+[2026-10-15T21:00:03.250Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-15T22:00:01.732Z] === minute-scraper run_2026-10-15T22-00-01-731Z ===
+[2026-10-15T22:00:01.781Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-15T23:00:02.557Z] === minute-scraper run_2026-10-15T23-00-02-556Z ===
+[2026-10-15T23:00:02.670Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-16T00:00:02.323Z] === minute-scraper run_2026-10-16T00-00-02-322Z ===
+[2026-10-16T00:00:02.422Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)
+[2026-10-16T01:00:04.035Z] === minute-scraper run_2026-10-16T01-00-04-034Z ===
+[2026-10-16T01:00:04.199Z] FATAL: Error: Node.js 20 detected without native WebSocket support.
+
+Suggested solution: For Node.js < 22, install "ws" package and provide it via the transport option:
+import ws from "ws"
+new RealtimeClient(url, { transport: ws })
+    at WebSocketFactory.getWebSocketConstructor (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\lib\websocket-factory.js:103:15)
+    at RealtimeClient._initializeOptions (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:642:164)
+    at new RealtimeClient (D:\crm byp solutions\node_modules\@supabase\realtime-js\dist\main\RealtimeClient.js:185:43)
+    at SupabaseClient._initRealtimeClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1429:10)
+    at new SupabaseClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1264:24)
+    at createClient (D:\crm byp solutions\node_modules\@supabase\supabase-js\dist\index.cjs:1462:9)
+    at createSupabase (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:354:10)
+    at main (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:414:37)
+    at Object.<anonymous> (D:\crm byp solutions\scripts\firebaseai\minute-scraper.cjs:469:3)
+    at Module._compile (node:internal/modules/cjs/loader:1521:14)

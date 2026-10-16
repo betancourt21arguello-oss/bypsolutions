@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-10-09T13:30:02.162Z",
+ "generatedAt": "2026-10-15T13:30:02.316Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-10-09T13:30:02.185Z",
+   "collectedAt": "2026-10-15T13:30:02.328Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -358,9 +358,9 @@
    "globalAccess": {
     "users": {
      "endpoint": "/api/v1/users?limit=1",
-     "status": 403,
+     "status": 404,
      "available": false,
-     "error": "Request cannot be completed."
+     "error": "Not Found"
     },
     "usersSearch": {
      "endpoint": "/api/v1/users/search?q=@",
@@ -425,7 +425,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-09T13:30:05.104Z",
+     "collectedAt": "2026-10-15T13:30:05.272Z",
      "tasks": [
       {
        "id": "eaa2588a-b1af-4ee4-a63e-de627c6dd507",
@@ -670,6 +670,28 @@
        "percentage": null
       },
       {
+       "id": "4115a8fc-adae-4e8c-9b2a-f2382c953169",
+       "name": "Connect a Hose or Sprinkler",
+       "description": "Connect a hose to the spigot and a sprinkler, run it, then coil the hose.",
+       "categories": [
+        "Outdoor & Yard"
+       ],
+       "categorySlugs": [
+        "outdoor-yard"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "df68fc0d-0968-41f7-8b2e-3e996fe1b915",
        "name": "Furniture Assembly",
        "description": "Assemble furniture or similar items from their component parts, using tools as needed.",
@@ -683,6 +705,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/df68fc0d-0968-41f7-8b2e-3e996fe1b915/7509042-uhd_2160_4096_25fps.mp4?st=2026-07-08T03%3A49%3A16Z&se=2027-07-08T03%3A54%3A16Z&sp=r&sv=2026-06-06&sr=b&sig=91IwDRxynNg0q1n18y03fGBkkL3DaVVGr91pSfObNOk%3D",
        "priority": 77,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "e47e38f8-afb3-4899-bf17-fbfc56428319",
+       "name": "Give someone a house tour",
+       "description": "Record with at least one other person, and keep the phone pointed at their face. Walk them around your home and show them each room while pointing out objects and guiding them throughout. Recordings with only one person, or without their face in view, won't be approved.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/e47e38f8-afb3-4899-bf17-fbfc56428319/Screenshot%202026-09-15%20at%207.24.13%E2%80%AFPM.png?st=2026-09-16T02%3A22%3A51Z&se=2027-09-16T02%3A27%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=%2Br2giw/DI4c9I4GdYErXdJy9XL31JP9kDCJMFh1KLus%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/e47e38f8-afb3-4899-bf17-fbfc56428319/8293312-hd_1920_1080_30fps.mp4?st=2026-09-16T02%3A22%3A51Z&se=2027-09-16T02%3A27%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=hyRJcNUSNeYFoJ2HBrKmAPZcaEtb71Y0U/qAnAJQE%2B0%3D",
+       "priority": 95,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -780,6 +824,28 @@
        "percentage": null
       },
       {
+       "id": "fb9f8809-761e-456d-8d85-aa18b6c6b2ad",
+       "name": "Have a conversation with someone (2+ people required)",
+       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/Screenshot%202026-09-15%20at%201.03.01%E2%80%AFPM.png?st=2026-09-15T19%3A58%3A25Z&se=2027-09-15T20%3A03%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=PFQvcQrkofrmtj2fzOanlTPJ97Bu69HMQwKhww/1sQc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/4428751-uhd_3840_2160_25fps.mp4?st=2026-09-15T19%3A58%3A44Z&se=2027-09-15T20%3A03%3A44Z&sp=r&sv=2026-06-06&sr=b&sig=nCQTfv/zhHXg4ARPnP6LsuDaWRFUe5PT72NZUbsy6RE%3D",
+       "priority": 98,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "21bbd6bf-451e-40de-bd44-d72ae0e98dd9",
        "name": "Holiday Decoration Setup",
        "description": "Put up or take down holiday decorations around the home.",
@@ -828,14 +894,14 @@
        "name": "Move furniture with someone (2+ people required)",
        "description": "Work together with another person to lift and carry furniture to a new spot.",
        "categories": [
-        "Interactions"
+        "Social Tasks"
        ],
        "categorySlugs": [
         "interactions"
        ],
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/Screenshot%202026-09-24%20at%207.02.34%E2%80%AFPM.png?st=2026-09-25T02%3A00%3A00Z&se=2027-09-25T02%3A05%3A00Z&sp=r&sv=2026-06-06&sr=b&sig=A4l63%2Bq1eId7AD3Xcq747VoQoH5iLI/aj%2BSyK1jNOSc%3D",
        "instructionsText": null,
-       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/IMG_2632.MOV?st=2026-09-17T23%3A15%3A54Z&se=2027-09-17T23%3A20%3A54Z&sp=r&sv=2026-06-06&sr=b&sig=wY67qaqwILtCqgIUw8MzcFvGOmotspUP0YvTr90vdPc%3D",
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/e360fbe4391be34049dbf9122508756e.mov?st=2026-10-13T16%3A25%3A28Z&se=2027-10-13T16%3A30%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Ee1sUN8tnzxM93ZfsYjdzweDDUv030dWod42gtqKVho%3D",
        "priority": 55,
        "isUserRestricted": false,
        "isBonusRate": false,
@@ -859,6 +925,50 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ee47a806-fdac-4067-9405-cd852e1ed260/5090780-uhd_2160_4096_25fps.mp4?st=2026-07-08T02%3A53%3A36Z&se=2027-07-08T02%3A58%3A36Z&sp=r&sv=2026-06-06&sr=b&sig=giJTxwlhtVWssyloDMsNkn1mSIDbIk5dZ0dfk5hiNFU%3D",
        "priority": 73,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1d1a06e5-502e-48dd-b882-bc0045d4e9a7",
+       "name": "Pack a Cooler",
+       "description": "Fill a cooler with ice, drinks and food, carry it out, and load it into the car.",
+       "categories": [
+        "Organization & Storage"
+       ],
+       "categorySlugs": [
+        "organization-storage"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "fd42b3c2-daad-4fde-9b5f-e1a7e9e183e7",
+       "name": "Pack and Ship a Box",
+       "description": "Fill a box, add padding, tape it shut, and attach a label.",
+       "categories": [
+        "Organization & Storage"
+       ],
+       "categorySlugs": [
+        "organization-storage"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1070,7 +1180,7 @@
        "name": "Receive a delivery at the door",
        "description": "Answer the door for a delivery, accept the package, bring it inside and unbox it.",
        "categories": [
-        "Interactions"
+        "Social Tasks"
        ],
        "categorySlugs": [
         "interactions"
@@ -1078,7 +1188,7 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/7c504182-7d4c-4f3b-9846-eb996d6d7d38/Screenshot%202026-09-24%20at%206.55.43%E2%80%AFPM.png?st=2026-09-25T01%3A52%3A51Z&se=2027-09-25T01%3A57%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=sjA3QxkpJmKR7wlvbQfmopWAfqNxruHIeF9xGhZx3II%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/7c504182-7d4c-4f3b-9846-eb996d6d7d38/6682261-uhd_3840_2160_25fps.mp4?st=2026-09-25T01%3A52%3A52Z&se=2027-09-25T01%3A57%3A52Z&sp=r&sv=2026-06-06&sr=b&sig=JM/ZxC9A%2BF8ePfVdhefo14XQT7MXr7V34S/bbTL9tMY%3D",
-       "priority": 50,
+       "priority": 89,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1100,28 +1210,6 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/c6533f4c-36a1-4059-83b8-563c12c7a49f/pexels-ramonkaphotography-38353473.jpg?st=2026-10-03T01%3A21%3A05Z&se=2027-10-03T01%3A26%3A05Z&sp=r&sv=2026-10-06&sr=b&sig=osMxfUV/wQkETUHUZ%2BU5PhNjFypYkiq2sWld6utcnyU%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/c6533f4c-36a1-4059-83b8-563c12c7a49f/3010813-hd_1920_1080_24fps.mp4?st=2026-10-03T01%3A21%3A06Z&se=2027-10-03T01%3A26%3A06Z&sp=r&sv=2026-10-06&sr=b&sig=S5ScTgwD6b0XvG/pc%2BykAKXokJidl7rWgt/1zi/gT1Y%3D",
-       "priority": 50,
-       "isUserRestricted": false,
-       "isBonusRate": false,
-       "limitMs": null,
-       "limitHours": null,
-       "recordedMs": 0,
-       "recordedMinutes": 0,
-       "percentage": null
-      },
-      {
-       "id": "ca6c53b3-fa70-4aef-8c9a-9e619b0e2c90",
-       "name": "Replace Bulbs or Batteries",
-       "description": "Replace light bulbs in fixtures or batteries in household devices.",
-       "categories": [
-        "Home Maintenance & Projects"
-       ],
-       "categorySlugs": [
-        "home-maintenance-projects"
-       ],
-       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/ca6c53b3-fa70-4aef-8c9a-9e619b0e2c90/Screenshot%202026-07-09%20at%209.35.55%E2%80%AFAM.png?st=2026-07-09T16%3A31%3A12Z&se=2027-07-09T16%3A36%3A12Z&sp=r&sv=2026-06-06&sr=b&sig=1ifiiqYRur2nyUGHI6mJ3WePdtAdZ6NiTKuinNpe6Oc%3D",
-       "instructionsText": null,
-       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ca6c53b3-fa70-4aef-8c9a-9e619b0e2c90/7640939-uhd_2160_4096_25fps.mp4?st=2026-07-08T03%3A53%3A51Z&se=2027-07-08T03%3A58%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=PsmfpS6kYXCvFeF7CDjuhoiRZ8VRWJZ1SmbguMqMp40%3D",
        "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
@@ -1176,30 +1264,8 @@
        "percentage": null
       },
       {
-       "id": "12ce8478-9f08-4bc6-ac73-101d40c3dcd1",
-       "name": "Serve food",
-       "description": "Bring food to someone at the table",
-       "categories": [
-        "Interactions"
-       ],
-       "categorySlugs": [
-        "interactions"
-       ],
-       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/12ce8478-9f08-4bc6-ac73-101d40c3dcd1/Screenshot%202026-09-24%20at%206.51.55%E2%80%AFPM.png?st=2026-09-25T01%3A47%3A20Z&se=2027-09-25T01%3A52%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=WgGYk/BXl14wOYi/%2BiXre5800MLmTgasKQhQamHMwVM%3D",
-       "instructionsText": null,
-       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/12ce8478-9f08-4bc6-ac73-101d40c3dcd1/6183122-uhd_4096_2160_25fps.mp4?st=2026-09-25T01%3A47%3A20Z&se=2027-09-25T01%3A52%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=XjCAFec7OEWbeVh79YwydqqX/LZ9eo5fqu51fs2KhZ4%3D",
-       "priority": 76,
-       "isUserRestricted": false,
-       "isBonusRate": false,
-       "limitMs": null,
-       "limitHours": null,
-       "recordedMs": 0,
-       "recordedMinutes": 0,
-       "percentage": null
-      },
-      {
        "id": "127f79a7-6d77-424e-a4bd-9973f9512628",
-       "name": "Set Up and Pack Away a Picnic",
+       "name": "Set Up and Pack Away a Picnic Outdoors",
        "description": "Lay out a blanket, food, and tableware for a picnic, then clear everything and pack it away.",
        "categories": [
         "Outdoor & Yard"
@@ -1221,7 +1287,7 @@
       },
       {
        "id": "7e284136-5eaf-4af7-bfd4-90626dea23f1",
-       "name": "Setting the Table",
+       "name": "Setting the Table and Serve food",
        "description": "Set a table with plates, utensils, glasses, and other items for a meal.",
        "categories": [
         "Kitchen, Cooking & Dishes"
@@ -1232,7 +1298,7 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/7e284136-5eaf-4af7-bfd4-90626dea23f1/Screenshot%202026-07-09%20at%2011.12.20%E2%80%AFAM.png?st=2026-07-09T18%3A07%3A30Z&se=2027-07-09T18%3A12%3A30Z&sp=r&sv=2026-06-06&sr=b&sig=Qd/U1NzdLFxzaHITK2PCJ5HIZ90Lrs3ZQfKN7KPzAL4%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/7e284136-5eaf-4af7-bfd4-90626dea23f1/6222804-uhd_2160_3840_24fps.mp4?st=2026-07-08T02%3A55%3A58Z&se=2027-07-08T03%3A00%3A58Z&sp=r&sv=2026-06-06&sr=b&sig=Jhku26eGrKPfF9QIUtsEi9u20jvHl4kxbnC81XDyQww%3D",
-       "priority": 50,
+       "priority": 65,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1553,7 +1619,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 51
+      "count": 54
      },
      "progressStatus": {
       "status": 404,
@@ -1715,7 +1781,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-09T13:30:08.295Z",
+     "collectedAt": "2026-10-15T13:30:09.015Z",
      "tasks": [
       {
        "id": "eaa2588a-b1af-4ee4-a63e-de627c6dd507",
@@ -1982,6 +2048,28 @@
        "percentage": null
       },
       {
+       "id": "4115a8fc-adae-4e8c-9b2a-f2382c953169",
+       "name": "Connect a Hose or Sprinkler",
+       "description": "Connect a hose to the spigot and a sprinkler, run it, then coil the hose.",
+       "categories": [
+        "Outdoor & Yard"
+       ],
+       "categorySlugs": [
+        "outdoor-yard"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "618d55ee-a378-4ef5-ab29-995730574ffe",
        "name": "Cooking",
        "description": "Prepare or cook food, such as washing, chopping, mixing, or cooking ingredients on the stove, oven, or grill.",
@@ -2041,6 +2129,28 @@
        "priority": 77,
        "isUserRestricted": false,
        "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "e47e38f8-afb3-4899-bf17-fbfc56428319",
+       "name": "Give someone a house tour",
+       "description": "Record with at least one other person, and keep the phone pointed at their face. Walk them around your home and show them each room while pointing out objects and guiding them throughout. Recordings with only one person, or without their face in view, won't be approved.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/e47e38f8-afb3-4899-bf17-fbfc56428319/Screenshot%202026-09-15%20at%207.24.13%E2%80%AFPM.png?st=2026-09-16T02%3A22%3A51Z&se=2027-09-16T02%3A27%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=%2Br2giw/DI4c9I4GdYErXdJy9XL31JP9kDCJMFh1KLus%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/e47e38f8-afb3-4899-bf17-fbfc56428319/8293312-hd_1920_1080_30fps.mp4?st=2026-09-16T02%3A22%3A51Z&se=2027-09-16T02%3A27%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=hyRJcNUSNeYFoJ2HBrKmAPZcaEtb71Y0U/qAnAJQE%2B0%3D",
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2149,6 +2259,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/7fe09c69-898e-4a1d-adfd-e16743f11bc9/can_you_make_a_video_of_someon.mp4?st=2026-07-09T18%3A06%3A41Z&se=2027-07-09T18%3A11%3A41Z&sp=r&sv=2026-06-06&sr=b&sig=JxzzEgWNcrvYUD9GxKE/ciWjexT5CRn5VX6WOp%2B/578%3D",
        "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": true,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "fb9f8809-761e-456d-8d85-aa18b6c6b2ad",
+       "name": "Have a conversation with someone (2+ people required)",
+       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/Screenshot%202026-09-15%20at%201.03.01%E2%80%AFPM.png?st=2026-09-15T19%3A58%3A25Z&se=2027-09-15T20%3A03%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=PFQvcQrkofrmtj2fzOanlTPJ97Bu69HMQwKhww/1sQc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/4428751-uhd_3840_2160_25fps.mp4?st=2026-09-15T19%3A58%3A44Z&se=2027-09-15T20%3A03%3A44Z&sp=r&sv=2026-06-06&sr=b&sig=nCQTfv/zhHXg4ARPnP6LsuDaWRFUe5PT72NZUbsy6RE%3D",
+       "priority": 98,
        "isUserRestricted": false,
        "isBonusRate": true,
        "limitMs": null,
@@ -2272,14 +2404,14 @@
        "name": "Move furniture with someone (2+ people required)",
        "description": "Work together with another person to lift and carry furniture to a new spot.",
        "categories": [
-        "Interactions"
+        "Social Tasks"
        ],
        "categorySlugs": [
         "interactions"
        ],
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/Screenshot%202026-09-24%20at%207.02.34%E2%80%AFPM.png?st=2026-09-25T02%3A00%3A00Z&se=2027-09-25T02%3A05%3A00Z&sp=r&sv=2026-06-06&sr=b&sig=A4l63%2Bq1eId7AD3Xcq747VoQoH5iLI/aj%2BSyK1jNOSc%3D",
        "instructionsText": null,
-       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/IMG_2632.MOV?st=2026-09-17T23%3A15%3A54Z&se=2027-09-17T23%3A20%3A54Z&sp=r&sv=2026-06-06&sr=b&sig=wY67qaqwILtCqgIUw8MzcFvGOmotspUP0YvTr90vdPc%3D",
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/e360fbe4391be34049dbf9122508756e.mov?st=2026-10-13T16%3A25%3A28Z&se=2027-10-13T16%3A30%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Ee1sUN8tnzxM93ZfsYjdzweDDUv030dWod42gtqKVho%3D",
        "priority": 55,
        "isUserRestricted": false,
        "isBonusRate": true,
@@ -2305,6 +2437,50 @@
        "priority": 73,
        "isUserRestricted": false,
        "isBonusRate": true,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1d1a06e5-502e-48dd-b882-bc0045d4e9a7",
+       "name": "Pack a Cooler",
+       "description": "Fill a cooler with ice, drinks and food, carry it out, and load it into the car.",
+       "categories": [
+        "Organization & Storage"
+       ],
+       "categorySlugs": [
+        "organization-storage"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "fd42b3c2-daad-4fde-9b5f-e1a7e9e183e7",
+       "name": "Pack and Ship a Box",
+       "description": "Fill a box, add padding, tape it shut, and attach a label.",
+       "categories": [
+        "Organization & Storage"
+       ],
+       "categorySlugs": [
+        "organization-storage"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2580,7 +2756,7 @@
        "name": "Receive a delivery at the door",
        "description": "Answer the door for a delivery, accept the package, bring it inside and unbox it.",
        "categories": [
-        "Interactions"
+        "Social Tasks"
        ],
        "categorySlugs": [
         "interactions"
@@ -2588,7 +2764,7 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/7c504182-7d4c-4f3b-9846-eb996d6d7d38/Screenshot%202026-09-24%20at%206.55.43%E2%80%AFPM.png?st=2026-09-25T01%3A52%3A51Z&se=2027-09-25T01%3A57%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=sjA3QxkpJmKR7wlvbQfmopWAfqNxruHIeF9xGhZx3II%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/7c504182-7d4c-4f3b-9846-eb996d6d7d38/6682261-uhd_3840_2160_25fps.mp4?st=2026-09-25T01%3A52%3A52Z&se=2027-09-25T01%3A57%3A52Z&sp=r&sv=2026-06-06&sr=b&sig=JM/ZxC9A%2BF8ePfVdhefo14XQT7MXr7V34S/bbTL9tMY%3D",
-       "priority": 50,
+       "priority": 89,
        "isUserRestricted": false,
        "isBonusRate": true,
        "limitMs": null,
@@ -2632,28 +2808,6 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/c6533f4c-36a1-4059-83b8-563c12c7a49f/pexels-ramonkaphotography-38353473.jpg?st=2026-10-03T01%3A21%3A05Z&se=2027-10-03T01%3A26%3A05Z&sp=r&sv=2026-10-06&sr=b&sig=osMxfUV/wQkETUHUZ%2BU5PhNjFypYkiq2sWld6utcnyU%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/c6533f4c-36a1-4059-83b8-563c12c7a49f/3010813-hd_1920_1080_24fps.mp4?st=2026-10-03T01%3A21%3A06Z&se=2027-10-03T01%3A26%3A06Z&sp=r&sv=2026-10-06&sr=b&sig=S5ScTgwD6b0XvG/pc%2BykAKXokJidl7rWgt/1zi/gT1Y%3D",
-       "priority": 50,
-       "isUserRestricted": false,
-       "isBonusRate": true,
-       "limitMs": null,
-       "limitHours": null,
-       "recordedMs": 0,
-       "recordedMinutes": 0,
-       "percentage": null
-      },
-      {
-       "id": "ca6c53b3-fa70-4aef-8c9a-9e619b0e2c90",
-       "name": "Replace Bulbs or Batteries",
-       "description": "Replace light bulbs in fixtures or batteries in household devices.",
-       "categories": [
-        "Home Maintenance & Projects"
-       ],
-       "categorySlugs": [
-        "home-maintenance-projects"
-       ],
-       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/ca6c53b3-fa70-4aef-8c9a-9e619b0e2c90/Screenshot%202026-07-09%20at%209.35.55%E2%80%AFAM.png?st=2026-07-09T16%3A31%3A12Z&se=2027-07-09T16%3A36%3A12Z&sp=r&sv=2026-06-06&sr=b&sig=1ifiiqYRur2nyUGHI6mJ3WePdtAdZ6NiTKuinNpe6Oc%3D",
-       "instructionsText": null,
-       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ca6c53b3-fa70-4aef-8c9a-9e619b0e2c90/7640939-uhd_2160_4096_25fps.mp4?st=2026-07-08T03%3A53%3A51Z&se=2027-07-08T03%3A58%3A51Z&sp=r&sv=2026-06-06&sr=b&sig=PsmfpS6kYXCvFeF7CDjuhoiRZ8VRWJZ1SmbguMqMp40%3D",
        "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": true,
@@ -2752,30 +2906,8 @@
        "percentage": null
       },
       {
-       "id": "12ce8478-9f08-4bc6-ac73-101d40c3dcd1",
-       "name": "Serve food",
-       "description": "Bring food to someone at the table",
-       "categories": [
-        "Interactions"
-       ],
-       "categorySlugs": [
-        "interactions"
-       ],
-       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/12ce8478-9f08-4bc6-ac73-101d40c3dcd1/Screenshot%202026-09-24%20at%206.51.55%E2%80%AFPM.png?st=2026-09-25T01%3A47%3A20Z&se=2027-09-25T01%3A52%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=WgGYk/BXl14wOYi/%2BiXre5800MLmTgasKQhQamHMwVM%3D",
-       "instructionsText": null,
-       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/12ce8478-9f08-4bc6-ac73-101d40c3dcd1/6183122-uhd_4096_2160_25fps.mp4?st=2026-09-25T01%3A47%3A20Z&se=2027-09-25T01%3A52%3A20Z&sp=r&sv=2026-06-06&sr=b&sig=XjCAFec7OEWbeVh79YwydqqX/LZ9eo5fqu51fs2KhZ4%3D",
-       "priority": 76,
-       "isUserRestricted": false,
-       "isBonusRate": true,
-       "limitMs": null,
-       "limitHours": null,
-       "recordedMs": 0,
-       "recordedMinutes": 0,
-       "percentage": null
-      },
-      {
        "id": "127f79a7-6d77-424e-a4bd-9973f9512628",
-       "name": "Set Up and Pack Away a Picnic",
+       "name": "Set Up and Pack Away a Picnic Outdoors",
        "description": "Lay out a blanket, food, and tableware for a picnic, then clear everything and pack it away.",
        "categories": [
         "Outdoor & Yard"
@@ -2797,7 +2929,7 @@
       },
       {
        "id": "7e284136-5eaf-4af7-bfd4-90626dea23f1",
-       "name": "Setting the Table",
+       "name": "Setting the Table and Serve food",
        "description": "Set a table with plates, utensils, glasses, and other items for a meal.",
        "categories": [
         "Kitchen, Cooking & Dishes"
@@ -2808,7 +2940,7 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/7e284136-5eaf-4af7-bfd4-90626dea23f1/Screenshot%202026-07-09%20at%2011.12.20%E2%80%AFAM.png?st=2026-07-09T18%3A07%3A30Z&se=2027-07-09T18%3A12%3A30Z&sp=r&sv=2026-06-06&sr=b&sig=Qd/U1NzdLFxzaHITK2PCJ5HIZ90Lrs3ZQfKN7KPzAL4%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/7e284136-5eaf-4af7-bfd4-90626dea23f1/6222804-uhd_2160_3840_24fps.mp4?st=2026-07-08T02%3A55%3A58Z&se=2027-07-08T03%3A00%3A58Z&sp=r&sv=2026-06-06&sr=b&sig=Jhku26eGrKPfF9QIUtsEi9u20jvHl4kxbnC81XDyQww%3D",
-       "priority": 50,
+       "priority": 65,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -3195,7 +3327,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 67
+      "count": 70
      },
      "progressStatus": {
       "status": 404,
@@ -3349,7 +3481,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-10-09T13:30:11.424Z",
+   "collectedAt": "2026-10-15T13:30:12.482Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -3386,9 +3518,9 @@
    "globalAccess": {
     "users": {
      "endpoint": "/api/v1/users?limit=1",
-     "status": 403,
+     "status": 404,
      "available": false,
-     "error": "User account is disabled."
+     "error": "Not Found"
     },
     "usersSearch": {
      "endpoint": "/api/v1/users/search?q=@",
@@ -3453,7 +3585,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-09T13:30:13.743Z",
+     "collectedAt": "2026-10-15T13:30:14.817Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,

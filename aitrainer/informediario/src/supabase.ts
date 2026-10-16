@@ -46,7 +46,7 @@ export const fetchRoster = async (): Promise<AgenteRoster[]> => {
   }
   const { data, error } = await supabase.rpc("get_informe_roster");
   if (error) throw error;
-  return (data || []) as AgenteRoster[];
+  return desempaquetarRpc<AgenteRoster>(data, "get_informe_roster");
 };
 
 /**

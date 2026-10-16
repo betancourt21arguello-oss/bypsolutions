@@ -100,3 +100,195 @@
 [2026-10-09T14:03:16.375Z]    OK asesor.comercial17@empowerlinkbpo.net: 54 videos | hoy 0 min / 0 sesiones | logged_in_today=false
 [2026-10-09T14:03:17.502Z]    -> upsert 62 filas en minute_scrapper
 [2026-10-09T14:03:17.616Z] fin. filas procesadas: 233
+[2026-10-09T15:00:15.629Z] === minute-scraper run_2026-10-09T15-00-15-628Z ===
+[2026-10-09T15:00:16.810Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T15:00:21.718Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T15:00:23.823Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T15:00:23.824Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T15:00:23.824Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T15:04:09.194Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T15:04:09.238Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T15:04:13.892Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T15:04:13.893Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T15:05:08.670Z]    Datoric Commercial - LATAM: 22 sesiones, 22 videos, 6 dias con actividad
+[2026-10-09T15:05:08.672Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T15:05:09.719Z]    -> upsert 28 filas en minute_scrapper
+[2026-10-09T15:05:10.581Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T15:06:28.653Z]    Datoric Commercial - LATAM: 28 sesiones, 28 videos, 6 dias con actividad
+[2026-10-09T15:06:28.655Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T15:06:30.000Z]    -> upsert 34 filas en minute_scrapper
+[2026-10-09T15:06:30.000Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T15:06:33.206Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T15:06:33.208Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T15:06:33.208Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T15:06:33.208Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T15:08:00.054Z]    Datoric Commercial - LATAM: 54 sesiones, 54 videos, 8 dias con actividad
+[2026-10-09T15:08:00.055Z]    OK asesor.comercial17@empowerlinkbpo.net: 54 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T15:08:01.437Z]    -> upsert 62 filas en minute_scrapper
+[2026-10-09T15:08:01.438Z] fin. filas procesadas: 233
+[2026-10-09T16:05:12.021Z] === minute-scraper run_2026-10-09T16-05-06-073Z ===
+[2026-10-09T16:05:32.213Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T16:06:17.659Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T16:06:29.211Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T16:06:29.212Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T16:06:29.212Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T16:10:43.755Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T16:10:43.756Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T16:10:44.669Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T16:10:44.669Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T16:11:38.769Z]    Datoric Commercial - LATAM: 22 sesiones, 22 videos, 6 dias con actividad
+[2026-10-09T16:11:38.770Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T16:11:45.706Z]    -> upsert 28 filas en minute_scrapper
+[2026-10-09T16:11:45.706Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T16:13:00.588Z]    Datoric Commercial - LATAM: 28 sesiones, 28 videos, 6 dias con actividad
+[2026-10-09T16:13:00.589Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T16:13:08.697Z]    -> upsert 34 filas en minute_scrapper
+[2026-10-09T16:13:08.698Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T16:13:20.805Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T16:13:20.806Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T16:13:26.020Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T16:13:26.021Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T16:15:28.844Z]    Datoric Commercial - LATAM: 54 sesiones, 54 videos, 8 dias con actividad
+[2026-10-09T16:15:28.845Z]    OK asesor.comercial17@empowerlinkbpo.net: 54 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T16:15:29.883Z]    -> upsert 62 filas en minute_scrapper
+[2026-10-09T16:15:29.884Z] fin. filas procesadas: 233
+[2026-10-09T17:02:41.724Z] === minute-scraper run_2026-10-09T17-02-41-722Z ===
+[2026-10-09T17:02:49.042Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T17:03:03.138Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T17:03:04.834Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T17:03:04.835Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T17:03:04.835Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T17:08:40.333Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T17:08:40.334Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T17:08:41.593Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T17:08:41.594Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T17:09:33.825Z]    Datoric Commercial - LATAM: 22 sesiones, 22 videos, 6 dias con actividad
+[2026-10-09T17:09:37.177Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T17:09:46.422Z]    -> upsert 28 filas en minute_scrapper
+[2026-10-09T17:09:46.423Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T17:10:59.603Z]    Datoric Commercial - LATAM: 28 sesiones, 28 videos, 6 dias con actividad
+[2026-10-09T17:10:59.604Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T17:11:06.537Z]    -> upsert 34 filas en minute_scrapper
+[2026-10-09T17:11:06.537Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T17:11:14.516Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T17:11:14.517Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T17:11:14.517Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T17:11:14.517Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T17:13:43.380Z]    Datoric Commercial - LATAM: 54 sesiones, 54 videos, 8 dias con actividad
+[2026-10-09T17:13:43.381Z]    OK asesor.comercial17@empowerlinkbpo.net: 54 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T17:13:44.519Z]    -> upsert 62 filas en minute_scrapper
+[2026-10-09T17:13:44.520Z] fin. filas procesadas: 233
+[2026-10-09T18:01:13.044Z] === minute-scraper run_2026-10-09T18-01-13-040Z ===
+[2026-10-09T18:01:19.932Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T18:02:11.301Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T18:02:19.897Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T18:02:19.913Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T18:02:19.914Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T18:08:17.530Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T18:08:17.532Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T18:08:24.749Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T18:08:24.750Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T18:09:49.940Z]    Datoric Commercial - LATAM: 22 sesiones, 22 videos, 6 dias con actividad
+[2026-10-09T18:09:49.944Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T18:09:55.646Z]    -> upsert 28 filas en minute_scrapper
+[2026-10-09T18:09:55.646Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T18:11:17.081Z]    Datoric Commercial - LATAM: 28 sesiones, 28 videos, 6 dias con actividad
+[2026-10-09T18:11:17.082Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T18:11:19.130Z]    -> upsert 34 filas en minute_scrapper
+[2026-10-09T18:11:19.131Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T18:11:29.458Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T18:11:29.459Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T18:11:29.459Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T18:11:29.459Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T18:13:22.233Z]    ERROR: fetch failed
+[2026-10-09T18:13:22.234Z] fin. filas procesadas: 171
+[2026-10-09T19:07:09.908Z] === minute-scraper run_2026-10-09T19-07-09-907Z ===
+[2026-10-09T19:07:17.024Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T19:08:09.418Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T19:08:16.424Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T19:08:16.424Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T19:08:16.425Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T19:11:42.203Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T19:11:47.770Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T19:11:54.904Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T19:11:54.904Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T19:12:40.863Z]    Datoric Commercial - LATAM: 23 sesiones, 22 videos, 6 dias con actividad
+[2026-10-09T19:12:40.864Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T19:12:46.601Z]    -> upsert 28 filas en minute_scrapper
+[2026-10-09T19:12:46.602Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T19:14:04.996Z]    Datoric Commercial - LATAM: 28 sesiones, 28 videos, 6 dias con actividad
+[2026-10-09T19:14:04.997Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T19:14:10.983Z]    -> upsert 34 filas en minute_scrapper
+[2026-10-09T19:14:10.983Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T19:14:25.002Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T19:14:25.002Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T19:14:31.645Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T19:14:31.645Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T19:16:23.190Z]    Datoric Commercial - LATAM: 54 sesiones, 54 videos, 8 dias con actividad
+[2026-10-09T19:16:23.191Z]    OK asesor.comercial17@empowerlinkbpo.net: 54 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T19:16:23.903Z]    -> upsert 62 filas en minute_scrapper
+[2026-10-09T19:16:30.395Z] fin. filas procesadas: 233
+[2026-10-09T20:04:06.357Z] === minute-scraper run_2026-10-09T20-04-06-356Z ===
+[2026-10-09T20:04:22.985Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T20:05:19.503Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T20:05:21.672Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T20:05:21.673Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T20:05:21.673Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T20:09:57.667Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T20:09:57.668Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T20:10:00.245Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T20:10:00.251Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T20:11:24.743Z]    Datoric Commercial - LATAM: 23 sesiones, 22 videos, 6 dias con actividad
+[2026-10-09T20:11:24.744Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T20:11:31.560Z]    -> upsert 28 filas en minute_scrapper
+[2026-10-09T20:11:31.560Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T20:12:38.595Z]    Datoric Commercial - LATAM: 28 sesiones, 28 videos, 6 dias con actividad
+[2026-10-09T20:12:38.595Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T20:12:44.646Z]    -> upsert 34 filas en minute_scrapper
+[2026-10-09T20:12:44.647Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T20:12:59.800Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T20:12:59.800Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T20:13:06.645Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T20:13:06.645Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T21:00:14.898Z] === minute-scraper run_2026-10-09T21-00-14-896Z ===
+[2026-10-09T21:00:15.104Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T21:00:18.598Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T21:00:18.683Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T21:00:18.684Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T21:00:18.684Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T21:01:41.990Z]    ERROR: fetch failed
+[2026-10-09T21:01:41.991Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T21:01:52.171Z]    ERROR: fetch failed
+[2026-10-09T21:01:52.174Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T21:02:04.209Z]    ERROR: fetch failed
+[2026-10-09T21:02:04.210Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T21:02:16.926Z]    ERROR: fetch failed
+[2026-10-09T21:02:16.958Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T21:02:34.321Z]    ERROR: fetch failed
+[2026-10-09T21:02:34.539Z] fin. filas procesadas: 0
+[2026-10-09T22:00:08.418Z] === minute-scraper run_2026-10-09T22-00-08-408Z ===
+[2026-10-09T22:00:08.564Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-09T22:00:10.760Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T22:00:10.826Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T22:00:10.827Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T22:00:10.827Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-09T22:02:08.989Z]    Datoric Commercial - LATAM: 89 sesiones, 89 videos, 20 dias con actividad
+[2026-10-09T22:02:08.991Z]    OK asesor.comercial2@empowerlinkbpo.net: 89 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T22:02:10.260Z]    -> upsert 109 filas en minute_scrapper
+[2026-10-09T22:02:10.260Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-09T22:02:38.844Z]    Datoric Commercial - LATAM: 26 sesiones, 22 videos, 7 dias con actividad
+[2026-10-09T22:02:38.845Z]    OK asesor.comercial14@empowerlinkbpo.net: 22 videos | hoy 61.13 min / 3 sesiones | logged_in_today=true
+[2026-10-09T22:02:39.557Z]    -> upsert 29 filas en minute_scrapper
+[2026-10-09T22:02:39.558Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-09T22:03:11.931Z]    Datoric Commercial - LATAM: 31 sesiones, 28 videos, 7 dias con actividad
+[2026-10-09T22:03:11.932Z]    OK asesor.comercial15@empowerlinkbpo.net: 28 videos | hoy 47.88 min / 3 sesiones | logged_in_today=true
+[2026-10-09T22:03:12.646Z]    -> upsert 35 filas en minute_scrapper
+[2026-10-09T22:03:12.646Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-09T22:03:13.423Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-09T22:03:13.424Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T22:03:13.424Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-09T22:03:13.424Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-09T22:04:14.086Z]    Datoric Commercial - LATAM: 54 sesiones, 54 videos, 8 dias con actividad
+[2026-10-09T22:04:14.087Z]    OK asesor.comercial17@empowerlinkbpo.net: 54 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-09T22:04:14.859Z]    -> upsert 62 filas en minute_scrapper
+[2026-10-09T22:04:14.867Z] fin. filas procesadas: 235
