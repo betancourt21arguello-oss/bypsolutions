@@ -120,7 +120,7 @@ function normalizar(f: any): GuiaEnvio {
     reclutador: String(f.reclutador ?? ''),
     comentario: String(f.comentario ?? ''),
     recibido: f.recibido === true,
-    ocultar: String(f.ocultar ?? '').trim().toLowerCase() === 'si',
+    ocultar: f.ocultar === true,
   };
 }
 
