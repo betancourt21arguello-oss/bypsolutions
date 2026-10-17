@@ -7,6 +7,7 @@ import {
   fetchDailyPodio,
   fetchPodioMes,
   fetchPodioSemanal,
+  fetchCalidadFromSupabase,
   cleanupReferrals,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
@@ -16,13 +17,16 @@ import NextUnlockModule from "./components/NextUnlockModule";
 import HallOfFame from "./components/HallOfFame";
 import CellWar from "./components/CellWar";
 import RachaResumen from "./components/RachaResumen";
+import HistorialRachasGrid from "./components/HistorialRachasGrid";
 import ReferralLeaderboard from "./components/ReferralLeaderboard";
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { nombreVisible } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
+import { normalizarNombre } from "./utils/racha";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
+import { CalidadFicha } from "./types";
 
 /**
  * Lógica de rutas:
@@ -64,6 +68,7 @@ export default function App() {
   );
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareUrlLoading, setShareUrlLoading] = useState(false);
+  const [showHistorial, setShowHistorial] = useState(false);
 
   // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
   useEffect(() => {
@@ -84,17 +89,14 @@ export default function App() {
       // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
       await cleanupReferrals();
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows] =
+      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows] =
         await Promise.all([
           fetchMembersFromSupabase(),
           fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
           fetchDailyPodio(),
           fetchPodioMes(),
-          // Foto semanal oficial (podio_semanal). Es la fuente de verdad de la
-          // racha: el rollup ya la calculó con la ventana real de 8 días. Si la
-          // RPC falla devuelve [] y el motor cae al cálculo diario, que con la
-          // ventana de 8 días da el mismo número.
           fetchPodioSemanal(),
+          fetchCalidadFromSupabase().catch(() => [] as CalidadFicha[]),
         ]);
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
@@ -107,6 +109,15 @@ export default function App() {
 
       const refStats = computeReferralStats(podioRecruits, podioMembers);
 
+      // Índice de calidad por nombre (crudo y normalizado) para cruzar con
+      // empowerlink_calidad (aviso_cliente, categoria, etc.).
+      const calidadMap = new Map<string, CalidadFicha>();
+      for (const c of calidadRows || []) {
+        if (!c.nombre) continue;
+        calidadMap.set(c.nombre, c);
+        calidadMap.set(normalizarNombre(c.nombre), c);
+      }
+
       // RACHA SEMANAL (25h, domingo 8:01 pm → domingo 8:00 pm) y meta del mes.
       // Se calcula desde la foto semanal oficial (podio_semanal) y, para las
       // semanas que aún no están ahí, desde las horas REALES por día de
@@ -116,7 +127,8 @@ export default function App() {
         podioMembers,
         dailyRows,
         mesRows,
-        semanalRows
+        semanalRows,
+        calidadMap
       );
       const conRacha = podioMembers.map((m) => ({
         ...m,
@@ -248,6 +260,16 @@ export default function App() {
               </span>
             </div>
           </div>
+          <button
+            onClick={() => setShowHistorial((p) => !p)}
+            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
+              showHistorial
+                ? "bg-amber-100 border-amber-200 text-amber-800"
+                : "bg-slate-100 border-slate-200 text-slate-600"
+            }`}
+          >
+            {showHistorial ? "Ocultar historial" : "Ver historial de rachas"}
+          </button>
         </div>
       </header>
 
@@ -455,6 +477,12 @@ export default function App() {
             {members.length > 0 && (
               <section>
                 <RachaResumen members={members} />
+              </section>
+            )}
+
+            {showHistorial && members.length > 0 && (
+              <section>
+                <HistorialRachasGrid members={members} />
               </section>
             )}
 

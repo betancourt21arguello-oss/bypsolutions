@@ -17,6 +17,7 @@ import {
   type ContextoCorte,
 } from "./lib/metricas";
 import {
+  claveCaracas,
   claveDiaInforme,
   fechaBonita,
   fechaCorta,
@@ -240,7 +241,10 @@ export default function App() {
   }, [fecha]);
 
   const informe = useMemo(
-    () => construirInforme({ fecha, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk }),
+    () => {
+      const fechaCalendario = claveCaracas(new Date());
+      return construirInforme({ fecha, fechaCalendario, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk });
+    },
     [fecha, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk]
   );
 

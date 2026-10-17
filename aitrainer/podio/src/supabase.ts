@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { createClient } from "@supabase/supabase-js";
 import {
+  CalidadFicha,
   EquipoMember,
   PodioDiaRow,
   PodioMesRow,
@@ -173,12 +174,21 @@ export const fetchPodioSemanalResumen = async (
 };
 
 /**
- * Las RPC que devuelven jsonb llegan como array plano o envueltas en
- * { <nombre_rpc>: [...] } según la versión de PostgREST. Se normalizan acá
- * para que el llamador no tenga que distinguir.
+ * Las RPC que devuelven jsonb llegan como array plano (SETOF) o envueltas en
+ * { <nombre_rpc>: [...] } según la versión de PostgREST. Cuando PostgREST envuelve
+ * un jsonb en una fila, el resultado es [{ <nombre_rpc>: [...]} ]; cuando devuelve
+ * SETOF, es directamente el array de filas. Se normalizan ambas formas.
  */
 function desempaquetarRpc<T>(data: unknown, nombreRpc: string): T[] {
-  if (Array.isArray(data)) return data as T[];
+  if (Array.isArray(data)) {
+    // PostgREST envuelve jsonb como [{ <func>: [...] }]: desempaquetar el primer
+    // elemento si trae la clave del RPC.
+    if (data.length > 0 && typeof data[0] === "object" && data[0] !== null && nombreRpc in (data[0] as object)) {
+      const envuelto = (data[0] as Record<string, T[]>)[nombreRpc];
+      return Array.isArray(envuelto) ? envuelto : [];
+    }
+    return data as T[];
+  }
   if (data && typeof data === "object" && nombreRpc in (data as object)) {
     const envuelto = (data as Record<string, T[]>)[nombreRpc];
     return Array.isArray(envuelto) ? envuelto : [];
@@ -197,6 +207,33 @@ export const fetchPodioMes = async (): Promise<PodioMesRow[]> => {
     return (data || []) as PodioMesRow[];
   } catch (e) {
     console.warn("[podio] no se pudieron cargar los totales del mes:", e);
+    return [];
+  }
+};
+
+/**
+ * Lee las fichas de calidad de public.empowerlink_calidad (aviso_cliente,
+ * categoria, detalle_mejora, etc.) una por miembro del equipo.
+ *
+ * El scraper unificado las escribe con upsertPorLotes('empowerlink_calidad',
+ * fichas, 'data_id'). Al igual que las otras tablas con RLS sin políticas de
+ * lectura para el rol anon, se lee vía RPC SECURITY DEFINER.
+ * Se espera una RPC llamada `get_podio_calidad` que devuelva un jsonb array.
+ * Si no existe, se devuelve [] y la UI simplemente no muestra feedback de
+ * calidad (no bloquea la carga).
+ */
+export const fetchCalidadFromSupabase = async (): Promise<CalidadFicha[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_calidad");
+    if (error) {
+      console.warn("[podio] get_podio_calidad no disponible:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<CalidadFicha>(data, "get_podio_calidad");
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar las fichas de calidad:", e);
     return [];
   }
 };

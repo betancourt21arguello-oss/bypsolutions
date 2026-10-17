@@ -1,11 +1,11 @@
 import { motion } from "framer-motion";
-import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, FlaskConical } from "lucide-react";
+import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, FlaskConical, XCircle } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
-import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS } from "../utils/tarifas";
 import { fechaCorta } from "../utils/racha";
 import { fraseRacha } from "../utils/rachaDaily";
 
@@ -36,7 +36,7 @@ export default function AgentProgressHero({
   const lvl = getNeonLevel(horas, enRacha);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
-  const pctMes = Math.min(100, (horas / pago.horasBase) * 100);
+  const pctMes = Math.min(100, (horas / META_MENSUAL_HORAS) * 100);
   // QC de la semana en curso: lo que ya está producido pero sin aprobar.
   const qcSemana = racha?.qc.horasSemana ?? 0;
 
@@ -274,6 +274,41 @@ export default function AgentProgressHero({
                 {racha?.qc.desactualizado && racha.qc.ultimaFecha
                   ? ` · último reporte: ${racha.qc.ultimaFecha}`
                   : ""}
+              </span>
+            </p>
+          )}
+
+          {/* Horas rechazadas (no_aprobadas) de equipo_empowerlink. */}
+          {(racha?.horasRechazadas ?? 0) > 0 && (
+            <p className="mt-1.5 text-[9.5px] font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
+              <XCircle className="w-3 h-3 shrink-0 mt-px" />
+              <span>
+                {(racha?.horasRechazadas ?? 0).toFixed(1)}h
+                {" rechazadas "}
+                (no aprobadas) de tu acumulado en equipo_empowerlink.
+              </span>
+            </p>
+          )}
+
+          {/* Feedback de calidad (aviso_cliente) de empowerlink_calidad. */}
+          {racha?.calidad?.aviso_cliente && (
+            <p className="mt-1.5 text-[9.5px] font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
+              <FlaskConical className="w-3 h-3 shrink-0 mt-px" />
+              <span>
+                Feedback de calidad:{" "}
+                <span className="font-mono font-black italic">
+                  "{racha.calidad.aviso_cliente}"
+                </span>
+                {racha.calidad.categoria && (
+                  <span className="text-xs text-slate-500">
+                    · {racha.calidad.categoria}
+                  </span>
+                )}
+                {racha.calidad.aviso_expira && (
+                  <span className="text-xs text-slate-500">
+                    · expira {racha.calidad.aviso_expira}
+                  </span>
+                )}
               </span>
             </p>
           )}

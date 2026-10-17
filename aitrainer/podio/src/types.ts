@@ -276,6 +276,27 @@ export interface QcInfo {
   desactualizado: boolean;
 }
 
+/** Ficha de calidad de empowerlink_calidad, una por miembro del equipo. */
+export interface CalidadFicha {
+  data_id: string;
+  nombre: string;
+  categoria: string;
+  /** Contexto de la ficha (qué se evalúa). */
+  contexto: string | null;
+  /** Número del aviso actual. */
+  avisos_numero: number | null;
+  /** Límite de avisos. */
+  avisos_limite: number | null;
+  /** Fecha de expiración del aviso ('YYYY-MM-DD'). */
+  aviso_expira: string | null;
+  /** Mensaje/feedback del cliente. */
+  aviso_cliente: string | null;
+  /** Detalle de mejora sugerido. */
+  detalle_mejora: string | null;
+  /** Tendencia: 'empeorando' u otro. */
+  tendencia: string | null;
+}
+
 export interface RachaInfo {
   /** ¿Cumple la meta semanal HOY? Es visual: NO define la tarifa (ver utils/tarifas.ts). */
   enRacha: boolean;
@@ -324,6 +345,10 @@ export interface RachaInfo {
 
   // --- QC ---
   qc: QcInfo;
+  /** Horas rechazadas (no_aprobadas) de equipo_empowerlink, acumuladas. */
+  horasRechazadas: number;
+  /** Ficha de calidad de empowerlink_calidad (aviso_cliente, categoria, etc.). */
+  calidad: CalidadFicha | null;
   /** Horas del mes esperando aprobación de QC. */
   horasMesQc: number;
   /**

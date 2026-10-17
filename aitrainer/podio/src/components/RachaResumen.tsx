@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Flame, Timer, CheckCircle2, AlertTriangle, Users, FlaskConical } from "lucide-react";
+import { Flame, Timer, CheckCircle2, AlertTriangle, Users, FlaskConical, XCircle } from "lucide-react";
 import { EquipoMember } from "../types";
 import { META_SEMANAL_HORAS, VERDES_META_MES, fechaCorta } from "../utils/racha";
 import { nombreCorto } from "../utils/neon";
@@ -164,9 +164,9 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           <span className="block text-lg font-black font-mono text-slate-700 mt-0.5">
             {enJuego.length}
           </span>
-          <span className="text-[9px] text-slate-500 font-mono">
-            {horasSemana.toFixed(0)}h aprobadas esta semana
-          </span>
+            <span className="text-[9px] text-slate-500 font-mono">
+              {horasSemana.toFixed(0)}h producidas esta semana
+            </span>
         </div>
         {pendientesQc.length > 0 && (
           <div
@@ -182,6 +182,49 @@ export default function RachaResumen({ members }: RachaResumenProps) {
             <span className="text-[9px] text-amber-700 font-mono">racha pendiente</span>
           </div>
         )}
+        {/* Total de horas rechazadas del equipo (no_aprobadas de equipo_empowerlink). */}
+        {(() => {
+          const rechazadasEquipo = members.reduce(
+            (s, m) => s + (m.racha?.horasRechazadas ?? 0),
+            0
+          );
+          if (rechazadasEquipo <= 0) return null;
+          return (
+            <div
+              className="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-center shadow-xs"
+              title="Horas rechazadas / no aprobadas del equipo esta semana"
+            >
+              <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-rose-700">
+                <XCircle className="w-3 h-3" /> Rechazadas
+              </span>
+              <span className="block text-lg font-black font-mono text-rose-800 mt-0.5">
+                {rechazadasEquipo.toFixed(1)}h
+              </span>
+              <span className="text-[9px] text-rose-700 font-mono">no aprobadas</span>
+            </div>
+          );
+        })()}
+        {/* Agentes con aviso de calidad (feedback del cliente). */}
+        {(() => {
+          const conAviso = members.filter(
+            (m) => m.racha?.calidad?.aviso_cliente
+          );
+          if (conAviso.length === 0) return null;
+          return (
+            <div
+              className="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-center shadow-xs"
+              title="Agentes con feedback de cliente pendiente (empowerlink_calidad)"
+            >
+              <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-slate-700">
+                <FlaskConical className="w-3 h-3" /> Calidad
+              </span>
+              <span className="block text-lg font-black font-mono text-slate-800 mt-0.5">
+                {conAviso.length}
+              </span>
+              <span className="text-[9px] text-slate-700 font-mono">con aviso cliente</span>
+            </div>
+          );
+        })()}
       </div>
 
       {/* QC de la semana: lo que ya se produjo y falta por aprobar. Es el dato

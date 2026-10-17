@@ -1,4 +1,5 @@
 import {
+  CalidadFicha,
   DiaRacha,
   EquipoMember,
   PodioDiaRow,
@@ -368,13 +369,17 @@ function rachaDiaria(serie: SerieDaily | undefined, hoy: string): number {
  * @param serie    días de daily_podio del agente, ya indexados
  * @param semanal  semanas YA CERRADAS de podio_semanal (fuente de verdad)
  * @param mes      totales del mes de get_podio_mes (puede ser undefined)
+ * @param horasRechazadas  horas no_aprobadas de equipo_empowerlink
+ * @param calidad  ficha de empowerlink_calidad (aviso_cliente, etc.)
  * @param ahora    instante de referencia (inyectable para tests)
  */
 export function computeRachaDaily(
-  member: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month"> | null | undefined,
+  member: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month" | "no_aprobadas"> | null | undefined,
   serie: SerieDaily | undefined,
   semanal: SerieSemanal | undefined,
   mes: PodioMesRow | undefined,
+  horasRechazadas: number,
+  calidad: CalidadFicha | null,
   ahora: Date = new Date()
 ): RachaInfo {
   const semana = ventanaSemana(ahora);
@@ -631,6 +636,8 @@ export function computeRachaDaily(
     dias,
     rachaDias: rachaDiaria(serie, hoy),
     qc: qcInfo,
+    horasRechazadas,
+    calidad,
     horasMesQc: mes?.horas_qc ?? 0,
     horasMesAprobadas: mes?.horas_aprobadas_mes ?? null,
     verificado: mes?.verificado === true,
@@ -667,10 +674,11 @@ function horasNetas(horas: string | null | undefined, prevMonth: string | null |
  * equipo_empowerlink (el que usan las URLs del podio).
  */
 export function construirRachaDailyMap(
-  members: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month">[],
+  members: EquipoMember[],
   filas: PodioDiaRow[],
   mesRows: PodioMesRow[],
   semanalRows: PodioSemanalRow[] = [],
+  calidadMap: Map<string, CalidadFicha> = new Map(),
   ahora: Date = new Date()
 ): Map<string, RachaInfo> {
   const series = indexarDaily(filas);
@@ -679,9 +687,11 @@ export function construirRachaDailyMap(
   const mapa = new Map<string, RachaInfo>();
   for (const m of members || []) {
     const clave = normalizarNombre(m.nombre);
+    const horasRechazadas = num(m.no_aprobadas);
+    const calidad = calidadMap.get(m.nombre) ?? calidadMap.get(clave) ?? null;
     mapa.set(
       m.nombre,
-      computeRachaDaily(m, series.get(clave), semanas.get(clave), meses.get(clave), ahora)
+      computeRachaDaily(m, series.get(clave), semanas.get(clave), meses.get(clave), horasRechazadas, calidad, ahora)
     );
   }
   return mapa;

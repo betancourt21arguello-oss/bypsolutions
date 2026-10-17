@@ -54,8 +54,10 @@ function r2(n: number): number {
 }
 
 export interface EntradaInforme {
-  /** Fecha del informe 'YYYY-MM-DD' (hoy en Caracas). */
+  /** Fecha del informe 'YYYY-MM-DD' (hoy en Caracas, clave operativa que rota a las 8:01 pm). */
   fecha: string;
+  /** Fecha de calendario 'YYYY-MM-DD' (clave usada por daily_podio / podio_hoy). */
+  fechaCalendario: string;
   roster: AgenteRoster[];
   podioHoy: PodioHoyRow[];
   informeHoy: InformeDiaRow[];
@@ -145,7 +147,7 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
   // las 20:00 en adelante pasa a pertenecer al siguiente.
   const idxPodio = new Map<string, PodioHoyRow>();
   for (const p of podioHoy) {
-    if (p.fecha !== fecha) continue; // <- el corte
+    if (p.fecha !== fechaCalendario) continue; // <- el corte usa fecha de calendario (daily_podio esta indexada por ella)
     idxPodio.set(normalizarNombre(p.nombre), p);
   }
 
@@ -224,6 +226,10 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
 
   for (const a of roster) {
     if (!a.elegible) continue;
+    // Solo agentes con supervisor asignado (no NULL, no "Sin supervisor")
+    if (!a.supervisor || a.supervisor.trim() === "" || a.supervisor.trim().toLowerCase() === "sin supervisor") continue;
+    // Estado no inactivo
+    if (a.estado?.toLowerCase() === "inactivo") continue;
     const k = normalizarNombre(a.nombre);
     const p = idxPodio.get(k);
     const inf = idxInforme.get(k);
