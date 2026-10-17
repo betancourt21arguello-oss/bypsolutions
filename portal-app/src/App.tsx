@@ -64,6 +64,7 @@ import {
   type EstadoPago,
 } from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
+import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useMinuteHoy } from './hooks/useMinuteHoy';
 import {
@@ -81,13 +82,14 @@ const APP_VERSION = '3.6';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario';
 
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'pool', label: 'Pool', icon: Users },
   { id: 'global', label: 'Global', icon: Globe },
   { id: 'materials', label: 'Materiales', icon: FileText },
+  { id: 'informediario', label: 'Informe', icon: FileText },
 ] as const;
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
@@ -138,7 +140,6 @@ function friendlyNetworkMessage(e: any, fallback: string): string {
 }
 
 const PODIO_BASE = 'https://bypsolutionsbpo.com/aitrainer/podio/';
-const INFORMEDIARIO_URL = 'https://bypsolutionsbpo.com/aitrainer/informediario/';
 
 function podioUrl(name: string): string {
   return `${PODIO_BASE}?agente=${encodeURIComponent(name)}`;
@@ -560,11 +561,12 @@ export default function App() {
             </header>
 
             <div className="max-w-5xl mx-auto px-4 py-6">
-              {section === 'dashboard' && <DashboardSection user={user} onOpenLeaderboard={() => setSection('leaderboard')} />}
+              {section === 'dashboard' && <DashboardSection user={user} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
               {section === 'global' && role === 'supervisor' && <GlobalSection />}
               {section === 'materials' && <MaterialsSection />}
+              {section === 'informediario' && <InformeDiarioWrapper />}
             </div>
           </main>
 
@@ -879,6 +881,7 @@ function KPICard({ icon, label, short, value, deltaUp, deltaDown, iconColor = 'r
 interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
   onOpenLeaderboard: () => void;
+  onOpenInformeDiario?: () => void;
 }
 
 function EquipoPreview({
@@ -1099,7 +1102,7 @@ function getTimeAgo(dateString: string | null): string {
   return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
-function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
+function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1348,30 +1351,16 @@ function DashboardSection({ user, onOpenLeaderboard }: DashboardProps) {
       {/* Sin roster o sin datos de hoy no hay alerta: un 0 en rojo a las 8 de la
           mañana sería una incidencia que no existe. El contador queda en "—". */}
       {!sinDatosLogin && resumenLogin.sinLogin > 0 && (
-        <div
-          className="urgent-alert clickable"
-          role="alert"
-          aria-live="assertive"
-          onClick={() => window.open(INFORMEDIARIO_URL, '_blank', 'noopener,noreferrer')}
+        <button
+          type="button"
+          onClick={() => onOpenInformeDiario?.()}
+          className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
+          aria-label={`Ver informe diario: ${resumenLogin.sinLogin} sin login`}
         >
-          <div className="urgent-alert-head">
-            <span className="urgent-dot" />
-            <strong>Sin login hoy</strong>
-            <span className="urgent-count">{resumenLogin.sinLogin}</span>
-          </div>
-          <ul className="urgent-list">
-            {faltantesLogin.map((m) => (
-              <li key={m.nombre} className="urgent-item">
-                <span className="urgent-name">{nombreVisible(m.nombre)}</span>
-                <span className="urgent-flag">Sin check-in y sin horas</span>
-              </li>
-            ))}
-          </ul>
-          <p className="urgent-foot">
-            Sin check-in y sin producción registrada hoy. Si alguno está trabajando, que avise su
-            check-in en el grupo: la tarjeta lo recounta sin marcar nada.
-          </p>
-        </div>
+          <AlertCircle className="w-4 h-4" />
+          <span>Sin login hoy: {resumenLogin.sinLogin}</span>
+          <ChevronRight className="w-3 h-3 ml-auto" />
+        </button>
       )}
 
       <div className="kpis">
