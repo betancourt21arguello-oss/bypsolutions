@@ -40,6 +40,9 @@
 # El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank
 /aitrainer/empresas/* /aitrainer/empresas/index.html 200
 
+# ---------- AITRAINER - PODIO EMPRESAS ----------
+/aitrainer/podio/empresas/* /aitrainer/podio/empresas/index.html 200
+
 # ---------- AITRAINER - FORM ----------
 /form/* /form/index.html 200
 

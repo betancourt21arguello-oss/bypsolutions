@@ -101,7 +101,7 @@ export function reporteWhatsApp(datos: DatosReporte): string {
   }
   if (kpis.rosterTotal !== kpis.total) {
     L.push(
-      `_Entran los agentes con head_mount "entregado" y estado distinto de inactivo / debe entregar headmount. De ${kpis.rosterTotal} en la base quedan ${kpis.rosterTotal - kpis.total} fuera._`
+      `_Entran los agentes con estado = activo. De ${kpis.rosterTotal} en la base quedan ${kpis.rosterTotal - kpis.total} fuera._`
     );
   }
   L.push("");

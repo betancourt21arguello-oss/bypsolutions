@@ -132,3 +132,23 @@
 [2026-10-17T20:00:04.147Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
 [2026-10-17T20:00:04.165Z]    -> upsert 0 filas en minute_scrapper
 [2026-10-17T20:00:04.182Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-17T20:01:45.595Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-17T20:01:45.596Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-17T20:02:47.543Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-17T20:02:47.544Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-17T20:04:25.207Z]    Datoric Commercial - LATAM: 47 sesiones, 47 videos, 11 dias con actividad
+[2026-10-17T20:04:25.210Z]    OK asesor.comercial14@empowerlinkbpo.net: 47 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-17T20:05:37.286Z]    ! SUPABASE ERROR: Timed out acquiring connection from connection pool.
+[2026-10-17T20:05:37.287Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-17T20:06:30.706Z]    Datoric Commercial - LATAM: 46 sesiones, 46 videos, 12 dias con actividad
+[2026-10-17T20:06:30.708Z]    OK asesor.comercial15@empowerlinkbpo.net: 46 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-17T20:06:31.878Z]    -> upsert 58 filas en minute_scrapper
+[2026-10-17T20:06:31.878Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-17T20:06:32.720Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-17T20:06:32.721Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-17T20:06:32.721Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-17T20:06:32.722Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-17T20:08:03.271Z]    Datoric Commercial - LATAM: 88 sesiones, 88 videos, 14 dias con actividad
+[2026-10-17T20:08:03.273Z]    OK asesor.comercial17@empowerlinkbpo.net: 88 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-17T20:10:13.771Z]    ! SUPABASE ERROR: upstream request timeout
+[2026-10-17T20:10:13.772Z] fin. filas procesadas: 333

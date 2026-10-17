@@ -95,10 +95,18 @@ export function getRate(horas: number, enRacha = false): number {
 
 /** Pago del mes de un miembro (horas del mes corriente, ya sin prev_month). */
 export function getPago(
-  member: Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "racha"> | null | undefined
+  member:
+    | Pick<
+        EquipoMember,
+        "horas_aprobadas" | "prev_month" | "racha" | "ajusteManual"
+      >
+    | null
+    | undefined
 ): PagoInfo {
   if (!member) return calcPago(0, false);
-  return calcPago(getHorasMes(member), member.racha?.enRacha ?? false);
+  const horasBase = getHorasMes(member);
+  const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
+  return calcPago(horasBase + ajusteHoras, member.racha?.enRacha ?? false);
 }
 
 /**

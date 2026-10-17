@@ -210,7 +210,7 @@ const fila = (nombre, horas, fecha, provisional = false) => ({
   es_provisional: provisional,
 });
 const DIA = "2026-10-02";
-const base = { fecha: DIA, roster: EQUIPO, informeHoy: [], daily: [], informe7d: [] };
+const base = { fecha: DIA, fechaCalendario: DIA, roster: EQUIPO, informeHoy: [], daily: [], informe7d: [] };
 
 
 // 1) El caso real: la fuente trae AYER, el informe es de HOY.
@@ -269,6 +269,7 @@ check("el verde ajeno no entra", r3.kpis.verdes === 1, String(r3.kpis.verdes));
 const r4 = construirInforme({
   ...base,
   fecha: "2026-10-03",
+  fechaCalendario: "2026-10-03",
   podioHoy: [fila("Ana Trabajo", 8, "2026-10-02"), fila("Beto Trabajo", 4, "2026-10-02")],
   ahora: caracas(2026, 10, 2, 20, 30),
 });
@@ -281,6 +282,7 @@ check("a las 20:30 el último disponible es el día que cerró", r4.captura.ulti
 const r5 = construirInforme({
   ...base,
   fecha: "2026-10-01",
+  fechaCalendario: "2026-10-01",
   podioHoy: [fila("Ana Trabajo", 7, "2026-10-01"), fila("Beto Trabajo", 0, "2026-10-01")],
   ahora: caracas(2026, 10, 2, 10, 0),
 });

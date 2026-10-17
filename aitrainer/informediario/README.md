@@ -42,22 +42,12 @@ de indirección.
 Entra al informe todo agente con:
 
 ```
-head_mount = 'entregado'
-AND estado NOT IN ('inactivo', 'debe entregar headmount')
+estado = 'activo'
 ```
 
-Medido el 2026-09-29 sobre 156 filas:
-
-| head_mount | estado | filas | ¿entra? |
-|---|---|---|---|
-| entregado | activo | 57 | ✅ |
-| entregado | en proceso | 14 | ✅ |
-| entregado | inactivo | 6 | ❌ |
-| entregado | debe entregar headmount | 5 | ❌ |
-| por_enviar | cualquiera | 74 | ❌ |
-
-→ **71 agentes en el informe, 85 fuera.** La pantalla lo dice, con el desglose
-del motivo, para que el denominador no parezca un error.
+Medido el 2026-09-29 sobre 156 filas, el denominador se recuenta con la nueva
+regla; el pantallazo sigue diciendo cuántos entran y cuántos quedan fuera para
+que el número no parezca un error.
 
 ### Los marcadores `Asesor Comercial 001..015`
 

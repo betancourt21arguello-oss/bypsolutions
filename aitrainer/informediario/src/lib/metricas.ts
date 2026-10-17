@@ -115,7 +115,7 @@ export function enRiesgoSemanal(f: FilaAgente, diasRestantes: number): boolean {
 }
 
 export function construirInforme(entrada: EntradaInforme): SalidaInforme {
-  const { fecha, roster, podioHoy, informeHoy, daily, informe7d } = entrada;
+  const { fecha, fechaCalendario, roster, podioHoy, informeHoy, daily, informe7d } = entrada;
   const ahora = entrada.ahora ?? new Date();
 
   // --- LAS HORAS DE HOY: solo las del dia del INFORME, nunca las de otro dia.
@@ -228,8 +228,6 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     if (!a.elegible) continue;
     // Solo agentes con supervisor asignado (no NULL, no "Sin supervisor")
     if (!a.supervisor || a.supervisor.trim() === "" || a.supervisor.trim().toLowerCase() === "sin supervisor") continue;
-    // Estado no inactivo
-    if (a.estado?.toLowerCase() === "inactivo") continue;
     const k = normalizarNombre(a.nombre);
     const p = idxPodio.get(k);
     const inf = idxInforme.get(k);
@@ -370,16 +368,6 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
       horasProyectadas > 0
         ? Math.round((horasHechasDeReportaron / horasProyectadas) * 100)
         : 0,
-    excluidosInactivo: roster.filter(
-      (a) => !a.elegible && (a.motivo_exclusion ?? "").includes("inactivo")
-    ).length,
-    excluidosDebeEntregar: roster.filter(
-      (a) =>
-        !a.elegible && (a.motivo_exclusion ?? "").includes("debe entregar headmount")
-    ).length,
-    excluidosSinHeadmount: roster.filter(
-      (a) => !a.elegible && (a.motivo_exclusion ?? "").startsWith("headmount")
-    ).length,
     rosterTotal: roster.length,
 
     // --- Minute ------------------------------------------------------------
@@ -489,8 +477,7 @@ export function describirCorte(clave: ClaveCorte, ctx: ContextoCorte): Descripci
         clave,
         titulo: "En el informe",
         regla:
-          "Todos los agentes elegibles (headmount entregado y no inactivo). Los que " +
-          "quedan fuera no se evaluan hoy.",
+          "Solo los agentes con estado = activo. Los que quedan fuera no se evalúan hoy.",
         orden: "horasHoyDesc",
         coincide: () => true,
       };
@@ -666,10 +653,9 @@ export function aplicarCorte(
  *   "Comercializacion").
  *
  *   NO se filtran solos: la regla del informe es la que pidio el negocio
- *   (head_mount 'entregado' y estado no inactivo / no "debe entregar"), y
- *   cambiarla por cuenta propia seria inventar datos. Se ofrecen como un
- *   interruptor apagado por defecto, para que se vea el dato completo pero se
- *   pueda limpiar el ruido en un clic.
+ *   (estado = 'activo'), y cambiarla por cuenta propia seria inventar datos.
+ *   Se ofrecen como un interruptor apagado por defecto, para que se vea el
+ *   dato completo pero se pueda limpiar el ruido en un clic.
  * ============================================================================
  */
 export function esPlaceholder(nombre: string | null | undefined): boolean {

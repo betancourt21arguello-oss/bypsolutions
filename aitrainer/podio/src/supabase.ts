@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { createClient } from "@supabase/supabase-js";
 import {
+  AjusteManual,
   CalidadFicha,
   EquipoMember,
   PodioDiaRow,
@@ -237,4 +238,26 @@ export const fetchCalidadFromSupabase = async (): Promise<CalidadFicha[]> => {
     return [];
   }
 };
+
+/**
+ * Ajustes manuales del mes actual (zona Caracas) para todos los agentes, o
+ * para un agente cuando se pasa p_nombre. Devuelve [] si la RPC no existe
+ * (migracion 20260101000070 no aplicada aun), para no bloquear la carga.
+ */
+export const fetchAjustesManualesFromSupabase = async (): Promise<AjusteManual[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_ajustes_manuales");
+    if (error) {
+      console.warn("[podio] get_podio_ajustes_manuales no disponible:", error.message);
+      return [];
+    }
+    return (data || []) as AjusteManual[];
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar los ajustes manuales:", e);
+    return [];
+  }
+};
+
 

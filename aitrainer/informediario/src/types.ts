@@ -30,11 +30,11 @@ export interface AgenteRoster {
   /** 'entregado' | 'por_enviar' | null */
   head_mount: string | null;
   /**
-   * true = head_mount 'entregado' Y estado no inactivo / no "debe entregar
-   * headmount". Lo calcula el servidor; el cliente NO lo recalcula.
+   * true = estado = 'activo'. Lo calcula el servidor; el cliente NO lo
+   * recalcula.
    */
   elegible: boolean;
-  /** Texto listo para pantalla cuando elegible = false ("headmount por_enviar"). */
+  /** Texto listo para pantalla cuando elegible = false ("estado <estado>"). */
   motivo_exclusion: string | null;
   /** Viene NULL si el agente no es elegible (el RPC oculta el contacto). */
   whatsapp: string | null;
@@ -324,10 +324,6 @@ export interface Kpis {
   metaDiariaTotal: number;
   /** Proyectado vs hecho: hecho / proyectado x 100 (0 si no proyectaron). */
   pctCumplimiento: number;
-  /** Excluidos del roster y por que (para explicar el denominador). */
-  excluidosInactivo: number;
-  excluidosDebeEntregar: number;
-  excluidosSinHeadmount: number;
   /** Cuantos agentes tiene el roster completo. */
   rosterTotal: number;
 

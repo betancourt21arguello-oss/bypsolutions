@@ -1,7 +1,7 @@
 {
-  "runId": "run_2026-10-17T19-00-03-275Z",
+  "runId": "run_2026-10-17T20-00-02-507Z",
   "dryRun": false,
-  "generatedAt": "2026-10-17T19:00:03.275Z",
+  "generatedAt": "2026-10-17T20:00:02.507Z",
   "report": [
     {
       "email": "asesor.comercial@empowerlinkbpo.net",
@@ -16,7 +16,7 @@
     {
       "email": "asesor.comercial14@empowerlinkbpo.net",
       "login": true,
-      "upserted": 58
+      "supabaseError": "Timed out acquiring connection from connection pool."
     },
     {
       "email": "asesor.comercial15@empowerlinkbpo.net",
@@ -31,7 +31,7 @@
     {
       "email": "asesor.comercial17@empowerlinkbpo.net",
       "login": true,
-      "upserted": 102
+      "supabaseError": "upstream request timeout"
     }
   ]
 }

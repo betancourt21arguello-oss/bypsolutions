@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect } from "react";
 import confetti from "canvas-confetti";
-import { EquipoMember, Recruit } from "./types";
+import { EquipoMember, Recruit, AjusteManual } from "./types";
 import {
   fetchMembersFromSupabase,
   fetchRecruitsFromSupabase,
@@ -9,6 +9,7 @@ import {
   fetchPodioSemanal,
   fetchCalidadFromSupabase,
   cleanupReferrals,
+  fetchAjustesManualesFromSupabase,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
@@ -89,7 +90,7 @@ export default function App() {
       // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
       await cleanupReferrals();
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows] =
+      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows] =
         await Promise.all([
           fetchMembersFromSupabase(),
           fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
@@ -97,6 +98,7 @@ export default function App() {
           fetchPodioMes(),
           fetchPodioSemanal(),
           fetchCalidadFromSupabase().catch(() => [] as CalidadFicha[]),
+          fetchAjustesManualesFromSupabase().catch(() => [] as AjusteManual[]),
         ]);
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
@@ -118,6 +120,19 @@ export default function App() {
         calidadMap.set(normalizarNombre(c.nombre), c);
       }
 
+      // AJUSTE MANUAL del mes actual por agente (mas reciente por fecha si hay
+      // varios para el mismo nombre). Indexado por nombre normalizado para
+      // cruzar con equipo_empowerlink.nombre (misma clave que ?agente=).
+      const ajustesMap = new Map<string, AjusteManual>();
+      for (const a of ajustesRows || []) {
+        if (!a.nombre) continue;
+        const clave = normalizarNombre(a.nombre);
+        const existente = ajustesMap.get(clave);
+        if (!existente || a.ajuste_manual_fecha >= existente.ajuste_manual_fecha) {
+          ajustesMap.set(clave, a);
+        }
+      }
+
       // RACHA SEMANAL (25h, domingo 8:01 pm → domingo 8:00 pm) y meta del mes.
       // Se calcula desde la foto semanal oficial (podio_semanal) y, para las
       // semanas que aún no están ahí, desde las horas REALES por día de
@@ -133,6 +148,7 @@ export default function App() {
       const conRacha = podioMembers.map((m) => ({
         ...m,
         racha: rachaMap.get(m.nombre) ?? null,
+        ajusteManual: ajustesMap.get(normalizarNombre(m.nombre)) ?? null,
       }));
 
       const sorted = [...conRacha].sort(

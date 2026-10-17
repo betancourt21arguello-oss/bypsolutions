@@ -1,0 +1,168 @@
+import { createClient } from "@supabase/supabase-js";
+import { ComercioRow } from "./types";
+
+/// <reference types="vite/client" />
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+
+export const supabase =
+  SUPABASE_URL && SUPABASE_ANON_KEY
+    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+export interface ComercioFilters {
+  empresa?: string;
+  medida?: "prod" | "apr";
+  dias?: number;
+}
+
+function hoyCaracas(ahora = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Caracas",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(ahora);
+}
+
+function fechaHaceDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Caracas",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+/**
+ * Lee filas de public.podio_comercios.
+ *
+ * El scraper unificado (D:\sincronizador\unified_scraper.js) escribe en esta
+ * tabla con upsert por lotes cada vez que ejecuta procesarComercios():
+ *   - vista = 'empresa', medida = 'prod'  (Producidas)
+ *   - vista = 'empresa', medida = 'apr'   (Aprobadas)
+ * Clave primaria: (fecha, nombre, vista, medida) - conserva histórico día a día.
+ *
+ * RLS: si la tabla tiene RLS habilitada sin políticas de lectura para el rol
+ * anon, un .from() directo devuelve 0 filas sin error. En ese caso se intenta
+ * la RPC SECURITY DEFINER `get_podio_comercios` si existe; si no, se devuelve
+ * [] y la UI muestra vacío sin bloquear.
+ */
+export const fetchComerciosRows = async (
+  filtros: ComercioFilters = {}
+): Promise<ComercioRow[]> => {
+  if (!supabase) {
+    throw new Error(
+      "Faltan variables VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env"
+    );
+  }
+
+  const medida = filtros.medida ?? "prod";
+  const dias = filtros.dias ?? 14;
+  const desde = fechaHaceDias(dias);
+  const empresa = filtros.empresa;
+
+  try {
+    let query = supabase
+      .from("podio_comercios")
+      .select("*")
+      .eq("vista", "empresa")
+      .eq("medida", medida)
+      .gte("fecha", desde)
+      .order("fecha", { ascending: true });
+
+    if (empresa) {
+      query = query.eq("empresa", empresa);
+    }
+
+    const { data, error } = await query;
+
+    if (error) {
+      console.warn("[podio-empresas] lectura directa falló, probando RPC:", error.message);
+      return fetchComerciosViaRPC({ empresa, medida, dias });
+    }
+
+    return (data || []) as ComercioRow[];
+  } catch (e) {
+    console.warn("[podio-empresas] error leyendo podio_comercios:", e);
+    return fetchComerciosViaRPC({ empresa, medida, dias });
+  }
+};
+
+async function fetchComerciosViaRPC(filtros: {
+  empresa?: string;
+  medida: "prod" | "apr";
+  dias: number;
+}): Promise<ComercioRow[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_comercios", {
+      p_empresa: filtros.empresa ?? null,
+      p_medida: filtros.medida,
+      p_dias: filtros.dias,
+    });
+    if (error) {
+      console.warn("[podio-empresas] get_podio_comercios RPC no disponible:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<ComercioRow>(data, "get_podio_comercios");
+  } catch (e) {
+    console.warn("[podio-empresas] RPC falló:", e);
+    return [];
+  }
+}
+
+function desempaquetarRpc<T>(data: unknown, nombreRpc: string): T[] {
+  if (Array.isArray(data)) {
+    if (
+      data.length > 0 &&
+      typeof data[0] === "object" &&
+      data[0] !== null &&
+      nombreRpc in (data[0] as object)
+    ) {
+      const envuelto = (data[0] as Record<string, T[]>)[nombreRpc];
+      return Array.isArray(envuelto) ? envuelto : [];
+    }
+    return data as T[];
+  }
+  if (data && typeof data === "object" && nombreRpc in (data as object)) {
+    const envuelto = (data as Record<string, T[]>)[nombreRpc];
+    return Array.isArray(envuelto) ? envuelto : [];
+  }
+  return [];
+}
+
+/**
+ * Obtiene la lista de empresas únicas disponibles en podio_comercios
+ * para poblar el dropdown del filtro.
+ */
+export const fetchEmpresasDisponibles = async (): Promise<string[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from("podio_comercios")
+      .select("empresa")
+      .eq("vista", "empresa")
+      .order("empresa", { ascending: true });
+
+    if (error) return [];
+
+    const unicas = new Set<string>();
+    for (const row of data || []) {
+      if (row.empresa) unicas.add(row.empresa);
+    }
+    return Array.from(unicas);
+  } catch {
+    return [];
+  }
+};
+
+export { hoyCaracas };
+
+export const TARIFA_EMPRESA = 3;
+export const MONEDA = "USD";

@@ -1,11 +1,11 @@
 import { motion } from "framer-motion";
 import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, FlaskConical, XCircle } from "lucide-react";
-import { EquipoMember, ReferralStat } from "../types";
+import { EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
-import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
-import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS } from "../utils/tarifas";
+import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
 import { fechaCorta } from "../utils/racha";
 import { fraseRacha } from "../utils/rachaDaily";
 
@@ -33,6 +33,16 @@ export default function AgentProgressHero({
   const pago = getPago(member);
   const horas = pago.horas;
   const enRacha = racha?.enRacha ?? false;
+
+  // AJUSTE MANUAL del mes (horas). El dinero ya esta dentro de `pago` porque
+  // getPago() suma las horas del ajuste antes de calcPago(). Aqui separamos la
+  // parte del ajuste para mostrarla como desglose propio.
+  const ajusteManual: AjusteManual | null = member.ajusteManual ?? null;
+  const ajusteHoras = ajusteManual?.ajuste_manual_monto ?? 0;
+  const ajusteDinero =
+    ajusteManual && ajusteHoras > 0
+      ? pago.pagoTotal - calcPago(getHorasMes(member), enRacha).pagoTotal
+      : 0;
   const lvl = getNeonLevel(horas, enRacha);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
@@ -395,6 +405,16 @@ export default function AgentProgressHero({
             </p>
           )}
         </div>
+
+        {ajusteManual && (
+          <p className="mt-1.5 text-[9.5px] font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
+            <CircleDollarSign className="w-3 h-3 shrink-0 mt-px" />
+            <span>
+              Ajuste manual: <span className="font-mono font-black">+{ajusteHoras.toFixed(1)}h</span> ·{" "}
+              <span className="font-mono font-black italic">{ajusteManual.ajuste_manual_concepto}</span>
+            </span>
+          </p>
+        )}
       </div>
 
 
@@ -490,6 +510,19 @@ export default function AgentProgressHero({
               {horas.toFixed(1)}h aprobadas
             </span>
           </div>
+          {ajusteManual && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-2.5 text-center shadow-xs">
+              <span className="block text-[8.5px] font-black uppercase tracking-wider text-blue-700">
+                Ajuste manual
+              </span>
+              <span className="block text-sm font-black font-mono text-slate-900 mt-1">
+                {fmt(ajusteDinero)}
+              </span>
+              <span className="text-[9px] text-slate-500 font-mono">
+                +{ajusteHoras.toFixed(1)}h a tarifa vigente
+              </span>
+            </div>
+          )}
         </div>
 
         <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">

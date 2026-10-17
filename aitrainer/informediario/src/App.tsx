@@ -507,8 +507,7 @@ export default function App() {
             Rojo = sin registro; hay que justificar
           </span>
           <span className="text-slate-400">
-            Fuera del tablero: {k.excluidosSinHeadmount} sin headmount, {k.excluidosInactivo}{" "}
-            inactivos, {k.excluidosDebeEntregar} deben entregar headmount.
+            Fuera del tablero: {k.rosterTotal - k.total} no entran (solo estado = activo).
           </span>
         </div>
 

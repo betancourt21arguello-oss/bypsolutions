@@ -9,11 +9,31 @@ export interface EquipoMember {
   prev_month?: string | null;
   /**
    * Racha y meta del mes calculadas en el cliente desde las horas REALES por
-   * día de `daily_podio` (NUNCA vienen de Supabase como un campo). Se adjuntan
+   * dia de `daily_podio` (NUNCA vienen de Supabase como un campo). Se adjuntan
    * en App.tsx con `construirRachaDailyMap()` para que cualquier vista pueda
    * leer el estado sin recalcularlo.
    */
   racha?: RachaInfo | null;
+  /**
+   * Ajuste manual del mes en HORAS (no dinero). Se adjunta en App.tsx desde
+   * get_podio_ajustes_manuales y se suma al pago del mes en getPago().
+   * Null/undefined cuando el agente no tiene ajuste en el mes actual.
+   */
+  ajusteManual?: AjusteManual | null;
+}
+
+/**
+ * Ajuste manual de horas para un agente en un mes determinado.
+ * `ajuste_manual_monto` va en HORAS (p. ej. 24), el dinero se calcula por
+ * tarifa x horas en el cliente.
+ */
+export interface AjusteManual {
+  id: string;
+  nombre: string;
+  ajuste_manual_monto: number; // horas
+  ajuste_manual_concepto: string;
+  ajuste_manual_fecha: string; // 'YYYY-MM-DD'
+  created_at?: string;
 }
 
 export interface SupervisorStat {

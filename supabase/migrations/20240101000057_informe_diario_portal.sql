@@ -6,15 +6,9 @@
 --   informe cruza tres fuentes:
 --
 --     1. public.equipo_empowerlink -> QUE agentes cuentan. Regla de negocio:
---        head_mount = 'entregado' Y estado distinto de 'inactivo' y de
---        'debe entregar headmount'  (estado NULL o 'en proceso' SI cuentan).
---        Medido en vivo el 2026-09-29 sobre 156 filas:
---            entregado | activo                   57  <- cuenta
---            entregado | en proceso               14  <- cuenta
---            entregado | inactivo                  6  <- fuera
---            entregado | debe entregar headmount    5  <- fuera
---            por_enviar | *                       74  <- fuera
---        => 71 elegibles, 11 excluidas por estado, 74 por headmount.
+--        solo estado = 'activo' cuentan (estado NULL, 'en proceso',
+--        'inactivo' y 'debe entregar headmount' quedan fuera; head_mount no
+--        filtra).
 --
 --     2. public.podio_hoy (VISTA) -> QUE produjo hoy cada agente
 --        (horas_del_dia). Verificado en vivo: anon YA la lee sin RPC
@@ -242,12 +236,13 @@ COMMENT ON FUNCTION public._informe_agente_canonico(text) IS
 -- 4) get_informe_roster(): QUIENES entran al informe de hoy.
 --
 -- Devuelve TODA la tabla con un flag `elegible` y el motivo de exclusion, en
--- vez de filtrar en el servidor, porque el portal necesita los tres numeros:
---     71 elegibles  |  11 excluidas por estado  |  74 por headmount
--- Sin el flag, la pantalla no podria explicar por que el total no es 156.
+-- vez de filtrar en el servidor, porque el portal necesita el denominador para
+-- explicar por que el total no es el total de la base.
+-- Sin el flag, la pantalla no podria explicar por que quedan fuera los que no
+-- son estado = 'activo'.
 --
 -- Los datos de contacto (whatsapp / correo / participante_id) se devuelven
--- SOLO de los elegibles: de un agente inactivo o sin headmount no hay ninguna
+-- SOLO de los elegibles: de un agente que no es 'activo' no hay ninguna
 -- razon para publicar su WhatsApp en una pagina sin sesion. El resto de las
 -- columnas (estado, head_mount, buzon_creado, que_falta, horas) no son datos
 -- personales y sirven para explicar la exclusion en pantalla.
@@ -297,28 +292,17 @@ AS $fn$
          c.suppervisot_id,
          c.estado,
          c.head_mount,
-         (c.hm = 'entregado'
-            AND c.est <> 'inactivo'
-            AND c.est <> 'debe entregar headmount') AS elegible,
+         (c.est = 'activo') AS elegible,
          CASE
-           WHEN c.hm <> 'entregado'
-             THEN 'headmount ' || COALESCE(NULLIF(c.hm, ''), 'sin dato')
-           WHEN c.est = 'inactivo'                   THEN 'inactivo'
-           WHEN c.est = 'debe entregar headmount'    THEN 'debe entregar headmount'
+           WHEN c.est <> 'activo' THEN 'estado ' || COALESCE(NULLIF(c.est, ''), 'sin dato')
            ELSE NULL
          END AS motivo_exclusion,
-         CASE WHEN c.hm = 'entregado'
-               AND c.est <> 'inactivo'
-               AND c.est <> 'debe entregar headmount'
-              THEN c.whatsapp END,
-         CASE WHEN c.hm = 'entregado'
-               AND c.est <> 'inactivo'
-               AND c.est <> 'debe entregar headmount'
-              THEN c.correo_institucional END,
-         CASE WHEN c.hm = 'entregado'
-               AND c.est <> 'inactivo'
-               AND c.est <> 'debe entregar headmount'
-              THEN c.participante_id END,
+         CASE WHEN c.est = 'activo'
+               THEN c.whatsapp END,
+         CASE WHEN c.est = 'activo'
+               THEN c.correo_institucional END,
+         CASE WHEN c.est = 'activo'
+               THEN c.participante_id END,
          c.buzon_creado,
          c.clave_lista,
          c.que_falta,
@@ -328,7 +312,7 @@ AS $fn$
          c.updated_at
   FROM clasificado c
   ORDER BY
-    (c.hm = 'entregado' AND c.est <> 'inactivo' AND c.est <> 'debe entregar headmount') DESC,
+    (c.est = 'activo') DESC,
     c.supervisor NULLS LAST,
     c.nombre;
 $fn$;
