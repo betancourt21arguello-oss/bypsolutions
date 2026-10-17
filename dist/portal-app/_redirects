@@ -1,0 +1,5 @@
+# SPA routing: all routes serve index.html
+/aitrainer/apply/*  /aitrainer/apply/index.html 200
+# El portal-app es una SPA sin router, asi que cualquier subruta tiene que
+# caer en index.html en vez de dar 404.
+/portal-app/*  /portal-app/index.html 200
