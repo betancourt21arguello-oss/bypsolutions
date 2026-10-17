@@ -46,10 +46,11 @@ function fechaHaceDias(dias: number): string {
  *   - vista = 'empresa', medida = 'apr'   (Aprobadas)
  * Clave primaria: (fecha, nombre, vista, medida) - conserva histórico día a día.
  *
- * RLS: si la tabla tiene RLS habilitada sin políticas de lectura para el rol
- * anon, un .from() directo devuelve 0 filas sin error. En ese caso se intenta
- * la RPC SECURITY DEFINER `get_podio_comercios` si existe; si no, se devuelve
- * [] y la UI muestra vacío sin bloquear.
+ * La tabla tiene RLS habilitada sin politica de lectura para el rol anon, por
+ * lo que un .from() directo con la clave anon devuelve 0 filas sin error. Se
+ * lee PRIMARIO via la RPC SECURITY DEFINER `get_podio_comercios` (creada en
+ * la migracion 0057), que saltea RLS al ejecutarse con privilegios del dueño.
+ * Si la RPC no existe, se cae al .from() directo (devuelve [] sin bloquear).
  */
 export const fetchComerciosRows = async (
   filtros: ComercioFilters = {}
@@ -62,8 +63,39 @@ export const fetchComerciosRows = async (
 
   const medida = filtros.medida ?? "prod";
   const dias = filtros.dias ?? 14;
-  const desde = fechaHaceDias(dias);
   const empresa = filtros.empresa;
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_comercios", {
+      p_empresa: empresa ?? null,
+      p_medida: medida,
+      p_dias: dias,
+    });
+    if (error) {
+      console.warn(
+        "[podio-empresas] get_podio_comercios RPC no disponible, cayendo a .from():",
+        error.message
+      );
+      return fetchComerciosDirecto({ empresa, medida, dias });
+    }
+    return desempaquetarRpc<ComercioRow>(data, "get_podio_comercios");
+  } catch (e) {
+    console.warn("[podio-empresas] RPC falló, cayendo a .from():", e);
+    return fetchComerciosDirecto({ empresa, medida, dias });
+  }
+};
+
+async function fetchComerciosDirecto(filtros: {
+  empresa?: string;
+  medida: "prod" | "apr";
+  dias: number;
+}): Promise<ComercioRow[]> {
+  if (!supabase) return [];
+
+  const medida = filtros.medida;
+  const dias = filtros.dias;
+  const empresa = filtros.empresa;
+  const desde = fechaHaceDias(dias);
 
   try {
     let query = supabase
@@ -79,39 +111,13 @@ export const fetchComerciosRows = async (
     }
 
     const { data, error } = await query;
-
     if (error) {
-      console.warn("[podio-empresas] lectura directa falló, probando RPC:", error.message);
-      return fetchComerciosViaRPC({ empresa, medida, dias });
+      console.warn("[podio-empresas] lectura directa falló:", error.message);
+      return [];
     }
-
     return (data || []) as ComercioRow[];
   } catch (e) {
     console.warn("[podio-empresas] error leyendo podio_comercios:", e);
-    return fetchComerciosViaRPC({ empresa, medida, dias });
-  }
-};
-
-async function fetchComerciosViaRPC(filtros: {
-  empresa?: string;
-  medida: "prod" | "apr";
-  dias: number;
-}): Promise<ComercioRow[]> {
-  if (!supabase) return [];
-
-  try {
-    const { data, error } = await supabase.rpc("get_podio_comercios", {
-      p_empresa: filtros.empresa ?? null,
-      p_medida: filtros.medida,
-      p_dias: filtros.dias,
-    });
-    if (error) {
-      console.warn("[podio-empresas] get_podio_comercios RPC no disponible:", error.message);
-      return [];
-    }
-    return desempaquetarRpc<ComercioRow>(data, "get_podio_comercios");
-  } catch (e) {
-    console.warn("[podio-empresas] RPC falló:", e);
     return [];
   }
 }
