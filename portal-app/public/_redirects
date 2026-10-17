@@ -1,5 +1,8 @@
 # SPA routing: all routes serve index.html
 /aitrainer/apply/*  /aitrainer/apply/index.html 200
+# Los assets estáticos de Vite deben servirse directamente (no como index.html),
+# antes del catch-all de portal-app para que no devuelvan text/html.
+/portal-app/assets/*  /portal-app/assets/:splat  200
 # El portal-app es una SPA sin router, asi que cualquier subruta tiene que
 # caer en index.html en vez de dar 404.
 /portal-app/*  /portal-app/index.html 200
