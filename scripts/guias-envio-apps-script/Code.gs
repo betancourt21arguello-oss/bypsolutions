@@ -233,8 +233,9 @@ function doPost(e) {
 
   var escribeI = Object.prototype.hasOwnProperty.call(cuerpo, 'recibido');
   var escribeH = Object.prototype.hasOwnProperty.call(cuerpo, 'comentario');
+  var escribeJ = Object.prototype.hasOwnProperty.call(cuerpo, 'ocultar');
 
-  if (!escribeI && !escribeH) {
+  if (!escribeI && !escribeH && !escribeJ) {
     return json_({ ok: false, error: 'nada que escribir' });
   }
 
@@ -254,12 +255,22 @@ function doPost(e) {
     comentario = c.slice(0, MAX_COMENTARIO);
   }
 
+  var ocultar = null;
+  if (escribeJ) {
+    var o = cuerpo.ocultar === null ? '' : String(cuerpo.ocultar);
+    if (o !== RECIBIDO_SI && o !== '') {
+      return json_({ ok: false, error: 'ocultar invalido' });
+    }
+    ocultar = o;
+  }
+
   // Dos personas marcando a la vez no deben pisarse.
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     if (recibido !== null) hoja.getRange(fila, COL_RECIBIDO).setValue(recibido);
     if (comentario !== null) hoja.getRange(fila, COL_COMENTARIO).setValue(comentario);
+    if (ocultar !== null) hoja.getRange(fila, COL_OCULTAR).setValue(ocultar);
   } finally {
     lock.releaseLock();
   }
@@ -269,6 +280,7 @@ function doPost(e) {
   var actualizada = leerFila_(fila, filaLeida, 0, leerLinks_(hoja, fila, 1)[0]);
   if (comentario !== null) actualizada.comentario = comentario;
   if (recibido !== null) actualizada.recibido = recibido === RECIBIDO_SI;
+  if (ocultar !== null) actualizada.ocultar = ocultar === RECIBIDO_SI;
 
   return json_({ ok: true, fila: actualizada });
 }

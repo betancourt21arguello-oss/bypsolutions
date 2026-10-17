@@ -140,7 +140,10 @@ async function escribir(fila: number, cuerpo: Record<string, unknown>): Promise<
 }
 
 export async function marcarRecibido(fila: number, recibido: boolean): Promise<GuiaEnvio> {
-  return escribir(fila, { recibido: recibido ? 'SI' : '' });
+  return escribir(fila, {
+    recibido: recibido ? 'SI' : '',
+    ocultar: recibido ? 'SI' : '',
+  });
 }
 
 export async function guardarComentario(fila: number, texto: string): Promise<GuiaEnvio> {
