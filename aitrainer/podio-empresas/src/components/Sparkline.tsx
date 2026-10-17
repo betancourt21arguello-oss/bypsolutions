@@ -42,7 +42,14 @@ export default function Sparkline({
     })
     .join(" ");
 
-  const areaD = `M 0 100 L ${pathD} L ${puntos[puntos.length - 1].x} 100 Z`;
+  const areaPoints = [
+    { x: 0, y: 100 },
+    ...puntos,
+    { x: puntos[puntos.length - 1].x, y: 100 },
+  ];
+  const areaD = areaPoints
+    .map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`))
+    .join(" ") + " Z";
 
   const ultimo = puntos[puntos.length - 1];
   const primero = puntos[0];
