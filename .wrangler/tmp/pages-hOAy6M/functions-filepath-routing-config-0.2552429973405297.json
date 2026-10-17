@@ -1,0 +1,21 @@
+{
+  "routes": [
+    {
+      "routePath": "/empowerlink/:path*",
+      "mountPath": "/empowerlink",
+      "method": "",
+      "module": [
+        "empowerlink/[[path]].js:onRequest"
+      ]
+    },
+    {
+      "routePath": "/cedula-ve",
+      "mountPath": "/",
+      "method": "",
+      "module": [
+        "cedula-ve.js:onRequest"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}
