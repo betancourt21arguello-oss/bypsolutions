@@ -1,17 +1,16 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   fetchComerciosRows,
-  fetchEmpresasDisponibles,
+  fetchCalidadRows,
   supabase,
   TARIFA_EMPRESA,
 } from "./supabase";
-import { agregarPorEmpresa } from "./utils/agregar";
-import { ComercioRow, ComercioAgregado } from "./types";
+import { agregarPorPersona } from "./utils/agregar";
+import { ComercioRow } from "./types";
 import Header from "./components/Header";
-import Filtros from "./components/Filtros";
-import CompanyCard from "./components/CompanyCard";
-import CompanyDetail from "./components/CompanyDetail";
-import EmptyState from "./components/EmptyState";
+import TopPodio from "./components/TopPodio";
+import PersonasTable from "./components/PersonasTable";
+import CalidadAlertas from "./components/CalidadAlertas";
 import { Loader2, RefreshCw } from "lucide-react";
 
 const MEDIDA_LABELS: Record<string, string> = {
@@ -21,56 +20,38 @@ const MEDIDA_LABELS: Record<string, string> = {
 
 export default function App() {
   const [filas, setFilas] = useState<ComercioRow[]>([]);
-  const [empresas, setEmpresas] = useState<string[]>([]);
-  const [empresaSeleccionada, setEmpresaSeleccionada] = useState("");
+  const [calidad, setCalidad] = useState<any[]>([]);
   const [medida, setMedida] = useState<"prod" | "apr">("prod");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [vistaDetalle, setVistaDetalle] = useState<ComercioAgregado | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [rows, listaEmpresas] = await Promise.all([
-        fetchComerciosRows({ medida, dias: 14, empresa: empresaSeleccionada || undefined }),
-        fetchEmpresasDisponibles(),
+      const [rows, cal] = await Promise.all([
+        fetchComerciosRows({ medida, dias: 14 }),
+        fetchCalidadRows(undefined, 14),
       ]);
       setFilas(rows);
-      setEmpresas(listaEmpresas);
+      setCalidad(cal);
     } catch (err: any) {
-      setError(err.message || "Error cargando datos de podio_comercios");
+      setError(err.message || "Error cargando datos");
     } finally {
       setLoading(false);
     }
-  }, [medida, empresaSeleccionada]);
+  }, [medida]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const agregados = agregarPorEmpresa(filas, empresaSeleccionada || undefined);
-
-  const totalEmpresas = agregados.length;
-  const totalHoras = agregados.reduce((sum, c) => sum + c.totalHoras, 0);
-  const totalPago = totalHoras * TARIFA_EMPRESA;
+  const personas = agregarPorPersona(filas);
+  const top3 = personas.slice(0, 3);
   const medidaLabel = MEDIDA_LABELS[medida];
-
-  const abrirDetalle = (empresa: string) => {
-    const comercio = agregados.find((c) => c.empresa === empresa);
-    setVistaDetalle(comercio ?? null);
-  };
-
-  const volverRanking = () => setVistaDetalle(null);
-
-  const manejarCambioEmpresa = (empresa: string) => {
-    setEmpresaSeleccionada(empresa);
-    setVistaDetalle(null);
-  };
 
   const manejarCambioMedida = (nueva: "prod" | "apr") => {
     setMedida(nueva);
-    setVistaDetalle(null);
   };
 
   if (loading) {
@@ -107,78 +88,69 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F9FF] text-slate-800 font-sans pb-16 selection:bg-blue-100">
-      {/* Header fijo */}
-      <Header
-        titulo="Podio Empresas"
-        subtitulo="Ranking de comercios · ByP Solutions BPO"
-        totalEmpresas={totalEmpresas}
-        totalHoras={totalHoras}
-        totalPago={totalPago}
-      />
+    <div className="min-h-screen bg-[#F6F9FF] text-slate-800 font-sans pb-20 selection:bg-blue-100">
+      <Header tarifa={TARIFA_EMPRESA} />
 
       <div className="max-w-[640px] mx-auto px-4 pt-4 space-y-6">
 
-        {/* Filtros */}
-        {!vistaDetalle && (
-          <Filtros
-            empresas={empresas}
-            empresaSeleccionada={empresaSeleccionada}
-            medida={medida}
-            onEmpresaChange={manejarCambioEmpresa}
-            onMedidaChange={manejarCambioMedida}
-          />
-        )}
-
-        {/* Contenido */}
-        {!vistaDetalle ? (
-          <>
-            {agregados.length === 0 && (
-              <EmptyState onRetry={loadData} />
-            )}
-
-            {agregados.length > 0 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between px-1 mb-1">
-                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-full bg-blue-500" />
-                    Ranking de empresas — {medidaLabel}
-                  </h3>
-                  <span className="text-[10px] font-mono text-slate-400">
-                    {agregados.length} empresa{agregados.length !== 1 ? "s" : ""} con datos
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3">
-                  {agregados.map((comercio, idx) => (
-                    <CompanyCard
-                      key={comercio.empresa}
-                      comercio={comercio}
-                      rank={idx + 1}
-                      medidaLabel={medidaLabel}
-                      onSelect={abrirDetalle}
-                    />
-                  ))}
-                </div>
-
-                <div className="pt-2 pb-6 text-center space-y-1">
-                  <p className="text-[10px] font-bold text-slate-400">
-                    ByP Solutions BPO • Podio de Empresas • Tarifa ${TARIFA_EMPRESA}.00/hora
-                  </p>
-                  <p className="text-[10px] font-black text-slate-500 mt-1">
-                    Datos del scraper unificado (unified_scraper.js) · Últimos 14 días
-                  </p>
-                </div>
+        {/* Filtro solo de medida */}
+        <div className="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                <span className="w-3.5 h-3.5">📊</span>
+              </span>
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Medida</h3>
+                <p className="text-[9px] text-slate-400">{medidaLabel} · Últimos 14 días</p>
               </div>
-            )}
-          </>
-        ) : (
-          <CompanyDetail
-            comercio={vistaDetalle}
-            onBack={volverRanking}
-            medidaLabel={medidaLabel}
-          />
-        )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => manejarCambioMedida("prod")}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
+                  medida === "prod"
+                    ? "bg-blue-50 border-blue-200 text-blue-700 shadow-sm"
+                    : "bg-white border-slate-200 text-slate-600 hover:bg-blue-50/50 hover:border-blue-200"
+                }`}
+              >
+                Producidas
+              </button>
+              <button
+                onClick={() => manejarCambioMedida("apr")}
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
+                  medida === "apr"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-700 shadow-sm"
+                    : "bg-white border-slate-200 text-slate-600 hover:bg-emerald-50/50 hover:border-emerald-200"
+                }`}
+              >
+                Aprobadas
+              </button>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-2 text-[9px] text-slate-500 font-mono">
+            <span>•</span>
+            <span>Datos del scraper unificado (unified_scraper.js → procesarComercios)</span>
+          </div>
+        </div>
+
+        {/* Top 3 podio */}
+        {personas.length > 0 && <TopPodio top3={top3} />}
+
+        {/* Tabla de personas */}
+        <PersonasTable personas={personas} />
+
+        {/* Alertas de calidad */}
+        <CalidadAlertas alertas={calidad} />
+
+        <div className="pt-2 pb-6 text-center space-y-1">
+          <p className="text-[10px] font-bold text-slate-400">
+            ByP Solutions BPO • Podio de Empresas • Tarifa ${TARIFA_EMPRESA}.00/hora
+          </p>
+          <p className="text-[10px] font-black text-slate-500 mt-1">
+            Datos del scraper unificado · Últimos 14 días
+          </p>
+        </div>
       </div>
 
       {!supabase && (

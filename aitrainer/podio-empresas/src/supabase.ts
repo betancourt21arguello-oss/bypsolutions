@@ -172,3 +172,55 @@ export { hoyCaracas };
 
 export const TARIFA_EMPRESA = 3;
 export const MONEDA = "USD";
+
+/**
+ * Lee filas de public.empowerlink_calidad (alertas de calidad de "Cómo va su gente").
+ * Usa la RPC SECURITY DEFINER get_empowerlink_calidad (migracion 0062) para saltar RLS.
+ * p_contexto filtra por contexto/empresa (ej: "ByP Solutions BPO", "Gente directa").
+ */
+export const fetchCalidadRows = async (
+  contexto?: string,
+  dias: number = 14
+): Promise<any[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_empowerlink_calidad", {
+      p_contexto: contexto ?? null,
+      p_dias: dias,
+    });
+    if (error) {
+      console.warn("[podio-empresas] get_empowerlink_calidad RPC falló:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<any>(data, "get_empowerlink_calidad");
+  } catch (e) {
+    console.warn("[podio-empresas] error leyendo empowerlink_calidad:", e);
+    return [];
+  }
+};
+
+/**
+ * Obtiene los contextos (empresas) únicos disponibles en empowerlink_calidad
+ * para poblar el filtro de calidad.
+ */
+export const fetchCalidadContextos = async (): Promise<string[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from("empowerlink_calidad")
+      .select("contexto")
+      .order("contexto", { ascending: true });
+
+    if (error) return [];
+
+    const unicas = new Set<string>();
+    for (const row of data || []) {
+      if (row.contexto) unicas.add(row.contexto);
+    }
+    return Array.from(unicas);
+  } catch {
+    return [];
+  }
+};

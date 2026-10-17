@@ -105,3 +105,70 @@ export function inicialesNombre(nombre: string): string {
   if (parts.length <= 1) return parts[0]?.toUpperCase() ?? "";
   return (parts[0].charAt(0) + parts[1]?.charAt(0)).toUpperCase();
 }
+
+/**
+ * Agrupa filas de podio_comercios por PERSONA (nombre).
+ * Devuelve las personas ordenadas por horas totales desc, con sparkline individual
+ * de los ultimos 14 dias. Se usa porque la columna empresa suele estar null
+ * (el scraper guarda empresa concatenada dentro de nombre).
+ */
+export interface PersonaAgregada {
+  nombre: string;
+  horas: number;
+  horasPorDia?: string | null;
+  frenteAlResto?: string | null;
+  clasificacion?: string | null;
+  ultimaFecha: string;
+  sparkline: { fecha: string; horas: number }[];
+  pago: number;
+  promedioDia: number;
+}
+
+export function agregarPorPersona(filas: ComercioRow[]): PersonaAgregada[] {
+  const porPersona = new Map<string, { horas: number; filas: ComercioRow[] }>();
+  let ultimaFecha = "";
+
+  for (const f of filas) {
+    if (f.fecha > ultimaFecha) ultimaFecha = f.fecha;
+
+    const existente = porPersona.get(f.nombre);
+    if (existente) {
+      existente.horas += f.horas_del_dia;
+      existente.filas.push(f);
+    } else {
+      porPersona.set(f.nombre, { horas: f.horas_del_dia, filas: [f] });
+    }
+  }
+
+  const resultados: PersonaAgregada[] = [];
+
+  for (const [nombre, datos] of porPersona) {
+    const sparklineMap = new Map<string, number>();
+    for (const f of datos.filas) {
+      const prev = sparklineMap.get(f.fecha) ?? 0;
+      sparklineMap.set(f.fecha, prev + f.horas_del_dia);
+    }
+    const sparkline = Array.from(sparklineMap.entries())
+      .map(([fecha, horas]) => ({ fecha, horas }))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+    const horas = datos.horas;
+    const pago = horas * TARIFA_EMPRESA;
+    const promedioDia = horas / 14;
+
+    resultados.push({
+      nombre,
+      horas,
+      horasPorDia: datos.filas[0]?.horas_por_dia ?? null,
+      frenteAlResto: datos.filas[0]?.frente_al_resto ?? null,
+      clasificacion: datos.filas[0]?.clasificacion ?? null,
+      ultimaFecha,
+      sparkline,
+      pago,
+      promedioDia,
+    });
+  }
+
+  resultados.sort((a, b) => b.horas - a.horas);
+  return resultados;
+}
