@@ -36,6 +36,7 @@ import {
   SlidersHorizontal,
   RotateCcw,
   AlertCircle,
+  Check,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -49,6 +50,12 @@ import {
   type SnapshotRow,
 } from './lib/racha';
 import { useLoginHoy } from './hooks/useLoginHoy';
+import {
+  fetchRecruitsSinAprobar,
+  aprobarReferido,
+  rechazarReferido,
+  type RecruitSinAprobar,
+} from './lib/supabaseClient';
 import {
   construirLoginHoy,
   cruzarHeadmount,
@@ -1105,6 +1112,7 @@ function getTimeAgo(dateString: string | null): string {
 function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
+  const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
@@ -1262,6 +1270,14 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
         } else {
           setError('No encontrado en la tabla de reclutadores');
         }
+
+        // Cargar referidos sin aprobar para este reclutador
+        try {
+          const pendientes = await fetchRecruitsSinAprobar(data?.alias ?? null);
+          setPendingReferrals(pendientes);
+        } catch {
+          setPendingReferrals([]);
+        }
       } catch (err: any) {
         setError(err.message || 'Error al cargar datos');
       } finally {
@@ -1278,6 +1294,24 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
+  };
+
+  const handleAprobarReferido = async (id: string) => {
+    const ok = await aprobarReferido(id);
+    if (ok) {
+      setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+    } else {
+      alert('No se pudo aprobar el referido. Intenta de nuevo.');
+    }
+  };
+
+  const handleRechazarReferido = async (id: string) => {
+    const ok = await rechazarReferido(id);
+    if (ok) {
+      setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+    } else {
+      alert('No se pudo rechazar el referido. Intenta de nuevo.');
+    }
   };
 
   if (loading || teamLoading) {
@@ -1720,6 +1754,83 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
               <Copy className="w-4 h-4" />
               {copied ? '¡Copiado!' : 'Copiar enlace'}
             </button>
+          </div>
+        </div>
+      )}
+
+      {pendingReferrals.length > 0 && (
+        <div className="panel glass">
+          <div className="panel-head">
+            <h3>Referidos sin aprobar</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+              {pendingReferrals.length} pendiente{pendingReferrals.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {pendingReferrals.map((r) => (
+              <div key={r.id} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (parseInt(r.id.replace(/-/g, ''), 16) || 0) % 4)}`}>
+                  {r.full_name ? r.full_name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) : '??'}
+                </div>
+                <div className="meta">
+                  <b>{r.full_name || 'Sin nombre'}</b>
+                  <span>
+                    {r.whatsapp ? r.whatsapp : 'Sin tel'}{r.referred_by ? ` · Ref: ${r.referred_by}` : ''}
+                  </span>
+                </div>
+                <div className="lead-chips">
+                  {r.whatsapp && (
+                    <>
+                      {(() => {
+                        const wa = r.whatsapp!.replace(/\D/g, '');
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => (window.location.href = `https://wa.me/${wa}`)}
+                              className="chip blue no-underline"
+                              title="Llamar por WhatsApp"
+                              aria-label={`Llamar a ${r.full_name}`}
+                            >
+                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 17.5v-2.5a1 1 0 011-1zM4.5 4.5v5.25c0 .621.504 1.125 1.125 1.125h5.25c.621 0 1.125-.504 1.125-1.125V9a3 3 0 012.25-2.828l2.121-2.121a1 1 0 011.414 0l2.829 2.829a1 1 0 010 1.414l-2.829 2.829a1 1 0 01-1.414 0L9.75 12.75a3 3 0 01-2.828-2.828z" />
+                              </svg>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => (window.location.href = `https://wa.me/${wa}?text=Hola%2C%20tengo%20una%20noticia%20sobre%20su%20registro%20en%20ByP%20Soluciones`)}
+                              className="chip green no-underline"
+                              title="Enviar mensaje de WhatsApp"
+                              aria-label={`Mensaje de WhatsApp a ${r.full_name}`}
+                            >
+                              <MessageCircle className="w-3 h-3" />
+                            </button>
+                          </>
+                        );
+                      })()}
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleAprobarReferido(r.id)}
+                    className="chip green no-underline"
+                    title="Aprobar referido"
+                    aria-label={`Aprobar a ${r.full_name}`}
+                  >
+                    <Check className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRechazarReferido(r.id)}
+                    className="chip rose no-underline"
+                    title="Rechazar referido"
+                    aria-label={`Rechazar a ${r.full_name}`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

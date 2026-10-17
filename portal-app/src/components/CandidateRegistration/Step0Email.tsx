@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Mail, AlertCircle, CheckCircle, Loader2, ArrowLeft } from 'lucide-react';
 import { findRecruitByEmail, createRecruitInitial, getEmpowerlinkRegistrationStatus, RecruitData, EmpowerlinkStatus } from '../../lib/supabaseClient.ts';
 
@@ -19,6 +19,22 @@ export default function Step0Email({ nacionalidad, cedula, onNext, onBack, onErr
     recruit?: RecruitData;
     empowerlinkStatus?: EmpowerlinkStatus;
   } | null>(null);
+
+  // Leer parametros de referencia de la URL: ?referido=<uuid>&reclutador=<alias>
+  const [referido, setReferido] = useState<string | null>(null);
+  const [reclutador, setReclutador] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const r = q.get('referido');
+      const rec = q.get('reclutador');
+      if (r) setReferido(r);
+      if (rec) setReclutador(rec);
+    } catch {
+      // Ignorar si no se puede leer la URL
+    }
+  }, []);
 
   const validateEmail = useCallback(async () => {
     const emailTrimmed = email.trim().toLowerCase();
@@ -58,6 +74,8 @@ export default function Step0Email({ nacionalidad, cedula, onNext, onBack, onErr
           nacionalidad,
           cedula,
           email: emailTrimmed,
+          referido,
+          reclutador,
         });
 
         if (recruitId) {
@@ -76,7 +94,7 @@ export default function Step0Email({ nacionalidad, cedula, onNext, onBack, onErr
     } finally {
       setIsValidating(false);
     }
-  }, [email, cedula, nacionalidad, onNext, onError]);
+  }, [email, cedula, nacionalidad, onNext, onError, referido, reclutador]);
 
   const handleContinue = useCallback(() => {
     if (result?.type === 'exists' && result.recruit) {

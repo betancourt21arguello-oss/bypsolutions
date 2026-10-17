@@ -60,6 +60,8 @@ export async function createRecruitInitial(payload: {
   cedula: string;
   email: string;
   recruiter_id?: string | null;
+  referido?: string | null;
+  reclutador?: string | null;
 }): Promise<string | null> {
   if (!supabase) return null;
 
@@ -69,6 +71,8 @@ export async function createRecruitInitial(payload: {
     p_id_number: idNumber,
     p_email: payload.email.toLowerCase().trim(),
     p_recruiter_id: payload.recruiter_id,
+    p_referido: payload.referido ?? null,
+    p_reclutador: payload.reclutador ?? null,
   });
 
   if (error) {
@@ -77,6 +81,64 @@ export async function createRecruitInitial(payload: {
   }
 
   return data as string;
+}
+
+// ============================================================
+// RPC: Listar reclutados pendientes de aprobacion (recruits_sinaprobar)
+// ============================================================
+export interface RecruitSinAprobar {
+  id: string;
+  full_name: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  referred_by: string | null;
+  reclutador: string | null;
+  created_at: string | null;
+}
+
+export async function fetchRecruitsSinAprobar(
+  reclutador?: string | null
+): Promise<RecruitSinAprobar[]> {
+  if (!supabase) return [];
+
+  const { data, error } = await supabase.rpc('get_recruits_sinaprobar', {
+    p_reclutador: reclutador ?? null,
+  });
+
+  if (error) {
+    console.error('Error obteniendo reclutados pendientes:', error);
+    return [];
+  }
+
+  return (data || []) as RecruitSinAprobar[];
+}
+
+// ============================================================
+// RPC: Aprobar un referido (mover de sinaprobar a recruits)
+// ============================================================
+export async function aprobarReferido(id: string): Promise<boolean> {
+  if (!supabase) return false;
+
+  const { error } = await supabase.rpc('aprobar_referido', { p_id: id });
+  if (error) {
+    console.error('Error aprobando referido:', error);
+    return false;
+  }
+  return true;
+}
+
+// ============================================================
+// RPC: Rechazar un referido (borrar de sinaprobar)
+// ============================================================
+export async function rechazarReferido(id: string): Promise<boolean> {
+  if (!supabase) return false;
+
+  const { error } = await supabase.rpc('rechazar_referido', { p_id: id });
+  if (error) {
+    console.error('Error rechazando referido:', error);
+    return false;
+  }
+  return true;
 }
 
 // ============================================================
