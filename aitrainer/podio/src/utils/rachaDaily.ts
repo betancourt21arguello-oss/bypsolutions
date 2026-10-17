@@ -531,15 +531,18 @@ export function computeRachaDaily(
   };
 
   // --- Horas del mes -------------------------------------------------------
-  // daily_podio manda SIEMPRE que haya fila. El ciclo de pago arranca cuando
-  // arrancó el exportador (13/09): lo anterior ya se liquidó, así que el
-  // acumulado de horas_aprobadas lo volvería a contar y se pagaría de más.
-  // Por eso `mes_cubierto` (que dice si la tabla cubre el día 1 del mes) ya no
-  // condiciona el pago: solo informa que la cobertura empezó a mitad de mes.
-  //
-  // El respaldo (acumulado vivo − prev_month) queda para el miembro que nunca
-  // entró al exportador y por lo tanto no tiene fila en get_podio_mes.
-  const horasMes = mes ? mes.horas_mes : horasNetas(member?.horas_aprobadas, member?.prev_month);
+  // El PAGO se calcula sobre horas APROBADAS (no producidas), que es lo que el
+  // agente termina cobrando. `get_podio_mes` expone `horas_aprobadas_mes` =
+  // SUM(horas_aprobadas_dia) de daily_podio: cuando existe, es la fuente del
+  // pago. Cuando no existe (mes no verificado), se cae a `horas_mes` (producción)
+  // y, si tampoco hay fila de mes, al acumulado vivo de equipo_empowerlink
+  // (horas_aprobadas − prev_month), que ya son aprobadas.
+  const horasMes =
+    mes && mes.horas_aprobadas_mes != null
+      ? mes.horas_aprobadas_mes
+      : mes
+        ? mes.horas_mes
+        : horasNetas(member?.horas_aprobadas, member?.prev_month);
 
   // --- Semana en curso: producción + QC ------------------------------------
   // La meta se cumple con lo PRODUCIDO (arriba). Sumar el QC solo cambia el

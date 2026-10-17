@@ -25,10 +25,10 @@ export function getNetHours(
  * HORAS A PAGAR del ciclo actual de un miembro.
  *
  * Fuente primaria: `daily_podio` vía get_podio_mes (RPC 20240101000051), que
- * expone `horas_mes = SUM(horas_del_dia)` de la tabla. Es la fuente correcta
- * porque el ciclo de pago arranca cuando arrancó daily_podio: lo anterior ya
- * se liquidó y `horas_aprobadas` (acumulado histórico) lo volvería a contar.
- * Ej. Wendy: 23.8h por daily_podio vs 44.6h del acumulado — se le deben 23.8.
+ * expone `horas_aprobadas_mes = SUM(horas_aprobadas_dia)`. Es la fuente
+ * correcta porque se paga sobre lo APROBADO, no sobre lo producido.
+ * Ej. Luis Diaz: 6.4h aprobadas por daily_podio vs 27.2h del acumulado
+ * histórico — se le deben 6.4h de este ciclo.
  *
  * Respaldo: `horas_aprobadas − prev_month`, el método anterior. Se usa solo si
  * el miembro no tiene fila en get_podio_mes (nunca ha entrado al exportador).
