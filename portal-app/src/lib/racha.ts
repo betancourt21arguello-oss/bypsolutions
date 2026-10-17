@@ -198,9 +198,9 @@ export function normalizarNombre(nombre: string): string {
 
 // --- Parseo de horas --------------------------------------------------------
 
-/** Parseo de horas: las columnas de horas en Supabase son TEXT ("8.2", "", null). */
+/** Parseo de horas: las columnas de horas en Supabase son TEXT ("8,2", "8.2", "", null). */
 export function parseHoras(valor: string | null | undefined): number {
-  const n = parseFloat(valor || '0');
+  const n = parseFloat(String(valor || '0').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -209,7 +209,7 @@ export function getNetHours(
   horas: number,
   prevMonth: string | null | undefined = null
 ): number {
-  const prev = parseFloat(prevMonth || '0') || 0;
+  const prev = parseHoras(prevMonth);
   return prev > 0 ? Math.max(0, horas - prev) : horas;
 }
 

@@ -44,6 +44,7 @@ import {
   construirRachaMap,
   tieneRacha,
   normalizarNombre,
+  parseHoras,
   META_DIARIA_HORAS,
   DIAS_HISTORIAL_RACHA,
   type RachaInfo,
@@ -123,10 +124,10 @@ interface FormularioAitrainerLead {
   disqualification_reason: string | null;
 }
 
-/** Redondea un string opcional de horas a 2 decimales, ej: "20.35" */
+/** Redondea un string opcional de horas a 2 decimales, ej: "20,35" -> "20.35" */
 function formatHours(val: string | null): string {
-  const num = parseFloat(val || '0');
-  return isNaN(num) ? '0.00' : num.toFixed(2);
+  const num = parseHoras(val);
+  return num.toFixed(2);
 }
 
 /** Detecta fallos de red (sin respuesta del servidor) y devuelve un mensaje accionable. */
@@ -312,25 +313,25 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   // Calculate totals (rounded to 2 decimals) — solo el equipo regular;
   // las horas de los asesores comerciales se muestran en su propia sección.
   const totalHorasAprobadas = Number(regularTeam.reduce((sum, member) => {
-    const val = parseFloat(member.horas_aprobadas || '0');
-    return sum + (isNaN(val) ? 0 : val);
+    const val = parseHoras(member.horas_aprobadas);
+    return sum + (Number.isFinite(val) ? val : 0);
   }, 0).toFixed(2));
 
   const totalHorasNoAprobadas = Number(regularTeam.reduce((sum, member) => {
-    const val = parseFloat(member.no_aprobadas || '0');
-    return sum + (isNaN(val) ? 0 : val);
+    const val = parseHoras(member.no_aprobadas);
+    return sum + (Number.isFinite(val) ? val : 0);
   }, 0).toFixed(2));
 
   // Members who have NOT reached 100 approved hours
   const sin100Horas = regularTeam.filter((member) => {
-    const val = parseFloat(member.horas_aprobadas || '0');
-    return isNaN(val) || val < 100;
+    const val = parseHoras(member.horas_aprobadas);
+    return !Number.isFinite(val) || val < 100;
   });
 
   // Members who HAVE reached 100 approved hours
   const con100Horas = regularTeam.filter((member) => {
-    const val = parseFloat(member.horas_aprobadas || '0');
-    return !isNaN(val) && val >= 100;
+    const val = parseHoras(member.horas_aprobadas);
+    return Number.isFinite(val) && val >= 100;
   });
 
   return {
@@ -1244,8 +1245,8 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
   // La alerta urgente solo aplica a agentes CON flag bloqueante Y con 100 horas
   // aprobadas o más: los agentes por debajo de 100 h NO disparan la alerta.
   const flaggedMembers = regularTeam.filter((m) => {
-    const horas = parseFloat(m.horas_aprobadas || '0');
-    return !isNaN(horas) && horas >= 100 && isBlockingFlag(m.flag);
+    const horas = parseHoras(m.horas_aprobadas);
+    return Number.isFinite(horas) && horas >= 100 && isBlockingFlag(m.flag);
   });
   const hasFlags = flaggedMembers.length > 0;
 
@@ -1565,7 +1566,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                     {member.flag ? ` · ${member.flag}` : ''}
                   </span>
                 </div>
-                <span className="chip amber">Faltan {(100 - (parseFloat(member.horas_aprobadas || '0') || 0)).toFixed(2)} h</span>
+                <span className="chip amber">Faltan {(100 - parseHoras(member.horas_aprobadas)).toFixed(2)} h</span>
               </div>
             ))}
           </div>
@@ -2463,7 +2464,7 @@ function GlobalSection() {
   };
 
   const renderAgentRow = (m: EquipoMemberGlobal) => {
-    const horasNum = parseFloat(m.horas_aprobadas || '0') || 0;
+    const horasNum = parseHoras(m.horas_aprobadas);
     const showAlert = horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
     const isSaving = !!saving[m.nombre];
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
