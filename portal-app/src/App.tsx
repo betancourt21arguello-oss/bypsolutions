@@ -333,6 +333,8 @@ interface AsesorComercialAsignado {
   dias_con_produccion: number | null;
   empresa_id: string | null;
   fecha: string | null;
+  /** Minutos de ajuste manual del mes actual (zona Caracas). Default 0. */
+  ajuste_manual_minutos: number | null;
 }
 
 /**
@@ -1885,28 +1887,31 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
             </a>
           </div>
           <div>
-            {asesoresAsignados.map((member, idx) => {
-              const horasHoy = Number(member.horas_del_dia) || 0;
-              const totalHoras = Number(member.total_horas) || 0;
-              const promedioDia = Number(member.promedio_14d) || 0;
-              const haLogueadoHoy = horasHoy > 0;
-              return (
-                <div key={member.nombre_comercio} className="lead">
-                  <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
-                  <div className="meta">
-                    <b>{member.nombre_comercio}</b>
-                    <span>
-                      {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'}
-                      · total {totalHoras.toFixed(2)} h
-                      · promedio {promedioDia.toFixed(2)} h/día
-                    </span>
-                    <span className={`chip ${haLogueadoHoy ? 'green' : 'rose'}`}>
-                      {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
-                    </span>
-                  </div>
+          {asesoresAsignados.map((member, idx) => {
+            const horasHoy = Number(member.horas_del_dia) || 0;
+            const totalHoras = Number(member.total_horas) || 0;
+            const promedioDia = Number(member.promedio_14d) || 0;
+            const ajusteMinutos = Number(member.ajuste_manual_minutos) || 0;
+            const totalHorasConAjuste = totalHoras + ajusteMinutos / 60;
+            const haLogueadoHoy = horasHoy > 0;
+            return (
+              <div key={member.nombre_comercio} className="lead">
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
+                <div className="meta">
+                  <b>{member.nombre_comercio}</b>
+                  <span>
+                    {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'}
+                    · total {totalHorasConAjuste.toFixed(2)} h
+                    {ajusteMinutos > 0 ? `· +${ajusteMinutos.toFixed(0)} min` : ''}
+                    · promedio {promedioDia.toFixed(2)} h/día
+                  </span>
+                  <span className={`chip ${haLogueadoHoy ? 'green' : 'rose'}`}>
+                    {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
+                  </span>
                 </div>
-              );
-            })}
+              </div>
+            );
+          })}
           </div>
         </div>
       )}
