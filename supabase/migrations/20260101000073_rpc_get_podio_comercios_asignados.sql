@@ -30,7 +30,7 @@ RETURNS TABLE (
   mejor_dia_horas      numeric,
   mejor_dia_fecha      date,
   dias_con_produccion  integer,
-  empresa_id           uuid,
+  empresa_id           text,
   fecha                date
 )
 LANGUAGE plpgsql

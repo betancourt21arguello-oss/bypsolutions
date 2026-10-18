@@ -262,3 +262,23 @@
 [2026-10-18T01:00:06.379Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
 [2026-10-18T01:00:06.381Z]    -> upsert 0 filas en minute_scrapper
 [2026-10-18T01:00:06.381Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-18T01:02:33.410Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-18T01:02:33.412Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-18T01:03:35.998Z]    -> upsert 115 filas en minute_scrapper
+[2026-10-18T01:03:35.999Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-18T01:05:57.328Z]    Datoric Commercial - LATAM: 47 sesiones, 47 videos, 11 dias con actividad
+[2026-10-18T01:05:57.462Z]    OK asesor.comercial14@empowerlinkbpo.net: 47 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-18T01:05:58.735Z]    -> upsert 58 filas en minute_scrapper
+[2026-10-18T01:06:02.415Z] -> asesor.comercial15@empowerlinkbpo.com
+[2026-10-18T01:07:28.764Z]    Datoric Commercial - LATAM: 46 sesiones, 46 videos, 12 dias con actividad
+[2026-10-18T01:07:28.765Z]    OK asesor.comercial15@empowerlinkbpo.net: 46 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-18T01:07:29.351Z]    -> upsert 58 filas en minute_scrapper
+[2026-10-18T01:07:29.507Z] -> asesor.comercial16@empowerlinkbpo.com
+[2026-10-18T01:07:30.935Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-18T01:07:30.936Z]    OK asesor.comercial16@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-18T01:07:30.936Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-18T01:07:30.937Z] -> asesor.comercial17@empowerlinkbpo.com
+[2026-10-18T01:09:25.711Z]    Datoric Commercial - LATAM: 88 sesiones, 88 videos, 14 dias con actividad
+[2026-10-18T01:09:25.712Z]    OK asesor.comercial17@empowerlinkbpo.net: 88 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-18T01:09:26.721Z]    -> upsert 102 filas en minute_scrapper
+[2026-10-18T01:09:26.737Z] fin. filas procesadas: 333
