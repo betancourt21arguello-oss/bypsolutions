@@ -24,6 +24,8 @@
 /aitrainer/media/* /aitrainer/media/:splat 200
 
 # ---------- PORTAL APP (Reclutadores) ----------
+# Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
+/portal-app/assets/* /portal-app/assets/:splat 200
 /portal-app /portal-app/index.html 200
 
 # El portal-app es una SPA sin router: toda subruta cae en su index.html.
