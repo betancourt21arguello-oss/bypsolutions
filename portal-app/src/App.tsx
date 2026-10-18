@@ -74,13 +74,6 @@ import {
 import MaterialesGuias from './components/MaterialesGuias';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
-import { useMinuteHoy } from './hooks/useMinuteHoy';
-import {
-  lineaMinute,
-  mapPorPosicion,
-  posicionDeNombre,
-  type MinuteDia,
-} from './lib/minute';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
@@ -170,12 +163,6 @@ function isBlockingFlag(flag: string | null): boolean {
 // en su propia sección "Asesores Comerciales activos" y solo con su número.
 function isAsesorComercial(nombre: string | null | undefined): boolean {
   return !!nombre && nombre.trim().toLowerCase().startsWith('asesor comercial');
-}
-
-// "Asesor Comercial 001" → "001". Si no tiene número, devuelve el nombre tal cual.
-function asesorShortName(nombre: string): string {
-  const match = nombre.trim().match(/(\d+)\s*$/);
-  return match ? match[1] : nombre.trim();
 }
 
 interface Leader {
@@ -298,20 +285,9 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     fetchTeam();
   }, [recruiterId]);
 
-  // Los placeholders "Asesor Comercial 001/002/..." no forman parte de
-  // "Mi equipo": se listan aparte en la sección "Asesores Comerciales
-  // activos" mostrando únicamente su número (001, 002, ...).
   const regularTeam = team.filter((m) => !isAsesorComercial(m.nombre));
-  const asesoresComerciales = team
-    .filter((m) => isAsesorComercial(m.nombre))
-    .sort((a, b) => {
-      const na = parseInt(asesorShortName(a.nombre), 10) || 0;
-      const nb = parseInt(asesorShortName(b.nombre), 10) || 0;
-      return na - nb || a.nombre.localeCompare(b.nombre);
-    });
 
-  // Calculate totals (rounded to 2 decimals) — solo el equipo regular;
-  // las horas de los asesores comerciales se muestran en su propia sección.
+  // Calculate totals (rounded to 2 decimals) — solo el equipo regular.
   const totalHorasAprobadas = Number(regularTeam.reduce((sum, member) => {
     const val = parseHoras(member.horas_aprobadas);
     return sum + (Number.isFinite(val) ? val : 0);
@@ -337,7 +313,6 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   return {
     team,
     regularTeam,
-    asesoresComerciales,
     loading,
     error,
     totalHorasAprobadas,
@@ -345,6 +320,62 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     sin100Horas,
     con100Horas,
   };
+}
+
+interface AsesorComercialAsignado {
+  nombre_comercio: string;
+  supervisor_nombre: string;
+  horas_del_dia: number | null;
+  total_horas: number | null;
+  promedio_14d: number | null;
+  mejor_dia_horas: number | null;
+  mejor_dia_fecha: string | null;
+  dias_con_produccion: number | null;
+  empresa_id: string | null;
+  fecha: string | null;
+}
+
+/**
+ * Lee los comercios asignados a un supervisor vía la RPC SECURITY DEFINER
+ * get_podio_comercios_asignados (migracion ...0073). Devuelve solo los comercios
+ * cuyo supervisor_id coincide con el reclutador autenticado (user.id). Sin
+ * supervisor asignado no aparece para nadie.
+ */
+function useAsesoresComercialesAsignados(recruiterId: string | undefined) {
+  const [data, setData] = useState<AsesorComercialAsignado[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancel = false;
+    const load = async () => {
+      if (!recruiterId) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const { data: rpcData, error } = await supabase.rpc(
+          'get_podio_comercios_asignados',
+          { p_supervisor_id: recruiterId }
+        );
+        if (cancel) return;
+        if (error) throw error;
+        setData((rpcData || []) as AsesorComercialAsignado[]);
+      } catch (err: any) {
+        setError(err.message || 'Error al cargar asesores comerciales');
+        if (!cancel) setData([]);
+      } finally {
+        if (!cancel) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancel = true;
+    };
+  }, [recruiterId]);
+
+  return { data, loading, error };
 }
 
 type EstadoAgente = 'inactivo' | 'debe entregar headmount' | 'en proceso' | 'activo';
@@ -1121,7 +1152,6 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
   const { leaders } = useLeaderboard();
   const {
     regularTeam,
-    asesoresComerciales,
     loading: teamLoading,
     error: teamError,
     totalHorasAprobadas,
@@ -1129,6 +1159,14 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
     sin100Horas,
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
+  // ASESORES COMERCIALES ASIGNADOS: filas de podio_comercios con supervisor
+  // asignado en podio_comercios_asignado (solo las que tienen supervisor). No
+  // son los placeholders "Asesor Comercial NNN" de get_equipo.
+  const {
+    data: asesoresAsignados,
+    loading: asesoresLoading,
+    error: asesoresError,
+  } = useAsesoresComercialesAsignados(user.id);
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
@@ -1153,26 +1191,6 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
   // contra el global. El hook solo lee las dos fuentes de datos de HOY.
   const { data: loginHoy, loading: loginLoading } = useLoginHoy();
   const { team: equipoGlobal } = useEquipoGlobal();
-  // MINUTE: minutos/videos de cada "Asesor Comercial NNN" (get_minute_dia).
-  // Degrada a [] sin romper el panel: si no hay dato, la fila lo dice.
-  const { data: minuteHoy } = useMinuteHoy();
-  const minuteMap = useMemo(
-    () => mapPorPosicion(minuteHoy.filas),
-    [minuteHoy.filas]
-  );
-  // El resumen va arriba porque el número que decide es "¿cuántos MOVEIERON?",
-  // y la cobertura del scrape (06:00-21:00) es la condición de comparabilidad.
-  const resumenMinute = useMemo(() => {
-    const conDatos = minuteHoy.filas.filter((m) => m.videos > 0 || m.minutos > 0);
-    const flagged = conDatos.reduce((s, m) => s + m.flagged, 0);
-    return {
-      ok: minuteHoy.ok,
-      conActividad: conDatos.length,
-      total: minuteHoy.filas.length,
-      minutos: Math.round(conDatos.reduce((s, m) => s + m.minutos, 0) * 100) / 100,
-      flagged,
-    };
-  }, [minuteHoy.filas, minuteHoy.ok]);
   const loginMap = useMemo(() => {
     const headmount = cruzarHeadmount(
       regularTeam.map((m) => m.nombre),
@@ -1315,7 +1333,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
     }
   };
 
-  if (loading || teamLoading) {
+  if (loading || teamLoading || asesoresLoading) {
     return (
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="kpis">
@@ -1846,74 +1864,44 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
         <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
 
-      {asesoresComerciales.length > 0 && (
+      {asesoresAsignados.length > 0 && (
         <div className="panel glass">
           <div className="panel-head">
             <h3>Asesores Comerciales activos</h3>
             <span className="text-xs font-medium px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
-              {asesoresComerciales.length} activos
+              {asesoresAsignados.length} activos
             </span>
           </div>
-          {/* Resumen de Minute. Solo se pinta si la RPC respondió: un "0/6" sin
-              dato se lee como "no movió nadie", que es justo lo que NO sabemos. */}
-          {resumenMinute.ok && resumenMinute.total > 0 && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3 text-[11px] text-slate-500">
-              <span>
-                <b className="text-slate-700">{resumenMinute.conActividad}</b> de{' '}
-                {resumenMinute.total} con actividad hoy en Minute
-              </span>
-              <span className="text-slate-400">
-                {(resumenMinute.minutos / 60).toFixed(1).replace('.', ',')} h de video
-                {resumenMinute.flagged > 0 ? ` · ${resumenMinute.flagged} marcado${resumenMinute.flagged === 1 ? '' : 's'}` : ''}
-              </span>
-              {/* La cobertura del scrape es la condición de comparabilidad: entre
-                  las 21:00 y las 06:00 no se recoge nada, así que un 0 a esa hora
-                  no significa que no se haya trabajado. */}
-              <span className="text-slate-400" title="El scraper corre de 06:00 a 21:00 (America/Caracas). Fuera de esa franja no hay lectura: un 0 significa 'sin lectura', no 'no trabajó'.">
-                · cobertura 06:00–21:00
-              </span>
-            </div>
-          )}
           <div>
-            {asesoresComerciales.map((member, idx) => {
-              // El cruce es por NÚMERO de puesto, nunca por texto: "Asesor
-              // Comercial" (el 001) y "Asesor Comercial 001" son la misma fila.
-              const pos = posicionDeNombre(member.nombre);
-              const minuto: MinuteDia | undefined =
-                pos != null ? minuteMap.get(pos) : undefined;
+            {asesoresAsignados.map((member, idx) => {
+              const horasHoy = Number(member.horas_del_dia) || 0;
+              const totalHoras = Number(member.total_horas) || 0;
+              const promedioDia = Number(member.promedio_14d) || 0;
+              const haLogueadoHoy = horasHoy > 0;
               return (
-              <div key={member.nombre} className="lead">
-                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
-                <div className="meta">
-                  {/* Los asesores comerciales no aparecen en el podio, por eso no enlazan a él. */}
-                  <b>{asesorShortName(member.nombre)}</b>
-                  <span>
-                    {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
-                    {member.no_aprobadas ? ` · ${formatHours(member.no_aprobadas)} h no aprobadas` : ''}
-                    {member.flag ? ` · ${member.flag}` : ''}
-                  </span>
-                  {/* La línea de Minute. Tres estados distintos y deliberados:
-                      con datos / con datos y cero (SÍ sabemos que no produjo) /
-                      sin cuenta ("Sin dato", que NO es lo mismo que no trabajar). */}
-                  {resumenMinute.ok && minuto !== undefined && (
-                    <span className="block mt-0.5 text-violet-600">
-                      · {lineaMinute(minuto)}
+                <div key={member.nombre_comercio} className="lead">
+                  <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
+                  <div className="meta">
+                    <b>{member.nombre_comercio}</b>
+                    <span>
+                      {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'}
+                      · total {totalHoras.toFixed(2)} h
+                      · promedio {promedioDia.toFixed(2)} h/día
                     </span>
-                  )}
+                    <span className={`chip ${haLogueadoHoy ? 'green' : 'rose'}`}>
+                      {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
+                    </span>
+                  </div>
                 </div>
-                <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
-                  {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
-                </span>
-              </div>
               );
             })}
           </div>
         </div>
       )}
 
-      {(error || teamError) && (
+      {(error || teamError || asesoresError) && (
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
-          <p className="text-sm text-rose-700">{error || teamError}</p>
+          <p className="text-sm text-rose-700">{error || teamError || asesoresError}</p>
         </div>
       )}
 
