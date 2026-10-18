@@ -72,7 +72,7 @@ export function computeActivacion(
 
     const horasAprobadasNum = parseFloat(m.horasAprobadas || '0') || 0;
     const tieneHistorial = diasUltimos14.length > 0 || horasAprobadasNum > 0;
-    const deberiaSerActivo = horasUltimos3Dias > 0 || horasHoy > 0 || horasSemanaActual > 0;
+    const deberiaSerActivo = horasUltimos7Dias > 0;
     const deberiaSerInactivo = horasUltimos7Dias === 0 && tieneHistorial;
 
     let estadoSugerido: string | null = null;
@@ -82,13 +82,7 @@ export function computeActivacion(
     if (deberiaSerActivo) {
       estadoSugerido = 'activo';
       headmountSugerido = true;
-      if (horasUltimos3Dias > 0) {
-        razon = `Tiene ${horasUltimos3Dias.toFixed(1)}h aprobadas en los últimos 3 días`;
-      } else if (horasHoy > 0) {
-        razon = `Tiene ${horasHoy.toFixed(1)}h hoy`;
-      } else {
-        razon = `Tiene ${horasSemanaActual.toFixed(1)}h esta semana`;
-      }
+      razon = `Tiene ${horasUltimos7Dias.toFixed(1)}h producidas en los últimos 7 días`;
     } else if (deberiaSerInactivo) {
       estadoSugerido = 'debe entregar headmount';
       headmountSugerido = false;

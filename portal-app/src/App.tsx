@@ -349,14 +349,19 @@ function useAsesoresComercialesAsignados(recruiterId: string | undefined) {
   useEffect(() => {
     let cancel = false;
     const load = async () => {
-      if (!recruiterId) {
+      if (!supabase) {
+        setError('Supabase no inicializado');
+        setLoading(false);
+        return;
+      }
+      if (!recruiterId || !recruiterId.trim()) {
         setLoading(false);
         return;
       }
       try {
         const { data: rpcData, error } = await supabase.rpc(
           'get_podio_comercios_asignados',
-          { p_supervisor_id: recruiterId }
+          { p_supervisor_id: recruiterId.trim() }
         );
         if (cancel) return;
         if (error) throw error;
@@ -1871,6 +1876,13 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
             <span className="text-xs font-medium px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
               {asesoresAsignados.length} activos
             </span>
+            <a
+              href="https://bypsolutionsbpo.com/aitrainer/podio/empresas/"
+              className="text-xs font-medium text-rose-400 hover:text-rose-300 underline underline-offset-4"
+              title="Abrir Podio Empresas"
+            >
+              Podio Empresas →
+            </a>
           </div>
           <div>
             {asesoresAsignados.map((member, idx) => {
@@ -2980,7 +2992,7 @@ function GlobalSection() {
           <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Auto-activación por horas</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
-              Se actualizarán <b>{autoCambios.length}</b> agentes basándose en las horas aprobadas de los últimos días.
+              Se actualizarán <b>{autoCambios.length}</b> agentes basándose en las horas producidas de los últimos 7 días según el podio.
             </p>
             <div style={{ maxHeight: 320, overflowY: 'auto', marginBottom: 14 }}>
               {autoCambios.map(c => (
