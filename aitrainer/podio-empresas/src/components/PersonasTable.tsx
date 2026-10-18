@@ -4,14 +4,10 @@ import { Clock } from "lucide-react";
 
 interface PersonasTableProps {
   personas: PersonaAgregada[];
-  onGuardarAjuste: (nombre: string, minutos: number) => void;
-  guardando?: string | null;
 }
 
 export default function PersonasTable({
   personas,
-  onGuardarAjuste,
-  guardando = null,
 }: PersonasTableProps) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
@@ -31,7 +27,6 @@ export default function PersonasTable({
               <th className="py-3 px-4 w-10 text-center">#</th>
               <th className="py-3 px-4">Persona</th>
               <th className="py-3 px-4 text-right">Horas</th>
-              <th className="py-3 px-4 text-right">Ajuste (min)</th>
               <th className="py-3 px-4 text-right">Pagar ($3/h)</th>
               <th className="py-3 px-4 text-right">Prom./día</th>
             </tr>
@@ -63,34 +58,6 @@ export default function PersonasTable({
                   <span className="text-[13px] font-black font-mono text-slate-900">
                     {formatearHoras(p.horasPagadas)}
                   </span>
-                  {p.ajusteManualMinutos > 0 && (
-                    <span className="text-[10px] text-blue-600 font-mono ml-1 block">
-                      +{p.ajusteManualMinutos} min
-                    </span>
-                  )}
-                </td>
-                <td className="py-3 px-4 text-right">
-                  {guardando === p.nombre ? (
-                    <span className="text-[10px] text-slate-400">guardando…</span>
-                  ) : (
-                    <input
-                      defaultValue={p.ajusteManualMinutos}
-                      onBlur={(e) =>
-                        onGuardarAjuste(p.nombre, Math.max(0, Number(e.target.value) || 0))
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          (e.target as HTMLInputElement).blur();
-                        }
-                      }}
-                      step="0.01"
-                      min="0"
-                      disabled={guardando === p.nombre}
-                      className={`w-16 text-[11px] font-mono text-right border border-slate-200 rounded-lg px-2 py-1 focus:ring-1 focus:ring-blue-500 outline-none transition-all ${
-                        p.ajusteManualMinutos > 0 ? "bg-amber-50" : ""
-                      }`}
-                    />
-                  )}
                 </td>
                 <td className="py-3 px-4 text-right">
                   <span className="text-[12px] font-bold font-mono text-emerald-700">
@@ -104,7 +71,7 @@ export default function PersonasTable({
             ))}
             {personas.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-12 text-center text-slate-400 text-xs italic">
+                <td colSpan={5} className="py-12 text-center text-slate-400 text-xs italic">
                   No hay personas registradas.
                 </td>
               </tr>
