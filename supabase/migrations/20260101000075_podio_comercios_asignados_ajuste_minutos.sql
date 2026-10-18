@@ -49,7 +49,8 @@ BEGIN
     COALESCE(am.ajuste_manual_minutos, 0) AS ajuste_manual_minutos
   FROM public.podio_comercios_asignado a
   JOIN LATERAL (
-    SELECT *
+    SELECT nombre, fecha, created_at, horas_del_dia, total_horas, promedio_14d,
+           mejor_dia_horas, mejor_dia_fecha, dias_con_produccion, empresa_id
     FROM public.podio_comercios pc2
     WHERE pc2.nombre = a.nombre_comercio
     ORDER BY pc2.fecha DESC NULLS LAST, pc2.created_at DESC NULLS LAST
