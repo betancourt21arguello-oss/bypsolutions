@@ -120,11 +120,18 @@ export interface PersonaAgregada {
   clasificacion?: string | null;
   ultimaFecha: string;
   sparkline: { fecha: string; horas: number }[];
+  /** Minutos de ajuste manual del mes actual (zona Caracas). Default 0. */
+  ajusteManualMinutos: number;
+  /** Horas del scraper + ajusteManualMinutos/60. Es lo que se paga. */
+  horasPagadas: number;
   pago: number;
   promedioDia: number;
 }
 
-export function agregarPorPersona(filas: ComercioRow[]): PersonaAgregada[] {
+export function agregarPorPersona(
+  filas: ComercioRow[],
+  ajustesMinutos: Map<string, number> = new Map()
+): PersonaAgregada[] {
   const porPersona = new Map<string, { horas: number; filas: ComercioRow[] }>();
   let ultimaFecha = "";
 
@@ -153,7 +160,9 @@ export function agregarPorPersona(filas: ComercioRow[]): PersonaAgregada[] {
       .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
     const horas = datos.horas;
-    const pago = horas * TARIFA_EMPRESA;
+    const ajusteMinutos = ajustesMinutos.get(nombre) ?? 0;
+    const horasPagadas = horas + ajusteMinutos / 60;
+    const pago = horasPagadas * TARIFA_EMPRESA;
     const promedioDia = horas / 14;
 
     resultados.push({
@@ -164,6 +173,8 @@ export function agregarPorPersona(filas: ComercioRow[]): PersonaAgregada[] {
       clasificacion: datos.filas[0]?.clasificacion ?? null,
       ultimaFecha,
       sparkline,
+      ajusteManualMinutos: ajusteMinutos,
+      horasPagadas,
       pago,
       promedioDia,
     });

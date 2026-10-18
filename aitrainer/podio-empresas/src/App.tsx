@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import {
   fetchComerciosRows,
   fetchCalidadRows,
+  fetchAjustesManuales,
+  guardarAjusteManual,
   supabase,
   TARIFA_EMPRESA,
 } from "./supabase";
@@ -24,17 +26,27 @@ export default function App() {
   const [medida, setMedida] = useState<"prod" | "apr">("prod");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [ajustesMap, setAjustesMap] = useState<Map<string, number>>(new Map());
+  const [guardando, setGuardando] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [rows, cal] = await Promise.all([
+      const [rows, cal, ajustesRows] = await Promise.all([
         fetchComerciosRows({ medida, dias: 14 }),
         fetchCalidadRows(undefined, 14),
+        fetchAjustesManuales(),
       ]);
       setFilas(rows);
       setCalidad(cal);
+
+      const map = new Map<string, number>();
+      for (const a of ajustesRows) {
+        const prev = map.get(a.nombre) ?? 0;
+        map.set(a.nombre, prev + Number(a.ajuste_manual_minutos ?? 0));
+      }
+      setAjustesMap(map);
     } catch (err: any) {
       setError(err.message || "Error cargando datos");
     } finally {
@@ -46,12 +58,27 @@ export default function App() {
     loadData();
   }, [loadData]);
 
-  const personas = agregarPorPersona(filas);
+  const personas = agregarPorPersona(filas, ajustesMap);
   const top3 = personas.slice(0, 3);
   const medidaLabel = MEDIDA_LABELS[medida];
 
   const manejarCambioMedida = (nueva: "prod" | "apr") => {
     setMedida(nueva);
+  };
+
+  const handleGuardarAjuste = async (nombre: string, minutos: number) => {
+    setGuardando(nombre);
+    const { ok, error } = await guardarAjusteManual(nombre, minutos);
+    if (ok) {
+      setAjustesMap((prev) => {
+        const n = new Map(prev);
+        n.set(nombre, minutos);
+        return n;
+      });
+    } else {
+      setError("No se pudo guardar el ajuste: " + error);
+    }
+    setGuardando(null);
   };
 
   if (loading) {
@@ -138,7 +165,11 @@ export default function App() {
         {personas.length > 0 && <TopPodio top3={top3} />}
 
         {/* Tabla de personas */}
-        <PersonasTable personas={personas} />
+        <PersonasTable
+          personas={personas}
+          onGuardarAjuste={handleGuardarAjuste}
+          guardando={guardando}
+        />
 
         {/* Alertas de calidad */}
         <CalidadAlertas alertas={calidad} />

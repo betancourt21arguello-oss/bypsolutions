@@ -224,3 +224,65 @@ export const fetchCalidadContextos = async (): Promise<string[]> => {
     return [];
   }
 };
+
+/**
+ * Ajuste manual de minutos para una persona del podio/empresas (mes actual,
+ * zona Caracas). Lee todas las filas del mes actual de public.ajustes_manuales
+ * via la RPC SECURITY DEFINER get_podio_ajustes_manuales.
+ */
+export interface AjusteManual {
+  id: string;
+  nombre: string;
+  ajuste_manual_monto: number;
+  ajuste_manual_minutos: number;
+  ajuste_manual_concepto: string;
+  ajuste_manual_fecha: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export const fetchAjustesManuales = async (): Promise<AjusteManual[]> => {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.rpc("get_podio_ajustes_manuales");
+    if (error) {
+      console.warn(
+        "[podio-empresas] get_podio_ajustes_manuales no disponible:",
+        error.message
+      );
+      return [];
+    }
+    return (data || []) as AjusteManual[];
+  } catch (e) {
+    console.warn("[podio-empresas] no se pudieron cargar los ajustes manuales:", e);
+    return [];
+  }
+};
+
+/**
+ * Guarda (inserta o actualiza el mes actual) el ajuste manual de minutos de
+ * una persona via la RPC SECURITY DEFINER guardar_ajuste_manual_podio.
+ */
+export const guardarAjusteManual = async (
+  nombre: string,
+  minutos: number,
+  concepto = "Ajuste manual minutos (podio empresas)"
+): Promise<{ ok: boolean; error?: string }> => {
+  if (!supabase) {
+    return { ok: false, error: "Faltan credenciales de Supabase" };
+  }
+  try {
+    const { error } = await supabase.rpc("guardar_ajuste_manual_podio", {
+      p_nombre: nombre,
+      p_minutos: minutos,
+      p_concepto: concepto,
+    });
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e.message || "Error guardando ajuste manual" };
+  }
+};
+
