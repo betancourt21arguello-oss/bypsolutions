@@ -19,4 +19,8 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
   },
+  // Lee el .env de la raiz del repo (ahí viven VITE_SUPABASE_URL y
+  // VITE_SUPABASE_ANON_KEY). Sin esto, vite busca .env dentro de
+  // aitrainer/podio-empresas/ y no lo encuentra, dejando supabase en null.
+  envDir: path.resolve(__dirname, "../../"),
 });
