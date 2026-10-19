@@ -702,8 +702,8 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 .lead { display: flex; align-items: center; gap: 13px; padding: 13px 4px; border-bottom: 1px solid var(--border); }
 .lead:last-child { border-bottom: none; padding-bottom: 2px; }
 .lead .meta { flex: 1; min-width: 0; }
-.lead .meta b { font-size: 14px; display: block; }
-.lead .meta span { font-size: 12px; color: var(--text-3); }
+.lead .meta b { font-size: 14px; display: block; white-space: normal; word-break: break-word; line-height: 1.25; }
+.lead .meta span { font-size: 12px; color: var(--text-3); white-space: normal; word-break: break-word; }
 .lead .btn-ghost { min-height: 36px; padding: 7px 13px; flex-shrink: 0; }
 
 /* Chips agrupados de una fila .lead (login de hoy + estado del flags).
@@ -723,6 +723,19 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   .lead .meta span { white-space: normal; word-break: break-word; }
   .lead-chips { width: 100%; justify-content: flex-start; padding-left: 0; order: 3; }
   .lead .av2 { order: 1; margin-bottom: 4px; }
+}
+
+/* Search row de Mi equipo — propio y visible por encima de la lista. */
+.search-row {
+  margin: 10px 0 0;
+  padding: 0 4px;
+}
+.search-row input {
+  height: 42px;
+}
+@media (max-width: 560px) {
+  .search-row { margin: 8px 0 0; padding: 0 2px; }
+  .search-row input { height: 40px; font-size: 15px; } /* iOS no hace zoom al enfocar */
 }
 
 /* Pie de la tarjeta de login: declara el denominador. Sin el, "sin login: 3"

@@ -990,30 +990,6 @@ function EquipoPreview({
       <div className="panel-head">
         <h3>Mi equipo</h3>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar agente..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition-colors"
-              style={{
-                borderColor: 'var(--border)',
-                color: 'var(--text)',
-                background: 'var(--surface)',
-              }}
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-text"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
-          </div>
           {pagosOk && faltanPago > 0 && (
             <span
               className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100"
@@ -1033,6 +1009,32 @@ function EquipoPreview({
               aria-expanded={expanded}
             >
               {expanded ? 'Ver menos' : `Ver todos (${sorted.length})`}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="search-row">
+        <div className="relative w-full">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar agente por nombre..."
+            className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-surface text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent/30 transition-colors"
+            style={{
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+              background: 'var(--surface)',
+            }}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-text"
+            >
+              <X className="w-3 h-3" />
             </button>
           )}
         </div>
