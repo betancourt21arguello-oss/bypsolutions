@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   fetchComerciosRows,
   fetchCalidadRows,
+  fetchAjustesManuales,
   supabase,
   TARIFA_EMPRESA,
 } from "./supabase";
@@ -21,6 +22,7 @@ const MEDIDA_LABELS: Record<string, string> = {
 export default function App() {
   const [filas, setFilas] = useState<ComercioRow[]>([]);
   const [calidad, setCalidad] = useState<any[]>([]);
+  const [ajustes, setAjustes] = useState<Record<string, number>>({});
   const [medida, setMedida] = useState<"prod" | "apr">("prod");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -29,12 +31,18 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [rows, cal] = await Promise.all([
+      const [rows, cal, aj] = await Promise.all([
         fetchComerciosRows({ medida, dias: 14 }),
         fetchCalidadRows(undefined, 14),
+        fetchAjustesManuales(),
       ]);
       setFilas(rows);
       setCalidad(cal);
+      const mapa: Record<string, number> = {};
+      for (const a of aj) {
+        mapa[a.nombre] = Number(a.ajuste_manual_minutos || 0);
+      }
+      setAjustes(mapa);
     } catch (err: any) {
       setError(err.message || "Error cargando datos");
     } finally {
@@ -46,7 +54,7 @@ export default function App() {
     loadData();
   }, [loadData]);
 
-  const personas = agregarPorPersona(filas);
+  const personas = agregarPorPersona(filas, ajustes);
   const top3 = personas.slice(0, 3);
   const medidaLabel = MEDIDA_LABELS[medida];
 

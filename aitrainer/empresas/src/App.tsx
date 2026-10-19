@@ -192,7 +192,7 @@ export default function App() {
                   <thead>
                     <tr>
                       <th>Asesor</th>
-                      <th className="r">Aprobadas</th>
+                      <th className="r">Horas</th>
                       <th className="r">Rechazadas</th>
                       <th className="r">En espera</th>
                     </tr>
@@ -201,7 +201,7 @@ export default function App() {
                     {c.equipo.map((p) => (
                       <tr key={p.nombre}>
                         <td>{p.nombre}</td>
-                        <td className="r">{h(p.horasAprobadas)}</td>
+                        <td className="r">{h(p.horasTotales)}</td>
                         <td className="r">{h(p.horasRechazadas)}</td>
                         <td className="r">{h(p.horasEspera)}</td>
                       </tr>

@@ -37,7 +37,7 @@ export default function TopPodio({ top3 }: TopPodioProps) {
               <div className="grid grid-cols-2 gap-2 pt-2 border-t border-current/20">
                 <div>
                   <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Horas</div>
-                  <div className="text-lg font-black font-mono text-slate-900">{formatearHoras(p.horas)}</div>
+                  <div className="text-lg font-black font-mono text-slate-900">{formatearHoras(p.horasPagadas)}</div>
                 </div>
                 <div className="text-right">
                   <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Pagar</div>

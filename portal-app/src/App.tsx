@@ -77,8 +77,8 @@ import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
-const BUILD_VERSION = '2026-09-22-v3.6';
-const APP_VERSION = '3.6';
+const BUILD_VERSION = '2026-10-19-v3.7';
+const APP_VERSION = '3.7';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);

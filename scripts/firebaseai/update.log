@@ -575,3 +575,47 @@ salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp sol
 tiempo: 23.9 s
 
 === 2026-10-17 07:56:02 fin (exit 0) ===
+=== 2026-10-18 07:30:02 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 0 videos / 0 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 124  (con grabaciones: 0)
+sesiones de video: 0  ->  aprobadas: 0 | marcadas: 0
+horas grabadas: 0 h (0 min)
+archivos/videos con metadatos: 0
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 21.1 s
+
+=== 2026-10-18 07:30:02 fin (exit 0) ===
+=== 2026-10-19 07:30:02 inicio (files=25) ===
+• residencial@bypsolutionsbpo.com ... OK  uid=c4ak1dmhxDSVqqkXlh8AhNNCKN53  -> Datoric - Residential - Western [member] 0 videos / 0 h  |  Perle - Residential LATAM [member] 0 videos / 0 h
+• asesor.comercial@empowerlinkbpo.net ... OK  uid=V4V4LXD7PsYiZRwATqUwfXMfdM63  -> Datoric Commercial - LATAM [member] 0 videos / 0 h
+• sondeando productos Firebase (Realtime DB / Firestore / Storage) ...
+  Realtime Database: NO EXISTE (404)
+  Cloud Firestore:   NO EXISTE
+   Cloud Storage:     NO EXISTE
+
+==================== RESUMEN ====================
+cuentas: 2/2 con login OK
+organizaciones: 3
+tareas catalogadas: 124  (con grabaciones: 0)
+sesiones de video: 0  ->  aprobadas: 0 | marcadas: 0
+horas grabadas: 0 h (0 min)
+archivos/videos con metadatos: 0
+usuarios de organizacion listados: 0  (requiere rol admin de la organizacion)
+endpoints admin: 0 disponibles, 21 bloqueados por rol
+
+salida: D:\crm byp solutions\public\firebaseai\data  (+ espejo en D:\crm byp solutions\dist\firebaseai\data)
+tiempo: 19.5 s
+
+=== 2026-10-19 07:30:02 fin (exit 0) ===

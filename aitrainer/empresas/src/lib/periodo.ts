@@ -123,12 +123,18 @@ export function cifras(rows: AsesorRow[], per: string): Cifras {
 
   const equipo = rows
     .filter((r) => r.row_type === "persona" && r.nombre)
-    .map((r) => ({
-      nombre: r.nombre!,
-      horasAprobadas: n(r.horas_aprobadas),
-      horasRechazadas: n(r.horas_rechazadas),
-      horasEspera: n(r.horas_en_espera),
-    }))
+    .map((r) => {
+      const base = n(r.horas_aprobadas);
+      const ajusteMin = n(r.ajuste_manual_minutos);
+      return {
+        nombre: r.nombre!,
+        horasAprobadas: base,
+        horasRechazadas: n(r.horas_rechazadas),
+        horasEspera: n(r.horas_en_espera),
+        ajusteManualMinutos: ajusteMin,
+        horasTotales: round2(base + ajusteMin / 60),
+      };
+    })
     .sort((a, b) => b.horasAprobadas - a.horasAprobadas);
 
   return {

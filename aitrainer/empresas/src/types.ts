@@ -16,6 +16,7 @@ export interface AsesorRow {
   nombre: string | null;
   horas_rechazadas: number | null;
   horas_en_espera: number | null;
+  ajuste_manual_minutos: number | null;
   falta_capacitacion: boolean | null;
   falta_examen: boolean | null;
   falta_firma: boolean | null;
@@ -58,6 +59,8 @@ export interface Cifras {
     horasAprobadas: number;
     horasRechazadas: number;
     horasEspera: number;
+    ajusteManualMinutos: number;
+    horasTotales: number;
   }[];
 }
 

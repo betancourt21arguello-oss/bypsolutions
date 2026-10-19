@@ -21,7 +21,7 @@ export const TABLA = "asesores_comerciales";
 
 const COLUMNAS =
   "asesor,asesor_email,asesor_nombre,empresa_nombre,row_type,fecha," +
-  "horas,horas_aprobadas,personas,nombre,horas_rechazadas,horas_en_espera," +
+  "horas,horas_aprobadas,personas,nombre,horas_rechazadas,horas_en_espera,ajuste_manual_minutos," +
   "falta_capacitacion,falta_examen,falta_firma,falta_datos_bancarios," +
   "horas_totales,personas_total,faltan_capacitacion,faltan_examen," +
   "faltan_firma,faltan_datos_bancarios,scraped_at";

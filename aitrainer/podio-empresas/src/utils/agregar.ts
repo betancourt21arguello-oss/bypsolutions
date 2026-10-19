@@ -129,7 +129,8 @@ export interface PersonaAgregada {
 }
 
 export function agregarPorPersona(
-  filas: ComercioRow[]
+  filas: ComercioRow[],
+  ajustes?: Record<string, number>
 ): PersonaAgregada[] {
   const porPersona = new Map<string, { horas: number; filas: ComercioRow[] }>();
   let ultimaFecha = "";
@@ -159,9 +160,10 @@ export function agregarPorPersona(
       .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
     const horas = datos.horas;
-    const horasPagadas = horas;
+    const ajusteMin = ajustes?.[nombre] ?? 0;
+    const horasPagadas = horas + ajusteMin / 60;
     const pago = horasPagadas * TARIFA_EMPRESA;
-    const promedioDia = horas / 14;
+    const promedioDia = horasPagadas / 14;
 
     resultados.push({
       nombre,
@@ -171,13 +173,13 @@ export function agregarPorPersona(
       clasificacion: datos.filas[0]?.clasificacion ?? null,
       ultimaFecha,
       sparkline,
-      ajusteManualMinutos: 0,
+      ajusteManualMinutos: ajusteMin,
       horasPagadas,
       pago,
       promedioDia,
     });
   }
 
-  resultados.sort((a, b) => b.horas - a.horas);
+  resultados.sort((a, b) => b.horasPagadas - a.horasPagadas);
   return resultados;
 }

@@ -56,8 +56,21 @@ window.addEventListener('error', (event) => {
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
+      const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
+        updateViaCache: 'never',
+      });
       await registration.update();
+
+      registration.addEventListener('updatefound', () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'activated') {
+            window.location.reload();
+          }
+        });
+      });
+
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         window.location.reload();
       });
