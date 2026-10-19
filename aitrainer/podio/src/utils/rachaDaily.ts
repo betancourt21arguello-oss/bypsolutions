@@ -221,8 +221,8 @@ function filaDesdeTabla(
   return {
     inicio: fila.fechaInicio,
     fin: fila.fechaFin,
-    horas: fila.producidas,
-    cumple: fila.producidas >= META_SEMANAL_HORAS,
+    horas: fila.aprobadas,
+    cumple: fila.aprobadas >= META_SEMANAL_HORAS,
     evaluable: true,
     preliminar: false,
     porDeltas: false,
@@ -402,23 +402,23 @@ export function computeRachaDaily(
 
   const actual = medirSemana(serie, semanaInicio, semanaFin, hoy);
 
-  // LA META DE 25h SE MIDE SOBRE PRODUCCIÓN.
+  // LA META DE 25h SE MIDE SOBRE HORAS APROBADAS.
   //
-  // Decisión de negocio (2026-09-28, verificada contra podio_semanal): el agente
-  // cumple la meta con las horas que TRABAJÓ. El QC es un trámite posterior que
-  // no depende de su esfuerzo, así que no puede quitarle una semana verde.
+  // La racha se calcula sobre las horas APROBADAS de la semana, igual que el
+  // pago (ver utils/horas.ts): el agente cumple la meta con lo que termina
+  // cobrando, no con lo que produjo y está en QC. Así la racha y el pago usan
+  // el mismo número, y un agente con ≥25h aprobadas cierra en verde aunque parte
+  // de su producción aún esté pendiente de QC.
   //
-  // Antes se medía sobre horas APROBADAS y eso mezclaba dos reglas según el
-  // momento: las semanas cerradas exigían aprobadas, mientras que la semana en
-  // curso ya sumaba el QC (`cumpleProyectado`). Con una sola regla desaparece la
-  // inconsistencia. Caso real que lo dispara: Brandy produjo 25.64h y tenía
-  // 24.47h aprobadas; con la regla de aprobadas salía en rojo.
+  // Antes se medía sobre producción (`horas_del_dia`), lo que dejaba fuera de
+  // la racha a quienes tenían ≥25h aprobadas pero <25h producidas (caso real:
+  // Florimenda).
   //
-  // `horasSemana` conserva el nombre histórico y ahora vale producción, que es
-  // lo que se PAGA. Lo aprobado queda en `horasSemanaAprobadas` para que la UI
-  // pueda mostrar el desglose sin perder el número que le importa al cobro.
-  const horasSemana = actual.horas;
-  const horasSemanaAprobadas = actual.evaluable ? actual.aprobadas : null;
+  // `horasSemana` conserva el nombre histórico y ahora vale las horas aprobadas
+  // de la semana (con respaldo a producción cuando la fila no está verificada).
+  // `horasSemanaAprobadas` vale lo mismo y se muestra para el desglose.
+  const horasSemana = actual.aprobadas;
+  const horasSemanaAprobadas = actual.aprobadas;
   const qcSemana = actual.qc;
 
   // --- Semanas cerradas (cadena de racha) -----------------------------------
@@ -448,8 +448,8 @@ export function computeRachaDaily(
     semanasCerradas.push({
       inicio,
       fin,
-      horas: m.horas,
-      cumple: m.evaluable && m.horas >= META_SEMANAL_HORAS,
+      horas: m.aprobadas,
+      cumple: m.evaluable && m.aprobadas >= META_SEMANAL_HORAS,
       evaluable: m.evaluable,
       preliminar: false,
       porDeltas: false,
@@ -549,21 +549,14 @@ export function computeRachaDaily(
   // número cuando la producción va justa, y en ese caso lo que queda por
   // aprobar es exactamente lo que impide que el agente lo cobre, así que se
   // mantiene visible en `horasSemanaAprobadas` y en el bloque ámbar de la UI.
-  const cumpleProyectado = horasSemana + qcSemana >= META_SEMANAL_HORAS;
-  // La racha queda PENDIENTE cuando el verde ya está concedido por producción
-  // pero el agente todavía no puede cobrarlo: QC no ha aprobado las 25h.
-  //
-  // Se decide sobre lo APROBADO, no sobre la producción: alcanzar 25h
-  // producidas es justamente lo normal en este estado, así que exigir
-  // `produccion < 25` (como hacía la versión anterior, cuando la meta se medía
-  // sobre aprobadas) nunca se cumplía y el aviso ámbar desaparecía justo cuando
-  // hacía falta.
-  // Requiere además QC > 0 para no marcar pendiente a quien no tiene nada
-  // esperando: sin dato de QC no se afirma que falte nada.
-  const rachaPendienteAprobacion =
-    horasSemana >= META_SEMANAL_HORAS &&
-    qcSemana > 0 &&
-    (horasSemanaAprobadas ?? 0) < META_SEMANAL_HORAS;
+  // Con la racha medida sobre horas APROBADAS, alcanzar 25h aprobadas ya es
+  // verde consolidado: no existe el estado "pendiente de QC" para la racha.
+  // `cumpleProyectado` indica que la semana aún no llega a 25h aprobadas pero
+  // el QC pendiente la llevaría al verde.
+  const cumpleProyectado =
+    horasSemana < META_SEMANAL_HORAS &&
+    horasSemana + qcSemana >= META_SEMANAL_HORAS;
+  const rachaPendienteAprobacion = false;
 
   const estadoSemana: RachaInfo["estadoSemana"] = enRacha || cumpleProyectado
     ? "racha"
@@ -582,7 +575,7 @@ export function computeRachaDaily(
       inicio: semanaInicio,
       fin: semanaFin,
       horas: horasSemana,
-      cumple: cumpleProyectado,
+      cumple: horasSemana >= META_SEMANAL_HORAS,
       evaluable: actual.evaluable,
       preliminar: true,
       porDeltas: false,
@@ -734,7 +727,7 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   // este verde con uno ya consolidado.
   if (racha.rachaPendienteAprobacion) {
     return (
-      `Racha en curso: ${racha.horasSemana.toFixed(1)}h producidas + ` +
+      `Racha en curso: ${racha.horasSemana.toFixed(1)}h aprobadas + ` +
       `${racha.qc.horasSemana.toFixed(1)}h en QC = ` +
       `${(racha.horasSemana + racha.qc.horasSemana).toFixed(1)}h. ` +
       `Ya alcanzas las 25h, pero ${(racha.horasSemanaAprobadas ?? 0).toFixed(1)}h siguen sin aprobar: ` +

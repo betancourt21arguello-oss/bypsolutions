@@ -194,12 +194,12 @@ export default function AgentProgressHero({
         {/* Progreso 0 → 25h, con el desglose aprobado / en QC */}
         <div className="mt-3">
           <div className="flex justify-between text-[10px] font-mono font-bold text-slate-500 mb-1">
-            {/* La meta de 25h se mide sobre lo PRODUCIDO: el agente cumple con
-                las horas que trabajó y el QC es un trámite posterior. Lo
-                aprobado se muestra aparte porque es lo que termina cobrando. */}
-            <span title="Horas producidas esta semana. La meta de 25h se mide sobre estas.">
-              {(racha?.horasSemana ?? 0).toFixed(1)}h producidas esta semana
-            </span>
+            {/* La meta de 25h se mide sobre lo APROBADO: el agente cumple con las
+            horas que tiene aprobadas (lo que termina cobrando), igual que el
+            pago. La producción diaria se muestra en el desglose de días abajo. */}
+        <span title="Horas aprobadas esta semana. La meta de 25h se mide sobre estas.">
+          {(racha?.horasSemana ?? 0).toFixed(1)}h aprobadas esta semana
+        </span>
             {racha?.horasSemanaAprobadas != null &&
               Math.abs(racha.horasSemanaAprobadas - racha.horasSemana) > 0.05 && (
                 <span className="text-amber-600">

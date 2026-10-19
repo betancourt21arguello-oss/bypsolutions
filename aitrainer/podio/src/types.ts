@@ -240,9 +240,9 @@ export interface SemanaRacha {
   inicio: string;
   fin: string;
   /**
-   * Horas PRODUCIDAS de la semana. Es la que se compara contra la meta de 25h:
-   * el agente cumple la meta con las horas que trabajó, y el QC es un trámite
-   * posterior (decisión de negocio 2026-09-28).
+   * Horas APROBADAS de la semana. Es la que se compara contra la meta de 25h:
+   * el agente cumple la meta con las horas que tiene aprobadas (lo que se
+   * cobra), igual que el pago y la racha.
    */
   horas: number;
   cumple: boolean;
@@ -251,12 +251,14 @@ export interface SemanaRacha {
   preliminar: boolean;
   /** Se contabilizó por suma de deltas diarios (cambio de mes / correcciones). */
   porDeltas: boolean;
+  /** true si el domingo de cierre de esta semana cae en el mes actual. */
   esDelMes: boolean;
   /** true si la fila viene de podio_semanal (foto oficial del rollup). */
   desdeTabla?: boolean;
   /**
    * Horas APROBADAS de la semana, cuando el dato existe. `null` cuando la
    * semana no es evaluable: se distingue de 0 real igual que hace QC.
+   * Coincide con `horas` cuando la racha se mide sobre aprobadas.
    */
   horasAprobadas?: number | null;
   /** QC pendiente de esa semana cerrada. `null` = sin dato de QC. */
@@ -328,17 +330,16 @@ export interface RachaInfo {
   // --- Semana en curso ---
   semana: RangoSemana;
   /**
-   * Horas PRODUCIDAS de la semana. Es lo que compara contra `metaSemanal`: la
-   * meta de 25h se cumple con las horas que el agente trabajó y el QC es un
-   * trámite posterior (decisión de negocio 2026-09-28). Antes se medía sobre
-   * horas APROBADAS, lo que mezclaba dos reglas según la semana estuviera
-   * cerrada o en curso.
+   * Horas APROBADAS de la semana. Es lo que compara contra `metaSemanal`: la
+   * meta de 25h se cumple con las horas que el agente tiene aprobadas (lo que
+   * termina cobrando), igual que el pago (ver utils/horas.ts). El QC pendiente
+   * se muestra aparte en `horasSemanaAprobadas` vs `horasSemana` cuando divergen.
    */
   horasSemana: number;
   /**
    * Horas APROBADAS de la semana, cuando el dato existe. Se muestra aparte
-   * porque es lo que el agente va a cobrar: la diferencia con `horasSemana`
-   * es el QC pendiente.
+   * porque es lo que el agente va a cobrar. Cuando la fila no está verificada
+   * coincide con `horasSemana` (se usa la producción como mejor estimación).
    */
   horasSemanaAprobadas: number | null;
   metaSemanal: number;

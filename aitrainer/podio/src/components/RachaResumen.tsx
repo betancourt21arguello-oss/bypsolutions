@@ -32,9 +32,9 @@ export default function RachaResumen({ members }: RachaResumenProps) {
   });
 
   const verdesMes = members.filter((m) => (m.racha?.verdes ?? 0) >= VERDES_META_MES).length;
-  // Suma de horas PRODUCIDAS de la semana: es la base de la meta de 25h y del
-  // anillo de avance del equipo. Lo aprobado se muestra aparte, en el bloque de
-  // QC, porque es lo que el agente termina cobrando.
+  // Suma de horas APROBADAS de la semana: es la base de la meta de 25h y del
+  // anillo de avance del equipo. La racha se mide sobre aprobadas (lo que se
+  // cobra), no sobre producción.
   const horasSemana = members.reduce((s, m) => s + (m.racha?.horasSemana ?? 0), 0);
   // Anillo radial: avance promedio del equipo hacia las 25h de la semana.
   const pctEquipo = Math.round(
@@ -164,9 +164,9 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           <span className="block text-lg font-black font-mono text-slate-700 mt-0.5">
             {enJuego.length}
           </span>
-            <span className="text-[9px] text-slate-500 font-mono">
-              {horasSemana.toFixed(0)}h producidas esta semana
-            </span>
+              <span className="text-[9px] text-slate-500 font-mono">
+                {horasSemana.toFixed(0)}h aprobadas esta semana
+              </span>
         </div>
         {pendientesQc.length > 0 && (
           <div
