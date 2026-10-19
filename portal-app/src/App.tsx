@@ -33,6 +33,8 @@ import {
   TrendingDown,
   Search,
   X,
+  Pause,
+  Play,
   SlidersHorizontal,
   RotateCcw,
   AlertCircle,
@@ -943,6 +945,8 @@ function EquipoPreview({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  const [standby, setStandby] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState('');
   const PREVIEW_COUNT = 5;
 
   const copyPaymentLink = useCallback((link: string, nombre: string) => {
@@ -951,12 +955,32 @@ function EquipoPreview({
       setTimeout(() => setCopiedLink(null), 2000);
     });
   }, []);
-  const previewTeam = expanded ? team : team.slice(0, PREVIEW_COUNT);
-  const hiddenCount = Math.max(0, team.length - PREVIEW_COUNT);
 
-  // "Faltan datos de pago" dentro de "Mi equipo". El contador va aparte del
-  // chip por fila: el supervisor necesita el número arriba para decidir a quién
-  // presionar hoy, no tiene que contar chips desplegando los 50 nombres.
+  const isStandby = (nombre: string) => standby.has(nombre);
+  const toggleStandby = (nombre: string) => {
+    setStandby((prev) => {
+      const next = new Set(prev);
+      if (next.has(nombre)) next.delete(nombre);
+      else next.add(nombre);
+      return next;
+    });
+  };
+
+  const filtered = team.filter((m) =>
+    m.nombre.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const sorted = [...filtered].sort((a, b) => {
+    const aStandby = isStandby(a.nombre);
+    const bStandby = isStandby(b.nombre);
+    if (aStandby && !bStandby) return 1;
+    if (!aStandby && bStandby) return -1;
+    return a.nombre.localeCompare(b.nombre);
+  });
+
+  const previewTeam = expanded ? sorted : sorted.slice(0, PREVIEW_COUNT);
+  const hiddenCount = Math.max(0, sorted.length - PREVIEW_COUNT);
+
   const faltanPago = pagosOk
     ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
     : 0;
@@ -965,7 +989,31 @@ function EquipoPreview({
     <div className="panel glass">
       <div className="panel-head">
         <h3>Mi equipo</h3>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar agente..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-border bg-surface focus:outline-none focus:border-accent transition-colors"
+              style={{
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+                background: 'var(--surface)',
+              }}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-text"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
           {pagosOk && faltanPago > 0 && (
             <span
               className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100"
@@ -977,96 +1025,118 @@ function EquipoPreview({
           <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
             {team.length} miembros
           </span>
-          {team.length > PREVIEW_COUNT && (
+          {sorted.length > PREVIEW_COUNT && (
             <button
               type="button"
-              onClick={() => setExpanded(v => !v)}
+              onClick={() => setExpanded((v) => !v)}
               className="text-xs font-medium px-3 py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
               aria-expanded={expanded}
             >
-              {expanded ? 'Ver menos' : `Ver todos (${team.length})`}
+              {expanded ? 'Ver menos' : `Ver todos (${sorted.length})`}
             </button>
           )}
         </div>
       </div>
-      {team.length === 0 ? (
+      {sorted.length === 0 ? (
         <EmptyState
           icon="👥"
-          title="No tienes equipo"
-          description="Aún no hay miembros asignados a tu equipo."
+          title="No se encontró ningún agente"
+          description="Prueba con otro nombre o limpia el filtro de búsqueda."
         />
       ) : (
         <div>
           {previewTeam.map((member, idx) => {
-            // Un nombre que no cruza con podio_hoy ni con el parte queda
-            // `undefined`: se declara fuera del conteo, no como "sin login".
             const hoy = loginMap.get(normalizarNombre(member.nombre));
             const pago = pagosMap.get(normalizarNombre(member.nombre));
+            const sby = isStandby(member.nombre);
             return (
-            <div key={member.nombre} className="lead">
-              <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
-                {inicialesNombre(member.nombre)}
-              </div>
-              <div className="meta">
-                <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
-                  <b>{nombreVisible(member.nombre)}</b>
-                </a>
-                <span>
-                  {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
-                  {member.flag ? ` · ${member.flag}` : ''}
-                </span>
-              </div>
-              <div className="lead-chips">
-                {hoy?.tieneHeadmount && (
-                  <span
-                    className={`chip ${hoy.tieneCheckin || hoy.horasHoy > 0 ? 'green' : 'rose'}`}
-                    title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}`}
+              <div key={member.nombre} className={`lead ${sby ? 'lead-standby' : ''}`}>
+                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
+                  {inicialesNombre(member.nombre)}
+                </div>
+                <div className="meta">
+                  <a
+                    href={podioUrl(member.nombre)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-rose-400 transition-colors"
                   >
-                    {hoy.tieneCheckin || hoy.horasHoy > 0 ? 'Con login' : 'Sin login'}
+                    <b>{nombreVisible(member.nombre)}</b>
+                  </a>
+                  <span>
+                    {member.horas_aprobadas ? `${formatHours(member.horas_aprobadas)} h aprobadas` : 'Sin horas aprobadas'}
+                    {member.flag ? ` · ${member.flag}` : ''}
                   </span>
-                )}
-                {hoy?.tieneHeadmount && (
-                  <span className="chip blue">
-                    {hoy.horasHoy.toFixed(1)} / {META_DIARIA_HORAS} h
+                </div>
+                <div className="lead-chips">
+                  {hoy?.tieneHeadmount && (
+                    <span
+                      className={`chip ${hoy.tieneCheckin || hoy.horasHoy > 0 ? 'green' : 'rose'}`}
+                      title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}`}
+                    >
+                      {hoy.tieneCheckin || hoy.horasHoy > 0 ? 'Con login' : 'Sin login'}
+                    </span>
+                  )}
+                  {hoy?.tieneHeadmount && (
+                    <span className="chip blue">
+                      {hoy.horasHoy.toFixed(1)} / {META_DIARIA_HORAS} h
+                    </span>
+                  )}
+                  <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
+                    {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
                   </span>
-                )}
-                <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
-                  {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
-                </span>
-                {/* El link va dentro del chip para que el texto Y el ícono abran
-                    el formulario: el supervisor apunta al rótulo, no al borde
-                    del chip. Sin fila no hay payment_token y por tanto no hay
-                    link: se pinta igual, pero sin href, para no mandar a nadie
-                    a una 404. */}
-                {pagosOk && pago?.falta && pago.link && (
+                  {pagosOk && pago?.falta && pago.link && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        copyPaymentLink(pago.link!, member.nombre);
+                      }}
+                      className="chip amber no-underline"
+                      title={`Copiar enlace de pago de ${nombreVisible(member.nombre)} para compartirlo con tu equipo`}
+                      aria-label={`Copiar enlace de método de pago de ${nombreVisible(member.nombre)}`}
+                    >
+                      Faltan datos de pago
+                      {copiedLink === member.nombre ? (
+                        <span className="w-3 h-3 text-[10px]">✓</span>
+                      ) : (
+                        <ExternalLink className="w-3 h-3" />
+                      )}
+                    </button>
+                  )}
+                  {pagosOk && pago?.falta && !pago.link && (
+                    <span
+                      className="chip amber"
+                      title="Sin registro en el portal de pagos: el enlace se crea cuando se da de alta"
+                    >
+                      Faltan datos de pago
+                    </span>
+                  )}
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      copyPaymentLink(pago.link!, member.nombre);
-                    }}
-                    className="chip amber no-underline"
-                    title={`Copiar enlace de pago de ${nombreVisible(member.nombre)} para compartirlo con tu equipo`}
-                    aria-label={`Copiar enlace de método de pago de ${nombreVisible(member.nombre)}`}
+                    onClick={() => toggleStandby(member.nombre)}
+                    className={`chip ${sby ? 'amber' : 'slate'} no-underline`}
+                    title={sby ? 'Reactivar agente' : 'Poner en stand-by'}
+                    aria-label={sby
+                      ? `Reactivar a ${nombreVisible(member.nombre)}`
+                      : `Poner a ${nombreVisible(member.nombre)} en stand-by`}
                   >
-                    Faltan datos de pago
-                    {copiedLink === member.nombre ? (
-                      <span className="w-3 h-3 text-[10px]">✓</span>
+                    {sby ? 'Reactivar' : 'Stand-by'}
+                    {sby ? (
+                      <Play className="w-3 h-3" />
                     ) : (
-                      <ExternalLink className="w-3 h-3" />
+                      <Pause className="w-3 h-3" />
                     )}
                   </button>
-                )}
-                {pagosOk && pago?.falta && !pago.link && (
-                  <span
-                    className="chip amber"
-                    title="Sin registro en el portal de pagos: el enlace se crea cuando se da de alta"
-                  >
-                    Faltan datos de pago
-                  </span>
+                </div>
+                {sby && (
+                  <div className="standby-banner mt-2 flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50">
+                    <Pause className="w-4 h-4 text-amber-600" />
+                    <span className="text-xs font-semibold text-amber-800">Stand-by</span>
+                    <span className="ml-auto text-[10px] text-amber-600">Movido al final de la lista</span>
+                  </div>
                 )}
               </div>
-            </div>
             );
           })}
           {!expanded && hiddenCount > 0 && (
