@@ -387,6 +387,26 @@ function useAsesoresComercialesAsignados(recruiterId: string | undefined) {
   return { data, loading, error };
 }
 
+/**
+ * Comisiones estimadas del supervisor (mes en curso, día 1 → hoy).
+ * Reusa los hooks existentes sin nuevas llamadas RPC:
+ *   - Residencial: regularTeam.horas_aprobadas × $0.30
+ *   - Comercial:   asesoresAsignados.total_horas × $0.70
+ * Degrada a 0 cuando los datos aún no cargan.
+ */
+function useComisionesEstimadas(
+  regularTeam: EquipoMember[],
+  asesoresAsignados: AsesorComercialAsignado[]
+) {
+  const horasResidencial = regularTeam.reduce((sum, m) => sum + parseHoras(m.horas_aprobadas), 0);
+  const montoResidencial = horasResidencial * 0.30;
+
+  const horasComercial = asesoresAsignados.reduce((sum, a) => sum + (Number(a.total_horas) || 0), 0);
+  const montoComercial = horasComercial * 0.70;
+
+  return { montoResidencial, montoComercial, horasResidencial, horasComercial };
+}
+
 type EstadoAgente = 'inactivo' | 'debe entregar headmount' | 'en proceso' | 'activo';
 
 const ESTADO_LABEL: Record<EstadoAgente, string> = {
@@ -1247,6 +1267,8 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
     error: asesoresError,
   } = useAsesoresComercialesAsignados(user.id);
 
+  const comisiones = useComisionesEstimadas(regularTeam, asesoresAsignados);
+
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
   const { snapshots, loading: rachaLoading } = useSnapshots();
@@ -1444,6 +1466,25 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
             Hola, {recruiterName ? recruiterName.split(' ')[0] : 'Reclutador'} <span className="grad-text">✦</span>
           </h2>
           <p className="text-slate-500">Gestiona tu equipo y horas aprobadas.</p>
+        </div>
+      </div>
+
+      <div className="comisiones-panel animate-fade-in">
+        <div className="comisiones-head">
+          <div className="comisiones-title">Comisiones estimadas</div>
+          <div className="comisiones-sub">Mes en curso (1 al 30)</div>
+        </div>
+        <div className="comisiones-grid">
+          <div className="comision-item">
+            <div className="label">Residencial</div>
+            <div className="monto">${comisiones.montoResidencial.toFixed(2)}</div>
+            <div className="detalle">{comisiones.horasResidencial.toFixed(2)} h × $0.30</div>
+          </div>
+          <div className="comision-item">
+            <div className="label">Comercial</div>
+            <div className="monto">${comisiones.montoComercial.toFixed(2)}</div>
+            <div className="detalle">{comisiones.horasComercial.toFixed(2)} h × $0.70</div>
+          </div>
         </div>
       </div>
 

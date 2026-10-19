@@ -2827,6 +2827,73 @@ html[data-theme="light"] .agent-note { color: #475569; }
 html[data-theme="light"] .agent-note strong { color: #0F172A; }
 html[data-theme="light"] .agent-note > span { color: #475569; }
 
+/* ============ COMISIONES ESTIMADAS (Dashboard supervisor) ============ */
+.comisiones-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 22px;
+}
+.comisiones-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.comisiones-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--text);
+}
+.comisiones-sub {
+  font-size: 12.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.comisiones-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.comision-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.comision-item .label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.comision-item .monto {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.comision-item .detalle {
+  font-size: 12px;
+  color: var(--text-3);
+}
+@media (max-width: 560px) {
+  .comisiones-panel { padding: 16px; margin-bottom: 16px; }
+  .comisiones-grid { grid-template-columns: 1fr; }
+  .comisiones-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .comisiones-sub { white-space: normal; }
+  .comision-item .monto { font-size: 22px; }
+}
+
 /* ============================================================
    LOGIN DE HOY (Panel / Mi equipo) · contraste en tema claro
    --text-3 queda en 3.1:1 sobre fondo claro, por debajo del 4.5:1 de AA,
