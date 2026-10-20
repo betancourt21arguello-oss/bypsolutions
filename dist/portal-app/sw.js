@@ -10,7 +10,7 @@
  * El SW anterior a esta versión se auto-elimina al activarse para forzar
  * una actualización limpia (fix del bug "stale SW keeps serving old JS").
  */
-const CACHE_NAME = 'portal-app-v4';
+const CACHE_NAME = 'portal-app-v5';
 const APP_SHELL = [
   '/portal-app/manifest.webmanifest',
   '/portal-app/icons/android/launchericon-192x192.png',

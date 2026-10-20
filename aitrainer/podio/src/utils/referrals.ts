@@ -1,14 +1,21 @@
 import { EquipoMember, Recruit, ReferralStat } from "../types";
+import { getHorasMes } from "./horas";
+
+/** Umbral mensual para que un referido genere comisión. */
+export const UMBRAL_REFERIDO_HORAS = 51;
+
+/** Comisión por hora de cada referido calificado. */
+export const TARIFA_REFERIDO_POR_HORA = 0.2;
 
 export function computeReferralStats(
   recruits: Recruit[],
   members: EquipoMember[]
 ): ReferralStat[] {
-  // Mapa de nombre de miembro -> horas aprobadas reales en equipo_empowerlink
-  const memberHoursMap = new Map<string, number>();
+  // Mapa de nombre de miembro -> objeto EquipoMember (para usar getHorasMes,
+  // que resuelve horas del MES CORRIENTE, igual que el pago del agente).
+  const memberMap = new Map<string, EquipoMember>();
   members.forEach((m) => {
-    const h = parseFloat(m.horas_aprobadas || "0") || 0;
-    memberHoursMap.set(m.nombre.trim().toLowerCase(), h);
+    memberMap.set(m.nombre.trim().toLowerCase(), m);
   });
 
   const idToRecruit = new Map<string, Recruit>();
@@ -16,7 +23,7 @@ export function computeReferralStats(
 
   const statsMap = new Map<
     string,
-    { total: number; qualified: number; referidos: Recruit[] }
+    { total: number; qualified: number; horasCalificadas: number; referidos: Recruit[] }
   >();
 
   recruits.forEach((recruit) => {
@@ -25,20 +32,28 @@ export function computeReferralStats(
     const referrer = idToRecruit.get(referrerId);
     if (!referrer) return;
 
-    // Buscar si el recruit tiene horas en equipo_empowerlink
-    const recruitHours =
-      memberHoursMap.get(recruit.full_name.trim().toLowerCase()) || 0;
+    // Horas del mes corriente del miembro vinculado al referido (por nombre).
+    const miembroVinculado =
+      memberMap.get(recruit.full_name.trim().toLowerCase()) ?? null;
+    const horasMes = getHorasMes(miembroVinculado);
+    const califica = horasMes >= UMBRAL_REFERIDO_HORAS;
 
-    recruit.horas_aprobadas_mock = recruitHours;
+    recruit.horas_aprobadas_mock = horasMes;
 
     if (!statsMap.has(referrerId)) {
-      statsMap.set(referrerId, { total: 0, qualified: 0, referidos: [] });
+      statsMap.set(referrerId, {
+        total: 0,
+        qualified: 0,
+        horasCalificadas: 0,
+        referidos: [],
+      });
     }
     const entry = statsMap.get(referrerId)!;
     entry.total += 1;
     entry.referidos.push(recruit);
-    if (recruitHours >= 100) {
+    if (califica) {
       entry.qualified += 1;
+      entry.horasCalificadas += horasMes;
     }
   });
 
@@ -46,15 +61,19 @@ export function computeReferralStats(
     ([referrerId, data]) => {
       const referrer = idToRecruit.get(referrerId);
       const referrerName = referrer?.full_name || "Desconocido";
+      const bonusTotal = data.horasCalificadas * TARIFA_REFERIDO_POR_HORA;
       return {
         referrerId,
         referrerName,
         referrerFullName: referrerName,
         totalReferidos: data.total,
         referidosCalificados: data.qualified,
-        bonusTotal: data.qualified * 20,
+        bonusTotal,
+        horasCalificadas: data.horasCalificadas,
+        tarifaPorHora: TARIFA_REFERIDO_POR_HORA,
+        umbralHoras: UMBRAL_REFERIDO_HORAS,
         referidos: data.referidos,
-        bonusPotential: data.total * 20,
+        bonusPotential: data.total * TARIFA_REFERIDO_POR_HORA * 51, // potencial si todos califican con el umbral
       };
     }
   );

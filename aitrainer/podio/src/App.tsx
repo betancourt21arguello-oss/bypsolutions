@@ -348,7 +348,7 @@ export default function App() {
                       <div>
                         <h3 className="text-sm font-black text-slate-900">Mis Referidos</h3>
                         <p className="text-[11px] text-slate-500 font-medium">
-                          +$20 por cada referido que alcance 100h
+                          $0.20/h por cada referido con 51h+ este mes
                         </p>
                       </div>
                     </div>
@@ -375,8 +375,9 @@ export default function App() {
                             Comparte este link para referir
                           </p>
                           <p className="text-[11px] text-slate-600 leading-snug font-medium">
-                            Refiere y gana, por cada usuario que se registre con tu link,
-                            ganarás $20 una vez tu referido haya hecho sus primeras 100 horas de video aprobadas.
+                            Refiere y gana: por cada usuario que se registre con tu link,
+                            ganas $0.20 por hora de cada referido que alcance 51h en el mes.
+                            Si un referido hace menos de 51h, no genera comisión.
                           </p>
                           <div className="flex items-center gap-2">
                             <input
@@ -417,7 +418,8 @@ export default function App() {
                         <div className="space-y-2">
                           {myStat.referidos.map((recruit) => {
                             const hrs = recruit.horas_aprobadas_mock || 0;
-                            const califica = hrs >= 100;
+                            const califica = hrs >= 51;
+                            const comision = califica ? hrs * 0.2 : 0;
                             const parts = nombreVisible(recruit.full_name).split(/\s+/).filter(Boolean);
                             const shortName = parts.length <= 1 ? (parts[0] ?? "") : parts[0] + " " + parts[1].charAt(0);
                             return (
@@ -439,11 +441,11 @@ export default function App() {
                                 <div className="shrink-0">
                                   {califica ? (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-700 text-[9px] font-black">
-                                      <CheckCircle className="w-3 h-3" />+$20
+                                      <CheckCircle className="w-3 h-3" /> +${comision.toFixed(2)}
                                     </span>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-400 text-[9px] font-bold">
-                                      <Clock className="w-3 h-3" />{Math.max(0, 100 - hrs).toFixed(0)}h
+                                      <Clock className="w-3 h-3" />{Math.max(0, 51 - hrs).toFixed(0)}h
                                     </span>
                                   )}
                                 </div>

@@ -110,7 +110,7 @@ export function getPago(
 }
 
 /**
- * Calcula el bono por referidos ($20 por cada referido que supere 100h)
+ * Calcula el bono por referidos ($0.20 x horas de cada referido con >=51h en el mes)
  * emparejando el nombre del agente con la tabla de referralStats
  */
 export function getReferralBonus(nombre: string, referralStats: ReferralStat[]): {

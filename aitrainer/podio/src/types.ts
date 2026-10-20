@@ -472,8 +472,11 @@ export interface ReferralStat {
   referrerName: string;
   referrerFullName: string;
   totalReferidos: number;
-  referidosCalificados: number; // >=100h
-  bonusTotal: number; // $20 per qualified
+  referidosCalificados: number; // >=51h en el mes
+  bonusTotal: number; // $0.20 x horas de referidos calificados
+  horasCalificadas: number; // suma de horas del mes de referidos >=51h
+  tarifaPorHora: number; // 0.20
+  umbralHoras: number; // 51
   referidos: Recruit[];
   bonusPotential: number;
 }

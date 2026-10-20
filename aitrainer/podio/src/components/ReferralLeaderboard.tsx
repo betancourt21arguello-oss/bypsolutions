@@ -23,7 +23,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
           </div>
           <div>
             <h3 className="text-[15px] font-bold tracking-tight text-slate-800">Tabla de Referidos Gamificada</h3>
-            <p className="text-[11px] text-slate-500">Quién tiene más referidos del equipo • Bonus $20 por referido con 100h+</p>
+            <p className="text-[11px] text-slate-500">Quién tiene más referidos del equipo • $0.20/h por referido con 51h+ este mes</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -70,7 +70,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                     <div className="text-[14px] font-black text-emerald-600 flex items-center justify-center gap-1 mt-0.5">
                       <CheckCircle className="w-3.5 h-3.5" /> {stat.referidosCalificados}/{stat.totalReferidos}
                     </div>
-                    <div className="text-[9px] text-slate-500 mt-0.5">≥100h</div>
+                    <div className="text-[9px] text-slate-500 mt-0.5">≥{stat.umbralHoras}h mes</div>
                   </div>
                   <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 text-center">
                     <div className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider">Bonus</div>
@@ -85,7 +85,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                     {stat.referidos.slice(0, 3).map(r => (
                       <div key={r.id} className="flex items-center justify-between text-[11px] bg-slate-50 rounded-lg px-2.5 py-1 border border-slate-100">
                         <span className="font-medium text-slate-700 truncate max-w-[120px]">{nombreVisible(r.full_name)}</span>
-                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ (r.horas_aprobadas_mock||0) >=100 ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{r.horas_aprobadas_mock?.toFixed(0)}h</span>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${ (r.horas_aprobadas_mock||0) >=51 ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>{r.horas_aprobadas_mock?.toFixed(0)}h</span>
                       </div>
                     ))}
                   </div>
@@ -111,7 +111,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                 <th className="py-3 px-4 w-12 text-center">Rank</th>
                 <th className="py-3 px-4">Referidor</th>
                 <th className="py-3 px-4 text-center">Total Referidos</th>
-                <th className="py-3 px-4 text-center">Calificados ≥100h</th>
+                  <th className="py-3 px-4 text-center">Calificados ≥{referralStats[0]?.umbralHoras ?? 51}h</th>
                 <th className="py-3 px-4 text-right">Bonus Pagado</th>
                 <th className="py-3 px-4 text-right">Potencial</th>
                 <th className="py-3 px-4">Detalle</th>
@@ -158,12 +158,14 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
       <div className="rounded-[16px] border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-4 flex gap-3">
         <div className="p-2 bg-white border border-blue-100 rounded-xl text-blue-600 h-fit"><DollarSign className="w-4 h-4" /></div>
         <div>
-          <h5 className="text-[12px] font-bold text-blue-800">¿Cómo funciona el bonus por referidos?</h5>
+          <h5 className="text-[12px] font-bold text-blue-800">¿Cómo funciona el bono por referidos?</h5>
           <p className="text-[11px] text-slate-600 leading-relaxed mt-1">
-            Refiere a tus contactos y una vez tu referido haya hecho sus primeras 100 horas, ganarás $20 por haberlo referido
+            Refiere a tus contactos. Por cada referido que alcance 51h en el mes, ganas
+            $0.20 por cada hora que haya producido ese mes. Si un referido hace menos de 51h,
+            no genera comisión.
           </p>
           <div className="mt-2 flex flex-wrap gap-2 text-[10px]">
-            <span className="flex items-center gap-1 bg-white border border-blue-100 rounded-full px-2.5 py-1 text-slate-600"><Clock className="w-3 h-3 text-blue-500" /> 100h = $20 bonus</span>
+            <span className="flex items-center gap-1 bg-white border border-blue-100 rounded-full px-2.5 py-1 text-slate-600"><Clock className="w-3 h-3 text-blue-500" /> 51h+ = $0.20/h del mes</span>
           </div>
         </div>
       </div>

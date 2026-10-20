@@ -1,0 +1,14 @@
+[2026-10-20T10:43:37.128Z] === minute-scraper run_2026-10-20T10-43-37-126Z ===
+[2026-10-20T10:43:37.312Z] -> asesor.comercial@empowerlinkbpo.com
+[2026-10-20T10:43:38.742Z]    ! sessions Datoric Commercial - LATAM: User account is disabled.
+[2026-10-20T10:43:38.777Z]    OK asesor.comercial@empowerlinkbpo.net: 0 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-20T10:43:38.777Z]    -> upsert 0 filas en minute_scrapper
+[2026-10-20T10:43:38.794Z] -> asesor.comercial2@empowerlinkbpo.co
+[2026-10-20T10:45:16.713Z]    Datoric Commercial - LATAM: 93 sesiones, 93 videos, 22 dias con actividad
+[2026-10-20T10:45:16.716Z]    OK asesor.comercial2@empowerlinkbpo.net: 93 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-20T10:45:16.727Z]    ! SUPABASE ERROR: TypeError: fetch failed
+[2026-10-20T10:45:16.727Z] -> asesor.comercial14@empowerlinkbpo.com
+[2026-10-20T10:46:15.692Z]    Datoric Commercial - LATAM: 47 sesiones, 47 videos, 11 dias con actividad
+[2026-10-20T10:46:15.720Z]    OK asesor.comercial14@empowerlinkbpo.net: 47 videos | hoy 0 min / 0 sesiones | logged_in_today=false
+[2026-10-20T10:46:16.699Z]    -> upsert 58 filas en minute_scrapper
+[2026-10-20T10:46:16.706Z] -> asesor.comercial15@empowerlinkbpo.com

@@ -53,7 +53,7 @@ export default function ReferralMiniCards({
               </span>
             </h4>
             <p className="text-[11px] text-slate-400 font-medium">
-              +$20 por cada referido de la tabla recruits con ≥100h
+              $0.20/h por cada referido con 51h+ este mes
             </p>
           </div>
         </div>
