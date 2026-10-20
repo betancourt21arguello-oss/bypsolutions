@@ -46,8 +46,6 @@ import type {
 
 /** Dias de historico de check-ins que se piden para la reincidencia. */
 const DIAS_REINCIDENCIA = 7;
-/** Dias de horas que se piden (cubren la semana de racha con holgura). */
-const DIAS_HORAS = 30;
 
 type Vista = "todos" | "verdes" | "rojos";
 
@@ -142,19 +140,18 @@ export default function App() {
     try {
       // El roster es lo UNICO que si es imprescindible: sin el no hay
       // informe. El resto degrada a vacio con un aviso en consola.
-      const [r, ph, ih, dl, i7, mn] = await Promise.all([
+      const [r, ph, ih7, dl, mn] = await Promise.all([
         fetchRoster(),
         fetchPodioHoy(),
-        fetchInformeRango(fecha, fecha),
-        fetchPodioDaily(DIAS_HORAS),
         fetchInformeRango(sumarDias(fecha, -DIAS_REINCIDENCIA), fecha),
+        fetchPodioDaily(14),
         fetchMinuteDia(fecha),
       ]);
       setRoster(r);
       setPodioHoy(ph);
-      setInformeHoy(ih);
+      setInformeHoy(ih7.filter((f) => f.fecha === fecha));
       setDaily(dl);
-      setInforme7d(i7);
+      setInforme7d(ih7);
       // Minute va en dos piezas: las filas y si la RPC contesto. Guardar solo las
       // filas pierde la diferencia entre "nadie produjo" y "no se pudo leer".
       setMinute(mn.filas);
