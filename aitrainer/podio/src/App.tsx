@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+﻿import { useState, useEffect, Suspense, lazy } from "react";
 import confetti from "canvas-confetti";
 import { EquipoMember, Recruit, AjusteManual } from "./types";
 import {
@@ -15,11 +15,11 @@ import { computeReferralStats } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
 import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
-import HallOfFame from "./components/HallOfFame";
-import CellWar from "./components/CellWar";
 import RachaResumen from "./components/RachaResumen";
 import HistorialRachasGrid from "./components/HistorialRachasGrid";
-import ReferralLeaderboard from "./components/ReferralLeaderboard";
+const HallOfFame = lazy(() => import("./components/HallOfFame"));
+const CellWar = lazy(() => import("./components/CellWar"));
+const ReferralLeaderboard = lazy(() => import("./components/ReferralLeaderboard"));
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { nombreVisible } from "./utils/nombre";
@@ -506,27 +506,33 @@ export default function App() {
 
             {members.length > 0 && (
               <section>
-                <HallOfFame
-                  members={members}
-                  currentAgentName=""
-                  referralStats={referralStats}
-                  onSelectAgent={openAgent}
-                />
+                <Suspense fallback={null}>
+                  <HallOfFame
+                    members={members}
+                    currentAgentName=""
+                    referralStats={referralStats}
+                    onSelectAgent={openAgent}
+                  />
+                </Suspense>
               </section>
             )}
 
             {members.length > 0 && (
               <section>
-                <CellWar members={members} />
+                <Suspense fallback={null}>
+                  <CellWar members={members} />
+                </Suspense>
               </section>
             )}
 
             {recruits.length > 0 && referralStats.length > 0 && (
               <section>
-                <ReferralLeaderboard
-                  referralStats={referralStats}
-                  allRecruits={recruits}
-                />
+                <Suspense fallback={null}>
+                  <ReferralLeaderboard
+                    referralStats={referralStats}
+                    allRecruits={recruits}
+                  />
+                </Suspense>
               </section>
             )}
           </>
