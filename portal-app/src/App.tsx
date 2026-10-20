@@ -980,12 +980,15 @@ function EquipoPreview({
       try {
         const { data, error } = await supabase.rpc('rpc_get_agente_standby');
         if (error) throw error;
-        const set = new Set<string>(
-          (data || [])
-            .filter((r: any) => r.activo)
-            .map((r: any) => r.nombre),
+        // El RPC devuelve columnas con prefijo out_ (convencion del repo).
+        const filas = (data || []) as { out_nombre: string; out_activo: boolean }[];
+        setStandby(
+          new Set<string>(
+            filas
+              .filter((r) => r.out_activo)
+              .map((r) => normalizarNombre(r.out_nombre)),
+          ),
         );
-        setStandby(set);
       } catch (e) {
         console.warn('[standby] no se pudo cargar stand-by persistido:', e);
       } finally {
@@ -1002,20 +1005,24 @@ function EquipoPreview({
     });
   }, []);
 
-  const isStandby = (nombre: string) => standby.has(nombre);
+  const isStandby = (nombre: string) => standby.has(normalizarNombre(nombre));
   const toggleStandby = async (nombre: string) => {
+    const clave = normalizarNombre(nombre);
     const next = new Set(standby);
-    if (next.has(nombre)) next.delete(nombre);
-    else next.add(nombre);
+    const quedaraActivo = !next.has(clave);
+    if (quedaraActivo) next.add(clave);
+    else next.delete(clave);
     setStandby(next);
-    try {
-      await supabase.rpc('rpc_toggle_agente_standby', {
-        p_nombre: nombre,
-        p_activo: next.has(nombre),
-      });
-    } catch (e: any) {
-      console.error('Error toggling stand-by:', e);
+    // supabase.rpc() NO lanza: resuelve con { data, error }. Hay que mirar
+    // `error` a mano y revertir el estado local si la escritura fallo.
+    const { error } = await supabase.rpc('rpc_toggle_agente_standby', {
+      p_nombre: nombre,
+      p_activo: quedaraActivo,
+    });
+    if (error) {
+      console.error('[standby] no se pudo guardar el stand-by:', error);
       setStandby(standby);
+      alert('No se pudo guardar el stand-by. Revisa tu conexión e intentá de nuevo.');
     }
   };
 
