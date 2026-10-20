@@ -245,6 +245,13 @@ export interface SemanaRacha {
    * cobra), igual que el pago y la racha.
    */
   horas: number;
+  /**
+   * Horas PRODUCIDAS de la semana (lo que el agente realmente trabajó, según
+   * el rollup o las horas diarias). Se usa junto con `horas` (aprobadas) para
+   * decidir si la semana cierra en verde: `cumple` es true si cualquiera de
+   * las dos alcanza la meta. El pago sigue yendo sobre `horas` (aprobadas).
+   */
+  producidas?: number | null;
   cumple: boolean;
   evaluable: boolean;
   /** El cierre se leyó del valor en vivo (aún sin snapshot del lunes). */

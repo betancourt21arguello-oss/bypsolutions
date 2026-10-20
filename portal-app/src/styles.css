@@ -485,7 +485,6 @@ html[data-theme="light"] .aurora::after { opacity: .16; }
 
 #app.active { display: grid; }
 #app {
-  grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
 }

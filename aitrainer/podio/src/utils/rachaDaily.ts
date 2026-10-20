@@ -222,7 +222,8 @@ function filaDesdeTabla(
     inicio: fila.fechaInicio,
     fin: fila.fechaFin,
     horas: fila.aprobadas,
-    cumple: fila.aprobadas >= META_SEMANAL_HORAS,
+    producidas: fila.producidas,
+    cumple: Math.max(fila.aprobadas, fila.producidas) >= META_SEMANAL_HORAS,
     evaluable: true,
     preliminar: false,
     porDeltas: false,
@@ -440,7 +441,34 @@ export function computeRachaDaily(
 
     const oficial = semanal?.porSemana.get(claveSemana);
     if (oficial) {
-      semanasCerradas.push(filaDesdeTabla(oficial, hoy));
+      let producidas = oficial.producidas;
+      // Si la tabla oficial no llega a la meta en producidas, verificar con
+      // daily_podio por si el rollup no capturó toda la producción (export
+      // incompleto). Así una semana con ≥25h en daily_podio cuenta como verde
+      // aunque horas_producidas en podio_semanal venga baja o a cero.
+      if (producidas < META_SEMANAL_HORAS) {
+        const m = medirSemana(serie, inicio, fin, hoy);
+        if (m.evaluable && m.horas > producidas) {
+          producidas = m.horas;
+        }
+      }
+      semanasCerradas.push({
+        inicio: oficial.fechaInicio,
+        fin: oficial.fechaFin,
+        horas: oficial.aprobadas,
+        producidas,
+        cumple: Math.max(oficial.aprobadas, producidas) >= META_SEMANAL_HORAS,
+        evaluable: true,
+        preliminar: false,
+        porDeltas: false,
+        esDelMes: mesDe(oficial.semana) === mesDe(hoy),
+        desdeTabla: true,
+        horasAprobadas: oficial.aprobadas,
+        qc: oficial.qc,
+        diasConProduccion: oficial.diasConProduccion,
+        mejorDia: oficial.mejorDia,
+        mejorFecha: oficial.mejorFecha,
+      });
       continue;
     }
 
@@ -449,7 +477,8 @@ export function computeRachaDaily(
       inicio,
       fin,
       horas: m.aprobadas,
-      cumple: m.evaluable && m.aprobadas >= META_SEMANAL_HORAS,
+      producidas: m.horas,
+      cumple: m.evaluable && Math.max(m.aprobadas, m.horas) >= META_SEMANAL_HORAS,
       evaluable: m.evaluable,
       preliminar: false,
       porDeltas: false,

@@ -954,20 +954,46 @@ interface DashboardProps {
 
 function EquipoPreview({
   team,
+  recruiterId,
   loginMap,
   pagosMap,
   pagosOk,
+  estadoMap,
 }: {
   team: EquipoMember[];
+  recruiterId: string;
   loginMap: Map<string, LoginHoyMiembro>;
   pagosMap: Map<string, EstadoPago>;
   pagosOk: boolean;
+  estadoMap: Map<string, EstadoAgente | null>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [standby, setStandby] = useState<Set<string>>(new Set());
+  const [standbyLoading, setStandbyLoading] = useState(true);
   const [search, setSearch] = useState('');
   const PREVIEW_COUNT = 5;
+
+  // Cargar stand-by persistido del reclutador al montar.
+  useEffect(() => {
+    const loadStandby = async () => {
+      try {
+        const { data, error } = await supabase.rpc('rpc_get_agente_standby');
+        if (error) throw error;
+        const set = new Set<string>(
+          (data || [])
+            .filter((r: any) => r.activo)
+            .map((r: any) => r.nombre),
+        );
+        setStandby(set);
+      } catch (e) {
+        console.warn('[standby] no se pudo cargar stand-by persistido:', e);
+      } finally {
+        setStandbyLoading(false);
+      }
+    };
+    loadStandby();
+  }, [recruiterId]);
 
   const copyPaymentLink = useCallback((link: string, nombre: string) => {
     navigator.clipboard.writeText(link).then(() => {
@@ -977,24 +1003,55 @@ function EquipoPreview({
   }, []);
 
   const isStandby = (nombre: string) => standby.has(nombre);
-  const toggleStandby = (nombre: string) => {
-    setStandby((prev) => {
-      const next = new Set(prev);
-      if (next.has(nombre)) next.delete(nombre);
-      else next.add(nombre);
-      return next;
-    });
+  const toggleStandby = async (nombre: string) => {
+    const next = new Set(standby);
+    if (next.has(nombre)) next.delete(nombre);
+    else next.add(nombre);
+    setStandby(next);
+    try {
+      await supabase.rpc('rpc_toggle_agente_standby', {
+        p_nombre: nombre,
+        p_activo: next.has(nombre),
+      });
+    } catch (e: any) {
+      console.error('Error toggling stand-by:', e);
+      setStandby(standby);
+    }
   };
 
-  const filtered = team.filter((m) =>
-    m.nombre.toLowerCase().includes(search.toLowerCase())
-  );
+  const isSinSupervisor = (m: EquipoMember) =>
+    !m.supervisor || m.supervisor.trim() === '';
+
+  const getEstado = (m: EquipoMember) =>
+    estadoMap.get(normalizarNombre(m.nombre));
+
+  const estadoRank = (estado: EstadoAgente | null): number => {
+    if (estado === 'activo') return 0;
+    if (estado == null) return 1; // aceptado
+    if (estado === 'en proceso') return 1;
+    if (estado === 'debe entregar headmount') return 2;
+    return 3;
+  };
+
+  const filtered = team
+    .filter((m) =>
+      m.nombre.toLowerCase().includes(search.toLowerCase()),
+    )
+    .filter((m) => {
+      const estado = getEstado(m);
+      if (estado === 'inactivo') return false;
+      if (isSinSupervisor(m)) return false;
+      return true;
+    });
 
   const sorted = [...filtered].sort((a, b) => {
     const aStandby = isStandby(a.nombre);
     const bStandby = isStandby(b.nombre);
     if (aStandby && !bStandby) return 1;
     if (!aStandby && bStandby) return -1;
+    const ra = estadoRank(getEstado(a) ?? null);
+    const rb = estadoRank(getEstado(b) ?? null);
+    if (ra !== rb) return ra - rb;
     return a.nombre.localeCompare(b.nombre);
   });
 
@@ -1004,6 +1061,32 @@ function EquipoPreview({
   const faltanPago = pagosOk
     ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
     : 0;
+
+  const renderEstadoChip = (m: EquipoMember) => {
+    const estado = getEstado(m);
+    if (estado === 'activo') {
+      return (
+        <span className="chip green" title="Activo">
+          Activo
+        </span>
+      );
+    }
+    if (estado === 'en proceso' || estado == null) {
+      return (
+        <span className="chip slate" title="En progreso">
+          En progreso
+        </span>
+      );
+    }
+    if (estado === 'debe entregar headmount') {
+      return (
+        <span className="chip amber" title="Debe entregar headmount">
+          Debe entregar
+        </span>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="panel glass">
@@ -1107,6 +1190,7 @@ function EquipoPreview({
                   <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
                     {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
                   </span>
+                  {renderEstadoChip(member)}
                   {pagosOk && pago?.falta && pago.link && (
                     <button
                       type="button"
@@ -1142,6 +1226,7 @@ function EquipoPreview({
                     aria-label={sby
                       ? `Reactivar a ${nombreVisible(member.nombre)}`
                       : `Poner a ${nombreVisible(member.nombre)} en stand-by`}
+                    disabled={standbyLoading}
                   >
                     {sby ? 'Reactivar' : 'Stand-by'}
                     {sby ? (
@@ -1309,6 +1394,15 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
     }
     return out;
   }, [regularTeam, equipoGlobal, loginHoy]);
+
+  // ESTADO del agente (desde equipo_global) cruzado por nombre normalizado.
+  const estadoMap = useMemo(() => {
+    const map = new Map<string, EstadoAgente | null>();
+    for (const m of equipoGlobal) {
+      map.set(normalizarNombre(m.nombre), m.estado);
+    }
+    return map;
+  }, [equipoGlobal]);
 
   // PAGOS: "faltan datos de pago" por miembro. Se cruza por nombre (ver
   // lib/pagos.ts): es la única llave que `get_equipo` y
@@ -1977,9 +2071,11 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
       <div className="dash-cols">
         <EquipoPreview
           team={regularTeam}
+          recruiterId={user.id}
           loginMap={loginMap}
           pagosMap={pagosMap}
           pagosOk={pagos.ok}
+          estadoMap={estadoMap}
         />
         <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
       </div>
