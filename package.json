@@ -66,6 +66,9 @@
     "scrape:minute:dry": "node scripts/firebaseai/minute-scraper.cjs --dry-run",
     "scrape:minute:run": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/run-scraper.ps1",
     "scrape:minute:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/install-hourly-task.ps1",
+    "qa:portal": "node scripts/firebaseai/qa/server.cjs",
+    "qa:scrape": "node scripts/firebaseai/qa/run.cjs",
+    "qa:scrape:dry": "node scripts/firebaseai/qa/run.cjs --dry-run",
     "preview": "vite preview && npm --prefix aitrainer/quiz run start"
   },
   "dependencies": {

@@ -5,6 +5,12 @@ actividades de la organización, sus duraciones, los videos subidos (aprobados y
 aprobados con motivo), usuarios, calidad, cuotas y el estado real de los productos
 Firebase.
 
+> **Nuevo: portal QA de Minute (`scripts/firebaseai/qa/`).** Es la version operativa del
+> scraper: acepta una lista de 100-200 cuentas con clave propia, guarda todo en Supabase
+> y expone un portal web donde se consultan los videos, la tarea y el estado de revision.
+> Ver la seccion [Portal QA multi-cuenta](#portal-qa-multi-cuenta) mas abajo y el analisis
+> del APK en [`APK-ANALYSIS.md`](./APK-ANALYSIS.md).
+
 ## Archivos
 
 | Ruta | Qué es |
@@ -75,8 +81,116 @@ Scheduler no permite acotar una repetición horaria a un rango.
 
 Las fechas del scraper (`video_date`) siempre se calculan con
 `Intl.DateTimeFormat` en `America/Caracas`, sin importar la zona del equipo.
+## Portal QA multi-cuenta
+
+Scraper + portal web para QA de revision: entra con las credenciales de Minute de una
+cuenta (o de una lista de 100-200), recorre la API y te devuelve **videos subidos, tarea,
+minutos, si fue revisado, si fue aprobado o rechazado (con el motivo) y el resto de
+metadatos de QA**. Todo se persiste en Supabase.
+
+| Ruta | Qué es |
+| --- | --- |
+| `scripts/firebaseai/qa/server.cjs` | Portal web local (interfaz + API) |
+| `scripts/firebaseai/qa/run.cjs` | CLI multi-cuenta |
+| `scripts/firebaseai/qa/lib/` | Cliente Minute, colector, orquestador, store de Supabase |
+| `scripts/firebaseai/qa/accounts.example.csv` | Formato de la lista de cuentas |
+| `public/firebaseai/qa/` | Interfaz del portal |
+| `supabase/migrations/20260101000077_minute_qa.sql` | Tablas `minute_qa_*` (ya aplicada) |
+| `scripts/firebaseai/APK-ANALYSIS.md` | Analisis del APK 1.29.0 y del modelo de revision |
+
+### Comandos
+
+```powershell
+npm run qa:portal                    # portal en http://127.0.0.1:5178
+npm run qa:scrape -- --file=accounts.csv --workers=2
+npm run qa:scrape:dry -- --file=accounts.csv --mode=quick   # no escribe en Supabase
+
+node scripts/firebaseai/qa/run.cjs --from=supabase --mode=quick --workers=3
+node scripts/firebaseai/qa/run.cjs --file=accounts.csv --max-sessions=20 --start-date=2026-10-01
+```
+
+Opciones del CLI: `--file=`, `--from=supabase`, `--mode=full|quick`, `--workers=N`,
+`--limit=N`, `--max-sessions=N`, `--start-date=`, `--end-date=`, `--dry-run`,
+`--no-admin`, `--no-save-passwords`, `--report=`.
+
+### La lista de cuentas
+
+Formato CSV/JSON con `email,password,label` (tambien acepta `correo;clave;etiqueta`):
+
+```csv
+email,password,label
+agente01@organizacion.com,ClaveDeEjemplo,Agente 01
+```
+
+Se puede cargar de tres formas:
+
+1. **Pegarla en el portal** (pestaña "Carga masiva"): se guarda en Supabase y se lanza la
+   corrida con el avance en vivo.
+2. **Archivo local**: `--file=accounts.csv`.
+3. **Supabase**: tabla `minute_qa_accounts` (lo que usa `--from=supabase` y las corridas
+   programadas).
+
+> `minute_qa_accounts.password` es **sensible**. La tabla tiene RLS activa sin policies
+> para `anon`/`authenticated`: solo se lee con la `service_role` key. Si prefieres no
+> guardar claves en la base, usa `--no-save-passwords` y pasa siempre la lista por archivo.
+
+### Tablas
+
+| Tabla | Contenido |
+| --- | --- |
+| `minute_qa_runs` | Una fila por corrida (cuentas, videos, marcados, requests, duracion) |
+| `minute_qa_accounts` | Cuentas, su clave, y el estado del ultimo scrape |
+| `minute_qa_sessions` | Una fila por sesion: tarea, duracion, calidad, estado de revision, motivos |
+| `minute_qa_videos` | Una fila por video: archivo, ruta en Azure Blob, calidad por factor, estado de revision |
+
+Idempotencia por `dedupe_key` (`video:<uploadId>` | `session:<sessionId>`): repetir la
+corrida actualiza, no duplica.
+
+### Como se lee el estado de revision
+
+La API **no** expone un "revisado el dia X" para los videos limpios. Lo que expone es el
+**flag**:
+
+- **aprobado** = la sesion no trae flag
+- **rechazado / marcado** = trae flag, con `flaggedVideoCount` y los motivos
+- **veredicto** (`feedback` / `fraud`) = solo lo devuelve el endpoint de admin
+  (`GET /api/v1/organizations/{org}/uploads/report?include_flags=true`); el backend se lo
+  esconde al dueño a proposito
+
+El portal lo dice en pantalla en vez de inventar datos. Detalle en `APK-ANALYSIS.md`.
+
+### Ritmo y por que
+
+El trazo se pacea con un unico limitador global (separacion minima + dispersion
+aleatoria, concurrencia limitada) aunque haya varias cuentas en paralelo, y se refresca
+el `idToken` en vez de volver a hacer login en cada llamada: el patron se parece al de
+una app normal y no dispara alertas de abuso. Ante un 429 se respeta `Retry-After`; ante
+un 5xx hay backoff exponencial.
+
+Ajustables por variable de entorno: `MINUTE_QA_MIN_INTERVAL_MS`, `MINUTE_QA_JITTER_MS`,
+`MINUTE_QA_MAX_CONCURRENT`, `MINUTE_QA_ACCOUNT_DELAY_MS`, `MINUTE_QA_TIMEOUT_MS`.
+
+Estimacion: una cuenta con ~90 videos consume ~190 peticiones. Con 200 cuentas en modo
+`quick` (la mitad de peticiones) y 2-3 en paralelo, la corrida completa es de un par de
+horas.
+
+### Exponer el portal fuera del equipo
+
+Por defecto escucha solo en `127.0.0.1` y la API va abierta. Para exponerlo:
+
+```powershell
+$env:MINUTE_QA_PORTAL_TOKEN = "una-clave-larga"
+$env:MINUTE_QA_PORTAL_HOST = "0.0.0.0"
+npm run qa:portal
+```
+
+Con token definido, todas las rutas `/api/*` exigen `x-qa-token` (o `?token=`). Para
+acceso desde fuera, ponlo detras de Cloudflare Access o un tunel con TLS.
+
+---
 
 ## Comandos
+
 
 ```powershell
 npm run data:firebaseai            # regenerar el snapshot

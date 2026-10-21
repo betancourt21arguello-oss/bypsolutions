@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA de Minute — Videos y revision | ByP Solutions</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="/img/logo.png" alt="ByP Solutions" />
+        <div>
+          <h1 class="grad-text">QA de Minute</h1>
+          <div class="sub">Videos subidos &middot; tarea &middot; estado de revision &middot; en vivo contra la API de Minute</div>
+        </div>
+      </div>
+      <div class="top-right">
+        <span id="stamp" class="pill mute">conectando…</span>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="cuenta" class="active">Consultar cuenta</button>
+      <button data-tab="lista">Lista de cuentas</button>
+      <button data-tab="carga">Carga masiva</button>
+      <button data-tab="dashboard">Dashboard</button>
+      <button data-tab="docs">Como funciona</button>
+    </nav>
+
+    <!-- ------------------------------------------------------------- cuenta -->
+    <main id="view-cuenta" class="view">
+      <div class="card glass">
+        <h2>Consultar una cuenta de Minute</h2>
+        <p class="note">
+          Entra con el correo y la clave de la cuenta. El servidor inicia sesion en Firebase
+          Authentication, recorre la API de Minute y te devuelve los videos subidos con su
+          tarea, el estado de revision (aprobado / rechazado con motivo) y el resto de
+          metadatos de QA. Todo queda guardado en Supabase.
+        </p>
+        <div class="form-grid">
+          <label>Correo de Minute<input type="email" id="c-email" placeholder="usuario@organizacion.com" autocomplete="username" /></label>
+          <label>Clave<input type="password" id="c-pass" placeholder="••••••••" autocomplete="current-password" /></label>
+          <label>Etiqueta (opcional)<input type="text" id="c-label" placeholder="Agente 01" /></label>
+        </div>
+        <div class="toolbar">
+          <button class="btn primary" id="c-go">Consultar</button>
+          <button class="btn" id="c-clear">Limpiar</button>
+          <span id="c-status" class="muted"></span>
+        </div>
+        <div id="c-error" class="alert err" hidden></div>
+      </div>
+
+      <div class="card glass" id="c-result" hidden>
+        <div class="kpis" id="c-kpis"></div>
+        <div class="toolbar">
+          <input type="text" id="c-q" placeholder="Buscar tarea, archivo, sessionId…" />
+          <select id="c-filter">
+            <option value="">Todos los estados</option>
+            <option value="approved">Aprobados</option>
+            <option value="rejected">Rechazados / marcados</option>
+          </select>
+          <span class="muted" id="c-count"></span>
+          <button class="btn sm" id="c-csv">Descargar CSV</button>
+        </div>
+        <div class="scroll"><table id="c-table">
+          <thead><tr>
+            <th>Fecha</th><th>Tarea</th><th class="num">Min</th><th>Estado</th>
+            <th>Motivo</th><th>Calidad</th><th>Archivo</th><th>Video</th><th>Sesion</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </main>
+
+    <!-- -------------------------------------------------------------- lista -->
+    <main id="view-lista" class="view" hidden>
+      <div class="card glass">
+        <h2>Cuentas guardadas</h2>
+        <p class="note">La lista vive en Supabase (<span class="mono">minute_qa_accounts</span>) para que las corridas programadas y este portal usen la misma. La columna <span class="mono">password</span> es sensible: la tabla solo es legible con la service_role key.</p>
+        <div class="toolbar">
+          <button class="btn" id="l-reload">Actualizar</button>
+          <span class="muted" id="l-count"></span>
+        </div>
+        <div class="scroll"><table id="l-table">
+          <thead><tr>
+            <th>Correo</th><th>Etiqueta</th><th>Estado</th><th class="num">Sesiones</th>
+            <th class="num">Videos</th><th class="num">Marcados</th><th class="num">Min</th>
+            <th>Ultimo login</th><th>Error</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </main>
+
+    <!-- -------------------------------------------------------------- carga -->
+    <main id="view-carga" class="view" hidden>
+      <div class="card glass">
+        <h2>Carga masiva</h2>
+        <p class="note">
+          Pega la lista de correos y claves (uno por linea: <span class="mono">correo,clave</span>
+          o <span class="mono">correo;clave;etiqueta</span>). Se guarda en Supabase y se lanza la
+          corrida en segundo plano, mostrando el avance cuenta por cuenta.
+        </p>
+        <label class="block">Lista de cuentas
+          <textarea id="m-list" rows="9" spellcheck="false" placeholder="agente1@organizacion.com,Clave123&#10;agente2@organizacion.com,Clave123,Agente 2"></textarea>
+        </label>
+        <div class="form-grid">
+          <label>Modo
+            <select id="m-mode">
+              <option value="full">Completo (detalle de cada video)</option>
+              <option value="quick">Rapido (solo sesiones, 50% menos requests)</option>
+            </select>
+          </label>
+          <label>Cuentas en paralelo
+            <select id="m-workers"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+          </label>
+          <label>Max. sesiones por cuenta
+            <input type="number" id="m-max" placeholder="sin limite" min="1" />
+          </label>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="m-save">Guardar lista</button>
+          <button class="btn primary" id="m-run">Guardar y correr</button>
+          <button class="btn" id="m-stop" disabled>Actualizar progreso</button>
+          <span id="m-status" class="muted"></span>
+        </div>
+        <div id="m-progress" hidden>
+          <div class="bar"><i id="m-bar"></i></div>
+          <div class="muted" id="m-detail" style="margin-top:6px"></div>
+        </div>
+        <div class="alert info" style="margin-top:12px">
+          <b>Ritmo.</b> El portal spacea las peticiones (separacion minima + dispersion aleatoria,
+          concurrencia limitada) para que el trazo se parezca al de la app y no dispare alertas de
+          abuso. Con 200 cuentas conviene <span class="mono">quick</span> y 2-3 en paralelo.
+        </div>
+      </div>
+    </main>
+
+    <!-- ---------------------------------------------------------- dashboard -->
+    <main id="view-dashboard" class="view" hidden>
+      <div class="kpis" id="d-kpis"></div>
+      <div class="card glass">
+        <h2>Videos subidos</h2>
+        <div class="toolbar">
+          <input type="text" id="d-q" placeholder="Buscar correo, tarea, archivo…" />
+          <select id="d-approval">
+            <option value="">Todos</option>
+            <option value="approved">Aprobados</option>
+            <option value="rejected">Rechazados</option>
+          </select>
+          <select id="d-user"><option value="">Todas las cuentas</option></select>
+          <span class="muted" id="d-count"></span>
+          <button class="btn sm" id="d-csv">CSV</button>
+          <button class="btn sm" id="d-reload">Actualizar</button>
+        </div>
+        <div class="scroll"><table id="d-table">
+          <thead><tr>
+            <th>Correo</th><th>Fecha</th><th>Tarea</th><th class="num">Min</th>
+            <th>Revisado</th><th>Estado</th><th>Motivo</th><th>Calidad</th>
+            <th>Archivo</th><th>Video</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <div class="card glass">
+        <h2>Sesiones</h2>
+        <div class="scroll"><table id="d-sessions">
+          <thead><tr>
+            <th>Correo</th><th>Fecha</th><th>Tarea</th><th class="num">Min</th>
+            <th class="num">Chunks</th><th>Estado</th><th>Motivos</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </main>
+
+    <!-- --------------------------------------------------------------- docs -->
+    <main id="view-docs" class="view" hidden>
+      <div class="card glass">
+        <h2>Que hace exactamente</h2>
+        <div class="scroll" style="max-height:none"><table>
+          <thead><tr><th>Dato</th><th>Origen</th></tr></thead>
+          <tbody>
+            <tr><td>Login</td><td class="mono">identitytoolkit.googleapis.com/v1/accounts:signInWithPassword (mismo flujo que la app)</td></tr>
+            <tr><td>Organizaciones y rol</td><td class="mono">GET /api/v1/users/me</td></tr>
+            <tr><td>Tareas (nombre, categoria, prioridad)</td><td class="mono">GET /api/v1/orgs/{org}/tasks</td></tr>
+            <tr><td>Sesiones y flag de revision</td><td class="mono">GET /api/v1/organizations/{org}/sessions</td></tr>
+            <tr><td>Motivos del flag, calidad por video</td><td class="mono">GET /api/v1/organizations/{org}/sessions/{sessionId}</td></tr>
+            <tr><td>Estado y metadata del upload</td><td class="mono">GET /api/v1/uploads/{uploadId}</td></tr>
+            <tr><td>Autorizacion de grabacion</td><td class="mono">GET /api/v1/orgs/{org}/quota</td></tr>
+            <tr><td>Usuarios de la org (solo admin)</td><td class="mono">GET /api/v1/organizations/{org}/users</td></tr>
+            <tr><td>Reporte con veredicto (solo admin)</td><td class="mono">GET /api/v1/organizations/{org}/uploads/report?include_quality=true&amp;include_flags=true</td></tr>
+            <tr><td>Persistencia</td><td class="mono">Supabase: minute_qa_videos / minute_qa_sessions / minute_qa_accounts / minute_qa_runs</td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="card glass">
+        <h2>Como se lee el estado de revision</h2>
+        <p class="note">
+          La API no expone un "revisado el dia X" para los videos limpios. Lo que si expone es el
+          <b>flag</b>: si una sesion (o un video) quedo marcado en la revision.
+        </p>
+        <ul class="note" style="padding-left:18px">
+          <li><b>Aprobado</b>: la sesion no trae flag.</li>
+          <li><b>Rechazado / marcado</b>: trae flag, con <span class="mono">flaggedVideoCount</span> y los motivos.</li>
+          <li><b>Veredicto</b> (<span class="mono">feedback</span> / <span class="mono">fraud</span>): solo lo devuelve el endpoint de admin; en la vista del dueno el backend lo oculta a proposito.</li>
+          <li>La calidad (<span class="mono">needs_work</span> / <span class="mono">good</span> / <span class="mono">great</span>) viene por factor: claridad, variedad y ejecucion de la tarea.</li>
+        </ul>
+        <div class="alert info">
+          <b>Verificacion.</b> Todo lo que se muestra sale de respuestas reales de la API. Si un
+          endpoint responde 403 (rol insuficiente) se dice explicitamente en vez de inventar datos.
+        </div>
+      </div>
+    </main>
+
+    <div class="foot">
+      Portal QA local &middot; servidor <span class="mono">scripts/firebaseai/qa/server.cjs</span> &middot;
+      datos en Supabase &middot; analisis del APK en <span class="mono">scripts/firebaseai/APK-ANALYSIS.md</span>
+    </div>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>

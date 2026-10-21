@@ -17,6 +17,11 @@ scripts/.env
 scripts/firebaseai/credentials.json
 scripts/firebaseai/scraper-credentials.json
 scripts/firebaseai/.scraper-pass.txt
+scripts/firebaseai/qa/accounts.csv
+scripts/firebaseai/qa/accounts*.json
+scripts/firebaseai/qa/last-run.json
+scripts/firebaseai/qa/scraper.log
+scripts/firebaseai/qa/portal.log
 aitrainer/podio-empoweras/.env
 
 # Logs y estado de ejecucion local (los escribe la maquina que corre el scrape).
