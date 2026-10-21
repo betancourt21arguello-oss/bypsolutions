@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-10-20T16:10:49.431Z",
+ "generatedAt": "2026-10-21T13:30:02.305Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-10-20T16:10:49.479Z",
+   "collectedAt": "2026-10-21T13:30:02.313Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -443,7 +443,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-20T16:10:55.455Z",
+     "collectedAt": "2026-10-21T13:30:05.112Z",
      "tasks": [
       {
        "id": "eaa2588a-b1af-4ee4-a63e-de627c6dd507",
@@ -481,6 +481,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/93623b4b-77c6-486e-b687-2c5ddcea4fa5/9472842-uhd_2160_3840_24fps.mp4?st=2026-07-08T03%3A08%3A49Z&se=2027-07-08T03%3A13%3A49Z&sp=r&sv=2026-06-06&sr=b&sig=WFq%2BuYIqhreQZHHDbvhberOU8iuvPFPAicj3JRRHkJU%3D",
        "priority": 27,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "56e910cb-faba-427d-8507-26012b5cd916",
+       "name": "Bedroom Clean & Tidy with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/56e910cb-faba-427d-8507-26012b5cd916/teamwork_bedroom_clean_tidy.jpg?st=2026-10-21T00%3A43%3A25Z&se=2027-10-21T00%3A48%3A25Z&sp=r&sv=2026-10-06&sr=b&sig=AuC2FzQLM2D5OWsO8mN%2ByEcJUXUy%2BMNFH1SGX89ovec%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/56e910cb-faba-427d-8507-26012b5cd916/teamwork_bedroom_clean_tidy_muted.mp4?st=2026-10-21T00%3A43%3A26Z&se=2027-10-21T00%3A48%3A26Z&sp=r&sv=2026-10-06&sr=b&sig=3edfYnrIOv/K3A86TKV5rM63oAIHlkbn18xbdgDuxd8%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -710,6 +732,28 @@
        "percentage": null
       },
       {
+       "id": "39c1114d-7bb0-4aad-9988-1a270be6a677",
+       "name": "Cooking with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/39c1114d-7bb0-4aad-9988-1a270be6a677/teamwork_cooking.jpg?st=2026-10-21T00%3A40%3A45Z&se=2027-10-21T00%3A45%3A45Z&sp=r&sv=2026-10-06&sr=b&sig=VfxyTfy0ivej2cWM8dm008zYDxkijHA0v6JixeW069s%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/39c1114d-7bb0-4aad-9988-1a270be6a677/teamwork_cooking_muted.mp4?st=2026-10-21T00%3A40%3A46Z&se=2027-10-21T00%3A45%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=SW5vVpXd1IA79ws2yyDk3v41c93q/7Rs63SBiNRtCqk%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "df68fc0d-0968-41f7-8b2e-3e996fe1b915",
        "name": "Furniture Assembly",
        "description": "Assemble furniture or similar items from their component parts, using tools as needed.",
@@ -723,6 +767,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/df68fc0d-0968-41f7-8b2e-3e996fe1b915/7509042-uhd_2160_4096_25fps.mp4?st=2026-07-08T03%3A49%3A16Z&se=2027-07-08T03%3A54%3A16Z&sp=r&sv=2026-06-06&sr=b&sig=91IwDRxynNg0q1n18y03fGBkkL3DaVVGr91pSfObNOk%3D",
        "priority": 77,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac",
+       "name": "Furniture Assembly with someone (2+ people required)",
+       "description": "Assemble furniture or similar items from their component parts, using tools as needed.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly.jpg?st=2026-10-21T00%3A45%3A49Z&se=2027-10-21T00%3A50%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=hzT0MhVxBcbgLg0WffYscMJPkgdTbjqfiCf8chsvViw%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly_muted.mp4?st=2026-10-21T00%3A45%3A50Z&se=2027-10-21T00%3A50%3A50Z&sp=r&sv=2026-10-06&sr=b&sig=VBo3euqSLOCDrNGSHVKbvGOTXY3PfNMcSQKk6kH1N5k%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -820,6 +886,28 @@
        "percentage": null
       },
       {
+       "id": "2dcbd26e-026c-4647-8a2a-396250ff9f69",
+       "name": "Hang Art & Mirrors with someone (2+ people required)",
+       "description": "Hang art or mirrors including measuring, drilling, and mounting.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors.jpg?st=2026-10-21T00%3A46%3A57Z&se=2027-10-21T00%3A51%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=FZX4vM9vniuhUDU9ylMtMUz4g/sl5OoJH7GFxHr0kwA%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors_muted.mp4?st=2026-10-21T00%3A46%3A58Z&se=2027-10-21T00%3A51%3A58Z&sp=r&sv=2026-10-06&sr=b&sig=6u6//BuHoePMRHQ2uYW%2BNE0C9j6U%2BtV7OnDU34kPb84%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "7fe09c69-898e-4a1d-adfd-e16743f11bc9",
        "name": "Hang Curtains",
        "description": "Mount curtain hardware and hang curtains or blinds.",
@@ -899,6 +987,50 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ae256773-46cd-4529-ab32-7f802ab02fb0/12573351_1920_1080_24fps.mp4?st=2026-07-08T21%3A07%3A47Z&se=2027-07-08T21%3A12%3A47Z&sp=r&sv=2026-06-06&sr=b&sig=iQSmlmdRHQ5r/1%2BZPS0ZXc1jhtn6xQvaPI5kimNFQhc%3D",
        "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "ac3f7273-bda0-4b90-b9e9-e26805a1fa27",
+       "name": "Leaf Raking or Blowing with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/ac3f7273-bda0-4b90-b9e9-e26805a1fa27/teamwork_leaf_raking_blowing.jpg?st=2026-10-21T00%3A48%3A28Z&se=2027-10-21T00%3A53%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Hqp9CupBU8hR1hNKyG35k4jf7Ia/bKvel7G4nXodHTU%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ac3f7273-bda0-4b90-b9e9-e26805a1fa27/teamwork_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A48%3A28Z&se=2027-10-21T00%3A53%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Jji5Uy1%2Brbjjr1IIOi27GA%2BBYe5bcNM0BW9iSd6ag5A%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "87415da0-e231-4323-9172-239be6a6adce",
+       "name": "Make the Bed with someone (2+ people required)",
+       "description": "Strip and remake a bed with fresh sheets, covers, and pillows.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/87415da0-e231-4323-9172-239be6a6adce/teamwork_make_the_bed.jpg?st=2026-10-21T00%3A44%3A16Z&se=2027-10-21T00%3A49%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=70vy%2BNMeDsgWy4O8MW/IrMtSLnNvJrdv1SSUWKr3i8Y%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/87415da0-e231-4323-9172-239be6a6adce/teamwork_make_the_bed_muted.mp4?st=2026-10-21T00%3A45%3A02Z&se=2027-10-21T00%3A50%3A02Z&sp=r&sv=2026-10-06&sr=b&sig=g92T4n3gi3I9DsDKm7qImT%2BGd%2BdtEWQdUSL8tEN/MlU%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1458,6 +1590,226 @@
        "percentage": null
       },
       {
+       "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
+       "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy.jpg?st=2026-10-19T20%3A56%3A16Z&se=2027-10-19T21%3A01%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=tuIC2avBGhO0fQMmbjRWROjWvwVIM8AfyJJGUs6hK7c%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy_muted.mp4?st=2026-10-19T17%3A29%3A04Z&se=2027-10-19T17%3A34%3A04Z&sp=r&sv=2026-10-06&sr=b&sig=XEWRQWnBf40ioxe8cC/wIpCJX4hxIkTiKRBbc2x1Luc%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1d71215b-ba74-4d60-a9d3-13e44a0f22aa",
+       "name": "Teach me first, then repeat: Brew Coffee (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee.jpg?st=2026-10-21T00%3A54%3A48Z&se=2027-10-21T00%3A59%3A48Z&sp=r&sv=2026-10-06&sr=b&sig=25jFgwVENXB4LU9jHYj%2B8TtlcssqPKO9Qg/Ri%2Blck9k%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee_muted.mp4?st=2026-10-21T00%3A54%3A49Z&se=2027-10-21T00%3A59%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=lEMkO%2BomWt8PDg2Li8EFSMjn6jVEW9F2B1rHKNuVXsA%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "94792b5c-61d4-4cbc-8665-4b3ec95f79da",
+       "name": "Teach me first, then repeat: Cooking (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking.jpg?st=2026-10-19T20%3A56%3A56Z&se=2027-10-19T21%3A01%3A56Z&sp=r&sv=2026-10-06&sr=b&sig=kz71P3Vh%2BQ00ThETeV/oz5zBwtohezbyC2X48p/nVdM%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking_muted.mp4?st=2026-10-19T17%3A41%3A35Z&se=2027-10-19T17%3A46%3A35Z&sp=r&sv=2026-10-06&sr=b&sig=9X%2BTh5xvWBUEriqEDd5Cahn/6q7pEjxjd0JsYAa3YTw%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "bc2612bc-1451-47da-9ff0-5ef597d51afb",
+       "name": "Teach me first, then repeat: Fold, Hang, or Line-Dry Clothes (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes.jpg?st=2026-10-19T20%3A57%3A20Z&se=2027-10-19T21%3A02%3A20Z&sp=r&sv=2026-10-06&sr=b&sig=BmAEH2R7wRrR2V5CBU4akpykOp02Ft%2BD0QJJFoS3ZXc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes_muted.mp4?st=2026-10-19T17%3A34%3A16Z&se=2027-10-19T17%3A39%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=6f2pLQbbb91hrrSRXfNqTpER%2BP3dUF9Jn8pMnKE8Pq8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "4587613e-ae9d-4f13-8f77-bb33985d3797",
+       "name": "Teach me first, then repeat: Kitchen Clean & Tidy (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy.jpg?st=2026-10-19T20%3A57%3A43Z&se=2027-10-19T21%3A02%3A43Z&sp=r&sv=2026-10-06&sr=b&sig=pJF3EBtBCHaKQ0e7Pe8/g62pEM8IrK/N9IvoAPsbgz8%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy_muted.mp4?st=2026-10-19T17%3A26%3A28Z&se=2027-10-19T17%3A31%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=5O/gfZh3vSMtf44DCacFRfoDFS6gqAbjKeYQPNm2cow%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8",
+       "name": "Teach me first, then repeat: Leaf Raking or Blowing (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing.jpg?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=u4v6rJRdSIE3jVsj4Kw%2BHVmeMMohynDUwzzOWhlRI8E%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=QPzsg71eqixGTWf7zEmzri6cgXvxplbe9H17FvsxV6o%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "b0299243-72a6-4e88-ac94-616cd3b70750",
+       "name": "Teach me first, then repeat: Putting Groceries & Food Away (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away.jpg?st=2026-10-19T20%3A58%3A07Z&se=2027-10-19T21%3A03%3A07Z&sp=r&sv=2026-10-06&sr=b&sig=%2BB9J7/punmzaaTwnBXcJwNJ4rTRmMCqQ%2BAz0D1JRTVY%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away_muted.mp4?st=2026-10-19T17%3A26%3A46Z&se=2027-10-19T17%3A31%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=FK2QekTVIt6AfALnsc2becAsa0YSJFSM8W5rJRrl%2BmM%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "a582b1a6-868b-4117-bdfe-ea4898f234c2",
+       "name": "Teach me first, then repeat: Sweep the Porch (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch.jpg?st=2026-10-19T20%3A58%3A31Z&se=2027-10-19T21%3A03%3A31Z&sp=r&sv=2026-10-06&sr=b&sig=L6DbQKCYbMGj4wGP8eM%2BT9RUX0vvtKVt93vJGsZCToo%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch_muted.mp4?st=2026-10-19T17%3A36%3A57Z&se=2027-10-19T17%3A41%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=HfTR9ihPJIS6KejHAVueOrsKwhVqo/SpKSdq4rQMEu8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06",
+       "name": "Teach me first, then repeat: Toy or Clothing Pickup (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup.jpg?st=2026-10-19T20%3A58%3A55Z&se=2027-10-19T21%3A03%3A55Z&sp=r&sv=2026-10-06&sr=b&sig=YDBNpHwy23TTyEJELPZnImtYC6HVGTvac/FChrLb/Cc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup_muted.mp4?st=2026-10-19T17%3A29%3A11Z&se=2027-10-19T17%3A34%3A11Z&sp=r&sv=2026-10-06&sr=b&sig=ug1e5jSDaUGtRMiLZjmf1OwULixZmziwv80Ku%2BtH%2B8o%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "6ff674b9-014a-4cb7-bd34-b5cca4b57d97",
+       "name": "Teach me first, then repeat: Watering Outdoor Plants (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants.jpg?st=2026-10-21T00%3A53%3A37Z&se=2027-10-21T00%3A58%3A37Z&sp=r&sv=2026-10-06&sr=b&sig=U9oSoNjWWiEXfOBzjdmiiZgRHwJXGVrt7CiftlWdL8s%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants_muted.mp4?st=2026-10-21T00%3A53%3A38Z&se=2027-10-21T00%3A58%3A38Z&sp=r&sv=2026-10-06&sr=b&sig=ma7C7/m7s6vq2cwB%2BliK0HOVncTyBw00TGA6GoUqEqs%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "ad14b482-8b1a-4484-ae25-d3a56915a17a",
        "name": "Tighten Cabinet or Door Hinges",
        "description": "Tighten or adjust hinges, handles, and knobs on cabinets and doors.",
@@ -1637,7 +1989,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 54
+      "count": 70
      },
      "progressStatus": {
       "status": 404,
@@ -1799,7 +2151,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-20T16:10:58.789Z",
+     "collectedAt": "2026-10-21T13:30:08.439Z",
      "tasks": [
       {
        "id": "eaa2588a-b1af-4ee4-a63e-de627c6dd507",
@@ -1863,6 +2215,28 @@
        "isBonusRate": false,
        "limitMs": 36000000,
        "limitHours": 10,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "56e910cb-faba-427d-8507-26012b5cd916",
+       "name": "Bedroom Clean & Tidy with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/56e910cb-faba-427d-8507-26012b5cd916/teamwork_bedroom_clean_tidy.jpg?st=2026-10-21T00%3A43%3A25Z&se=2027-10-21T00%3A48%3A25Z&sp=r&sv=2026-10-06&sr=b&sig=AuC2FzQLM2D5OWsO8mN%2ByEcJUXUy%2BMNFH1SGX89ovec%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/56e910cb-faba-427d-8507-26012b5cd916/teamwork_bedroom_clean_tidy_muted.mp4?st=2026-10-21T00%3A43%3A26Z&se=2027-10-21T00%3A48%3A26Z&sp=r&sv=2026-10-06&sr=b&sig=3edfYnrIOv/K3A86TKV5rM63oAIHlkbn18xbdgDuxd8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
        "recordedMs": 0,
        "recordedMinutes": 0,
        "percentage": null
@@ -2110,6 +2484,28 @@
        "percentage": null
       },
       {
+       "id": "39c1114d-7bb0-4aad-9988-1a270be6a677",
+       "name": "Cooking with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/39c1114d-7bb0-4aad-9988-1a270be6a677/teamwork_cooking.jpg?st=2026-10-21T00%3A40%3A45Z&se=2027-10-21T00%3A45%3A45Z&sp=r&sv=2026-10-06&sr=b&sig=VfxyTfy0ivej2cWM8dm008zYDxkijHA0v6JixeW069s%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/39c1114d-7bb0-4aad-9988-1a270be6a677/teamwork_cooking_muted.mp4?st=2026-10-21T00%3A40%3A46Z&se=2027-10-21T00%3A45%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=SW5vVpXd1IA79ws2yyDk3v41c93q/7Rs63SBiNRtCqk%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "ae3d724f-f1bb-4576-af53-ae2c94de0189",
        "name": "Fold, Hang, or Line-Dry Clothes",
        "description": "Fold clean clothes or linens, hang them on hangers, or drape them on a clothesline or drying rack.",
@@ -2145,6 +2541,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/df68fc0d-0968-41f7-8b2e-3e996fe1b915/7509042-uhd_2160_4096_25fps.mp4?st=2026-07-08T03%3A49%3A16Z&se=2027-07-08T03%3A54%3A16Z&sp=r&sv=2026-06-06&sr=b&sig=91IwDRxynNg0q1n18y03fGBkkL3DaVVGr91pSfObNOk%3D",
        "priority": 77,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac",
+       "name": "Furniture Assembly with someone (2+ people required)",
+       "description": "Assemble furniture or similar items from their component parts, using tools as needed.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly.jpg?st=2026-10-21T00%3A45%3A49Z&se=2027-10-21T00%3A50%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=hzT0MhVxBcbgLg0WffYscMJPkgdTbjqfiCf8chsvViw%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly_muted.mp4?st=2026-10-21T00%3A45%3A50Z&se=2027-10-21T00%3A50%3A50Z&sp=r&sv=2026-10-06&sr=b&sig=VBo3euqSLOCDrNGSHVKbvGOTXY3PfNMcSQKk6kH1N5k%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -2264,6 +2682,28 @@
        "percentage": null
       },
       {
+       "id": "2dcbd26e-026c-4647-8a2a-396250ff9f69",
+       "name": "Hang Art & Mirrors with someone (2+ people required)",
+       "description": "Hang art or mirrors including measuring, drilling, and mounting.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors.jpg?st=2026-10-21T00%3A46%3A57Z&se=2027-10-21T00%3A51%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=FZX4vM9vniuhUDU9ylMtMUz4g/sl5OoJH7GFxHr0kwA%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors_muted.mp4?st=2026-10-21T00%3A46%3A58Z&se=2027-10-21T00%3A51%3A58Z&sp=r&sv=2026-10-06&sr=b&sig=6u6//BuHoePMRHQ2uYW%2BNE0C9j6U%2BtV7OnDU34kPb84%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "7fe09c69-898e-4a1d-adfd-e16743f11bc9",
        "name": "Hang Curtains",
        "description": "Mount curtain hardware and hang curtains or blinds.",
@@ -2365,6 +2805,50 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ae256773-46cd-4529-ab32-7f802ab02fb0/12573351_1920_1080_24fps.mp4?st=2026-07-08T21%3A07%3A47Z&se=2027-07-08T21%3A12%3A47Z&sp=r&sv=2026-06-06&sr=b&sig=iQSmlmdRHQ5r/1%2BZPS0ZXc1jhtn6xQvaPI5kimNFQhc%3D",
        "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "ac3f7273-bda0-4b90-b9e9-e26805a1fa27",
+       "name": "Leaf Raking or Blowing with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/ac3f7273-bda0-4b90-b9e9-e26805a1fa27/teamwork_leaf_raking_blowing.jpg?st=2026-10-21T00%3A48%3A28Z&se=2027-10-21T00%3A53%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Hqp9CupBU8hR1hNKyG35k4jf7Ia/bKvel7G4nXodHTU%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ac3f7273-bda0-4b90-b9e9-e26805a1fa27/teamwork_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A48%3A28Z&se=2027-10-21T00%3A53%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Jji5Uy1%2Brbjjr1IIOi27GA%2BBYe5bcNM0BW9iSd6ag5A%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "87415da0-e231-4323-9172-239be6a6adce",
+       "name": "Make the Bed with someone (2+ people required)",
+       "description": "Strip and remake a bed with fresh sheets, covers, and pillows.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/87415da0-e231-4323-9172-239be6a6adce/teamwork_make_the_bed.jpg?st=2026-10-21T00%3A44%3A16Z&se=2027-10-21T00%3A49%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=70vy%2BNMeDsgWy4O8MW/IrMtSLnNvJrdv1SSUWKr3i8Y%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/87415da0-e231-4323-9172-239be6a6adce/teamwork_make_the_bed_muted.mp4?st=2026-10-21T00%3A45%3A02Z&se=2027-10-21T00%3A50%3A02Z&sp=r&sv=2026-10-06&sr=b&sig=g92T4n3gi3I9DsDKm7qImT%2BGd%2BdtEWQdUSL8tEN/MlU%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -2924,6 +3408,226 @@
        "percentage": null
       },
       {
+       "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
+       "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy.jpg?st=2026-10-19T20%3A56%3A16Z&se=2027-10-19T21%3A01%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=tuIC2avBGhO0fQMmbjRWROjWvwVIM8AfyJJGUs6hK7c%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy_muted.mp4?st=2026-10-19T17%3A29%3A04Z&se=2027-10-19T17%3A34%3A04Z&sp=r&sv=2026-10-06&sr=b&sig=XEWRQWnBf40ioxe8cC/wIpCJX4hxIkTiKRBbc2x1Luc%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1d71215b-ba74-4d60-a9d3-13e44a0f22aa",
+       "name": "Teach me first, then repeat: Brew Coffee (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee.jpg?st=2026-10-21T00%3A54%3A48Z&se=2027-10-21T00%3A59%3A48Z&sp=r&sv=2026-10-06&sr=b&sig=25jFgwVENXB4LU9jHYj%2B8TtlcssqPKO9Qg/Ri%2Blck9k%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee_muted.mp4?st=2026-10-21T00%3A54%3A49Z&se=2027-10-21T00%3A59%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=lEMkO%2BomWt8PDg2Li8EFSMjn6jVEW9F2B1rHKNuVXsA%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "94792b5c-61d4-4cbc-8665-4b3ec95f79da",
+       "name": "Teach me first, then repeat: Cooking (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking.jpg?st=2026-10-19T20%3A56%3A56Z&se=2027-10-19T21%3A01%3A56Z&sp=r&sv=2026-10-06&sr=b&sig=kz71P3Vh%2BQ00ThETeV/oz5zBwtohezbyC2X48p/nVdM%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking_muted.mp4?st=2026-10-19T17%3A41%3A35Z&se=2027-10-19T17%3A46%3A35Z&sp=r&sv=2026-10-06&sr=b&sig=9X%2BTh5xvWBUEriqEDd5Cahn/6q7pEjxjd0JsYAa3YTw%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "bc2612bc-1451-47da-9ff0-5ef597d51afb",
+       "name": "Teach me first, then repeat: Fold, Hang, or Line-Dry Clothes (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes.jpg?st=2026-10-19T20%3A57%3A20Z&se=2027-10-19T21%3A02%3A20Z&sp=r&sv=2026-10-06&sr=b&sig=BmAEH2R7wRrR2V5CBU4akpykOp02Ft%2BD0QJJFoS3ZXc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes_muted.mp4?st=2026-10-19T17%3A34%3A16Z&se=2027-10-19T17%3A39%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=6f2pLQbbb91hrrSRXfNqTpER%2BP3dUF9Jn8pMnKE8Pq8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "4587613e-ae9d-4f13-8f77-bb33985d3797",
+       "name": "Teach me first, then repeat: Kitchen Clean & Tidy (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy.jpg?st=2026-10-19T20%3A57%3A43Z&se=2027-10-19T21%3A02%3A43Z&sp=r&sv=2026-10-06&sr=b&sig=pJF3EBtBCHaKQ0e7Pe8/g62pEM8IrK/N9IvoAPsbgz8%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy_muted.mp4?st=2026-10-19T17%3A26%3A28Z&se=2027-10-19T17%3A31%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=5O/gfZh3vSMtf44DCacFRfoDFS6gqAbjKeYQPNm2cow%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8",
+       "name": "Teach me first, then repeat: Leaf Raking or Blowing (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing.jpg?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=u4v6rJRdSIE3jVsj4Kw%2BHVmeMMohynDUwzzOWhlRI8E%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=QPzsg71eqixGTWf7zEmzri6cgXvxplbe9H17FvsxV6o%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "b0299243-72a6-4e88-ac94-616cd3b70750",
+       "name": "Teach me first, then repeat: Putting Groceries & Food Away (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away.jpg?st=2026-10-19T20%3A58%3A07Z&se=2027-10-19T21%3A03%3A07Z&sp=r&sv=2026-10-06&sr=b&sig=%2BB9J7/punmzaaTwnBXcJwNJ4rTRmMCqQ%2BAz0D1JRTVY%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away_muted.mp4?st=2026-10-19T17%3A26%3A46Z&se=2027-10-19T17%3A31%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=FK2QekTVIt6AfALnsc2becAsa0YSJFSM8W5rJRrl%2BmM%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "a582b1a6-868b-4117-bdfe-ea4898f234c2",
+       "name": "Teach me first, then repeat: Sweep the Porch (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch.jpg?st=2026-10-19T20%3A58%3A31Z&se=2027-10-19T21%3A03%3A31Z&sp=r&sv=2026-10-06&sr=b&sig=L6DbQKCYbMGj4wGP8eM%2BT9RUX0vvtKVt93vJGsZCToo%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch_muted.mp4?st=2026-10-19T17%3A36%3A57Z&se=2027-10-19T17%3A41%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=HfTR9ihPJIS6KejHAVueOrsKwhVqo/SpKSdq4rQMEu8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06",
+       "name": "Teach me first, then repeat: Toy or Clothing Pickup (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup.jpg?st=2026-10-19T20%3A58%3A55Z&se=2027-10-19T21%3A03%3A55Z&sp=r&sv=2026-10-06&sr=b&sig=YDBNpHwy23TTyEJELPZnImtYC6HVGTvac/FChrLb/Cc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup_muted.mp4?st=2026-10-19T17%3A29%3A11Z&se=2027-10-19T17%3A34%3A11Z&sp=r&sv=2026-10-06&sr=b&sig=ug1e5jSDaUGtRMiLZjmf1OwULixZmziwv80Ku%2BtH%2B8o%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "6ff674b9-014a-4cb7-bd34-b5cca4b57d97",
+       "name": "Teach me first, then repeat: Watering Outdoor Plants (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants.jpg?st=2026-10-21T00%3A53%3A37Z&se=2027-10-21T00%3A58%3A37Z&sp=r&sv=2026-10-06&sr=b&sig=U9oSoNjWWiEXfOBzjdmiiZgRHwJXGVrt7CiftlWdL8s%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants_muted.mp4?st=2026-10-21T00%3A53%3A38Z&se=2027-10-21T00%3A58%3A38Z&sp=r&sv=2026-10-06&sr=b&sig=ma7C7/m7s6vq2cwB%2BliK0HOVncTyBw00TGA6GoUqEqs%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "e239dd56-5e24-41e2-bfae-3b10807d3054",
        "name": "Tidy the Desk",
        "description": "Clear and organize a desk and workspace.",
@@ -3147,7 +3851,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 61
+      "count": 77
      },
      "progressStatus": {
       "status": 404,
@@ -3309,7 +4013,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-20T16:11:01.912Z",
+     "collectedAt": "2026-10-21T13:30:11.637Z",
      "tasks": [
       {
        "id": "eaa2588a-b1af-4ee4-a63e-de627c6dd507",
@@ -3373,6 +4077,28 @@
        "isBonusRate": false,
        "limitMs": 36000000,
        "limitHours": 10,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "56e910cb-faba-427d-8507-26012b5cd916",
+       "name": "Bedroom Clean & Tidy with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/56e910cb-faba-427d-8507-26012b5cd916/teamwork_bedroom_clean_tidy.jpg?st=2026-10-21T00%3A43%3A25Z&se=2027-10-21T00%3A48%3A25Z&sp=r&sv=2026-10-06&sr=b&sig=AuC2FzQLM2D5OWsO8mN%2ByEcJUXUy%2BMNFH1SGX89ovec%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/56e910cb-faba-427d-8507-26012b5cd916/teamwork_bedroom_clean_tidy_muted.mp4?st=2026-10-21T00%3A43%3A26Z&se=2027-10-21T00%3A48%3A26Z&sp=r&sv=2026-10-06&sr=b&sig=3edfYnrIOv/K3A86TKV5rM63oAIHlkbn18xbdgDuxd8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
        "recordedMs": 0,
        "recordedMinutes": 0,
        "percentage": null
@@ -3620,6 +4346,28 @@
        "percentage": null
       },
       {
+       "id": "39c1114d-7bb0-4aad-9988-1a270be6a677",
+       "name": "Cooking with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/39c1114d-7bb0-4aad-9988-1a270be6a677/teamwork_cooking.jpg?st=2026-10-21T00%3A40%3A45Z&se=2027-10-21T00%3A45%3A45Z&sp=r&sv=2026-10-06&sr=b&sig=VfxyTfy0ivej2cWM8dm008zYDxkijHA0v6JixeW069s%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/39c1114d-7bb0-4aad-9988-1a270be6a677/teamwork_cooking_muted.mp4?st=2026-10-21T00%3A40%3A46Z&se=2027-10-21T00%3A45%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=SW5vVpXd1IA79ws2yyDk3v41c93q/7Rs63SBiNRtCqk%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "ae3d724f-f1bb-4576-af53-ae2c94de0189",
        "name": "Fold, Hang, or Line-Dry Clothes",
        "description": "Fold clean clothes or linens, hang them on hangers, or drape them on a clothesline or drying rack.",
@@ -3655,6 +4403,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/df68fc0d-0968-41f7-8b2e-3e996fe1b915/7509042-uhd_2160_4096_25fps.mp4?st=2026-07-08T03%3A49%3A16Z&se=2027-07-08T03%3A54%3A16Z&sp=r&sv=2026-06-06&sr=b&sig=91IwDRxynNg0q1n18y03fGBkkL3DaVVGr91pSfObNOk%3D",
        "priority": 77,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac",
+       "name": "Furniture Assembly with someone (2+ people required)",
+       "description": "Assemble furniture or similar items from their component parts, using tools as needed.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly.jpg?st=2026-10-21T00%3A45%3A49Z&se=2027-10-21T00%3A50%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=hzT0MhVxBcbgLg0WffYscMJPkgdTbjqfiCf8chsvViw%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly_muted.mp4?st=2026-10-21T00%3A45%3A50Z&se=2027-10-21T00%3A50%3A50Z&sp=r&sv=2026-10-06&sr=b&sig=VBo3euqSLOCDrNGSHVKbvGOTXY3PfNMcSQKk6kH1N5k%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -3752,6 +4522,28 @@
        "percentage": null
       },
       {
+       "id": "2dcbd26e-026c-4647-8a2a-396250ff9f69",
+       "name": "Hang Art & Mirrors with someone (2+ people required)",
+       "description": "Hang art or mirrors including measuring, drilling, and mounting.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors.jpg?st=2026-10-21T00%3A46%3A57Z&se=2027-10-21T00%3A51%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=FZX4vM9vniuhUDU9ylMtMUz4g/sl5OoJH7GFxHr0kwA%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors_muted.mp4?st=2026-10-21T00%3A46%3A58Z&se=2027-10-21T00%3A51%3A58Z&sp=r&sv=2026-10-06&sr=b&sig=6u6//BuHoePMRHQ2uYW%2BNE0C9j6U%2BtV7OnDU34kPb84%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "7fe09c69-898e-4a1d-adfd-e16743f11bc9",
        "name": "Hang Curtains",
        "description": "Mount curtain hardware and hang curtains or blinds.",
@@ -3831,6 +4623,50 @@
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ae256773-46cd-4529-ab32-7f802ab02fb0/12573351_1920_1080_24fps.mp4?st=2026-07-08T21%3A07%3A47Z&se=2027-07-08T21%3A12%3A47Z&sp=r&sv=2026-06-06&sr=b&sig=iQSmlmdRHQ5r/1%2BZPS0ZXc1jhtn6xQvaPI5kimNFQhc%3D",
        "priority": 50,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "ac3f7273-bda0-4b90-b9e9-e26805a1fa27",
+       "name": "Leaf Raking or Blowing with someone (2+ people required)",
+       "description": "2+ people required. Do this task together with another person, working side by side and helping each other, while you record. Keep the other person in view as you work together.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/ac3f7273-bda0-4b90-b9e9-e26805a1fa27/teamwork_leaf_raking_blowing.jpg?st=2026-10-21T00%3A48%3A28Z&se=2027-10-21T00%3A53%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Hqp9CupBU8hR1hNKyG35k4jf7Ia/bKvel7G4nXodHTU%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/ac3f7273-bda0-4b90-b9e9-e26805a1fa27/teamwork_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A48%3A28Z&se=2027-10-21T00%3A53%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Jji5Uy1%2Brbjjr1IIOi27GA%2BBYe5bcNM0BW9iSd6ag5A%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "87415da0-e231-4323-9172-239be6a6adce",
+       "name": "Make the Bed with someone (2+ people required)",
+       "description": "Strip and remake a bed with fresh sheets, covers, and pillows.",
+       "categories": [
+        "Teamwork Tasks"
+       ],
+       "categorySlugs": [
+        "teamwork-tasks"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/87415da0-e231-4323-9172-239be6a6adce/teamwork_make_the_bed.jpg?st=2026-10-21T00%3A44%3A16Z&se=2027-10-21T00%3A49%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=70vy%2BNMeDsgWy4O8MW/IrMtSLnNvJrdv1SSUWKr3i8Y%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/87415da0-e231-4323-9172-239be6a6adce/teamwork_make_the_bed_muted.mp4?st=2026-10-21T00%3A45%3A02Z&se=2027-10-21T00%3A50%3A02Z&sp=r&sv=2026-10-06&sr=b&sig=g92T4n3gi3I9DsDKm7qImT%2BGd%2BdtEWQdUSL8tEN/MlU%3D",
+       "priority": 99,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -4390,6 +5226,226 @@
        "percentage": null
       },
       {
+       "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
+       "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy.jpg?st=2026-10-19T20%3A56%3A16Z&se=2027-10-19T21%3A01%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=tuIC2avBGhO0fQMmbjRWROjWvwVIM8AfyJJGUs6hK7c%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy_muted.mp4?st=2026-10-19T17%3A29%3A04Z&se=2027-10-19T17%3A34%3A04Z&sp=r&sv=2026-10-06&sr=b&sig=XEWRQWnBf40ioxe8cC/wIpCJX4hxIkTiKRBbc2x1Luc%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1d71215b-ba74-4d60-a9d3-13e44a0f22aa",
+       "name": "Teach me first, then repeat: Brew Coffee (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee.jpg?st=2026-10-21T00%3A54%3A48Z&se=2027-10-21T00%3A59%3A48Z&sp=r&sv=2026-10-06&sr=b&sig=25jFgwVENXB4LU9jHYj%2B8TtlcssqPKO9Qg/Ri%2Blck9k%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee_muted.mp4?st=2026-10-21T00%3A54%3A49Z&se=2027-10-21T00%3A59%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=lEMkO%2BomWt8PDg2Li8EFSMjn6jVEW9F2B1rHKNuVXsA%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "94792b5c-61d4-4cbc-8665-4b3ec95f79da",
+       "name": "Teach me first, then repeat: Cooking (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking.jpg?st=2026-10-19T20%3A56%3A56Z&se=2027-10-19T21%3A01%3A56Z&sp=r&sv=2026-10-06&sr=b&sig=kz71P3Vh%2BQ00ThETeV/oz5zBwtohezbyC2X48p/nVdM%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking_muted.mp4?st=2026-10-19T17%3A41%3A35Z&se=2027-10-19T17%3A46%3A35Z&sp=r&sv=2026-10-06&sr=b&sig=9X%2BTh5xvWBUEriqEDd5Cahn/6q7pEjxjd0JsYAa3YTw%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "bc2612bc-1451-47da-9ff0-5ef597d51afb",
+       "name": "Teach me first, then repeat: Fold, Hang, or Line-Dry Clothes (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes.jpg?st=2026-10-19T20%3A57%3A20Z&se=2027-10-19T21%3A02%3A20Z&sp=r&sv=2026-10-06&sr=b&sig=BmAEH2R7wRrR2V5CBU4akpykOp02Ft%2BD0QJJFoS3ZXc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes_muted.mp4?st=2026-10-19T17%3A34%3A16Z&se=2027-10-19T17%3A39%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=6f2pLQbbb91hrrSRXfNqTpER%2BP3dUF9Jn8pMnKE8Pq8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "4587613e-ae9d-4f13-8f77-bb33985d3797",
+       "name": "Teach me first, then repeat: Kitchen Clean & Tidy (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy.jpg?st=2026-10-19T20%3A57%3A43Z&se=2027-10-19T21%3A02%3A43Z&sp=r&sv=2026-10-06&sr=b&sig=pJF3EBtBCHaKQ0e7Pe8/g62pEM8IrK/N9IvoAPsbgz8%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy_muted.mp4?st=2026-10-19T17%3A26%3A28Z&se=2027-10-19T17%3A31%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=5O/gfZh3vSMtf44DCacFRfoDFS6gqAbjKeYQPNm2cow%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8",
+       "name": "Teach me first, then repeat: Leaf Raking or Blowing (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing.jpg?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=u4v6rJRdSIE3jVsj4Kw%2BHVmeMMohynDUwzzOWhlRI8E%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=QPzsg71eqixGTWf7zEmzri6cgXvxplbe9H17FvsxV6o%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "b0299243-72a6-4e88-ac94-616cd3b70750",
+       "name": "Teach me first, then repeat: Putting Groceries & Food Away (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away.jpg?st=2026-10-19T20%3A58%3A07Z&se=2027-10-19T21%3A03%3A07Z&sp=r&sv=2026-10-06&sr=b&sig=%2BB9J7/punmzaaTwnBXcJwNJ4rTRmMCqQ%2BAz0D1JRTVY%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away_muted.mp4?st=2026-10-19T17%3A26%3A46Z&se=2027-10-19T17%3A31%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=FK2QekTVIt6AfALnsc2becAsa0YSJFSM8W5rJRrl%2BmM%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "a582b1a6-868b-4117-bdfe-ea4898f234c2",
+       "name": "Teach me first, then repeat: Sweep the Porch (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch.jpg?st=2026-10-19T20%3A58%3A31Z&se=2027-10-19T21%3A03%3A31Z&sp=r&sv=2026-10-06&sr=b&sig=L6DbQKCYbMGj4wGP8eM%2BT9RUX0vvtKVt93vJGsZCToo%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch_muted.mp4?st=2026-10-19T17%3A36%3A57Z&se=2027-10-19T17%3A41%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=HfTR9ihPJIS6KejHAVueOrsKwhVqo/SpKSdq4rQMEu8%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06",
+       "name": "Teach me first, then repeat: Toy or Clothing Pickup (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup.jpg?st=2026-10-19T20%3A58%3A55Z&se=2027-10-19T21%3A03%3A55Z&sp=r&sv=2026-10-06&sr=b&sig=YDBNpHwy23TTyEJELPZnImtYC6HVGTvac/FChrLb/Cc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup_muted.mp4?st=2026-10-19T17%3A29%3A11Z&se=2027-10-19T17%3A34%3A11Z&sp=r&sv=2026-10-06&sr=b&sig=ug1e5jSDaUGtRMiLZjmf1OwULixZmziwv80Ku%2BtH%2B8o%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "6ff674b9-014a-4cb7-bd34-b5cca4b57d97",
+       "name": "Teach me first, then repeat: Watering Outdoor Plants (2+ people required)",
+       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "categories": [
+        "Repeat after me"
+       ],
+       "categorySlugs": [
+        "repeat-after-me"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants.jpg?st=2026-10-21T00%3A53%3A37Z&se=2027-10-21T00%3A58%3A37Z&sp=r&sv=2026-10-06&sr=b&sig=U9oSoNjWWiEXfOBzjdmiiZgRHwJXGVrt7CiftlWdL8s%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants_muted.mp4?st=2026-10-21T00%3A53%3A38Z&se=2027-10-21T00%3A58%3A38Z&sp=r&sv=2026-10-06&sr=b&sig=ma7C7/m7s6vq2cwB%2BliK0HOVncTyBw00TGA6GoUqEqs%3D",
+       "priority": 99,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "e239dd56-5e24-41e2-bfae-3b10807d3054",
        "name": "Tidy the Desk",
        "description": "Clear and organize a desk and workspace.",
@@ -4613,7 +5669,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 59
+      "count": 75
      },
      "progressStatus": {
       "status": 404,
@@ -4767,7 +5823,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-10-20T16:11:05.213Z",
+   "collectedAt": "2026-10-21T13:30:14.808Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -4872,7 +5928,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-20T16:11:07.521Z",
+     "collectedAt": "2026-10-21T13:30:16.879Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
