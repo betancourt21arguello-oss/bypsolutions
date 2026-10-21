@@ -2590,7 +2590,9 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
   display: block;
   color: var(--text);
   transition: color .15s ease;
-  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .agent-name:hover { color: var(--accent-2); }
 .agent-name b { font-size: 14px; }
