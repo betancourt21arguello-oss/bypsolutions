@@ -15,12 +15,20 @@ import { computeReferralStats } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
 import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
-import RachaResumen from "./components/RachaResumen";
-import HistorialRachasGrid from "./components/HistorialRachasGrid";
 import ServiceWorkerUpdate from "./components/ServiceWorkerUpdate";
+import AgentRankCard from "./components/AgentRankCard";
 const HallOfFame = lazy(() => import("./components/HallOfFame"));
 const CellWar = lazy(() => import("./components/CellWar"));
 const ReferralLeaderboard = lazy(() => import("./components/ReferralLeaderboard"));
+const AchievementGrid = lazy(() => import("./components/AchievementGrid"));
+const RachaResumen = lazy(() => import("./components/RachaResumen"));
+const HistorialRachasGrid = lazy(() => import("./components/HistorialRachasGrid"));
+const RobotAvatar = lazy(() => import("./components/RobotAvatar"));
+const ReferralMiniCards = lazy(() => import("./components/ReferralMiniCards"));
+const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderboard"));
+const DuelArena = lazy(() => import("./components/DuelArena"));
+const StubSections = lazy(() => import("./components/StubSections"));
+const SectionSuspense = lazy(() => import("./components/SectionSuspense"));
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
@@ -72,6 +80,8 @@ export default function App() {
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareUrlLoading, setShareUrlLoading] = useState(false);
   const [showHistorial, setShowHistorial] = useState(false);
+  const [achievementGridShown, setAchievementGridShown] = useState(false);
+  const [showSupervisorLeaderboard, setShowSupervisorLeaderboard] = useState(false);
 
   // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
   useEffect(() => {
@@ -289,6 +299,28 @@ export default function App() {
           >
             {showHistorial ? "Ocultar historial" : "Ver historial de rachas"}
           </button>
+
+          <button
+            onClick={() => setAchievementGridShown((p) => !p)}
+            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
+              achievementGridShown
+                ? "bg-blue-100 border-blue-200 text-blue-800"
+                : "bg-slate-100 border-slate-200 text-slate-600"
+            }`}
+          >
+            {achievementGridShown ? "Ocultar logros" : "Ver logros"}
+          </button>
+
+          <button
+            onClick={() => setShowSupervisorLeaderboard((p) => !p)}
+            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
+              showSupervisorLeaderboard
+                ? "bg-purple-100 border-purple-200 text-purple-800"
+                : "bg-slate-100 border-slate-200 text-slate-600"
+            }`}
+          >
+            {showSupervisorLeaderboard ? "Ocultar líderes" : "Ver líderes de supervisor"}
+          </button>
         </div>
       </header>
 
@@ -487,29 +519,59 @@ export default function App() {
           <>
             {members.length > 0 && (
               <section>
-                <PodiumSpotlight
-                  members={members}
-                  referralStats={referralStats}
-                  onSelectAgent={openAgent}
-                />
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <PodiumSpotlight
+                    members={members}
+                    referralStats={referralStats}
+                    onSelectAgent={openAgent}
+                  />
+                </Suspense>
               </section>
             )}
 
             {members.length > 0 && (
               <section>
-                <RachaResumen members={members} />
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <RachaResumen members={members} />
+                </Suspense>
               </section>
             )}
 
             {showHistorial && members.length > 0 && (
               <section>
-                <HistorialRachasGrid members={members} />
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <HistorialRachasGrid members={members} />
+                </Suspense>
               </section>
             )}
 
             {members.length > 0 && (
               <section>
-                <Suspense fallback={null}>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
                   <HallOfFame
                     members={members}
                     currentAgentName=""
@@ -522,7 +584,13 @@ export default function App() {
 
             {members.length > 0 && (
               <section>
-                <Suspense fallback={null}>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
                   <CellWar members={members} />
                 </Suspense>
               </section>
@@ -530,10 +598,94 @@ export default function App() {
 
             {recruits.length > 0 && referralStats.length > 0 && (
               <section>
-                <Suspense fallback={null}>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
                   <ReferralLeaderboard
                     referralStats={referralStats}
                     allRecruits={recruits}
+                  />
+                </Suspense>
+              </section>
+            )}
+
+            {members.length > 0 && referralStats.length > 0 && (
+              <section>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <ReferralMiniCards
+                    referralStats={referralStats}
+                    currentAgentName=""
+                  />
+                </Suspense>
+              </section>
+            )}
+
+            {recruits.length > 0 && (
+              <section>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <RobotAvatar
+                    horas={totalEquipoHoras}
+                    enRacha={false}
+                  />
+                </Suspense>
+              </section>
+            )}
+
+            {showHistorial && members.length > 0 && (
+              <section>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <DuelArena members={members} />
+                </Suspense>
+              </section>
+            )}
+
+            {achievementGridShown && (
+              <section>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <AchievementGrid />
+                </Suspense>
+              </section>
+            )}
+
+            {showSupervisorLeaderboard && members.length > 0 && (
+              <section>
+                <Suspense
+                  fallback={
+                    <div className="p-4 text-center text-slate-500 text-[10px] animate-fade-in">
+                      Cargando…
+                    </div>
+                  }
+                >
+                  <SupervisorLeaderboard
+                    members={members}
                   />
                 </Suspense>
               </section>
