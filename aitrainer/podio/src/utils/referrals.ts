@@ -7,6 +7,11 @@ export const UMBRAL_REFERIDO_HORAS = 51;
 /** Comisión por hora de cada referido calificado. */
 export const TARIFA_REFERIDO_POR_HORA = 0.2;
 
+/** Redondea a centavos: el dinero se muestra y se compara en 2 decimales. */
+export function redondear(monto: number): number {
+  return Math.round((monto + Number.EPSILON) * 100) / 100;
+}
+
 export function computeReferralStats(
   recruits: Recruit[],
   members: EquipoMember[]
@@ -61,7 +66,9 @@ export function computeReferralStats(
     ([referrerId, data]) => {
       const referrer = idToRecruit.get(referrerId);
       const referrerName = referrer?.full_name || "Desconocido";
-      const bonusTotal = data.horasCalificadas * TARIFA_REFERIDO_POR_HORA;
+      // El bonus se redondea a centavos: sin esto el flotante (horas * 0.20)
+      // llegaba a la tabla como 20.400000000000002.
+      const bonusTotal = redondear(data.horasCalificadas * TARIFA_REFERIDO_POR_HORA);
       return {
         referrerId,
         referrerName,
@@ -73,7 +80,7 @@ export function computeReferralStats(
         tarifaPorHora: TARIFA_REFERIDO_POR_HORA,
         umbralHoras: UMBRAL_REFERIDO_HORAS,
         referidos: data.referidos,
-        bonusPotential: data.total * TARIFA_REFERIDO_POR_HORA * 51, // potencial si todos califican con el umbral
+        bonusPotential: redondear(data.total * TARIFA_REFERIDO_POR_HORA * UMBRAL_REFERIDO_HORAS), // potencial si todos califican con el umbral
       };
     }
   );

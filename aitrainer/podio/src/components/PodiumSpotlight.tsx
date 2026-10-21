@@ -130,7 +130,7 @@ export default function PodiumSpotlight({
             </span>
             {refBonus > 0 && (
               <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-full">
-                +{refCount} ref (${refBonus})
+                +{refCount} ref ({fmt(refBonus)})
               </span>
             )}
           </div>

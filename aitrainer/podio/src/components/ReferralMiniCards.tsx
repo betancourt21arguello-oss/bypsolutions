@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { CheckCircle, Clock } from "lucide-react";
 import { ReferralStat } from "../types";
 import { nombreCorto } from "../utils/neon";
+import { formatCurrency } from "../utils/compensation";
 
 interface ReferralMiniCardsProps {
   referralStats: ReferralStat[];
@@ -49,7 +50,7 @@ export default function ReferralMiniCards({
             <h4 className="text-sm font-black text-slate-900">
               Invita y gana.{" "}
               <span className="text-emerald-600 font-black">
-                Llevas ${displayedAmount} ganados
+                Llevas {formatCurrency(displayedAmount)} ganados
               </span>
             </h4>
             <p className="text-[11px] text-slate-400 font-medium">

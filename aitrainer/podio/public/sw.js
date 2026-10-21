@@ -1,35 +1,74 @@
 const VERSION = '__BUILD_VERSION__';
 const CACHE_NAME = `podio-v${VERSION}`;
 
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
-});
+const SCOPE_PATH = new URL(self.registration.scope).pathname;
+
+// Sin skipWaiting en install: la version nueva queda en espera y la pagina
+// decide cuando activarla. Auto-skipear + reload automatico congelaba el hilo.
+self.addEventListener('install', () => {});
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key.startsWith('podio-v')).map((key) => caches.delete(key)))
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith('podio-v') && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
     ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const request = event.request;
+  if (request.method !== 'GET') return;
 
-  if (url.origin === self.location.origin && url.pathname.startsWith('/aitrainer/podio/')) {
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(SCOPE_PATH)) return;
+
+  // Navegaciones: red primero, para no servir un index.html de otra version.
+  if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response.ok && event.request.method === 'GET') {
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone))
+            );
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          const fallback = await caches.match(SCOPE_PATH);
+          if (fallback) return fallback;
+          return new Response('Offline', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        })
+    );
+    return;
+  }
+
+  // Assets con hash en el nombre: cache primero, dentro del cache de esta version.
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response && response.ok) {
+            const clone = response.clone();
+            event.waitUntil(cache.put(request, clone));
           }
           return response;
         });
       })
-    );
-  }
+    )
+  );
 });
 
 self.addEventListener('message', (event) => {

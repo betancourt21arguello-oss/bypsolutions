@@ -17,11 +17,13 @@ import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
 import RachaResumen from "./components/RachaResumen";
 import HistorialRachasGrid from "./components/HistorialRachasGrid";
+import ServiceWorkerUpdate from "./components/ServiceWorkerUpdate";
 const HallOfFame = lazy(() => import("./components/HallOfFame"));
 const CellWar = lazy(() => import("./components/CellWar"));
 const ReferralLeaderboard = lazy(() => import("./components/ReferralLeaderboard"));
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
+import { formatCurrency } from "./utils/compensation";
 import { nombreVisible } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { normalizarNombre } from "./utils/racha";
@@ -245,6 +247,7 @@ export default function App() {
           <div className="w-2.5 h-2.5 rounded-full bg-violet-500 animate-bounce [animation-delay:0.15s]" />
           <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-bounce [animation-delay:0.3s]" />
         </div>
+        <ServiceWorkerUpdate />
       </div>
     );
   }
@@ -454,7 +457,7 @@ export default function App() {
                           })}
                           <div className="pt-1 text-center">
                             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-500 bg-slate-50 rounded-full px-3 py-1.5 border border-slate-200">
-                              +${myStat.bonusTotal} · {myStat.referidosCalificados} de {myStat.totalReferidos} calificados
+                              +{formatCurrency(myStat.bonusTotal)} · {myStat.referidosCalificados} de {myStat.totalReferidos} calificados
                             </span>
                           </div>
                         </div>
@@ -553,6 +556,8 @@ export default function App() {
             Total equipo: {totalEquipoHoras}h
           </p>
         </footer>
+
+        <ServiceWorkerUpdate />
       </div>
     </div>
   );

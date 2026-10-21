@@ -1,6 +1,7 @@
 ﻿import { ReferralStat, Recruit } from "../types";
 import { Trophy, Users, DollarSign, CheckCircle, Clock } from "lucide-react";
 import { inicialesNombre, nombreVisible } from "../utils/nombre";
+import { formatCurrency } from "../utils/compensation";
 
 interface Props {
   referralStats: ReferralStat[];
@@ -34,7 +35,7 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
             <span className="font-bold">{totalReferrals}</span> referidos vinculados
           </div>
           <div className="px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
-            ${totalBonusPaid} pagados / ${totalBonusPotential} potencial
+            {formatCurrency(totalBonusPaid)} pagados / {formatCurrency(totalBonusPotential)} potencial
           </div>
         </div>
       </div>
@@ -74,8 +75,8 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                   </div>
                   <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 text-center">
                     <div className="text-[10px] text-emerald-700 uppercase font-bold tracking-wider">Bonus</div>
-                    <div className="text-[14px] font-black text-emerald-700 mt-0.5">${stat.bonusTotal}</div>
-                    <div className="text-[9px] text-emerald-600 mt-0.5">${stat.bonusPotential} potencial</div>
+                    <div className="text-[14px] font-black text-emerald-700 mt-0.5">{formatCurrency(stat.bonusTotal)}</div>
+                    <div className="text-[9px] text-emerald-600 mt-0.5">{formatCurrency(stat.bonusPotential)} potencial</div>
                   </div>
                 </div>
 
@@ -134,8 +135,8 @@ export default function ReferralLeaderboard({ referralStats, allRecruits }: Prop
                   </td>
                   <td className="py-3 px-4 text-center"><span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700"><Users className="w-3 h-3" /> {stat.totalReferidos}</span></td>
                   <td className="py-3 px-4 text-center"><span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold ${stat.referidosCalificados>0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-slate-50 border-slate-200 text-slate-500"}`}><CheckCircle className="w-3 h-3" /> {stat.referidosCalificados}</span></td>
-                  <td className="py-3 px-4 text-right"><span className="text-[13px] font-black text-emerald-600">${stat.bonusTotal}</span></td>
-                  <td className="py-3 px-4 text-right"><span className="text-[12px] font-bold text-slate-500">${stat.bonusPotential}</span></td>
+                  <td className="py-3 px-4 text-right"><span className="text-[13px] font-black text-emerald-600">{formatCurrency(stat.bonusTotal)}</span></td>
+                  <td className="py-3 px-4 text-right"><span className="text-[12px] font-bold text-slate-500">{formatCurrency(stat.bonusPotential)}</span></td>
                   <td className="py-3 px-4">
                     <div className="flex flex-wrap gap-1 max-w-[200px]">
                       {stat.referidos.slice(0,3).map(r => (
