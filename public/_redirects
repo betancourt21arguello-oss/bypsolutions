@@ -43,7 +43,11 @@
 # Sin esta regla, esos archivos caen en el catch-all "/* /index.html 200" y el
 # navegador recibe el HTML de la landing en vez del asset (y el modulo nunca
 # carga). Los assets se sirven como archivo estatico real.
-/aitrainer/podio/assets/* /aitrainer/podio/assets/:splat 200
+#
+# Solo JS/CSS: cualquier otra extension (o un archivo inexistente) debe caer en
+# el 404 real de Pages, no devolver el HTML de otra app.
+/aitrainer/podio/assets/*.js /aitrainer/podio/assets/:splat 200
+/aitrainer/podio/assets/*.css /aitrainer/podio/assets/:splat 200
 
 # ---------- AITRAINER - EMPRESAS (asesores comerciales) ----------
 # El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank

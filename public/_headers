@@ -3,7 +3,12 @@
   Cache-Control: public, max-age=31536000, immutable
 
 # Podio: JS/CSS con hash en el nombre => cache inmutable en el borde.
-/aitrainer/podio/assets/*
+# Se limita a las extensiones reales: un asset inexistente cae en el fallback
+# SPA (HTML), y no debe quedar cacheado de forma inmutable durante un año.
+/aitrainer/podio/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/aitrainer/podio/assets/*.css
   Cache-Control: public, max-age=31536000, immutable
 
 # Service worker de podio: nunca cacheado (permite actualizaciones).
