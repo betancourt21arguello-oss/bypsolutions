@@ -1,16 +1,26 @@
 /* Portal de Reclutadores - ByP Solutions - Service Worker
  *
- * Estrategia de cache (v4):
+ * Estrategia de cache (v5):
  *   - index.html / navegación: network-first. Si offline, fallback al cache.
  *   - assets/* (JS/CSS hasheados): network-first. Como tienen hash en el
  *     nombre, las versiones viejas se vuelven inalcanzables.
  *   - sw.js / manifest: no se cachean (Cache-Control: no-store en _headers).
  *   - iconos / materials: cache-first (son inmutables).
  *
+ * Alcance
+ * -------
+ * Este SW solo puede tocar lo que esta bajo /portal-app/. El scope por
+ * defecto ya es ese, pero si alguna vez se registro con scope "/" (asi fue en
+ * despliegues viejos, con el script en la raiz) se comia el dominio entero:
+ * interceptaba /qa/, /crm/ y la landing, y las navegaciones devolvian el
+ * portal-app cacheado en vez de la pagina pedida. Por eso el primer filtro
+ * del fetch es la ruta, no solo el origen.
+ *
  * El SW anterior a esta versión se auto-elimina al activarse para forzar
  * una actualización limpia (fix del bug "stale SW keeps serving old JS").
  */
-const CACHE_NAME = 'portal-app-v5';
+const CACHE_NAME = 'portal-app-v6';
+const SCOPE_PATH = '/portal-app/';
 const APP_SHELL = [
   '/portal-app/manifest.webmanifest',
   '/portal-app/icons/android/launchericon-192x192.png',
@@ -43,6 +53,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Guarda de rutas: este SW solo atiende lo que esta bajo su scope. Sin
+  // esto, un SW con scope "/" (como el que se publicaba en la raiz en los
+  // despliegues viejos) se comia el dominio entero y rompia paginas que no
+  // tenian nada que ver, como el portal QA de /qa/.
+  if (!url.pathname.startsWith(SCOPE_PATH)) return;
 
   // El SW y el manifest NUNCA deben pasar por el cache: si se cachea el
   // sw.js a sí mismo, las actualizaciones nunca llegan al cliente. El

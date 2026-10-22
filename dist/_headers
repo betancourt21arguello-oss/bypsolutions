@@ -36,6 +36,11 @@
 /qa/*
   Cache-Control: no-store
 
+# El /sw.js de la raiz es un stub que se autodesregistra (limpia los SW viejos
+# con scope "/"). Nunca debe quedar cacheado en el borde.
+/sw.js
+  Cache-Control: no-store
+
 # PWA manifest
 /portal-app/manifest.webmanifest
   Cache-Control: public, max-age=3600
