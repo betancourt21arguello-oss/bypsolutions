@@ -3,7 +3,6 @@ import { fileURLToPath } from "url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { viteSingleFile } from "vite-plugin-singlefile";
 import fs from "fs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -11,10 +10,13 @@ const __dirname = path.dirname(__filename);
 
 const VERSION = Date.now().toString();
 
+const PODIO_ROOT = path.resolve(__dirname, "aitrainer/podio");
+const OUT_DIR = path.resolve(__dirname, "dist/aitrainer/podio");
+
 const podioVersionPlugin = {
   name: "podio-version-plugin",
   writeBundle() {
-    const outDir = path.resolve(__dirname, "dist/aitrainer/podio");
+    const outDir = OUT_DIR;
     const publicDir = path.resolve(__dirname, "aitrainer/podio/public");
 
     // Copy public/ (sw.js) to outDir
@@ -50,7 +52,6 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    viteSingleFile(),
     {
       name: "fix-podio-html-output",
       writeBundle() {
@@ -65,42 +66,84 @@ export default defineConfig({
         } catch (e) {
           console.warn("\n[fix-podio-html-output] favicon copy failed:", e);
         }
-        try {
-          const nestedDir = path.resolve(__dirname, "dist/aitrainer/podio/aitrainer");
-          const src = path.resolve(nestedDir, "podio/index.html");
-          const dst = path.resolve(__dirname, "dist/aitrainer/podio/index.html");
-          if (fs.existsSync(src)) {
-            fs.mkdirSync(path.dirname(dst), { recursive: true });
-            // renameSync necesita permiso de BORRADO sobre el destino, y ese
-            // archivo puede venir con una ACL restrictiva (solo escritura).
-            // Copiar encima SÍ está permitido, así que se usa como respaldo.
-            try {
-              fs.renameSync(src, dst);
-            } catch {
-              fs.copyFileSync(src, dst);
-              try { fs.rmSync(src, { force: true }); } catch {}
-            }
-            try { fs.rmSync(nestedDir, { recursive: true, force: true }); } catch {}
-            console.log("\n[fix-podio-html-output] moved podio entry to dist/aitrainer/podio/index.html");
-          }
-        } catch (e) {
-          console.warn("\n[fix-podio-html-output] failed:", e);
+        // El HTML debe quedar junto a assets/ en la MISMA carpeta: si se
+        // emitiera un nivel mas profundo, las rutas relativas del HTML
+        // ("../../assets/...") apuntarian fuera de /aitrainer/podio/.
+        const entry = path.resolve(OUT_DIR, "index.html");
+        if (!fs.existsSync(entry)) {
+          console.warn(
+            "\n[fix-podio-html-output] index.html no se genero en " + OUT_DIR
+          );
         }
       },
     } as any,
     podioVersionPlugin,
+    {
+      name: "prune-podio-stale-assets",
+      // `emptyOutDir` esta desactivado (ACL del favicon.ico), asi que los
+      // chunks con hash de builds anteriores se acumulan en assets/ y se
+      // despliegan como archivos muertos. Se purga lo que no pertenece a este
+      // bundle: son nombres con hash, nunca se reutilizan.
+      writeBundle(_options: any, bundle: Record<string, any>) {
+        const assetsDir = path.join(OUT_DIR, "assets");
+        if (!fs.existsSync(assetsDir)) return;
+        const actuales = new Set(
+          Object.keys(bundle)
+            .filter((name) => name.startsWith("assets/"))
+            .map((name) => name.slice("assets/".length))
+        );
+        for (const entry of fs.readdirSync(assetsDir)) {
+          if (actuales.has(entry)) continue;
+          const full = path.join(assetsDir, entry);
+          try {
+            fs.rmSync(full, { force: true, recursive: true });
+            console.log("[prune-podio-stale-assets] eliminado:", entry);
+          } catch (e) {
+            console.warn("[prune-podio-stale-assets] no se pudo eliminar:", entry, e);
+          }
+        }
+      },
+    } as any,
   ],
   base: "./",
   publicDir: false,
+  // `root` + `outDir` absolutos: el HTML se emite directamente en
+  // dist/aitrainer/podio/ (junto a assets/) en vez de en una subcarpeta
+  // anidada, de modo que las rutas relativas del HTML resuelven bien.
+  root: PODIO_ROOT,
+  // El .env vive en la raiz del repo, no en aitrainer/podio/. Sin envDir
+  // explicito, Vite lo buscaria en `root` y las variables VITE_SUPABASE_*
+  // quedarian vacias en el bundle.
+  envDir: __dirname,
   build: {
     // emptyOutDir desactivado a propósito: un favicon.ico previo en
     // dist/aitrainer/podio quedó con una ACL que impide BORRARLO (solo se puede
     // escribir). Con emptyOutDir el build moría en EPERM. La salida nueva
-    // (index.html autocontenido) se escribe encima sin necesidad de vaciar.
+    // se escribe encima sin necesidad de vaciar.
     emptyOutDir: false,
-    outDir: "dist/aitrainer/podio",
+    outDir: OUT_DIR,
+    assetsDir: "assets",
+    cssCodeSplit: true,
+    sourcemap: false,
+    minify: "esbuild",
+    modulePreload: { polyfill: false },
     rollupOptions: {
-      input: path.resolve(__dirname, "aitrainer/podio/index.html"),
+      input: path.resolve(PODIO_ROOT, "index.html"),
+      output: {
+        // Chunks vendor separados: el navegador los descarga en paralelo y
+        // puede cachearlos de forma independiente entre despliegues.
+        manualChunks: (id: string) => {
+          if (id.includes("node_modules")) {
+            if (id.includes("react") || id.includes("react-dom")) return "vendor-react";
+            if (id.includes("lucide-react")) return "vendor-lucide";
+            if (id.includes("@supabase")) return "vendor-supabase";
+            if (id.includes("canvas-confetti") || id.includes("framer-motion")) {
+              return "vendor-animation";
+            }
+            return "vendor";
+          }
+        },
+      },
     },
   },
   resolve: {

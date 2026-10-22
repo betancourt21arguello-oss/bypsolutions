@@ -38,6 +38,13 @@
 # ---------- AITRAINER - INFORME DIARIO ----------
 /aitrainer/informediario/* /aitrainer/informediario/index.html 200
 
+# ---------- AITRAINER - PODIO ----------
+# El build de podio emite JS/CSS con hash en /aitrainer/podio/assets/.
+# Sin esta regla, esos archivos caen en el catch-all "/* /index.html 200" y el
+# navegador recibe el HTML de la landing en vez del asset (y el modulo nunca
+# carga). Los assets se sirven como archivo estatico real.
+/aitrainer/podio/assets/* /aitrainer/podio/assets/:splat 200
+
 # ---------- AITRAINER - EMPRESAS (asesores comerciales) ----------
 # El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank
 /aitrainer/empresas/* /aitrainer/empresas/index.html 200

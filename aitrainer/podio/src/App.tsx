@@ -27,8 +27,6 @@ const RobotAvatar = lazy(() => import("./components/RobotAvatar"));
 const ReferralMiniCards = lazy(() => import("./components/ReferralMiniCards"));
 const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderboard"));
 const DuelArena = lazy(() => import("./components/DuelArena"));
-const StubSections = lazy(() => import("./components/StubSections"));
-const SectionSuspense = lazy(() => import("./components/SectionSuspense"));
 import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
