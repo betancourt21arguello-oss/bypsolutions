@@ -2,14 +2,17 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Podio: JS/CSS con hash en el nombre => cache inmutable en el borde.
-# Se limita a las extensiones reales: un asset inexistente cae en el fallback
-# SPA (HTML), y no debe quedar cacheado de forma inmutable durante un año.
-/aitrainer/podio/assets/*.js
-  Cache-Control: public, max-age=31536000, immutable
-
-/aitrainer/podio/assets/*.css
-  Cache-Control: public, max-age=31536000, immutable
+# Podio: los assets JS/CSS se emiten con hash en el nombre.
+#
+# No se aplica "immutable" de forma ciega a /aitrainer/podio/assets/*: si un
+# archivo con hash antiguo ya no existe, Pages lo resuelve con el fallback SPA
+# y devolveria HTML con cache de un ano (el modulo quedaria roto y no se
+# podria recuperar sin limpiar la cache del navegador).
+#
+# Con max-age corto + must-revalidate, los assets reales se revalidan con un
+# 304 barato y el HTML de fallback se autorrecupera en <=1h.
+/aitrainer/podio/assets/*
+  Cache-Control: public, max-age=3600, must-revalidate
 
 # Service worker de podio: nunca cacheado (permite actualizaciones).
 /aitrainer/podio/sw.js
