@@ -95,6 +95,7 @@ metadatos de QA**. Todo se persiste en Supabase.
 | `scripts/firebaseai/qa/lib/` | Cliente Minute, colector, orquestador, store de Supabase |
 | `scripts/firebaseai/qa/accounts.example.csv` | Formato de la lista de cuentas |
 | `scripts/firebaseai/qa/function-test.mjs` | Prueba del backend edge sin desplegar |
+| `scripts/firebaseai/qa/set-secrets.cjs` | Pone los secretos en Pages y genera el `QA_TOKEN` |
 | `public/qa/` | Interfaz del portal (estatica, la misma en local y en el dominio) |
 | `functions/qa/api/[[path]].js` | Pages Function: la API del portal en el dominio |
 | `supabase/migrations/20260101000077_minute_qa.sql` | Tablas `minute_qa_*` (ya aplicada) |
@@ -130,19 +131,31 @@ El portal ya esta partido en dos piezas que funcionan en local y en la nube:
 #### 1. Secretos del proyecto Pages (`byp-solutions`)
 
 ```powershell
-npx wrangler pages secret put QA_TOKEN --project-name byp-solutions
-npx wrangler pages secret put SUPABASE_URL --project-name byp-solutions
-npx wrangler pages secret put SUPABASE_SERVICE_ROLE_KEY --project-name byp-solutions
-# opcional
-npx wrangler pages secret put QA_ALLOWED_EMAILS --project-name byp-solutions   # solo estos correos
-npx wrangler pages secret put MINUTE_QA_MAX_SESSIONS --project-name byp-solutions
+node scripts/firebaseai/qa/set-secrets.cjs
 ```
 
-- `QA_TOKEN`: **obligatorio si el portal se expone.** Sin el, todas las rutas `/qa/api/*`
-  devuelven 401. El navegador lo pide la primera vez y lo guarda en `sessionStorage`.
-- `QA_ALLOWED_EMAILS`: lista separada por comas. Si esta definida, solo esos correos
-  pueden usar el portal (se leen de `cf-access-authenticated-user-email`, o sea,
-  funciona con Cloudflare Access delante).
+Ese script pone los cuatro secretos de una vez y te imprime el token:
+
+| Secreto | De donde sale |
+| --- | --- |
+| `QA_TOKEN` | **Lo inventamos nosotros**: es un texto aleatorio de 32 caracteres que genera el script (`crypto.randomBytes(24)`) y que funciona como llave compartida entre el navegador y el Worker. No viene de ningun servicio. Se guarda en `scripts/firebaseai/qa/.qa-token` (ignorado por git) para poder recuperarlo. |
+| `SUPABASE_URL` | Del `.env` del proyecto (`SUPABASE_URL` o `VITE_SUPABASE_URL`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Del `.env` (`SUPABASE_SERVICE_ROLE_KEY` o `SUPABASE_SECRET_KEY`) |
+| `MINUTE_QA_MAX_SESSIONS` | Cuantas sesiones trae la consulta de una cuenta desde la nube (40 por defecto) |
+
+Que hace el token, en corto: **es el candado de la API**. Sin el, `/qa/api/*` responde
+401; con el, responde los datos. El navegador lo pide la primera vez (dialogo) y lo guarda
+en `sessionStorage`, asi que solo se escribe una vez por sesion del navegador.
+
+Si lo pierdes o quieres rotarlo:
+
+```powershell
+node scripts/firebaseai/qa/set-secrets.cjs --token=otro-token-de-32-caracteres-minimo
+```
+
+Opcional: `QA_ALLOWED_EMAILS` (lista separada por comas) deja usar el portal solo a
+ciertos correos; se leen de `cf-access-authenticated-user-email`, o sea, funciona con
+Cloudflare Access delante.
 
 #### 2. Deploy
 
@@ -150,6 +163,11 @@ npx wrangler pages secret put MINUTE_QA_MAX_SESSIONS --project-name byp-solution
 npm run build          # Vite copia public/qa/ a dist/qa/
 npm run deploy:pages   # wrangler pages deploy dist  (sube dist/ + functions/)
 ```
+
+> Importante: `wrangler pages secret put` **no sube las functions**. Crea un
+> despliegue nuevo sin ellas, asi que si pones secretos hay que volver a hacer
+> deploy despues (o el portal queda sin API: 404). `set-secrets.cjs` pone los
+> secretos; el deploy va aparte.
 
 > `_routes.json` es lo que decide que rutas invocan la Function. Sin la linea
 > `/qa/api/*` el portal devolveria el HTML del sitio en vez de la API, y no da error:

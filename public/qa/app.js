@@ -442,6 +442,18 @@
     if (r.ok) {
       $('stamp').className = 'pill ok';
       $('stamp').textContent = 'API lista · ' + (r.data.videos || 0) + ' videos en Supabase';
+    } else if (r.status === 401) {
+      // El backend esta ahi, pero pide el token de operador.
+      $('stamp').className = 'pill warn';
+      $('stamp').textContent = 'pide token';
+      var box = $('c-error');
+      box.hidden = false;
+      box.innerHTML = '<b>Falta el token del operador.</b> La API pide un token para poder usarse. ' +
+        'El navegador te lo va a pedir arriba; si no aparece, recarga la pagina.<br><br>' +
+        'El token esta en <span class="mono">scripts/firebaseai/qa/.qa-token</span> en el equipo ' +
+        'donde corre el portal (se genera con ' +
+        '<span class="mono">node scripts/firebaseai/qa/set-secrets.cjs</span>).';
+      $('c-go').disabled = true;
     } else {
       offline();
     }
@@ -449,7 +461,7 @@
     offline();
   });
 
-  /** Sin servidor local la pagina es solo la maqueta: lo dice, no falla en silencio. */
+  /** Sin backend la pagina es solo la maqueta: lo dice, no falla en silencio. */
   function offline() {
     $('stamp').className = 'pill bad';
     $('stamp').textContent = 'sin servidor';

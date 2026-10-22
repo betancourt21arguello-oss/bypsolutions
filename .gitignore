@@ -20,6 +20,7 @@ scripts/firebaseai/scraper-credentials.json
 scripts/firebaseai/.scraper-pass.txt
 scripts/firebaseai/qa/accounts.csv
 scripts/firebaseai/qa/accounts*.json
+scripts/firebaseai/qa/.qa-token
 scripts/firebaseai/qa/last-run.json
 scripts/firebaseai/qa/scraper.log
 scripts/firebaseai/qa/portal.log
