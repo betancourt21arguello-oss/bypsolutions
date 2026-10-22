@@ -700,7 +700,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 /* Lead rows */
 .lead { display: flex; flex-wrap: wrap; align-items: center; gap: 13px; padding: 13px 4px; border-bottom: 1px solid var(--border); }
 .lead:last-child { border-bottom: none; padding-bottom: 2px; }
-.lead .meta { flex: 1; min-width: 0; }
+.lead .meta { flex: 1; min-width: 0; flex-wrap: wrap; }
 /* El nombre NUNCA debe partirse en varias líneas: si el bloque flexible se
    comprime, el texto se corta con "…" en horizontal en vez de caer letra a
    letra (efecto "vertical"). */
