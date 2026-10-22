@@ -179,11 +179,25 @@ npm run deploy:pages   # wrangler pages deploy dist  (sube dist/ + functions/)
 | --- | --- | --- |
 | Consultar una cuenta suelta | si, completa | si, hasta `MINUTE_QA_MAX_SESSIONS` (40) sesiones |
 | Cargar 100-200 cuentas | si, con progreso en vivo | **no desde el navegador**: se guarda la lista y se corre desde el PC |
-| Dashboard y KPIs | si | si (lee de Supabase) |
 
 La carga masiva se hace desde el PC porque una invocacion de Worker tiene limite de
-tiempo. El flujo es: guardas la lista en el portal -> en tu equipo
-`npm run qa:scrape -- --from=supabase` -> el dashboard del dominio ya muestra todo.
+tiempo. El flujo es: guardas la lista -> en tu equipo
+`npm run qa:scrape -- --from=supabase` -> los datos quedan en Supabase y el portal
+los muestra al consultar cada cuenta.
+
+### La interfaz del portal
+
+Una sola pestana: **Consultar cuenta**. Se escribe el correo y la clave, se consulta, y
+sale la tabla de videos con la tarea, el estado de revision y el motivo. Abajo hay un
+bloque desplegable con de donde sale cada dato y como se lee el estado de revision.
+
+Al consultar, **el correo y la clave quedan guardados en Supabase** (tabla
+`minute_qa_accounts`, con RLS activa: solo se lee con la service_role), junto con los
+videos, las sesiones y el estado de la ultima corrida. Sirve para no volver a escribir
+la clave y para correr la carga de varias cuentas de un tiron.
+
+> Lo que quedo de las otras pestanas (carga masiva, dashboard, lista) no se borro del
+> codigo del backend: se sigue usando por CLI (`run.cjs`) y por el portal local.
 
 ### La lista de cuentas
 
@@ -196,8 +210,8 @@ agente01@organizacion.com,ClaveDeEjemplo,Agente 01
 
 Se puede cargar de tres formas:
 
-1. **Pegarla en el portal** (pestaña "Carga masiva"): se guarda en Supabase y se lanza la
-   corrida con el avance en vivo.
+1. **Guardandola desde el portal**: cada consulta guarda el correo y la clave, asi que
+   la lista se arma sola a medida que consultas.
 2. **Archivo local**: `--file=accounts.csv`.
 3. **Supabase**: tabla `minute_qa_accounts` (lo que usa `--from=supabase` y las corridas
    programadas).

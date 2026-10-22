@@ -106,7 +106,32 @@ drop. La Function es la que sirve el portal embebido.
   falso y marcar una cuenta como creada.
 - El proxy no reenvia cookies ni `Authorization` al upstream.
 
-## 7. Si algo falla
+## 7. Service workers y el scope de la raiz
+
+En los despliegues viejos, el service worker del portal-app se publico en la raiz del
+dominio (`/sw.js`) en vez de `/portal-app/sw.js`. Con esa URL el **scope era `/`**, o sea
+que interceptaba el dominio entero: se comia paginas de otras apps del mismo dominio
+(el portal QA de `/qa/` devolvia `The FetchEvent for ".../qa/" resulted in a network
+error response` y sus navegaciones servian el portal-app cacheado en vez de la pagina
+pedida).
+
+Estado actual:
+
+| Path | Que es |
+| --- | --- |
+| `/sw.js` | **Stub** que se autodesregistra al activarse. Los navegadores que tengan el SW viejo con scope `/` lo detectan en la siguiente navegacion, descargan el stub y quedan limpios. |
+| `/portal-app/sw.js` | El SW de verdad, con scope `/portal-app/` y con guarda de rutas (`if (!url.pathname.startsWith(SCOPE_PATH)) return`). Cache `portal-app-v6`. |
+| `/aitrainer/podio/sw.js` | El SW del podio, con su propia guarda de scope. |
+
+Reglas para no repetirlo:
+
+- Un service worker se publica **siempre** bajo el path de su app, nunca en la raiz.
+- El `fetch` handler tiene que filtrar por **ruta**, no solo por origen: un SW con
+  scope `/` se come el dominio completo.
+- Si hay que limpiar un SW viejo, se deja un stub que se desregistra en `activate`
+  (no basta con borrarlo: el navegador lo sigue teniendo instalado y lo intercepta).
+
+## 8. Si algo falla
 
 | Sintoma | Causa probable |
 |---|---|
