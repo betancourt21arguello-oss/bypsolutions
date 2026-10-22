@@ -3661,7 +3661,7 @@ function PoolSection() {
                       {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => claimLead(lead.id)}
                       disabled={claimingId === lead.id}
@@ -3732,7 +3732,7 @@ function PoolSection() {
                       {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'} · {getTimeAgo(lead.claimed_at)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <a
                       href={`tel:${lead.whatsapp}`}
                       className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
