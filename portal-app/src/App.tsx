@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
+import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
 import { InstallPWA } from './components/InstallPWA';
 import { materials, type MaterialItem } from './data/materials';
 import {
@@ -629,7 +630,7 @@ export default function App() {
             </header>
 
             <div className="max-w-5xl mx-auto px-4 py-6">
-              {section === 'dashboard' && <DashboardSection user={user} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} />}
+              {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
               {section === 'global' && role === 'supervisor' && <GlobalSection />}
@@ -948,6 +949,7 @@ function KPICard({ icon, label, short, value, deltaUp, deltaDown, iconColor = 'r
 
 interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
+  role: 'supervisor' | 'reclutador' | null;
   onOpenLeaderboard: () => void;
   onOpenInformeDiario?: () => void;
 }
@@ -1261,6 +1263,124 @@ function EquipoPreview({
   );
 }
 
+function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string; role: 'supervisor' | 'reclutador' | null }) {
+  const { calidad, loading, error, marcarNotificado } = useCalidadEmpowerlink(
+    recruiterId,
+    role,
+  );
+
+  if (!calidad || calidad.length === 0) return null;
+
+  const formatearFecha = (iso: string | null): string => {
+    if (!iso) return '—';
+    try {
+      return new Date(iso).toLocaleDateString('es-ES', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+    } catch {
+      return iso;
+    }
+  };
+
+  const chipColor = (tendencia: string | null): string => {
+    switch (tendencia?.toLowerCase().trim()) {
+      case 'positiva':
+      case 'mejora':
+        return 'chip green';
+      case 'negativa':
+      case 'alerta':
+      case 'riesgo':
+        return 'chip rose';
+      case 'estable':
+      case 'neutra':
+        return 'chip slate';
+      default:
+        return 'chip slate';
+    }
+  };
+
+  return (
+    <div className="panel glass mb-4">
+      <div className="panel-head flex items-center justify-between mb-3">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900 mb-1">
+            Feedback de calidad — EmpowerLink
+          </h3>
+          <p className="text-xs text-slate-500">
+            Alertas de calidad de tu equipo pendientes de notificar
+          </p>
+        </div>
+        <span className="text-xs font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+          {calidad.length} pendiente{calidad.length !== 1 ? 's' : ''}
+        </span>
+      </div>
+      <div className="space-y-2">
+        {calidad.map((c) => (
+          <div
+            key={c.data_id}
+            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3 rounded-xl border border-slate-100 bg-white"
+          >
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-semibold text-slate-700 truncate">
+                  {c.nombre}
+                </span>
+                <span
+                  className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded ${chipColor(c.tendencia)}`}
+                >
+                  {c.tendencia || '—'}
+                </span>
+              </div>
+              {c.categoria && (
+                <p className="text-xs text-slate-600 mb-1">
+                  {c.categoria}
+                </p>
+              )}
+              {c.detalle_mejora && (
+                <p className="text-sm text-slate-800 mb-1">
+                  {c.detalle_mejora}
+                </p>
+              )}
+              {c.aviso_expira || c.avisos_numero || c.avisos_limite && (
+                <div className="flex items-center gap-3 text-xs text-slate-500 mb-1">
+                  {c.avisos_numero !== null && c.avisos_limite !== null && (
+                    <span>
+                      Avisos {c.avisos_numero} / {c.avisos_limite}
+                    </span>
+                  )}
+                  {c.aviso_expira && (
+                    <span>Expira {formatearFecha(c.aviso_expira)}</span>
+                  )}
+                </div>
+              )}
+              <span className="text-[10px] text-slate-400">
+                {formatearFecha(c.creado_at)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => marcarNotificado(c.data_id)}
+              disabled={loading}
+              className="chip green no-underline whitespace-nowrap"
+              title="Marcar como notificada"
+              aria-label={`Notificar calidad de ${c.nombre}`}
+            >
+              Notificado
+            </button>
+          </div>
+        ))}
+      </div>
+      {error && (
+        <div className="mt-2 p-2 rounded-lg bg-rose-50 border border-rose-100">
+          <p className="text-xs text-rose-700">{error}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function tierOf(score: number): { label: string; cls: string } {
   if (score >= 60) return { label: 'Leyenda', cls: 'tier-legend' };
   if (score >= 30) return { label: 'Élite', cls: 'tier-elite' };
@@ -1329,7 +1449,7 @@ function getTimeAgo(dateString: string | null): string {
   return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
-function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
+function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
@@ -2080,6 +2200,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
       />
+      <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
       {asesoresAsignados.length > 0 && (
