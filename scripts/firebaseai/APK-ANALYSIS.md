@@ -194,5 +194,6 @@ propio `value`/`label`. Ejemplo real devuelto por la API:
 | `scripts/firebaseai/qa/lib/store.cjs` | Upsert idempotente en Supabase |
 | `scripts/firebaseai/qa/run.cjs` | CLI |
 | `scripts/firebaseai/qa/server.cjs` | Portal web local |
-| `public/firebaseai/qa/` | Interfaz del portal |
+| `public/qa/` | Interfaz del portal (estática, misma en local y en el dominio) |
+| `functions/qa/api/[[path]].js` | Pages Function: la API del portal en `bypsolutionsbpo.com/qa/api/*` |
 | `supabase/migrations/20260101000077_minute_qa.sql` | Tablas `minute_qa_*` |

@@ -58,6 +58,12 @@
 /firebaseai /firebaseai/index.html 200
 /firebaseai/* /firebaseai/index.html 200
 
+# ---------- QA MINUTE (portal de revision) ----------
+# La UI es estatica en /qa/ y la API es la Pages Function /qa/api/*.
+/QA /qa/ 301
+/QA/* /qa/:splat 301
+/qa /qa/ 301
+
 # ---------- ROOT ----------
 /* /index.html 200
 

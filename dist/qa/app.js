@@ -1,9 +1,12 @@
-/* Portal QA de Minute — cliente del servidor local (scripts/firebaseai/qa/server.cjs).
+/* Portal QA de Minute — cliente del servidor (local o Pages Function).
  * Todo lo que se muestra viene de la API real de Minute o de Supabase. */
 (function () {
   'use strict';
 
-  var API = '';
+  /* La API vive junto a la pagina (api/ relativo), asi el mismo build sirve
+   * en http://127.0.0.1:5178/qa/ y en https://<dominio>/qa/. */
+  var API = new URL('api', window.location.href.replace(/[^/]*$/, '')).pathname.replace(/\/$/, '');
+  var TOKEN = sessionStorage.getItem('qa_token') || '';
   var state = {
     tab: 'cuenta',
     accountVideos: [],
@@ -17,6 +20,7 @@
     sessions: [],
     users: [],
     stats: null,
+    caps: { bulk: false, bulkHint: '' },
     polling: null,
   };
 
@@ -48,12 +52,30 @@
 
   function request(method, url, body) {
     var opts = { method: method, headers: { 'Content-Type': 'application/json' } };
+    if (TOKEN) opts.headers['x-qa-token'] = TOKEN;
     if (body !== undefined) opts.body = JSON.stringify(body);
     return fetch(API + url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 && !j.__tokenPrompt) {
+          j.__tokenPrompt = true;
+          askToken(j.error || 'token invalido');
+        }
         return { status: r.status, ok: r.ok, data: j };
       });
     });
+  }
+
+  /** Pide el token del operador (lo exige la API cuando esta expuesta). */
+  function askToken(msg) {
+    var t = window.prompt(
+      'La API pide un token de operador.\n\n' + (msg || '') + '\n\nToken:',
+      TOKEN
+    );
+    if (t) {
+      TOKEN = t.trim();
+      sessionStorage.setItem('qa_token', TOKEN);
+      window.location.reload();
+    }
   }
 
   // ------------------------------------------------------------------ tabs
@@ -83,7 +105,7 @@
     $('c-status').innerHTML = '<span class="spin"></span> consultando…';
     $('c-error').hidden = true;
 
-    request('POST', '/api/session', { email: email, password: pass, label: label || null })
+    request('POST', '/session', { email: email, password: pass, label: label || null })
       .then(function (r) {
         $('c-go').disabled = false;
         if (!r.ok) {
@@ -170,7 +192,7 @@
 
   // ----------------------------------------------------------------- lista
   function loadAccounts() {
-    request('GET', '/api/accounts').then(function (r) {
+    request('GET', '/accounts').then(function (r) {
       if (!r.ok) return;
       var rows = r.data.accounts || [];
       $('l-count').textContent = rows.length + ' cuentas';
@@ -207,7 +229,7 @@
     var list = parseList($('m-list').value);
     if (!list.length) { $('m-status').textContent = 'La lista esta vacia.'; return null; }
     $('m-status').innerHTML = '<span class="spin"></span> guardando ' + list.length + ' cuentas…';
-    return request('POST', '/api/accounts', { accounts: list }).then(function (r) {
+    return request('POST', '/accounts', { accounts: list }).then(function (r) {
       if (!r.ok) { $('m-status').textContent = 'Error: ' + (r.data.error || 'desconocido'); return null; }
       $('m-status').textContent = list.length + ' cuentas guardadas en Supabase.';
       return list;
@@ -217,8 +239,17 @@
   function startRun() {
     saveList().then(function (list) {
       if (!list) return;
+      // En el portal de la nube no se puede correr la carga completa desde el
+      // navegador (limite de tiempo del Worker): la lista queda guardada y se
+      // ejecuta desde el PC.
+      if (!state.caps.bulk) {
+        $('m-status').textContent = 'Lista guardada. ' + (state.caps.bulkHint || '');
+        $('m-progress').hidden = true;
+        $('m-stop').disabled = true;
+        return;
+      }
       $('m-stop').disabled = false;
-      request('POST', '/api/run', {
+      request('POST', '/run', {
         mode: $('m-mode').value,
         workers: Number($('m-workers').value),
         maxSessions: Number($('m-max').value) || undefined,
@@ -233,7 +264,7 @@
   function pollRun() {
     if (state.polling) clearInterval(state.polling);
     state.polling = setInterval(function () {
-      request('GET', '/api/run/current').then(function (r) {
+      request('GET', '/run/current').then(function (r) {
         if (!r.ok) return;
         var j = r.data || {};
         $('m-progress').hidden = false;
@@ -254,7 +285,7 @@
 
   // ------------------------------------------------------------- dashboard
   function loadDashboard() {
-    request('GET', '/api/stats').then(function (r) {
+    request('GET', '/stats').then(function (r) {
       if (!r.ok) return;
       state.stats = r.data;
       var s = r.data || {};
@@ -277,12 +308,12 @@
       }).join('');
       sel.value = current;
     });
-    request('GET', '/api/videos?limit=1000').then(function (r) {
+    request('GET', '/videos?limit=1000').then(function (r) {
       if (!r.ok) return;
       state.videos = r.data.videos || [];
       renderDashboard();
     });
-    request('GET', '/api/sessions').then(function (r) {
+    request('GET', '/sessions').then(function (r) {
       if (!r.ok) return;
       state.sessions = r.data.sessions || [];
       renderDashboard();
@@ -395,7 +426,19 @@
   // ------------------------------------------------------------------ boot
   wire();
   showTab('cuenta');
-  request('GET', '/api/stats').then(function (r) {
+  request('GET', '/capabilities').then(function (r) {
+    if (!r.ok) return;
+    state.caps = r.data || state.caps;
+    var hint = $('m-hint');
+    if (hint && !state.caps.bulk) {
+      hint.hidden = false;
+      hint.innerHTML = '<b>Nota.</b> Esta instancia corre en la nube: la lista se guarda en ' +
+        'Supabase, pero la carga completa se ejecuta desde tu PC ' +
+        '(<span class="mono">npm run qa:scrape -- --from=supabase</span>), porque una invocacion ' +
+        'del servidor web tiene limite de tiempo. La consulta de una cuenta suelta si funciona aqui.';
+    }
+  }).catch(function () { /* sin capabilities se siguen los valores por defecto */ });
+  request('GET', '/stats').then(function (r) {
     if (r.ok) {
       $('stamp').className = 'pill ok';
       $('stamp').textContent = 'API lista · ' + (r.data.videos || 0) + ' videos en Supabase';
@@ -411,10 +454,10 @@
     $('stamp').className = 'pill bad';
     $('stamp').textContent = 'sin servidor';
     var box = $('c-error');
-    box.innerHTML = '<b>El portal necesita su servidor local.</b> Esta pagina es la interfaz; ' +
-      'los datos llegan del backend de scrape que corre en tu equipo.<br><br>' +
-      'Arrancalo con <span class="mono">npm run qa:portal</span> y abre ' +
-      '<span class="mono">http://127.0.0.1:5178</span>.';
+    box.innerHTML = '<b>El portal necesita su backend.</b> Esta pagina es la interfaz; los datos ' +
+      'llegan del servidor que corre el scrape (el local o el de la nube).<br><br>' +
+      'En tu equipo: <span class="mono">npm run qa:portal</span> y abre ' +
+      '<span class="mono">http://127.0.0.1:5178/qa/</span>.';
     box.hidden = false;
     $('c-go').disabled = true;
   }

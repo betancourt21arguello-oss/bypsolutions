@@ -115,16 +115,25 @@ class MinuteClient {
     this.loggedEmail = null;
     this.requests = 0;
     this.loginAttempts = [];
+    this.rateLimited = false;
   }
 
-  /** Dominios a probar: el propio y, opcionalmente, alias de la misma org. */
+  /**
+   * Dominios a probar: el propio y, opcionalmente, alias de la misma org.
+   *
+   * `maxVariants` limita cuantos alias se prueban: 200 cuentas con clave
+   * equivocada producirian 200-800 intentos de login seguidos desde la misma
+   * IP, que es exactamente la forma que activa el anti-abuso de Firebase.
+   */
   variants() {
     if (this.domainVariants) return this.domainVariants;
     const local = this.email.split('@')[0];
     const domain = this.email.split('@')[1] || '';
     const out = [this.email];
     if (process.env.MINUTE_QA_DOMAIN_VARIANTS === '0') return out;
+    const maxVariants = Number(process.env.MINUTE_QA_MAX_LOGIN_VARIANTS || 2);
     for (const d of ['empowerlinkbpo.com', 'empowerlinkbpo.net', 'empowerlinkbpo.co']) {
+      if (out.length > maxVariants) break;
       if (d && d !== domain) out.push(local + '@' + d);
     }
     return [...new Set(out)];
@@ -132,7 +141,13 @@ class MinuteClient {
 
   async login() {
     const tried = [];
-    for (const candidate of this.variants()) {
+    const candidates = this.variants();
+    for (let i = 0; i < candidates.length; i++) {
+      const candidate = candidates[i];
+      if (i > 0) {
+        // Pausa entre alias: los intentos de login no van en rafaga.
+        await sleep(1500 + Math.random() * 2500);
+      }
       await this.pacer.wait();
       this.requests++;
       let res, json = null;
@@ -165,6 +180,13 @@ class MinuteClient {
       if (/DISABLED|disabled/i.test(msg)) {
         this.loginAttempts = tried;
         return { ok: false, error: msg, disabled: true, tried };
+      }
+      // Firebase bloquea la IP cuando ve muchos intentos fallidos. Se avisa para
+      // que el orquestador haga una pausa larga en vez de seguir insistiendo.
+      if (/TOO_MANY_ATTEMPTS|BLOCKING_FUNCTION|IP_BLOCK|UNBLOCKABLE|too many/i.test(msg)) {
+        this.loginAttempts = tried;
+        this.rateLimited = true;
+        return { ok: false, error: msg, rateLimited: true, tried };
       }
     }
     this.loginAttempts = tried;

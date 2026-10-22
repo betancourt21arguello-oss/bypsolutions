@@ -36,7 +36,7 @@ const { toAccounts, loadFromStore, saveToStore } = require('./lib/accounts.cjs')
 const { env, PACING } = require('./lib/config.cjs');
 
 const DIR = __dirname;
-const PUBLIC_DIR = path.resolve(DIR, '..', '..', '..', 'public', 'firebaseai', 'qa');
+const PUBLIC_DIR = path.resolve(DIR, '..', '..', '..', 'public', 'qa');
 
 const argv = process.argv.slice(2);
 const argVal = (n, d) => {
@@ -106,6 +106,8 @@ function authorized(url, req) {
 
 function serveStatic(url, res) {
   let rel = decodeURIComponent(url.pathname);
+  // La UI vive en /qa/ (mismo path que en el dominio). Tambien sirve en /.
+  rel = rel.replace(/^\/qa(?=\/|$)/, '');
   if (rel === '/' || rel === '') rel = '/index.html';
   const file = path.join(PUBLIC_DIR, path.normalize(rel).replace(/^([/\\])+/, ''));
   if (!file.startsWith(PUBLIC_DIR)) return send(res, 403, { error: 'ruta invalida' });
@@ -177,12 +179,23 @@ async function scrapeSingle(email, password, label) {
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://' + (req.headers.host || 'localhost'));
-  const p = url.pathname;
-
+  // La API se monta en /qa/api/... (igual que en el dominio) y tambien en
+  // /api/... para no romper consumidores viejos.
+  let p = url.pathname.replace(/^\/qa(?=\/api)/, '');
   if (!p.startsWith('/api/')) return serveStatic(url, res);
   if (!authorized(url, req)) return send(res, 401, { error: 'token invalido o ausente' });
 
   try {
+    if (p === '/api/capabilities' && req.method === 'GET') {
+      return send(res, 200, {
+        bulk: true,
+        bulkHint: '',
+        maxSessions: 0,
+        tokenRequired: !!TOKEN,
+        site: 'local',
+      });
+    }
+
     if (p === '/api/session' && req.method === 'POST') {
       const body = await readBody(req);
       if (!body.email || !body.password) return send(res, 400, { error: 'email y password son obligatorios' });

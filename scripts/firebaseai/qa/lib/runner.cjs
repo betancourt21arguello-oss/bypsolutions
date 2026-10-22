@@ -15,6 +15,9 @@ const { PACING } = require('./config.cjs');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Pausa cuando Firebase responde que limita la IP (anti-abuso). */
+const RATE_LIMIT_PAUSE_MS = Number(process.env.MINUTE_QA_RATE_LIMIT_PAUSE_MS || 90000);
+
 /**
  * @param {object} opts
  * @param {Array<{email:string,password:string,label?:string}>} opts.accounts
@@ -73,7 +76,14 @@ async function scrapeAccounts(opts) {
     if (!auth.ok) {
       entry.error = auth.error;
       entry.status = auth.disabled ? 'disabled' : 'login_failed';
+      entry.rateLimited = !!auth.rateLimited;
       log('   LOGIN FALLIDO ' + account.email + ': ' + auth.error);
+      if (auth.rateLimited) {
+        // Firebase esta limitando esta IP: no se insiste. Pausa larga y se
+        // avisa, para no parecer un intento de fuerza bruta.
+        log('   ! Firebase limita esta IP. Pausa de ' + Math.round(RATE_LIMIT_PAUSE_MS / 1000) + 's.');
+        await sleep(RATE_LIMIT_PAUSE_MS);
+      }
       if (store) {
         await store.saveAccounts([{
           email: account.email.toLowerCase(),
@@ -182,7 +192,7 @@ async function scrapeAccounts(opts) {
         ok: entry.ok, error: entry.error, summary: entry.summary,
       });
       // Respiro entre cuentas: no encadenar logins seguidos.
-      await sleep(1000 + Math.random() * 2000);
+      await sleep(2000 + Math.random() * 3000);
     }
   };
 

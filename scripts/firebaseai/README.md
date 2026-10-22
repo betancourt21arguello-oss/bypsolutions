@@ -94,24 +94,78 @@ metadatos de QA**. Todo se persiste en Supabase.
 | `scripts/firebaseai/qa/run.cjs` | CLI multi-cuenta |
 | `scripts/firebaseai/qa/lib/` | Cliente Minute, colector, orquestador, store de Supabase |
 | `scripts/firebaseai/qa/accounts.example.csv` | Formato de la lista de cuentas |
-| `public/firebaseai/qa/` | Interfaz del portal |
+| `scripts/firebaseai/qa/function-test.mjs` | Prueba del backend edge sin desplegar |
+| `public/qa/` | Interfaz del portal (estatica, la misma en local y en el dominio) |
+| `functions/qa/api/[[path]].js` | Pages Function: la API del portal en el dominio |
 | `supabase/migrations/20260101000077_minute_qa.sql` | Tablas `minute_qa_*` (ya aplicada) |
 | `scripts/firebaseai/APK-ANALYSIS.md` | Analisis del APK 1.29.0 y del modelo de revision |
 
 ### Comandos
 
 ```powershell
-npm run qa:portal                    # portal en http://127.0.0.1:5178
+npm run qa:portal                    # portal en http://127.0.0.1:5178/qa/
 npm run qa:scrape -- --file=accounts.csv --workers=2
 npm run qa:scrape:dry -- --file=accounts.csv --mode=quick   # no escribe en Supabase
 
 node scripts/firebaseai/qa/run.cjs --from=supabase --mode=quick --workers=3
 node scripts/firebaseai/qa/run.cjs --file=accounts.csv --max-sessions=20 --start-date=2026-10-01
+node scripts/firebaseai/qa/function-test.mjs --live <correo> <clave>   # prueba del backend edge
 ```
 
 Opciones del CLI: `--file=`, `--from=supabase`, `--mode=full|quick`, `--workers=N`,
 `--limit=N`, `--max-sessions=N`, `--start-date=`, `--end-date=`, `--dry-run`,
 `--no-admin`, `--no-save-passwords`, `--report=`.
+
+### Publicarlo en el dominio (`https://bypsolutionsbpo.com/qa/`)
+
+El portal ya esta partido en dos piezas que funcionan en local y en la nube:
+
+- **La interfaz** (`public/qa/`) es estatica: la sirve Cloudflare Pages desde `dist/qa/`.
+  Calcula la ruta de la API como relativa (`api/`), asi que la misma copia sirve
+  en `http://127.0.0.1:5178/qa/` y en `https://bypsolutionsbpo.com/qa/`.
+- **La API** es la Pages Function `functions/qa/api/[[path]].js`, que se invoca en
+  `/qa/api/*`. Es la unica que puede llevar la `service_role` de Supabase y salir a la
+  API de Minute con credenciales.
+
+#### 1. Secretos del proyecto Pages (`byp-solutions`)
+
+```powershell
+npx wrangler pages secret put QA_TOKEN --project-name byp-solutions
+npx wrangler pages secret put SUPABASE_URL --project-name byp-solutions
+npx wrangler pages secret put SUPABASE_SERVICE_ROLE_KEY --project-name byp-solutions
+# opcional
+npx wrangler pages secret put QA_ALLOWED_EMAILS --project-name byp-solutions   # solo estos correos
+npx wrangler pages secret put MINUTE_QA_MAX_SESSIONS --project-name byp-solutions
+```
+
+- `QA_TOKEN`: **obligatorio si el portal se expone.** Sin el, todas las rutas `/qa/api/*`
+  devuelven 401. El navegador lo pide la primera vez y lo guarda en `sessionStorage`.
+- `QA_ALLOWED_EMAILS`: lista separada por comas. Si esta definida, solo esos correos
+  pueden usar el portal (se leen de `cf-access-authenticated-user-email`, o sea,
+  funciona con Cloudflare Access delante).
+
+#### 2. Deploy
+
+```powershell
+npm run build          # Vite copia public/qa/ a dist/qa/
+npm run deploy:pages   # wrangler pages deploy dist  (sube dist/ + functions/)
+```
+
+> `_routes.json` es lo que decide que rutas invocan la Function. Sin la linea
+> `/qa/api/*` el portal devolveria el HTML del sitio en vez de la API, y no da error:
+> parece un portal vacio. Ya esta actualizado.
+
+#### 3. Lo que cambia al estar en la nube
+
+| | Local | Nube |
+| --- | --- | --- |
+| Consultar una cuenta suelta | si, completa | si, hasta `MINUTE_QA_MAX_SESSIONS` (40) sesiones |
+| Cargar 100-200 cuentas | si, con progreso en vivo | **no desde el navegador**: se guarda la lista y se corre desde el PC |
+| Dashboard y KPIs | si | si (lee de Supabase) |
+
+La carga masiva se hace desde el PC porque una invocacion de Worker tiene limite de
+tiempo. El flujo es: guardas la lista en el portal -> en tu equipo
+`npm run qa:scrape -- --from=supabase` -> el dashboard del dominio ya muestra todo.
 
 ### La lista de cuentas
 
@@ -167,8 +221,23 @@ el `idToken` en vez de volver a hacer login en cada llamada: el patron se parece
 una app normal y no dispara alertas de abuso. Ante un 429 se respeta `Retry-After`; ante
 un 5xx hay backoff exponencial.
 
+Lo que SI dispara alertas (y esta controlado):
+
+| Riesgo | Control |
+| --- | --- |
+| Muchos logins fallidos desde la misma IP (Firebase lo detecta como fuerza bruta) | Maximo 2 alias de dominio por cuenta, pausa de 1.5-4 s entre intentos, y si Firebase responde `TOO_MANY_ATTEMPTS` / `BLOCKING_FUNCTION` la corrida hace una pausa de 90 s en vez de insistir |
+| Rafaga de peticiones | Separacion minima de 220 ms + dispersion de hasta 260 ms, y un limitador global compartido entre cuentas |
+| Un login por peticion | Un solo `idToken` por cuenta y corrida (dura 1 h); se refresca, no se re-loguea |
+| Trazo que no parece una app | `X-App-Version: 1.29.0` y `User-Agent` iguales a los de la app movil |
+
 Ajustables por variable de entorno: `MINUTE_QA_MIN_INTERVAL_MS`, `MINUTE_QA_JITTER_MS`,
-`MINUTE_QA_MAX_CONCURRENT`, `MINUTE_QA_ACCOUNT_DELAY_MS`, `MINUTE_QA_TIMEOUT_MS`.
+`MINUTE_QA_MAX_CONCURRENT`, `MINUTE_QA_ACCOUNT_DELAY_MS`, `MINUTE_QA_TIMEOUT_MS`,
+`MINUTE_QA_MAX_LOGIN_VARIANTS`, `MINUTE_QA_RATE_LIMIT_PAUSE_MS`,
+`MINUTE_QA_DOMAIN_VARIANTS=0` (desactiva los alias de dominio).
+
+Lo que el scraper **no** hace (y queda fuera a proposito): no suplanta huellas TLS, no
+rota IP ni proxies, no resuelve CAPTCHAs y no prueba credenciales que no sean de la lista.
+Eso ya no es QA: es evasion, y es justo lo que el veredicto `fraud` de Minute castiga.
 
 Estimacion: una cuenta con ~90 videos consume ~190 peticiones. Con 200 cuentas en modo
 `quick` (la mitad de peticiones) y 2-3 en paralelo, la corrida completa es de un par de

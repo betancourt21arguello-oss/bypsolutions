@@ -32,6 +32,10 @@
 /firebaseai/app.js
   Cache-Control: public, max-age=0, must-revalidate
 
+# Portal QA de Minute: todo es dinamico (la API lee de Supabase en vivo).
+/qa/*
+  Cache-Control: no-store
+
 # PWA manifest
 /portal-app/manifest.webmanifest
   Cache-Control: public, max-age=3600
