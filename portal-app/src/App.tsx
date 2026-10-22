@@ -1796,7 +1796,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                   {inicialesNombre(member.nombre)}
                 </div>
                 <div className="meta">
-                  <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                  <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(member.nombre)}>
                     <b>{nombreVisible(member.nombre)}</b>
                   </a>
                   <span>
@@ -1827,7 +1827,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                   {inicialesNombre(member.nombre)}
                 </div>
                 <div className="meta">
-                  <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                  <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(member.nombre)}>
                     <b>{nombreVisible(member.nombre)}</b>
                   </a>
                   <span>
@@ -1868,7 +1868,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                     {inicialesNombre(member.nombre)}
                   </div>
                   <div className="meta">
-                    <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                    <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(member.nombre)}>
                       <b>{nombreVisible(member.nombre)}</b>
                     </a>
                     <span>
@@ -1902,7 +1902,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                     {inicialesNombre(member.nombre)}
                   </div>
                   <div className="meta">
-                    <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                    <a href={podioUrl(member.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(member.nombre)}>
                       <b>{nombreVisible(member.nombre)}</b>
                     </a>
                     <span>
@@ -1934,7 +1934,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                   {inicialesNombre(m.nombre)}
                 </div>
                 <div className="meta">
-                  <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                  <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(m.nombre)}>
                     <b>{nombreVisible(m.nombre)}</b>
                   </a>
                   <span>Sin check-in y sin producción registrada hoy</span>
@@ -1961,7 +1961,7 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
                   {inicialesNombre(m.nombre)}
                 </div>
                 <div className="meta">
-                  <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors">
+                  <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(m.nombre)}>
                     <b>{nombreVisible(m.nombre)}</b>
                   </a>
                   <span>
@@ -2707,7 +2707,7 @@ function GlobalSection() {
       <div key={m.nombre} className="lead agent-row">
         <div className={`av2 ${ESTADO_AVATONE[key] || 'a'}`}>{initials || '??'}</div>
         <div className="meta agent-row-meta">
-          <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="agent-name">
+          <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="agent-name" title={nombreVisible(m.nombre)}>
             <b>{nombreVisible(m.nombre)}</b>
           </a>
           <span className="agent-sub">

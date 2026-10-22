@@ -57,7 +57,10 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
-        updateViaCache: 'never',
+        // "none" = nunca usar la copia en cache HTTP del SW para el
+        // script de update (valor válido según la spec; "never" no existe y
+        // provocaba un TypeError en register()).
+        updateViaCache: 'none',
       });
       await registration.update();
 
