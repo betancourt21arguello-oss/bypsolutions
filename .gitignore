@@ -52,6 +52,8 @@ _*_out.log
 _*.log
 t_probe_tmp.txt
 scripts/_probe_*.mjs
+portal-app/_probe-*.cjs
+portal-app/probe-*.html
 scripts/_diag*.mjs
 scripts/_rec*.mjs
 scripts/_dec*.mjs
