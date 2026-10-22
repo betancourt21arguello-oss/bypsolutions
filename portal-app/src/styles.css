@@ -700,7 +700,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 /* Lead rows */
 .lead { display: flex; flex-wrap: wrap; align-items: center; gap: 13px; padding: 13px 4px; border-bottom: 1px solid var(--border); }
 .lead:last-child { border-bottom: none; padding-bottom: 2px; }
-.lead .meta { flex: 1; min-width: 0; flex-wrap: wrap; }
+.lead .meta { flex: 1; min-width: 140px; }
 /* El nombre NUNCA debe partirse en varias líneas: si el bloque flexible se
    comprime, el texto se corta con "…" en horizontal en vez de caer letra a
    letra (efecto "vertical"). */
@@ -712,7 +712,7 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   text-overflow: ellipsis;
   line-height: 1.25;
 }
-.lead .meta span { font-size: 12px; color: var(--text-3); white-space: normal; overflow-wrap: break-word; }
+.lead .meta span { font-size: 12px; color: var(--text-3); white-space: normal; overflow-wrap: break-word; max-width: 100%; }
 /* El <a> envuelve al <b> del nombre: debe ser bloque para que la elipsis
    del nombre se calcule contra el ancho disponible y no se reparta en vertical. */
 .lead .meta > a { display: block; max-width: 100%; }
