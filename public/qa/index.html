@@ -28,12 +28,6 @@
     <main id="view-cuenta" class="view">
       <div class="card glass">
         <h2>Consultar una cuenta de Minute</h2>
-        <p class="note">
-          Entra con el correo y la clave de la cuenta. El servidor inicia sesion en Firebase
-          Authentication, recorre la API de Minute y te devuelve los videos subidos con su
-          tarea, el estado de revision (aprobado / rechazado con motivo) y el resto de
-          metadatos de QA.
-        </p>
         <div class="form-grid">
           <label>Correo de Minute<input type="email" id="c-email" placeholder="usuario@organizacion.com" autocomplete="username" /></label>
           <label>Clave<input type="password" id="c-pass" placeholder="••••••••" autocomplete="current-password" /></label>
@@ -45,13 +39,6 @@
           <span id="c-status" class="muted"></span>
         </div>
         <div id="c-error" class="alert err" hidden></div>
-        <div class="alert info" style="margin-top:12px">
-          <b>Guardado.</b> Al consultar, el correo y la clave de la cuenta quedan guardados en
-          Supabase (tabla <span class="mono">minute_qa_accounts</span>, con RLS activa: solo se lee
-          con la llave de servidor), junto con los videos, las sesiones y el estado de la ultima
-          corrida. Sirve para no volver a escribir la clave y para correr la carga de varias
-          cuentas de un tiron.
-        </div>
       </div>
 
       <div class="card glass" id="c-result" hidden>
@@ -74,38 +61,7 @@
           <tbody></tbody>
         </table></div>
       </div>
-
-      <details class="card glass">
-        <summary>Como se leen estos datos</summary>
-        <div class="scroll" style="max-height:none"><table>
-          <thead><tr><th>Dato</th><th>Origen</th></tr></thead>
-          <tbody>
-            <tr><td>Login</td><td class="mono">identitytoolkit.googleapis.com/v1/accounts:signInWithPassword (mismo flujo que la app)</td></tr>
-            <tr><td>Organizaciones y rol</td><td class="mono">GET /api/v1/users/me</td></tr>
-            <tr><td>Tareas (nombre, categoria, prioridad)</td><td class="mono">GET /api/v1/orgs/{org}/tasks</td></tr>
-            <tr><td>Sesiones y flag de revision</td><td class="mono">GET /api/v1/organizations/{org}/sessions</td></tr>
-            <tr><td>Motivos del flag, calidad por video</td><td class="mono">GET /api/v1/organizations/{org}/sessions/{sessionId}</td></tr>
-            <tr><td>Estado y metadata del upload</td><td class="mono">GET /api/v1/uploads/{uploadId}</td></tr>
-            <tr><td>Autorizacion de grabacion</td><td class="mono">GET /api/v1/orgs/{org}/quota</td></tr>
-            <tr><td>Persistencia</td><td class="mono">Supabase: minute_qa_videos / minute_qa_sessions / minute_qa_accounts / minute_qa_runs</td></tr>
-          </tbody>
-        </table></div>
-        <p class="note" style="margin-top:12px">
-          La API <b>no</b> expone un "revisado el dia X" para los videos limpios: lo que expone es el
-          <b>flag</b>. Si una sesion no trae flag, el video aparece como <b>aprobado</b>; si lo trae,
-          aparece como <b>rechazado</b> con el motivo. El veredicto (<span class="mono">feedback</span> /
-          <span class="mono">fraud</span>) solo lo devuelve el endpoint de admin
-          (<span class="mono">uploads/report</span>); el backend se lo esconde al dueno a proposito.
-          La calidad (<span class="mono">needs_work</span> / <span class="mono">good</span> /
-          <span class="mono">great</span>) viene por factor: claridad, variedad y ejecucion de la tarea.
-        </p>
-      </details>
     </main>
-
-    <div class="foot">
-      Portal QA &middot; backend <span class="mono">functions/qa/api/[[path]].js</span> &middot;
-      datos en Supabase &middot; analisis del APK en <span class="mono">scripts/firebaseai/APK-ANALYSIS.md</span>
-    </div>
   </div>
   <script src="./app.js"></script>
 </body>

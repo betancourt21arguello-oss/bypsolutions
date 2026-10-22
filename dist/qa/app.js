@@ -212,7 +212,7 @@
   request('GET', '/stats').then(function (r) {
     if (r.ok) {
       $('stamp').className = 'pill ok';
-      $('stamp').textContent = 'API lista · ' + (r.data.videos || 0) + ' videos en Supabase';
+      $('stamp').textContent = 'API lista';
     } else if (r.status === 401) {
       $('stamp').className = 'pill warn';
       $('stamp').textContent = 'pide token';
