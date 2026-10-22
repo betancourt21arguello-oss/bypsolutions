@@ -1181,7 +1181,7 @@ function EquipoPreview({
                   </span>
                 </div>
                 <div className="lead-chips">
-                  {hoy?.tieneHeadmount && (
+                  {hoy && (
                     <span
                       className={`chip ${hoy.tieneCheckin || hoy.horasHoy > 0 ? 'green' : 'rose'}`}
                       title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}`}
@@ -1189,14 +1189,11 @@ function EquipoPreview({
                       {hoy.tieneCheckin || hoy.horasHoy > 0 ? 'Con login' : 'Sin login'}
                     </span>
                   )}
-                  {hoy?.tieneHeadmount && (
+                  {hoy && (
                     <span className="chip blue">
                       {hoy.horasHoy.toFixed(1)} / {META_DIARIA_HORAS} h
                     </span>
                   )}
-                  <span className={`chip ${isBlockingFlag(member.flag) ? 'amber' : 'green'}`}>
-                    {isBlockingFlag(member.flag) ? 'Pendiente' : 'Aprobado'}
-                  </span>
                   {renderEstadoChip(member)}
                   {pagosOk && pago?.falta && pago.link && (
                     <button
@@ -2075,17 +2072,15 @@ function DashboardSection({ user, onOpenLeaderboard, onOpenInformeDiario }: Dash
         </div>
       )}
 
-      <div className="dash-cols">
-        <EquipoPreview
-          team={regularTeam}
-          recruiterId={user.id}
-          loginMap={loginMap}
-          pagosMap={pagosMap}
-          pagosOk={pagos.ok}
-          estadoMap={estadoMap}
-        />
-        <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
-      </div>
+      <EquipoPreview
+        team={regularTeam}
+        recruiterId={user.id}
+        loginMap={loginMap}
+        pagosMap={pagosMap}
+        pagosOk={pagos.ok}
+        estadoMap={estadoMap}
+      />
+      <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
       {asesoresAsignados.length > 0 && (
         <div className="panel glass">
