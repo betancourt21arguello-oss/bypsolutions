@@ -11,6 +11,7 @@ playstore-minute.png
 .env
 .env.*
 !.env.example
+.dev.vars
 .empower_token
 emails.json
 scripts/.env
@@ -34,6 +35,10 @@ scripts/firebaseai/last-run.json
 
 # Artefactos de herramientas MCP (capturas y snapshots de pagina).
 .playwright-mcp/
+
+# Estado local de wrangler/miniflare: caches de R2, sqlite de observabilidad
+# y temporales de build. Es estado de la maquina, no del proyecto.
+.wrangler/
 
 # Temporales del Kilo (el agent-manager los renombra al escribir).
 .kilo/*.tmp
