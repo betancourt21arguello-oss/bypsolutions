@@ -40,6 +40,8 @@ import {
   RotateCcw,
   AlertCircle,
   Check,
+  Ban,
+  UserCheck,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -110,6 +112,8 @@ interface FormularioAitrainerLead {
   confirmo_sin_caras: boolean | null;
   confirmo_headmount: boolean | null;
   fit_score: number | null;
+  entrega_headmount: string | null;
+  respuestas_quiz: unknown | null;
   claimed_by: string | null;
   claimed_at: string | null;
   created_at: string | null;
@@ -2737,6 +2741,32 @@ function GlobalSection() {
     }
   };
 
+  const handleInactivar = async (m: EquipoMemberGlobal) => {
+    if (!confirm(`¿Estás seguro de marcar a ${m.nombre} como descalificado?`)) {
+      return;
+    }
+    setSaving((prev) => ({ ...prev, [m.nombre]: true }));
+    try {
+      const { error } = await supabase.rpc('rpc_inactivar_agente', {
+        p_nombre: m.nombre,
+        p_whatsapp: m.whatsapp,
+      });
+      if (error) {
+        console.error('[inactivar] no se pudo marcar como descalificado:', error);
+        setSaving((prev) => ({ ...prev, [m.nombre]: false }));
+        alert('No se pudo marcar al agente como descalificado. Revisa tu conexión e intentá de nuevo.');
+      } else {
+        alert('Agente marcado como descalificado correctamente.');
+        setSaving((prev) => ({ ...prev, [m.nombre]: false }));
+        // Refresh the team list
+        loadTeam();
+      }
+    } catch (err) {
+      console.error('[inactivar] error:', err);
+      setSaving((prev) => ({ ...prev, [m.nombre]: false }));
+      alert('Error inesperado. Revisa tu conexión e intentá de nuevo.');
+    }
+  };
   const openJustify = (m: EquipoMemberGlobal) => {
     setJustifyTarget(m);
     setJustifyText(m.justificacion || '');
@@ -2874,8 +2904,22 @@ function GlobalSection() {
             disabled={isSaving}
             title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
           >
-            <span className="dot" />
-            {isSaving ? '...' : m.tiene_headmount ? 'Headmount: Sí' : 'Headmount: No'}
+          </button>
+          <button
+            type="button"
+            className="ml-2 rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border-green-200 hover:bg-green-100 transition-colors"
+            onClick={() => toggleHeadmount(m)}
+            title="Entregar head mount"
+          >
+            <UserCheck className="mr-1 h-4 w-4" />activar
+          </button>
+          <button
+            type="button"
+            className="ml-2 rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border-red-200 hover:bg-red-100 transition-colors"
+            onClick={() => handleInactivar(m)}
+            title="Marcar como descalificado"
+          >
+            <Ban className="mr-1 h-4 w-4" />inactivar
           </button>
           <button
             type="button"
@@ -3765,18 +3809,40 @@ function PoolSection() {
         ) : (
           <div>
             {leads.map((lead) => {
-              const initials = inicialesNombre(lead.nombre);
-              return (
-                <div key={lead.id} className="lead">
-                  <div className="av2 a">
-                    {initials || '??'}
-                  </div>
-                  <div className="meta">
-                    <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
-                    <span>
-                      {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
-                    </span>
-                  </div>
+  const initials = inicialesNombre(lead.nombre);
+  const headmountBadge = (() => {
+    const entrega = (lead.entrega_headmount || '').toLowerCase();
+    const resp = (lead.respuestas_quiz as any) || {};
+    if (resp.headmount_propio === true || entrega === 'propio') {
+      return { emoji: '📱', label: 'Headmount propio', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-100' };
+    }
+    if (entrega === 'zoom') {
+      return { emoji: '🚚', label: 'Envío cobro en destino', cls: 'bg-sky-50 text-sky-700 border border-sky-100' };
+    }
+    if (entrega === 'presencial') {
+      return { emoji: '🏢', label: 'Recogida en Caracas/Maracay', cls: 'bg-amber-50 text-amber-700 border border-amber-100' };
+    }
+    if (entrega === 'gratis') {
+      return { emoji: '🎁', label: 'Envío sin costo', cls: 'bg-violet-50 text-violet-700 border border-violet-100' };
+    }
+    return null;
+  })();
+  return (
+    <div key={lead.id} className="lead">
+      <div className="av2 a">
+        {initials || '??'}
+      </div>
+      <div className="meta">
+        <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
+        <span>
+          {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
+        </span>
+        {headmountBadge && (
+          <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${headmountBadge.cls}`}>
+            {headmountBadge.emoji} {headmountBadge.label}
+          </span>
+        )}
+      </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => claimLead(lead.id)}
@@ -3837,6 +3903,17 @@ function PoolSection() {
           <div>
             {claimedLeads.map((lead) => {
               const initials = inicialesNombre(lead.nombre);
+              const entrega = (lead.entrega_headmount || '').toLowerCase();
+              const resp = (lead.respuestas_quiz as any) || {};
+              const badge = (resp.headmount_propio === true || entrega === 'propio')
+                ? { emoji: '📱', label: 'Headmount propio', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-100' }
+                : entrega === 'zoom'
+                ? { emoji: '🚚', label: 'Envío cobro en destino', cls: 'bg-sky-50 text-sky-700 border border-sky-100' }
+                : entrega === 'presencial'
+                ? { emoji: '🏢', label: 'Recogida en Caracas/Maracay', cls: 'bg-amber-50 text-amber-700 border border-amber-100' }
+                : entrega === 'gratis'
+                ? { emoji: '🎁', label: 'Envío sin costo', cls: 'bg-violet-50 text-violet-700 border border-violet-100' }
+                : null;
               return (
                 <div key={lead.id} className="lead">
                   <div className="av2 a">
@@ -3847,6 +3924,11 @@ function PoolSection() {
                     <span>
                       {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'} · {getTimeAgo(lead.claimed_at)}
                     </span>
+                    {badge && (
+                      <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.cls}`}>
+                        {badge.emoji} {badge.label}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <a
