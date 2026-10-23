@@ -45,7 +45,7 @@ const argVal = (n, d) => {
 };
 const PORT = Number(argVal('port', process.env.MINUTE_QA_PORTAL_PORT || 5178));
 const HOST = argVal('host', process.env.MINUTE_QA_PORTAL_HOST || '127.0.0.1');
-const TOKEN = process.env.MINUTE_QA_PORTAL_TOKEN || '';
+const ENV_TOKEN = process.env.MINUTE_QA_PORTAL_TOKEN || '';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -74,6 +74,7 @@ function send(res, status, body, headers = {}) {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Requests-Total': String(getRequestCount()),
     ...headers,
   });
   res.end(payload);
@@ -97,11 +98,83 @@ function readBody(req, limitBytes = 4 * 1024 * 1024) {
   });
 }
 
-function authorized(url, req) {
-  if (!TOKEN) return true;
+/* ---- tokens multi (paridad con el Worker) -------------------------------- */
+const tokenCache = new Map();
+const requestCount = { n: 0 };
+function incRequestCount() { requestCount.n++; }
+function getRequestCount() { return requestCount.n; }
+
+function cacheGet(token) {
+  const entry = tokenCache.get(token);
+  if (!entry) return null;
+  if (Date.now() > entry.expiry) { tokenCache.delete(token); return null; }
+  return entry.value;
+}
+function cacheSet(token, value, ttlMs) {
+  tokenCache.set(token, { value, expiry: Date.now() + ttlMs });
+}
+function cacheDel(token) { tokenCache.delete(token); }
+
+async function lookupToken(token) {
+  if (!token) return null;
+  const cached = cacheGet(token);
+  if (cached !== null) return cached;
+  try {
+    const store = createStore();
+    const { data, error } = await store.sb
+      .from('minute_qa_tokens')
+      .select('id,token,name,is_admin,active,last_used_at,last_used_ip,use_count')
+      .eq('token', token)
+      .limit(1);
+    if (error) return null;
+    const rows = data || [];
+    const entry = rows.length ? rows[0] : null;
+    if (entry && entry.active) cacheSet(token, entry, 300000);
+    else if (entry && !entry.active) cacheSet(token, null, 300000);
+    return entry;
+  } catch { return null; }
+}
+
+function trackTokenUse(token, tokenEntry, ip) {
+  if (!tokenEntry) return;
+  const store = createStore();
+  store.sb
+    .from('minute_qa_tokens')
+    .update({
+      last_used_at: new Date().toISOString(),
+      last_used_ip: ip || null,
+      use_count: Number(tokenEntry.use_count || 0) + 1,
+    })
+    .eq('id', tokenEntry.id)
+    .then(() => cacheDel(token))
+    .catch(() => {});
+}
+
+/** true si el token es valido (DB o fallback a MINUTE_QA_PORTAL_TOKEN). */
+async function authorizedToken(token, ip) {
+  if (!token) return { ok: false, admin: false };
+  const entry = await lookupToken(token);
+  if (entry) { trackTokenUse(token, entry, ip); return { ok: true, admin: !!entry.is_admin }; }
+  if (ENV_TOKEN && token === ENV_TOKEN) {
+    return { ok: true, admin: true };
+  }
+  return { ok: false, admin: false };
+}
+
+function requireAdmin(admin) {
+  return admin;
+}
+
+async function authorized(url, req) {
   const header = req.headers['x-qa-token'];
-  if (header && header === TOKEN) return true;
-  return url.searchParams.get('token') === TOKEN;
+  const token = header || url.searchParams.get('token') || '';
+  const ip = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || '';
+  if (!ENV_TOKEN) {
+    // Sin token configurado: API abierta (comportamiento original).
+    return { ok: true, admin: false };
+  }
+  const res = await authorizedToken(token, ip);
+  return res;
 }
 
 function serveStatic(url, res) {
@@ -183,7 +256,10 @@ async function handle(req, res) {
   // /api/... para no romper consumidores viejos.
   let p = url.pathname.replace(/^\/qa(?=\/api)/, '');
   if (!p.startsWith('/api/')) return serveStatic(url, res);
-  if (!authorized(url, req)) return send(res, 401, { error: 'token invalido o ausente' });
+  const auth = await authorized(url, req);
+  if (!auth.ok) return send(res, 401, { error: 'token invalido o ausente' });
+  const admin = auth.admin;
+  incRequestCount();
 
   try {
     if (p === '/api/capabilities' && req.method === 'GET') {
@@ -191,9 +267,48 @@ async function handle(req, res) {
         bulk: true,
         bulkHint: '',
         maxSessions: 0,
-        tokenRequired: !!TOKEN,
+        tokenRequired: !!ENV_TOKEN,
         site: 'local',
+        tokens: true,
+        admin,
       });
+    }
+
+    if (p === '/api/tokens' && req.method === 'GET') {
+      if (!admin) return send(res, 403, { error: 'se requiere token de administrador' });
+      const store = createStore();
+      const { data, error } = await store.sb
+        .from('minute_qa_tokens')
+        .select('id,name,is_admin,active,last_used_at,last_used_ip,use_count,created_at')
+        .order('created_at', { ascending: false });
+      if (error) return send(res, 500, { error: error.message });
+      return send(res, 200, { tokens: (data || []).map((t) => ({ ...t, token: null })) });
+    }
+
+    if (p === '/api/tokens' && req.method === 'POST') {
+      if (!admin) return send(res, 403, { error: 'se requiere token de administrador' });
+      const body = await readBody(req);
+      const newToken = String(body.token || '').trim();
+      if (newToken.length < 24) return send(res, 400, { error: 'el token debe tener al menos 24 caracteres' });
+      const store = createStore();
+      const { data: exists } = await store.sb.from('minute_qa_tokens').select('id').eq('token', newToken).limit(1);
+      if ((exists || []).length) return send(res, 409, { error: 'el token ya existe' });
+      const { error: insErr } = await store.sb.from('minute_qa_tokens').insert({
+        token: newToken, name: body.name || null, is_admin: !!body.is_admin, active: true,
+      });
+      if (insErr) return send(res, 500, { error: insErr.message });
+      cacheDel(newToken);
+      return send(res, 200, { ok: true, token: newToken, name: body.name || null, is_admin: !!body.is_admin });
+    }
+
+    if (p.startsWith('/api/tokens/') && req.method === 'DELETE') {
+      if (!admin) return send(res, 403, { error: 'se requiere token de administrador' });
+      const id = p.split('/').pop();
+      if (!id) return send(res, 400, { error: 'id invalido' });
+      const store = createStore();
+      const { error: delErr } = await store.sb.from('minute_qa_tokens').delete().eq('id', id);
+      if (delErr) return send(res, 500, { error: delErr.message });
+      return send(res, 200, { ok: true });
     }
 
     if (p === '/api/session' && req.method === 'POST') {
@@ -355,7 +470,7 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   log('Portal QA de Minute en http://' + HOST + ':' + PORT);
   log('   ritmo: ' + PACING.minIntervalMs + '+' + PACING.jitterMs + ' ms, max ' + PACING.maxConcurrent + ' concurrentes');
-  if (!TOKEN) log('   sin token: la API queda abierta para quien tenga acceso a ' + HOST + ':' + PORT);
+  if (!ENV_TOKEN) log('   sin token: la API queda abierta para quien tenga acceso a ' + HOST + ':' + PORT);
   else log('   token requerido en la cabecera x-qa-token');
 });
 

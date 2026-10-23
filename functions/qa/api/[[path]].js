@@ -42,8 +42,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(_reqShowCount ? { "X-Requests-Total": String(getRequestCount()) } : {}), ...headers },
   });
+let _reqShowCount = false;
 const dayKey = (d) =>
   d ? new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d)) : null;
 
@@ -58,8 +59,32 @@ function config(env) {
     minIntervalMs: Number(env.MINUTE_QA_MIN_INTERVAL_MS || 220),
     jitterMs: Number(env.MINUTE_QA_JITTER_MS || 260),
     maxSessions: Number(env.MINUTE_QA_MAX_SESSIONS || 40),
+    cacheTtlMs: Number(env.QA_TOKEN_CACHE_TTL_MS || 300000),
+    showRequestCount: env.QA_SHOW_REQUEST_COUNT === "true",
   };
 }
+
+// ------------------------------------------------------------------ token cache
+// Cache en memoria con TTL corto (Worker es stateless por invocacion).
+const tokenCache = new Map();
+function cacheGet(token) {
+  const entry = tokenCache.get(token);
+  if (!entry) return null;
+  if (Date.now() > entry.expiry) { tokenCache.delete(token); return null; }
+  return entry.value;
+}
+function cacheSet(token, value, ttlMs) {
+  tokenCache.set(token, { value, expiry: Date.now() + ttlMs });
+}
+function cacheDel(token) {
+  tokenCache.delete(token);
+}
+
+// Contador de peticiones internas a Minute API (para cabecera X-Requests-Total).
+let requestCount = 0;
+function resetRequestCount() { requestCount = 0; }
+function incRequestCount() { requestCount++; }
+function getRequestCount() { return requestCount; }
 
 /** Un solo limitador global de ritmo (igual que el scraper local). */
 function makePacer(cfg) {
@@ -90,6 +115,40 @@ async function sb(cfg, table, { method = "GET", query = "", body = null, onConfl
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   return { data, count: res.headers.get("content-range") || "" };
+}
+
+// --------------------------------------------------------------- token lookup
+async function lookupToken(cfg, token) {
+  if (!cfg.supabaseUrl || !cfg.serviceKey) return null;
+  const cached = cacheGet(token);
+  if (cached !== null) return cached;
+  try {
+    const r = await sb(cfg, "minute_qa_tokens", {
+      query: "?token=eq." + encodeURIComponent(token) + "&select=id,token,name,is_admin,active,last_used_at,last_used_ip,use_count&limit=1",
+    });
+    const rows = r.data || [];
+    const entry = rows.length ? rows[0] : null;
+    if (entry && entry.active) cacheSet(token, entry, cfg.cacheTtlMs);
+    else if (entry && !entry.active) cacheSet(token, null, cfg.cacheTtlMs);
+    return entry;
+  } catch {
+    return null;
+  }
+}
+
+function trackTokenUse(cfg, token, tokenEntry, ip) {
+  if (!tokenEntry || !cfg.supabaseUrl || !cfg.serviceKey) return;
+  const updates = {
+    last_used_at: new Date().toISOString(),
+    last_used_ip: ip || null,
+    use_count: Number(tokenEntry.use_count || 0) + 1,
+  };
+  sb(cfg, "minute_qa_tokens", {
+    method: "PATCH",
+    query: "?id=eq." + tokenEntry.id,
+    body: updates,
+  }).catch(() => {});
+  cacheDel(token);
 }
 
 // ------------------------------------------------------------------ minute
@@ -123,6 +182,7 @@ async function firebaseLogin(cfg, email, password, pace) {
 }
 
 async function minuteGet(cfg, token, pathname, query = {}) {
+  incRequestCount();
   const qs = Object.entries(query)
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
     .map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(String(v)))
@@ -328,15 +388,35 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const cfg = config(env);
+  _reqShowCount = cfg.showRequestCount;
   const path = url.pathname.replace(/^\/qa\/api/, "").replace(/^\/api/, "") || "/";
   // --- gate ---------------------------------------------------------------
   if (!cfg.serviceKey || !cfg.supabaseUrl) {
     return json({ error: "faltan los secretos de Supabase en el Worker" }, 500);
   }
   const token = request.headers.get("x-qa-token") || url.searchParams.get("token") || "";
-  if (cfg.token && token !== cfg.token) {
-    return json({ error: "token invalido o ausente" }, 401);
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  let tokenEntry = null;
+  let isAdmin = false;
+
+  if (cfg.token) {
+    // Token requerido: busca en DB primero, fallback a env var QA_TOKEN.
+    if (!token) return json({ error: "token invalido o ausente" }, 401);
+    tokenEntry = await lookupToken(cfg, token);
+    if (!tokenEntry) {
+      if (token === cfg.token) {
+        tokenEntry = { id: "env", token: cfg.token, name: "QA_TOKEN (env)", is_admin: true, active: true };
+        isAdmin = true;
+      } else {
+        return json({ error: "token invalido o ausente" }, 401);
+      }
+    } else {
+      trackTokenUse(cfg, token, tokenEntry, ip);
+      isAdmin = !!tokenEntry.is_admin;
+    }
   }
+  // Si no hay QA_TOKEN, el portal queda abierto (comportamiento original).
+
   if (cfg.allowed.length) {
     const who = (request.headers.get("cf-access-authenticated-user-email") || request.headers.get("x-qa-user") || "").toLowerCase();
     if (!who || !cfg.allowed.includes(who)) {
@@ -352,7 +432,9 @@ export async function onRequest(context) {
         maxSessions: cfg.maxSessions,
         tokenRequired: !!cfg.token,
         site: "cloudflare-pages",
-      });
+        tokens: true,
+        admin: isAdmin,
+      }, undefined, { "X-Requests-Total": String(getRequestCount()) });
     }
 
     if (path === "/stats" && request.method === "GET") {
@@ -450,6 +532,37 @@ export async function onRequest(context) {
         onConflict: "email",
       });
       return json(out);
+    }
+
+    // --- gestion de tokens (solo admin) ------------------------------------
+    if (path === "/tokens" && request.method === "GET") {
+      if (!isAdmin) return json({ error: "se requiere token de administrador" }, 403);
+      const r = await sb(cfg, "minute_qa_tokens", { query: "?select=id,name,is_admin,active,last_used_at,last_used_ip,use_count,created_at&order=created_at.desc" });
+      return json({ tokens: (r.data || []).map((t) => ({ ...t, token: null })) });
+    }
+
+    if (path === "/tokens" && request.method === "POST") {
+      if (!isAdmin) return json({ error: "se requiere token de administrador" }, 403);
+      const body = await request.json().catch(() => ({}));
+      const newToken = String(body.token || "").trim();
+      if (newToken.length < 24) return json({ error: "el token debe tener al menos 24 caracteres" }, 400);
+      const exists = await sb(cfg, "minute_qa_tokens", { query: "?token=eq." + encodeURIComponent(newToken) + "&select=id" });
+      if ((exists.data || []).length) return json({ error: "el token ya existe" }, 409);
+      const ins = await sb(cfg, "minute_qa_tokens", {
+        method: "POST",
+        body: [{ token: newToken, name: body.name || null, is_admin: !!body.is_admin, active: true }],
+      });
+      cacheDel(newToken);
+      return json({ ok: true, token: newToken, name: body.name || null, is_admin: !!body.is_admin });
+    }
+
+    if (path.startsWith("/tokens/") && request.method === "DELETE") {
+      if (!isAdmin) return json({ error: "se requiere token de administrador" }, 403);
+      const id = path.split("/").pop();
+      if (!id || id === "env") return json({ error: "no se puede eliminar este token" }, 400);
+      if (tokenEntry && tokenEntry.id === id) return json({ error: "no se puede eliminar el token en uso" }, 400);
+      await sb(cfg, "minute_qa_tokens", { method: "DELETE", query: "?id=eq." + id });
+      return json({ ok: true });
     }
 
     return json({ error: "ruta no encontrada" }, 404);

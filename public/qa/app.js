@@ -13,6 +13,8 @@
     accountSessions: [],
     q: '',
     filter: '',
+    admin: false,
+    tokens: [],
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -45,7 +47,7 @@
     return fetch(API + url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401) askToken(j.error || 'token invalido o ausente');
-        return { status: r.status, ok: r.ok, data: j };
+        return { status: r.status, ok: r.ok, data: j, headers: r.headers };
       });
     });
   }
@@ -65,6 +67,87 @@
     } else {
       window.__qaTokenAsked = false;
     }
+  }
+
+  // ------ gestion de tokens (admin) ---------------------------------------
+  function maskToken(t) {
+    if (!t) return '';
+    var len = t.length;
+    if (len <= 8) return '****';
+    return t.slice(0, 4) + '…' + t.slice(-4);
+  }
+
+  function loadCapabilities() {
+    return request('GET', '/capabilities').then(function (r) {
+      if (r.ok && r.data) {
+        state.admin = !!r.data.admin;
+        return r.data;
+      }
+      state.admin = false;
+      return null;
+    }).catch(function () { state.admin = false; });
+  }
+
+  function loadTokens() {
+    if (!state.admin) return Promise.resolve();
+    return request('GET', '/tokens').then(function (r) {
+      if (r.ok) state.tokens = r.data.tokens || [];
+    }).catch(function () { state.tokens = []; });
+  }
+
+  function createToken(name, token, isAdmin) {
+    return request('POST', '/tokens', { name: name, token: token, is_admin: !!isAdmin }).then(function (r) {
+      if (r.ok) { loadTokens(); return r.data; }
+      throw new Error(r.data.error || 'no se pudo crear el token');
+    });
+  }
+
+  function deleteToken(id) {
+    return request('DELETE', '/tokens/' + id).then(function (r) {
+      if (r.ok) { loadTokens(); }
+      else throw new Error(r.data.error || 'no se pudo eliminar el token');
+    });
+  }
+
+  function showView(id) {
+    var views = document.querySelectorAll('#views > .view');
+    views.forEach(function (v) { v.hidden = v.id !== id; });
+    document.querySelectorAll('nav.tabs button').forEach(function (b) {
+      b.classList.toggle('active', b.id === 'tab-' + id);
+    });
+  }
+
+  function renderTokens() {
+    var box = $('tokens-list');
+    if (!state.admin) { box.hidden = true; return; }
+    box.hidden = false;
+    var toks = state.tokens || [];
+    if (!toks.length) {
+      box.innerHTML = '<div class="loading">Sin tokens creados.</div>';
+      return;
+    }
+    box.innerHTML = '<table><thead><tr><th>Nombre</th><th>Token</th><th>Admin</th><th>Activo</th><th>Usos</th><th>Ultimo uso</th><th>IP</th><th></th></tr></thead><tbody>' +
+      toks.map(function (t) {
+        var last = t.last_used_at ? dt(t.last_used_at) : '—';
+        return '<tr>' +
+          '<td>' + esc(t.name || '(sin nombre)') + '</td>' +
+          '<td class="mono">' + esc(maskToken(t.token)) + '</td>' +
+          '<td>' + (t.is_admin ? '<span class="pill info">si</span>' : '<span class="muted">no</span>') + '</td>' +
+          '<td>' + (t.active ? '<span class="pill ok">si</span>' : '<span class="pill bad">no</span>') + '</td>' +
+          '<td class="num">' + esc(t.use_count || 0) + '</td>' +
+          '<td class="mono">' + esc(last) + '</td>' +
+          '<td class="mono">' + esc(t.last_used_ip || '—') + '</td>' +
+          '<td><button class="btn sm btn-delete" data-id="' + esc(t.id) + '" title="Eliminar token">eliminar</button></td>' +
+          '</tr>';
+      }).join('') +
+      '</tbody></table>';
+    box.querySelectorAll('.btn-delete').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-id');
+        if (!confirm('¿Eliminar este token?')) return;
+        deleteToken(id).catch(function (e) { showError(e.message); });
+      };
+    });
   }
 
   function showError(msg) {
@@ -186,6 +269,38 @@
         })
       );
     };
+
+    // ------ tabs ------
+    $('tab-cuenta').onclick = function () { showView('cuenta'); };
+    $('tab-tokens').onclick = function () { showView('tokens'); };
+
+    // ------ crear token ------
+    $('t-go').onclick = function () {
+      var name = $('t-name').value.trim();
+      var token = $('t-token').value.trim() || null;
+      var isAdmin = $('t-admin').checked;
+      if (!token) {
+        token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) +
+          Math.random().toString(36).slice(2);
+      }
+      $('t-go').disabled = true;
+      $('t-status').textContent = 'creando…';
+      $('t-error').hidden = true;
+      $('t-ok').hidden = true;
+      createToken(name, token, isAdmin).then(function (data) {
+        $('t-go').disabled = false;
+        $('t-status').textContent = '';
+        $('t-ok').hidden = false;
+        $('t-ok').innerHTML = 'Token creado: <span class="mono">' + esc(maskToken(data.token)) + '</span> ' +
+          '(guarda este valor, no se mostrara de nuevo).';
+        $('t-name').value = ''; $('t-token').value = ''; $('t-admin').checked = false;
+      }).catch(function (e) {
+        $('t-go').disabled = false;
+        $('t-status').textContent = '';
+        $('t-error').hidden = false;
+        $('t-error').innerHTML = '<b>Error.</b> ' + esc(e.message);
+      });
+    };
   }
 
   /**
@@ -209,10 +324,24 @@
   // ------------------------------------------------------------------ boot
   wire();
   cleanupServiceWorkers();
-  request('GET', '/stats').then(function (r) {
+  loadCapabilities().then(function () {
+    if (state.admin) {
+      $('tab-tokens').hidden = false;
+      return loadTokens().then(function () { renderTokens(); });
+    }
+    $('tab-cuenta').classList.add('active');
+    showView('cuenta');
+    return Promise.resolve();
+  }).then(function () {
+    return request('GET', '/stats');
+  }).then(function (r) {
     if (r.ok) {
       $('stamp').className = 'pill ok';
       $('stamp').textContent = 'API lista';
+      if (r.headers) {
+        var rc = r.headers.get('X-Requests-Total');
+        if (rc) window.__qaRequestCount = rc;
+      }
     } else if (r.status === 401) {
       $('stamp').className = 'pill warn';
       $('stamp').textContent = 'pide token';

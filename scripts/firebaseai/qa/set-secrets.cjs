@@ -45,6 +45,7 @@ const argVal = (n, d) => {
   return hit ? hit.split('=').slice(1).join('=') : d;
 };
 const PROJECT = argVal('project', 'byp-solutions');
+const BOOTSTRAP = argVal('bootstrap', '').toLowerCase() === 'true';
 
 function loadEnvFile(file) {
   if (!fs.existsSync(file)) return {};
@@ -121,5 +122,18 @@ console.log('Proyecto: ' + PROJECT);
 console.log('QA_TOKEN (pégalo en el navegador cuando lo pida):');
 console.log('  ' + token);
 console.log('');
+
+// --- bootstrap ---------------------------------------------------------------
+if (BOOTSTRAP) {
+  console.log('Ejecutando bootstrap de tokens en Supabase…');
+  const bs = spawnSync('node', [
+    path.join(DIR, 'bootstrap-tokens.cjs'),
+  ], { cwd: ROOT, encoding: 'utf8', stdio: 'inherit' });
+  if (bs.status !== 0) {
+    console.error('El bootstrap de tokens fallo (codigo ' + bs.status + ').');
+    process.exitCode = 1;
+  }
+}
+
 console.log('Prueba: curl -H "x-qa-token: ' + token + '" https://' + PROJECT + '.pages.dev/qa/api/stats');
 console.log('o en tu dominio: https://bypsolutionsbpo.com/qa/');
