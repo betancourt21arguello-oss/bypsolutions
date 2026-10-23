@@ -278,3 +278,49 @@ export async function searchRecruits(
     return [];
   }
 }
+
+/**
+ * Lead del quiz "Entrena la IA" (tabla public."formulario-aitrainer"),
+ * tal y como lo devuelve el RPC `get_quiz_lead_by_cedula`.
+ */
+export interface QuizLead {
+  id: string;
+  nombre: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  id_number: string | null;
+  entrega_headmount: string | null;
+  respuestas_quiz: unknown | null;
+  created_at: string | null;
+}
+
+/**
+ * Paso 0 (apply): valida si la cedula ya tiene un lead en el quiz,
+ * para relacionar que es el mismo usuario. Usa el RPC SECURITY DEFINER
+ * `get_quiz_lead_by_cedula` (migracion 20261022000000_headmount_propio)
+ * porque RLS en `formulario-aitrainer` solo permite INSERT al rol anon.
+ *
+ * NUNCA lanza. Si Supabase esta caido devuelve null.
+ */
+export async function findQuizLeadByCedula(
+  supabase: SupabaseClient | null,
+  nacionalidad: "V" | "E",
+  numero: string
+): Promise<QuizLead | null> {
+  if (!supabase) return null;
+
+  const digitos = numero.replace(/\D/g, "");
+  if (!digitos) return null;
+
+  const { data, error } = await supabase.rpc("get_quiz_lead_by_cedula", {
+    p_id_number: `${nacionalidad}-${digitos}`,
+  });
+
+  if (error) {
+    console.warn("get_quiz_lead_by_cedula fallo:", error.message);
+    return null;
+  }
+
+  const fila = Array.isArray(data) ? (data[0] as QuizLead | undefined) : null;
+  return fila ?? null;
+}

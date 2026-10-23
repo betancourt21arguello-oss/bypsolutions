@@ -30,10 +30,12 @@ import {
 } from "./device-check";
 import {
   checkEmailCedulaBinding,
+  findQuizLeadByCedula,
   findRecruitByCedula,
   getRecruiterFromQuery,
   getReferrerFromQuery,
   searchRecruits,
+  type QuizLead,
   type Recruit,
   type RecruitRecord,
 } from "./recruiters";
@@ -362,6 +364,8 @@ export default function App() {
   const [cedulaNotice, setCedulaNotice] = useState<string | null>(null);
   /** Postulacion previa hallada por cedula, si la hubo. */
   const [cedulaHit, setCedulaHit] = useState<RecruitRecord | null>(null);
+  /** Lead del quiz hallado por cedula (cuando no hay postulacion en recruits). */
+  const [quizHit, setQuizHit] = useState<QuizLead | null>(null);
   /**
    * La cedula tiene datos pero `empowerlink_account_created_at` esta en NULL:
    * le falta la segunda parte. Se le lleva directo a la pantalla de EmpowerLink
@@ -635,8 +639,35 @@ export default function App() {
       return;
     }
 
-    // Cedula nueva: no hay postulacion previa. Se consulta el padron para
-    // autocompletar y, sobre todo, para poder saludar por su nombre.
+    // No hay postulacion en `recruits`: verificar si la cedula ya tiene un
+    // lead en el quiz "Entrena la IA". Si lo hay, es el mismo usuario y se
+    // relacionan los datos del quiz como respaldo (fallback al nombre del quiz).
+    const quizLead = await findQuizLeadByCedula(
+      supabase,
+      form.step0_cedula_nacionalidad,
+      digitos
+    );
+
+    if (quizLead) {
+      setQuizHit(quizLead);
+
+      const parche: Partial<FormState> = {};
+      if (quizLead.nombre) parche.step2_full_name = quizLead.nombre;
+      if (quizLead.whatsapp) parche.step2_whatsapp = quizLead.whatsapp;
+      if (quizLead.email) parche.step2_email = quizLead.email;
+      if (quizLead.id_number) parche.step2_id_number = quizLead.id_number;
+      if (quizLead.email) update({ step1_email: quizLead.email });
+      if (Object.keys(parche).length) update(parche);
+      if (quizLead.nombre) setNombreBloqueado(Boolean(quizLead.nombre));
+
+      setCedulaNotice(I18N.cedulaFoundNew);
+      setCedulaBusy(false);
+      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
+      return;
+    }
+
+    // Cedula nueva: no hay postulacion previa ni en recruits ni en el quiz.
+    // Se consulta el padron para autocompletar y, sobre todo, para poder saludar por su nombre.
     //
     // Lo que NO se le dice es que se comprobo que no existe su registro. Para
     // quien esta empezando de cero eso no es informacion util, y en el peor
@@ -1525,6 +1556,7 @@ export default function App() {
                       update({ step0_cedula: solo });
                       // Cualquier cambio invalida lo que se habia buscado antes.
                       setCedulaHit(null);
+                      setQuizHit(null);
                       setCedulaNotice(null);
                       setCedulaAlreadyDone(false);
                       setCedulaPendingEmpowerlink(false);

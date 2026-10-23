@@ -14,6 +14,7 @@
  */
 
 export const SUPABASE_TABLE = "formulario-aitrainer";
+export const HEADMOUNT_PROPIO_TABLE = "headmount_propio";
 
 /** Renglón tal cual se guarda, con las columnas de public."formulario-aitrainer". */
 export interface AitrainerClientRow {
@@ -74,6 +75,68 @@ export async function insertAitrainerLeadClient(
   }
 
   const endpoint = `${cfg.url}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(row),
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      return {
+        ok: false,
+        skipped: false,
+        status: res.status,
+        error: `Supabase ${res.status}: ${detail.slice(0, 500)}`,
+      };
+    }
+
+    const data = (await res.json().catch(() => null)) as Array<{ id?: string }> | null;
+    return { ok: true, id: data?.[0]?.id ?? null };
+  } catch (err) {
+    return {
+      ok: false,
+      skipped: false,
+      error: err instanceof Error ? err.message : "Error de red al contactar Supabase",
+    };
+  }
+}
+
+/** Fila para la tabla especial headmount_propio. */
+export interface HeadmountPropioRow {
+  cedula: string;
+  whatsapp: string;
+  nombre?: string | null;
+}
+
+/** Resultado de insercion en headmount_propio. */
+export type HeadmountPropioInsertResult =
+  | { ok: true; id: string | null }
+  | { ok: false; skipped: true; reason: string }
+  | { ok: false; skipped: false; error: string; status?: number };
+
+/** Inserta una fila en public.headmount_propio desde el navegador. Nunca lanza. */
+export async function insertHeadmountPropioRow(
+  row: HeadmountPropioRow,
+): Promise<HeadmountPropioInsertResult> {
+  const cfg = getClientConfig();
+  if (!cfg) {
+    return {
+      ok: false,
+      skipped: true,
+      reason: "NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY no configuradas",
+    };
+  }
+
+  const endpoint = `${cfg.url}/rest/v1/${encodeURIComponent(HEADMOUNT_PROPIO_TABLE)}`;
 
   try {
     const res = await fetch(endpoint, {

@@ -33,6 +33,7 @@ import { DeviceBlocked, DeviceChecking } from "@/components/quiz/device-guard";
 import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/schedule";
 import {
   insertAitrainerLeadClient,
+  insertHeadmountPropioRow,
   type AitrainerClientRow,
 } from "@/lib/supabase-client";
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
@@ -59,6 +60,8 @@ interface Answers {
   quality: boolean | null; // solo minutos aprobados (paso 7 fusionado)
   noFaces: boolean | null; // cero rostros (paso 7 fusionado)
   delivery: string;
+  /** Paso 10 · ¿ya tiene su propio headmount? */
+  headmountPropio: boolean | null;
   /** Paso 8 · Disponibilidad inmediata: immediate | soon | unsure */
   availability: string;
   /** Paso 8 · ¿algo te impide cumplir 160 h/mes? */
@@ -86,6 +89,7 @@ const DEFAULTS: Answers = {
   quality: null,
   noFaces: null,
   delivery: "",
+  headmountPropio: null,
   availability: "",
   impediment: null,
   dailyHours: 6.5,
@@ -278,6 +282,8 @@ export default function QuizApp() {
       acepta_cero_rostros: answers.noFaces ?? true,
       // Verificación del equipo real desde el navegador (mismo truco del validador)
       equipo_verificacion: answers.equipoVerificacion ?? null,
+      // Paso 10 · si ya tiene su propio headmount
+      headmount_propio: answers.headmountPropio ?? false,
       fit_score: plan.score,
       fecha_envio: new Date().toISOString(),
     };
@@ -317,6 +323,21 @@ export default function QuizApp() {
     if (!res.ok) {
       console.error("[quiz] guardar lead en Supabase:", res.skipped ? res.reason : res.error);
       throw new Error("No pudimos guardar tu preselección. Intenta de nuevo.");
+    }
+
+    // Paso 10 · si el candidato ya tiene su propio headmount, registrarlo
+    // en la tabla especial (no bloquea si falla).
+    if (answers.delivery === "propio") {
+      const idNumber = row.id_number ?? "";
+      const digitos = idNumber.replace(/\D/g, "");
+      const telefono = answers.phone ?? "";
+      if (digitos.length >= 6 && telefono) {
+        await insertHeadmountPropioRow({
+          cedula: idNumber,
+          whatsapp: telefono,
+          nombre: row.nombre ?? null,
+        });
+      }
     }
 
     setLeadName(name);
@@ -571,7 +592,7 @@ export default function QuizApp() {
           <DeliveryStep
             value={answers.delivery}
             onPick={(v) => {
-              update({ delivery: v });
+              update({ delivery: v, headmountPropio: v === "propio" });
               goNext();
             }}
           />

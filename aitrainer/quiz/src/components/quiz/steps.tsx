@@ -472,6 +472,12 @@ const DELIVERY_OPTIONS = [
     detail:
       "Si no puedes pagar el cobro en destino, lo enviamos sin costo y te comprometes a buscarlo y empezar desde que lo recibas.",
   },
+  {
+    value: "propio",
+    emoji: "📱",
+    title: "Tengo ya mi headmount propio",
+    detail: "Ya cuento con el soporte de cabeza y no necesito que me envíen uno.",
+  },
 ];
 
 export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: string) => void }) {
