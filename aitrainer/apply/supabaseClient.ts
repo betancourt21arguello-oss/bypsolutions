@@ -162,6 +162,100 @@ export async function saveApplication(
   return data as string;
 }
 
+/**
+ * Crea el recluta inicial en `recruits_sinaprobar` (pool privado del supervisor)
+ * cuando hay `referido`, o en `recruits` (pool general) cuando no lo hay.
+ *
+ * Es el mismo RPC que usa `portal-app/` (migración 00068). Cuando `p_referido`
+ * no es NULL, la fila cae en `recruits_sinaprobar` con estado 'pending' y el
+ * reclutador vinculado, para que solo ese supervisor la apruebe o rechace.
+ */
+export async function createRecruitInitial(payload: {
+  nacionalidad: "V" | "E";
+  cedula: string;
+  email: string;
+  recruiter_id?: string | null;
+  referido?: string | null;
+  reclutador?: string | null;
+}): Promise<string | null> {
+  if (!supabase) return null;
+  const idNumber = `${payload.nacionalidad}-${payload.cedula}`;
+  const { data, error } = await supabase.rpc("create_recruit_initial", {
+    p_id_number: idNumber,
+    p_email: payload.email.toLowerCase().trim(),
+    p_recruiter_id: payload.recruiter_id ?? null,
+    p_referido: payload.referido ?? null,
+    p_reclutador: payload.reclutador ?? null,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+/**
+ * Actualiza los datos personales de un recluta. Si el id esta en `recruits`
+ * lo actualiza alla; si esta en `recruits_sinaprobar` (pendiente de aprobacion)
+ * lo actualiza alla. Es el mismo RPC que usa `portal-app/` (migración 00069).
+ */
+export async function updateRecruitPersonalData(
+  recruitId: string,
+  payload: {
+    full_name: string;
+    birth_date: string;
+    adult_confirmed: boolean;
+    address: string;
+    estado: string;
+    municipio: string;
+    parroquia: string;
+    zoom_office: string;
+    environment_type: "domestic" | "commercial";
+    business_name?: string | null;
+    whatsapp: string;
+    referred_by?: string | null;
+    refer_id?: string | null;
+    device_brand?: string | null;
+    detected_device_model?: string | null;
+    device_platform?: string | null;
+    device_detection_source?: string | null;
+    device_verification?: string | null;
+    phone_model?: string | null;
+    ip_address?: string | null;
+    user_agent?: string | null;
+    empowerlink_consent_accepted?: boolean;
+    empowerlink_commitment_accepted?: boolean;
+  }
+): Promise<boolean> {
+  if (!supabase) return false;
+  const { error } = await supabase.rpc("update_recruit_personal_data", {
+    p_id: recruitId,
+    p_full_name: payload.full_name,
+    p_birth_date: payload.birth_date,
+    p_adult_confirmed: payload.adult_confirmed,
+    p_address: payload.address,
+    p_estado: payload.estado,
+    p_municipio: payload.municipio,
+    p_parroquia: payload.parroquia,
+    p_zoom_office: payload.zoom_office,
+    p_environment_type: payload.environment_type,
+    p_business_name: payload.business_name ?? null,
+    p_whatsapp: payload.whatsapp,
+    p_referred_by: payload.referred_by ?? null,
+    p_refer_id: payload.refer_id ?? null,
+    p_device_brand: payload.device_brand ?? null,
+    p_detected_device_model: payload.detected_device_model ?? null,
+    p_device_platform: payload.device_platform ?? null,
+    p_device_detection_source: payload.device_detection_source ?? null,
+    p_device_verification: payload.device_verification ?? null,
+    p_phone_model: payload.phone_model ?? null,
+    p_ip_address: payload.ip_address ?? null,
+    p_user_agent: payload.user_agent ?? null,
+    p_empowerlink_consent_accepted: payload.empowerlink_consent_accepted ?? false,
+    p_empowerlink_commitment_accepted: payload.empowerlink_commitment_accepted ?? false,
+    p_empowerlink_consent_version: "cookies-v4-a1",
+  });
+  if (error) throw error;
+  return true;
+}
+
 export interface RegistrationStatus {
   status: string;
   accountCreatedAt: string | null;

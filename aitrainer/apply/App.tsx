@@ -9,6 +9,8 @@ import {
   sha256Hex,
   signHeadmountContract,
   uploadContractFiles,
+  createRecruitInitial,
+  updateRecruitPersonalData,
 } from "./supabaseClient";
 import { type CedulaNacionalidad, type FormState } from "./types";
 import ContractStep from "./ContractStep";
@@ -1024,22 +1026,14 @@ export default function App() {
 
     const payload: Record<string, any> = {
       full_name: form.step2_full_name,
-      // El paso 0 es el que manda: si el postulante empezo por ahi, la cedula
-      // que se guarda es la que el escribio, no la del campo repetido despues.
       id_number: cedulaCanonical,
       whatsapp: form.step2_whatsapp,
-      // El correo se pide en el paso 1 y se vuelve a pedir en el paso 3. Se
-      // prefiere el del paso 3 por si el candidato lo cambio, y el del paso 1
-      // queda como respaldo cuando llego precargado desde una postulacion previa.
       email: form.step2_email.trim() || form.step1_email,
       birth_date: form.step2_birth_date,
       adult_confirmed: form.step2_adult_confirmed,
       address: form.step2_address,
       empowerlink_consent_accepted: form.step2_consent_accepted,
       empowerlink_commitment_accepted: form.step2_commitment_accepted,
-      // El tercer consentimiento del paso 5. Va con su propia clave porque en la
-      // base son columnas distintas (migracion 00059): si se mandara bajo la clave
-      // del compromiso de las 100 horas, se perderian los dos.
       daily_checkin_accepted: form.step2_checkin_accepted,
       empowerlink_consent_version: "cookies-v4-a1",
       estado: form.step2_estado,
@@ -1059,14 +1053,67 @@ export default function App() {
       phone_model: form.step0_phone_model,
       ip_address: form.ip_address,
       user_agent: form.user_agent,
-      // Información antes de postular: Likert discreto (1-10) y si el candidato
-      // vio la pagina de entrenamiento de IA.
       step8_like_rating: form.step8_like_rating ?? null,
       step8_info_viewed: form.step8_info_viewed,
       created_at: new Date().toISOString(),
     };
 
+    // Cuando hay reclutador o referido en la URL, el recluta NO debe caer en
+    // el pool general de `recruits`. Debe ir a `recruits_sinaprobar` (pool
+    // privado del supervisor) para que solo ese supervisor lo apruebe o rechace.
+    const tieneReferido = Boolean(form.step2_recruiter_id || form.step2_refer_id);
+
     try {
+      if (tieneReferido) {
+        const [nac, num] = cedulaCanonical.split("-");
+        const q = new URLSearchParams(window.location.search);
+        const reclutador = q.get("reclutador") || null;
+
+        const recruitId = await createRecruitInitial({
+          nacionalidad: (nac ?? "") as "V" | "E",
+          cedula: num ?? "",
+          email: form.step2_email.trim() || form.step1_email,
+          recruiter_id: form.step2_recruiter_id || null,
+          referido: form.step2_refer_id || null,
+          reclutador,
+        });
+
+        if (!recruitId) {
+          throw new Error("No se pudo crear el registro de referido.");
+        }
+
+        await updateRecruitPersonalData(recruitId, {
+          full_name: form.step2_full_name,
+          birth_date: form.step2_birth_date,
+          adult_confirmed: form.step2_adult_confirmed,
+          address: form.step2_address,
+          estado: form.step2_estado,
+          municipio: form.step2_municipio,
+          parroquia: form.step2_parroquia,
+          zoom_office: form.step2_zoom_office,
+          environment_type: "domestic",
+          business_name: form.step2_business_name || null,
+          whatsapp: form.step2_whatsapp,
+          referred_by: form.step2_referred_by || null,
+          refer_id: form.step2_refer_id || null,
+          device_brand: form.step0_device_brand,
+          detected_device_model: form.step0_detected_model,
+          device_platform: form.step0_device_platform,
+          device_detection_source: form.step0_device_source,
+          device_verification: form.step0_device_verification,
+          phone_model: form.step0_phone_model,
+          ip_address: form.ip_address,
+          user_agent: form.user_agent,
+          empowerlink_consent_accepted: form.step2_consent_accepted,
+          empowerlink_commitment_accepted: form.step2_commitment_accepted,
+        });
+
+        localStorage.setItem(applicationStorageKey, recruitId);
+        applicationIdRef.current = recruitId;
+        setApplicationId(recruitId);
+        return true;
+      }
+
       const savedId = await saveApplication(payload);
       if (!savedId) {
         throw new Error("La solicitud se envió pero no se recibió confirmación de guardado.");
