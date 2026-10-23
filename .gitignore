@@ -41,9 +41,15 @@ scripts/firebaseai/last-run.json
 # y temporales de build. Es estado de la maquina, no del proyecto.
 .wrangler/
 
-# Temporales del Kilo (el agent-manager los renombra al escribir).
+.kilo/plans/
 .kilo/*.tmp
 .kilo/*.json.*.tmp
+.kilo/_*.txt
+.kilo/_*.ps1
+.kilo/podio-commit-msg.txt
+.kilo/verify-*.txt
+.kilo/verify-*.ps1
+tmp_modify.ps1
 
 # Salidas de sondeo de un solo uso (raiz y scripts/).
 _*_out.txt
