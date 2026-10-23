@@ -25,11 +25,6 @@
       </div>
     </header>
 
-    <nav class="tabs">
-      <button class="btn" id="tab-cuenta">Consultar cuenta</button>
-      <button class="btn" id="tab-tokens" hidden>Gestionar tokens</button>
-    </nav>
-
     <div id="views">
       <div id="view-cuenta" class="view">
         <div class="card glass">
@@ -62,35 +57,10 @@
           <div class="scroll"><table id="c-table">
             <thead><tr>
               <th>Fecha</th><th>Tarea</th><th class="num">Min</th><th>Estado</th>
-              <th>Motivo</th><th>Calidad</th><th>Archivo</th><th>Video</th><th>Sesion</th>
+              <th>Motivo</th><th>Calidad</th><th>Archivo</th><th class="col-video">Video</th><th>Sesion</th>
             </tr></thead>
             <tbody></tbody>
           </table></div>
-        </div>
-      </div>
-
-      <div id="view-tokens" class="view hidden">
-        <div class="card glass">
-          <h2>Gestionar tokens de acceso</h2>
-          <p class="note">Crea, lista y elimina tokens de operador. Cada token es una llave compartida que permite usar el portal. Marca <b>Administrador</b> para permitir gestionar otros tokens.</p>
-          <div class="form-grid">
-            <label>Nombre (opcional)<input type="text" id="t-name" placeholder="Equipo / operador" /></label>
-            <label>Token (deja vacio para generar)<textarea id="t-token" rows="2" placeholder="se autogenera si lo dejas vacio"></textarea></label>
-            <label>
-              <input type="checkbox" id="t-admin" /> Administrador
-            </label>
-          </div>
-          <div class="toolbar">
-            <button class="btn primary" id="t-go">Crear token</button>
-            <span id="t-status" class="muted"></span>
-          </div>
-          <div id="t-error" class="alert err" hidden></div>
-          <div id="t-ok" class="alert ok" hidden></div>
-        </div>
-
-        <div class="card glass">
-          <h3>Tokens activos</h3>
-          <div id="tokens-list" class="loading">Cargando tokens…</div>
         </div>
       </div>
     </div>

@@ -1,11 +1,11 @@
 /* Portal QA de Minute — cliente del backend (local o Pages Function).
- * Todo lo que se muestra viene de la API real de Minute o de Supabase. */
+ * Vista de consulta de cuenta. La gestion de tokens vive en /qa/admin/. */
 (function () {
   'use strict';
 
-  /* La API vive junto a la pagina (api/ relativo), asi el mismo build sirve
-   * en http://127.0.0.1:5178/qa/ y en https://<dominio>/qa/. */
   var API = new URL('api', window.location.href.replace(/[^/]*$/, '')).pathname.replace(/\/$/, '');
+  // Normalizar: el portal de cuenta siempre consume la API en /qa/api.
+  if (API.indexOf('/qa/admin') !== -1) API = API.replace('/qa/admin', '/qa');
   var TOKEN = sessionStorage.getItem('qa_token') || '';
 
   var state = {
@@ -14,7 +14,6 @@
     q: '',
     filter: '',
     admin: false,
-    tokens: [],
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -52,7 +51,6 @@
     });
   }
 
-  /** Pide el token del operador (lo exige la API cuando esta expuesta). */
   function askToken(msg) {
     if (window.__qaTokenAsked) return;
     window.__qaTokenAsked = true;
@@ -69,14 +67,6 @@
     }
   }
 
-  // ------ gestion de tokens (admin) ---------------------------------------
-  function maskToken(t) {
-    if (!t) return '';
-    var len = t.length;
-    if (len <= 8) return '****';
-    return t.slice(0, 4) + '…' + t.slice(-4);
-  }
-
   function loadCapabilities() {
     return request('GET', '/capabilities').then(function (r) {
       if (r.ok && r.data) {
@@ -88,66 +78,9 @@
     }).catch(function () { state.admin = false; });
   }
 
-  function loadTokens() {
-    if (!state.admin) return Promise.resolve();
-    return request('GET', '/tokens').then(function (r) {
-      if (r.ok) state.tokens = r.data.tokens || [];
-    }).catch(function () { state.tokens = []; });
-  }
-
-  function createToken(name, token, isAdmin) {
-    return request('POST', '/tokens', { name: name, token: token, is_admin: !!isAdmin }).then(function (r) {
-      if (r.ok) { loadTokens(); return r.data; }
-      throw new Error(r.data.error || 'no se pudo crear el token');
-    });
-  }
-
-  function deleteToken(id) {
-    return request('DELETE', '/tokens/' + id).then(function (r) {
-      if (r.ok) { loadTokens(); }
-      else throw new Error(r.data.error || 'no se pudo eliminar el token');
-    });
-  }
-
   function showView(id) {
     var views = document.querySelectorAll('#views > .view');
     views.forEach(function (v) { v.hidden = v.id !== id; });
-    document.querySelectorAll('nav.tabs button').forEach(function (b) {
-      b.classList.toggle('active', b.id === 'tab-' + id);
-    });
-  }
-
-  function renderTokens() {
-    var box = $('tokens-list');
-    if (!state.admin) { box.hidden = true; return; }
-    box.hidden = false;
-    var toks = state.tokens || [];
-    if (!toks.length) {
-      box.innerHTML = '<div class="loading">Sin tokens creados.</div>';
-      return;
-    }
-    box.innerHTML = '<table><thead><tr><th>Nombre</th><th>Token</th><th>Admin</th><th>Activo</th><th>Usos</th><th>Ultimo uso</th><th>IP</th><th></th></tr></thead><tbody>' +
-      toks.map(function (t) {
-        var last = t.last_used_at ? dt(t.last_used_at) : '—';
-        return '<tr>' +
-          '<td>' + esc(t.name || '(sin nombre)') + '</td>' +
-          '<td class="mono">' + esc(maskToken(t.token)) + '</td>' +
-          '<td>' + (t.is_admin ? '<span class="pill info">si</span>' : '<span class="muted">no</span>') + '</td>' +
-          '<td>' + (t.active ? '<span class="pill ok">si</span>' : '<span class="pill bad">no</span>') + '</td>' +
-          '<td class="num">' + esc(t.use_count || 0) + '</td>' +
-          '<td class="mono">' + esc(last) + '</td>' +
-          '<td class="mono">' + esc(t.last_used_ip || '—') + '</td>' +
-          '<td><button class="btn sm btn-delete" data-id="' + esc(t.id) + '" title="Eliminar token">eliminar</button></td>' +
-          '</tr>';
-      }).join('') +
-      '</tbody></table>';
-    box.querySelectorAll('.btn-delete').forEach(function (b) {
-      b.onclick = function () {
-        var id = b.getAttribute('data-id');
-        if (!confirm('¿Eliminar este token?')) return;
-        deleteToken(id).catch(function (e) { showError(e.message); });
-      };
-    });
   }
 
   function showError(msg) {
@@ -156,7 +89,6 @@
     el.hidden = false;
   }
 
-  // --------------------------------------------------------------- consulta
   function runQuery() {
     var email = $('c-email').value.trim();
     var pass = $('c-pass').value;
@@ -219,7 +151,11 @@
     });
     $('c-count').textContent = rows.length + ' de ' + vids.length + ' videos';
     var tb = $('c-table').querySelector('tbody');
+    var colspan = state.admin ? 9 : 8;
     tb.innerHTML = rows.length ? rows.map(function (v) {
+      var videoCell = state.admin
+        ? '<td>' + (v.preview_url ? '<a class="btn sm" href="' + esc(v.preview_url) + '" target="_blank" rel="noopener">abrir</a>' : '<span class="muted">—</span>') + '</td>'
+        : '';
       return '<tr>' +
         '<td>' + esc(dt(v.recorded_at)) + '</td>' +
         '<td><b>' + esc(v.task_name || '(sin tarea)') + '</b></td>' +
@@ -228,10 +164,14 @@
         '<td>' + (v.rejection_reason ? esc(v.rejection_reason) : '<span class="muted">—</span>') + '</td>' +
         '<td>' + (v.quality_overall ? esc(v.quality_overall) : '<span class="muted">—</span>') + '</td>' +
         '<td class="mono">' + esc(v.file_name || '—') + '</td>' +
-        '<td>' + (v.preview_url ? '<a class="btn sm" href="' + esc(v.preview_url) + '" target="_blank" rel="noopener">abrir</a>' : '<span class="muted">—</span>') + '</td>' +
+        videoCell +
         '<td class="mono">' + esc(v.session_id || '') + '</td>' +
         '</tr>';
-    }).join('') : '<tr><td colspan="9" class="muted">Sin resultados.</td></tr>';
+    }).join('') : '<tr><td colspan="' + colspan + '" class="muted">Sin resultados.</td></tr>';
+
+    // Ocultar columna Video para no-admin.
+    var ths = document.querySelectorAll('.col-video');
+    ths.forEach(function (th) { th.style.display = state.admin ? '' : 'none'; });
   }
 
   function downloadCsv(name, headers, rows) {
@@ -248,7 +188,6 @@
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
 
-  // ------------------------------------------------------------------ wire
   function wire() {
     $('c-go').onclick = runQuery;
     $('c-clear').onclick = function () {
@@ -260,58 +199,20 @@
     $('c-q').oninput = function () { state.q = $('c-q').value; renderAccount(); };
     $('c-filter').onchange = function () { state.filter = $('c-filter').value; renderAccount(); };
     $('c-csv').onclick = function () {
+      var headers = state.admin
+        ? ['correo', 'fecha', 'tarea', 'minutos', 'estado', 'motivo', 'calidad', 'archivo', 'session_id']
+        : ['correo', 'fecha', 'tarea', 'minutos', 'estado', 'motivo', 'calidad', 'archivo', 'session_id'];
       downloadCsv(
         'minute-qa-cuenta.csv',
-        ['correo', 'fecha', 'tarea', 'minutos', 'estado', 'motivo', 'calidad', 'archivo', 'session_id'],
+        headers,
         state.accountVideos.map(function (v) {
           return [v.user_email, v.recorded_at, v.task_name, v.duration_minutes, v.approval,
             v.rejection_reason, v.quality_overall, v.file_name, v.session_id];
         })
       );
     };
-
-    // ------ tabs ------
-    $('tab-cuenta').onclick = function () { showView('cuenta'); };
-    $('tab-tokens').onclick = function () { showView('tokens'); };
-
-    // ------ crear token ------
-    $('t-go').onclick = function () {
-      var name = $('t-name').value.trim();
-      var token = $('t-token').value.trim() || null;
-      var isAdmin = $('t-admin').checked;
-      if (!token) {
-        token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2) +
-          Math.random().toString(36).slice(2);
-      }
-      $('t-go').disabled = true;
-      $('t-status').textContent = 'creando…';
-      $('t-error').hidden = true;
-      $('t-ok').hidden = true;
-      createToken(name, token, isAdmin).then(function (data) {
-        $('t-go').disabled = false;
-        $('t-status').textContent = '';
-        $('t-ok').hidden = false;
-        $('t-ok').innerHTML = 'Token creado: <span class="mono">' + esc(maskToken(data.token)) + '</span> ' +
-          '(guarda este valor, no se mostrara de nuevo).';
-        $('t-name').value = ''; $('t-token').value = ''; $('t-admin').checked = false;
-      }).catch(function (e) {
-        $('t-go').disabled = false;
-        $('t-status').textContent = '';
-        $('t-error').hidden = false;
-        $('t-error').innerHTML = '<b>Error.</b> ' + esc(e.message);
-      });
-    };
   }
 
-  /**
-   * Autolimpieza de service workers.
-   *
-   * En los despliegues viejos el SW del portal-app se publicaba en la raiz
-   * (/sw.js) y quedaba con scope "/", o sea, interceptaba el dominio entero:
-   * rompia esta pagina ("The FetchEvent for .../qa/ resulted in a network
-   * error") y en sus navegaciones servia el portal-app cacheado en vez del
-   * portal QA. Cualquier SW con scope "/" se desregistra aqui.
-   */
   function cleanupServiceWorkers() {
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.getRegistrations().then(function (regs) {
@@ -321,18 +222,10 @@
     }).catch(function () { /* sin permiso: se ignora */ });
   }
 
-  // ------------------------------------------------------------------ boot
   wire();
   cleanupServiceWorkers();
   loadCapabilities().then(function () {
-    if (state.admin) {
-      $('tab-tokens').hidden = false;
-      return loadTokens().then(function () { renderTokens(); });
-    }
-    $('tab-cuenta').classList.add('active');
     showView('cuenta');
-    return Promise.resolve();
-  }).then(function () {
     return request('GET', '/stats');
   }).then(function (r) {
     if (r.ok) {
@@ -360,7 +253,6 @@
     offline();
   });
 
-  /** Sin backend la pagina es solo la maqueta: lo dice, no falla en silencio. */
   function offline() {
     $('stamp').className = 'pill bad';
     $('stamp').textContent = 'sin servidor';

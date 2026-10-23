@@ -74,6 +74,11 @@
 /QA /qa/ 301
 /QA/* /qa/:splat 301
 /qa /qa/ 301
+# Portal admin (gestion de tokens) en /qa/admin/.
+/qa/admin/app.js /qa/admin/app.js 200
+/qa/admin /qa/admin/index.html 200
+/qa/admin/ /qa/admin/index.html 200
+/qa/admin/* /qa/admin/index.html 200
 
 # ---------- ROOT ----------
 /* /index.html 200

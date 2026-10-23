@@ -182,6 +182,7 @@ function serveStatic(url, res) {
   // La UI vive en /qa/ (mismo path que en el dominio). Tambien sirve en /.
   rel = rel.replace(/^\/qa(?=\/|$)/, '');
   if (rel === '/' || rel === '') rel = '/index.html';
+  if (rel.endsWith('/')) rel += 'index.html';
   const file = path.join(PUBLIC_DIR, path.normalize(rel).replace(/^([/\\])+/, ''));
   if (!file.startsWith(PUBLIC_DIR)) return send(res, 403, { error: 'ruta invalida' });
   fs.readFile(file, (err, data) => {

@@ -1,11 +1,11 @@
 /* Portal QA de Minute — cliente del backend (local o Pages Function).
- * Todo lo que se muestra viene de la API real de Minute o de Supabase. */
+ * Vista de consulta de cuenta. La gestion de tokens vive en /qa/admin/. */
 (function () {
   'use strict';
 
-  /* La API vive junto a la pagina (api/ relativo), asi el mismo build sirve
-   * en http://127.0.0.1:5178/qa/ y en https://<dominio>/qa/. */
   var API = new URL('api', window.location.href.replace(/[^/]*$/, '')).pathname.replace(/\/$/, '');
+  // Normalizar: el portal de cuenta siempre consume la API en /qa/api.
+  if (API.indexOf('/qa/admin') !== -1) API = API.replace('/qa/admin', '/qa');
   var TOKEN = sessionStorage.getItem('qa_token') || '';
 
   var state = {
@@ -13,6 +13,7 @@
     accountSessions: [],
     q: '',
     filter: '',
+    admin: false,
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -45,12 +46,11 @@
     return fetch(API + url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401) askToken(j.error || 'token invalido o ausente');
-        return { status: r.status, ok: r.ok, data: j };
+        return { status: r.status, ok: r.ok, data: j, headers: r.headers };
       });
     });
   }
 
-  /** Pide el token del operador (lo exige la API cuando esta expuesta). */
   function askToken(msg) {
     if (window.__qaTokenAsked) return;
     window.__qaTokenAsked = true;
@@ -67,13 +67,28 @@
     }
   }
 
+  function loadCapabilities() {
+    return request('GET', '/capabilities').then(function (r) {
+      if (r.ok && r.data) {
+        state.admin = !!r.data.admin;
+        return r.data;
+      }
+      state.admin = false;
+      return null;
+    }).catch(function () { state.admin = false; });
+  }
+
+  function showView(id) {
+    var views = document.querySelectorAll('#views > .view');
+    views.forEach(function (v) { v.hidden = v.id !== id; });
+  }
+
   function showError(msg) {
     var el = $('c-error');
     el.innerHTML = '<b>Error.</b> ' + esc(msg);
     el.hidden = false;
   }
 
-  // --------------------------------------------------------------- consulta
   function runQuery() {
     var email = $('c-email').value.trim();
     var pass = $('c-pass').value;
@@ -136,7 +151,11 @@
     });
     $('c-count').textContent = rows.length + ' de ' + vids.length + ' videos';
     var tb = $('c-table').querySelector('tbody');
+    var colspan = state.admin ? 9 : 8;
     tb.innerHTML = rows.length ? rows.map(function (v) {
+      var videoCell = state.admin
+        ? '<td>' + (v.preview_url ? '<a class="btn sm" href="' + esc(v.preview_url) + '" target="_blank" rel="noopener">abrir</a>' : '<span class="muted">—</span>') + '</td>'
+        : '';
       return '<tr>' +
         '<td>' + esc(dt(v.recorded_at)) + '</td>' +
         '<td><b>' + esc(v.task_name || '(sin tarea)') + '</b></td>' +
@@ -145,10 +164,14 @@
         '<td>' + (v.rejection_reason ? esc(v.rejection_reason) : '<span class="muted">—</span>') + '</td>' +
         '<td>' + (v.quality_overall ? esc(v.quality_overall) : '<span class="muted">—</span>') + '</td>' +
         '<td class="mono">' + esc(v.file_name || '—') + '</td>' +
-        '<td>' + (v.preview_url ? '<a class="btn sm" href="' + esc(v.preview_url) + '" target="_blank" rel="noopener">abrir</a>' : '<span class="muted">—</span>') + '</td>' +
+        videoCell +
         '<td class="mono">' + esc(v.session_id || '') + '</td>' +
         '</tr>';
-    }).join('') : '<tr><td colspan="9" class="muted">Sin resultados.</td></tr>';
+    }).join('') : '<tr><td colspan="' + colspan + '" class="muted">Sin resultados.</td></tr>';
+
+    // Ocultar columna Video para no-admin.
+    var ths = document.querySelectorAll('.col-video');
+    ths.forEach(function (th) { th.style.display = state.admin ? '' : 'none'; });
   }
 
   function downloadCsv(name, headers, rows) {
@@ -165,7 +188,6 @@
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
   }
 
-  // ------------------------------------------------------------------ wire
   function wire() {
     $('c-go').onclick = runQuery;
     $('c-clear').onclick = function () {
@@ -177,9 +199,12 @@
     $('c-q').oninput = function () { state.q = $('c-q').value; renderAccount(); };
     $('c-filter').onchange = function () { state.filter = $('c-filter').value; renderAccount(); };
     $('c-csv').onclick = function () {
+      var headers = state.admin
+        ? ['correo', 'fecha', 'tarea', 'minutos', 'estado', 'motivo', 'calidad', 'archivo', 'session_id']
+        : ['correo', 'fecha', 'tarea', 'minutos', 'estado', 'motivo', 'calidad', 'archivo', 'session_id'];
       downloadCsv(
         'minute-qa-cuenta.csv',
-        ['correo', 'fecha', 'tarea', 'minutos', 'estado', 'motivo', 'calidad', 'archivo', 'session_id'],
+        headers,
         state.accountVideos.map(function (v) {
           return [v.user_email, v.recorded_at, v.task_name, v.duration_minutes, v.approval,
             v.rejection_reason, v.quality_overall, v.file_name, v.session_id];
@@ -188,15 +213,6 @@
     };
   }
 
-  /**
-   * Autolimpieza de service workers.
-   *
-   * En los despliegues viejos el SW del portal-app se publicaba en la raiz
-   * (/sw.js) y quedaba con scope "/", o sea, interceptaba el dominio entero:
-   * rompia esta pagina ("The FetchEvent for .../qa/ resulted in a network
-   * error") y en sus navegaciones servia el portal-app cacheado en vez del
-   * portal QA. Cualquier SW con scope "/" se desregistra aqui.
-   */
   function cleanupServiceWorkers() {
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker.getRegistrations().then(function (regs) {
@@ -206,13 +222,19 @@
     }).catch(function () { /* sin permiso: se ignora */ });
   }
 
-  // ------------------------------------------------------------------ boot
   wire();
   cleanupServiceWorkers();
-  request('GET', '/stats').then(function (r) {
+  loadCapabilities().then(function () {
+    showView('cuenta');
+    return request('GET', '/stats');
+  }).then(function (r) {
     if (r.ok) {
       $('stamp').className = 'pill ok';
       $('stamp').textContent = 'API lista';
+      if (r.headers) {
+        var rc = r.headers.get('X-Requests-Total');
+        if (rc) window.__qaRequestCount = rc;
+      }
     } else if (r.status === 401) {
       $('stamp').className = 'pill warn';
       $('stamp').textContent = 'pide token';
@@ -231,7 +253,6 @@
     offline();
   });
 
-  /** Sin backend la pagina es solo la maqueta: lo dice, no falla en silencio. */
   function offline() {
     $('stamp').className = 'pill bad';
     $('stamp').textContent = 'sin servidor';

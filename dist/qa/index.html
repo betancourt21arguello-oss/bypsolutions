@@ -25,43 +25,49 @@
       </div>
     </header>
 
-    <main id="view-cuenta" class="view">
-      <div class="card glass">
-        <h2>Consultar una cuenta de Minute</h2>
-        <div class="form-grid">
-          <label>Correo de Minute<input type="email" id="c-email" placeholder="usuario@organizacion.com" autocomplete="username" /></label>
-          <label>Clave<input type="password" id="c-pass" placeholder="••••••••" autocomplete="current-password" /></label>
-          <label>Etiqueta (opcional)<input type="text" id="c-label" placeholder="Agente 01" /></label>
+    <div id="views">
+      <div id="view-cuenta" class="view">
+        <div class="card glass">
+          <h2>Consultar una cuenta de Minute</h2>
+          <div class="form-grid">
+            <label>Correo de Minute<input type="email" id="c-email" placeholder="usuario@organizacion.com" autocomplete="username" /></label>
+            <label>Clave<input type="password" id="c-pass" placeholder="••••••••" autocomplete="current-password" /></label>
+            <label>Etiqueta (opcional)<input type="text" id="c-label" placeholder="Agente 01" /></label>
+          </div>
+          <div class="toolbar">
+            <button class="btn primary" id="c-go">Consultar</button>
+            <button class="btn" id="c-clear">Limpiar</button>
+            <span id="c-status" class="muted"></span>
+          </div>
+          <div id="c-error" class="alert err" hidden></div>
         </div>
-        <div class="toolbar">
-          <button class="btn primary" id="c-go">Consultar</button>
-          <button class="btn" id="c-clear">Limpiar</button>
-          <span id="c-status" class="muted"></span>
-        </div>
-        <div id="c-error" class="alert err" hidden></div>
-      </div>
 
-      <div class="card glass" id="c-result" hidden>
-        <div class="kpis" id="c-kpis"></div>
-        <div class="toolbar">
-          <input type="text" id="c-q" placeholder="Buscar tarea, archivo, sessionId…" />
-          <select id="c-filter">
-            <option value="">Todos los estados</option>
-            <option value="approved">Aprobados</option>
-            <option value="rejected">Rechazados / marcados</option>
-          </select>
-          <span class="muted" id="c-count"></span>
-          <button class="btn sm" id="c-csv">Descargar CSV</button>
+        <div class="card glass" id="c-result" hidden>
+          <div class="kpis" id="c-kpis"></div>
+          <div class="toolbar">
+            <input type="text" id="c-q" placeholder="Buscar tarea, archivo, sessionId…" />
+            <select id="c-filter">
+              <option value="">Todos los estados</option>
+              <option value="approved">Aprobados</option>
+              <option value="rejected">Rechazados / marcados</option>
+            </select>
+            <span class="muted" id="c-count"></span>
+            <button class="btn sm" id="c-csv">Descargar CSV</button>
+          </div>
+          <div class="scroll"><table id="c-table">
+            <thead><tr>
+              <th>Fecha</th><th>Tarea</th><th class="num">Min</th><th>Estado</th>
+              <th>Motivo</th><th>Calidad</th><th>Archivo</th><th class="col-video">Video</th><th>Sesion</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table></div>
         </div>
-        <div class="scroll"><table id="c-table">
-          <thead><tr>
-            <th>Fecha</th><th>Tarea</th><th class="num">Min</th><th>Estado</th>
-            <th>Motivo</th><th>Calidad</th><th>Archivo</th><th>Video</th><th>Sesion</th>
-          </tr></thead>
-          <tbody></tbody>
-        </table></div>
       </div>
-    </main>
+    </div>
+
+    <div class="foot">
+      ByP Solutions — Portal QA de Minute. Los datos provienen de la API de Minute y de Supabase (service_role).
+    </div>
   </div>
   <script src="./app.js"></script>
 </body>
