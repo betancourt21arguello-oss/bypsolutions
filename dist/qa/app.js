@@ -79,8 +79,9 @@
   }
 
   function showView(id) {
+    var viewId = id.indexOf('view-') === 0 ? id : 'view-' + id;
     var views = document.querySelectorAll('#views > .view');
-    views.forEach(function (v) { v.hidden = v.id !== id; });
+    views.forEach(function (v) { v.hidden = v.id !== viewId; });
   }
 
   function showError(msg) {
