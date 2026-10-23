@@ -2759,7 +2759,7 @@ function GlobalSection() {
         alert('Agente marcado como descalificado correctamente.');
         setSaving((prev) => ({ ...prev, [m.nombre]: false }));
         // Refresh the team list
-        loadTeam();
+        reload();
       }
     } catch (err) {
       console.error('[inactivar] error:', err);
