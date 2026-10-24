@@ -2978,3 +2978,45 @@ html[data-theme="light"] .lead-chips .chip.amber { color: #B45309; background: #
    from { opacity: 1; transform: translateY(0) scale(1); }
    to { opacity: 0; transform: translateY(16px) scale(.94); }
  }
+/* ---------------------------------------------------------------------------
+   Nombre de comercio como enlace + animacion del portal de detalles.
+   El boton (no <a>) evita el 404 de una ruta SPA en Cloudflare Pages.
+   --------------------------------------------------------------------------- */
+.comercio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: rgba(148, 163, 184, 0.45);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+.comercio-link:hover {
+  color: #1d4ed8;
+  text-decoration-color: rgba(147, 197, 253, 0.9);
+}
+.comercio-link:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.comercio-modal {
+  animation: comercioIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes comercioIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comercio-modal { animation: none; }
+}

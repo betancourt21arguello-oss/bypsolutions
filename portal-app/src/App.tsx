@@ -3,6 +3,9 @@ import CandidateRegistration from './components/CandidateRegistration/CandidateR
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
+import { useBonusReferidos } from './hooks/useBonusReferidos';
+import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
+import ReferralBonusDashboard from './components/ReferralBonusDashboard';
 import { InstallPWA } from './components/InstallPWA';
 import { empowerlinkActions, type ActionState, type EmpowerlinkActionResult } from './lib/empowerlinkActions';
 import { materials, type MaterialItem } from './data/materials';
@@ -346,6 +349,54 @@ interface AsesorComercialAsignado {
   fecha: string | null;
   /** Minutos de ajuste manual del mes actual (zona Caracas). Default 0. */
   ajuste_manual_minutos: number | null;
+  // --- Campos nuevos (migracion 20261024000002). Opcionales para que el
+  // portal siga funcionando si la RPC vieja responde.
+  empresa?: string | null;
+  business_name?: string | null;
+  owner_name?: string | null;
+  referrer?: string | null;
+  agente_id?: string | null;
+  /** Horas del MES del asesor (deducidas). Base del pago. */
+  horas_mes?: number | null;
+  /** Horas del MES de toda la empresa (todos sus asesores suman). */
+  empresa_total_horas?: number | null;
+  empresa_agentes?: number | null;
+  umbral_horas?: number | null;
+  tarifa_bono?: number | null;
+  bono_califica?: boolean | null;
+  /** Bono ya calculado por la RPC (por EMPRESA: se repite en cada asesor). */
+  bono_usd?: number | null;
+  detalle_empresa?: { nombre: string; horas_mes: number }[] | null;
+}
+
+/**
+ * Adapta una fila de la RPC al shape del portal de detalles. Los campos que la
+ * RPC nueva agrega son opcionales: si la version vieja responde, el modal
+ * muestra lo que haya y deja el resto en 0 en vez de romper.
+ */
+function aDetalleComercio(m: AsesorComercialAsignado): ComercioDetalle {
+  const horasMes = Number(m.horas_mes ?? m.total_horas ?? 0) || 0;
+  return {
+    nombre: m.nombre_comercio,
+    empresa: m.empresa ?? null,
+    businessName: m.business_name ?? null,
+    ownerName: m.owner_name ?? null,
+    horasMes,
+    totalHoras: Number(m.total_horas) || 0,
+    promedio14d: Number(m.promedio_14d) || 0,
+    mejorDiaHoras: Number(m.mejor_dia_horas) || 0,
+    mejorDiaFecha: m.mejor_dia_fecha ?? null,
+    diasConProduccion: Number(m.dias_con_produccion) || 0,
+    empresaTotalHoras: Number(m.empresa_total_horas ?? horasMes) || 0,
+    empresaAgentes: Number(m.empresa_agentes) || 1,
+    ajusteManualMinutos: Number(m.ajuste_manual_minutos) || 0,
+    supervisorNombre: m.supervisor_nombre ?? null,
+    referrer: m.referrer ?? null,
+    umbralHoras: Number(m.umbral_horas ?? 51) || 51,
+    bonoCalifica: Boolean(m.bono_califica),
+    bonoUsd: Number(m.bono_usd) || 0,
+    detalleEmpresa: Array.isArray(m.detalle_empresa) ? m.detalle_empresa : [],
+  };
 }
 
 /**
@@ -397,11 +448,16 @@ function useAsesoresComercialesAsignados(recruiterId: string | undefined) {
 }
 
 /**
- * Comisiones estimadas del supervisor (mes en curso, día 1 → hoy).
- * Reusa los hooks existentes sin nuevas llamadas RPC:
+ * Comisiones estimadas del supervisor (mes en curso).
  *   - Residencial: regularTeam.horas_aprobadas × $0.30
- *   - Comercial:   asesoresAsignados.total_horas × $0.70
- * Degrada a 0 cuando los datos aún no cargan.
+ *   - Comercial:   horas del MES de las empresas asignadas, con el bono de
+ *                  $0.70/h una vez superadas 51 h.
+ *
+ * IMPORTANTE (multi-asesor): `empresa_total_horas` y `bono_usd` son de EMPRESA y
+ * vienen repetidos en la fila de cada asesor. Se deduplica por `empresa_id`
+ * antes de sumar; sin eso, una empresa con 3 asesores triplicaria su pago.
+ * Antes se sumaba `total_horas`, que ademas es una ventana de 14 dias y no el
+ * acumulado del mes.
  */
 function useComisionesEstimadas(
   regularTeam: EquipoMember[],
@@ -410,8 +466,33 @@ function useComisionesEstimadas(
   const horasResidencial = regularTeam.reduce((sum, m) => sum + parseHoras(m.horas_aprobadas), 0);
   const montoResidencial = horasResidencial * 0.30;
 
-  const horasComercial = asesoresAsignados.reduce((sum, a) => sum + (Number(a.total_horas) || 0), 0);
-  const montoComercial = horasComercial * 0.70;
+  const porEmpresa = new Map<string, AsesorComercialAsignado>();
+  for (const a of asesoresAsignados) {
+    const clave = a.empresa_id ?? a.nombre_comercio;
+    const prev = porEmpresa.get(clave);
+    if (!prev || (Number(a.horas_mes) || 0) > (Number(prev.horas_mes) || 0)) {
+      porEmpresa.set(clave, a);
+    }
+  }
+  const empresas = [...porEmpresa.values()];
+
+  const usaRpc = empresas.some(
+    (a) => a.empresa_total_horas != null || a.bono_usd != null
+  );
+
+  const horasComercial = empresas.reduce((sum, a) => {
+    const horas = Number(a.empresa_total_horas ?? a.horas_mes ?? 0) || 0;
+    return sum + horas;
+  }, 0);
+
+  // Si la RPC nueva responde, el bono viene ya resuelto (umbral + redondeo).
+  // Si no, se aplica la regla en el cliente para no perder el numero.
+  const montoComercial = usaRpc
+    ? empresas.reduce((sum, a) => sum + (Number(a.bono_usd) || 0), 0)
+    : empresas.reduce((sum, a) => {
+        const horas = Number(a.empresa_total_horas ?? a.horas_mes ?? 0) || 0;
+        return sum + (horas > 51 ? horas * 0.7 : 0);
+      }, 0);
 
   return { montoResidencial, montoComercial, horasResidencial, horasComercial };
 }
@@ -1594,6 +1675,11 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
     error: asesoresError,
   } = useAsesoresComercialesAsignados(user.id);
 
+  // Comercio abierto en el portal de detalles (clic en el nombre).
+  const [comercioAbierto, setComercioAbierto] = useState<AsesorComercialAsignado | null>(null);
+  // Bono por referidos: una fila por empresa referida por este supervisor.
+  const { rows: bonusReferidos } = useBonusReferidos(user.id);
+
   const comisiones = useComisionesEstimadas(regularTeam, asesoresAsignados);
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
@@ -2339,22 +2425,38 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
           <div>
           {asesoresAsignados.map((member, idx) => {
             const horasHoy = Number(member.horas_del_dia) || 0;
-            const totalHoras = Number(member.total_horas) || 0;
+            const horasMes = Number(member.horas_mes ?? member.total_horas) || 0;
             const promedioDia = Number(member.promedio_14d) || 0;
             const ajusteMinutos = Number(member.ajuste_manual_minutos) || 0;
-            const totalHorasConAjuste = totalHoras + ajusteMinutos / 60;
+            const empresaTotal = Number(member.empresa_total_horas) || 0;
+            const empresaAgentes = Number(member.empresa_agentes) || 1;
+            const bonoUsd = Number(member.bono_usd) || 0;
+            const bonoCalifica = Boolean(member.bono_califica);
             const haLogueadoHoy = horasHoy > 0;
             return (
               <div key={member.nombre_comercio} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
                 <div className="meta">
-                  <b>{member.nombre_comercio}</b>
+                  <button
+                    type="button"
+                    onClick={() => setComercioAbierto(member)}
+                    className="comercio-link"
+                    title={`Ver detalles de ${member.nombre_comercio}`}
+                  >
+                    {member.nombre_comercio}
+                  </button>
                   <span>
                     {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'}
-                    · total {totalHorasConAjuste.toFixed(2)} h
-                    {ajusteMinutos > 0 ? `· +${ajusteMinutos.toFixed(0)} min` : ''}
+                    · mes {horasMes.toFixed(2)} h
+                    {ajusteMinutos > 0 ? ` · +${ajusteMinutos.toFixed(0)} min` : ''}
                     · promedio {promedioDia.toFixed(2)} h/día
                   </span>
+                  {empresaAgentes > 1 && (
+                    <span>
+                      Empresa {member.empresa ?? '—'}: {empresaTotal.toFixed(2)} h
+                      {bonoCalifica ? ` · bono $${bonoUsd.toFixed(2)}` : ''}
+                    </span>
+                  )}
                   <span className={`chip ${haLogueadoHoy ? 'green' : 'rose'}`}>
                     {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
                   </span>
@@ -2365,6 +2467,10 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
           </div>
         </div>
       )}
+
+      {/* Micro-dashboard de referidos: nombre del referido + horas del mes +
+          estado del bono ($0.70/h sobre 51 h). */}
+      <ReferralBonusDashboard rows={bonusReferidos} />
 
       {(error || teamError || asesoresError) && (
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
@@ -2380,6 +2486,11 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
       >
         Ver ranking completo →
       </button>
+
+      <ComercioDetallePortal
+        data={comercioAbierto ? aDetalleComercio(comercioAbierto) : null}
+        onClose={() => setComercioAbierto(null)}
+      />
     </div>
   );
 }
