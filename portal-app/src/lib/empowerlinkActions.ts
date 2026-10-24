@@ -20,6 +20,8 @@
  *   - EMPOWER_SERVICE_ROLE_KEY
  */
 
+import { supabase } from './supabaseClient';
+
 export type EmpowerlinkActionResult =
   | { type: 'success'; message: string }
   | { type: 'error'; message: string }
@@ -38,8 +40,8 @@ export interface ActionState {
  * Wrapper para las Cloudflare Functions de EmpowerLink.
  *
  * Los URLs son relativas al deployment de portal-app:
- *   - /functions/empowerlink/entregar-headmount
- *   - /functions/empowerlink/inactivar
+ *   - /functions/empowerlink/entregar-headmount?p_participante=<id>
+ *   - /functions/empowerlink/inactivar?p_participante=<id>
  *
  * Las Cloudflare Functions lean sus credenciales (EMPOWER_EMAIL, EMPOWER_PASS, etc.)
  * desde las variables de entorno configuradas en Cloudflare.
@@ -51,16 +53,20 @@ export const empowerlinkBaseUrl =
   (import.meta as any)?.env?.VITE_CLOUDFLARE_PAGES_URL ||
   '';
 
-/** Helper to read the admin JWT from the browser's localStorage. */
-function getAdminJwt(): string | null {
-  if (typeof window === 'undefined') return null;
-  const stored = localStorage.getItem('sb-hslkvkczkmewxzipyxdc-auth-token');
-  if (!stored) return null;
+/** Helper to read the current Supabase access token. */
+async function getAdminJwt(): Promise<string | null> {
   try {
-    return JSON.parse(stored).access_token as string;
+    const { data } = await supabase.auth.getSession();
+    return data.session?.access_token ?? null;
   } catch {
     return null;
   }
+}
+
+function buildHeaders(adminJwt: string | null): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (adminJwt) headers.Authorization = `Bearer ${adminJwt}`;
+  return headers;
 }
 
 /**
@@ -72,24 +78,20 @@ export async function entregarHeadmount(
   p_participante: string,
   onProgress?: (state: ActionState) => void
 ): Promise<{ success: boolean; message: string }> {
-  const url = empowerlinkBaseUrl
-    ? `${empowerlinkBaseUrl}/functions/empowerlink/entregar-headmount`
-    : `/functions/empowerlink/entregar-headmount`;
+  const base = empowerlinkBaseUrl || '';
+  const url = `${base}/functions/empowerlink/entregar-headmount?p_participante=${encodeURIComponent(p_participante)}`;
 
   onProgress?.({
     loading: true,
-    result: { type: 'idle' as any, message: '' },
+    result: { type: 'idle' },
     lastError: null,
   });
 
   try {
-    const adminJwt = getAdminJwt();
+    const adminJwt = await getAdminJwt();
     const res = await fetch(url, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': adminJwt ? `Bearer ${adminJwt}` : undefined,
-      },
+      headers: buildHeaders(adminJwt),
       cache: 'no-store',
     });
 
@@ -134,24 +136,20 @@ export async function inactivarSupervisor(
   p_participante: string,
   onProgress?: (state: ActionState) => void
 ): Promise<{ success: boolean; message: string }> {
-  const url = empowerlinkBaseUrl
-    ? `${empowerlinkBaseUrl}/functions/empowerlink/inactivar`
-    : `/functions/empowerlink/inactivar`;
+  const base = empowerlinkBaseUrl || '';
+  const url = `${base}/functions/empowerlink/inactivar?p_participante=${encodeURIComponent(p_participante)}`;
 
   onProgress?.({
     loading: true,
-    result: { type: 'idle' as any, message: '' },
+    result: { type: 'idle' },
     lastError: null,
   });
 
   try {
-    const adminJwt = getAdminJwt();
+    const adminJwt = await getAdminJwt();
     const res = await fetch(url, {
       method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': adminJwt ? `Bearer ${adminJwt}` : undefined,
-      },
+      headers: buildHeaders(adminJwt),
       cache: 'no-store',
     });
 

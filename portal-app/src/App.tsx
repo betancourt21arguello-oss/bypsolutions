@@ -7,7 +7,12 @@ import { useBonusReferidos } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
 import ReferralBonusDashboard from './components/ReferralBonusDashboard';
 import { InstallPWA } from './components/InstallPWA';
-import { empowerlinkActions, type ActionState, type EmpowerlinkActionResult } from './lib/empowerlinkActions';
+import {
+  entregarHeadmount,
+  inactivarSupervisor,
+  showToast,
+  type ActionState,
+} from './lib/empowerlinkActions';
 import { materials, type MaterialItem } from './data/materials';
 import {
   ChevronLeft,
@@ -86,7 +91,7 @@ import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
-const BUILD_VERSION = '2026-10-19-v3.7';
+const BUILD_VERSION = '2026-10-24-v3.7.1';
 const APP_VERSION = '3.7';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
@@ -527,6 +532,7 @@ function isActivo(estado: string | null | undefined): boolean {
 interface EquipoMemberGlobal extends EquipoMember {
   suppervisot_id: string | null;
   fuente: string | null;
+  whatsapp: string | null;
   created_at: string | null;
   updated_at: string | null;
   tiene_headmount: boolean;
@@ -574,8 +580,6 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
   const [showRegistration, setShowRegistration] = useState(false);
-  const [actionStates, setActionStates] = useState<Record<string, ActionState>>({});
-  const [showEmpowerlinkLogin, setShowEmpowerlinkLogin] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -1065,6 +1069,7 @@ function EquipoPreview({
   const [standby, setStandby] = useState<Set<string>>(new Set());
   const [standbyLoading, setStandbyLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [actionStates, setActionStates] = useState<Record<string, ActionState>>({});
   const PREVIEW_COUNT = 5;
 
   // Cargar stand-by persistido del reclutador al montar.
@@ -1116,6 +1121,61 @@ function EquipoPreview({
       console.error('[standby] no se pudo guardar el stand-by:', error);
       setStandby(standby);
       alert('No se pudo guardar el stand-by. Revisa tu conexión e intentá de nuevo.');
+    }
+  };
+
+  const handleEntregarHeadmount = async (member: EquipoMember) => {
+    if (!member.participante_id || actionStates[member.nombre]?.loading) return;
+    setActionStates((prev) => ({
+      ...prev,
+      [member.nombre]: { loading: true, result: { type: 'idle' }, lastError: null },
+    }));
+    try {
+      const res = await entregarHeadmount(member.participante_id);
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: {
+          loading: false,
+          result: { type: res.success ? 'success' : 'error', message: res.message },
+          lastError: res.success ? null : res.message,
+        },
+      }));
+      showToast(res.message, res.success ? 'success' : 'error');
+    } catch (e: any) {
+      const message = e?.message || 'Error de conexión';
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: { loading: false, result: { type: 'error', message }, lastError: message },
+      }));
+      showToast(message, 'error');
+    }
+  };
+
+  const handleInactivar = async (member: EquipoMember) => {
+    if (!member.participante_id || actionStates[member.nombre]?.loading) return;
+    if (!window.confirm(`¿Inactivar a ${nombreVisible(member.nombre)} en EmpowerLink?`)) return;
+    setActionStates((prev) => ({
+      ...prev,
+      [member.nombre]: { loading: true, result: { type: 'idle' }, lastError: null },
+    }));
+    try {
+      const res = await inactivarSupervisor(member.participante_id);
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: {
+          loading: false,
+          result: { type: res.success ? 'success' : 'error', message: res.message },
+          lastError: res.success ? null : res.message,
+        },
+      }));
+      showToast(res.message, res.success ? 'success' : 'error');
+    } catch (e: any) {
+      const message = e?.message || 'Error de conexión';
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: { loading: false, result: { type: 'error', message }, lastError: message },
+      }));
+      showToast(message, 'error');
     }
   };
 
@@ -1193,16 +1253,6 @@ function EquipoPreview({
       <div className="panel-head">
         <h3>Mi equipo</h3>
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setShowEmpowerlinkLogin(true)}
-            className="chip amber no-underline text-xs font-medium px-3 py-1 rounded-full"
-            title="Acciones en EmpowerLink"
-            aria-label="Acciones en EmpowerLink"
-          >
-            <Login className="w-3 h-3" />
-            Admin EmpowerLink
-          </button>
           {pagosOk && faltanPago > 0 && (
             <span
               className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100"
@@ -1406,60 +1456,6 @@ function EquipoPreview({
       )}
     </div>
   );
-}
-
-function handleEntregarHeadmount(member: any) {
-  const estado = actionStates[member.nombre] || { loading: false, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null };
-  if (estado.loading) return;
-
-  setActionStates((prev) => ({ ...prev, [member.nombre]: { loading: true, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null } }));
-
-  entregarHeadmount(member.participante_id)
-    .then((res) => {
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: { loading: false, result: { type: 'success', message: res.message }, lastError: null },
-      }));
-      showToast(res.message, 'success');
-    })
-    .catch((err: any) => {
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: { loading: false, result: { type: 'error', message: err.message }, lastError: err.message },
-      }));
-      showToast(err.message, 'error');
-    });
-}
-
-function handleInactivar(member: any) {
-  const user = (document.getElementById('empowerlink-username') as HTMLInputElement)?.value || '';
-  const pass = (document.getElementById('empowerlink-password') as HTMLInputElement)?.value || '';
-
-  if (!user || !pass) {
-    showToast('Por favor ingresa usuario y contraseña de EmpowerLink', 'error');
-    return;
-  }
-
-  const estado = actionStates[member.nombre] || { loading: false, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null };
-  if (estado.loading) return;
-
-  setActionStates((prev) => ({ ...prev, [member.nombre]: { loading: true, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null } }));
-
-  inactivarSupervisor(member.participante_id, user, pass)
-    .then((res) => {
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: { loading: false, result: { type: 'success', message: res.message }, lastError: null },
-      }));
-      showToast(res.message, 'success');
-    })
-    .catch((err: any) => {
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: { loading: false, result: { type: 'error', message: err.message }, lastError: err.message },
-      }));
-      showToast(err.message, 'error');
-    });
 }
 
 function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string; role: 'supervisor' | 'reclutador' | null }) {
@@ -2601,7 +2597,7 @@ function GlobalSection() {
   const [autoActivando, setAutoActivando] = useState(false);
   const [autoDialogOpen, setAutoDialogOpen] = useState(false);
   const [autoCambios, setAutoCambios] = useState<ActivacionMiembro[]>([]);
-  const { activaciones, loading: autoLoading, ok: autoOk, error: autoError, reload: autoReload } = useActivacionAuto(
+  const { loading: autoLoading, reload: autoReload } = useActivacionAuto(
     team.map(m => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas }))
   );
 
@@ -2628,13 +2624,14 @@ function GlobalSection() {
       for (const cambio of autoCambios) {
         if (cambio.estadoSugerido === 'activo') {
           promises.push(
-            supabase.rpc('rpc_toggle_headmount', { p_nombre: cambio.nombre, p_tiene_headmount: true })
+            Promise.resolve(supabase.rpc('rpc_toggle_headmount', { p_nombre: cambio.nombre, p_tiene_headmount: true }))
               .then(() => supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'activo' }))
+              .then(() => undefined)
               .catch((e) => console.error('Error auto-activando', cambio.nombre, e))
           );
         } else if (cambio.estadoSugerido === 'debe entregar headmount') {
           promises.push(
-            supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'debe entregar headmount' })
+            Promise.resolve(supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'debe entregar headmount' }))
               .catch((e) => console.error('Error auto-desactivando', cambio.nombre, e))
           );
         }
@@ -4237,7 +4234,7 @@ function PoolSection() {
                                 href={`https://wa.me/${wa}?text=Hola,%20tengo%20una%20noticia%20sobre%20su%20registro%20en%20ByP%20Soluciones`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                disabled={aprobarRechazarId === r.id}
+                                aria-disabled={aprobarRechazarId === r.id}
                                 className="chip green no-underline"
                                 title="Enviar mensaje de WhatsApp"
                                 aria-label={`Mensaje de WhatsApp a ${r.full_name}`}

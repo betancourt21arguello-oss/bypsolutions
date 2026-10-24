@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './useSupabaseAuth';
-import { computeActivacion, type DiaActivacion, type MiembroConHoras } from '../lib/activacionAuto';
+import {
+  computeActivacion,
+  type ActivacionMiembro,
+  type DiaActivacion,
+  type MiembroConHoras,
+} from '../lib/activacionAuto';
 
 export interface ActivacionAutoData {
   activaciones: ActivacionMiembro[];

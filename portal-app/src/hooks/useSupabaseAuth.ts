@@ -1,11 +1,5 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabaseClient';
 import { useEffect, useState } from 'react';
-
-let supabase: SupabaseClient;
-
-export function initSupabase(url: string, anonKey: string) {
-  supabase = createClient(url, anonKey);
-}
 
 export { supabase };
 

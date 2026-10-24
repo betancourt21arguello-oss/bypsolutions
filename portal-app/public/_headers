@@ -11,8 +11,16 @@ sw.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Content-Type: application/javascript; charset=utf-8
 
+/portal-app/sw.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/javascript; charset=utf-8
+
 # El manifest PWA: igual, debe leerse fresco.
 manifest.webmanifest
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/manifest+json; charset=utf-8
+
+/portal-app/manifest.webmanifest
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Content-Type: application/manifest+json; charset=utf-8
 
@@ -23,5 +31,13 @@ manifest.webmanifest
   Content-Type: application/javascript; charset=utf-8
 
 /assets/*.css
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: text/css; charset=utf-8
+
+/portal-app/assets/*.js
+  Cache-Control: public, max-age=31536000, immutable
+  Content-Type: application/javascript; charset=utf-8
+
+/portal-app/assets/*.css
   Cache-Control: public, max-age=31536000, immutable
   Content-Type: text/css; charset=utf-8

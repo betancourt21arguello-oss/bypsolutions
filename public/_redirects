@@ -3,22 +3,22 @@
 # ============================================================
 
 # ---------- INVOICE ----------
-/invoice/* /invoice/index.html 200
+/invoice/* /invoice/ 200
 
 # ---------- TRACK ----------
-/track/* /track/index.html 200
+/track/* /track/ 200
 
 # ---------- CRM PORTAL (Cliente) ----------
-/crm/* /crm/index.html 200
+/crm/* /crm/ 200
 
 # ---------- AITRAINER - CRM Reclutadores ----------
 # Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
 /aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
 # SPA fallback: todo lo demás redirige a index.html
-/aitrainer/crm/* /aitrainer/crm/index.html 200
+/aitrainer/crm/* /aitrainer/crm/ 200
 
 # ---------- AITRAINER - Reclutador (Next.js export) ----------
-/aitrainer/reclutador/* /aitrainer/reclutador/index.html 200
+/aitrainer/reclutador/* /aitrainer/reclutador/ 200
 
 # ---------- MEDIA (assets estáticos) ----------
 /aitrainer/media/* /aitrainer/media/:splat 200
@@ -26,17 +26,17 @@
 # ---------- PORTAL APP (Reclutadores) ----------
 # Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
 /portal-app/assets/* /portal-app/assets/:splat 200
-/portal-app /portal-app/index.html 200
+/portal-app /portal-app/ 200
 
 # El portal-app es una SPA sin router: toda subruta cae en su index.html.
 # Sin esto /portal-app/<algo> da 404 en vez de abrir el portal.
-/portal-app/* /portal-app/index.html 200
+/portal-app/* /portal-app/ 200
 
 # ---------- AITRAINER - APPLY FORM ----------
-/aitrainer/apply/* /aitrainer/apply/index.html 200
+/aitrainer/apply/* /aitrainer/apply/ 200
 
 # ---------- AITRAINER - INFORME DIARIO ----------
-/aitrainer/informediario/* /aitrainer/informediario/index.html 200
+/aitrainer/informediario/* /aitrainer/informediario/ 200
 
 # ---------- AITRAINER - PODIO ----------
 # El build de podio emite JS/CSS con hash en /aitrainer/podio/assets/.
@@ -45,29 +45,39 @@
 # redirect. No se anade ninguna para ellos a proposito: una regla con splat
 # convertia un asset inexistente en un 200 con el HTML de la landing.
 #
+# Enlace heredado: el panel de empresas vive en /aitrainer/empresas/, no bajo
+# el podio. Se redirige (301) conservando la query, p.ej. ?asesor=frank.
+# Debe ir ANTES de la regla SPA de podio: gana la primera regla que coincide.
+/aitrainer/podio/empresas /aitrainer/empresas/ 301
+/aitrainer/podio/empresas/* /aitrainer/empresas/ 301
+
 # SPA: cualquier subruta de podio (leaderboard, duel, etc.) sirve el index de
 # podio, no el index raiz del sitio.
-/aitrainer/podio/* /aitrainer/podio/index.html 200
+#
+# El destino debe ser la CARPETA ("/aitrainer/podio/"), no
+# "/aitrainer/podio/index.html": Cloudflare Pages descarta como "infinite loop"
+# toda regla 200 cuyo destino termine en /index.html o .html, y entonces la
+# subruta cae en el catch-all y devuelve la landing raiz.
+/aitrainer/podio/* /aitrainer/podio/ 200
 
 # ---------- AITRAINER - EMPRESAS (asesores comerciales) ----------
 # El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank
-/aitrainer/empresas/* /aitrainer/empresas/index.html 200
+/aitrainer/empresas/* /aitrainer/empresas/ 200
 
 # ---------- AITRAINER - FORM ----------
-/form/* /form/index.html 200
+/form/* /form/ 200
 
 # ---------- INGRESO (Oferta Laboral) ----------
-/ingreso /ingreso/index.html 200
-/ingreso/ /ingreso/index.html 200
-/ingreso/* /ingreso/index.html 200
+/ingreso /ingreso/ 200
+/ingreso/* /ingreso/ 200
 
 # ---------- FIREBASEAI (portal de datos Minute) ----------
 # Assets estaticos del portal y datos generados por el colector
 /firebaseai/data/* /firebaseai/data/:splat 200
 /firebaseai/app.js /firebaseai/app.js 200
 # Fallback: cualquier otra ruta del portal sirve el index
-/firebaseai /firebaseai/index.html 200
-/firebaseai/* /firebaseai/index.html 200
+/firebaseai /firebaseai/ 200
+/firebaseai/* /firebaseai/ 200
 
 # ---------- QA MINUTE (portal de revision) ----------
 # La UI es estatica en /qa/ y la API es la Pages Function /qa/api/*.
@@ -76,10 +86,9 @@
 /qa /qa/ 301
 # Portal admin (gestion de tokens) en /qa/admin/.
 /qa/admin/app.js /qa/admin/app.js 200
-/qa/admin /qa/admin/index.html 200
-/qa/admin/ /qa/admin/index.html 200
-/qa/admin/* /qa/admin/index.html 200
+/qa/admin /qa/admin/ 200
+/qa/admin/* /qa/admin/ 200
 
 # ---------- ROOT ----------
-/* /index.html 200
+/* / 200
 

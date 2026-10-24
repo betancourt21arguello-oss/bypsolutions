@@ -42,7 +42,11 @@ export async function onRequest(context) {
   }
 
   // URL fija de Supabase de EmpowerLink (solo lectura)
-  const SUPABASE_URL = "https://hslkvkczkmewxzipyxdc.supabase.co";
+  const supabaseUrl = env.SUPABASE_URL || 'https://hslvkczkmewxzipyxdc.supabase.co';
+  // La key del scraper es la que tiene permiso sobre el RPC de EmpowerLink.
+  // El JWT del portal pertenece a otro proyecto, así que solo sirve como
+  // comprobación de que la petición viene de una sesión iniciada.
+  const rpcKey = env.SUPABASE_KEY || adminJwt;
 
   try {
     // 1. Llamar al RPC partner_asigna_supervisor() vía REST API
@@ -51,7 +55,7 @@ export async function onRequest(context) {
     const rpcRes = await fetch(rpcUrl, {
       method: 'POST',
       headers: {
-        'Authorization': 'Bearer ' + adminJwt,
+        'Authorization': 'Bearer ' + rpcKey,
         'Content-Type': 'application/json',
       },
     });

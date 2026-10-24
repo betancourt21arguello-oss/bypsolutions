@@ -42,6 +42,13 @@ export async function onRequest(context) {
     return new Response('Missing Authorization header', { status: 401 });
   }
 
+  // URL fija de Supabase de EmpowerLink (solo lectura)
+  const supabaseUrl = env.SUPABASE_URL || 'https://hslvkczkmewxzipyxdc.supabase.co';
+  // La key del scraper es la que tiene permiso sobre el RPC de EmpowerLink.
+  // El JWT del portal pertenece a otro proyecto, así que solo sirve como
+  // comprobación de que la petición viene de una sesión iniciada.
+  const rpcKey = env.SUPABASE_KEY || adminJwt;
+
   try {
     // 1. Llamar al RPC partner_marca_entregado() vía REST API
     const rpcUrl = `${supabaseUrl}/rest/v1/rpc/partner_marca_entregado?p_participante=${encodeURIComponent(p_participante)}`;
@@ -49,7 +56,7 @@ export async function onRequest(context) {
     const rpcRes = await fetch(rpcUrl, {
       method: 'POST',
       headers: {
-        'Authorization': 'Bearer ' + adminJwt,
+        'Authorization': 'Bearer ' + rpcKey,
         'Content-Type': 'application/json',
       },
     });

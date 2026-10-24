@@ -1,13 +1,20 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const FALLBACK_SUPABASE_URL = 'https://gqairkxdsezjodrlvsue.supabase.co';
+const FALLBACK_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
+
+const supabaseUrl =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) || FALLBACK_SUPABASE_URL;
+const supabaseAnonKey =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  FALLBACK_SUPABASE_ANON_KEY;
 
 export const HAS_SUPABASE = Boolean(supabaseUrl && supabaseAnonKey);
 
-export const supabase = HAS_SUPABASE
-  ? createClient(supabaseUrl as string, supabaseAnonKey as string)
-  : null;
+// Un solo cliente para toda la app. Crear otro con la misma storageKey
+// dispara el warning "Multiple GoTrueClient instances".
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 // ============================================================
 // RPC: Buscar reclutado por cédula de identidad
