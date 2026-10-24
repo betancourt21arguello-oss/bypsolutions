@@ -45,12 +45,17 @@
 /aitrainer/informediario/* /aitrainer/informediario/ 200
 
 # ---------- AITRAINER - PODIO ----------
-# El build de podio emite JS/CSS con hash en /aitrainer/podio/assets/.
-# Los assets existen como archivos reales en dist/aitrainer/podio/assets/, asi
-# que Cloudflare Pages los sirve como estatico sin necesitar una regla de
-# redirect. No se anade ninguna para ellos a proposito: una regla con splat
-# convertia un asset inexistente en un 200 con el HTML de la landing.
-#
+# Las reglas de _redirects se evaluan ANTES de buscar el archivo estatico en
+# Pages: sin reglas de paso explicitas, /aitrainer/podio/* absorbia TAMBIEN
+# los assets (/aitrainer/podio/assets/*.js, sw.js, version.json...) y el
+# navegador recibia el index.html con MIME text/html en vez de los modules,
+# dejando la pagina en blanco. Mismo patron probado en portal-app y crm.
+# Sirve archivos estaticos directamente (JS, CSS, imagenes, SW, manifest):
+/aitrainer/podio/assets/* /aitrainer/podio/assets/:splat 200
+/aitrainer/podio/sw.js /aitrainer/podio/sw.js 200
+/aitrainer/podio/version.json /aitrainer/podio/version.json 200
+/aitrainer/podio/favicon.ico /aitrainer/podio/favicon.ico 200
+
 # Enlace heredado: el panel de empresas vive en /aitrainer/empresas/, no bajo
 # el podio. Se redirige (301) conservando la query, p.ej. ?asesor=frank.
 # Debe ir ANTES de la regla SPA de podio: gana la primera regla que coincide.
