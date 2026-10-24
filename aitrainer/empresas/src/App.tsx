@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { fetchAsesor, fetchAsesores } from "./supabase";
 import { cifras, monto, periodos } from "./lib/periodo";
 import { VALOR_HORA, type AsesorRow } from "./types";
+import ComerciosPanel from "./components/ComerciosPanel";
 
 /** Lee ?asesor de la URL. Es lo que hace que el panel cambie de asesor. */
 const asesorDeUrl = (): string =>
@@ -102,9 +103,10 @@ export default function App() {
     <div className="app">
       <header className="cab">
         <div>
-          <h1>Empresas · Asesores comerciales</h1>
+          <h1>Empresas · Comercios y asesores</h1>
           <p className="sub">
-            Horas del equipo segun el panel de EmpowerLink. Se paga ${VALOR_HORA} la hora.
+            Totales por empresa (todos sus asesores suman) y detalle individual. Se paga $
+            {VALOR_HORA} la hora.
           </p>
         </div>
         <div className="controles no-imprimir">
@@ -133,6 +135,17 @@ export default function App() {
           </label>
         </div>
       </header>
+
+      <ComerciosPanel />
+
+      <div className="cab" style={{ marginTop: 6 }}>
+        <div>
+          <h2 className="text-[17px] font-bold text-slate-900" style={{ margin: 0 }}>
+            Detalle del asesor
+          </h2>
+          <p className="sub">Horas, QC y monto del periodo elegido para el asesor seleccionado.</p>
+        </div>
+      </div>
 
       {error ? (
         <div className="vacio">
