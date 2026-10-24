@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
 import { InstallPWA } from './components/InstallPWA';
+import { empowerlinkActions, type ActionState, type EmpowerlinkActionResult } from './lib/empowerlinkActions';
 import { materials, type MaterialItem } from './data/materials';
 import {
   ChevronLeft,
@@ -267,6 +268,9 @@ interface EquipoMember {
   no_aprobadas: string | null;
   supervisor: string | null;
   flag: string | null;
+  participante_id: string | null;  // necesario para RPCs de EmpowerLink
+  tiene_headmount: boolean;       // necesario para condición de botón
+  estado: EstadoAgente | null;    // necesario para condición de botón
 }
 
 function useEquipoEmpowerlink(recruiterId: string | undefined) {
@@ -489,6 +493,8 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('light');
   const [showRegistration, setShowRegistration] = useState(false);
+  const [actionStates, setActionStates] = useState<Record<string, ActionState>>({});
+  const [showEmpowerlinkLogin, setShowEmpowerlinkLogin] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -1106,6 +1112,16 @@ function EquipoPreview({
       <div className="panel-head">
         <h3>Mi equipo</h3>
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowEmpowerlinkLogin(true)}
+            className="chip amber no-underline text-xs font-medium px-3 py-1 rounded-full"
+            title="Acciones en EmpowerLink"
+            aria-label="Acciones en EmpowerLink"
+          >
+            <Login className="w-3 h-3" />
+            Admin EmpowerLink
+          </button>
           {pagosOk && faltanPago > 0 && (
             <span
               className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100"
@@ -1245,6 +1261,50 @@ function EquipoPreview({
                       <Pause className="w-3 h-3" />
                     )}
                   </button>
+                  {member.participante_id && !member.tiene_headmount && (
+                    <button
+                      type="button"
+                      onClick={() => handleEntregarHeadmount(member)}
+                      className={`chip ${actionStates[member.nombre]?.loading ? 'amber' : 'green'} no-underline`}
+                      title="Entregar head mount"
+                      aria-label={`Entregar head mount a ${nombreVisible(member.nombre)}`}
+                      disabled={actionStates[member.nombre]?.loading}
+                    >
+                      {actionStates[member.nombre]?.loading ? (
+                        <>
+                          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          ...
+                        </>
+                      ) : (
+                        'Entregar head mount'
+                      )}
+                    </button>
+                  )}
+                  {member.estado === 'activo' && member.participante_id && (
+                    <button
+                      type="button"
+                      onClick={() => handleInactivar(member)}
+                      className={`chip ${actionStates[member.nombre]?.loading ? 'amber' : 'gray'} no-underline`}
+                      title="Inactivar supervisor"
+                      aria-label={`Inactivar a ${nombreVisible(member.nombre)}`}
+                      disabled={actionStates[member.nombre]?.loading}
+                    >
+                      {actionStates[member.nombre]?.loading ? (
+                        <>
+                          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          ...
+                        </>
+                      ) : (
+                        'Inactivar'
+                      )}
+                    </button>
+                  )}
                 </div>
                 {sby && (
                   <div className="standby-banner mt-2 flex items-center gap-2 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50">
@@ -1264,7 +1324,69 @@ function EquipoPreview({
         </div>
       )}
     </div>
+<div
+  className="toast-container"
+  id="empowerlink-toast"
+></div>
+</div>
+</div>
+</div>
+
   );
+}
+
+function handleEntregarHeadmount(member: any) {
+  const estado = actionStates[member.nombre] || { loading: false, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null };
+  if (estado.loading) return;
+
+  setActionStates((prev) => ({ ...prev, [member.nombre]: { loading: true, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null } }));
+
+  entregarHeadmount(member.participante_id)
+    .then((res) => {
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: { loading: false, result: { type: 'success', message: res.message }, lastError: null },
+      }));
+      showToast(res.message, 'success');
+    })
+    .catch((err: any) => {
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: { loading: false, result: { type: 'error', message: err.message }, lastError: err.message },
+      }));
+      showToast(err.message, 'error');
+    });
+}
+
+function handleInactivar(member: any) {
+  const user = (document.getElementById('empowerlink-username') as HTMLInputElement)?.value || '';
+  const pass = (document.getElementById('empowerlink-password') as HTMLInputElement)?.value || '';
+
+  if (!user || !pass) {
+    showToast('Por favor ingresa usuario y contraseña de EmpowerLink', 'error');
+    return;
+  }
+
+  const estado = actionStates[member.nombre] || { loading: false, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null };
+  if (estado.loading) return;
+
+  setActionStates((prev) => ({ ...prev, [member.nombre]: { loading: true, result: { type: 'idle' } as EmpowerlinkActionResult, lastError: null } }));
+
+  inactivarSupervisor(member.participante_id, user, pass)
+    .then((res) => {
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: { loading: false, result: { type: 'success', message: res.message }, lastError: null },
+      }));
+      showToast(res.message, 'success');
+    })
+    .catch((err: any) => {
+      setActionStates((prev) => ({
+        ...prev,
+        [member.nombre]: { loading: false, result: { type: 'error', message: err.message }, lastError: err.message },
+      }));
+      showToast(err.message, 'error');
+    });
 }
 
 function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string; role: 'supervisor' | 'reclutador' | null }) {

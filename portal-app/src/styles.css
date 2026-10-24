@@ -2920,3 +2920,61 @@ html[data-theme="light"] .lead-chips .chip.green { color: #047857; background: #
 html[data-theme="light"] .lead-chips .chip.rose { color: #BE123C; background: #FFE4E6; }
 html[data-theme="light"] .lead-chips .chip.blue { color: #1D4ED8; background: #DBEAFE; }
 html[data-theme="light"] .lead-chips .chip.amber { color: #B45309; background: #FEF3C7; }
+
+/* ============================================================
+   TOAST NOTIFICATION (overlay)
+   ============================================================ */
+ .toast-container {
+   position: fixed;
+   bottom: 24px;
+   right: 24px;
+   z-index: 9999;
+   display: flex;
+   flex-direction: column;
+   gap: 10px;
+   pointer-events: none;
+ }
+
+ .toast {
+   display: flex;
+   align-items: center;
+   gap: 10px;
+   padding: 12px 18px;
+   border-radius: 14px;
+   font-size: 14px;
+   font-weight: 600;
+   color: #fff;
+   box-shadow: 0 8px 32px rgba(0,0,0,.35);
+   animation: toastIn .3s ease-out;
+   pointer-events: auto;
+   max-width: 400px;
+ }
+
+ .toast.success {
+   background: linear-gradient(135deg, #34D399 0%, #10B981 100%);
+   box-shadow: 0 0 20px rgba(52,211,153,.35);
+ }
+ .toast.error {
+   background: linear-gradient(135deg, #F87171 0%, #EF4444 100%);
+   box-shadow: 0 0 20px rgba(239,68,68,.35);
+ }
+ .toast.info {
+   background: linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%);
+   box-shadow: 0 0 20px rgba(96,165,250,.35);
+ }
+
+ .toast-icon { width: 18px; height: 18px; flex-shrink: 0; color: currentColor; }
+
+ .toast.success .toast-icon { color: #34D399; }
+ .toast.error .toast-icon { color: #F87171; }
+ .toast.info .toast-icon { color: #60A5FA; }
+
+ @keyframes toastIn {
+   from { opacity: 0; transform: translateY(16px) scale(.94); }
+   to { opacity: 1; transform: translateY(0) scale(1); }
+ }
+
+ @keyframes toastOut {
+   from { opacity: 1; transform: translateY(0) scale(1); }
+   to { opacity: 0; transform: translateY(16px) scale(.94); }
+ }
