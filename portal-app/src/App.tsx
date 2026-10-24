@@ -1324,14 +1324,6 @@ function EquipoPreview({
         </div>
       )}
     </div>
-<div
-  className="toast-container"
-  id="empowerlink-toast"
-></div>
-</div>
-</div>
-</div>
-
   );
 }
 
@@ -4090,7 +4082,7 @@ function PoolSection() {
                 </div>
               ))}
             </div>
-          ) : pendingReferralsError && (
+          ) : pendingReferralsError ? (
             <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
               <p className="text-sm text-rose-700">{pendingReferralsError}</p>
             </div>
