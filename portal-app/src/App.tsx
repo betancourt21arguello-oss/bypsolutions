@@ -3610,6 +3610,12 @@ function PoolSection() {
   const [disqualifying, setDisqualifying] = useState(false);
   const { user } = useSupabaseAuth();
   const [recruitsWhatsappSet, setRecruitsWhatsappSet] = useState<Set<string>>(new Set());
+  // --- Leads que me han referido (recruits_sinaprobar vinculados a mi alias) ---
+  const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
+  const [pendingReferralsLoading, setPendingReferralsLoading] = useState(true);
+  const [pendingReferralsError, setPendingReferralsError] = useState('');
+  const [reclutadorAlias, setReclutadorAlias] = useState<string | null>(null);
+  const [aprobarRechazarId, setAprobarRechazarId] = useState<string | null>(null);
 
   const fetchLeads = async () => {
     try {
@@ -3701,6 +3707,71 @@ function PoolSection() {
     return leads.filter((lead) => !lead.whatsapp || !recruitsWhatsappSet.has(lead.whatsapp));
   };
 
+  const fetchReclutadorAlias = async () => {
+    if (!user?.id) {
+      setReclutadorAlias(null);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('recruiters')
+        .select('alias')
+        .eq('id', user.id)
+        .single();
+      if (error) throw error;
+      setReclutadorAlias(data?.alias ?? null);
+    } catch {
+      setReclutadorAlias(null);
+    }
+  };
+
+  const fetchPendingReferrals = async () => {
+    if (!reclutadorAlias) {
+      setPendingReferrals([]);
+      setPendingReferralsLoading(false);
+      return;
+    }
+    setPendingReferralsLoading(true);
+    try {
+      const pendientes = await fetchRecruitsSinAprobar(reclutadorAlias);
+      setPendingReferrals(pendientes || []);
+      setPendingReferralsError('');
+    } catch (err: any) {
+      setPendingReferralsError(err.message || 'Error al cargar referidos pendientes');
+      setPendingReferrals([]);
+    } finally {
+      setPendingReferralsLoading(false);
+    }
+  };
+
+  const handleAprobarReferidoPool = async (id: string) => {
+    setAprobarRechazarId(id);
+    try {
+      const ok = await aprobarReferido(id);
+      if (ok) {
+        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+      } else {
+        alert('No se pudo aprobar el referido. Intenta de nuevo.');
+      }
+    } finally {
+      setAprobarRechazarId(null);
+    }
+  };
+
+  const handleRechazarReferidoPool = async (id: string) => {
+    setAprobarRechazarId(id);
+    try {
+      const ok = await rechazarReferido(id);
+      if (ok) {
+        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+      } else {
+        alert('No se pudo rechazar el referido. Intenta de nuevo.');
+      }
+    } finally {
+      setAprobarRechazarId(null);
+    }
+  };
+
   useEffect(() => {
     fetchRecruitsWhatsapp();
   }, []);
@@ -3716,6 +3787,14 @@ function PoolSection() {
   useEffect(() => {
     fetchDisqualifiedLeads();
   }, []);
+
+  useEffect(() => {
+    fetchReclutadorAlias();
+  }, [user?.id]);
+
+  useEffect(() => {
+    fetchPendingReferrals();
+  }, [reclutadorAlias]);
 
   const claimLead = async (leadId: string) => {
     if (!user?.id) return;
@@ -3988,6 +4067,126 @@ function PoolSection() {
           </div>
         )}
       </div>
+
+      {/* ── Leads que me han referido (recruits_sinaprobar) ── */}
+      {reclutadorAlias && (
+        <div className="glass panel">
+          <div className="panel-head">
+            <h3>Leads que me han referido</h3>
+            <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+              {pendingReferrals.length} pendiente{pendingReferrals.length !== 1 ? 's' : ''}
+            </span>
+          </div>
+
+          {pendingReferralsLoading ? (
+            <div className="space-y-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="panel glass animate-pulse">
+                  <div className="space-y-3">
+                    <div className="h-4 bg-slate-200 rounded w-1/3" />
+                    <div className="h-3 bg-slate-200 rounded w-1/2" />
+                    <div className="h-3 bg-slate-200 rounded w-1/4" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : pendingReferralsError && (
+            <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
+              <p className="text-sm text-rose-700">{pendingReferralsError}</p>
+            </div>
+          ) : pendingReferrals.length === 0 ? (
+            <EmptyState
+              icon="🤝"
+              title="No tienes leads referidos pendientes"
+              description="Cuando un candidato se registre con tu enlace de referido, aparecerá aquí para que lo apruebes o rechaces."
+            />
+          ) : (
+            <div>
+              {pendingReferrals.map((r) => (
+                <div key={r.id} className="lead">
+                  <div className={`av2 ${String.fromCharCode(97 + (parseInt(r.id.replace(/-/g, ''), 16) || 0) % 4)}`}>
+                    {r.full_name ? r.full_name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) : '??'}
+                  </div>
+                  <div className="meta">
+                    <b>{r.full_name || 'Sin nombre'}</b>
+                    <span>
+                      {r.whatsapp ? r.whatsapp : 'Sin tel'}{r.referred_by ? ` · Ref: ${r.referred_by}` : ''}
+                    </span>
+                  </div>
+                  <div className="lead-chips">
+                    {r.whatsapp && (
+                      <>
+                        {(() => {
+                          const wa = r.whatsapp!.replace(/\D/g, '');
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => (window.location.href = `tel:${wa}`)}
+                                disabled={aprobarRechazarId === r.id}
+                                className="chip blue no-underline"
+                                title="Llamar"
+                                aria-label={`Llamar a ${r.full_name}`}
+                              >
+                                <Phone className="w-3 h-3" />
+                              </button>
+                              <a
+                                href={`https://wa.me/${wa}?text=Hola,%20tengo%20una%20noticia%20sobre%20su%20registro%20en%20ByP%20Soluciones`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                disabled={aprobarRechazarId === r.id}
+                                className="chip green no-underline"
+                                title="Enviar mensaje de WhatsApp"
+                                aria-label={`Mensaje de WhatsApp a ${r.full_name}`}
+                              >
+                                <MessageCircle className="w-3 h-3" />
+                              </a>
+                            </>
+                          );
+                        })()}
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleAprobarReferidoPool(r.id)}
+                      disabled={aprobarRechazarId === r.id}
+                      className="chip green no-underline"
+                      title="Aprobar referido"
+                      aria-label={`Aprobar a ${r.full_name}`}
+                    >
+                      {aprobarRechazarId === r.id ? (
+                        <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                      ) : (
+                        <Check className="w-3 h-3" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRechazarReferidoPool(r.id)}
+                      disabled={aprobarRechazarId === r.id}
+                      className="chip rose no-underline"
+                      title="Rechazar referido"
+                      aria-label={`Rechazar a ${r.full_name}`}
+                    >
+                      {aprobarRechazarId === r.id ? (
+                        <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                      ) : (
+                        <Ban className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="glass panel">
         <div className="panel-head">
