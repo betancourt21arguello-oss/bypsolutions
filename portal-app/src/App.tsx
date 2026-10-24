@@ -1193,16 +1193,9 @@ function EquipoPreview({
     return 3;
   };
 
-  const filtered = team
-    .filter((m) =>
-      m.nombre.toLowerCase().includes(search.toLowerCase()),
-    )
-    .filter((m) => {
-      const estado = getEstado(m);
-      if (estado === 'inactivo') return false;
-      if (isSinSupervisor(m)) return false;
-      return true;
-    });
+  const filtered = team.filter((m) =>
+    m.nombre.toLowerCase().includes(search.toLowerCase()),
+  );
 
   const sorted = [...filtered].sort((a, b) => {
     const aStandby = isStandby(a.nombre);
@@ -1215,8 +1208,11 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  const previewTeam = expanded ? sorted : sorted.slice(0, PREVIEW_COUNT);
-  const hiddenCount = Math.max(0, sorted.length - PREVIEW_COUNT);
+  const collapsedTeam = sorted
+    .filter((m) => getEstado(m) !== 'inactivo' && !isSinSupervisor(m))
+    .slice(0, PREVIEW_COUNT);
+  const previewTeam = expanded ? sorted : collapsedTeam;
+  const hiddenCount = Math.max(0, sorted.length - collapsedTeam.length);
 
   const faltanPago = pagosOk
     ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
@@ -1245,6 +1241,13 @@ function EquipoPreview({
         </span>
       );
     }
+    if (estado === 'inactivo') {
+      return (
+        <span className="chip gray" title="Inactivo">
+          Inactivo
+        </span>
+      );
+    }
     return null;
   };
 
@@ -1264,16 +1267,6 @@ function EquipoPreview({
           <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
             {team.length} miembros
           </span>
-          {sorted.length > PREVIEW_COUNT && (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="text-xs font-medium px-3 py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
-              aria-expanded={expanded}
-            >
-              {expanded ? 'Ver menos' : `Ver todos (${sorted.length})`}
-            </button>
-          )}
         </div>
       </div>
       <div className="search-row">
@@ -1314,6 +1307,7 @@ function EquipoPreview({
             const hoy = loginMap.get(normalizarNombre(member.nombre));
             const pago = pagosMap.get(normalizarNombre(member.nombre));
             const sby = isStandby(member.nombre);
+            const memberCanAct = getEstado(member) !== 'inactivo' && !isSinSupervisor(member);
             return (
               <div key={member.nombre} className={`lead ${sby ? 'lead-standby' : ''}`}>
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
@@ -1348,6 +1342,11 @@ function EquipoPreview({
                     </span>
                   )}
                   {renderEstadoChip(member)}
+                  {isSinSupervisor(member) && (
+                    <span className="chip slate" title="Sin supervisor asignado">
+                      Sin supervisor
+                    </span>
+                  )}
                   {pagosOk && pago?.falta && pago.link && (
                     <button
                       type="button"
@@ -1383,7 +1382,7 @@ function EquipoPreview({
                     aria-label={sby
                       ? `Reactivar a ${nombreVisible(member.nombre)}`
                       : `Poner a ${nombreVisible(member.nombre)} en stand-by`}
-                    disabled={standbyLoading}
+                    disabled={standbyLoading || !memberCanAct}
                   >
                     {sby ? 'Reactivar' : 'Stand-by'}
                     {sby ? (
@@ -1399,7 +1398,7 @@ function EquipoPreview({
                       className={`chip ${actionStates[member.nombre]?.loading ? 'amber' : 'green'} no-underline`}
                       title="Entregar head mount"
                       aria-label={`Entregar head mount a ${nombreVisible(member.nombre)}`}
-                      disabled={actionStates[member.nombre]?.loading}
+                      disabled={actionStates[member.nombre]?.loading || !memberCanAct}
                     >
                       {actionStates[member.nombre]?.loading ? (
                         <>
@@ -1421,7 +1420,7 @@ function EquipoPreview({
                       className={`chip ${actionStates[member.nombre]?.loading ? 'amber' : 'gray'} no-underline`}
                       title="Inactivar supervisor"
                       aria-label={`Inactivar a ${nombreVisible(member.nombre)}`}
-                      disabled={actionStates[member.nombre]?.loading}
+                      disabled={actionStates[member.nombre]?.loading || !memberCanAct}
                     >
                       {actionStates[member.nombre]?.loading ? (
                         <>
@@ -1447,9 +1446,17 @@ function EquipoPreview({
               </div>
             );
           })}
-          {!expanded && hiddenCount > 0 && (
-            <div className="text-center text-xs text-slate-500 mt-2">
-              +{hiddenCount} más — presiona "Ver todos" para expandir
+          {hiddenCount > 0 && (
+            <div className="flex justify-center mt-3">
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
+                aria-expanded={expanded}
+                aria-label={expanded ? 'Ver menos miembros del equipo' : `Ver más miembros del equipo (${hiddenCount})`}
+              >
+                {expanded ? 'Ver menos' : 'Ver más'}
+              </button>
             </div>
           )}
         </div>

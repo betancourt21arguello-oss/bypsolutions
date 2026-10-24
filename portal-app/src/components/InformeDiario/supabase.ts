@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "../../lib/supabaseClient";
 import { num } from "./lib/minute";
 import type {
   AgenteRoster,
@@ -8,13 +8,7 @@ import type {
   PodioHoyRow,
 } from "./types";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "";
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
-
-export const supabase =
-  SUPABASE_URL && SUPABASE_ANON_KEY
-    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-    : null;
+export { supabase };
 
 function desempaquetarRpc<T>(data: unknown, nombreRpc: string): T[] {
   if (Array.isArray(data)) return data as T[];

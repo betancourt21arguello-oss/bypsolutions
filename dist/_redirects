@@ -25,8 +25,14 @@
 
 # ---------- PORTAL APP (Reclutadores) ----------
 # Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
-/portal-app/assets/* /portal-app/assets/:splat 200
+/portal-app/manifest.webmanifest /portal-app/manifest.webmanifest 200
+/portal-app/sw.js /portal-app/sw.js 200
+/portal-app/favicon.ico /portal-app/favicon.ico 200
+/portal-app/logo.png /portal-app/logo.png 200
 /portal-app /portal-app/ 200
+/portal-app/assets/* /portal-app/assets/:splat 200
+/portal-app/icons/* /portal-app/icons/:splat 200
+/portal-app/materials/* /portal-app/materials/:splat 200
 
 # El portal-app es una SPA sin router: toda subruta cae en su index.html.
 # Sin esto /portal-app/<algo> da 404 en vez de abrir el portal.

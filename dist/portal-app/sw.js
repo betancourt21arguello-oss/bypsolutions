@@ -1,6 +1,6 @@
 /* Portal de Reclutadores - ByP Solutions - Service Worker
  *
- * Estrategia de cache (v5):
+ * Estrategia de cache (v7):
  *   - index.html / navegación: network-first. Si offline, fallback al cache.
  *   - assets/* (JS/CSS hasheados): network-first. Como tienen hash en el
  *     nombre, las versiones viejas se vuelven inalcanzables.
@@ -19,7 +19,7 @@
  * El SW anterior a esta versión se auto-elimina al activarse para forzar
  * una actualización limpia (fix del bug "stale SW keeps serving old JS").
  */
-const CACHE_NAME = 'portal-app-v6';
+const CACHE_NAME = 'portal-app-v7';
 const SCOPE_PATH = '/portal-app/';
 const APP_SHELL = [
   '/portal-app/manifest.webmanifest',
@@ -27,6 +27,12 @@ const APP_SHELL = [
   '/portal-app/icons/android/launchericon-512x512.png',
   '/portal-app/icons/ios/180.png',
 ];
+
+const cacheOrUnavailable = (request) =>
+  caches.match(request).then(
+    (cached) => cached || new Response(null, { status: 503 }),
+    () => new Response(null, { status: 503 }),
+  );
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -81,7 +87,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request))
+        .catch(() => cacheOrUnavailable(request))
     );
     return;
   }
@@ -99,7 +105,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match('/portal-app/index.html'))
+        .catch(() => cacheOrUnavailable('/portal-app/index.html'))
     );
     return;
   }
@@ -108,13 +114,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      });
+      return fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => cacheOrUnavailable(request));
     })
   );
 });

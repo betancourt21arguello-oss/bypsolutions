@@ -37,8 +37,9 @@
 
 # Service worker - must not be cached (allows updates)
 /portal-app/sw.js
-  Cache-Control: public, max-age=0, must-revalidate
-  Service-Worker-Allowed: /
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/javascript; charset=utf-8
+  Service-Worker-Allowed: /portal-app/
 
 # FirebaseAI portal - datos siempre frescos (el snapshot solo cambia en cada
 # ejecucion del colector, asi que no debe quedar cacheado en el borde).
@@ -59,8 +60,8 @@
 
 # PWA manifest
 /portal-app/manifest.webmanifest
-  Cache-Control: public, max-age=3600
-  Content-Type: application/manifest+json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/manifest+json; charset=utf-8
 
 # Security headers for all routes
 /*
