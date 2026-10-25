@@ -45,6 +45,12 @@
 /aitrainer/informediario/* /aitrainer/informediario/ 200
 
 # ---------- AITRAINER - PODIO ----------
+# El build de podio emite JS/CSS con hash en /aitrainer/podio/assets/.
+# Los assets existen como archivos reales en dist/aitrainer/podio/assets/, asi
+# que Cloudflare Pages los sirve como estatico sin necesitar una regla de
+# redirect. No se anade ninguna para ellos a proposito: una regla con splat
+# convertia un asset inexistente en un 200 con el HTML de la landing.
+#
 # Enlace heredado: el panel de empresas vive en /aitrainer/empresas/, no bajo
 # el podio. Se redirige (301) conservando la query, p.ej. ?asesor=frank.
 # Debe ir ANTES de la regla SPA de podio: gana la primera regla que coincide.
@@ -93,6 +99,18 @@
 /qa/admin/app.js /qa/admin/app.js 200
 /qa/admin /qa/admin/ 200
 /qa/admin/* /qa/admin/ 200
+
+# ---------- AITRAINER (Guía del Operador POV) ----------
+# Antes no habia regla y /aitrainer/ (p.ej. links de referido "?r003") caia en
+# el catch-all ROOT, sirviendo la landing raiz en vez de la Guia del Operador,
+# que es quien lee los codigos de referido. Igual que en el resto del archivo:
+# primero las reglas especificas de sub-apps (media, crm, reclutador, podio,
+# informediario, empresas...) que YA pasaron arriba, y aqui el resto: sirve el
+# archivo real si existe (quiz, entrena-la-ia-hoy, assets de sub-apps...) via
+# splat a si mismo, y la raiz /aitrainer/ cae en la Guia del Operador.
+/aitrainer /aitrainer/ 200
+/aitrainer/ /aitrainer/ 200
+/aitrainer/* /aitrainer/:splat 200
 
 # ---------- ROOT ----------
 /* / 200
