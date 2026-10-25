@@ -100,6 +100,18 @@
 /qa/admin /qa/admin/ 200
 /qa/admin/* /qa/admin/ 200
 
+# ---------- AITRAINER (Guía del Operador POV) ----------
+# Antes no habia regla y /aitrainer/ (p.ej. links de referido "?r003") caia en
+# el catch-all ROOT, sirviendo la landing raiz en vez de la Guia del Operador,
+# que es quien lee los codigos de referido. Igual que en el resto del archivo:
+# primero las reglas especificas de sub-apps (media, crm, reclutador, podio,
+# informediario, empresas...) que YA pasaron arriba, y aqui el resto: sirve el
+# archivo real si existe (quiz, entrena-la-ia-hoy, assets de sub-apps...) via
+# splat a si mismo, y la raiz /aitrainer/ cae en la Guia del Operador.
+/aitrainer /aitrainer/ 200
+/aitrainer/ /aitrainer/ 200
+/aitrainer/* /aitrainer/:splat 200
+
 # ---------- ROOT ----------
 /* / 200
 
