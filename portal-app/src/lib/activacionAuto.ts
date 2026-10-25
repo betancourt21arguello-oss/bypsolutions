@@ -9,7 +9,6 @@ export interface DiaActivacion {
   nombre: string;
   fecha: string;
   horasDelDia: number;
-  horasAprobadasDia: number | null;
 }
 
 export interface ActivacionMiembro {
@@ -63,7 +62,7 @@ export function computeActivacion(
     const diasSemana = dias.filter(d => d.fecha >= semana.inicio && d.fecha <= semana.fin);
     const diasUltimos14 = dias.filter(d => d.fecha >= hace14 && d.fecha <= hoy);
 
-    const horasDeDia = (d: DiaActivacion): number => d.horasAprobadasDia ?? d.horasDelDia;
+    const horasDeDia = (d: DiaActivacion): number => d.horasDelDia;
 
     const horasHoy = dias.find(d => d.fecha === hoy) ? horasDeDia(dias.find(d => d.fecha === hoy)!) : 0;
     const horasSemanaActual = diasSemana.reduce((s, d) => s + horasDeDia(d), 0);
@@ -71,8 +70,8 @@ export function computeActivacion(
     const horasUltimos7Dias = diasUltimos7.reduce((s, d) => s + horasDeDia(d), 0);
 
     const horasAprobadasNum = parseFloat(m.horasAprobadas || '0') || 0;
-    const tieneHistorial = diasUltimos14.length > 0 || horasAprobadasNum > 0;
-    const deberiaSerActivo = horasUltimos7Dias > 0;
+    const tieneHistorial = diasUltimos14.some(d => horasDeDia(d) > 0) || horasAprobadasNum > 0;
+    const deberiaSerActivo = horasHoy > 0 || horasUltimos7Dias >= 3;
     const deberiaSerInactivo = horasUltimos7Dias === 0 && tieneHistorial;
 
     let estadoSugerido: string | null = null;
@@ -82,11 +81,13 @@ export function computeActivacion(
     if (deberiaSerActivo) {
       estadoSugerido = 'activo';
       headmountSugerido = true;
-      razon = `Tiene ${horasUltimos7Dias.toFixed(1)}h producidas en los últimos 7 días`;
+      razon = horasHoy > 0
+        ? `Produjo ${horasHoy.toFixed(1)}h hoy`
+        : `Tiene ${horasUltimos7Dias.toFixed(1)}h producidas en los últimos 7 días`;
     } else if (deberiaSerInactivo) {
-      estadoSugerido = 'debe entregar headmount';
+      estadoSugerido = 'inactivo';
       headmountSugerido = false;
-      razon = 'Sin horas aprobadas en los últimos 7 días';
+      razon = 'Sin horas producidas en los últimos 7 días';
     }
 
     return {
@@ -107,7 +108,7 @@ export function computeActivacion(
 export function resumenActivacion(activaciones: ActivacionMiembro[]): ResumenActivacion {
   const cambios = activaciones.filter(a => a.estadoSugerido !== null);
   const activados = cambios.filter(a => a.estadoSugerido === 'activo').length;
-  const inactivados = cambios.filter(a => a.estadoSugerido === 'debe entregar headmount').length;
+  const inactivados = cambios.filter(a => a.estadoSugerido === 'inactivo').length;
   return {
     cambios,
     activados,

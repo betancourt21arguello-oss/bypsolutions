@@ -34,8 +34,6 @@ async function fetchDailyPodio(): Promise<DiaActivacion[]> {
       nombre: String(f.nombre ?? ''),
       fecha: String(f.fecha ?? '').slice(0, 10),
       horasDelDia: Number(f.horas_del_dia ?? 0) || 0,
-      horasAprobadasDia:
-        f.horas_aprobadas_dia == null ? null : Number(f.horas_aprobadas_dia) || 0,
     }));
   } catch {
     return [];

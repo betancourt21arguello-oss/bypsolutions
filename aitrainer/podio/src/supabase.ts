@@ -53,7 +53,10 @@ export const fetchMembersFromSupabase = async (): Promise<EquipoMember[]> => {
   const { data, error } = await supabase.rpc("get_podio_equipo");
 
   if (error) throw error;
-  return (data || []) as EquipoMember[];
+  return ((data || []) as EquipoMember[]).map((m) => ({
+    ...m,
+    tier: m.tier ?? 1,
+  }));
 };
 
 export const fetchRecruitsFromSupabase = async (): Promise<Recruit[]> => {

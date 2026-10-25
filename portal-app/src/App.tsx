@@ -91,7 +91,7 @@ import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
-const BUILD_VERSION = '2026-10-24-v3.7.1';
+const BUILD_VERSION = '2026-10-24-v3.7.2';
 const APP_VERSION = '3.7';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
@@ -281,6 +281,27 @@ interface EquipoMember {
   estado: EstadoAgente | null;    // necesario para condición de botón
 }
 
+function deduplicarYannelys<T extends Pick<EquipoMember, 'nombre' | 'supervisor'>>(rows: T[]): T[] {
+  const nombreObjetivo = normalizarNombre('Yannelys Yamali Montilla');
+  const supervisorPreferido = normalizarNombre('Francisco Campos');
+  const duplicados = rows.filter(
+    (member) => normalizarNombre(member.nombre) === nombreObjetivo,
+  );
+  if (duplicados.length < 2) return rows;
+
+  const preferido =
+    duplicados.find(
+      (member) => normalizarNombre(member.supervisor ?? '') === supervisorPreferido,
+    ) ??
+    duplicados.find((member) => Boolean(member.supervisor?.trim())) ??
+    duplicados[0];
+
+  return rows.filter(
+    (member) =>
+      normalizarNombre(member.nombre) !== nombreObjetivo || member === preferido,
+  );
+}
+
 function useEquipoEmpowerlink(recruiterId: string | undefined) {
   const [team, setTeam] = useState<EquipoMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -293,7 +314,7 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
         const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
 
         if (error) throw error;
-        setTeam(data || []);
+        setTeam(deduplicarYannelys((data || []) as EquipoMember[]));
       } catch (err: any) {
         setError(err.message || 'Error al cargar equipo');
       } finally {
@@ -557,7 +578,7 @@ function useEquipoGlobal() {
     try {
       const { data, error } = await supabase.rpc('get_equipo_global');
       if (error) throw error;
-      setTeam((data || []) as EquipoMemberGlobal[]);
+      setTeam(deduplicarYannelys((data || []) as EquipoMemberGlobal[]));
     } catch (e: any) {
       setError(friendlyNetworkMessage(e, 'Error al cargar equipo global'));
     } finally {
@@ -1227,7 +1248,14 @@ function EquipoPreview({
         </span>
       );
     }
-    if (estado === 'en proceso' || estado == null) {
+    if (estado == null) {
+      return (
+        <span className="chip slate" title="Aceptado">
+          Aceptado
+        </span>
+      );
+    }
+    if (estado === 'en proceso') {
       return (
         <span className="chip slate" title="En progreso">
           En progreso
@@ -2636,9 +2664,9 @@ function GlobalSection() {
               .then(() => undefined)
               .catch((e) => console.error('Error auto-activando', cambio.nombre, e))
           );
-        } else if (cambio.estadoSugerido === 'debe entregar headmount') {
+        } else if (cambio.estadoSugerido === 'inactivo') {
           promises.push(
-            Promise.resolve(supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'debe entregar headmount' }))
+            Promise.resolve(supabase.rpc('rpc_set_agente_estado', { p_nombre: cambio.nombre, p_estado: 'inactivo' }))
               .catch((e) => console.error('Error auto-desactivando', cambio.nombre, e))
           );
         }
@@ -3609,7 +3637,7 @@ function GlobalSection() {
                 <div key={c.nombre} style={{ padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
                   <b>{nombreVisible(c.nombre)}</b>
                   <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--text-3)' }}>
-                    {c.estadoSugerido === 'activo' ? '✅ Activo' : '⚠️ Debe entregar headmount'}
+                    {c.estadoSugerido === 'activo' ? 'Activo' : 'Inactivo'}
                   </span>
                   <span style={{ marginLeft: 8, fontSize: 11, color: 'var(--text-3)', display: 'block', marginTop: 2 }}>
                     {c.razon}

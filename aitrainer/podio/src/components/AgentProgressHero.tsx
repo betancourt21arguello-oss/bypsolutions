@@ -3,6 +3,7 @@ import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, Flas
 import { EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
+import TierBadge from "./TierBadge";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
@@ -130,6 +131,7 @@ export default function AgentProgressHero({
             >
               <Cpu className="w-3 h-3" /> {lvl.name}
             </span>
+            <TierBadge tier={member.tier} size="md" />
             {refInfo.count > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
                 +{refInfo.count} ref (${refInfo.bonus})

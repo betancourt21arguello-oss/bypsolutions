@@ -3,6 +3,7 @@ import { EquipoMember } from "../types";
 import { getVisualLevelColor } from "../utils/compensation";
 import { nombreCorto, getHorasMes } from "../utils/neon";
 import { inicialesNombre } from "../utils/nombre";
+import TierBadge from "./TierBadge";
 
 interface AgentRankCardProps {
   member: EquipoMember;
@@ -77,12 +78,15 @@ export default function AgentRankCard({
 
         {/* CENTRO: Nombre corto y nombre del Supervisor en texto diminuto (text-xs text-gray-400) */}
         <div className="min-w-0 pr-2">
-          <div
-            className={`font-semibold text-sm truncate ${
-              isCurrentAgent ? "text-white" : "text-slate-800"
-            }`}
-          >
-            {shortName}
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`font-semibold text-sm truncate ${
+                isCurrentAgent ? "text-white" : "text-slate-800"
+              }`}
+            >
+              {shortName}
+            </span>
+            <TierBadge tier={member.tier} />
           </div>
           <div className="text-xs text-gray-400 truncate">
             {member.supervisor || "Comunidad ByP"}

@@ -1,3 +1,5 @@
+export type MemberTier = 1 | 2;
+
 export interface EquipoMember {
   nombre: string;
   horas_aprobadas: string | null;
@@ -7,6 +9,7 @@ export interface EquipoMember {
   updated_at?: string;
   suppervisot_id?: string | null;
   prev_month?: string | null;
+  tier?: MemberTier;
   /**
    * Racha y meta del mes calculadas en el cliente desde las horas REALES por
    * dia de `daily_podio` (NUNCA vienen de Supabase como un campo). Se adjuntan

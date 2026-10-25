@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { EquipoMember, ReferralStat } from "../types";
 import { getNeonLevel, getPago, getReferralBonus, getHorasMes, fmt, nombreCorto } from "../utils/neon";
 import { inicialesNombre } from "../utils/nombre";
+import TierBadge from "./TierBadge";
 
 interface PodiumSpotlightProps {
   members: EquipoMember[];
@@ -114,9 +115,12 @@ export default function PodiumSpotlight({
           <span className="text-xs sm:text-sm font-black text-slate-800 line-clamp-1">
             {shortName}
           </span>
-          <span className="text-[10px] text-slate-400 line-clamp-1">
-            {member.supervisor || "Comunidad ByP"}
-          </span>
+          <div className="flex min-w-0 items-center justify-center gap-1">
+            <TierBadge tier={member.tier} />
+            <span className="truncate text-[10px] text-slate-400">
+              {member.supervisor || "Comunidad ByP"}
+            </span>
+          </div>
         </div>
 
         {/* INGRESO TOTAL DESTACADO (Horas + Referidos) */}

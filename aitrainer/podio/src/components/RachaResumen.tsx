@@ -3,6 +3,7 @@ import { Flame, Timer, CheckCircle2, AlertTriangle, Users, FlaskConical, XCircle
 import { EquipoMember } from "../types";
 import { META_SEMANAL_HORAS, VERDES_META_MES, fechaCorta } from "../utils/racha";
 import { nombreCorto } from "../utils/neon";
+import TierBadge from "./TierBadge";
 
 interface RachaResumenProps {
   members: EquipoMember[];
@@ -252,11 +253,15 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           {conProyectado.length > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-emerald-700 leading-snug">
               {conProyectado.length} cerrarían la semana en verde al aprobar su QC:{" "}
-              {conProyectado
-                .slice(0, 6)
-                .map((m) => nombreCorto(m.nombre))
-                .join(", ")}
-              {conProyectado.length > 6 ? ` +${conProyectado.length - 6}` : ""}
+              <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                {conProyectado.slice(0, 6).map((m) => (
+                  <span key={m.nombre} className="inline-flex items-center gap-1 whitespace-nowrap">
+                    {nombreCorto(m.nombre)}
+                    <TierBadge tier={m.tier} />
+                  </span>
+                ))}
+                {conProyectado.length > 6 ? ` +${conProyectado.length - 6}` : ""}
+              </span>
             </p>
           )}
         </div>
@@ -275,6 +280,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
                 className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2 py-1"
               >
                 {nombreCorto(m.nombre)}
+                <TierBadge tier={m.tier} />
                 <span className="font-mono text-amber-600">
                   −{(m.racha?.faltanSemana ?? 0).toFixed(1)}h
                 </span>

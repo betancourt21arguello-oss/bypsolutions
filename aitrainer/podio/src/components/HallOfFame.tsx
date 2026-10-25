@@ -4,6 +4,7 @@ import { Crown, ChevronDown, CheckCircle2, XCircle, Users } from "lucide-react";
 import { EquipoMember, ReferralStat } from "../types";
 import { getNeonLevel, getPago, getIngresoTotal, getReferralBonus, getHorasMes, fmt, nombreCorto } from "../utils/neon";
 import { inicialesNombre } from "../utils/nombre";
+import TierBadge from "./TierBadge";
 
 interface HallOfFameProps {
   members: EquipoMember[];
@@ -108,8 +109,9 @@ export default function HallOfFame({
             </motion.span>
           </div>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-black text-slate-900 truncate">
-              {nombreCorto(leader.member.nombre)}
+            <div className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+              <span className="truncate">{nombreCorto(leader.member.nombre)}</span>
+              <TierBadge tier={leader.member.tier} />
             </div>
             <div className="text-xs text-slate-500">
               Célula {leader.member.supervisor || "Comunidad ByP"} · #1 en Ingresos
@@ -213,6 +215,7 @@ export default function HallOfFame({
                     }`}
                   >
                     {nombreCorto(item.member.nombre)}{" "}
+                    <TierBadge tier={item.member.tier} className="ml-0.5" />
                     {isMe && (
                       <span className="text-[9.5px] font-black text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded-full ml-1">
                         TÚ
