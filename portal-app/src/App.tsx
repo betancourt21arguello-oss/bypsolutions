@@ -667,7 +667,7 @@ export default function App() {
               {!sidebarCollapsed && (
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden">
-                    <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+                    <img src="/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
                   </div>
                   <span className="font-bold text-base" style={{ color: 'var(--text)' }}>Recruiters Portal</span>
                 </div>
@@ -723,7 +723,7 @@ export default function App() {
             <header className="topbar lg:hidden">
               <div className="brand">
                 <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-                  <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+                  <img src="/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
                 </div>
                 <b>ByP Solutions</b>
               </div>
@@ -823,7 +823,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center mb-4">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden">
-                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
+                <img src="/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
               </div>
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
@@ -1011,7 +1011,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
         <div className="max-w-md text-center">
           <div className="mb-6">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden mx-auto">
-              <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
+              <img src="/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">ByP Solutions</h2>
@@ -5005,7 +5005,7 @@ const loadReferidos = async () => {
       <header className="topbar lg:hidden">
         <div className="brand">
           <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+            <img src="/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
           </div>
           <b>ByP Solutions</b>
         </div>
@@ -5021,7 +5021,7 @@ const loadReferidos = async () => {
       <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+            <img src="/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
           </div>
           <span className="font-bold text-lg" style={{ color: 'var(--text)' }}>Portal de Afiliados</span>
         </div>
