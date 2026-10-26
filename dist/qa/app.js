@@ -45,26 +45,31 @@
     if (body !== undefined) opts.body = JSON.stringify(body);
     return fetch(API + url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.status === 401) askToken(j.error || 'token invalido o ausente');
+        if (r.status === 401) showTokenForm(j.error || 'token invalido o ausente');
         return { status: r.status, ok: r.ok, data: j, headers: r.headers };
       });
     });
   }
 
-  function askToken(msg) {
-    if (window.__qaTokenAsked) return;
-    window.__qaTokenAsked = true;
-    var t = window.prompt(
-      'La API pide un token de operador.\n\n' + (msg || '') + '\n\nToken:',
-      TOKEN
-    );
-    if (t) {
-      TOKEN = t.trim();
-      sessionStorage.setItem('qa_token', TOKEN);
-      window.location.reload();
-    } else {
-      window.__qaTokenAsked = false;
+  function showTokenForm(msg) {
+    var panel = $('qa-auth');
+    if (!panel) return;
+    panel.hidden = false;
+    $('qa-auth-status').textContent = TOKEN ? 'El token guardado no es válido. Revísalo o reemplázalo.' : (msg || 'Se requiere un token de operador.');
+    $('qa-token').value = TOKEN;
+    $('c-error').hidden = true;
+    $('c-go').disabled = true;
+  }
+
+  function saveToken() {
+    var token = $('qa-token').value.trim();
+    if (!token) {
+      $('qa-auth-status').textContent = 'Ingresa el token de operador.';
+      return;
     }
+    TOKEN = token;
+    sessionStorage.setItem('qa_token', TOKEN);
+    window.location.reload();
   }
 
   function loadCapabilities() {
@@ -107,6 +112,10 @@
         $('c-go').disabled = false;
         if (!r.ok) {
           $('c-status').textContent = '';
+          if (r.status === 401) {
+            $('c-go').disabled = true;
+            return;
+          }
           showError(r.data.error || 'La consulta fallo.');
           return;
         }
@@ -190,6 +199,8 @@
   }
 
   function wire() {
+    $('qa-token-submit').onclick = saveToken;
+    $('qa-token').onkeydown = function (e) { if (e.key === 'Enter') saveToken(); };
     $('c-go').onclick = runQuery;
     $('c-clear').onclick = function () {
       $('c-email').value = ''; $('c-pass').value = ''; $('c-label').value = '';
@@ -230,6 +241,8 @@
     return request('GET', '/stats');
   }).then(function (r) {
     if (r.ok) {
+      $('qa-auth').hidden = true;
+      $('c-go').disabled = false;
       $('stamp').className = 'pill ok';
       $('stamp').textContent = 'API lista';
       if (r.headers) {
@@ -239,14 +252,9 @@
     } else if (r.status === 401) {
       $('stamp').className = 'pill warn';
       $('stamp').textContent = 'pide token';
-      var box = $('c-error');
-      box.hidden = false;
-      box.innerHTML = '<b>Falta el token del operador.</b> La API pide un token para poder usarse. ' +
-        'El navegador te lo va a pedir arriba; si no aparece, recarga la pagina.<br><br>' +
-        'El token esta en <span class="mono">scripts/firebaseai/qa/.qa-token</span> en el equipo ' +
-        'donde corre el portal (se genera con ' +
-        '<span class="mono">node scripts/firebaseai/qa/set-secrets.cjs</span>).';
+      $('c-status').textContent = '';
       $('c-go').disabled = true;
+      showTokenForm(r.data.error || 'Se requiere un token de operador.');
     } else {
       offline();
     }
@@ -255,6 +263,7 @@
   });
 
   function offline() {
+    $('qa-auth').hidden = true;
     $('stamp').className = 'pill bad';
     $('stamp').textContent = 'sin servidor';
     var box = $('c-error');

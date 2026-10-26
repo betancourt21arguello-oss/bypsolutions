@@ -105,7 +105,9 @@
 /qa/styles.css /qa/styles.css 200
 # Portal admin (gestion de tokens) en /qa/admin/.
 /qa/admin/app.js /qa/admin/app.js 200
-/qa/admin /qa/admin/ 200
+# Sin la barra final, los assets relativos se resuelven contra /qa/ y el
+# admin carga la app de cuenta o /styles.css. Redirigir al canonico.
+/qa/admin /qa/admin/ 301
 /qa/admin/* /qa/admin/ 200
 # UI del portal: sirve el archivo real si existe (app.js, styles.css...) y
 # /qa/ cae en su index.html. Debe ir despues de las reglas de /qa/admin/.

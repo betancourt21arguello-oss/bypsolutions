@@ -29,26 +29,29 @@
     if (body !== undefined) opts.body = JSON.stringify(body);
     return fetch(API + url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.status === 401) askToken(j.error || 'token invalido o ausente');
+        if (r.status === 401) showTokenForm(j.error || 'token invalido o ausente');
         return { status: r.status, ok: r.ok, data: j, headers: r.headers };
       });
     });
   }
 
-  function askToken(msg) {
-    if (window.__qaTokenAsked) return;
-    window.__qaTokenAsked = true;
-    var t = window.prompt(
-      'La API pide un token de operador.\n\n' + (msg || '') + '\n\nToken:',
-      TOKEN
-    );
-    if (t) {
-      TOKEN = t.trim();
-      sessionStorage.setItem('qa_token', TOKEN);
-      window.location.reload();
-    } else {
-      window.__qaTokenAsked = false;
+  function showTokenForm(msg) {
+    var panel = $('qa-auth');
+    if (!panel) return;
+    panel.hidden = false;
+    $('qa-auth-status').textContent = TOKEN ? 'El token guardado no es válido. Revísalo o reemplázalo.' : (msg || 'Se requiere un token de administrador.');
+    $('qa-token').value = TOKEN;
+  }
+
+  function saveToken() {
+    var token = $('qa-token').value.trim();
+    if (!token) {
+      $('qa-auth-status').textContent = 'Ingresa el token de administrador.';
+      return;
     }
+    TOKEN = token;
+    sessionStorage.setItem('qa_token', TOKEN);
+    window.location.reload();
   }
 
   function maskToken(t) {
@@ -133,6 +136,8 @@
   }
 
   function wire() {
+    $('qa-token-submit').onclick = saveToken;
+    $('qa-token').onkeydown = function (e) { if (e.key === 'Enter') saveToken(); };
     $('t-go').onclick = function () {
       var name = $('t-name').value.trim();
       var token = $('t-token').value.trim() || null;
@@ -183,6 +188,7 @@
     return request('GET', '/stats');
   }).then(function (r) {
     if (r.ok) {
+      $('qa-auth').hidden = true;
       $('stamp').className = 'pill ok';
       $('stamp').textContent = 'API lista';
     } else if (r.status === 401) {
@@ -196,6 +202,7 @@
   });
 
   function offline() {
+    $('qa-auth').hidden = true;
     $('stamp').className = 'pill bad';
     $('stamp').textContent = 'sin servidor';
     var box = $('t-error');

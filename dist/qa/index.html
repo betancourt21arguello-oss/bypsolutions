@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="/qa/styles.css" />
 </head>
 <body>
   <div class="wrap">
@@ -29,6 +29,15 @@
       <div id="view-cuenta" class="view">
         <div class="card glass">
           <h2>Consultar una cuenta de Minute</h2>
+          <div id="qa-auth" class="alert warn" hidden>
+            <b>Acceso protegido.</b> Introduce el token de operador para continuar.
+            <div class="toolbar">
+              <input type="password" id="qa-token" placeholder="Token de operador" autocomplete="off" />
+              <button class="btn primary" id="qa-token-submit">Ingresar</button>
+              <span id="qa-auth-status" class="muted"></span>
+            </div>
+            <div class="muted">El token está en <span class="mono">scripts/firebaseai/qa/.qa-token</span> en el equipo donde se configuró el portal.</div>
+          </div>
           <div class="form-grid">
             <label>Correo de Minute<input type="email" id="c-email" placeholder="usuario@organizacion.com" autocomplete="username" /></label>
             <label>Clave<input type="password" id="c-pass" placeholder="••••••••" autocomplete="current-password" /></label>
@@ -65,6 +74,6 @@
       </div>
     </div>
   </div>
-  <script src="./app.js"></script>
+  <script src="/qa/app.js"></script>
 </body>
 </html>
