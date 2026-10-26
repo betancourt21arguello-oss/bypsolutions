@@ -77,7 +77,7 @@ export default function CandidateRegistration({ onBackToLogin }: { onBackToLogin
           </button>
         )}
         <div className='text-center mb-8'>
-          <img src="/logo.png" alt='ByP Solutions' className='mx-auto h-14 w-auto mb-4' />
+          <img src="/portal-app/logo.png" alt='ByP Solutions' className='mx-auto h-14 w-auto mb-4' />
           <h1 className='text-3xl font-bold text-slate-900'>ByP Solutions</h1>
           <p className='text-slate-500 mt-2'>Registro de Candidatos</p>
           <div className='mt-4 flex items-center justify-center gap-2'>
