@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-10-24T13:30:38.015Z",
+ "generatedAt": "2026-10-26T10:26:09.100Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-10-24T13:30:38.044Z",
+   "collectedAt": "2026-10-26T10:26:09.139Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -445,7 +445,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-24T13:31:15.528Z",
+     "collectedAt": "2026-10-26T10:26:13.261Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -537,7 +537,7 @@
       },
       {
        "id": "1dc3d764-7434-4b62-a604-39c44cc9f82e",
-       "name": "Camping Setup & Teardown",
+       "name": "Camping Setup & Teardown (Outdoors)",
        "description": "Assemble and stake a tent from its bag, then take it down and repack it.",
        "categories": [
         "Outdoor & Yard"
@@ -1972,7 +1972,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-24T13:31:47.415Z",
+     "collectedAt": "2026-10-26T10:26:16.286Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2086,7 +2086,7 @@
       },
       {
        "id": "1dc3d764-7434-4b62-a604-39c44cc9f82e",
-       "name": "Camping Setup & Teardown",
+       "name": "Camping Setup & Teardown (Outdoors)",
        "description": "Assemble and stake a tent from its bag, then take it down and repack it.",
        "categories": [
         "Outdoor & Yard"
@@ -3653,7 +3653,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-24T13:31:54.448Z",
+     "collectedAt": "2026-10-26T10:26:20.816Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -3767,7 +3767,7 @@
       },
       {
        "id": "1dc3d764-7434-4b62-a604-39c44cc9f82e",
-       "name": "Camping Setup & Teardown",
+       "name": "Camping Setup & Teardown (Outdoors)",
        "description": "Assemble and stake a tent from its bag, then take it down and repack it.",
        "categories": [
         "Outdoor & Yard"
@@ -5282,7 +5282,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-10-24T13:32:05.966Z",
+   "collectedAt": "2026-10-26T10:26:23.863Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -5387,7 +5387,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-24T13:32:08.353Z",
+     "collectedAt": "2026-10-26T10:26:27.846Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
