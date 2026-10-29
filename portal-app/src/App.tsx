@@ -498,9 +498,14 @@ function useComisionesEstimadas(
   const horasResidencial = regularTeam.reduce((sum, m) => sum + parseHoras(m.horas_aprobadas), 0);
   const montoResidencial = horasResidencial * 0.30;
 
+  // Los supervisores (rol en la tabla `recruiters`) cobran en Comercial desde
+  // la hora 1 a $0.70/h. El umbral de 51 h del bono por referidos NO se les
+  // aplica: ese umbral solo rige para el bono de la empresa referida.
+  const TARIFA_COMERCIAL = 0.70;
+
   if (bonusDisponible) {
     const horasComercial = bonusReferidos.reduce((sum, row) => sum + row.horasMes, 0);
-    const montoComercial = bonusReferidos.reduce((sum, row) => sum + row.bonoUsd, 0);
+    const montoComercial = horasComercial * TARIFA_COMERCIAL;
     return { montoResidencial, montoComercial, horasResidencial, horasComercial };
   }
 
@@ -513,19 +518,12 @@ function useComisionesEstimadas(
     }
   }
   const empresas = [...porEmpresa.values()];
-  const usaRpc = empresas.some(
-    (a) => a.empresa_total_horas != null || a.bono_usd != null
-  );
   const horasComercial = empresas.reduce((sum, a) => {
     const horas = Number(a.empresa_total_horas ?? a.horas_mes ?? 0) || 0;
     return sum + horas;
   }, 0);
-  const montoComercial = usaRpc
-    ? empresas.reduce((sum, a) => sum + (Number(a.bono_usd) || 0), 0)
-    : empresas.reduce((sum, a) => {
-        const horas = Number(a.empresa_total_horas ?? a.horas_mes ?? 0) || 0;
-        return sum + (horas > 51 ? horas * 0.7 : 0);
-      }, 0);
+  // Comercial para supervisores: $0.70/h desde la hora 1 (sin umbral de 51 h).
+  const montoComercial = horasComercial * TARIFA_COMERCIAL;
 
   return { montoResidencial, montoComercial, horasResidencial, horasComercial };
 }
@@ -2149,7 +2147,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
           <div className="comision-item">
             <div className="label">Comercial</div>
             <div className="monto">${comisiones.montoComercial.toFixed(2)}</div>
-            <div className="detalle">{comisiones.horasComercial.toFixed(2)} h referidas · $0.70/h al superar 51 h</div>
+            <div className="detalle">{comisiones.horasComercial.toFixed(2)} h × $0.70 (desde la hora 1)</div>
           </div>
         </div>
       </div>
