@@ -98,13 +98,14 @@ export default function App() {
     setErrorEnv(null);
 
     try {
-      // Limpiar recruits que ya alcanzaron ≥100h (acumulativo)
-      await cleanupReferrals();
+      const recruitsPromise = cleanupReferrals()
+        .then(() => fetchRecruitsFromSupabase())
+        .catch(() => [] as Recruit[]);
 
       const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows] =
         await Promise.all([
           fetchMembersFromSupabase(),
-          fetchRecruitsFromSupabase().catch(() => [] as Recruit[]),
+          recruitsPromise,
           fetchDailyPodio(),
           fetchPodioMes(),
           fetchPodioSemanal(),
@@ -250,11 +251,25 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F6F9FF] flex items-center justify-center">
-        <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-bounce" />
-          <div className="w-2.5 h-2.5 rounded-full bg-violet-500 animate-bounce [animation-delay:0.15s]" />
-          <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-bounce [animation-delay:0.3s]" />
+      <div className="min-h-screen bg-[#F6F9FF]">
+        <header className="bg-white border-b border-blue-100 shadow-xs">
+          <div className="max-w-[560px] mx-auto px-4 py-3 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-xs">
+              <img src="./logo.webp" alt="Comunidad ByP" width={40} height={40} className="w-full h-full object-contain" />
+            </div>
+            <div>
+              <h1 className="text-base font-black tracking-tight text-slate-900 leading-none">Comunidad ByP</h1>
+              <span className="text-[10px] font-bold text-blue-600">Dashboard Gamificado</span>
+            </div>
+          </div>
+        </header>
+        <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center gap-3">
+          <div className="flex items-center gap-2" aria-hidden="true">
+            <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-bounce" />
+            <div className="w-2.5 h-2.5 rounded-full bg-violet-500 animate-bounce [animation-delay:0.15s]" />
+            <div className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-bounce [animation-delay:0.3s]" />
+          </div>
+          <p role="status" className="text-xs font-medium text-slate-500">Sincronizando productividad…</p>
         </div>
         <ServiceWorkerUpdate />
       </div>
@@ -275,8 +290,10 @@ export default function App() {
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-xs">
                 <img
-                  src="https://bypsolutionsbpo.com/img/logo.png"
+                  src="./logo.webp"
                   alt="Comunidad ByP"
+                  width={40}
+                  height={40}
                   className="w-full h-full object-contain"
                 />
               </div>
