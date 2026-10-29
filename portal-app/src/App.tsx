@@ -3,7 +3,7 @@ import CandidateRegistration from './components/CandidateRegistration/CandidateR
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
-import { useBonusReferidos } from './hooks/useBonusReferidos';
+import { useBonusReferidos, type BonusReferido } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
 import ReferralBonusDashboard from './components/ReferralBonusDashboard';
 import { InstallPWA } from './components/InstallPWA';
@@ -473,24 +473,20 @@ function useAsesoresComercialesAsignados(recruiterId: string | undefined) {
   return { data, loading, error };
 }
 
-/**
- * Comisiones estimadas del supervisor (mes en curso).
- *   - Residencial: regularTeam.horas_aprobadas × $0.30
- *   - Comercial:   horas del MES de las empresas asignadas, con el bono de
- *                  $0.70/h una vez superadas 51 h.
- *
- * IMPORTANTE (multi-asesor): `empresa_total_horas` y `bono_usd` son de EMPRESA y
- * vienen repetidos en la fila de cada asesor. Se deduplica por `empresa_id`
- * antes de sumar; sin eso, una empresa con 3 asesores triplicaria su pago.
- * Antes se sumaba `total_horas`, que ademas es una ventana de 14 dias y no el
- * acumulado del mes.
- */
 function useComisionesEstimadas(
   regularTeam: EquipoMember[],
-  asesoresAsignados: AsesorComercialAsignado[]
+  asesoresAsignados: AsesorComercialAsignado[],
+  bonusReferidos: BonusReferido[],
+  bonusDisponible: boolean
 ) {
   const horasResidencial = regularTeam.reduce((sum, m) => sum + parseHoras(m.horas_aprobadas), 0);
   const montoResidencial = horasResidencial * 0.30;
+
+  if (bonusDisponible) {
+    const horasComercial = bonusReferidos.reduce((sum, row) => sum + row.horasMes, 0);
+    const montoComercial = bonusReferidos.reduce((sum, row) => sum + row.bonoUsd, 0);
+    return { montoResidencial, montoComercial, horasResidencial, horasComercial };
+  }
 
   const porEmpresa = new Map<string, AsesorComercialAsignado>();
   for (const a of asesoresAsignados) {
@@ -501,18 +497,13 @@ function useComisionesEstimadas(
     }
   }
   const empresas = [...porEmpresa.values()];
-
   const usaRpc = empresas.some(
     (a) => a.empresa_total_horas != null || a.bono_usd != null
   );
-
   const horasComercial = empresas.reduce((sum, a) => {
     const horas = Number(a.empresa_total_horas ?? a.horas_mes ?? 0) || 0;
     return sum + horas;
   }, 0);
-
-  // Si la RPC nueva responde, el bono viene ya resuelto (umbral + redondeo).
-  // Si no, se aplica la regla en el cliente para no perder el numero.
   const montoComercial = usaRpc
     ? empresas.reduce((sum, a) => sum + (Number(a.bono_usd) || 0), 0)
     : empresas.reduce((sum, a) => {
@@ -1709,9 +1700,14 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   // Comercio abierto en el portal de detalles (clic en el nombre).
   const [comercioAbierto, setComercioAbierto] = useState<AsesorComercialAsignado | null>(null);
   // Bono por referidos: una fila por empresa referida por este supervisor.
-  const { rows: bonusReferidos } = useBonusReferidos(user.id);
+  const { rows: bonusReferidos, ok: bonusDisponible } = useBonusReferidos(user.id);
 
-  const comisiones = useComisionesEstimadas(regularTeam, asesoresAsignados);
+  const comisiones = useComisionesEstimadas(
+    regularTeam,
+    asesoresAsignados,
+    bonusReferidos,
+    bonusDisponible
+  );
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
@@ -1936,7 +1932,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
           <div className="comision-item">
             <div className="label">Comercial</div>
             <div className="monto">${comisiones.montoComercial.toFixed(2)}</div>
-            <div className="detalle">{comisiones.horasComercial.toFixed(2)} h × $0.70</div>
+            <div className="detalle">{comisiones.horasComercial.toFixed(2)} h referidas · $0.70/h al superar 51 h</div>
           </div>
         </div>
       </div>
