@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import {
   supabase,
   HAS_SUPABASE,
+  checkMinuteEmail,
   saveApplication,
   savePaymentMethodOnApply,
   sha256Hex,
@@ -367,7 +368,7 @@ export default function App() {
   /** Postulacion previa hallada por cedula, si la hubo. */
   const [cedulaHit, setCedulaHit] = useState<RecruitRecord | null>(null);
   /** Lead del quiz hallado por cedula (cuando no hay postulacion en recruits). */
-  const [quizHit, setQuizHit] = useState<QuizLead | null>(null);
+  const [, setQuizHit] = useState<QuizLead | null>(null);
   /**
    * La cedula tiene datos pero `empowerlink_account_created_at` esta en NULL:
    * le falta la segunda parte. Se le lleva directo a la pantalla de EmpowerLink
@@ -406,6 +407,12 @@ export default function App() {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [emailBlocked, setEmailBlocked] = useState(false);
+  /** Resultado de la detección pasiva de Minute para el correo verificado. */
+  const [minuteCheck, setMinuteCheck] = useState<{
+    found: boolean | null;
+    source: string;
+    checkedAt: string | null;
+  }>({ found: null, source: "unknown", checkedAt: null });
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -739,12 +746,18 @@ export default function App() {
     setEmailNotice(null);
     setEmailBlocked(false);
     setError(null);
+    setMinuteCheck({ found: null, source: "unknown", checkedAt: null });
 
-    const binding = await checkEmailCedulaBinding(
-      supabase,
-      correo,
-      form.step0_cedula.replace(/\D/g, "")
-    );
+    const [binding, minute] = await Promise.all([
+      checkEmailCedulaBinding(
+        supabase,
+        correo,
+        form.step0_cedula.replace(/\D/g, "")
+      ),
+      // No bloquea: solo alimenta el aviso y las columnas minute_* del recluta.
+      checkMinuteEmail(correo),
+    ]);
+    setMinuteCheck(minute);
 
     update({ step1_email: correo, step2_email: correo });
 
@@ -1111,6 +1124,9 @@ export default function App() {
         localStorage.setItem(applicationStorageKey, recruitId);
         applicationIdRef.current = recruitId;
         setApplicationId(recruitId);
+        // Persistir minute_account_found en el recluta recién creado. No se
+        // espera: si falla, el flujo continúa y el reclutador verá "sin dato".
+        void checkMinuteEmail(form.step2_email.trim() || form.step1_email, recruitId);
         return true;
       }
 
@@ -1121,6 +1137,7 @@ export default function App() {
       localStorage.setItem(applicationStorageKey, savedId);
       applicationIdRef.current = savedId;
       setApplicationId(savedId);
+      void checkMinuteEmail(form.step2_email.trim() || form.step1_email, savedId);
       return true;
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
@@ -1740,6 +1757,7 @@ export default function App() {
                   update({ step1_email: e.target.value });
                   setEmailNotice(null);
                   setEmailBlocked(false);
+                  setMinuteCheck({ found: null, source: "unknown", checkedAt: null });
                 }}
               />
               <button
@@ -1779,6 +1797,23 @@ export default function App() {
                 }
               >
                 {emailNotice}
+              </div>
+            )}
+
+            {minuteCheck.found === true && !emailBlocked && (
+              <div
+                className="mt-3 p-3 rounded-xl text-sm"
+                role="status"
+                aria-live="polite"
+                style={{
+                  background: "rgba(217,119,6,0.10)",
+                  border: "1px solid rgba(217,119,6,0.30)",
+                  color: "#92400e",
+                }}
+              >
+                <strong>Ese correo ya tiene actividad en Minute.</strong> Puedes continuar; un
+                supervisor revisará tu caso para evitar registros duplicados. Si ya perteneces a
+                otro equipo, indícalo a tu reclutador.
               </div>
             )}
 

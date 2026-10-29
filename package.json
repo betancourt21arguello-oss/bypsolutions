@@ -23,6 +23,7 @@
     "test:migration:headmount": "node scripts/_test_migration_headmount.mjs",
     "test:migration:checkin": "node scripts/_test_migration_checkin.mjs",
     "test:migration:step8": "node scripts/_test_migration_step8.mjs",
+    "test:migration:minute": "node scripts/_test_migration_minute_account_found.mjs",
     "test:storage:upsert": "node scripts/_test_storage_upsert_rls.mjs",
     "probe:storage:headmount": "node scripts/_probe_headmount_upload.mjs",
     "verify:contract:live": "node scripts/_verify_contract_sign_e2e.mjs",

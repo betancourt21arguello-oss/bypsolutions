@@ -32,6 +32,7 @@ import {
 import { DeviceBlocked, DeviceChecking } from "@/components/quiz/device-guard";
 import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/schedule";
 import {
+  checkMinuteEmailClient,
   insertAitrainerLeadClient,
   insertHeadmountPropioRow,
   type AitrainerClientRow,
@@ -119,6 +120,8 @@ export default function QuizApp() {
   const [answers, setAnswers] = useState<Answers>(DEFAULTS);
   const [rethink, setRethink] = useState(false);
   const [leadName, setLeadName] = useState("");
+  /** El correo ya tenía actividad en Minute; se muestra un aviso no bloqueante. */
+  const [minuteAccountFound, setMinuteAccountFound] = useState(false);
   /** Estado del filtro estricto del paso 1 (verificación del equipo real). */
   const [guard, setGuard] = useState<Guard>({ kind: "idle" });
   /** Pista del equipo detectado: "Parece que estás en un iPhone…". */
@@ -259,6 +262,11 @@ export default function QuizApp() {
       .map((d) => DAY_LABELS[d].label)
       .join(", ");
 
+    // Detección pasiva: ¿este correo ya grabó en Minute? Si falla, se guarda
+    // `null` y el lead sigue su curso; nunca se bloquea el quiz por esto.
+    const minute = await checkMinuteEmailClient(email);
+    setMinuteAccountFound(minute.found === true);
+
     const respuestasQuiz = {
       telefono: answers.phone || null,
       reside_venezuela: answers.venezuela ?? true,
@@ -285,6 +293,9 @@ export default function QuizApp() {
       // Paso 10 · si ya tiene su propio headmount
       headmount_propio: answers.headmountPropio ?? false,
       fit_score: plan.score,
+      minute_account_found: minute.found,
+      minute_account_source: minute.source,
+      minute_checked_at: minute.checkedAt,
       fecha_envio: new Date().toISOString(),
     };
 
@@ -313,6 +324,15 @@ export default function QuizApp() {
       actividades: answers.activities,
       plan_semanal: plan,
       respuestas_quiz: respuestasQuiz,
+      // Solo se escriben si la comprobación fue concluyente. Así el quiz sigue
+      // guardando el lead aunque la migración de columnas aún no esté aplicada.
+      ...(minute.found !== null
+        ? {
+            minute_account_found: minute.found,
+            minute_account_source: minute.source,
+            minute_checked_at: minute.checkedAt,
+          }
+        : {}),
       origen: "quiz-aitrainer",
       created_at: new Date().toISOString(),
     };
@@ -396,7 +416,7 @@ export default function QuizApp() {
   if (screen === "success" && plan) {
     return (
       <QuizShell onRestart={restart}>
-        <ScheduleView plan={plan} name={leadName} />
+        <ScheduleView plan={plan} name={leadName} minuteAccountFound={minuteAccountFound} />
       </QuizShell>
     );
   }

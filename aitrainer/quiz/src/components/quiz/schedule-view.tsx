@@ -20,7 +20,15 @@ const BLOCK_NAMES: Record<number, string> = {
   4: "Cierre",
 };
 
-export default function ScheduleView({ plan, name }: { plan: WeekPlan; name: string }) {
+export default function ScheduleView({
+  plan,
+  name,
+  minuteAccountFound = false,
+}: {
+  plan: WeekPlan;
+  name: string;
+  minuteAccountFound?: boolean;
+}) {
   const score = scoreLabel(plan.score);
 
   return (
@@ -41,6 +49,14 @@ export default function ScheduleView({ plan, name }: { plan: WeekPlan; name: str
           entrenen a la próxima generación de robótica doméstica.
         </p>
       </div>
+
+      {minuteAccountFound && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <strong>Ya tienes actividad en Minute.</strong> Tu correo aparece con grabaciones
+          previas. Un reclutador lo revisará antes de continuar; si ya perteneces a otro equipo,
+          indícalo por WhatsApp para evitar registros duplicados.
+        </div>
+      )}
 
       {/* Tarjetas de resumen */}
       <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-4">

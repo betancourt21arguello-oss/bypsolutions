@@ -41,6 +41,10 @@ export interface AitrainerClientRow {
   actividades?: unknown | null;
   plan_semanal?: unknown | null;
   respuestas_quiz?: unknown | null;
+  // Detección pasiva de Minute (RPC check_minute_email).
+  minute_account_found?: boolean | null;
+  minute_account_source?: string | null;
+  minute_checked_at?: string | null;
   origen?: string;
   created_at?: string;
 }
@@ -59,6 +63,59 @@ function getClientConfig(): { url: string; key: string } | null {
 
 export function isSupabaseClientConfigured(): boolean {
   return getClientConfig() !== null;
+}
+
+export interface MinuteCheckResult {
+  /** null = no se pudo comprobar; nunca se interpreta como "no existe". */
+  found: boolean | null;
+  source: string;
+  checkedAt: string | null;
+}
+
+/**
+ * Comprueba si el correo ya grabó en Minute usando el RPC
+ * `check_minute_email` (SECURITY DEFINER sobre minute_scrapper y minute_qa_*).
+ *
+ * Nunca lanza: si la comprobación falla, el lead se guarda igual con
+ * `found = null` y `source = "unknown"`.
+ */
+export async function checkMinuteEmailClient(email: string): Promise<MinuteCheckResult> {
+  const cfg = getClientConfig();
+  if (!cfg) return { found: null, source: "unknown", checkedAt: null };
+
+  const endpoint = `${cfg.url}/rest/v1/rpc/check_minute_email`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_email: email.trim().toLowerCase() }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) return { found: null, source: "unknown", checkedAt: null };
+
+    const data = (await res.json().catch(() => null)) as
+      | Array<{ found?: boolean | null; source?: string | null; checked_at?: string | null }>
+      | null;
+    const row = Array.isArray(data) ? data[0] : null;
+    if (!row) return { found: null, source: "unknown", checkedAt: null };
+
+    return {
+      found: typeof row.found === "boolean" ? row.found : null,
+      source: row.source ?? "unknown",
+      checkedAt: row.checked_at ?? null,
+    };
+  } catch {
+    return { found: null, source: "unknown", checkedAt: null };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 /** Inserta una fila en public."formulario-aitrainer" desde el navegador. Nunca lanza. */
