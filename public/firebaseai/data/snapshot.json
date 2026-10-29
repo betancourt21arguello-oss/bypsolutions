@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-10-28T13:52:57.841Z",
+ "generatedAt": "2026-10-29T13:30:02.972Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-10-28T13:52:57.911Z",
+   "collectedAt": "2026-10-29T13:30:02.978Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -446,7 +446,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-28T13:53:02.638Z",
+     "collectedAt": "2026-10-29T13:30:06.235Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -1973,7 +1973,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-28T13:53:06.298Z",
+     "collectedAt": "2026-10-29T13:30:09.229Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -3654,7 +3654,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-28T13:53:09.711Z",
+     "collectedAt": "2026-10-29T13:30:12.395Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -5283,7 +5283,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-10-28T13:53:13.212Z",
+   "collectedAt": "2026-10-29T13:30:15.093Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -5388,7 +5388,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-10-28T13:53:19.578Z",
+     "collectedAt": "2026-10-29T13:30:17.096Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
