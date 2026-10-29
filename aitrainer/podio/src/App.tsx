@@ -27,10 +27,10 @@ const RobotAvatar = lazy(() => import("./components/RobotAvatar"));
 const ReferralMiniCards = lazy(() => import("./components/ReferralMiniCards"));
 const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderboard"));
 const DuelArena = lazy(() => import("./components/DuelArena"));
-import { ArrowLeft, CheckCircle, Clock, Users } from "lucide-react";
+import { ArrowLeft, CheckCircle, Clock, Users, Search, X } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
-import { nombreVisible } from "./utils/nombre";
+import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { normalizarNombre } from "./utils/racha";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
@@ -80,6 +80,7 @@ export default function App() {
   const [showHistorial, setShowHistorial] = useState(false);
   const [achievementGridShown, setAchievementGridShown] = useState(false);
   const [showSupervisorLeaderboard, setShowSupervisorLeaderboard] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
   useEffect(() => {
@@ -269,56 +270,80 @@ export default function App() {
       </div>
 
       <header className="sticky top-0 z-40 bg-white border-b border-blue-100 shadow-xs">
-        <div className="max-w-[560px] mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-xs">
-              <img
-                src="https://bypsolutionsbpo.com/img/logo.png"
-                alt="Comunidad ByP"
-                className="w-full h-full object-contain"
-              />
+        <div className="max-w-[560px] mx-auto px-4 py-3">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-xs">
+                <img
+                  src="https://bypsolutionsbpo.com/img/logo.png"
+                  alt="Comunidad ByP"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div>
+                <h1 className="text-base font-black tracking-tight text-slate-900 leading-none">
+                  Comunidad ByP
+                </h1>
+                <span className="text-[10px] font-bold text-blue-600">
+                  Dashboard Gamificado
+                </span>
+              </div>
             </div>
-            <div>
-              <h1 className="text-base font-black tracking-tight text-slate-900 leading-none">
-                Comunidad ByP
-              </h1>
-              <span className="text-[10px] font-bold text-blue-600">
-                Dashboard Gamificado
-              </span>
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              <button
+                onClick={() => setShowHistorial((p) => !p)}
+                className={`text-[9px] font-bold px-2 py-1 rounded-full border transition-colors ${
+                  showHistorial
+                    ? "bg-amber-100 border-amber-200 text-amber-800"
+                    : "bg-slate-100 border-slate-200 text-slate-600"
+                }`}
+              >
+                {showHistorial ? "Ocultar historial" : "Historial"}
+              </button>
+
+              <button
+                onClick={() => setAchievementGridShown((p) => !p)}
+                className={`text-[9px] font-bold px-2 py-1 rounded-full border transition-colors ${
+                  achievementGridShown
+                    ? "bg-blue-100 border-blue-200 text-blue-800"
+                    : "bg-slate-100 border-slate-200 text-slate-600"
+                }`}
+              >
+                {achievementGridShown ? "Ocultar logros" : "Logros"}
+              </button>
+
+              <button
+                onClick={() => setShowSupervisorLeaderboard((p) => !p)}
+                className={`text-[9px] font-bold px-2 py-1 rounded-full border transition-colors ${
+                  showSupervisorLeaderboard
+                    ? "bg-purple-100 border-purple-200 text-purple-800"
+                    : "bg-slate-100 border-slate-200 text-slate-600"
+                }`}
+              >
+                {showSupervisorLeaderboard ? "Ocultar líderes" : "Líderes"}
+              </button>
             </div>
           </div>
-          <button
-            onClick={() => setShowHistorial((p) => !p)}
-            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
-              showHistorial
-                ? "bg-amber-100 border-amber-200 text-amber-800"
-                : "bg-slate-100 border-slate-200 text-slate-600"
-            }`}
-          >
-            {showHistorial ? "Ocultar historial" : "Ver historial de rachas"}
-          </button>
-
-          <button
-            onClick={() => setAchievementGridShown((p) => !p)}
-            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
-              achievementGridShown
-                ? "bg-blue-100 border-blue-200 text-blue-800"
-                : "bg-slate-100 border-slate-200 text-slate-600"
-            }`}
-          >
-            {achievementGridShown ? "Ocultar logros" : "Ver logros"}
-          </button>
-
-          <button
-            onClick={() => setShowSupervisorLeaderboard((p) => !p)}
-            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border transition-colors ${
-              showSupervisorLeaderboard
-                ? "bg-purple-100 border-purple-200 text-purple-800"
-                : "bg-slate-100 border-slate-200 text-slate-600"
-            }`}
-          >
-            {showSupervisorLeaderboard ? "Ocultar líderes" : "Ver líderes de supervisor"}
-          </button>
+          {!agentFromUrl && (
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar agente..."
+                className="w-full bg-slate-50 border border-slate-200 rounded-full pl-8 pr-8 py-1.5 text-xs font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-300/40 focus:border-blue-300 transition-all"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
@@ -515,7 +540,56 @@ export default function App() {
           </>
         ) : (
           <>
-            {members.length > 0 && (
+            {searchQuery && (
+              <section>
+                <div className="rounded-3xl bg-white border border-blue-100 p-4 shadow-[0_4px_24px_-10px_rgba(2,132,199,0.1)] space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Search className="w-4 h-4 text-blue-600" />
+                    <h3 className="text-sm font-black text-slate-900">
+                      Resultados de búsqueda
+                    </h3>
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {members.filter(m => coincideNombre(searchQuery, m.nombre)).length}
+                    </span>
+                  </div>
+                  {members.filter(m => coincideNombre(searchQuery, m.nombre)).length === 0 ? (
+                    <p className="text-xs text-slate-500 text-center py-4">
+                      No se encontraron agentes con "{searchQuery}"
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {members.filter(m => coincideNombre(searchQuery, m.nombre)).slice(0, 10).map((member) => (
+                        <button
+                          key={member.nombre}
+                          onClick={() => {
+                            openAgent(member.nombre);
+                            setSearchQuery("");
+                          }}
+                          className="w-full flex items-center justify-between rounded-2xl px-3 py-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-100 hover:border-blue-200 transition-all text-left"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 to-violet-500 flex items-center justify-center font-black text-white text-xs shrink-0">
+                              {inicialesNombre(member.nombre)}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-slate-800 truncate">
+                                {nombreVisible(member.nombre)}
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                {member.supervisor || "Comunidad ByP"}
+                              </div>
+                            </div>
+                          </div>
+                          <ArrowLeft className="w-3.5 h-3.5 text-slate-400 rotate-180 shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {members.length > 0 && !searchQuery && (
               <section>
                 <Suspense
                   fallback={
@@ -525,7 +599,7 @@ export default function App() {
                   }
                 >
                   <PodiumSpotlight
-                    members={members}
+                    members={searchQuery ? members.filter(m => coincideNombre(searchQuery, m.nombre)) : members}
                     referralStats={referralStats}
                     onSelectAgent={openAgent}
                   />
@@ -542,7 +616,7 @@ export default function App() {
                     </div>
                   }
                 >
-                  <RachaResumen members={members} />
+                  <RachaResumen members={searchQuery ? members.filter(m => coincideNombre(searchQuery, m.nombre)) : members} />
                 </Suspense>
               </section>
             )}
@@ -556,7 +630,7 @@ export default function App() {
                     </div>
                   }
                 >
-                  <HistorialRachasGrid members={members} />
+                  <HistorialRachasGrid members={searchQuery ? members.filter(m => coincideNombre(searchQuery, m.nombre)) : members} />
                 </Suspense>
               </section>
             )}
@@ -571,7 +645,7 @@ export default function App() {
                   }
                 >
                   <HallOfFame
-                    members={members}
+                    members={searchQuery ? members.filter(m => coincideNombre(searchQuery, m.nombre)) : members}
                     currentAgentName=""
                     referralStats={referralStats}
                     onSelectAgent={openAgent}
@@ -580,7 +654,7 @@ export default function App() {
               </section>
             )}
 
-            {members.length > 0 && (
+            {members.length > 0 && !searchQuery && (
               <section>
                 <Suspense
                   fallback={
@@ -594,7 +668,7 @@ export default function App() {
               </section>
             )}
 
-            {recruits.length > 0 && referralStats.length > 0 && (
+            {recruits.length > 0 && referralStats.length > 0 && !searchQuery && (
               <section>
                 <Suspense
                   fallback={
@@ -611,7 +685,7 @@ export default function App() {
               </section>
             )}
 
-            {members.length > 0 && referralStats.length > 0 && (
+            {members.length > 0 && referralStats.length > 0 && !searchQuery && (
               <section>
                 <Suspense
                   fallback={
@@ -628,7 +702,7 @@ export default function App() {
               </section>
             )}
 
-            {recruits.length > 0 && (
+            {recruits.length > 0 && !searchQuery && (
               <section>
                 <Suspense
                   fallback={
