@@ -65,6 +65,7 @@
 /aitrainer/podio/sw.js /aitrainer/podio/sw.js 200
 /aitrainer/podio/version.json /aitrainer/podio/version.json 200
 /aitrainer/podio/favicon.ico /aitrainer/podio/favicon.ico 200
+/aitrainer/podio/logo.webp /aitrainer/podio/logo.webp 200
 
 # SPA: cualquier subruta de podio (leaderboard, duel, etc.) sirve el index de
 # podio, no el index raiz del sitio.
