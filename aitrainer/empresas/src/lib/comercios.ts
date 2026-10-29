@@ -1,89 +1,76 @@
-/**
- * Datos del podio de comercios agrupados por EMPRESA.
- *
- * Fuente: RPC `get_empresas_podio` (migracion 20261024000002). Una fila por
- * empresa productiva con:
- *   - horas del MES deducidas por (asesor, fecha, medida) — no `total_horas`,
- *     que es una ventana de 14 dias y sumarla infla el total;
- *   - USD a la tarifa de empresa ($3/h);
- *   - desglose por asesor en `detalle`;
- *   - bono del referrer a $0.70/h cuando la empresa supera 51 h.
- */
 import { supabase } from "../supabase";
+import type { CuentaCalidad, EmpresaDashboard, FeedbackCalidad, FeedbackDetalle, PersonaEmpresa } from "../types";
 
-export interface EmpresaDetalleAsesor {
-  nombre: string;
-  agente_id: string | null;
-  horas_mes: number;
-  usd: number;
-}
-
-export interface EmpresaPodio {
-  empresa_id: string;
-  empresa: string;
-  agentes: number;
-  horas_mes: number;
-  usd_horas: number;
-  horas_14d: number;
-  lead_id: number | null;
-  business_name: string | null;
-  owner_name: string | null;
-  referrer: string | null;
-  destino_tipo: "agente_podio" | "supervisor" | "sin_resolver" | null;
-  via: string | null;
-  supervisor_id: string | null;
-  supervisor_alias: string | null;
-  supervisor_nombre: string | null;
-  umbral_horas: number;
-  tarifa_bono: number;
-  bono_califica: boolean;
-  faltan_umbral: number;
-  bono_usd: number;
-  detalle: EmpresaDetalleAsesor[];
-}
-
-const num = (v: unknown): number => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : 0;
+const numberValue = (value: unknown): number => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
 };
 
-export async function fetchEmpresasPodio(): Promise<EmpresaPodio[]> {
+const nullableNumber = (value: unknown): number | null => {
+  if (value == null || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+};
+
+const textValue = (value: unknown): string | null =>
+  value == null || value === "" ? null : String(value);
+
+const rows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+
+const parsePersona = (value: Record<string, unknown>): PersonaEmpresa => ({
+  nombre: String(value.nombre ?? "Sin nombre"),
+  horas_producidas_14d: numberValue(value.horas_producidas_14d),
+  horas_aprobadas_14d: numberValue(value.horas_aprobadas_14d),
+});
+
+const parseCuenta = (value: Record<string, unknown>): CuentaCalidad => ({
+  etiqueta: textValue(value.etiqueta),
+  es_actual: Boolean(value.es_actual),
+  estado: textValue(value.estado),
+  horas_subidas: nullableNumber(value.horas_subidas),
+  horas_aceptadas: nullableNumber(value.horas_aceptadas),
+  horas_pendientes: nullableNumber(value.horas_pendientes),
+  horas_rechazadas: nullableNumber(value.horas_rechazadas),
+  porcentaje_rechazado: textValue(value.porcentaje_rechazado),
+  rechazos_14d: nullableNumber(value.rechazos_14d),
+  ultima_actividad: textValue(value.ultima_actividad),
+});
+
+const parseFeedbackDetalle = (value: Record<string, unknown>): FeedbackDetalle => ({
+  titulo: textValue(value.titulo),
+  lo_que_pide_cliente: textValue(value.lo_que_pide_cliente),
+});
+
+const parseFeedback = (value: Record<string, unknown>): FeedbackCalidad => ({
+  data_id: String(value.data_id ?? ""),
+  nombre: String(value.nombre ?? "Sin nombre"),
+  categoria: textValue(value.categoria),
+  feedback_titulo: textValue(value.feedback_titulo),
+  lo_que_pide_cliente: textValue(value.lo_que_pide_cliente),
+  feedback_detalles: rows<Record<string, unknown>>(value.feedback_detalles).map(parseFeedbackDetalle),
+  aviso_cliente: textValue(value.aviso_cliente),
+  detalle_mejora: textValue(value.detalle_mejora),
+  tendencia: textValue(value.tendencia),
+  avisos_numero: nullableNumber(value.avisos_numero),
+  avisos_limite: nullableNumber(value.avisos_limite),
+  aviso_expira: textValue(value.aviso_expira),
+  actualizado_at: textValue(value.actualizado_at),
+  cuentas: rows<Record<string, unknown>>(value.cuentas).map(parseCuenta),
+});
+
+export async function fetchEmpresasDashboard(): Promise<EmpresaDashboard[]> {
   if (!supabase) throw new Error("Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env");
 
-  const { data, error } = await supabase.rpc("get_empresas_podio", {
-    p_supervisor_id: null,
-    p_mes: null,
-  });
+  const { data, error } = await supabase.rpc("get_empresas_ranking_calidad");
   if (error) throw error;
 
-  return ((data || []) as any[]).map((r) => ({
-    empresa_id: String(r.empresa_id ?? ""),
-    empresa: String(r.empresa ?? "Sin empresa"),
-    agentes: num(r.agentes),
-    horas_mes: num(r.horas_mes),
-    usd_horas: num(r.usd_horas),
-    horas_14d: num(r.horas_14d),
-    lead_id: r.lead_id == null ? null : Number(r.lead_id),
-    business_name: r.business_name ?? null,
-    owner_name: r.owner_name ?? null,
-    referrer: r.referrer ?? null,
-    destino_tipo: r.destino_tipo ?? null,
-    via: r.via ?? null,
-    supervisor_id: r.supervisor_id ?? null,
-    supervisor_alias: r.supervisor_alias ?? null,
-    supervisor_nombre: r.supervisor_nombre ?? null,
-    umbral_horas: num(r.umbral_horas),
-    tarifa_bono: num(r.tarifa_bono),
-    bono_califica: Boolean(r.bono_califica),
-    faltan_umbral: num(r.faltan_umbral),
-    bono_usd: num(r.bono_usd),
-    detalle: Array.isArray(r.detalle)
-      ? (r.detalle as any[]).map((d) => ({
-          nombre: String(d.nombre ?? ""),
-          agente_id: d.agente_id ?? null,
-          horas_mes: num(d.horas_mes),
-          usd: num(d.usd),
-        }))
-      : [],
+  return rows<Record<string, unknown>>(data).map((row) => ({
+    empresa_id: textValue(row.empresa_id),
+    empresa: String(row.empresa ?? "Sin empresa"),
+    agentes: numberValue(row.agentes),
+    horas_producidas_14d: numberValue(row.horas_producidas_14d),
+    horas_aprobadas_14d: numberValue(row.horas_aprobadas_14d),
+    personas: rows<Record<string, unknown>>(row.personas).map(parsePersona),
+    feedback: rows<Record<string, unknown>>(row.feedback).map(parseFeedback),
   }));
 }
