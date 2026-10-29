@@ -58,7 +58,8 @@ function config(env) {
     allowed: (env.QA_ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
     minIntervalMs: Number(env.MINUTE_QA_MIN_INTERVAL_MS || 220),
     jitterMs: Number(env.MINUTE_QA_JITTER_MS || 260),
-    maxSessions: Number(env.MINUTE_QA_MAX_SESSIONS || 40),
+    maxSessions: Math.max(1, Number(env.MINUTE_QA_MAX_SESSIONS || 20) || 20),
+    maxSubrequests: Math.min(40, Math.max(1, Number(env.QA_MAX_SUBREQUESTS) || 40)),
     cacheTtlMs: Number(env.QA_TOKEN_CACHE_TTL_MS || 300000),
     showRequestCount: env.QA_SHOW_REQUEST_COUNT === "true",
   };
@@ -86,6 +87,16 @@ function resetRequestCount() { requestCount = 0; }
 function incRequestCount() { requestCount++; }
 function getRequestCount() { return requestCount; }
 
+async function workerFetch(cfg, url, options, reserve = cfg.subrequestReserve || 0) {
+  if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
+    const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
+    error.code = "SUBREQUEST_BUDGET_EXCEEDED";
+    throw error;
+  }
+  cfg.subrequestsUsed++;
+  return fetch(url, options);
+}
+
 /** Un solo limitador global de ritmo (igual que el scraper local). */
 function makePacer(cfg) {
   let nextAt = 0;
@@ -98,7 +109,7 @@ function makePacer(cfg) {
 }
 
 // --------------------------------------------------------------- supabase
-async function sb(cfg, table, { method = "GET", query = "", body = null, onConflict = null, count = false } = {}) {
+async function sb(cfg, table, { method = "GET", query = "", body = null, onConflict = null, count = false, reserve = cfg.subrequestReserve || 0 } = {}) {
   const url = cfg.supabaseUrl + "/rest/v1/" + table + (query || "");
   const headers = {
     apikey: cfg.serviceKey,
@@ -107,7 +118,7 @@ async function sb(cfg, table, { method = "GET", query = "", body = null, onConfl
   };
   if (count) headers.Prefer = "count=exact";
   if (onConflict) headers.Prefer = ((headers.Prefer ? headers.Prefer + ", " : "") + "resolution=merge-duplicates,return=minimal");
-  const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const res = await workerFetch(cfg, url, { method, headers, body: body ? JSON.stringify(body) : undefined }, reserve);
   const text = await res.text();
   if (!res.ok) {
     throw new Error("Supabase " + table + " HTTP " + res.status + ": " + text.slice(0, 300));
@@ -137,7 +148,7 @@ async function lookupToken(cfg, token) {
 }
 
 function trackTokenUse(cfg, token, tokenEntry, ip) {
-  if (!tokenEntry || !cfg.supabaseUrl || !cfg.serviceKey) return;
+  if (!tokenEntry || tokenEntry.id === "env" || !cfg.supabaseUrl || !cfg.serviceKey) return;
   const updates = {
     last_used_at: new Date().toISOString(),
     last_used_ip: ip || null,
@@ -164,12 +175,20 @@ async function firebaseLogin(cfg, email, password, pace) {
   for (let i = 0; i < candidates.length; i++) {
     if (i > 0) await sleep(1500 + Math.random() * 2500);
     await pace();
-    const res = await fetch(IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: candidates[i], password, returnSecureToken: true }),
-      signal: AbortSignal.timeout(30000),
-    });
+    let res;
+    try {
+      res = await workerFetch(cfg, IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: candidates[i], password, returnSecureToken: true }),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (e) {
+      if (e && e.code === "SUBREQUEST_BUDGET_EXCEEDED") {
+        return { ok: false, error: e.message, status: "subrequest_budget_exceeded", tried };
+      }
+      throw e;
+    }
     const j = await res.json().catch(() => null);
     if (j && j.idToken) return { ok: true, email: candidates[i], idToken: j.idToken, uid: j.localId };
     const msg = (j && j.error && j.error.message) || ("HTTP " + res.status);
@@ -189,15 +208,23 @@ async function minuteGet(cfg, token, pathname, query = {}) {
     .join("&");
   const url = API_HOST + pathname + (qs ? "?" + qs : "");
   for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(url, {
-      headers: {
-        Authorization: "Bearer " + token,
-        Accept: "application/json",
-        "X-App-Version": APP_VERSION,
-        "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
-      },
-      signal: AbortSignal.timeout(30000),
-    });
+    let res;
+    try {
+      res = await workerFetch(cfg, url, {
+        headers: {
+          Authorization: "Bearer " + token,
+          Accept: "application/json",
+          "X-App-Version": APP_VERSION,
+          "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
+        },
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (e) {
+      if (e && e.code === "SUBREQUEST_BUDGET_EXCEEDED") {
+        return { ok: false, status: 0, data: null, error: e.message, budgetExceeded: true };
+      }
+      throw e;
+    }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -243,17 +270,27 @@ const qualityOf = (q) => {
 async function scrapeOne(cfg, email, password, label) {
   const pace = makePacer(cfg);
   const auth = await firebaseLogin(cfg, email, password, pace);
-  if (!auth.ok) return { ok: false, error: auth.error, attempts: auth.tried, status: auth.rateLimited ? "rate_limited" : "login_failed" };
+  if (!auth.ok) return { ok: false, error: auth.error, attempts: auth.tried, status: auth.status || (auth.rateLimited ? "rate_limited" : "login_failed") };
 
   const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me");
-  if (!me.ok) return { ok: false, error: "users/me " + me.error, status: "error" };
+  if (!me.ok) return { ok: false, error: "users/me " + me.error, status: me.budgetExceeded ? "subrequest_budget_exceeded" : "error" };
   const profile = me.data || {};
   const orgs = profile.organizations || [];
   const sessions = [];
   const videos = [];
   const warnings = [];
+  let remainingSessions = cfg.maxSessions;
+  let budgetExhausted = false;
 
   for (const org of orgs) {
+    if (budgetExhausted) {
+      warnings.push("Se omitieron sesiones de otras organizaciones al alcanzar el limite seguro de subrequests.");
+      break;
+    }
+    if (remainingSessions <= 0) {
+      warnings.push("Se omitieron sesiones de otras organizaciones por alcanzar el limite global de " + cfg.maxSessions + " sesiones.");
+      break;
+    }
     const key = org.resourceKey;
     const tasksRes = await minuteGet(cfg, auth.idToken, "/api/v1/orgs/" + key + "/tasks");
     const taskMap = {};
@@ -266,19 +303,37 @@ async function scrapeOne(cfg, email, password, label) {
         };
       }
     }
+    if (tasksRes.budgetExceeded) {
+      warnings.push("Se omitieron sesiones al alcanzar el limite seguro de subrequests.");
+      budgetExhausted = true;
+      break;
+    }
     const list = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions");
     if (!list.ok) {
       warnings.push("sessions " + org.name + ": " + list.error);
+      if (list.budgetExceeded) {
+        budgetExhausted = true;
+        break;
+      }
       continue;
     }
-    const items = (list.data.sessions || []).slice(0, cfg.maxSessions);
-    if ((list.data.sessions || []).length > items.length) {
-      warnings.push("sesiones truncadas a " + items.length + " (limite del Worker). La carga completa se hace desde el PC.");
+    const allSessions = list.data.sessions || [];
+    const items = allSessions.slice(0, remainingSessions);
+    remainingSessions -= items.length;
+    if (allSessions.length > items.length) {
+      warnings.push("sesiones truncadas a " + items.length + " en esta organizacion (limite global del Worker). La carga completa se hace desde el PC.");
     }
     for (const s of items) {
       await pace();
       const det = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions/" + s.sessionId);
-      if (!det.ok) { warnings.push("session " + s.sessionId + ": " + det.error); continue; }
+      if (!det.ok) {
+        warnings.push("session " + s.sessionId + ": " + det.error);
+        if (det.budgetExceeded) {
+          budgetExhausted = true;
+          break;
+        }
+        continue;
+      }
       const d = det.data || {};
       const files = d.files || [];
       const state = reviewState(d.flag || s.flag);
@@ -365,6 +420,7 @@ async function scrapeOne(cfg, email, password, label) {
         });
       }
     }
+    if (budgetExhausted) break;
   }
   return {
     ok: true,
@@ -390,6 +446,8 @@ export async function onRequest(context) {
   const cfg = config(env);
   _reqShowCount = cfg.showRequestCount;
   const path = url.pathname.replace(/^\/qa\/api/, "").replace(/^\/api/, "") || "/";
+  cfg.subrequestsUsed = 0;
+  cfg.subrequestReserve = path === "/session" && request.method === "POST" ? 3 : 0;
   // --- gate ---------------------------------------------------------------
   if (!cfg.serviceKey || !cfg.supabaseUrl) {
     return json({ error: "faltan los secretos de Supabase en el Worker" }, 500);
@@ -506,18 +564,18 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       if (!body.email || !body.password) return json({ error: "email y password son obligatorios" }, 400);
       const out = await scrapeOne(cfg, String(body.email).trim(), String(body.password), body.label || null);
-      if (!out.ok) return json(out, 401);
+      if (!out.ok) return json(out, out.status === "subrequest_budget_exceeded" ? 503 : 401);
       const stamp = { run_id: "web_" + Date.now() };
       if (out.sessions.length) {
         await sb(cfg, "minute_qa_sessions", {
           method: "POST", query: "?on_conflict=dedupe_key",
-          body: out.sessions.map((s) => ({ ...s, ...stamp })), onConflict: "dedupe_key",
+          body: out.sessions.map((s) => ({ ...s, ...stamp })), onConflict: "dedupe_key", reserve: 0,
         });
       }
       if (out.videos.length) {
         await sb(cfg, "minute_qa_videos", {
           method: "POST", query: "?on_conflict=dedupe_key",
-          body: out.videos.map((v) => ({ ...v, ...stamp })), onConflict: "dedupe_key",
+          body: out.videos.map((v) => ({ ...v, ...stamp })), onConflict: "dedupe_key", reserve: 0,
         });
       }
       await sb(cfg, "minute_qa_accounts", {
@@ -530,6 +588,7 @@ export async function onRequest(context) {
           flagged_count: out.summary.flaggedVideos, minutes_total: out.summary.minutes,
         }],
         onConflict: "email",
+        reserve: 0,
       });
       return json(out);
     }

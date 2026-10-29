@@ -106,6 +106,7 @@
     $('c-go').disabled = true;
     $('c-status').innerHTML = '<span class="spin"></span> consultando…';
     $('c-error').hidden = true;
+    $('c-warning').hidden = true;
 
     request('POST', '/session', { email: email, password: pass, label: label || null })
       .then(function (r) {
@@ -119,7 +120,12 @@
           showError(r.data.error || 'La consulta fallo.');
           return;
         }
+        var warnings = Array.isArray(r.data.warnings) ? r.data.warnings.filter(Boolean) : [];
         $('c-status').textContent = 'Listo: ' + (r.data.videos || []).length + ' videos.';
+        if (warnings.length) {
+          $('c-warning').innerHTML = '<b>Consulta parcial.</b> ' + warnings.map(esc).join('<br>');
+          $('c-warning').hidden = false;
+        }
         state.accountVideos = r.data.videos || [];
         state.accountSessions = r.data.sessions || [];
         renderAccount();
@@ -204,7 +210,7 @@
     $('c-go').onclick = runQuery;
     $('c-clear').onclick = function () {
       $('c-email').value = ''; $('c-pass').value = ''; $('c-label').value = '';
-      $('c-result').hidden = true; $('c-error').hidden = true; $('c-status').textContent = '';
+      $('c-result').hidden = true; $('c-error').hidden = true; $('c-warning').hidden = true; $('c-status').textContent = '';
     };
     $('c-email').onkeydown = function (e) { if (e.key === 'Enter') $('c-pass').focus(); };
     $('c-pass').onkeydown = function (e) { if (e.key === 'Enter') runQuery(); };
