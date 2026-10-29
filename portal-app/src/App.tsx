@@ -9,7 +9,6 @@ import ReferralBonusDashboard from './components/ReferralBonusDashboard';
 import { InstallPWA } from './components/InstallPWA';
 import {
   entregarHeadmount,
-  inactivarSupervisor,
   showToast,
   type ActionState,
 } from './lib/empowerlinkActions';
@@ -270,15 +269,23 @@ function useSnapshots(dias: number = DIAS_HISTORIAL_RACHA) {
   return { snapshots, loading };
 }
 
+type AccionInactivacion = 'debe_devolver' | 'no_reingresar' | 'reingreso_recomendado' | 'devuelto' | 'inhabilitar' | 'agregar_guia';
+
 interface EquipoMember {
   nombre: string;
   horas_aprobadas: string | null;
   no_aprobadas: string | null;
   supervisor: string | null;
   flag: string | null;
-  participante_id: string | null;  // necesario para RPCs de EmpowerLink
-  tiene_headmount: boolean;       // necesario para condición de botón
-  estado: EstadoAgente | null;    // necesario para condición de botón
+  participante_id: string | null;
+  tiene_headmount: boolean;
+  estado: EstadoAgente | null;
+  inactivados: boolean;
+  estado_devolucion_headmount: string | null;
+  guia_devolucion_headmount: string | null;
+  reingreso_recomendado: boolean | null;
+  comentario_reingreso: string | null;
+  motivo_inactivacion: string | null;
 }
 
 function deduplicarYannelys<T extends Pick<EquipoMember, 'nombre' | 'supervisor'>>(rows: T[]): T[] {
@@ -307,25 +314,32 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const fetchTeam = async () => {
-      if (!recruiterId) return;
-      try {
-        const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
+  const reloadTeam = useCallback(async () => {
+    if (!recruiterId) {
+      setTeam([]);
+      setLoading(false);
+      return;
+    }
 
-        if (error) throw error;
-        setTeam(deduplicarYannelys((data || []) as EquipoMember[]));
-      } catch (err: any) {
-        setError(err.message || 'Error al cargar equipo');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchTeam();
+    setLoading(true);
+    setError('');
+    try {
+      const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
+      if (error) throw error;
+      setTeam(deduplicarYannelys((data || []) as EquipoMember[]));
+    } catch (err: any) {
+      setError(err.message || 'Error al cargar equipo');
+    } finally {
+      setLoading(false);
+    }
   }, [recruiterId]);
 
+  useEffect(() => {
+    void reloadTeam();
+  }, [reloadTeam]);
+
   const regularTeam = team.filter((m) => !isAsesorComercial(m.nombre));
+  const activeRegularTeam = regularTeam.filter((m) => !m.inactivados);
 
   // Calculate totals (rounded to 2 decimals) — solo el equipo regular.
   const totalHorasAprobadas = Number(regularTeam.reduce((sum, member) => {
@@ -339,13 +353,13 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   }, 0).toFixed(2));
 
   // Members who have NOT reached 100 approved hours
-  const sin100Horas = regularTeam.filter((member) => {
+  const sin100Horas = activeRegularTeam.filter((member) => {
     const val = parseHoras(member.horas_aprobadas);
     return !Number.isFinite(val) || val < 100;
   });
 
   // Members who HAVE reached 100 approved hours
-  const con100Horas = regularTeam.filter((member) => {
+  const con100Horas = activeRegularTeam.filter((member) => {
     const val = parseHoras(member.horas_aprobadas);
     return Number.isFinite(val) && val >= 100;
   });
@@ -353,6 +367,8 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
   return {
     team,
     regularTeam,
+    activeRegularTeam,
+    reloadTeam,
     loading,
     error,
     totalHorasAprobadas,
@@ -1064,6 +1080,7 @@ interface DashboardProps {
 function EquipoPreview({
   team,
   recruiterId,
+  onReloadTeam,
   loginMap,
   pagosMap,
   pagosOk,
@@ -1071,6 +1088,7 @@ function EquipoPreview({
 }: {
   team: EquipoMember[];
   recruiterId: string;
+  onReloadTeam: () => Promise<void>;
   loginMap: Map<string, LoginHoyMiembro>;
   pagosMap: Map<string, EstadoPago>;
   pagosOk: boolean;
@@ -1082,6 +1100,11 @@ function EquipoPreview({
   const [standbyLoading, setStandbyLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionStates, setActionStates] = useState<Record<string, ActionState>>({});
+  const [deactivationTarget, setDeactivationTarget] = useState<EquipoMember | null>(null);
+  const [deactivationStep, setDeactivationStep] = useState<'options' | 'comment'>('options');
+  const [reentryComment, setReentryComment] = useState('');
+  const [guideTarget, setGuideTarget] = useState<EquipoMember | null>(null);
+  const [guideNumber, setGuideNumber] = useState('');
   const PREVIEW_COUNT = 5;
 
   // Cargar stand-by persistido del reclutador al montar.
@@ -1163,24 +1186,40 @@ function EquipoPreview({
     }
   };
 
-  const handleInactivar = async (member: EquipoMember) => {
-    if (!member.participante_id || actionStates[member.nombre]?.loading) return;
-    if (!window.confirm(`¿Inactivar a ${nombreVisible(member.nombre)} en EmpowerLink?`)) return;
+  const guardarInactivacion = async (
+    member: EquipoMember,
+    accion: AccionInactivacion,
+    comentario: string | null = null,
+    numeroGuia: string | null = null,
+  ): Promise<boolean> => {
+    if (actionStates[member.nombre]?.loading) return false;
     setActionStates((prev) => ({
       ...prev,
       [member.nombre]: { loading: true, result: { type: 'idle' }, lastError: null },
     }));
+
     try {
-      const res = await inactivarSupervisor(member.participante_id);
+      const { error } = await supabase.rpc('rpc_actualizar_inactivacion_equipo', {
+        p_nombre: member.nombre,
+        p_participante_id: member.participante_id,
+        p_accion: accion,
+        p_comentario: comentario,
+        p_numero_guia: numeroGuia,
+      });
+      if (error) throw error;
+
+      const message = accion === 'debe_devolver'
+        ? 'Devolución de headmount pendiente'
+        : accion === 'agregar_guia'
+          ? 'Número de guía guardado'
+          : 'Miembro desactivado';
       setActionStates((prev) => ({
         ...prev,
-        [member.nombre]: {
-          loading: false,
-          result: { type: res.success ? 'success' : 'error', message: res.message },
-          lastError: res.success ? null : res.message,
-        },
+        [member.nombre]: { loading: false, result: { type: 'success', message }, lastError: null },
       }));
-      showToast(res.message, res.success ? 'success' : 'error');
+      showToast(message, 'success');
+      await onReloadTeam();
+      return true;
     } catch (e: any) {
       const message = e?.message || 'Error de conexión';
       setActionStates((prev) => ({
@@ -1188,7 +1227,21 @@ function EquipoPreview({
         [member.nombre]: { loading: false, result: { type: 'error', message }, lastError: message },
       }));
       showToast(message, 'error');
+      return false;
     }
+  };
+
+  const closeDeactivation = () => {
+    if (deactivationTarget && actionStates[deactivationTarget.nombre]?.loading) return;
+    setDeactivationTarget(null);
+    setDeactivationStep('options');
+    setReentryComment('');
+  };
+
+  const closeGuide = () => {
+    if (guideTarget && actionStates[guideTarget.nombre]?.loading) return;
+    setGuideTarget(null);
+    setGuideNumber('');
   };
 
   const isSinSupervisor = (m: EquipoMember) =>
@@ -1196,6 +1249,9 @@ function EquipoPreview({
 
   const getEstado = (m: EquipoMember) =>
     estadoMap.get(normalizarNombre(m.nombre));
+
+  const esperaDevolucionHeadmount = (m: EquipoMember) =>
+    m.estado_devolucion_headmount === 'debe devolver headmount';
 
   const estadoRank = (estado: EstadoAgente | null): number => {
     if (estado === 'activo') return 0;
@@ -1210,6 +1266,10 @@ function EquipoPreview({
   );
 
   const sorted = [...filtered].sort((a, b) => {
+    const aPendingHeadmount = esperaDevolucionHeadmount(a);
+    const bPendingHeadmount = esperaDevolucionHeadmount(b);
+    if (aPendingHeadmount && !bPendingHeadmount) return 1;
+    if (!aPendingHeadmount && bPendingHeadmount) return -1;
     const aStandby = isStandby(a.nombre);
     const bStandby = isStandby(b.nombre);
     if (aStandby && !bStandby) return 1;
@@ -1221,7 +1281,7 @@ function EquipoPreview({
   });
 
   const collapsedTeam = sorted
-    .filter((m) => getEstado(m) !== 'inactivo' && !isSinSupervisor(m))
+    .filter((m) => !isSinSupervisor(m))
     .slice(0, PREVIEW_COUNT);
   const previewTeam = expanded ? sorted : collapsedTeam;
   const hiddenCount = Math.max(0, sorted.length - collapsedTeam.length);
@@ -1317,8 +1377,8 @@ function EquipoPreview({
       {sorted.length === 0 ? (
         <EmptyState
           icon="👥"
-          title="No se encontró ningún agente"
-          description="Prueba con otro nombre o limpia el filtro de búsqueda."
+          title={team.length === 0 ? 'No hay miembros activos' : 'No se encontró ningún agente'}
+          description={team.length === 0 ? 'Los miembros desactivados ya no aparecen en esta lista.' : 'Prueba con otro nombre o limpia el filtro de búsqueda.'}
         />
       ) : (
         <div>
@@ -1326,9 +1386,11 @@ function EquipoPreview({
             const hoy = loginMap.get(normalizarNombre(member.nombre));
             const pago = pagosMap.get(normalizarNombre(member.nombre));
             const sby = isStandby(member.nombre);
+            const esperandoHeadmount = esperaDevolucionHeadmount(member);
             const memberCanAct = getEstado(member) !== 'inactivo' && !isSinSupervisor(member);
+            const canDeactivate = !member.inactivados && !isSinSupervisor(member);
             return (
-              <div key={member.nombre} className={`lead ${sby ? 'lead-standby' : ''}`}>
+              <div key={member.participante_id || member.nombre} className={`lead ${sby ? 'lead-standby' : ''} ${esperandoHeadmount ? 'lead-headmount-pending' : ''}`}>
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
                   {inicialesNombre(member.nombre)}
                 </div>
@@ -1361,6 +1423,16 @@ function EquipoPreview({
                     </span>
                   )}
                   {renderEstadoChip(member)}
+                  {esperandoHeadmount && (
+                    <span className="chip amber" title="Pendiente de devolución de headmount">
+                      Debe devolver headmount
+                    </span>
+                  )}
+                  {member.guia_devolucion_headmount && (
+                    <span className="chip slate" title="Número de guía de devolución">
+                      Guía: {member.guia_devolucion_headmount}
+                    </span>
+                  )}
                   {isSinSupervisor(member) && (
                     <span className="chip slate" title="Sin supervisor asignado">
                       Sin supervisor
@@ -1410,7 +1482,7 @@ function EquipoPreview({
                       <Pause className="w-3 h-3" />
                     )}
                   </button>
-                  {member.participante_id && !member.tiene_headmount && (
+                  {member.participante_id && !member.tiene_headmount && !esperandoHeadmount && (
                     <button
                       type="button"
                       onClick={() => handleEntregarHeadmount(member)}
@@ -1432,26 +1504,51 @@ function EquipoPreview({
                       )}
                     </button>
                   )}
-                  {member.estado === 'activo' && member.participante_id && (
+                  {esperandoHeadmount ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGuideTarget(member);
+                          setGuideNumber(member.guia_devolucion_headmount ?? '');
+                        }}
+                        className="chip amber no-underline"
+                        title="Guardar número de guía para la devolución"
+                        disabled={actionStates[member.nombre]?.loading}
+                      >
+                        {member.guia_devolucion_headmount ? 'Cambiar guía' : 'Agregar guía'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void guardarInactivacion(member, 'devuelto')}
+                        className="chip green no-underline"
+                        disabled={actionStates[member.nombre]?.loading}
+                      >
+                        Devuelto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void guardarInactivacion(member, 'inhabilitar')}
+                        className="chip rose no-underline"
+                        disabled={actionStates[member.nombre]?.loading}
+                      >
+                        Inhabilitar
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => handleInactivar(member)}
+                      onClick={() => {
+                        setDeactivationTarget(member);
+                        setDeactivationStep('options');
+                        setReentryComment('');
+                      }}
                       className={`chip ${actionStates[member.nombre]?.loading ? 'amber' : 'gray'} no-underline`}
-                      title="Inactivar supervisor"
-                      aria-label={`Inactivar a ${nombreVisible(member.nombre)}`}
-                      disabled={actionStates[member.nombre]?.loading || !memberCanAct}
+                      title="Desactivar miembro"
+                      aria-label={`Desactivar a ${nombreVisible(member.nombre)}`}
+                      disabled={actionStates[member.nombre]?.loading || !canDeactivate}
                     >
-                      {actionStates[member.nombre]?.loading ? (
-                        <>
-                          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                          </svg>
-                          ...
-                        </>
-                      ) : (
-                        'Inactivar'
-                      )}
+                      {actionStates[member.nombre]?.loading ? 'Guardando…' : 'Desactivar'}
                     </button>
                   )}
                 </div>
@@ -1479,6 +1576,124 @@ function EquipoPreview({
             </div>
           )}
         </div>
+      )}
+      {deactivationTarget && createPortal(
+        <div className="confirm-overlay" onClick={closeDeactivation}>
+          <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="deactivation-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="deactivation-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>
+              ¿Devolverá el soporte (headmount)?
+            </h3>
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
+              {nombreVisible(deactivationTarget.nombre)}
+            </p>
+            {deactivationStep === 'options' ? (
+              <div className="grid gap-2">
+                <button
+                  type="button"
+                  className="bottom-sheet-close"
+                  style={{ background: '#d97706' }}
+                  disabled={actionStates[deactivationTarget.nombre]?.loading}
+                  onClick={() => void guardarInactivacion(deactivationTarget, 'debe_devolver').then((saved) => saved && closeDeactivation())}
+                >
+                  Sí, lo va a devolver
+                </button>
+                <button
+                  type="button"
+                  className="bottom-sheet-close"
+                  style={{ background: '#475569' }}
+                  disabled={actionStates[deactivationTarget.nombre]?.loading}
+                  onClick={() => void guardarInactivacion(deactivationTarget, 'no_reingresar').then((saved) => saved && closeDeactivation())}
+                >
+                  No, no puede reingresar
+                </button>
+                <button
+                  type="button"
+                  className="bottom-sheet-close"
+                  style={{ background: '#059669' }}
+                  disabled={actionStates[deactivationTarget.nombre]?.loading}
+                  onClick={() => setDeactivationStep('comment')}
+                >
+                  Recomendado para reingreso
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void guardarInactivacion(deactivationTarget, 'reingreso_recomendado', reentryComment).then((saved) => saved && closeDeactivation());
+                }}
+              >
+                <label htmlFor="reentry-comment" className="block text-xs font-semibold mb-2">Comentario para reingreso</label>
+                <textarea
+                  id="reentry-comment"
+                  value={reentryComment}
+                  onChange={(event) => setReentryComment(event.target.value)}
+                  rows={4}
+                  required
+                  autoFocus
+                  maxLength={1000}
+                  className="w-full rounded-lg border p-3 text-sm"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text)', background: 'var(--surface)' }}
+                />
+                <div className="flex gap-2 mt-3">
+                  <button type="button" className="bottom-sheet-close" style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }} onClick={() => setDeactivationStep('options')}>
+                    Volver
+                  </button>
+                  <button type="submit" className="bottom-sheet-close" style={{ background: '#059669', flex: 1 }} disabled={!reentryComment.trim() || actionStates[deactivationTarget.nombre]?.loading}>
+                    {actionStates[deactivationTarget.nombre]?.loading ? 'Guardando…' : 'Guardar y desactivar'}
+                  </button>
+                </div>
+              </form>
+            )}
+            <button
+              type="button"
+              onClick={closeDeactivation}
+              className="bottom-sheet-close"
+              style={{ marginTop: 12, background: 'var(--surface-2)', color: 'var(--text)' }}
+              disabled={actionStates[deactivationTarget.nombre]?.loading}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+      {guideTarget && createPortal(
+        <div className="confirm-overlay" onClick={closeGuide}>
+          <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="guide-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Agregar guía de devolución</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
+              {nombreVisible(guideTarget.nombre)}
+            </p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void guardarInactivacion(guideTarget, 'agregar_guia', null, guideNumber).then((saved) => saved && closeGuide());
+              }}
+            >
+              <label htmlFor="headmount-guide-number" className="block text-xs font-semibold mb-2">Número de guía</label>
+              <input
+                id="headmount-guide-number"
+                value={guideNumber}
+                onChange={(event) => setGuideNumber(event.target.value)}
+                required
+                autoFocus
+                maxLength={120}
+                className="w-full rounded-lg border p-3 text-sm"
+                style={{ borderColor: 'var(--border)', color: 'var(--text)', background: 'var(--surface)' }}
+              />
+              <div className="flex gap-2 mt-3">
+                <button type="button" className="bottom-sheet-close" style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }} onClick={closeGuide}>
+                  Cancelar
+                </button>
+                <button type="submit" className="bottom-sheet-close" style={{ background: '#d97706', flex: 1 }} disabled={!guideNumber.trim() || actionStates[guideTarget.nombre]?.loading}>
+                  {actionStates[guideTarget.nombre]?.loading ? 'Guardando…' : 'Guardar guía'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );
@@ -1681,6 +1896,8 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   const { leaders } = useLeaderboard();
   const {
     regularTeam,
+    activeRegularTeam,
+    reloadTeam,
     loading: teamLoading,
     error: teamError,
     totalHorasAprobadas,
@@ -1713,16 +1930,16 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
   const { snapshots, loading: rachaLoading } = useSnapshots();
   const rachaMap = useMemo(
-    () => construirRachaMap(regularTeam, snapshots),
-    [regularTeam, snapshots]
+    () => construirRachaMap(activeRegularTeam, snapshots),
+    [activeRegularTeam, snapshots]
   );
   const agentesEnRacha = useMemo(
-    () => regularTeam.filter((m) => tieneRacha(rachaMap.get(m.nombre))),
-    [regularTeam, rachaMap]
+    () => activeRegularTeam.filter((m) => tieneRacha(rachaMap.get(m.nombre))),
+    [activeRegularTeam, rachaMap]
   );
   const agentesSinRacha = useMemo(
-    () => regularTeam.filter((m) => !tieneRacha(rachaMap.get(m.nombre))),
-    [regularTeam, rachaMap]
+    () => activeRegularTeam.filter((m) => !tieneRacha(rachaMap.get(m.nombre))),
+    [activeRegularTeam, rachaMap]
   );
   // Sin snapshots no se puede calcular la racha: los KPIs muestran "—".
   const sinDatosRacha = !rachaLoading && snapshots.length === 0;
@@ -1734,11 +1951,11 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   const { team: equipoGlobal } = useEquipoGlobal();
   const loginMap = useMemo(() => {
     const headmount = cruzarHeadmount(
-      regularTeam.map((m) => m.nombre),
+      activeRegularTeam.map((m) => m.nombre),
       equipoGlobal
     );
     const out = new Map<string, LoginHoyMiembro>();
-    for (const m of regularTeam) {
+    for (const m of activeRegularTeam) {
       const k = normalizarNombre(m.nombre);
       out.set(k, {
         nombre: m.nombre,
@@ -1748,7 +1965,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
       });
     }
     return out;
-  }, [regularTeam, equipoGlobal, loginHoy]);
+  }, [activeRegularTeam, equipoGlobal, loginHoy]);
 
   // ESTADO del agente (desde equipo_global) cruzado por nombre normalizado.
   const estadoMap = useMemo(() => {
@@ -1766,10 +1983,10 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   const pagosMap = useMemo(
     () =>
       construirPagosMap(
-        regularTeam.map((m) => m.nombre),
+        activeRegularTeam.map((m) => m.nombre),
         pagos.filas
       ),
-    [regularTeam, pagos.filas]
+    [activeRegularTeam, pagos.filas]
   );
 
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
@@ -1780,7 +1997,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   // Sin roster, o con el roster todavía cargando, los contadores no significan
   // nada: la tarjeta muestra "—" y NO se pinta la alerta (un 0 en rojo a las 8
   // de la mañana sería una incidencia que no existe).
-  const sinDatosLogin = teamLoading || loginLoading || regularTeam.length === 0;
+  const sinDatosLogin = teamLoading || loginLoading || activeRegularTeam.length === 0;
 
   // Nombres que no cruzaron: se loguean para diagnosticar un eventual desajuste
   // de escritura entre podio_hoy y equipo_empowerlink. No son incidencias.
@@ -1812,7 +2029,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
 
   // La alerta urgente solo aplica a agentes CON flag bloqueante Y con 100 horas
   // aprobadas o más: los agentes por debajo de 100 h NO disparan la alerta.
-  const flaggedMembers = regularTeam.filter((m) => {
+  const flaggedMembers = activeRegularTeam.filter((m) => {
     const horas = parseHoras(m.horas_aprobadas);
     return Number.isFinite(horas) && horas >= 100 && isBlockingFlag(m.flag);
   });
@@ -1937,7 +2154,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
         </div>
       </div>
 
-      {regularTeam.length > 0 && hasFlags && (
+      {activeRegularTeam.length > 0 && hasFlags && (
         <div className="status-banner glass animate-fade-in">
           <div className="status-row">
             <span className="status-icon">{hasFlags ? '⚠️' : '✓'}</span>
@@ -1990,7 +2207,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
           icon={<Users className="w-5 h-5" />}
           label="Mi equipo"
           short="Equipo"
-          value={regularTeam.length}
+          value={activeRegularTeam.length}
           iconColor="rose"
         />
         <KPICard
@@ -2424,8 +2641,9 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
       )}
 
       <EquipoPreview
-        team={regularTeam}
+        team={activeRegularTeam}
         recruiterId={user.id}
+        onReloadTeam={reloadTeam}
         loginMap={loginMap}
         pagosMap={pagosMap}
         pagosOk={pagos.ok}
@@ -2522,13 +2740,13 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   );
 }
 
-type FiltroEstado = 'todos' | 'activo' | 'aceptado' | 'en_proceso' | 'debe_entregar' | 'inactivo';
+type FiltroEstado = 'todos' | 'activo' | 'aceptado' | 'en_proceso' | 'debe_entregar' | 'inactivo' | 'desactivados';
 type FiltroBinario = 'todos' | 'si' | 'no';
 type FiltroTipo = 'todos' | 'agente' | 'asesor';
 type FiltroAprob = 'todos' | 'aprobado' | 'pendiente';
 type FiltroHoras = 'todos' | 'cero' | 'sub100' | 'sobre100';
 type OrdenGlobal = 'estado' | 'nombre_az' | 'nombre_za' | 'horas_desc' | 'horas_asc';
-type PresetGlobal = 'ninguno' | 'activos' | 'asesores' | 'entregar' | 'enProceso';
+type PresetGlobal = 'ninguno' | 'activos' | 'asesores' | 'entregar' | 'enProceso' | 'desactivados';
 
 const SUP_TODOS = '__todos__';
 const SUP_SIN = '__sin_supervisor__';
@@ -2540,6 +2758,7 @@ const ESTADO_FILTERS: { value: FiltroEstado; label: string }[] = [
   { value: 'en_proceso', label: 'En proceso' },
   { value: 'debe_entregar', label: 'Debe entregar headmount' },
   { value: 'inactivo', label: 'Inactivo' },
+  { value: 'desactivados', label: 'Desactivados' },
 ];
 
 const HEADMOUNT_FILTERS: { value: FiltroBinario; label: string }[] = [
@@ -2576,7 +2795,8 @@ const ORDEN_OPTIONS: { value: OrdenGlobal; label: string }[] = [
 ];
 
 /** Traduce el estado crudo de un miembro a la clave usada por los filtros. */
-function estadoKeyDe(m: { estado: EstadoAgente | null }): FiltroEstado | 'otro' {
+function estadoKeyDe(m: { estado: EstadoAgente | null; inactivados?: boolean | null }): FiltroEstado | 'otro' {
+  if (m.inactivados) return 'desactivados';
   if (m.estado == null) return 'aceptado';
   if (m.estado === 'activo') return 'activo';
   if (m.estado === 'en proceso') return 'en_proceso';
@@ -2591,6 +2811,7 @@ const ESTADO_CHIP_CLASS: Record<string, string> = {
   en_proceso: 'estado-chip en-proceso',
   debe_entregar: 'estado-chip debe-entregar',
   inactivo: 'estado-chip inactivo',
+  desactivados: 'estado-chip desactivado',
   otro: 'estado-chip en-proceso',
 };
 
@@ -2600,7 +2821,15 @@ const ESTADO_AVATONE: Record<string, string> = {
   en_proceso: 'a',
   debe_entregar: 'c',
   inactivo: 'd',
+  desactivados: 'd',
   otro: 'a',
+};
+
+const MOTIVO_INACTIVACION_LABEL: Record<string, string> = {
+  no_puede_reingresar: 'No puede reingresar',
+  reingreso_recomendado: 'Reingreso recomendado',
+  headmount_devuelto: 'Headmount devuelto',
+  debe_headmount: 'Debe headmount',
 };
 
 /** Tonos de avatar estables (no aleatorios) para el rail de supervisores. */
@@ -2629,7 +2858,7 @@ function GlobalSection() {
   const [autoDialogOpen, setAutoDialogOpen] = useState(false);
   const [autoCambios, setAutoCambios] = useState<ActivacionMiembro[]>([]);
   const { loading: autoLoading, reload: autoReload } = useActivacionAuto(
-    team.map(m => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas }))
+    team.filter((m) => !m.inactivados).map(m => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas }))
   );
 
   const autoActualizarEquipo = async () => {
@@ -2727,7 +2956,7 @@ function GlobalSection() {
         // visible, asi que buscar "Elionira" encuentra a la persona aunque en
         // la base su nombre sea el otro.
         if (coincideNombre(q, m.nombre)) return true;
-        const hay = [m.supervisor, m.flag, m.justificacion, m.fuente, estadoLabel(m.estado)]
+        const hay = [m.supervisor, m.flag, m.justificacion, m.comentario_reingreso, m.motivo_inactivacion, m.fuente, m.inactivados ? 'desactivados' : estadoLabel(m.estado)]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();
@@ -2783,8 +3012,8 @@ function GlobalSection() {
     if (orden === 'horas_desc') return out.sort((a, b) => horasOf(b) - horasOf(a) || a.nombre.localeCompare(b.nombre));
     if (orden === 'horas_asc') return out.sort((a, b) => horasOf(a) - horasOf(b) || a.nombre.localeCompare(b.nombre));
     return out.sort((a, b) => {
-      const ra = estadoRank(a.estado);
-      const rb = estadoRank(b.estado);
+      const ra = a.inactivados ? 4 : estadoRank(a.estado);
+      const rb = b.inactivados ? 4 : estadoRank(b.estado);
       if (ra !== rb) return ra - rb;
       const hb = horasOf(b);
       const ha = horasOf(a);
@@ -2798,7 +3027,8 @@ function GlobalSection() {
     const counts = new Map<string, number>();
     for (const m of team) {
       const k = supervisorKeyOf(m);
-      counts.set(k, (counts.get(k) || 0) + 1);
+      if (!counts.has(k)) counts.set(k, 0);
+      if (!m.inactivados) counts.set(k, (counts.get(k) || 0) + 1);
     }
     return Array.from(counts.entries())
       .map(([key, count]) => ({ key, count, label: key === SUP_SIN ? 'Sin supervisor' : nombreVisible(key) }))
@@ -2819,7 +3049,7 @@ function GlobalSection() {
 
   // Facetas: cuántos elementos habría con cada valor, ignorando esa dimensión.
   const facets = useMemo(() => {
-    const estado: Record<string, number> = { todos: 0, activo: 0, aceptado: 0, en_proceso: 0, debe_entregar: 0, inactivo: 0, otro: 0 };
+    const estado: Record<string, number> = { todos: 0, activo: 0, aceptado: 0, en_proceso: 0, debe_entregar: 0, inactivo: 0, desactivados: 0, otro: 0 };
     const headmount: Record<string, number> = { todos: 0, si: 0, no: 0 };
     const tipo: Record<string, number> = { todos: 0, agente: 0, asesor: 0 };
     const aprob: Record<string, number> = { todos: 0, aprobado: 0, pendiente: 0 };
@@ -2855,7 +3085,7 @@ function GlobalSection() {
       groups.get(key)!.push(m);
     }
     const countActivosHeadmount = (members: EquipoMemberGlobal[]): number =>
-      members.filter((m) => m.tiene_headmount && m.estado === 'activo' && !isAsesorComercialEmpresa(m)).length;
+      members.filter((m) => !m.inactivados && m.tiene_headmount && m.estado === 'activo' && !isAsesorComercialEmpresa(m)).length;
     return Array.from(groups.entries())
       .map(([key, members]) => ({
         key,
@@ -2874,30 +3104,33 @@ function GlobalSection() {
   // KPIs: cuentan sobre el equipo completo, no sobre el resultado filtrado,
   // para que sirvan como preajustes de filtro (y como resumen del equipo).
   const activosCount = useMemo(
-    () => team.filter((m) => m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
+    () => team.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
     [team],
   );
   const asesoresComercialesCount = useMemo(
-    () => team.filter((m) => m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m)).length,
+    () => team.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m)).length,
     [team],
   );
   const debeEntregarCount = useMemo(
-    () => team.filter((m) => m.estado === 'debe entregar headmount').length,
+    () => team.filter((m) => !m.inactivados && m.estado === 'debe entregar headmount').length,
     [team],
   );
   const enProcesoCount = useMemo(
-    () => team.filter((m) => m.estado === 'en proceso').length,
+    () => team.filter((m) => !m.inactivados && m.estado === 'en proceso').length,
     [team],
   );
-  const sinSupervisorCount = useMemo(() => team.filter((m) => isNoSupervisor(m)).length, [team]);
+  const sinSupervisorCount = useMemo(() => team.filter((m) => !m.inactivados && isNoSupervisor(m)).length, [team]);
+  const desactivadosCount = useMemo(() => team.filter((m) => m.inactivados).length, [team]);
+  const activeTeamCount = team.length - desactivadosCount;
 
   // Las tarjetas de KPI son atajos: escriben los filtros correspondientes.
   const activePreset: PresetGlobal =
-    estadoFilter === 'activo' && headmountFilter === 'si' && tipoFilter === 'agente' ? 'activos'
-      : estadoFilter === 'activo' && headmountFilter === 'si' && tipoFilter === 'asesor' ? 'asesores'
-        : estadoFilter === 'debe_entregar' && headmountFilter === 'todos' && tipoFilter === 'todos' ? 'entregar'
-          : estadoFilter === 'en_proceso' && headmountFilter === 'todos' && tipoFilter === 'todos' ? 'enProceso'
-            : 'ninguno';
+    estadoFilter === 'desactivados' ? 'desactivados'
+      : estadoFilter === 'activo' && headmountFilter === 'si' && tipoFilter === 'agente' ? 'activos'
+        : estadoFilter === 'activo' && headmountFilter === 'si' && tipoFilter === 'asesor' ? 'asesores'
+          : estadoFilter === 'debe_entregar' && headmountFilter === 'todos' && tipoFilter === 'todos' ? 'entregar'
+            : estadoFilter === 'en_proceso' && headmountFilter === 'todos' && tipoFilter === 'todos' ? 'enProceso'
+              : 'ninguno';
 
   const applyPreset = (p: PresetGlobal) => {
     if (activePreset === p) { resetFilters(); return; }
@@ -2913,6 +3146,8 @@ function GlobalSection() {
         setEstadoFilter('debe_entregar'); setHeadmountFilter('todos'); setTipoFilter('todos'); break;
       case 'enProceso':
         setEstadoFilter('en_proceso'); setHeadmountFilter('todos'); setTipoFilter('todos'); break;
+      case 'desactivados':
+        setEstadoFilter('desactivados'); setHeadmountFilter('todos'); setTipoFilter('todos'); break;
       default:
         resetFilters();
     }
@@ -3085,7 +3320,7 @@ function GlobalSection() {
 
   const renderAgentRow = (m: EquipoMemberGlobal) => {
     const horasNum = parseHoras(m.horas_aprobadas);
-    const showAlert = horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
+    const showAlert = !m.inactivados && horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
     const isSaving = !!saving[m.nombre];
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
     const initials = inicialesNombre(m.nombre);
@@ -3093,12 +3328,12 @@ function GlobalSection() {
     // Estado: derivamos la clave de filtro, la clase del chip y el label.
     const key = estadoKeyDe(m);
     const estadoClass = ESTADO_CHIP_CLASS[key] || ESTADO_CHIP_CLASS.otro;
-    const estadoLabelText = key === 'aceptado' ? 'Aceptado' : estadoLabel(m.estado);
+    const estadoLabelText = m.inactivados ? 'Desactivados' : key === 'aceptado' ? 'Aceptado' : estadoLabel(m.estado);
 
     // Al hacer click en el chip de estado, abre un prompt con las 4 opciones
     // (activo, en proceso, debe entregar headmount, inactivo).
     const openEstadoPrompt = () => {
-      if (isSaving) return;
+      if (isSaving || m.inactivados) return;
       setEstadoPromptTarget(m);
     };
 
@@ -3126,15 +3361,41 @@ function GlobalSection() {
               </span>
             </span>
           )}
+          {m.comentario_reingreso && (
+            <span className="agent-note">
+              <MessageSquare className="agent-note-ic" aria-hidden="true" />
+              <span><strong>Reingreso:</strong> {m.comentario_reingreso}</span>
+            </span>
+          )}
+          {(m.estado_devolucion_headmount || m.guia_devolucion_headmount || m.reingreso_recomendado || m.motivo_inactivacion) && (
+            <div className="flex flex-wrap gap-1.5 mt-1">
+              {m.estado_devolucion_headmount && !m.inactivados && (
+                <span className={`chip ${m.estado_devolucion_headmount === 'debe devolver headmount' ? 'amber' : 'slate'}`}>
+                  {m.estado_devolucion_headmount.charAt(0).toUpperCase() + m.estado_devolucion_headmount.slice(1)}
+                </span>
+              )}
+              {m.motivo_inactivacion && (
+                <span className={`chip ${m.motivo_inactivacion === 'debe_headmount' ? 'amber' : m.motivo_inactivacion === 'headmount_devuelto' || m.motivo_inactivacion === 'reingreso_recomendado' ? 'green' : 'slate'}`}>
+                  {MOTIVO_INACTIVACION_LABEL[m.motivo_inactivacion] ?? m.motivo_inactivacion}
+                </span>
+              )}
+              {m.guia_devolucion_headmount && (
+                <span className="chip slate">Guía: {m.guia_devolucion_headmount}</span>
+              )}
+              {m.reingreso_recomendado && m.motivo_inactivacion !== 'reingreso_recomendado' && (
+                <span className="chip green">Reingreso recomendado</span>
+              )}
+            </div>
+          )}
         </div>
         <div className="agent-actions">
           <button
             type="button"
             className={`${estadoClass} estado-chip-clickable`}
             onClick={openEstadoPrompt}
-            disabled={isSaving}
-            title="Click para cambiar el estado"
-            aria-label={`Estado: ${estadoLabelText}. Click para cambiar.`}
+            disabled={isSaving || m.inactivados}
+            title={m.inactivados ? 'Miembro desactivado' : 'Click para cambiar el estado'}
+            aria-label={m.inactivados ? 'Estado: Desactivados' : `Estado: ${estadoLabelText}. Click para cambiar.`}
           >
             {estadoLabelText}
           </button>
@@ -3154,7 +3415,7 @@ function GlobalSection() {
             type="button"
             className={`toggle ${m.tiene_headmount ? 'on' : 'off'}`}
             onClick={() => toggleHeadmount(m)}
-            disabled={isSaving}
+            disabled={isSaving || m.inactivados}
             title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
           >
           </button>
@@ -3163,17 +3424,20 @@ function GlobalSection() {
             className="ml-2 rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border-green-200 hover:bg-green-100 transition-colors"
             onClick={() => toggleHeadmount(m)}
             title="Entregar head mount"
+            disabled={isSaving || m.inactivados}
           >
             <UserCheck className="mr-1 h-4 w-4" />activar
           </button>
-          <button
-            type="button"
-            className="ml-2 rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border-red-200 hover:bg-red-100 transition-colors"
-            onClick={() => handleInactivar(m)}
-            title="Marcar como descalificado"
-          >
-            <Ban className="mr-1 h-4 w-4" />inactivar
-          </button>
+          {!m.inactivados && (
+            <button
+              type="button"
+              className="ml-2 rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border-red-200 hover:bg-red-100 transition-colors"
+              onClick={() => handleInactivar(m)}
+              title="Marcar como descalificado"
+            >
+              <Ban className="mr-1 h-4 w-4" />inactivar
+            </button>
+          )}
           <button
             type="button"
             className="btn-ghost"
@@ -3216,10 +3480,20 @@ function GlobalSection() {
           <p className="overline">Global · {new Date().toLocaleDateString('es', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
           <h2>Tracker de equipo</h2>
           <p style={{ color: 'var(--text-2)' }}>
-            {team.length} agentes · {supervisorOptions.filter((s) => s.key !== SUP_SIN).length} supervisores
+            {activeTeamCount} agentes activos · {desactivadosCount} desactivados · {supervisorOptions.filter((s) => s.key !== SUP_SIN).length} supervisores
             {sinSupervisorCount > 0 && ` · ${sinSupervisorCount} sin supervisor`}
           </p>
         </div>
+        {desactivadosCount > 0 && (
+          <button
+            type="button"
+            className="chip slate no-underline"
+            onClick={() => applyPreset('desactivados')}
+            aria-pressed={activePreset === 'desactivados'}
+          >
+            Ver {desactivadosCount} desactivados
+          </button>
+        )}
         <button
           type="button"
           className="btn-ghost hidden md:inline-flex"
@@ -3292,7 +3566,7 @@ function GlobalSection() {
             aria-pressed={supervisorFilter === SUP_TODOS}
           >
             <span className="g-sup-av g-sup-av-all"><Users aria-hidden="true" /></span>
-            <span className="g-sup-txt"><b>Todos</b><em>{team.length}</em></span>
+            <span className="g-sup-txt"><b>Todos</b><em>{activeTeamCount}</em></span>
           </button>
           {supervisorOptions.map((s) => {
             const init = s.key === SUP_SIN ? '—' : s.label.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -3532,6 +3806,8 @@ function GlobalSection() {
             const isCollapsed = !!collapsed[g.key];
             const tone = g.key === SUP_SIN ? 'd' : toneFor(g.key);
             const init = g.key === SUP_SIN ? '—' : g.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+            const activeMembers = g.members.filter((m) => !m.inactivados).length;
+            const deactivatedMembers = g.members.length - activeMembers;
             return (
               <section key={g.key} className="panel glass g-group">
                 <button
@@ -3544,12 +3820,22 @@ function GlobalSection() {
                   <span className="g-group-meta">
                     <b>{g.name}</b>
                     <span className="g-group-sub">
-                      {g.members.length} {g.members.length === 1 ? 'agente' : 'agentes'}
-                      {g.activos > 0 && ` · ${g.activos} activo${g.activos === 1 ? '' : 's'}`}
+                      {activeMembers} miembros activos
+                      {deactivatedMembers > 0 && ` · ${deactivatedMembers} desactivados`}
+                      {g.activos > 0 && ` · ${g.activos} con headmount`}
                     </span>
                   </span>
                   <span className="g-group-badges">
-                    <span className="g-group-count">{g.members.length}</span>
+                    {activeMembers > 0 && (
+                      <span className="g-group-count" aria-label={`${activeMembers} miembros activos`}>
+                        {activeMembers}
+                      </span>
+                    )}
+                    {deactivatedMembers > 0 && (
+                      <span className="g-group-count deactivated" aria-label={`${deactivatedMembers} miembros desactivados`}>
+                        {deactivatedMembers}
+                      </span>
+                    )}
                     <ChevronDown className={`g-group-chev ${isCollapsed ? 'closed' : ''}`} aria-hidden="true" />
                   </span>
                 </button>

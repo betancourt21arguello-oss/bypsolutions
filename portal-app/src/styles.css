@@ -797,6 +797,12 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   border-radius: 10px;
 }
 
+.lead-headmount-pending {
+  background: rgba(249,115,22,.10);
+  border: 1px solid rgba(249,115,22,.34);
+  border-radius: 10px;
+}
+
 .standby-banner {
   animation: fadeIn 0.3s ease-out both;
 }
@@ -2085,6 +2091,10 @@ html[data-theme="light"] .pwa-install-banner {
   color: var(--accent-2);
   background: rgba(244, 63, 94, .12);
 }
+.estado-chip.desactivado {
+  color: #475569;
+  background: rgba(100, 116, 139, .18);
+}
 .estado-chip.debe-entregar {
   color: #b45309;
   background: rgba(251, 191, 36, .18);
@@ -2404,6 +2414,7 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
 .g-chip.es-en_proceso.on { background: linear-gradient(135deg, #2563eb, #60a5fa); box-shadow: 0 0 0 1px rgba(96, 165, 250, .3); }
 .g-chip.es-debe_entregar.on { background: linear-gradient(135deg, #d97706, #fbbf24); box-shadow: 0 0 0 1px rgba(251, 191, 36, .3); }
 .g-chip.es-inactivo.on { background: linear-gradient(135deg, #e11d48, #fb7185); box-shadow: 0 0 0 1px rgba(244, 63, 94, .3); }
+.g-chip.es-desactivados.on { background: linear-gradient(135deg, #475569, #64748b); box-shadow: 0 0 0 1px rgba(100, 116, 139, .3); }
 
 /* Select de orden */
 .g-select-wrap { position: relative; display: block; }
@@ -2586,6 +2597,11 @@ html[data-theme="light"] .g-filters-count { background: rgba(255, 255, 255, .3);
   font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+.g-group-count.deactivated {
+  color: var(--text-3);
+  background: rgba(100, 116, 139, .14);
+  border-color: rgba(100, 116, 139, .28);
 }
 .g-group-chev {
   width: 18px;
@@ -2778,6 +2794,11 @@ html[data-theme="light"] .g-group-count {
   background: #FFE4E9;
   border-color: #FBCDD6;
 }
+html[data-theme="light"] .g-group-count.deactivated {
+  color: #475569;
+  background: #E2E8F0;
+  border-color: #CBD5E1;
+}
 
 html[data-theme="light"] .g-token {
   color: #BE123C;
@@ -2814,6 +2835,7 @@ html[data-theme="light"] .agent-row .av2.d { color: #BE123C; background: #FFE4E6
 html[data-theme="light"] .estado-chip.aceptado { color: #334155; background: #E2E8F0; }
 html[data-theme="light"] .estado-chip.activo { color: #047857; background: #D1FAE5; }
 html[data-theme="light"] .estado-chip.inactivo { color: #BE123C; background: #FFE4E6; }
+html[data-theme="light"] .estado-chip.desactivado { color: #475569; background: #E2E8F0; }
 html[data-theme="light"] .estado-chip.debe-entregar { color: #B45309; background: #FEF3C7; }
 html[data-theme="light"] .estado-chip.en-proceso { color: #1D4ED8; background: #DBEAFE; }
 html[data-theme="light"] .agent-actions .chip.green { color: #047857; background: #D1FAE5; }
