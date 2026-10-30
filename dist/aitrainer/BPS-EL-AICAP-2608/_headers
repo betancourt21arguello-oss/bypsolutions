@@ -2,6 +2,22 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Podio: los assets JS/CSS se emiten con hash en el nombre.
+#
+# No se aplica "immutable" de forma ciega a /aitrainer/podio/assets/*: si un
+# archivo con hash antiguo ya no existe, Pages lo resuelve con el fallback SPA
+# y devolveria HTML con cache de un ano (el modulo quedaria roto y no se
+# podria recuperar sin limpiar la cache del navegador).
+#
+# Con max-age corto + must-revalidate, los assets reales se revalidan con un
+# 304 barato y el HTML de fallback se autorrecupera en <=1h.
+/aitrainer/podio/assets/*
+  Cache-Control: public, max-age=3600, must-revalidate
+
+# Service worker de podio: nunca cacheado (permite actualizaciones).
+/aitrainer/podio/sw.js
+  Cache-Control: no-store
+
 # Image assets
 /img/*
   Cache-Control: public, max-age=31536000, immutable
@@ -21,8 +37,9 @@
 
 # Service worker - must not be cached (allows updates)
 /portal-app/sw.js
-  Cache-Control: public, max-age=0, must-revalidate
-  Service-Worker-Allowed: /
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/javascript; charset=utf-8
+  Service-Worker-Allowed: /portal-app/
 
 # FirebaseAI portal - datos siempre frescos (el snapshot solo cambia en cada
 # ejecucion del colector, asi que no debe quedar cacheado en el borde).
@@ -32,10 +49,19 @@
 /firebaseai/app.js
   Cache-Control: public, max-age=0, must-revalidate
 
+# Portal QA de Minute: todo es dinamico (la API lee de Supabase en vivo).
+/qa/*
+  Cache-Control: no-store
+
+# El /sw.js de la raiz es un stub que se autodesregistra (limpia los SW viejos
+# con scope "/"). Nunca debe quedar cacheado en el borde.
+/sw.js
+  Cache-Control: no-store
+
 # PWA manifest
 /portal-app/manifest.webmanifest
-  Cache-Control: public, max-age=3600
-  Content-Type: application/manifest+json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/manifest+json; charset=utf-8
 
 # Security headers for all routes
 /*

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-10-29T13:30:02.972Z",
+ "generatedAt": "2026-10-30T13:56:04.845Z",
  "verdict": "Realtime Database NOT PROVISIONED for this project. Every REST endpoint returned 404, so there are no realtime records to mirror.",
  "project": null,
  "data": null,
@@ -7,50 +7,50 @@
   {
    "project": "d8amobile",
    "url": "https://d8amobile-default-rtdb.firebaseio.com/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "d8amobile",
    "url": "https://d8amobile-default-rtdb.us-central1.firebasedatabase.app/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "d8amobile",
    "url": "https://d8amobile-default-rtdb.europe-west1.firebasedatabase.app/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "d8amobile",
    "url": "https://d8amobile-default-rtdb.asia-southeast1.firebasedatabase.app/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "zehaboid",
    "url": "https://zehaboid-default-rtdb.firebaseio.com/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "zehaboid",
    "url": "https://zehaboid-default-rtdb.us-central1.firebasedatabase.app/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "zehaboid",
    "url": "https://zehaboid-default-rtdb.europe-west1.firebasedatabase.app/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   },
   {
    "project": "zehaboid",
    "url": "https://zehaboid-default-rtdb.asia-southeast1.firebasedatabase.app/.json?shallow=true",
-   "status": 404,
-   "body": "{ \"error\" : \"404 Not Found\" } "
+   "status": 0,
+   "body": "fetch failed"
   }
  ],
  "firestore": {
@@ -59,14 +59,14 @@
    {
     "project": "d8amobile",
     "url": "https://firestore.googleapis.com/v1/projects/d8amobile/databases/(default)/documents?pageSize=1",
-    "status": 404,
-    "body": "<!DOCTYPE html> <html lang=en> <meta charset=utf-8> <meta name=viewport content=\"initial-scale=1, minimum-scale=1, width=device-width\"> <title>Error 404 (Not Found)!!1</title> <style> *{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#fff;color:#222;padding:15px}body{mar"
+    "status": 0,
+    "body": "fetch failed"
    },
    {
     "project": "zehaboid",
     "url": "https://firestore.googleapis.com/v1/projects/zehaboid/databases/(default)/documents?pageSize=1",
-    "status": 404,
-    "body": "<!DOCTYPE html> <html lang=en> <meta charset=utf-8> <meta name=viewport content=\"initial-scale=1, minimum-scale=1, width=device-width\"> <title>Error 404 (Not Found)!!1</title> <style> *{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#fff;color:#222;padding:15px}body{mar"
+    "status": 0,
+    "body": "fetch failed"
    }
   ]
  },
@@ -76,19 +76,19 @@
    {
     "project": "d8amobile",
     "bucket": "d8amobile.appspot.com",
-    "status": 401,
-    "body": "{ \"error\": { \"code\": 401, \"message\": \"Invalid Credentials\", \"errors\": [ { \"message\": \"Invalid Credentials\", \"domain\": \"global\", \"reason\": \"authError\", \"locationType\": \"header\", \"location\": \"Authorization\" } ] } } "
+    "status": 0,
+    "body": "fetch failed"
    },
    {
     "project": "zehaboid",
     "bucket": "zehaboid.appspot.com",
-    "status": 401,
-    "body": "{ \"error\": { \"code\": 401, \"message\": \"Invalid Credentials\", \"errors\": [ { \"message\": \"Invalid Credentials\", \"domain\": \"global\", \"reason\": \"authError\", \"locationType\": \"header\", \"location\": \"Authorization\" } ] } } "
+    "status": 0,
+    "body": "fetch failed"
    }
   ]
  },
  "authProject": {
-  "status": 200,
-  "body": "{ \"projectId\": \"81415047178\", \"authorizedDomains\": [ \"localhost\", \"d8amobile.firebaseapp.com\", \"d8amobile.web.app\" ] } "
+  "status": 0,
+  "body": "fetch failed"
  }
 }
