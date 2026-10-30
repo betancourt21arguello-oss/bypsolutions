@@ -380,8 +380,19 @@ export interface RachaInfo {
   horasRechazadas: number;
   /** Ficha de calidad de empowerlink_calidad (aviso_cliente, categoria, etc.). */
   calidad: CalidadFicha | null;
-  /** Horas del mes esperando aprobación de QC. */
+  /**
+   * Horas del mes en espera de QC. Con el mes verificado es
+   * producidas − aprobadas − rechazadas (nunca negativo): las rechazadas ya no
+   * esperan nada, y antes se contaban aquí como si siguieran pendientes. Sin
+   * verificar, es el saldo de QC que reporta la RPC.
+   */
   horasMesQc: number;
+  /**
+   * Horas PRODUCIDAS del mes (suma de horas_del_dia en get_podio_mes). `null`
+   * cuando el agente no tiene fila de mes. No confundir con `horasMes`, que es
+   * la base del PAGO y por eso vale las horas aprobadas.
+   */
+  horasMesProducidas: number | null;
   /**
    * Horas APROBADAS del mes, cuando el mes está verificado contra la RPC de
    * EmpowerLink. null si no hay dato verificado: en ese caso el frontend no

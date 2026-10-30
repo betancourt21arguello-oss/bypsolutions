@@ -81,7 +81,10 @@ interface SerieDaily {
 }
 
 const num = (v: unknown): number => {
-  const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
+  // El portal entrega horas como texto con coma decimal ("25,9"). parseFloat
+  // corta en la coma y devolvia 25, perdiendo 0.9h en silencio.
+  const texto = typeof v === "string" && /^\s*-?\d+,\d+\s*$/.test(v) ? v.replace(",", ".") : v;
+  const n = typeof texto === "number" ? texto : parseFloat(String(texto ?? ""));
   return Number.isFinite(n) ? n : 0;
 };
 
@@ -573,6 +576,24 @@ export function computeRachaDaily(
         ? mes.horas_mes
         : horasNetas(member?.horas_aprobadas, member?.prev_month);
 
+  // --- Desglose del mes verificado -------------------------------------------
+  // producidas = aprobadas + en espera de QC + rechazadas.
+  //
+  // `get_podio_mes.horas_qc` es produccion - aprobadas por dia, asi que cuenta
+  // las horas RECHAZADAS como si siguieran esperando a QC (Luis Diaz: 38.9h
+  // "esperando QC" cuando 25.9h ya estaban rechazadas y solo ~13h esperaban).
+  // Lo que de verdad espera es lo que no esta aprobado NI rechazado. Solo se
+  // recalcula con el mes verificado; sin verificar se deja el valor de la RPC.
+  const desgloseVerificado =
+    mes && mes.verificado === true && mes.horas_aprobadas_mes != null
+      ? {
+          enEsperaQc: Math.max(
+            0,
+            Math.round((mes.horas_mes - num(mes.horas_aprobadas_mes) - horasRechazadas) * 100) / 100
+          ),
+        }
+      : null;
+
   // --- Semana en curso: producción + QC ------------------------------------
   // La meta se cumple con lo PRODUCIDO (arriba). Sumar el QC solo cambia el
   // número cuando la producción va justa, y en ese caso lo que queda por
@@ -663,7 +684,8 @@ export function computeRachaDaily(
     qc: qcInfo,
     horasRechazadas,
     calidad,
-    horasMesQc: mes?.horas_qc ?? 0,
+    horasMesQc: desgloseVerificado ? desgloseVerificado.enEsperaQc : mes?.horas_qc ?? 0,
+    horasMesProducidas: mes ? mes.horas_mes : null,
     horasMesAprobadas: mes?.horas_aprobadas_mes ?? null,
     verificado: mes?.verificado === true,
     cumpleProyectado,
@@ -744,11 +766,16 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   // Cuando el mes está verificado contra la RPC de EmpowerLink se puede
   // separar lo aprobado de lo pendiente del MES, que es el número que le
   // importa a quien cobra. Antes solo se podía ver el QC de la semana.
+  // El desglose cuadra con EmpowerLink: producidas = aprobadas + en espera de QC
+  // + rechazadas. `horasMes` NO sirve como "producidas": es la base del PAGO y
+  // vale las aprobadas, por eso antes salia el mismo numero en las dos.
   if (racha.verificado && racha.horasMesAprobadas !== null) {
+    const producidas = racha.horasMesProducidas ?? racha.horasMes;
     sufijoQc =
-      ` Mes verificado: ${racha.horasMes.toFixed(1)}h producidas, ` +
-      `${(racha.horasMesAprobadas as number).toFixed(1)}h aprobadas y ` +
-      `${racha.horasMesQc.toFixed(1)}h esperando QC.`;
+      ` Mes actual: ${producidas.toFixed(1)}h producidas, ` +
+      `${(racha.horasMesAprobadas as number).toFixed(1)}h aprobadas, ` +
+      `${racha.horasMesQc.toFixed(1)}h en espera de QC, ` +
+      `${racha.horasRechazadas.toFixed(1)}h rechazadas.`;
   }
 
   // La racha de la semana en curso se concede sumando el QC pendiente. Se dice
