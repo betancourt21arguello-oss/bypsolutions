@@ -45,7 +45,9 @@
     if (body !== undefined) opts.body = JSON.stringify(body);
     return fetch(API + url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.status === 401) showTokenForm(j.error || 'token invalido o ausente');
+        // 401 del portal = token de operador. 401/422 de /session = credenciales
+        // de Minute invalidas: eso se muestra como error, no como token faltante.
+        if (r.status === 401 && j.code !== 'login_failed') showTokenForm(j.error || 'token invalido o ausente');
         return { status: r.status, ok: r.ok, data: j, headers: r.headers };
       });
     });
@@ -113,11 +115,11 @@
         $('c-go').disabled = false;
         if (!r.ok) {
           $('c-status').textContent = '';
-          if (r.status === 401) {
+          if (r.status === 401 && r.data.code !== 'login_failed') {
             $('c-go').disabled = true;
             return;
           }
-          showError(r.data.error || 'La consulta fallo.');
+          showError(r.data.error || 'La consulta fallo. Revisa el correo y la clave de Minute.');
           return;
         }
         var warnings = Array.isArray(r.data.warnings) ? r.data.warnings.filter(Boolean) : [];

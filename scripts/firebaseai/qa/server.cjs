@@ -258,7 +258,7 @@ async function handle(req, res) {
   let p = url.pathname.replace(/^\/qa(?=\/api)/, '');
   if (!p.startsWith('/api/')) return serveStatic(url, res);
   const auth = await authorized(url, req);
-  if (!auth.ok) return send(res, 401, { error: 'token invalido o ausente' });
+  if (!auth.ok) return send(res, 401, { error: 'token invalido o ausente', code: 'token_required' });
   const admin = auth.admin;
   incRequestCount();
 
@@ -316,7 +316,9 @@ async function handle(req, res) {
       const body = await readBody(req);
       if (!body.email || !body.password) return send(res, 400, { error: 'email y password son obligatorios' });
       const out = await scrapeSingle(String(body.email).trim(), String(body.password), body.label || null);
-      return send(res, out.ok ? 200 : 401, out);
+      // 401 queda reservado al gate del portal; el login fallido de Minute es 422.
+      if (!out.ok) return send(res, 422, { ...out, code: out.status || 'login_failed' });
+      return send(res, 200, out);
     }
 
     if (p === '/api/accounts' && req.method === 'POST') {

@@ -459,14 +459,14 @@ export async function onRequest(context) {
 
   if (cfg.token) {
     // Token requerido: busca en DB primero, fallback a env var QA_TOKEN.
-    if (!token) return json({ error: "token invalido o ausente" }, 401);
+    if (!token) return json({ error: "token invalido o ausente", code: "token_required" }, 401);
     tokenEntry = await lookupToken(cfg, token);
     if (!tokenEntry) {
       if (token === cfg.token) {
         tokenEntry = { id: "env", token: cfg.token, name: "QA_TOKEN (env)", is_admin: true, active: true };
         isAdmin = true;
       } else {
-        return json({ error: "token invalido o ausente" }, 401);
+        return json({ error: "token invalido o ausente", code: "token_required" }, 401);
       }
     } else {
       trackTokenUse(cfg, token, tokenEntry, ip);
@@ -564,7 +564,12 @@ export async function onRequest(context) {
       const body = await request.json().catch(() => ({}));
       if (!body.email || !body.password) return json({ error: "email y password son obligatorios" }, 400);
       const out = await scrapeOne(cfg, String(body.email).trim(), String(body.password), body.label || null);
-      if (!out.ok) return json(out, out.status === "subrequest_budget_exceeded" ? 503 : 401);
+      // 401 queda reservado al gate del portal (token de operador). Un login
+      // fallido de Minute es un error de la consulta, no del portal.
+      if (!out.ok) {
+        const status = out.status === "subrequest_budget_exceeded" ? 503 : 422;
+        return json({ ...out, code: out.status || "login_failed" }, status);
+      }
       const stamp = { run_id: "web_" + Date.now() };
       if (out.sessions.length) {
         await sb(cfg, "minute_qa_sessions", {
