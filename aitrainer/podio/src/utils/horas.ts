@@ -4,7 +4,11 @@ import type { EquipoMember, RachaInfo } from "../types";
  * Parseo de horas: las columnas de horas en Supabase son TEXT ("8.2", "", null).
  */
 export function parseHoras(valor: string | null | undefined): number {
-  const n = parseFloat(valor || "0");
+  const limpio = String(valor ?? "")
+    .trim()
+    .replace(/\s/g, "")
+    .replace(",", ".");
+  const n = parseFloat(limpio || "0");
   return Number.isFinite(n) ? n : 0;
 }
 

@@ -28,13 +28,7 @@ export function getTierMeta(tier: MemberTier = 1) {
  *     misma persona.
  */
 export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
-  // Personas que ya son Tier 2 en BD pero cuyo match por email/nombre no se
-  // resuelve automáticamente: se fuerza tier = 2 sobre la fila Tier 1.
-  const FORCE_TIER2 = new Set([
-    normalizarNombre("Florimelda Sánchez Sanchez"),
-  ]);
-  const tierDe = (m: EquipoMember): MemberTier =>
-    FORCE_TIER2.has(normalizarNombre(m.nombre)) ? 2 : (m.tier === 2 ? 2 : 1);
+  const tierDe = (m: EquipoMember): MemberTier => (m.tier === 2 ? 2 : 1);
   const tier1 = members.filter((m) => tierDe(m) === 1);
   const tier2 = members.filter((m) => tierDe(m) === 2);
 
@@ -76,5 +70,16 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
     fusionadas.add(match);
   }
 
-  return salida.filter((m) => !fusionadas.has(m));
+  return salida
+    .filter((m) => !fusionadas.has(m))
+    .map((m) => (esTier2Forzado(m.nombre) ? { ...m, tier: 2 as MemberTier } : m));
+}
+
+/**
+ * Personas que ya son Tier 2 en BD pero cuya fila puede no llegar marcada como
+ * tier 2 desde RPC (o cuyo match por email/nombre falla). Se fuerza el badge y
+ * la lógica de tarifa Tier 2 por nombre normalizado.
+ */
+function esTier2Forzado(nombre: string): boolean {
+  return normalizarNombre(nombre).includes("florimelda");
 }
