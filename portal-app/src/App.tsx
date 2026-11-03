@@ -301,6 +301,19 @@ interface EquipoMember {
   reingreso_recomendado: boolean | null;
   comentario_reingreso: string | null;
   motivo_inactivacion: string | null;
+  /** true si el agente Tier 2 ya tiene credenciales de Minute guardadas. */
+  tiene_minute?: boolean;
+}
+
+/**
+ * Los miembros Tier 2 llegan por get_equipo() con `participante_id` sintético
+ * "t2:<uuid>". El uuid es la llave de equipo_tier2 (y de minute_credentials).
+ */
+function tier2EquipoId(member: Pick<EquipoMember, 'participante_id'>): string | null {
+  const id = member.participante_id;
+  if (!id || !id.startsWith('t2:')) return null;
+  const uuid = id.slice(3);
+  return uuid || null;
 }
 
 function deduplicarYannelys<T extends Pick<EquipoMember, 'nombre' | 'supervisor'>>(rows: T[]): T[] {
@@ -1203,6 +1216,7 @@ function EquipoPreview({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [standby, setStandby] = useState<Set<string>>(new Set());
   const [standbyLoading, setStandbyLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -1243,6 +1257,42 @@ function EquipoPreview({
       setCopiedLink(nombre);
       setTimeout(() => setCopiedLink(null), 2000);
     });
+  }, []);
+
+  /**
+   * Copia correo + contraseña de Minute del agente Tier 2. La clave no viaja
+   * en get_equipo (sería visible para cualquiera que llame la RPC con otro id):
+   * se pide al RPC protegido en el momento del click.
+   */
+  const copyMinuteCredentials = useCallback(async (member: EquipoMember) => {
+    const equipoTier2Id = tier2EquipoId(member);
+    if (!equipoTier2Id) return;
+
+    try {
+      const { data, error } = await supabase.rpc('tier2_minute_credentials', {
+        p_equipo_tier2_id: equipoTier2Id,
+      });
+      if (error) throw error;
+
+      const res = (data || {}) as { ok?: boolean; email?: string; password?: string; reason?: string };
+      if (!res.ok || !res.email || !res.password) {
+        showToast(
+          res.reason === 'no_credentials'
+            ? 'Las credenciales de Minute todavía no están listas. Intenta de nuevo en unos minutos.'
+            : 'No se pudieron obtener las credenciales de Minute.',
+          'error',
+        );
+        return;
+      }
+
+      const texto = `Correo: ${res.email}\nContraseña: ${res.password}`;
+      await navigator.clipboard.writeText(texto);
+      setCopiedCreds(member.nombre);
+      setTimeout(() => setCopiedCreds(null), 2200);
+      showToast('Credenciales de Minute copiadas', 'success');
+    } catch (e: any) {
+      showToast(e?.message || 'No se pudieron copiar las credenciales de Minute', 'error');
+    }
   }, []);
 
   const isStandby = (nombre: string) => standby.has(normalizarNombre(nombre));
@@ -1494,8 +1544,9 @@ function EquipoPreview({
             const pago = pagosMap.get(normalizarNombre(member.nombre));
             const sby = isStandby(member.nombre);
             const esperandoHeadmount = esperaDevolucionHeadmount(member);
-            const memberCanAct = getEstado(member) !== 'inactivo' && !isSinSupervisor(member);
-            const canDeactivate = !member.inactivados && !isSinSupervisor(member);
+            const esTier2 = !!tier2EquipoId(member);
+            const memberCanAct = !esTier2 && getEstado(member) !== 'inactivo' && !isSinSupervisor(member);
+            const canDeactivate = !esTier2 && !member.inactivados && !isSinSupervisor(member);
             return (
               <div key={member.participante_id || member.nombre} className={`lead ${sby ? 'lead-standby' : ''} ${esperandoHeadmount ? 'lead-headmount-pending' : ''}`}>
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
@@ -1545,6 +1596,25 @@ function EquipoPreview({
                       Sin supervisor
                     </span>
                   )}
+                  {esTier2 && member.tiene_minute && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        void copyMinuteCredentials(member);
+                      }}
+                      className={`chip ${copiedCreds === member.nombre ? 'green' : 'blue'} no-underline`}
+                      title={`Copiar correo y contraseña de Minute de ${nombreVisible(member.nombre)}`}
+                      aria-label={`Copiar credenciales de Minute de ${nombreVisible(member.nombre)}`}
+                    >
+                      {copiedCreds === member.nombre ? 'Credenciales copiadas' : 'Credenciales Minute'}
+                      {copiedCreds === member.nombre ? (
+                        <span className="w-3 h-3 text-[10px]">✓</span>
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                  )}
                   {pagosOk && pago?.falta && pago.link && (
                     <button
                       type="button"
@@ -1589,7 +1659,7 @@ function EquipoPreview({
                       <Pause className="w-3 h-3" />
                     )}
                   </button>
-                  {member.participante_id && !member.tiene_headmount && !esperandoHeadmount && (
+                  {!esTier2 && member.participante_id && !member.tiene_headmount && !esperandoHeadmount && (
                     <button
                       type="button"
                       onClick={() => handleEntregarHeadmount(member)}
@@ -1996,6 +2066,13 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
+  const [pendingReferralAction, setPendingReferralAction] = useState<{
+    id: string;
+    type: 'aprobar' | 'rechazar';
+  } | null>(null);
+  const [aprobarTodosLoading, setAprobarTodosLoading] = useState(false);
+  const [pendingReferralError, setPendingReferralError] = useState('');
+  const [reclutadorAlias, setReclutadorAlias] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
@@ -2175,6 +2252,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
 
         if (data) {
           setRecruiterName(data.full_name);
+          setReclutadorAlias(data.alias ?? null);
           if (data.alias) {
             setSupUrl(`https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=${encodeURIComponent(data.alias)}`);
           } else {
@@ -2188,8 +2266,12 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
         try {
           const pendientes = await fetchRecruitsSinAprobar(data?.alias ?? null);
           setPendingReferrals(pendientes);
-        } catch {
+          setPendingReferralError('');
+        } catch (referralErr: any) {
           setPendingReferrals([]);
+          setPendingReferralError(
+            referralErr?.message || 'No se pudieron cargar los referidos pendientes'
+          );
         }
       } catch (err: any) {
         setError(err.message || 'Error al cargar datos');
@@ -2209,24 +2291,80 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
     });
   };
 
+  const refreshPendingReferrals = useCallback(async () => {
+    try {
+      const pendientes = await fetchRecruitsSinAprobar(reclutadorAlias);
+      setPendingReferrals(pendientes);
+      setPendingReferralError('');
+    } catch (err: any) {
+      setPendingReferralError(
+        err?.message || 'No se pudieron cargar los referidos pendientes'
+      );
+    }
+  }, [reclutadorAlias]);
+
   const handleAprobarReferido = async (id: string) => {
-    const ok = await aprobarReferido(id);
-    if (ok) {
-      setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
-      // El recluta aprobado pasa a recruits: refrescar el equipo para que
-      // aparezca sin esperar a recargar la pagina.
-      await reloadTeam();
-    } else {
-      alert('No se pudo aprobar el referido. Intenta de nuevo.');
+    if (pendingReferralAction || aprobarTodosLoading) return;
+    setPendingReferralAction({ id, type: 'aprobar' });
+    setPendingReferralError('');
+    try {
+      const result = await aprobarReferido(id);
+      if (result.ok) {
+        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+        // El recluta aprobado pasa a recruits: refrescar el equipo para que
+        // aparezca sin esperar a recargar la pagina.
+        await reloadTeam();
+      } else {
+        setPendingReferralError(result.error || 'No se pudo aprobar el referido.');
+        await refreshPendingReferrals();
+      }
+    } finally {
+      setPendingReferralAction(null);
     }
   };
 
   const handleRechazarReferido = async (id: string) => {
-    const ok = await rechazarReferido(id);
-    if (ok) {
-      setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
-    } else {
-      alert('No se pudo rechazar el referido. Intenta de nuevo.');
+    if (pendingReferralAction || aprobarTodosLoading) return;
+    setPendingReferralAction({ id, type: 'rechazar' });
+    setPendingReferralError('');
+    try {
+      const result = await rechazarReferido(id);
+      if (result.ok) {
+        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+      } else {
+        setPendingReferralError(result.error || 'No se pudo rechazar el referido.');
+        await refreshPendingReferrals();
+      }
+    } finally {
+      setPendingReferralAction(null);
+    }
+  };
+
+  const handleAprobarTodos = async () => {
+    if (aprobarTodosLoading || pendingReferralAction) return;
+    setAprobarTodosLoading(true);
+    setPendingReferralError('');
+    const fallos: string[] = [];
+    try {
+      for (const referral of pendingReferrals) {
+        const result = await aprobarReferido(referral.id);
+        if (result.ok) {
+          setPendingReferrals((prev) => prev.filter((r) => r.id !== referral.id));
+        } else {
+          fallos.push(
+            `${referral.full_name || 'Sin nombre'}: ${result.error || 'error desconocido'}`
+          );
+        }
+      }
+      await reloadTeam();
+      if (fallos.length > 0) {
+        setPendingReferralError(
+          `${fallos.length} referido${fallos.length !== 1 ? 's' : ''} no se pudo aprobar. ${fallos[0]}`
+        );
+        await refreshPendingReferrals();
+      }
+    } finally {
+      setAprobarTodosLoading(false);
     }
   };
 
@@ -2719,16 +2857,51 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
         </div>
       )}
 
-      {pendingReferrals.length > 0 && (
+      {(pendingReferrals.length > 0 || pendingReferralError) && (
         <div className="panel glass">
           <div className="panel-head">
             <h3>Referidos sin aprobar</h3>
-            <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
-              {pendingReferrals.length} pendiente{pendingReferrals.length !== 1 ? 's' : ''}
-            </span>
+            <div className="flex items-center gap-2">
+              {pendingReferrals.length > 0 && (
+                <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+                  {pendingReferrals.length} pendiente{pendingReferrals.length !== 1 ? 's' : ''}
+                </span>
+              )}
+              {pendingReferrals.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleAprobarTodos}
+                  disabled={aprobarTodosLoading || pendingReferralAction !== null}
+                  className="btn-primary text-xs py-1.5 px-3"
+                  title="Aprobar todos los referidos pendientes"
+                >
+                  {aprobarTodosLoading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Aprobando...
+                    </>
+                  ) : (
+                    <>
+                      <UserCheck className="w-3.5 h-3.5" />
+                      Aprobar todos
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
+          {pendingReferralError && (
+            <div className="mb-3 rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+              {pendingReferralError}
+            </div>
+          )}
           <div className="space-y-2">
-            {pendingReferrals.map((r) => (
+            {pendingReferrals.map((r) => {
+              const busy = pendingReferralAction?.id === r.id;
+              const approving = busy && pendingReferralAction?.type === 'aprobar';
+              const rejecting = busy && pendingReferralAction?.type === 'rechazar';
+              const disabled = busy || aprobarTodosLoading;
+              return (
               <div key={r.id} className="lead">
                 <div className={`av2 ${String.fromCharCode(97 + (parseInt(r.id.replace(/-/g, ''), 16) || 0) % 4)}`}>
                   {r.full_name ? r.full_name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) : '??'}
@@ -2749,6 +2922,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
                             <button
                               type="button"
                               onClick={() => (window.location.href = `https://wa.me/${wa}`)}
+                              disabled={disabled}
                               className="chip blue no-underline"
                               title="Llamar por WhatsApp"
                               aria-label={`Llamar a ${r.full_name}`}
@@ -2760,6 +2934,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
                             <button
                               type="button"
                               onClick={() => (window.location.href = `https://wa.me/${wa}?text=Hola%2C%20tengo%20una%20noticia%20sobre%20su%20registro%20en%20ByP%20Soluciones`)}
+                              disabled={disabled}
                               className="chip green no-underline"
                               title="Enviar mensaje de WhatsApp"
                               aria-label={`Mensaje de WhatsApp a ${r.full_name}`}
@@ -2774,24 +2949,35 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
                   <button
                     type="button"
                     onClick={() => handleAprobarReferido(r.id)}
+                    disabled={disabled}
                     className="chip green no-underline"
                     title="Aprobar referido"
                     aria-label={`Aprobar a ${r.full_name}`}
                   >
-                    <Check className="w-3 h-3" />
+                    {approving ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Check className="w-3 h-3" />
+                    )}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRechazarReferido(r.id)}
+                    disabled={disabled}
                     className="chip rose no-underline"
                     title="Rechazar referido"
                     aria-label={`Rechazar a ${r.full_name}`}
                   >
-                    <Trash2 className="w-3 h-3" />
+                    {rejecting ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3 h-3" />
+                    )}
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -4502,9 +4688,10 @@ function PoolSection() {
   const handleAprobarReferidoPool = async (id: string) => {
     setAprobarRechazarId(id);
     try {
-      const ok = await aprobarReferido(id);
-      if (ok) {
+      const result = await aprobarReferido(id);
+      if (result.ok) {
         setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+        setPendingReferralsError('');
         // El referido ya esta en recruits: refrescar el pool para que no se
         // siga mostrando como lead pendiente.
         await Promise.all([
@@ -4514,7 +4701,8 @@ function PoolSection() {
           fetchDisqualifiedLeads(),
         ]);
       } else {
-        alert('No se pudo aprobar el referido. Intenta de nuevo.');
+        setPendingReferralsError(result.error || 'No se pudo aprobar el referido.');
+        await fetchPendingReferrals();
       }
     } finally {
       setAprobarRechazarId(null);
@@ -4524,11 +4712,13 @@ function PoolSection() {
   const handleRechazarReferidoPool = async (id: string) => {
     setAprobarRechazarId(id);
     try {
-      const ok = await rechazarReferido(id);
-      if (ok) {
+      const result = await rechazarReferido(id);
+      if (result.ok) {
         setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+        setPendingReferralsError('');
       } else {
-        alert('No se pudo rechazar el referido. Intenta de nuevo.');
+        setPendingReferralsError(result.error || 'No se pudo rechazar el referido.');
+        await fetchPendingReferrals();
       }
     } finally {
       setAprobarRechazarId(null);

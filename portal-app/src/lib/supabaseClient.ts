@@ -98,9 +98,44 @@ export interface RecruitSinAprobar {
   full_name: string | null;
   whatsapp: string | null;
   email: string | null;
+  id_number?: string | null;
   referred_by: string | null;
   reclutador: string | null;
   created_at: string | null;
+}
+
+// Identidad de un referido pendiente. La cedula manda; si no viene (RPC
+// antiguo), se usa el correo, luego el telefono. Los duplicados historicos
+// solian compartir todos esos datos, asi que cualquiera de las llaves los
+// agrupa.
+function referralIdentity(r: RecruitSinAprobar): string {
+  const digits = (value: string | null | undefined) =>
+    (value || '').replace(/\D/g, '');
+  const cedula = digits(r.id_number);
+  if (cedula) return `c:${cedula}`;
+  const email = (r.email || '').trim().toLowerCase();
+  if (email) return `e:${email}`;
+  const whatsapp = digits(r.whatsapp);
+  if (whatsapp) return `w:${whatsapp}`;
+  const name = (r.full_name || '').trim().toLowerCase();
+  if (name) return `n:${name}`;
+  return `i:${r.id}`;
+}
+
+// Aunque la base ya no deberia devolver duplicados, la lista se deduplica en
+// el cliente para que un registro viejo nunca pinte la misma fila dos veces.
+export function dedupeReferidosPendientes(
+  rows: RecruitSinAprobar[]
+): RecruitSinAprobar[] {
+  const seen = new Set<string>();
+  const out: RecruitSinAprobar[] = [];
+  for (const row of rows) {
+    const key = referralIdentity(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out;
 }
 
 export async function fetchRecruitsSinAprobar(
@@ -114,38 +149,55 @@ export async function fetchRecruitsSinAprobar(
 
   if (error) {
     console.error('Error obteniendo reclutados pendientes:', error);
-    return [];
+    throw new Error(error.message || 'No se pudieron cargar los referidos pendientes');
   }
 
-  return (data || []) as RecruitSinAprobar[];
+  return dedupeReferidosPendientes((data || []) as RecruitSinAprobar[]);
+}
+
+export interface ReferralActionResult {
+  ok: boolean;
+  error?: string;
 }
 
 // ============================================================
 // RPC: Aprobar un referido (mover de sinaprobar a recruits)
 // ============================================================
-export async function aprobarReferido(id: string): Promise<boolean> {
-  if (!supabase) return false;
+export async function aprobarReferido(id: string): Promise<ReferralActionResult> {
+  if (!supabase) return { ok: false, error: 'Supabase no esta configurado' };
 
-  const { error } = await supabase.rpc('aprobar_referido', { p_id: id });
+  const { data, error } = await supabase.rpc('aprobar_referido', { p_id: id });
   if (error) {
     console.error('Error aprobando referido:', error);
-    return false;
+    return { ok: false, error: error.message || 'Error al aprobar el referido' };
   }
-  return true;
+  if (data === false) {
+    return {
+      ok: false,
+      error: 'El referido ya no esta pendiente. Actualiza la lista e intenta de nuevo.',
+    };
+  }
+  return { ok: true };
 }
 
 // ============================================================
 // RPC: Rechazar un referido (borrar de sinaprobar)
 // ============================================================
-export async function rechazarReferido(id: string): Promise<boolean> {
-  if (!supabase) return false;
+export async function rechazarReferido(id: string): Promise<ReferralActionResult> {
+  if (!supabase) return { ok: false, error: 'Supabase no esta configurado' };
 
-  const { error } = await supabase.rpc('rechazar_referido', { p_id: id });
+  const { data, error } = await supabase.rpc('rechazar_referido', { p_id: id });
   if (error) {
     console.error('Error rechazando referido:', error);
-    return false;
+    return { ok: false, error: error.message || 'Error al rechazar el referido' };
   }
-  return true;
+  if (data === false) {
+    return {
+      ok: false,
+      error: 'El referido ya no esta pendiente. Actualiza la lista e intenta de nuevo.',
+    };
+  }
+  return { ok: true };
 }
 
 // ============================================================
