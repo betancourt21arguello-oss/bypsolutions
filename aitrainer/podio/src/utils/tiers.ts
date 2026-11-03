@@ -85,6 +85,7 @@ function esTier2Forzado(nombre: string): boolean {
   return (
     n.includes("florimelda") ||
     (n.includes("luis") && n.includes("diaz")) ||
-    n.includes("fihama")
+    n.includes("fihama") ||
+    (n.includes("maria") && n.includes("villegas"))
   );
 }

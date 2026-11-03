@@ -33,6 +33,11 @@ const ALIASES: Alias[] = [
     visible: "Fihama Dailys Villarroel Marin",
     coincide: (t) => t.includes("fihama"),
   },
+  {
+    // Nombre registral en mayusculas -> URL canonica de la ficha.
+    visible: "Maria Del Valle Villegas De Torin",
+    coincide: (t) => t.includes("maria") && t.includes("villegas"),
+  },
 ];
 
 function sinAcentos(valor: string): string {
