@@ -330,10 +330,26 @@ export async function fetchPendientesTier2(): Promise<PendienteTier2[]> {
 
 export interface AprobarTier2Result {
   ok: boolean;
+  stage?: string;
   reason?: string;
+  error?: string;
   roster?: { ok: boolean; status: string; error?: string };
   minute?: { ok: boolean; status: string; error?: string };
   retryable?: boolean;
+}
+
+async function functionErrorDetail(error: any): Promise<string> {
+  try {
+    const ctx = error?.context;
+    if (ctx && typeof ctx.json === 'function') {
+      const body = await ctx.json();
+      return body?.reason || body?.error || body?.message || JSON.stringify(body);
+    }
+    if (ctx && typeof ctx.text === 'function') return await ctx.text();
+  } catch {
+    // el cuerpo ya fue consumido o no es JSON
+  }
+  return error?.message || 'error desconocido';
 }
 
 export async function aprobarTier2(pendingId: string): Promise<AprobarTier2Result> {
@@ -341,8 +357,9 @@ export async function aprobarTier2(pendingId: string): Promise<AprobarTier2Resul
     body: { action: 'approve', pending_id: pendingId },
   });
   if (error) {
-    console.error('Error aprobando Tier 2:', error);
-    return { ok: false, reason: error.message, retryable: true };
+    const detail = await functionErrorDetail(error);
+    console.error('Error aprobando Tier 2:', detail);
+    return { ok: false, reason: detail, retryable: true };
   }
   return (data as AprobarTier2Result) ?? { ok: false, reason: 'sin_respuesta', retryable: true };
 }
@@ -352,7 +369,7 @@ export async function rechazarTier2(pendingId: string): Promise<boolean> {
     body: { action: 'reject', pending_id: pendingId },
   });
   if (error) {
-    console.error('Error eliminando Tier 2:', error);
+    console.error('Error eliminando Tier 2:', await functionErrorDetail(error));
     return false;
   }
   return Boolean((data as { ok?: boolean })?.ok);

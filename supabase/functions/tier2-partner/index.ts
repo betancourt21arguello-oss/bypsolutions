@@ -153,6 +153,20 @@ async function handleAdd(body: any) {
   if (row.status !== "complete") {
     return json({ ok: false, reason: "not_complete", retryable: false });
   }
+
+  // El roster solo se toca cuando un supervisor aprobo la solicitud. Un
+  // cliente viejo que aun llame a `add` recibe exito (la solicitud ya quedo
+  // encolada) para no mostrarle un error que no puede resolver.
+  const { data: pending } = await db
+    .from("pendiente_aprobar_tier2")
+    .select("estado")
+    .eq("equipo_tier2_id", row.id)
+    .maybeSingle();
+
+  if (!pending || pending.estado !== "aprobado") {
+    return json({ ok: true, status: "pending_approval", retryable: false });
+  }
+
   if (row.ttai_roster_status === "added" || row.ttai_roster_status === "duplicate") {
     return json({ ok: true, status: row.ttai_roster_status, retryable: false });
   }

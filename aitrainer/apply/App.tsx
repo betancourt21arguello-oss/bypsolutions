@@ -4,7 +4,6 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import {
   supabase,
   HAS_SUPABASE,
-  checkMinuteEmail,
   saveApplication,
   savePaymentMethodOnApply,
   sha256Hex,
@@ -33,12 +32,10 @@ import {
 } from "./device-check";
 import {
   checkEmailCedulaBinding,
-  findQuizLeadByCedula,
   findRecruitByCedula,
   getRecruiterFromQuery,
   getReferrerFromQuery,
   searchRecruits,
-  type QuizLead,
   type Recruit,
   type RecruitRecord,
 } from "./recruiters";
@@ -367,8 +364,6 @@ export default function App() {
   const [cedulaNotice, setCedulaNotice] = useState<string | null>(null);
   /** Postulacion previa hallada por cedula, si la hubo. */
   const [cedulaHit, setCedulaHit] = useState<RecruitRecord | null>(null);
-  /** Lead del quiz hallado por cedula (cuando no hay postulacion en recruits). */
-  const [, setQuizHit] = useState<QuizLead | null>(null);
   /**
    * La cedula tiene datos pero `empowerlink_account_created_at` esta en NULL:
    * le falta la segunda parte. Se le lleva directo a la pantalla de EmpowerLink
@@ -407,12 +402,6 @@ export default function App() {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [emailBlocked, setEmailBlocked] = useState(false);
-  /** Resultado de la detección pasiva de Minute para el correo verificado. */
-  const [minuteCheck, setMinuteCheck] = useState<{
-    found: boolean | null;
-    source: string;
-    checkedAt: string | null;
-  }>({ found: null, source: "unknown", checkedAt: null });
 
   useEffect(() => {
     const ua = navigator.userAgent;
@@ -648,34 +637,7 @@ export default function App() {
       return;
     }
 
-    // No hay postulacion en `recruits`: verificar si la cedula ya tiene un
-    // lead en el quiz "Entrena la IA". Si lo hay, es el mismo usuario y se
-    // relacionan los datos del quiz como respaldo (fallback al nombre del quiz).
-    const quizLead = await findQuizLeadByCedula(
-      supabase,
-      form.step0_cedula_nacionalidad,
-      digitos
-    );
-
-    if (quizLead) {
-      setQuizHit(quizLead);
-
-      const parche: Partial<FormState> = {};
-      if (quizLead.nombre) parche.step2_full_name = quizLead.nombre;
-      if (quizLead.whatsapp) parche.step2_whatsapp = quizLead.whatsapp;
-      if (quizLead.email) parche.step2_email = quizLead.email;
-      if (quizLead.id_number) parche.step2_id_number = quizLead.id_number;
-      if (quizLead.email) update({ step1_email: quizLead.email });
-      if (Object.keys(parche).length) update(parche);
-      if (quizLead.nombre) setNombreBloqueado(Boolean(quizLead.nombre));
-
-      setCedulaNotice(I18N.cedulaFoundNew);
-      setCedulaBusy(false);
-      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
-      return;
-    }
-
-    // Cedula nueva: no hay postulacion previa ni en recruits ni en el quiz.
+    // Cedula nueva: no hay postulacion previa en recruits.
     // Se consulta el padron para autocompletar y, sobre todo, para poder saludar por su nombre.
     //
     // Lo que NO se le dice es que se comprobo que no existe su registro. Para
@@ -746,18 +708,12 @@ export default function App() {
     setEmailNotice(null);
     setEmailBlocked(false);
     setError(null);
-    setMinuteCheck({ found: null, source: "unknown", checkedAt: null });
 
-    const [binding, minute] = await Promise.all([
-      checkEmailCedulaBinding(
-        supabase,
-        correo,
-        form.step0_cedula.replace(/\D/g, "")
-      ),
-      // No bloquea: solo alimenta el aviso y las columnas minute_* del recluta.
-      checkMinuteEmail(correo),
-    ]);
-    setMinuteCheck(minute);
+    const binding = await checkEmailCedulaBinding(
+      supabase,
+      correo,
+      form.step0_cedula.replace(/\D/g, "")
+    );
 
     update({ step1_email: correo, step2_email: correo });
 
@@ -1124,9 +1080,6 @@ export default function App() {
         localStorage.setItem(applicationStorageKey, recruitId);
         applicationIdRef.current = recruitId;
         setApplicationId(recruitId);
-        // Persistir minute_account_found en el recluta recién creado. No se
-        // espera: si falla, el flujo continúa y el reclutador verá "sin dato".
-        void checkMinuteEmail(form.step2_email.trim() || form.step1_email, recruitId);
         return true;
       }
 
@@ -1137,7 +1090,6 @@ export default function App() {
       localStorage.setItem(applicationStorageKey, savedId);
       applicationIdRef.current = savedId;
       setApplicationId(savedId);
-      void checkMinuteEmail(form.step2_email.trim() || form.step1_email, savedId);
       return true;
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
@@ -1620,7 +1572,6 @@ export default function App() {
                       update({ step0_cedula: solo });
                       // Cualquier cambio invalida lo que se habia buscado antes.
                       setCedulaHit(null);
-                      setQuizHit(null);
                       setCedulaNotice(null);
                       setCedulaAlreadyDone(false);
                       setCedulaPendingEmpowerlink(false);
@@ -1757,7 +1708,6 @@ export default function App() {
                   update({ step1_email: e.target.value });
                   setEmailNotice(null);
                   setEmailBlocked(false);
-                  setMinuteCheck({ found: null, source: "unknown", checkedAt: null });
                 }}
               />
               <button
@@ -1797,23 +1747,6 @@ export default function App() {
                 }
               >
                 {emailNotice}
-              </div>
-            )}
-
-            {minuteCheck.found === true && !emailBlocked && (
-              <div
-                className="mt-3 p-3 rounded-xl text-sm"
-                role="status"
-                aria-live="polite"
-                style={{
-                  background: "rgba(217,119,6,0.10)",
-                  border: "1px solid rgba(217,119,6,0.30)",
-                  color: "#92400e",
-                }}
-              >
-                <strong>Ese correo ya tiene actividad en Minute.</strong> Puedes continuar; un
-                supervisor revisará tu caso para evitar registros duplicados. Si ya perteneces a
-                otro equipo, indícalo a tu reclutador.
               </div>
             )}
 

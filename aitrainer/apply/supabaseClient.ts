@@ -122,48 +122,6 @@ export async function saveUserProfile(profile: Record<string, any>) {
   if (error) throw error;
 }
 
-export interface MinuteCheckResult {
-  /** null = no se pudo comprobar; nunca se interpreta como "no existe". */
-  found: boolean | null;
-  source: string;
-  checkedAt: string | null;
-}
-
-/**
- * Detección pasiva de Minute para el correo del candidato.
- *
- * Llama al RPC `check_minute_email`, que busca en `minute_scrapper` y
- * `minute_qa_*` sin exponer esas tablas al cliente. Si se pasa `recruitId`,
- * además persiste el resultado en `recruits`/`recruits_sinaprobar`.
- *
- * Nunca lanza: un fallo de red o del RPC devuelve `found = null`.
- */
-export async function checkMinuteEmail(
-  email: string,
-  recruitId?: string | null
-): Promise<MinuteCheckResult> {
-  if (!supabase) return { found: null, source: "unknown", checkedAt: null };
-
-  try {
-    const { data, error } = await supabase.rpc("check_minute_email", {
-      p_email: email.trim().toLowerCase(),
-      p_recruit_id: recruitId ?? null,
-    });
-    if (error) return { found: null, source: "unknown", checkedAt: null };
-
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!row) return { found: null, source: "unknown", checkedAt: null };
-
-    return {
-      found: typeof row.found === "boolean" ? row.found : null,
-      source: row.source ?? "unknown",
-      checkedAt: row.checked_at ?? null,
-    };
-  } catch {
-    return { found: null, source: "unknown", checkedAt: null };
-  }
-}
-
 export async function saveApplication(
   payload: Record<string, any>,
   files?: { devicePhoto?: File; signatureBlob?: Blob }

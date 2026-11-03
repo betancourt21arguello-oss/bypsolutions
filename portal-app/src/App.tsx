@@ -104,8 +104,8 @@ import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
-const BUILD_VERSION = '2026-10-24-v3.7.2';
-const APP_VERSION = '3.7';
+const BUILD_VERSION = '2026-11-03-v3.8.0';
+const APP_VERSION = '3.8';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
@@ -3023,8 +3023,9 @@ function PendientesAprobar() {
     try {
       const res = await aprobarTier2(row.id);
       if (!res.ok) {
-        const detalle = res.roster?.error || res.minute?.error || res.reason || 'No se pudo aprobar';
-        alert(`No se pudo aprobar: ${detalle}`);
+        const detalle = res.roster?.error || res.minute?.error || res.reason || res.error || 'No se pudo aprobar';
+        const etapa = res.stage ? ` [${res.stage}]` : '';
+        alert(`No se pudo aprobar${etapa}: ${detalle}`);
       } else if (res.minute && !res.minute.ok) {
         alert('Roster OK, pero Minute falló: ' + (res.minute.error || res.minute.status));
       }

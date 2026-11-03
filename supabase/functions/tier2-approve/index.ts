@@ -1,20 +1,21 @@
 // ============================================================================
 // tier2-approve · aprobacion de solicitudes Tier 2 desde el portal
 //
-// El supervisor (authenticated + role = 'supervisor') aprueba una fila de
+// El supervisor (JWT valido + role = 'supervisor') aprueba una fila de
 // `pendiente_aprobar_tier2`. La funcion, con service role:
 //   1. agrega el correo al roster de Train Them AI (idempotente),
-//   2. genera una clave y crea la cuenta de Minute
-//      (POST /api/v1/auth/web-register),
-//   3. guarda correo/clave en equipo_tier2 (columnas solo service role),
+//   2. genera una clave y crea la cuenta de Minute,
+//   3. guarda correo/clave en `minute_credentials` (solo service role),
 //   4. marca el pendiente como aprobado.
 //
 // Acciones:
+//   health                  -> diagnostico sin auth
 //   approve { pending_id }  -> roster + Minute
 //   reject  { pending_id }  -> borra pendiente y solicitud
 //
-// Secretos: TTAI_BASE_URL, TTAI_API_KEY, MINUTE_API_BASE,
-//           MINUTE_REGISTER_CODE, SUPABASE_* (automaticos).
+// El gateway valida la firma del JWT (verify_jwt = true); aqui solo se lee el
+// `sub` del token ya verificado, sin llamar a GoTrue (evita timeouts/CPU).
+// Todas las llamadas externas tienen timeout para no agotar el wall clock.
 // ============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -52,11 +53,14 @@ interface HttpResult {
   status: number;
   body: any;
   networkError?: boolean;
+  timedOut?: boolean;
 }
 
-async function httpJson(url: string, init: RequestInit): Promise<HttpResult> {
+async function httpJson(url: string, init: RequestInit, timeoutMs = 15000): Promise<HttpResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, init);
+    const res = await fetch(url, { ...init, signal: controller.signal });
     const text = await res.text();
     let body: any = null;
     try {
@@ -66,12 +70,16 @@ async function httpJson(url: string, init: RequestInit): Promise<HttpResult> {
     }
     return { ok: res.ok, status: res.status, body };
   } catch (e) {
+    const timedOut = (e as Error)?.name === "AbortError";
     return {
       ok: false,
       status: 0,
-      body: { error: e instanceof Error ? e.message : String(e) },
+      body: { error: timedOut ? `timeout tras ${timeoutMs}ms` : (e instanceof Error ? e.message : String(e)) },
       networkError: true,
+      timedOut,
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -87,6 +95,20 @@ function ttai(path: string, init: RequestInit = {}): Promise<HttpResult> {
       ...(init.headers || {}),
     },
   });
+}
+
+/** Lee el `sub` del JWT. El gateway ya validó la firma (verify_jwt=true). */
+function jwtSubject(token: string): string | null {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    let b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const payload = JSON.parse(atob(b64));
+    return typeof payload?.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Clave aleatoria que cumple mayuscula/minuscula/digito/simbolo. */
@@ -113,20 +135,20 @@ async function requireSupervisor(req: Request): Promise<{ ok: boolean; userId?: 
   const token = auth.replace(/^Bearer\s+/i, "").trim();
   if (!token) return { ok: false, reason: "missing_token" };
 
-  const { data, error } = await db.auth.getUser(token);
-  if (error || !data?.user) return { ok: false, reason: "invalid_token" };
+  const userId = jwtSubject(token);
+  if (!userId) return { ok: false, reason: "invalid_token" };
 
-  const { data: recruiter, error: roleError } = await db
+  const { data: recruiter, error } = await db
     .from("recruiters")
     .select("id, role")
-    .eq("id", data.user.id)
+    .eq("id", userId)
     .maybeSingle();
 
-  if (roleError) return { ok: false, reason: "role_error" };
+  if (error) return { ok: false, reason: "role_error" };
   if (!recruiter || recruiter.role !== "supervisor") {
     return { ok: false, reason: "not_supervisor" };
   }
-  return { ok: true, userId: data.user.id };
+  return { ok: true, userId };
 }
 
 async function loadPending(pendingId: string) {
@@ -135,7 +157,7 @@ async function loadPending(pendingId: string) {
     .select("*")
     .eq("id", pendingId)
     .maybeSingle();
-  if (error) throw error;
+  if (error) throw new Error(`pendiente: ${error.message}`);
   if (!data) return { pending: null, row: null };
 
   const { data: row, error: rowError } = await db
@@ -143,7 +165,7 @@ async function loadPending(pendingId: string) {
     .select("*")
     .eq("id", data.equipo_tier2_id)
     .maybeSingle();
-  if (rowError) throw rowError;
+  if (rowError) throw new Error(`equipo_tier2: ${rowError.message}`);
   return { pending: data, row };
 }
 
@@ -217,11 +239,12 @@ async function addToRoster(row: any): Promise<{ ok: boolean; status: string; err
 }
 
 async function createMinuteAccount(row: any): Promise<{ ok: boolean; status: string; error?: string }> {
-  const { data: existing } = await db
+  const { data: existing, error: existingError } = await db
     .from("minute_credentials")
     .select("email, created_at")
     .eq("equipo_tier2_id", row.id)
     .maybeSingle();
+  if (existingError) throw new Error(`minute_credentials: ${existingError.message}`);
 
   if (existing?.email && existing?.created_at) {
     return { ok: true, status: "existing" };
@@ -263,21 +286,36 @@ async function createMinuteAccount(row: any): Promise<{ ok: boolean; status: str
 
 async function handleApprove(req: Request, body: any) {
   const auth = await requireSupervisor(req);
-  if (!auth.ok) return json({ ok: false, reason: auth.reason }, 403);
+  if (!auth.ok) return json({ ok: false, stage: "auth", reason: auth.reason }, 403);
 
   const pendingId = String(body?.pending_id || "");
-  if (!pendingId) return json({ ok: false, reason: "missing_id" }, 400);
+  if (!pendingId) return json({ ok: false, stage: "input", reason: "missing_id" }, 400);
 
-  const { pending, row } = await loadPending(pendingId);
-  if (!pending || !row) return json({ ok: false, reason: "not_found" }, 404);
-  if (pending.estado === "rechazado") return json({ ok: false, reason: "rejected" }, 409);
-  if (row.status !== "complete") return json({ ok: false, reason: "not_complete" }, 409);
+  let loaded;
+  try {
+    loaded = await loadPending(pendingId);
+  } catch (e) {
+    return json({ ok: false, stage: "load", reason: e instanceof Error ? e.message : String(e) }, 500);
+  }
+  const { pending, row } = loaded;
+  if (!pending || !row) return json({ ok: false, stage: "load", reason: "not_found" }, 404);
+  if (pending.estado === "rechazado") return json({ ok: false, stage: "load", reason: "rejected" }, 409);
+  if (row.status !== "complete") return json({ ok: false, stage: "load", reason: "not_complete" }, 409);
 
-  const roster = await addToRoster(row);
+  let roster;
+  try {
+    roster = await addToRoster(row);
+  } catch (e) {
+    return json({ ok: false, stage: "roster", reason: e instanceof Error ? e.message : String(e) }, 500);
+  }
 
   let minute: { ok: boolean; status: string; error?: string } = { ok: false, status: "skipped" };
   if (roster.ok) {
-    minute = await createMinuteAccount(row);
+    try {
+      minute = await createMinuteAccount(row);
+    } catch (e) {
+      minute = { ok: false, status: "error", error: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   const now = new Date().toISOString();
@@ -292,37 +330,42 @@ async function handleApprove(req: Request, body: any) {
     patch.estado = "aprobado";
     patch.aprobado_at = now;
     patch.aprobado_por = auth.userId;
-    await db.from("equipo_tier2").update({
-      aprobacion_status: "aprobado",
-    }).eq("id", row.id);
+    await db.from("equipo_tier2").update({ aprobacion_status: "aprobado" }).eq("id", row.id);
   } else {
-    // Si el roster entro pero Minute fallo, se deja pendiente para reintentar:
-    // el siguiente intento salta el roster (ya esta 'added') y repite Minute.
     patch.estado = "pendiente";
-    await db.from("equipo_tier2").update({
-      aprobacion_status: "pendiente",
-    }).eq("id", row.id);
+    await db.from("equipo_tier2").update({ aprobacion_status: "pendiente" }).eq("id", row.id);
   }
 
-  await db.from("pendiente_aprobar_tier2").update(patch).eq("id", pendingId);
+  try {
+    await db.from("pendiente_aprobar_tier2").update(patch).eq("id", pendingId);
+  } catch (e) {
+    return json({ ok: false, stage: "save", reason: e instanceof Error ? e.message : String(e) }, 500);
+  }
 
   return json({
-    ok: roster.ok,
+    ok: roster.ok && minute.ok,
+    stage: "done",
     roster: { ok: roster.ok, status: roster.status, error: roster.error },
     minute: { ok: minute.ok, status: minute.status, error: minute.error },
-    retryable: !roster.ok && roster.retryable === true,
+    retryable: roster.retryable === true || (!minute.ok && minute.status === "error"),
   });
 }
 
 async function handleReject(req: Request, body: any) {
   const auth = await requireSupervisor(req);
-  if (!auth.ok) return json({ ok: false, reason: auth.reason }, 403);
+  if (!auth.ok) return json({ ok: false, stage: "auth", reason: auth.reason }, 403);
 
   const pendingId = String(body?.pending_id || "");
-  if (!pendingId) return json({ ok: false, reason: "missing_id" }, 400);
+  if (!pendingId) return json({ ok: false, stage: "input", reason: "missing_id" }, 400);
 
-  const { pending } = await loadPending(pendingId);
-  if (!pending) return json({ ok: false, reason: "not_found" }, 404);
+  let loaded;
+  try {
+    loaded = await loadPending(pendingId);
+  } catch (e) {
+    return json({ ok: false, stage: "load", reason: e instanceof Error ? e.message : String(e) }, 500);
+  }
+  const { pending } = loaded;
+  if (!pending) return json({ ok: false, stage: "load", reason: "not_found" }, 404);
 
   await db.from("pendiente_aprobar_tier2").update({
     estado: "rechazado",
@@ -331,7 +374,7 @@ async function handleReject(req: Request, body: any) {
 
   await db.from("equipo_tier2").delete().eq("id", pending.equipo_tier2_id);
 
-  return json({ ok: true });
+  return json({ ok: true, stage: "done" });
 }
 
 serve(async (req) => {
@@ -343,6 +386,15 @@ serve(async (req) => {
     const body = text ? JSON.parse(text) : {};
     const action = String(body?.action || "");
 
+    if (action === "health") {
+      return json({
+        ok: true,
+        hasServiceRole: Boolean(SERVICE_ROLE),
+        hasTtaiKey: Boolean(TTAI_API_KEY),
+        minuteBase: MINUTE_API_BASE,
+        minuteCode: Boolean(MINUTE_REGISTER_CODE),
+      });
+    }
     if (action === "approve") return await handleApprove(req, body);
     if (action === "reject") return await handleReject(req, body);
 
@@ -350,7 +402,7 @@ serve(async (req) => {
   } catch (e) {
     console.error("tier2-approve error:", e);
     return json(
-      { ok: false, error: e instanceof Error ? e.message : "error interno" },
+      { ok: false, stage: "unhandled", error: e instanceof Error ? e.message : "error interno" },
       500
     );
   }
