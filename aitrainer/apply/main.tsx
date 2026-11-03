@@ -4,6 +4,11 @@ import FormApp from "./App";
 import AddPaymentMethod from "./AddPaymentMethod";
 import "./apply.css";
 import { APP_VERSION, BUILD_TIMESTAMP } from "./version";
+import { installAutoUpdate } from "./autoUpdate";
+
+// Fuerza que cualquier telefono con una version vieja se recargue a la ultima
+// publicada en cuanto entra al formulario (ver autoUpdate.ts).
+installAutoUpdate();
 
 // ============================================
 // VERSION INFO - Check console to verify deploy

@@ -1,5 +1,6 @@
-import fs, { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "fs";
+import fs, { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "fs";
 import { dirname } from "path";
+import { writeApplyBuildMeta } from "./apply-build-meta.js";
 
 const copies = [
   ["track.html", "dist/track.html"],
@@ -156,9 +157,10 @@ const applySrc = "dist/apply.html";
 const applyDst = "dist/aitrainer/apply/index.html";
 try {
   if (existsSync(applySrc)) {
-    mkdirSync(dirname(applyDst), { recursive: true });
-    rmSync(applyDst, { force: true });
-    renameSync(applySrc, applyDst);
+    // No se hace rename: hay que inyectar el build ID y escribir version.json
+    // para que el auto-update del apply funcione tambien en el build completo.
+    writeApplyBuildMeta(readFileSync(applySrc, "utf8"), applyDst);
+    rmSync(applySrc, { force: true });
     // Deploy the favicon alongside the apply page so the <link rel="icon"> resolves.
     copyFileSync("aitrainer/favicon.ico", "dist/aitrainer/apply/favicon.ico");
 

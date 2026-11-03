@@ -2084,6 +2084,9 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
     const ok = await aprobarReferido(id);
     if (ok) {
       setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+      // El recluta aprobado pasa a recruits: refrescar el equipo para que
+      // aparezca sin esperar a recargar la pagina.
+      await reloadTeam();
     } else {
       alert('No se pudo aprobar el referido. Intenta de nuevo.');
     }
@@ -4165,6 +4168,14 @@ function PoolSection() {
       const ok = await aprobarReferido(id);
       if (ok) {
         setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+        // El referido ya esta en recruits: refrescar el pool para que no se
+        // siga mostrando como lead pendiente.
+        await Promise.all([
+          fetchRecruitsWhatsapp(),
+          fetchLeads(),
+          fetchClaimedLeads(),
+          fetchDisqualifiedLeads(),
+        ]);
       } else {
         alert('No se pudo aprobar el referido. Intenta de nuevo.');
       }

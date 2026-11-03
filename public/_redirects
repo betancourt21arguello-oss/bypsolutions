@@ -43,6 +43,10 @@
 /portal-app/* /portal-app/ 200
 
 # ---------- AITRAINER - APPLY FORM ----------
+# version.json debe servirse como archivo real: autoUpdate.ts lo pide en cada
+# acceso para detectar builds nuevos. Sin esta regla, el catch-all del apply
+# podria devolver el index.html y el auto-update nunca veria el build publicado.
+/aitrainer/apply/version.json /aitrainer/apply/version.json 200
 /aitrainer/apply/* /aitrainer/apply/ 200
 
 # ---------- AITRAINER - INFORME DIARIO ----------

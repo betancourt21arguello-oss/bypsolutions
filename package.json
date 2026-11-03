@@ -16,7 +16,7 @@
     "build:apply": "vite build --config vite.apply.config.ts && node scripts/copy-apply.js",
     "check:apply": "tsc -p tsconfig.check.json --noEmit",
     "test:apply": "node scripts/_test_bridge.mjs && node scripts/_test_mark_empowerlink.mjs && node scripts/_test_cne_parser.mjs && node scripts/_test_portal_coach.mjs && node scripts/_test_contract_pdf.mjs && node scripts/_test_device_check.mjs",
-    "test:migration": "node scripts/_test_migration_file.mjs && node scripts/_test_migration_inactivados.mjs && node scripts/_test_migration_empresas_dashboard.mjs",
+    "test:migration": "node scripts/_test_migration_file.mjs && node scripts/_test_migration_inactivados.mjs && node scripts/_test_migration_empresas_dashboard.mjs && node scripts/_test_migration_aprobar_referido.mjs",
     "test:migration:payment": "node scripts/_test_payment_methods.mjs",
     "test:migration:pago_equipo": "node scripts/_test_migration_pago_equipo.mjs",
     "test:portal:pagos": "node scripts/_test_pagos_panel.mjs",

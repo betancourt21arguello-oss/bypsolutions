@@ -5,6 +5,24 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
+// v2.6.0: ACTUALIZACION FORZADA EN MOVILES + ARREGLO DE APROBACION DE REFERIDOS.
+//
+// 1. AUTO-UPDATE. El apply se sirve como un unico index.html con todo el bundle
+//    inline, y los navegadores in-app (WhatsApp, Instagram, Facebook) se
+//    quedaban con una copia vieja. Ahora cada acceso pide
+//    /aitrainer/apply/version.json sin cache y compara `buildId` contra el
+//    <meta name="app-build-id"> inyectado al compilar (scripts/apply-build-meta.js).
+//    Si no coincide, limpia service workers/Cache Storage y recarga con ?_v=...
+//    Ademas public/_headers marca el HTML del apply como no-store. Ver
+//    autoUpdate.ts.
+//
+// 2. APROBAR REFERIDO. `aprobar_referido` fallaba siempre porque insertaba en
+//    public.recruits sin `phone_model`, columna NOT NULL sin DEFAULT. Ahora
+//    rellena phone_model/full_name, resuelve recruiter_id por alias y, si el
+//    candidato ya existe por id/cedula/whatsapp/email, fusiona los datos del
+//    referido en vez de fallar o duplicar. Migracion
+//    20261103000001_fix_aprobar_referido.sql.
+//
 // v2.5.1: TRES CAMBIOS PEDIDOS EL 2026-10-01.
 //
 // 1. EQUIPO. El Galaxy que el navegador reporta como "SM-S942B/DS" (Galaxy S26
@@ -91,7 +109,7 @@
 //
 // Además, la pantalla `done` ahora ofrece el portal siempre, no solo cuando se
 // logró persistir el marcado de cuenta creada.
-export const APP_VERSION = "v2.5.1-20261001";
+export const APP_VERSION = "v2.6.0-20261103";
 
 
 // Build timestamp (auto-generated, do not modify)

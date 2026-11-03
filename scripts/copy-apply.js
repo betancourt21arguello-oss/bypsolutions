@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from "fs";
-import { dirname } from "path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "fs";
+import { writeApplyBuildMeta } from "./apply-build-meta.js";
 
 // Moves the freshly-built dist/apply.html into dist/aitrainer/apply/index.html
 // so the page is served from the clean /aitrainer/apply/ path.
@@ -18,10 +18,15 @@ try {
     );
     process.exit(1);
   }
-  mkdirSync(dirname(applyDst), { recursive: true });
-  rmSync(applyDst, { force: true });
-  renameSync(applySrc, applyDst);
-  console.log(`copy-apply: moved ${applySrc} -> ${applyDst}`);
+  // ---------------------------------------------------------------------
+  // Build ID + version.json: base del auto-update del formulario.
+  // ---------------------------------------------------------------------
+  // El helper calcula el hash del HTML, inyecta los metas y escribe
+  // version.json. Lo comparte con copy-for-deploy.js para que un build
+  // completo tambien active el auto-update.
+  const rawHtml = readFileSync(applySrc, "utf8");
+  writeApplyBuildMeta(rawHtml, applyDst);
+  rmSync(applySrc, { force: true });
 
   // Also deploy the favicon alongside the page so the <link rel="icon"> resolves.
   const faviconSrc = "aitrainer/favicon.ico";
