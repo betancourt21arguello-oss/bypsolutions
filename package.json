@@ -20,6 +20,7 @@
     "apply:tier2": "node scripts/apply-migration.mjs supabase/migrations/20261103000002_equipo_tier2.sql",
     "deploy:tier2": "supabase functions deploy tier2-partner --no-verify-jwt",
     "apply:pendiente-tier2": "node scripts/apply-migration.mjs supabase/migrations/20261103000004_pendiente_aprobar_tier2.sql",
+    "apply:tier2-async": "node scripts/apply-migration.mjs supabase/migrations/20261103000005_tier2_aprobacion_async.sql",
     "deploy:tier2-approve": "supabase functions deploy tier2-approve",
     "sync:tier2": "node scripts/sync-tier2-roster.mjs",
     "verify:tier2:live": "node scripts/_verify_tier2_live.mjs",

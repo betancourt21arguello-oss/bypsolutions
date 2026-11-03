@@ -60,6 +60,7 @@ import {
   Check,
   Ban,
   UserCheck,
+  Loader2,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -104,8 +105,8 @@ import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
 
-const BUILD_VERSION = '2026-11-03-v3.8.0';
-const APP_VERSION = '3.8';
+const BUILD_VERSION = '2026-11-03-v3.9.0';
+const APP_VERSION = '3.9';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
@@ -3000,17 +3001,18 @@ function PendientesAprobar() {
   const [rows, setRows] = useState<PendienteTier2[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Record<string, 'aprobar' | 'eliminar' | undefined>>({});
+  const [queued, setQueued] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
 
-  const reload = useCallback(async () => {
-    setLoading(true);
+  const reload = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       setRows(await fetchPendientesTier2());
     } catch (e: any) {
       setError(friendlyNetworkMessage(e, 'Error al cargar pendientes'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -3018,18 +3020,41 @@ function PendientesAprobar() {
     void reload();
   }, [reload]);
 
+  const hasProcessing = rows.some((row) => row.estado === 'procesando');
+
+  useEffect(() => {
+    if (!hasProcessing) return;
+    const id = window.setInterval(() => {
+      void reload(true);
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, [hasProcessing, reload]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void reload(true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [reload]);
+
   const aprobar = async (row: PendienteTier2) => {
     setBusy((prev) => ({ ...prev, [row.id]: 'aprobar' }));
     try {
       const res = await aprobarTier2(row.id);
       if (!res.ok) {
-        const detalle = res.roster?.error || res.minute?.error || res.reason || res.error || 'No se pudo aprobar';
-        const etapa = res.stage ? ` [${res.stage}]` : '';
-        alert(`No se pudo aprobar${etapa}: ${detalle}`);
-      } else if (res.minute && !res.minute.ok) {
-        alert('Roster OK, pero Minute falló: ' + (res.minute.error || res.minute.status));
+        alert(`No se pudo encolar la aprobación: ${res.reason || res.error || 'error desconocido'}`);
+      } else {
+        setQueued((prev) => ({ ...prev, [row.id]: true }));
+        window.setTimeout(() => {
+          setQueued((prev) => {
+            const next = { ...prev };
+            delete next[row.id];
+            return next;
+          });
+        }, 4000);
       }
-      await reload();
+      await reload(true);
     } finally {
       setBusy((prev) => {
         const next = { ...prev };
@@ -3045,7 +3070,7 @@ function PendientesAprobar() {
     try {
       const ok = await rechazarTier2(row.id);
       if (!ok) alert('No se pudo eliminar.');
-      await reload();
+      await reload(true);
     } finally {
       setBusy((prev) => {
         const next = { ...prev };
@@ -3057,13 +3082,17 @@ function PendientesAprobar() {
 
   if (!loading && rows.length === 0 && !error) return null;
 
+  const procesandoCount = rows.filter((row) => row.estado === 'procesando').length;
+
   return (
     <section className="panel glass" aria-label="Agentes aún sin aprobar">
       <div className="flex items-center justify-between gap-3 px-1 pb-3">
         <div>
           <h3 className="text-base font-bold">Agentes aún sin aprobar</h3>
           <p className="text-xs" style={{ color: 'var(--text-2)' }}>
-            {loading ? 'Cargando…' : `${rows.length} solicitud${rows.length === 1 ? '' : 'es'} esperando aprobación`}
+            {loading
+              ? 'Cargando…'
+              : `${rows.length} solicitud${rows.length === 1 ? '' : 'es'} en cola${procesandoCount > 0 ? ` · ${procesandoCount} procesando` : ''}`}
           </p>
         </div>
         <button type="button" className="btn-ghost" onClick={() => void reload()} disabled={loading} title="Actualizar pendientes">
@@ -3077,24 +3106,42 @@ function PendientesAprobar() {
         {rows.map((row) => {
           const state = busy[row.id];
           const tel = (row.whatsapp || '').replace(/[^\d+]/g, '');
+          const enProceso = row.estado === 'procesando';
+          const enError = row.estado === 'error';
+          const bloqueado = !!state || enProceso;
           return (
-            <div key={row.id} className="lead agent-row" style={{ opacity: state ? 0.6 : 1 }}>
+            <div key={row.id} className="lead agent-row" style={{ opacity: bloqueado ? 0.7 : 1 }}>
               <div className="meta agent-row-meta">
                 <b>{row.nombre || row.email || 'Sin nombre'}</b>
                 <span className="agent-sub">
                   {row.whatsapp || 'Sin celular'} · Fuente: {row.fuente || 'registro'}
                 </span>
+                {enProceso && (
+                  <span className="text-xs text-sky-600 inline-flex items-center gap-1 mt-1">
+                    <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                    Procesando…
+                  </span>
+                )}
+                {enError && row.error && (
+                  <span className="text-xs text-rose-600 inline-flex items-start gap-1 mt-1">
+                    <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
+                    {row.error}
+                  </span>
+                )}
+                {queued[row.id] && !enProceso && (
+                  <span className="text-xs text-green-600 mt-1">Encolado</span>
+                )}
               </div>
               <div className="agent-actions">
                 <button
                   type="button"
                   className="rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border border-green-200 hover:bg-green-100 transition-colors"
                   onClick={() => void aprobar(row)}
-                  disabled={!!state}
-                  title="Aprobar: agregar al roster y crear cuenta Minute"
-                  aria-label={`Aprobar a ${row.nombre || row.email || 'candidato'}`}
+                  disabled={bloqueado}
+                  title={enError ? 'Reintentar aprobación' : 'Aprobar: agregar al roster y crear cuenta Minute'}
+                  aria-label={enError ? `Reintentar aprobación de ${row.nombre || row.email || 'candidato'}` : `Aprobar a ${row.nombre || row.email || 'candidato'}`}
                 >
-                  <Check className="w-4 h-4" />
+                  {enError ? <RotateCcw className="w-4 h-4" /> : <Check className="w-4 h-4" />}
                 </button>
                 <a
                   href={tel ? `tel:${tel}` : undefined}
@@ -3108,7 +3155,7 @@ function PendientesAprobar() {
                   type="button"
                   className="rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border border-red-200 hover:bg-red-100 transition-colors"
                   onClick={() => void eliminar(row)}
-                  disabled={!!state}
+                  disabled={bloqueado}
                   title="Eliminar registro"
                   aria-label={`Eliminar a ${row.nombre || row.email || 'candidato'}`}
                 >

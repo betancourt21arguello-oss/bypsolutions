@@ -12,8 +12,8 @@
 //   check  · el candidato comprueba, antes de finalizar, si su email ya esta
 //            en el roster. Se busca por el email GUARDADO en la fila, nunca
 //            por uno que mande el cliente.
-//   add    · agrega al contribuyente al roster cuando la solicitud quedo
-//            completa. Idempotente: 409 duplicate se trata como exito.
+//   add    · confirma que la solicitud quedo encolada. NO toca el roster: la
+//            aprobacion de un supervisor encola y el worker agrega el correo.
 //   sync   · tarea programada. Trae el roster paginado y las horas del mes de
 //            cada contribuyente Tier 2. Solo se ejecuta con TTAI_SYNC_SECRET.
 //
@@ -154,84 +154,11 @@ async function handleAdd(body: any) {
     return json({ ok: false, reason: "not_complete", retryable: false });
   }
 
-  // El roster solo se toca cuando un supervisor aprobo la solicitud. Un
-  // cliente viejo que aun llame a `add` recibe exito (la solicitud ya quedo
-  // encolada) para no mostrarle un error que no puede resolver.
-  const { data: pending } = await db
-    .from("pendiente_aprobar_tier2")
-    .select("estado")
-    .eq("equipo_tier2_id", row.id)
-    .maybeSingle();
-
-  if (!pending || pending.estado !== "aprobado") {
-    return json({ ok: true, status: "pending_approval", retryable: false });
-  }
-
-  if (row.ttai_roster_status === "added" || row.ttai_roster_status === "duplicate") {
-    return json({ ok: true, status: row.ttai_roster_status, retryable: false });
-  }
-
-  const name = String(row.full_name || "").trim();
-  if (!name) {
-    await patchRow(row.id, {
-      ttai_roster_status: "invalid",
-      ttai_roster_error: "La solicitud no tiene nombre.",
-      ttai_roster_synced_at: new Date().toISOString(),
-    });
-    return json({ ok: false, status: "invalid", retryable: false });
-  }
-
-  const result = await ttai("/api/v1/partner/roster", {
-    method: "POST",
-    body: JSON.stringify({ name, email: row.email }),
-  });
-
-  const now = new Date().toISOString();
-  const code = result.body?.code as string | undefined;
-
-  if (result.status === 200 && result.body?.ok) {
-    await patchRow(row.id, {
-      ttai_roster_status: "added",
-      ttai_roster_error: null,
-      ttai_roster_synced_at: now,
-    });
-    return json({ ok: true, status: "added", retryable: false });
-  }
-
-  if (result.status === 409 && code === "email_on_another_org") {
-    await patchRow(row.id, {
-      ttai_roster_status: "email_on_another_org",
-      ttai_roster_error: "El correo ya está registrado en otra organización de Train Them AI.",
-      ttai_roster_synced_at: now,
-    });
-    return json({ ok: false, status: "email_on_another_org", retryable: false });
-  }
-
-  if (result.status === 409) {
-    // Duplicado en el propio roster: el resultado deseado ya existe.
-    await patchRow(row.id, {
-      ttai_roster_status: "duplicate",
-      ttai_roster_error: null,
-      ttai_roster_synced_at: now,
-    });
-    return json({ ok: true, status: "duplicate", retryable: false });
-  }
-
-  if (result.status === 400 || result.status === 401 || result.status === 403) {
-    await patchRow(row.id, {
-      ttai_roster_status: "invalid",
-      ttai_roster_error: result.body?.error || `HTTP ${result.status}`,
-      ttai_roster_synced_at: now,
-    });
-    return json({ ok: false, status: "invalid", retryable: false });
-  }
-
-  await patchRow(row.id, {
-    ttai_roster_status: "error",
-    ttai_roster_error: result.body?.error || `HTTP ${result.status}`,
-    ttai_roster_synced_at: now,
-  });
-  return json({ ok: false, status: "error", retryable: true });
+  // El roster solo lo toca el worker tras la aprobacion de un supervisor.
+  // `add` se mantiene por compatibilidad con bundles viejos del registro:
+  // responde exito para no mostrar un error que el candidato no puede
+  // resolver, pero nunca escribe en Train Them AI.
+  return json({ ok: true, status: "pending_approval", retryable: false });
 }
 
 // ---------------------------------------------------------------------------

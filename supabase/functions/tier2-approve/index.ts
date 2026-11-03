@@ -1,30 +1,28 @@
 // ============================================================================
-// tier2-approve · aprobacion de solicitudes Tier 2 desde el portal
+// tier2-approve · worker de aprobacion Tier 2 (ejecutado por pg_cron)
 //
-// El supervisor (JWT valido + role = 'supervisor') aprueba una fila de
-// `pendiente_aprobar_tier2`. La funcion, con service role:
-//   1. agrega el correo al roster de Train Them AI (idempotente),
-//   2. genera una clave y crea la cuenta de Minute,
-//   3. guarda correo/clave en `minute_credentials` (solo service role),
-//   4. marca el pendiente como aprobado.
+// El portal ya NO llama a esta funcion para aprobar: solo encola con la RPC
+// `tier2_solicitar_aprobacion`. Un cron cada minuto hace POST `{action:"work"}`.
 //
-// Acciones:
-//   health                  -> diagnostico sin auth
-//   approve { pending_id }  -> roster + Minute
-//   reject  { pending_id }  -> borra pendiente y solicitud
+// El worker:
+//   1. valida `x-sync-secret` contra TTAI_SYNC_SECRET,
+//   2. reclama una fila de forma atomica con `tier2_worker_claim`,
+//   3. agrega el correo al roster de TTAI (si falta),
+//   4. crea la cuenta de Minute con clave generada (si falta),
+//   5. guarda el resultado con `tier2_worker_finish`.
 //
-// El gateway valida la firma del JWT (verify_jwt = true); aqui solo se lee el
-// `sub` del token ya verificado, sin llamar a GoTrue (evita timeouts/CPU).
-// Todas las llamadas externas tienen timeout para no agotar el wall clock.
+// Se usa fetch crudo a PostgREST con AbortController porque supabase-js no
+// permite un timeout por llamada y el wall clock del worker es limitado.
+// El gateway sigue validando el JWT (verify_jwt = true); el cron manda el anon
+// key, que es un JWT valido.
 // ============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+    "authorization, x-client-info, apikey, content-type, x-sync-secret",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -33,14 +31,11 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 
 const TTAI_BASE_URL = (Deno.env.get("TTAI_BASE_URL") || "https://partners.trainthemai.com").replace(/\/+$/, "");
 const TTAI_API_KEY = Deno.env.get("TTAI_API_KEY") || "";
+const TTAI_SYNC_SECRET = Deno.env.get("TTAI_SYNC_SECRET") || "";
 
 const MINUTE_API_BASE = (Deno.env.get("MINUTE_API_BASE") ||
   "https://minute-api-production.nicebush-c949d8c8.eastus2.azurecontainerapps.io").replace(/\/+$/, "");
 const MINUTE_REGISTER_CODE = Deno.env.get("MINUTE_REGISTER_CODE") || "JFMVGH4C";
-
-const db = createClient(SUPABASE_URL, SERVICE_ROLE, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -83,7 +78,19 @@ async function httpJson(url: string, init: RequestInit, timeoutMs = 15000): Prom
   }
 }
 
-function ttai(path: string, init: RequestInit = {}): Promise<HttpResult> {
+function restRpc(name: string, params: Record<string, unknown>, timeoutMs = 10000): Promise<HttpResult> {
+  return httpJson(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_ROLE,
+      Authorization: `Bearer ${SERVICE_ROLE}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(params),
+  }, timeoutMs);
+}
+
+function ttai(path: string, init: RequestInit = {}, timeoutMs = 15000): Promise<HttpResult> {
   if (!TTAI_API_KEY) {
     return Promise.resolve({ ok: false, status: 0, body: { error: "TTAI_API_KEY no configurada" } });
   }
@@ -94,21 +101,27 @@ function ttai(path: string, init: RequestInit = {}): Promise<HttpResult> {
       "Content-Type": "application/json",
       ...(init.headers || {}),
     },
-  });
+  }, timeoutMs);
 }
 
-/** Lee el `sub` del JWT. El gateway ya validó la firma (verify_jwt=true). */
-function jwtSubject(token: string): string | null {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  try {
-    let b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    while (b64.length % 4) b64 += "=";
-    const payload = JSON.parse(atob(b64));
-    return typeof payload?.sub === "string" ? payload.sub : null;
-  } catch {
-    return null;
-  }
+/** Guarda la credencial de Minute de inmediato (best effort). */
+function saveMinuteCredentials(equipoId: string, email: string, password: string): Promise<HttpResult> {
+  return httpJson(`${SUPABASE_URL}/rest/v1/minute_credentials?on_conflict=equipo_tier2_id`, {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_ROLE,
+      Authorization: `Bearer ${SERVICE_ROLE}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal",
+    },
+    body: JSON.stringify([{
+      equipo_tier2_id: equipoId,
+      email,
+      password,
+      created_at: new Date().toISOString(),
+      error: null,
+    }]),
+  }, 10000);
 }
 
 /** Clave aleatoria que cumple mayuscula/minuscula/digito/simbolo. */
@@ -130,45 +143,6 @@ function generatePassword(): string {
   return out;
 }
 
-async function requireSupervisor(req: Request): Promise<{ ok: boolean; userId?: string; reason?: string }> {
-  const auth = req.headers.get("authorization") || "";
-  const token = auth.replace(/^Bearer\s+/i, "").trim();
-  if (!token) return { ok: false, reason: "missing_token" };
-
-  const userId = jwtSubject(token);
-  if (!userId) return { ok: false, reason: "invalid_token" };
-
-  const { data: recruiter, error } = await db
-    .from("recruiters")
-    .select("id, role")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (error) return { ok: false, reason: "role_error" };
-  if (!recruiter || recruiter.role !== "supervisor") {
-    return { ok: false, reason: "not_supervisor" };
-  }
-  return { ok: true, userId };
-}
-
-async function loadPending(pendingId: string) {
-  const { data, error } = await db
-    .from("pendiente_aprobar_tier2")
-    .select("*")
-    .eq("id", pendingId)
-    .maybeSingle();
-  if (error) throw new Error(`pendiente: ${error.message}`);
-  if (!data) return { pending: null, row: null };
-
-  const { data: row, error: rowError } = await db
-    .from("equipo_tier2")
-    .select("*")
-    .eq("id", data.equipo_tier2_id)
-    .maybeSingle();
-  if (rowError) throw new Error(`equipo_tier2: ${rowError.message}`);
-  return { pending: data, row };
-}
-
 async function addToRoster(row: any): Promise<{ ok: boolean; status: string; error?: string; retryable?: boolean }> {
   if (row.ttai_roster_status === "added" || row.ttai_roster_status === "duplicate") {
     return { ok: true, status: row.ttai_roster_status };
@@ -176,205 +150,144 @@ async function addToRoster(row: any): Promise<{ ok: boolean; status: string; err
 
   const name = String(row.full_name || "").trim();
   if (!name) {
-    await db.from("equipo_tier2").update({
-      ttai_roster_status: "invalid",
-      ttai_roster_error: "La solicitud no tiene nombre.",
-      ttai_roster_synced_at: new Date().toISOString(),
-    }).eq("id", row.id);
-    return { ok: false, status: "invalid", error: "sin nombre" };
+    return { ok: false, status: "invalid", error: "La solicitud no tiene nombre." };
   }
 
   const res = await ttai("/api/v1/partner/roster", {
     method: "POST",
     body: JSON.stringify({ name, email: row.email }),
   });
-  const now = new Date().toISOString();
   const code = res.body?.code as string | undefined;
 
   if (res.status === 200 && res.body?.ok) {
-    await db.from("equipo_tier2").update({
-      ttai_roster_status: "added",
-      ttai_roster_error: null,
-      ttai_roster_synced_at: now,
-    }).eq("id", row.id);
     return { ok: true, status: "added" };
   }
-
   if (res.status === 409 && code === "email_on_another_org") {
-    const error = "El correo ya está registrado en otra organización de Train Them AI.";
-    await db.from("equipo_tier2").update({
-      ttai_roster_status: "email_on_another_org",
-      ttai_roster_error: error,
-      ttai_roster_synced_at: now,
-    }).eq("id", row.id);
-    return { ok: false, status: "email_on_another_org", error };
+    return {
+      ok: false,
+      status: "email_on_another_org",
+      error: "El correo ya está registrado en otra organización de Train Them AI.",
+    };
   }
-
   if (res.status === 409) {
-    await db.from("equipo_tier2").update({
-      ttai_roster_status: "duplicate",
-      ttai_roster_error: null,
-      ttai_roster_synced_at: now,
-    }).eq("id", row.id);
     return { ok: true, status: "duplicate" };
   }
-
   if ([400, 401, 403].includes(res.status)) {
-    const error = res.body?.error || `HTTP ${res.status}`;
-    await db.from("equipo_tier2").update({
-      ttai_roster_status: "invalid",
-      ttai_roster_error: error,
-      ttai_roster_synced_at: now,
-    }).eq("id", row.id);
-    return { ok: false, status: "invalid", error };
+    return { ok: false, status: "invalid", error: res.body?.error || `HTTP ${res.status}` };
   }
 
-  const error = res.body?.error || `HTTP ${res.status}`;
-  await db.from("equipo_tier2").update({
-    ttai_roster_status: "error",
-    ttai_roster_error: error,
-    ttai_roster_synced_at: now,
-  }).eq("id", row.id);
-  return { ok: false, status: "error", error, retryable: true };
+  return {
+    ok: false,
+    status: "error",
+    error: res.body?.error || `HTTP ${res.status}`,
+    retryable: true,
+  };
 }
 
-async function createMinuteAccount(row: any): Promise<{ ok: boolean; status: string; error?: string }> {
-  const { data: existing, error: existingError } = await db
-    .from("minute_credentials")
-    .select("email, created_at")
-    .eq("equipo_tier2_id", row.id)
-    .maybeSingle();
-  if (existingError) throw new Error(`minute_credentials: ${existingError.message}`);
-
-  if (existing?.email && existing?.created_at) {
-    return { ok: true, status: "existing" };
+async function handleWork(req: Request) {
+  if (!TTAI_SYNC_SECRET) {
+    return json({ ok: false, error: "TTAI_SYNC_SECRET no configurada" }, 500);
+  }
+  const secret = req.headers.get("x-sync-secret") || "";
+  if (secret !== TTAI_SYNC_SECRET) {
+    return json({ ok: false, error: "no autorizado" }, 401);
+  }
+  if (!SUPABASE_URL || !SERVICE_ROLE) {
+    return json({ ok: false, error: "falta SUPABASE_URL o SERVICE_ROLE" }, 500);
   }
 
-  const email = String(row.email || "").trim().toLowerCase();
-  if (!email) return { ok: false, status: "invalid", error: "sin correo" };
-
-  const password = generatePassword();
-  const res = await httpJson(`${MINUTE_API_BASE}/api/v1/auth/web-register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, code: MINUTE_REGISTER_CODE }),
-  });
-
-  const now = new Date().toISOString();
-
-  if (res.ok) {
-    await db.from("minute_credentials").upsert({
-      equipo_tier2_id: row.id,
-      email,
-      password,
-      created_at: now,
-      error: null,
-    });
-    return { ok: true, status: "created" };
+  const claim = await restRpc("tier2_worker_claim", { p_max_intentos: 5 }, 10000);
+  if (!claim.ok) {
+    return json({
+      ok: false,
+      stage: "claim",
+      error: claim.body?.message || claim.body?.error || `HTTP ${claim.status}`,
+    }, 502);
   }
 
-  const error = res.body?.detail || res.body?.error || `HTTP ${res.status}`;
-  await db.from("minute_credentials").upsert({
-    equipo_tier2_id: row.id,
-    email,
-    password,
-    created_at: null,
-    error: String(error),
-  });
-  return { ok: false, status: "error", error: String(error) };
-}
-
-async function handleApprove(req: Request, body: any) {
-  const auth = await requireSupervisor(req);
-  if (!auth.ok) return json({ ok: false, stage: "auth", reason: auth.reason }, 403);
-
-  const pendingId = String(body?.pending_id || "");
-  if (!pendingId) return json({ ok: false, stage: "input", reason: "missing_id" }, 400);
-
-  let loaded;
-  try {
-    loaded = await loadPending(pendingId);
-  } catch (e) {
-    return json({ ok: false, stage: "load", reason: e instanceof Error ? e.message : String(e) }, 500);
-  }
-  const { pending, row } = loaded;
-  if (!pending || !row) return json({ ok: false, stage: "load", reason: "not_found" }, 404);
-  if (pending.estado === "rechazado") return json({ ok: false, stage: "load", reason: "rejected" }, 409);
-  if (row.status !== "complete") return json({ ok: false, stage: "load", reason: "not_complete" }, 409);
-
-  let roster;
-  try {
-    roster = await addToRoster(row);
-  } catch (e) {
-    return json({ ok: false, stage: "roster", reason: e instanceof Error ? e.message : String(e) }, 500);
+  const row = claim.body;
+  if (!row || row.claimed !== true) {
+    return json({ ok: true, processed: 0 });
   }
 
-  let minute: { ok: boolean; status: string; error?: string } = { ok: false, status: "skipped" };
-  if (roster.ok) {
-    try {
-      minute = await createMinuteAccount(row);
-    } catch (e) {
-      minute = { ok: false, status: "error", error: e instanceof Error ? e.message : String(e) };
+  const pendingId = String(row.pending_id);
+  const equipoId = String(row.equipo_tier2_id);
+
+  const roster = await addToRoster(row);
+
+  let minuteStatus = "skipped";
+  let minuteEmail: string | null = null;
+  let minutePassword: string | null = null;
+  let minuteError: string | null = null;
+  let minuteOk = true;
+
+  if (roster.ok && row.has_minute) {
+    minuteStatus = "existing";
+  } else if (roster.ok) {
+    const email = String(row.email || "").trim().toLowerCase();
+    if (!email) {
+      minuteStatus = "invalid";
+      minuteError = "sin correo";
+      minuteOk = false;
+    } else {
+      const password = generatePassword();
+      const res = await httpJson(`${MINUTE_API_BASE}/api/v1/auth/web-register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, code: MINUTE_REGISTER_CODE }),
+      }, 15000);
+
+      if (res.ok) {
+        minuteStatus = "created";
+        minuteEmail = email;
+        minutePassword = password;
+        // Guardar antes de finish: si el worker muere despues, el reintento
+        // ve la credencial y no vuelve a crear la cuenta.
+        await saveMinuteCredentials(equipoId, email, password);
+      } else {
+        minuteStatus = "error";
+        minuteError = String(res.body?.detail || res.body?.error || `HTTP ${res.status}`);
+        minuteOk = false;
+      }
     }
   }
 
-  const now = new Date().toISOString();
-  const patch: Record<string, unknown> = {
-    roster_status: roster.status,
-    minute_status: minute.status,
-    error: roster.ok ? (minute.ok ? null : minute.error || null) : roster.error || null,
-    actualizado_at: now,
-  };
+  const rosterTerminal = roster.status === "invalid" || roster.status === "email_on_another_org";
+  const retry = !roster.ok
+    ? !rosterTerminal
+    : (!minuteOk && minuteStatus === "error");
 
-  if (roster.ok && minute.ok) {
-    patch.estado = "aprobado";
-    patch.aprobado_at = now;
-    patch.aprobado_por = auth.userId;
-    await db.from("equipo_tier2").update({ aprobacion_status: "aprobado" }).eq("id", row.id);
-  } else {
-    patch.estado = "pendiente";
-    await db.from("equipo_tier2").update({ aprobacion_status: "pendiente" }).eq("id", row.id);
-  }
+  const errorMsg = roster.ok ? minuteError : (roster.error || minuteError);
 
-  try {
-    await db.from("pendiente_aprobar_tier2").update(patch).eq("id", pendingId);
-  } catch (e) {
-    return json({ ok: false, stage: "save", reason: e instanceof Error ? e.message : String(e) }, 500);
+  const finish = await restRpc("tier2_worker_finish", {
+    p_pending_id: pendingId,
+    p_equipo_id: equipoId,
+    p_roster_status: roster.status,
+    p_minute_status: minuteStatus,
+    p_minute_email: minuteEmail,
+    p_minute_password: minutePassword,
+    p_error: errorMsg,
+    p_retry: retry,
+  }, 10000);
+
+  if (!finish.ok) {
+    return json({
+      ok: false,
+      stage: "finish",
+      roster: { ok: roster.ok, status: roster.status, error: roster.error },
+      minute: { ok: minuteOk, status: minuteStatus, error: minuteError },
+      error: finish.body?.message || finish.body?.error || `HTTP ${finish.status}`,
+    }, 502);
   }
 
   return json({
-    ok: roster.ok && minute.ok,
-    stage: "done",
+    ok: roster.ok && minuteOk,
+    processed: 1,
+    intentos: row.intentos,
     roster: { ok: roster.ok, status: roster.status, error: roster.error },
-    minute: { ok: minute.ok, status: minute.status, error: minute.error },
-    retryable: roster.retryable === true || (!minute.ok && minute.status === "error"),
+    minute: { ok: minuteOk, status: minuteStatus, error: minuteError },
+    retry,
   });
-}
-
-async function handleReject(req: Request, body: any) {
-  const auth = await requireSupervisor(req);
-  if (!auth.ok) return json({ ok: false, stage: "auth", reason: auth.reason }, 403);
-
-  const pendingId = String(body?.pending_id || "");
-  if (!pendingId) return json({ ok: false, stage: "input", reason: "missing_id" }, 400);
-
-  let loaded;
-  try {
-    loaded = await loadPending(pendingId);
-  } catch (e) {
-    return json({ ok: false, stage: "load", reason: e instanceof Error ? e.message : String(e) }, 500);
-  }
-  const { pending } = loaded;
-  if (!pending) return json({ ok: false, stage: "load", reason: "not_found" }, 404);
-
-  await db.from("pendiente_aprobar_tier2").update({
-    estado: "rechazado",
-    actualizado_at: new Date().toISOString(),
-  }).eq("id", pendingId);
-
-  await db.from("equipo_tier2").delete().eq("id", pending.equipo_tier2_id);
-
-  return json({ ok: true, stage: "done" });
 }
 
 serve(async (req) => {
@@ -391,12 +304,12 @@ serve(async (req) => {
         ok: true,
         hasServiceRole: Boolean(SERVICE_ROLE),
         hasTtaiKey: Boolean(TTAI_API_KEY),
+        hasSyncSecret: Boolean(TTAI_SYNC_SECRET),
         minuteBase: MINUTE_API_BASE,
         minuteCode: Boolean(MINUTE_REGISTER_CODE),
       });
     }
-    if (action === "approve") return await handleApprove(req, body);
-    if (action === "reject") return await handleReject(req, body);
+    if (action === "work") return await handleWork(req);
 
     return json({ ok: false, error: "acción desconocida" }, 400);
   } catch (e) {

@@ -309,10 +309,12 @@ export interface PendienteTier2 {
   whatsapp: string | null;
   fuente: string | null;
   email: string | null;
-  estado: 'pendiente' | 'aprobado' | 'rechazado' | 'error';
+  estado: 'pendiente' | 'procesando' | 'aprobado' | 'rechazado' | 'error';
   roster_status: string | null;
   minute_status: string | null;
   error: string | null;
+  intentos: number;
+  procesando_desde: string | null;
   created_at: string;
   actualizado_at: string;
   aprobado_at: string | null;
@@ -330,46 +332,25 @@ export async function fetchPendientesTier2(): Promise<PendienteTier2[]> {
 
 export interface AprobarTier2Result {
   ok: boolean;
-  stage?: string;
+  estado?: string;
+  already?: boolean;
   reason?: string;
   error?: string;
-  roster?: { ok: boolean; status: string; error?: string };
-  minute?: { ok: boolean; status: string; error?: string };
-  retryable?: boolean;
-}
-
-async function functionErrorDetail(error: any): Promise<string> {
-  try {
-    const ctx = error?.context;
-    if (ctx && typeof ctx.json === 'function') {
-      const body = await ctx.json();
-      return body?.reason || body?.error || body?.message || JSON.stringify(body);
-    }
-    if (ctx && typeof ctx.text === 'function') return await ctx.text();
-  } catch {
-    // el cuerpo ya fue consumido o no es JSON
-  }
-  return error?.message || 'error desconocido';
 }
 
 export async function aprobarTier2(pendingId: string): Promise<AprobarTier2Result> {
-  const { data, error } = await supabase.functions.invoke('tier2-approve', {
-    body: { action: 'approve', pending_id: pendingId },
-  });
+  const { data, error } = await supabase.rpc('tier2_solicitar_aprobacion', { p_id: pendingId });
   if (error) {
-    const detail = await functionErrorDetail(error);
-    console.error('Error aprobando Tier 2:', detail);
-    return { ok: false, reason: detail, retryable: true };
+    console.error('Error encolando aprobación Tier 2:', error.message || error);
+    return { ok: false, reason: error.message || 'error_desconocido' };
   }
-  return (data as AprobarTier2Result) ?? { ok: false, reason: 'sin_respuesta', retryable: true };
+  return (data as AprobarTier2Result) ?? { ok: false, reason: 'sin_respuesta' };
 }
 
 export async function rechazarTier2(pendingId: string): Promise<boolean> {
-  const { data, error } = await supabase.functions.invoke('tier2-approve', {
-    body: { action: 'reject', pending_id: pendingId },
-  });
+  const { data, error } = await supabase.rpc('pendientes_tier2_eliminar', { p_id: pendingId });
   if (error) {
-    console.error('Error eliminando Tier 2:', await functionErrorDetail(error));
+    console.error('Error eliminando Tier 2:', error.message || error);
     return false;
   }
   return Boolean((data as { ok?: boolean })?.ok);
