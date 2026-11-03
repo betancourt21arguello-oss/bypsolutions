@@ -25,9 +25,13 @@ export interface SignatureStepProps {
   /** Rotulo de la firma de la izquierda (la empresa / comodante). */
   leftRole: string;
   leftName: string;
+  /** Lineas extra bajo el nombre de la izquierda (documento, fecha, etc.). */
+  leftDetails?: string[];
   /** Rotulo de la firma de la derecha (el candidato). */
   rightRole: string;
   rightName: string;
+  /** Lineas extra bajo el nombre de la derecha (cargo, fecha, etc.). */
+  rightDetails?: string[];
   read: boolean;
   onReadChange: (v: boolean) => void;
   accepted: boolean;
@@ -190,8 +194,10 @@ export default function SignatureStep(props: SignatureStepProps) {
     notice,
     leftRole,
     leftName,
+    leftDetails,
     rightRole,
     rightName,
+    rightDetails,
     read,
     onReadChange,
     accepted,
@@ -256,17 +262,29 @@ export default function SignatureStep(props: SignatureStepProps) {
 
         <div className="flex gap-6 mt-6 pt-2">
           <div className="flex-1">
+            <div className="h-10" aria-hidden />
             <div style={{ borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
               <p className="text-[11px] font-bold">{leftRole}</p>
               <p className="text-[11px]" style={{ color: "var(--muted)" }}>{leftName}</p>
+              {leftDetails?.map((detalle, i) => (
+                <p key={`left-${i}`} className="text-[11px]" style={{ color: "var(--muted)" }}>
+                  {detalle}
+                </p>
+              ))}
             </div>
           </div>
           <div className="flex-1">
+            <div className="h-10" aria-hidden />
             <div style={{ borderTop: "1px solid var(--line-2)", paddingTop: 6 }}>
               <p className="text-[11px] font-bold">{rightRole}</p>
               <p className="text-[11px] break-all" style={{ color: "var(--muted)" }}>
                 {rightName || "—"}
               </p>
+              {rightDetails?.map((detalle, i) => (
+                <p key={`right-${i}`} className="text-[11px] break-all" style={{ color: "var(--muted)" }}>
+                  {detalle}
+                </p>
+              ))}
             </div>
           </div>
         </div>

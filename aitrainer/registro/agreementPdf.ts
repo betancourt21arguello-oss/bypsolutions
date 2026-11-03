@@ -4,17 +4,17 @@
 // Mismo enfoque que `aitrainer/apply/contractPdf.ts`: se genera en el
 // navegador con pdf-lib, la firma va incrustada y el archivo resultante es
 // exactamente el que se sube a Storage. El bloque de firmas tiene dos
-// columnas; la izquierda (El Colector) lleva la firma del candidato y la
-// derecha (La Empresa) queda con la linea vacia, porque la empresa firma en
-// papel.
+// columnas: la izquierda (El Colector) lleva la firma del candidato y la
+// derecha (La Empresa / Director) queda con la linea vacia, porque la empresa
+// firma en papel. Los datos de cada columna salen de `agreementSignatures()`,
+// la misma fuente que usa la pantalla.
 // ============================================================
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import {
   AGREEMENT_VERSION,
   COMPANY,
-  COMPANY_SIGNER,
-  COMPANY_SIGNER_ROLE,
+  agreementSignatures,
   buildAgreement,
   type AgreementVars,
 } from "./participationAgreement.ts";
@@ -100,7 +100,6 @@ async function bloqueDeFirmas(
   negrita: PDFFont,
   vars: AgreementVars,
   firmaPng: Uint8Array,
-  firmadoEn: Date,
   yCursor: number
 ): Promise<void> {
   const ancho = ANCHO_FIRMA;
@@ -115,6 +114,8 @@ async function bloqueDeFirmas(
 
   const xIzq = MARGIN + 4;
   const xDer = MARGIN + sep + ancho;
+
+  const firmas = agreementSignatures(vars);
 
   pagina.drawLine({
     start: { x: xIzq, y: yLinea },
@@ -141,31 +142,31 @@ async function bloqueDeFirmas(
     height: h,
   });
 
-  pagina.drawText("Por El Colector", {
+  pagina.drawText(firmas.collector.role, {
     x: xIzq, y: yRol, size: 10, font: negrita, color: rgb(0.1, 0.1, 0.1),
   });
-  pagina.drawText("Por La Empresa", {
+  pagina.drawText(firmas.company.role, {
     x: xDer, y: yRol, size: 10, font: negrita, color: rgb(0.1, 0.1, 0.1),
   });
 
-  pagina.drawText(vars.nombre || "", {
+  pagina.drawText(firmas.collector.name || "", {
     x: xIzq, y: yNombre, size: 10, font: fuente, color: rgb(0.25, 0.25, 0.25),
   });
-  pagina.drawText(COMPANY_SIGNER, {
+  pagina.drawText(firmas.company.name, {
     x: xDer, y: yNombre, size: 10, font: fuente, color: rgb(0.25, 0.25, 0.25),
   });
 
-  pagina.drawText(`Doc. de Identidad: ${vars.cedula || ""}`, {
+  pagina.drawText(firmas.collector.details[0], {
     x: xIzq, y: yDoc, size: 9, font: fuente, color: rgb(0.3, 0.3, 0.3),
   });
-  pagina.drawText(`Cargo: ${COMPANY_SIGNER_ROLE}`, {
+  pagina.drawText(firmas.company.details[0], {
     x: xDer, y: yDoc, size: 9, font: fuente, color: rgb(0.3, 0.3, 0.3),
   });
 
-  pagina.drawText(`Fecha: ${firmadoEn.toLocaleDateString("es-VE")}`, {
+  pagina.drawText(firmas.collector.details[1], {
     x: xIzq, y: yFecha, size: 9, font: fuente, color: rgb(0.35, 0.35, 0.35),
   });
-  pagina.drawText(`Fecha: ${firmadoEn.toLocaleDateString("es-VE")}`, {
+  pagina.drawText(firmas.company.details[1], {
     x: xDer, y: yFecha, size: 9, font: fuente, color: rgb(0.35, 0.35, 0.35),
   });
 
@@ -246,7 +247,7 @@ export async function buildSignedAgreementPdf(
 
   if (y - ALTO_BLOQUE_FIRMAS < PISO) paginaNueva();
 
-  await bloqueDeFirmas(pdf, pagina, fuente, negrita, vars, firmaPng, firmadoEn, y);
+  await bloqueDeFirmas(pdf, pagina, fuente, negrita, vars, firmaPng, y);
 
   pieDePagina(pdf, fuente, firmadoEn);
 

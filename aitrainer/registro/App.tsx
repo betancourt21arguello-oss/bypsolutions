@@ -39,7 +39,7 @@ import { buildSignedContractPdf } from "../apply/contractPdf";
 import {
   AGREEMENT_TITLE,
   AGREEMENT_VERSION,
-  COMPANY,
+  agreementSignatures,
   agreementTextFor,
   buildAgreement,
   type AgreementVars,
@@ -683,6 +683,8 @@ export default function RegistroApp() {
   );
 
   const agreementBlocks = useMemo(() => buildAgreement(agreementVars), [agreementVars]);
+
+  const agreementParties = useMemo(() => agreementSignatures(agreementVars), [agreementVars]);
 
   const subirFirmaYDocs = useCallback(
     async (kind: "comodato" | "acuerdo", pdfBytes: Uint8Array, firmaPng: Uint8Array) => {
@@ -1614,11 +1616,13 @@ export default function RegistroApp() {
             title={AGREEMENT_TITLE}
             intro={I18N.agreementIntro}
             blocks={agreementBlocks}
-            acceptLabel="He leído el Acuerdo de Participación, Cesión de Derechos, Confidencialidad y No Elusión y acepto sus condiciones."
-            leftRole="Por El Colector"
-            leftName={form.full_name}
-            rightRole="Por La Empresa"
-            rightName={COMPANY}
+            acceptLabel="He leído el Acuerdo de Participación, Cesión de Derechos, Confidencialidad y No Elusión, declaro ser mayor de 18 años de edad y acepto sus condiciones."
+            leftRole={agreementParties.collector.role}
+            leftName={agreementParties.collector.name}
+            leftDetails={agreementParties.collector.details}
+            rightRole={agreementParties.company.role}
+            rightName={agreementParties.company.name}
+            rightDetails={agreementParties.company.details}
             read={agreementRead}
             onReadChange={setAgreementRead}
             accepted={agreementAccepted}

@@ -13,6 +13,7 @@ import {
   AGREEMENT_TITLE,
   AGREEMENT_VERSION,
   COMPANY_SIGNER,
+  agreementSignatures,
   agreementTextFor,
   buildAgreement,
 } from "../aitrainer/registro/participationAgreement.ts";
@@ -91,16 +92,29 @@ const VARS = {
 // ============================================================
 const bloques = buildAgreement(VARS);
 const texto = agreementTextFor(VARS);
+const firmas = agreementSignatures(VARS);
+const textoFirmas = [
+  firmas.collector.role,
+  firmas.collector.name,
+  ...firmas.collector.details,
+  firmas.company.role,
+  firmas.company.name,
+  ...firmas.company.details,
+].join("\n");
 
 ok("empieza por el titulo del acuerdo", bloques[0].kind === "h" && bloques[0].text === AGREEMENT_TITLE);
 ok("trae las seis clausulas", ["1. Objeto", "2. Propiedad", "3. Restricciones", "4. Confidencialidad", "5. Uso de Cuenta", "6. No Elusión"].every((c) => texto.includes(c)));
 ok("trae el nombre del candidato", texto.includes(VARS.nombre));
-ok("trae la cedula", texto.includes(VARS.cedula));
+ok("declara la mayoria de edad del colector", /mayor de dieciocho \(18\) años/.test(texto));
+ok("trae la cedula", textoFirmas.includes(VARS.cedula));
 ok("trae el correo personal", texto.includes(VARS.email));
 ok("no deja el placeholder 'Person'", !texto.includes("Person"));
-ok("trae el firmante de la empresa", texto.includes(COMPANY_SIGNER));
-ok("trae el cargo Director", texto.includes("Cargo: Director"));
-ok("trae la version del documento", AGREEMENT_VERSION === "acuerdo-participacion-v1");
+ok("no deja la fecha de relleno 'Date'", !texto.includes("Fecha: Date") && !textoFirmas.includes("Date"));
+ok("el colector va en su columna", firmas.collector.role === "El Colector" && firmas.collector.name === VARS.nombre);
+ok("la empresa va en su columna", firmas.company.role === "La Empresa / Director" && firmas.company.name === COMPANY_SIGNER);
+ok("trae el firmante de la empresa", textoFirmas.includes(COMPANY_SIGNER));
+ok("trae el cargo Director", textoFirmas.includes("Cargo: Director"));
+ok("trae la version del documento", AGREEMENT_VERSION === "acuerdo-participacion-v2");
 
 // ============================================================
 // 2. PDF
@@ -138,7 +152,8 @@ ok("el PDF trae la cedula", extraido.includes(VARS.cedula));
 ok("el PDF trae el correo", extraido.includes(VARS.email));
 ok("el PDF trae al firmante de la empresa", extraido.includes(COMPANY_SIGNER));
 ok("el PDF trae la version", extraido.includes(AGREEMENT_VERSION));
-ok("el PDF rotula las dos columnas de firma", extraido.includes("Por El Colector") && extraido.includes("Por La Empresa"));
+ok("el PDF rotula las dos columnas de firma", extraido.includes("El Colector") && extraido.includes("La Empresa / Director"));
+ok("el PDF no deja 'Fecha: Date'", !extraido.includes("Date"));
 
 let imagenes = 0;
 for (const pag of paginas) {

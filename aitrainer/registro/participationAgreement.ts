@@ -6,13 +6,16 @@
 // lista y no puedan mostrar textos distintos.
 //
 // El texto es LITERAL al entregado por el cliente. Solo se rellenan los datos
-// del candidato: nombre (donde dice "Person"), correo y documento. Las lineas
-// de firma y fecha se dejan como estan en el documento original.
+// del candidato: nombre (donde dice "Person"), correo y documento.
+//
+// El bloque de firmas NO va dentro de los bloques de texto: se expone en
+// `agreementSignatures()` para que la pantalla y el PDF dibujen las dos
+// columnas (colector / empresa) sin mezclar nombres ni dejar "Fecha: Date".
 // ============================================================
 
 import type { ContractBlock } from "../apply/headmountContract";
 
-export const AGREEMENT_VERSION = "acuerdo-participacion-v1";
+export const AGREEMENT_VERSION = "acuerdo-participacion-v2";
 
 export const AGREEMENT_TITLE =
   "ACUERDO DE PARTICIPACIÓN, CESIÓN DE DERECHOS, CONFIDENCIALIDAD Y NO ELUSIÓN";
@@ -61,6 +64,12 @@ export function buildAgreement(v: AgreementVars): ContractBlock[] {
         `electrónico personal, datos de cuenta, información del dispositivo y todos los videos ` +
         `grabados sean compartidos con Train Them AI LLC ("TTAI"), el Cliente final del proyecto ` +
         `y el proveedor de la aplicación móvil de grabación.`,
+    },
+    {
+      kind: "p",
+      text:
+        `El Colector declara y garantiza, bajo su responsabilidad, ser mayor de dieciocho (18) ` +
+        `años de edad y contar con plena capacidad legal para aceptar y cumplir el presente acuerdo.`,
     },
 
     { kind: "h", text: "2. Propiedad de los Datos y Cesión de Derechos a TTAI" },
@@ -145,21 +154,41 @@ export function buildAgreement(v: AgreementVars): ContractBlock[] {
 
     { kind: "gap" },
     { kind: "h", text: "Firmas de Conformidad" },
-    // Las firmas se dibujan en la pantalla y en el PDF; aqui solo queda el texto
-    // que las acompania, con la linea de firma tal como la trae el documento.
-    { kind: "p", text: "Por El Colector" },
-    { kind: "p", text: "Por La Empresa (ByP Solutions BPO)" },
-    { kind: "p", text: `Nombre: ${oLinea(v.nombre, "Person")}` },
-    { kind: "p", text: `Nombre: ${COMPANY_SIGNER}` },
-    { kind: "p", text: `Doc. de Identidad: ${oLinea(v.cedula, LINEA_DOC)}` },
-    { kind: "p", text: `Cargo: ${COMPANY_SIGNER_ROLE}` },
-    { kind: "p", text: `Firma: ${LINEA}` },
-    { kind: "p", text: `Firma: ${LINEA}` },
-    // El documento original deja la fecha como la palabra "Date". No se
-    // reemplaza: el candidato firma y la fecha real queda en el pie del PDF.
-    { kind: "p", text: "Fecha: Date" },
-    { kind: "p", text: "Fecha: Date" },
   ];
+}
+
+export const COLLECTOR_SIGNER_ROLE = "El Colector";
+export const COMPANY_SIGNER_LABEL = "La Empresa / Director";
+
+export interface SignatureParty {
+  role: string;
+  name: string;
+  details: string[];
+}
+
+/**
+ * Datos del bloque de firmas, en dos columnas: izquierda el colector,
+ * derecha la empresa. Ambas con su fecha real de firma.
+ */
+export function agreementSignatures(v: AgreementVars): {
+  collector: SignatureParty;
+  company: SignatureParty;
+} {
+  return {
+    collector: {
+      role: COLLECTOR_SIGNER_ROLE,
+      name: v.nombre.trim(),
+      details: [
+        `Doc. de Identidad: ${oLinea(v.cedula, LINEA_DOC)}`,
+        `Fecha: ${oLinea(v.fecha, LINEA_CORTA)}`,
+      ],
+    },
+    company: {
+      role: COMPANY_SIGNER_LABEL,
+      name: COMPANY_SIGNER,
+      details: [`Cargo: ${COMPANY_SIGNER_ROLE}`, `Fecha: ${oLinea(v.fecha, LINEA_CORTA)}`],
+    },
+  };
 }
 
 export function agreementTextFor(v: AgreementVars): string {
