@@ -3186,9 +3186,15 @@ function GlobalSection() {
   const [autoActivando, setAutoActivando] = useState(false);
   const [autoDialogOpen, setAutoDialogOpen] = useState(false);
   const [autoCambios, setAutoCambios] = useState<ActivacionMiembro[]>([]);
-  const { loading: autoLoading, reload: autoReload } = useActivacionAuto(
-    team.filter((m) => !m.inactivados).map(m => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas }))
+  // useMemo evita que useActivacionAuto reciba un array nuevo en cada render y
+  // dispare get_podio_daily en bucle.
+  const miembrosActivacion = useMemo(
+    () => team
+      .filter((m) => !m.inactivados)
+      .map((m) => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas })),
+    [team]
   );
+  const { loading: autoLoading, reload: autoReload } = useActivacionAuto(miembrosActivacion);
 
   const autoActualizarEquipo = async () => {
     setAutoActivando(true);

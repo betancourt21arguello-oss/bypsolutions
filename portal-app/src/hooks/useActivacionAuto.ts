@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './useSupabaseAuth';
 import {
   computeActivacion,
@@ -46,8 +46,20 @@ export function useActivacionAuto(miembros: MiembroConHoras[] = []) {
   const [ok, setOk] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // El padre puede pasar un array nuevo en cada render. Guardamos la version
+  // mas reciente en un ref y usamos una firma estable como dependencia para no
+  // re-lanzar get_podio_daily en bucle.
+  const miembrosRef = useRef(miembros);
+  miembrosRef.current = miembros;
+
+  const firma = useMemo(
+    () => miembros.map((m) => `${m.nombre}|${m.horasAprobadas ?? ''}`).join('~'),
+    [miembros]
+  );
+
   const reload = useCallback(async (): Promise<ActivacionMiembro[]> => {
-    if (miembros.length === 0) {
+    const actuales = miembrosRef.current;
+    if (actuales.length === 0) {
       setActivaciones([]);
       setLoading(false);
       setOk(true);
@@ -59,7 +71,7 @@ export function useActivacionAuto(miembros: MiembroConHoras[] = []) {
 
     try {
       const filas = await fetchDailyPodio();
-      const resultado = computeActivacion(miembros, filas);
+      const resultado = computeActivacion(actuales, filas);
       setActivaciones(resultado);
       setOk(true);
       return resultado;
@@ -71,7 +83,7 @@ export function useActivacionAuto(miembros: MiembroConHoras[] = []) {
     } finally {
       setLoading(false);
     }
-  }, [miembros]);
+  }, [firma]);
 
   useEffect(() => {
     reload();
