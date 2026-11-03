@@ -169,6 +169,7 @@ RETURNS TABLE (
   supervisor text,
   flag text,
   suppervisot_id uuid,
+  participante_id text,
   fuente text,
   created_at timestamptz,
   updated_at timestamptz,
@@ -183,7 +184,8 @@ RETURNS TABLE (
   reingreso_recomendado boolean,
   comentario_reingreso text,
   motivo_inactivacion text,
-  tiene_minute boolean
+  tiene_minute boolean,
+  es_tier2 boolean
 )
 LANGUAGE sql
 SECURITY DEFINER
@@ -196,6 +198,7 @@ AS $$
          supervisor,
          flag,
          suppervisot_id,
+         participante_id::text,
          fuente,
          created_at,
          updated_at,
@@ -210,7 +213,8 @@ AS $$
          reingreso_recomendado,
          comentario_reingreso,
          motivo_inactivacion,
-         false AS tiene_minute
+         false AS tiene_minute,
+         false AS es_tier2
   FROM public.equipo_empowerlink
   WHERE COALESCE(origen, 'equipo') <> 'apply'
 
@@ -222,6 +226,7 @@ AS $$
          COALESCE(r.full_name, NULLIF(t.reclutador_alias, ''), t.supervisor, '')::text AS supervisor,
          t.flag,
          t.recruiter_id AS suppervisot_id,
+         't2:' || t.id::text AS participante_id,
          'Tier 2'::text AS fuente,
          t.created_at,
          t.updated_at,
@@ -236,7 +241,8 @@ AS $$
          NULL::boolean AS reingreso_recomendado,
          NULL::text AS comentario_reingreso,
          NULL::text AS motivo_inactivacion,
-         (m.equipo_tier2_id IS NOT NULL) AS tiene_minute
+         (m.equipo_tier2_id IS NOT NULL) AS tiene_minute,
+         true AS es_tier2
   FROM public.equipo_tier2 t
   LEFT JOIN public.recruiters r ON r.id = t.recruiter_id
   LEFT JOIN public.minute_credentials m ON m.equipo_tier2_id = t.id

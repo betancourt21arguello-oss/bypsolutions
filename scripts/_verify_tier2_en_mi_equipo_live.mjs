@@ -55,6 +55,7 @@ const cols = await q(`
 const byName = Object.fromEntries(cols.map((r) => [r.proname, r.result]));
 ok("get_equipo existe y expone tiene_minute", /tiene_minute/.test(byName.get_equipo || ""), byName.get_equipo);
 ok("get_equipo_global existe y expone tiene_minute", /tiene_minute/.test(byName.get_equipo_global || ""), byName.get_equipo_global);
+ok("get_equipo_global expone es_tier2", /es_tier2/.test(byName.get_equipo_global || ""), byName.get_equipo_global);
 ok("tier2_minute_credentials existe", /jsonb/.test(byName.tier2_minute_credentials || ""), byName.tier2_minute_credentials);
 
 const grants = await q(`

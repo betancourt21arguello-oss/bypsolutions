@@ -152,12 +152,17 @@ ok("Tier 2 aprobado tiene_minute = true", tier2?.tiene_minute === true);
 ok("Tier 1 conserva tiene_minute = false", equipo.rows.find((r) => r.nombre === "Agente Tier 1")?.tiene_minute === false);
 
 const global = await db.query(
-  `SELECT nombre, fuente, tiene_minute FROM public.get_equipo_global() ORDER BY nombre`
+  `SELECT nombre, fuente, tiene_minute, es_tier2 FROM public.get_equipo_global() ORDER BY nombre`
 );
 ok("get_equipo_global incluye Tier 1 + 2 Tier 2 aprobadas", global.rows.length === 3, `${global.rows.length} filas`);
 ok(
   "Global marca la fuente Tier 2",
   global.rows.filter((r) => r.fuente === "Tier 2").length === 2
+);
+ok(
+  "Global marca es_tier2 solo en las filas Tier 2",
+  global.rows.filter((r) => r.es_tier2).length === 2 &&
+    global.rows.find((r) => r.nombre === "Agente Tier 1")?.es_tier2 === false
 );
 ok(
   "Global expone tiene_minute solo donde hay credenciales",

@@ -303,6 +303,8 @@ interface EquipoMember {
   motivo_inactivacion: string | null;
   /** true si el agente Tier 2 ya tiene credenciales de Minute guardadas. */
   tiene_minute?: boolean;
+  /** true para filas que vienen de equipo_tier2 (solo lectura en Global). */
+  es_tier2?: boolean;
 }
 
 /**
@@ -314,6 +316,35 @@ function tier2EquipoId(member: Pick<EquipoMember, 'participante_id'>): string | 
   if (!id || !id.startsWith('t2:')) return null;
   const uuid = id.slice(3);
   return uuid || null;
+}
+
+/**
+ * Pide al RPC protegido el correo y la clave de Minute del agente Tier 2 y los
+ * copia al portapapeles. Devuelve el motivo para que cada pantalla decida el
+ * mensaje. `minute_credentials` nunca se lee por SELECT directo.
+ */
+async function copiarCredencialesMinute(
+  member: Pick<EquipoMember, 'participante_id'>,
+): Promise<{ ok: boolean; reason?: string; error?: string }> {
+  const equipoTier2Id = tier2EquipoId(member);
+  if (!equipoTier2Id) return { ok: false, reason: 'not_tier2' };
+
+  try {
+    const { data, error } = await supabase.rpc('tier2_minute_credentials', {
+      p_equipo_tier2_id: equipoTier2Id,
+    });
+    if (error) throw error;
+
+    const res = (data || {}) as { ok?: boolean; email?: string; password?: string; reason?: string };
+    if (!res.ok || !res.email || !res.password) {
+      return { ok: false, reason: res.reason || 'no_credentials' };
+    }
+
+    await navigator.clipboard.writeText(`Correo: ${res.email}\nContraseña: ${res.password}`);
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'No se pudieron copiar las credenciales de Minute' };
+  }
 }
 
 function deduplicarYannelys<T extends Pick<EquipoMember, 'nombre' | 'supervisor'>>(rows: T[]): T[] {
@@ -1265,34 +1296,20 @@ function EquipoPreview({
    * se pide al RPC protegido en el momento del click.
    */
   const copyMinuteCredentials = useCallback(async (member: EquipoMember) => {
-    const equipoTier2Id = tier2EquipoId(member);
-    if (!equipoTier2Id) return;
-
-    try {
-      const { data, error } = await supabase.rpc('tier2_minute_credentials', {
-        p_equipo_tier2_id: equipoTier2Id,
-      });
-      if (error) throw error;
-
-      const res = (data || {}) as { ok?: boolean; email?: string; password?: string; reason?: string };
-      if (!res.ok || !res.email || !res.password) {
-        showToast(
-          res.reason === 'no_credentials'
-            ? 'Las credenciales de Minute todavía no están listas. Intenta de nuevo en unos minutos.'
-            : 'No se pudieron obtener las credenciales de Minute.',
-          'error',
-        );
-        return;
-      }
-
-      const texto = `Correo: ${res.email}\nContraseña: ${res.password}`;
-      await navigator.clipboard.writeText(texto);
-      setCopiedCreds(member.nombre);
-      setTimeout(() => setCopiedCreds(null), 2200);
-      showToast('Credenciales de Minute copiadas', 'success');
-    } catch (e: any) {
-      showToast(e?.message || 'No se pudieron copiar las credenciales de Minute', 'error');
+    const res = await copiarCredencialesMinute(member);
+    if (!res.ok) {
+      showToast(
+        res.reason === 'no_credentials'
+          ? 'Las credenciales de Minute todavía no están listas. Intenta de nuevo en unos minutos.'
+          : res.error || 'No se pudieron obtener las credenciales de Minute.',
+        'error',
+      );
+      return;
     }
+
+    setCopiedCreds(member.nombre);
+    setTimeout(() => setCopiedCreds(null), 2200);
+    showToast('Credenciales de Minute copiadas', 'success');
   }, []);
 
   const isStandby = (nombre: string) => standby.has(normalizarNombre(nombre));
@@ -3359,6 +3376,7 @@ function PendientesAprobar() {
 function GlobalSection() {
   const { team, loading, error, reload } = useEquipoGlobal();
   const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
   const [justifying, setJustifying] = useState(false);
@@ -3839,9 +3857,24 @@ function GlobalSection() {
     setEstadoPromptTarget(null);
   };
 
+  const copyMinuteCredentials = useCallback(async (m: EquipoMemberGlobal) => {
+    const res = await copiarCredencialesMinute(m);
+    if (!res.ok) {
+      alert(
+        res.reason === 'no_credentials'
+          ? 'Las credenciales de Minute todavía no están listas para este agente.'
+          : res.error || 'No se pudieron obtener las credenciales de Minute.',
+      );
+      return;
+    }
+    setCopiedCreds(m.nombre);
+    setTimeout(() => setCopiedCreds(null), 2200);
+  }, []);
+
   const renderAgentRow = (m: EquipoMemberGlobal) => {
     const horasNum = parseHoras(m.horas_aprobadas);
-    const showAlert = !m.inactivados && horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
+    const esTier2 = !!m.es_tier2 || !!tier2EquipoId(m);
+    const showAlert = !esTier2 && !m.inactivados && horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
     const isSaving = !!saving[m.nombre];
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
     const initials = inicialesNombre(m.nombre);
@@ -3910,16 +3943,20 @@ function GlobalSection() {
           )}
         </div>
         <div className="agent-actions">
-          <button
-            type="button"
-            className={`${estadoClass} estado-chip-clickable`}
-            onClick={openEstadoPrompt}
-            disabled={isSaving || m.inactivados}
-            title={m.inactivados ? 'Miembro desactivado' : 'Click para cambiar el estado'}
-            aria-label={m.inactivados ? 'Estado: Desactivados' : `Estado: ${estadoLabelText}. Click para cambiar.`}
-          >
-            {estadoLabelText}
-          </button>
+          {esTier2 ? (
+            <span className={estadoClass}>{estadoLabelText}</span>
+          ) : (
+            <button
+              type="button"
+              className={`${estadoClass} estado-chip-clickable`}
+              onClick={openEstadoPrompt}
+              disabled={isSaving || m.inactivados}
+              title={m.inactivados ? 'Miembro desactivado' : 'Click para cambiar el estado'}
+              aria-label={m.inactivados ? 'Estado: Desactivados' : `Estado: ${estadoLabelText}. Click para cambiar.`}
+            >
+              {estadoLabelText}
+            </button>
+          )}
           <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
             {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
           </span>
@@ -3932,41 +3969,69 @@ function GlobalSection() {
               ⚠ 0 h
             </span>
           )}
-          <button
-            type="button"
-            className={`toggle ${m.tiene_headmount ? 'on' : 'off'}`}
-            onClick={() => toggleHeadmount(m)}
-            disabled={isSaving || m.inactivados}
-            title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
-          >
-          </button>
-          <button
-            type="button"
-            className="ml-2 rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border-green-200 hover:bg-green-100 transition-colors"
-            onClick={() => toggleHeadmount(m)}
-            title="Entregar head mount"
-            disabled={isSaving || m.inactivados}
-          >
-            <UserCheck className="mr-1 h-4 w-4" />activar
-          </button>
-          {!m.inactivados && (
-            <button
-              type="button"
-              className="ml-2 rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border-red-200 hover:bg-red-100 transition-colors"
-              onClick={() => handleInactivar(m)}
-              title="Marcar como descalificado"
-            >
-              <Ban className="mr-1 h-4 w-4" />inactivar
-            </button>
+          {esTier2 ? (
+            <>
+              {m.tiene_headmount && (
+                <span className="chip green" title="Headmount propio o contrato de comodato firmado">
+                  Con headmount
+                </span>
+              )}
+              {m.tiene_minute && (
+                <button
+                  type="button"
+                  className={`chip ${copiedCreds === m.nombre ? 'green' : 'blue'} no-underline`}
+                  onClick={() => void copyMinuteCredentials(m)}
+                  title={`Copiar correo y contraseña de Minute de ${nombreVisible(m.nombre)}`}
+                  aria-label={`Copiar credenciales de Minute de ${nombreVisible(m.nombre)}`}
+                >
+                  {copiedCreds === m.nombre ? 'Credenciales copiadas' : 'Credenciales Minute'}
+                  {copiedCreds === m.nombre ? (
+                    <span className="w-3 h-3 text-[10px]">✓</span>
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`toggle ${m.tiene_headmount ? 'on' : 'off'}`}
+                onClick={() => toggleHeadmount(m)}
+                disabled={isSaving || m.inactivados}
+                title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
+              >
+              </button>
+              <button
+                type="button"
+                className="ml-2 rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border-green-200 hover:bg-green-100 transition-colors"
+                onClick={() => toggleHeadmount(m)}
+                title="Entregar head mount"
+                disabled={isSaving || m.inactivados}
+              >
+                <UserCheck className="mr-1 h-4 w-4" />activar
+              </button>
+              {!m.inactivados && (
+                <button
+                  type="button"
+                  className="ml-2 rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border-red-200 hover:bg-red-100 transition-colors"
+                  onClick={() => handleInactivar(m)}
+                  title="Marcar como descalificado"
+                >
+                  <Ban className="mr-1 h-4 w-4" />inactivar
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => openJustify(m)}
+                style={{ fontSize: 12, padding: '4px 10px' }}
+              >
+                {hasJustificacion ? 'Editar comentario' : 'Agregar comentario'}
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={() => openJustify(m)}
-            style={{ fontSize: 12, padding: '4px 10px' }}
-          >
-            {hasJustificacion ? 'Editar comentario' : 'Agregar comentario'}
-          </button>
         </div>
       </div>
     );
