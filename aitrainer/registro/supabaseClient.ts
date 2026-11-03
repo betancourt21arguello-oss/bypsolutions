@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { Tier2Status } from "./types";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -56,6 +57,7 @@ export interface Tier2StartResult {
   status?: string;
   id?: string;
   token?: string;
+  progress_step?: number | null;
 }
 
 export async function tier2LookupByCedula(idNumber: string): Promise<{
@@ -142,14 +144,14 @@ export async function tier2Finalize(
   return (data as { ok: boolean; reason?: string; already?: boolean }) ?? { ok: false };
 }
 
-export async function tier2Status(id: string, token: string) {
-  if (!supabase) return { ok: false, reason: "sin_supabase" } as any;
+export async function tier2Status(id: string, token: string): Promise<Tier2Status> {
+  if (!supabase) return { ok: false, reason: "sin_supabase" };
   const { data, error } = await supabase.rpc("tier2_status", {
     p_id: id,
     p_token: token,
   });
   if (error) throw error;
-  return data as any;
+  return (data as Tier2Status) ?? { ok: false, reason: "unknown" };
 }
 
 // ============================================================

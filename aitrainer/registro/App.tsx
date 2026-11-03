@@ -18,10 +18,11 @@ import {
   tier2LookupByCedula,
   tier2SignDocument,
   tier2Start,
+  tier2Status,
   tier2Update,
   uploadTier2File,
 } from "./supabaseClient";
-import { emptyForm, type FormState, type Step } from "./types";
+import { emptyForm, type FormState, type Step, type Tier2Status } from "./types";
 import { I18N } from "./strings";
 import SignatureStep from "./SignatureStep";
 import {
@@ -68,6 +69,106 @@ import { UsdtWalletField, normalizeWallet, validateUsdtWallet } from "./walletIn
 const LOGO = "https://bypsolutionsbpo.com/img/logo.png";
 
 const PASOS_BASE: Step[] = [0, 2, 3, 4, 5, 6, 7, 8, 9];
+
+// Guardamos id + token de la solicitud en curso para que, si el candidato
+// abandona y vuelve a entrar con la misma cedula, podamos consultar su fila
+// sin pedirle el correo otra vez. El token no se comparte entre dispositivos:
+// en otro equipo el flujo cae en el paso de email, que es la autenticacion.
+const SESSION_KEY = "tier2:solicitud:v1";
+
+interface StoredSession {
+  id: string;
+  token: string;
+  digitos: string;
+  progressStep: number;
+}
+
+function readStoredSession(): StoredSession | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    if (
+      typeof parsed.id !== "string" ||
+      typeof parsed.token !== "string" ||
+      typeof parsed.digitos !== "string"
+    ) {
+      return null;
+    }
+    return {
+      id: parsed.id,
+      token: parsed.token,
+      digitos: parsed.digitos,
+      progressStep: typeof parsed.progressStep === "number" ? parsed.progressStep : 3,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(session: StoredSession): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Sin localStorage el formulario sigue funcionando; solo se pierde la
+    // reanudacion automatica y el candidato tendra que confirmar su correo.
+  }
+}
+
+function clearStoredSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // idem
+  }
+}
+
+/**
+ * Decide en que paso debe continuar una solicitud incomplete.
+ *
+ * Se combina el ultimo paso guardado (`progress_step`) con lo que realmente
+ * hay en la fila: si por cualquier motivo el progreso quedo atrasado, los datos
+ * ya guardados mandan. Los pasos firmados se saltan para no pedir la firma dos
+ * veces.
+ */
+function resolveResumeStep(data: Tier2Status): Step {
+  const personal = Boolean(
+    data.full_name &&
+      data.whatsapp &&
+      data.birth_date &&
+      data.address &&
+      data.adult_confirmed
+  );
+  const location = Boolean(
+    data.estado &&
+      data.municipio &&
+      data.parroquia &&
+      (data.environment_type !== "commercial" || data.business_name)
+  );
+
+  let derived = 3;
+  if (!data.device_brand) derived = 3;
+  else if (!personal) derived = 4;
+  else if (!location) derived = 5;
+  else if (!data.headmount_propio && !data.zoom_office) derived = 6;
+  else if (!data.headmount_propio && !data.headmount_contract_signed) derived = 7;
+  else if (!data.agreement_signed) derived = 8;
+  else derived = 9;
+
+  const stored = typeof data.progress_step === "number" ? data.progress_step : 0;
+  let target = Math.max(derived, stored);
+  if (target < 3) target = 3;
+  if (target > 9) target = 9;
+  if (data.headmount_propio && target === 7) target = 8;
+
+  const pasos = data.headmount_propio
+    ? PASOS_BASE.filter((p) => p !== 7)
+    : PASOS_BASE;
+  return pasos.find((p) => typeof p === "number" && p >= target) ?? 9;
+}
 
 export default function RegistroApp() {
   const [step, setStep] = useState<Step>(0);
@@ -208,6 +309,78 @@ export default function RegistroApp() {
     }
   }, [mostrarError]);
 
+  const recordarProgreso = useCallback(
+    (progressStep: number) => {
+      const id = applicationIdRef.current;
+      const token = formTokenRef.current;
+      if (!id || !token) return;
+      writeStoredSession({ id, token, digitos, progressStep });
+    },
+    [digitos]
+  );
+
+  // Rellena el formulario con lo que ya esta en Supabase y salta al paso
+  // pendiente. No pide firmar de nuevo lo que ya esta firmado.
+  const aplicarReanudacion = useCallback(
+    (data: Tier2Status) => {
+      const brand =
+        data.device_brand === "iphone" ||
+        data.device_brand === "samsung" ||
+        data.device_brand === "pixel"
+          ? data.device_brand
+          : "";
+      const verification =
+        data.device_verification === "verificado" ||
+        data.device_verification === "no_verificable" ||
+        data.device_verification === "bloqueado"
+          ? data.device_verification
+          : "";
+
+      update({
+        step1_email: data.email || "",
+        step0_accepted: Boolean(data.device_brand),
+        step0_device_brand: brand,
+        step0_detected_model: data.detected_device_model || "",
+        step0_device_platform: data.device_platform || "",
+        step0_device_source: data.device_detection_source || "",
+        step0_device_verification: verification,
+        step0_phone_model: data.phone_model || "",
+        full_name: data.full_name || "",
+        whatsapp: data.whatsapp || "",
+        birth_date: data.birth_date || "",
+        adult_confirmed: Boolean(data.adult_confirmed),
+        address: data.address || "",
+        estado: data.estado || "",
+        municipio: data.municipio || "",
+        parroquia: data.parroquia || "",
+        environment_type: data.environment_type === "commercial" ? "commercial" : "domestic",
+        business_name: data.business_name || "",
+        headmount_propio: Boolean(data.headmount_propio),
+        zoom_office: data.zoom_office || "",
+        binance_id: data.binance_id || "",
+        binance_confirmed: Boolean(data.binance_confirmed),
+        usdt_wallet: data.usdt_wallet || "",
+        payment_skip: Boolean(data.payment_skipped),
+      });
+
+      const id = applicationIdRef.current;
+      const token = formTokenRef.current;
+      if (id && token) {
+        writeStoredSession({
+          id,
+          token,
+          digitos,
+          progressStep: typeof data.progress_step === "number" ? data.progress_step : 3,
+        });
+      }
+
+      setComodatoDone(Boolean(data.headmount_contract_signed));
+      setResumed(true);
+      setStep(resolveResumeStep(data));
+    },
+    [digitos, update]
+  );
+
   // ------------------------------------------------------------------
   // Paso 0: cedula
   // ------------------------------------------------------------------
@@ -232,7 +405,41 @@ export default function RegistroApp() {
         return;
       }
       if (lookup.found) {
-        setCedulaNotice("Encontramos un registro incompleto. Continuamos donde lo dejaste.");
+        const stored = readStoredSession();
+        if (stored && stored.digitos === digitos) {
+          applicationIdRef.current = stored.id;
+          formTokenRef.current = stored.token;
+          setApplicationId(stored.id);
+          setFormToken(stored.token);
+
+          const data = await tier2Status(stored.id, stored.token);
+          if (data.ok && data.status === "incomplete") {
+            aplicarReanudacion(data);
+            setCedulaNotice("Encontramos tu registro incompleto. Continuamos donde lo dejaste.");
+            setCedulaBusy(false);
+            return;
+          }
+          if (data.ok && data.status && data.status !== "incomplete") {
+            clearStoredSession();
+            setCedulaBlocked(true);
+            setCedulaNotice(
+              "Ya completaste tu registro Tier 2 con esta cédula. Si necesitas cambiarlo, escríbele a tu reclutador."
+            );
+            setCedulaBusy(false);
+            return;
+          }
+
+          // El token guardado ya no sirve (fila cerrada o recreada): se
+          // descarta y el candidato confirma su correo para recuperar el acceso.
+          applicationIdRef.current = null;
+          formTokenRef.current = null;
+          setApplicationId(null);
+          setFormToken(null);
+          clearStoredSession();
+        }
+        setCedulaNotice(
+          "Encontramos un registro incompleto. Confirma tu correo para continuar donde lo dejaste."
+        );
       } else {
         const ve = await validateCedulaVE(form.step0_cedula_nacionalidad, digitos);
         if (ve.success && ve.data) {
@@ -258,7 +465,7 @@ export default function RegistroApp() {
     } finally {
       setCedulaBusy(false);
     }
-  }, [cedulaCanonical, digitos, form.step0_cedula_nacionalidad, mostrarError, update]);
+  }, [aplicarReanudacion, cedulaCanonical, digitos, form.step0_cedula_nacionalidad, mostrarError, update]);
 
   // ------------------------------------------------------------------
   // Paso 2: email + roster check
@@ -308,7 +515,6 @@ export default function RegistroApp() {
       formTokenRef.current = start.token;
       setApplicationId(start.id);
       setFormToken(start.token);
-      setResumed(Boolean(start.resume));
 
       const check = await checkRoster(start.id, start.token);
       if (check.reason === "already_on_roster") {
@@ -325,6 +531,31 @@ export default function RegistroApp() {
         );
       }
 
+      if (start.resume) {
+        const data = await tier2Status(start.id, start.token);
+        if (data.ok && data.status === "incomplete") {
+          aplicarReanudacion(data);
+          setEmailNotice("Reanudamos tu registro donde lo dejaste.");
+          setEmailBusy(false);
+          return;
+        }
+        if (data.ok && data.status && data.status !== "incomplete") {
+          setEmailBlocked(true);
+          setEmailNotice(
+            "Ya completaste tu registro Tier 2 con esta cédula. Escríbele a tu reclutador si necesitas cambiarlo."
+          );
+          setEmailBusy(false);
+          return;
+        }
+      }
+
+      writeStoredSession({
+        id: start.id,
+        token: start.token,
+        digitos,
+        progressStep: typeof start.progress_step === "number" ? start.progress_step : 3,
+      });
+      setResumed(Boolean(start.resume));
       setEmailNotice(start.resume ? "Reanudamos tu registro." : I18N.emailFree);
       setStep(3);
     } catch (e) {
@@ -333,7 +564,7 @@ export default function RegistroApp() {
     } finally {
       setEmailBusy(false);
     }
-  }, [cedulaCanonical, email, form.reclutador_alias, form.recruiter_id, form.supervisor, mostrarError]);
+  }, [aplicarReanudacion, cedulaCanonical, digitos, email, form.reclutador_alias, form.recruiter_id, form.supervisor, mostrarError]);
 
   const handleDeviceChoice = useCallback(
     async (choice: PhoneChoice) => {
@@ -511,6 +742,7 @@ export default function RegistroApp() {
         return false;
       }
       setComodatoDone(true);
+      recordarProgreso(8);
       return true;
     } catch (e) {
       console.error("firmarComodato failed:", e);
@@ -525,6 +757,7 @@ export default function RegistroApp() {
     comodatoSignature,
     contractVars,
     mostrarError,
+    recordarProgreso,
     subirFirmaYDocs,
   ]);
 
@@ -569,6 +802,7 @@ export default function RegistroApp() {
         mostrarError("No pudimos registrar tu firma del acuerdo. Vuelve a intentarlo.");
         return false;
       }
+      recordarProgreso(9);
       return true;
     } catch (e) {
       console.error("firmarAcuerdo failed:", e);
@@ -577,7 +811,7 @@ export default function RegistroApp() {
     } finally {
       setAgreementSigning(false);
     }
-  }, [agreementAccepted, agreementRead, agreementSignature, agreementVars, mostrarError, subirFirmaYDocs]);
+  }, [agreementAccepted, agreementRead, agreementSignature, agreementVars, mostrarError, recordarProgreso, subirFirmaYDocs]);
 
   // ------------------------------------------------------------------
   // Finalizacion
@@ -596,6 +830,7 @@ export default function RegistroApp() {
       usdt_wallet: form.payment_skip ? null : normalizeWallet(form.usdt_wallet),
       payment_skipped: form.payment_skip,
       payment_submitted_at: new Date().toISOString(),
+      progress_step: 9,
     });
     if (!ok) return;
 
@@ -619,6 +854,7 @@ export default function RegistroApp() {
       setFinalDuplicate(false);
       setFinalState("done");
       setStep("done");
+      clearStoredSession();
     } catch (e) {
       console.error("tier2_finalize failed:", e);
       mostrarError("No pudimos cerrar tu registro. Revisa tu conexión y vuelve a intentarlo.");
@@ -651,8 +887,12 @@ export default function RegistroApp() {
         phone_model: form.step0_phone_model,
         ip_address: form.ip_address,
         user_agent: form.user_agent,
+        progress_step: 4,
       });
-      if (ok) setStep(4);
+      if (ok) {
+        recordarProgreso(4);
+        setStep(4);
+      }
       return;
     }
     if (step === 4) {
@@ -665,8 +905,12 @@ export default function RegistroApp() {
         address: form.address.trim(),
         ip_address: form.ip_address,
         user_agent: form.user_agent,
+        progress_step: 5,
       });
-      if (ok) setStep(5);
+      if (ok) {
+        recordarProgreso(5);
+        setStep(5);
+      }
       return;
     }
     if (step === 5) {
@@ -677,8 +921,12 @@ export default function RegistroApp() {
         parroquia: form.parroquia,
         environment_type: form.environment_type,
         business_name: form.environment_type === "commercial" ? form.business_name.trim() : null,
+        progress_step: 6,
       });
-      if (ok) setStep(6);
+      if (ok) {
+        recordarProgreso(6);
+        setStep(6);
+      }
       return;
     }
     if (step === 6) {
@@ -686,11 +934,16 @@ export default function RegistroApp() {
         mostrarError("Selecciona o escribe la oficina ZOOM de retiro.");
         return;
       }
+      const nextStep = form.headmount_propio ? 8 : 7;
       const ok = await guardar({
         headmount_propio: form.headmount_propio,
         zoom_office: form.headmount_propio ? null : form.zoom_office.trim(),
+        progress_step: nextStep,
       });
-      if (ok) setStep(form.headmount_propio ? 8 : 7);
+      if (ok) {
+        recordarProgreso(nextStep);
+        setStep(nextStep);
+      }
       return;
     }
     if (step === 7) {
@@ -729,6 +982,7 @@ export default function RegistroApp() {
     form,
     guardar,
     mostrarError,
+    recordarProgreso,
     step,
     validateDevice,
     validateLocation,
