@@ -68,7 +68,7 @@ import { UsdtWalletField, normalizeWallet, validateUsdtWallet } from "./walletIn
 
 const LOGO = "https://bypsolutionsbpo.com/img/logo.png";
 
-const PASOS_BASE: Step[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const PASOS_BASE: Step[] = [0, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export default function RegistroApp() {
   const [step, setStep] = useState<Step>(0);
@@ -80,10 +80,6 @@ export default function RegistroApp() {
   const [cedulaBusy, setCedulaBusy] = useState(false);
   const [cedulaNotice, setCedulaNotice] = useState<string | null>(null);
   const [cedulaBlocked, setCedulaBlocked] = useState(false);
-
-  // Paso 1
-  const [recruiterBusy, setRecruiterBusy] = useState(true);
-  const [recruiterError, setRecruiterError] = useState<string | null>(null);
 
   // Paso 2
   const [emailBusy, setEmailBusy] = useState(false);
@@ -142,14 +138,7 @@ export default function RegistroApp() {
   // Reclutador desde ?reclutador=
   useEffect(() => {
     const alias = new URLSearchParams(window.location.search).get("reclutador") || "";
-    if (!HAS_SUPABASE || !supabase) {
-      setRecruiterBusy(false);
-      setRecruiterError(I18N.recruiterMissing);
-      return;
-    }
-    if (!alias) {
-      setRecruiterBusy(false);
-      setRecruiterError(I18N.recruiterMissing);
+    if (!HAS_SUPABASE || !supabase || !alias) {
       return;
     }
     getRecruiterFromQuery(supabase)
@@ -161,13 +150,9 @@ export default function RegistroApp() {
             reclutador_alias: alias,
             supervisor: r.full_name,
           }));
-          setRecruiterError(null);
-        } else {
-          setRecruiterError(I18N.recruiterMissing);
         }
       })
-      .catch(() => setRecruiterError(I18N.recruiterMissing))
-      .finally(() => setRecruiterBusy(false));
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -268,7 +253,7 @@ export default function RegistroApp() {
           setCedulaNotice(I18N.cedulaHello);
         }
       }
-      setStep(1);
+      setStep(2);
     } catch (e) {
       console.error("tier2 lookup failed:", e);
       mostrarError("No pudimos verificar tu cédula. Revisa tu conexión y vuelve a intentarlo.");
@@ -381,14 +366,6 @@ export default function RegistroApp() {
   // ------------------------------------------------------------------
   // Validaciones
   // ------------------------------------------------------------------
-  const validateRecruiter = useCallback(() => {
-    if (!form.recruiter_id) {
-      mostrarError(I18N.recruiterMissing);
-      return false;
-    }
-    return true;
-  }, [form.recruiter_id, mostrarError]);
-
   const validateDevice = useCallback(() => {
     if (!form.step0_accepted) {
       mostrarError("Debes confirmar que usas el dispositivo de trabajo.");
@@ -685,11 +662,6 @@ export default function RegistroApp() {
       await verificarCedula();
       return;
     }
-    if (step === 1) {
-      if (!validateRecruiter()) return;
-      setStep(2);
-      return;
-    }
     if (step === 2) {
       await verificarEmail();
       return;
@@ -787,7 +759,6 @@ export default function RegistroApp() {
     validateDevice,
     validateLocation,
     validatePersonal,
-    validateRecruiter,
     verificarCedula,
     verificarEmail,
   ]);
@@ -921,45 +892,6 @@ export default function RegistroApp() {
                 }
               >
                 {cedulaNotice}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ============================== 1 · RECLUTADOR ============================== */}
-        {step === 1 && (
-          <div className="glass rounded-2xl p-5 fade-in">
-            <h2 className="text-lg font-bold mb-1">{I18N.recruiterTitle}</h2>
-            <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
-              {I18N.recruiterIntro}
-            </p>
-
-            {recruiterBusy && (
-              <p className="text-sm" style={{ color: "var(--muted)" }}>Verificando tu enlace…</p>
-            )}
-
-            {!recruiterBusy && recruiterError && (
-              <div
-                className="p-3 rounded-xl text-sm"
-                role="alert"
-                style={{ background: "rgba(192,38,78,0.12)", border: "1px solid rgba(192,38,78,0.3)", color: "var(--bad)" }}
-              >
-                {recruiterError}
-              </div>
-            )}
-
-            {!recruiterBusy && !recruiterError && form.recruiter_id && (
-              <div
-                className="p-4 rounded-xl"
-                style={{ background: "rgba(22,163,107,0.1)", border: "1px solid rgba(22,163,107,0.24)" }}
-              >
-                <p className="text-xs" style={{ color: "var(--muted)" }}>{I18N.recruiterOk}</p>
-                <p className="text-lg font-bold mt-1">{form.supervisor}</p>
-                {form.reclutador_alias && (
-                  <p className="text-xs mt-1 mono" style={{ color: "var(--muted)" }}>
-                    @{form.reclutador_alias}
-                  </p>
-                )}
               </div>
             )}
           </div>
@@ -1582,7 +1514,9 @@ export default function RegistroApp() {
               <>
                 <h2 className="text-xl font-bold mb-2">{I18N.doneTitle}</h2>
                 <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
-                  {finalDuplicate ? I18N.doneDuplicateMsg : I18N.doneMsg}
+                  {finalDuplicate
+                    ? I18N.doneDuplicateMsg
+                    : I18N.doneMsg.replace("{supervisor}", form.supervisor || "asignado")}
                 </p>
               </>
             )}
@@ -1634,7 +1568,7 @@ export default function RegistroApp() {
               </span>
               <button
                 onClick={() => void next()}
-                disabled={comodatoSigning || agreementSigning || emailBusy || (step === 1 && recruiterBusy)}
+                disabled={comodatoSigning || agreementSigning || emailBusy}
                 className="btn btn-primary"
               >
                 {comodatoSigning || agreementSigning || emailBusy ? (
