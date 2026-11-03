@@ -1454,11 +1454,24 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  const collapsedTeam = sorted
+  // "Mi equipo" se muestra separado: Tier 1 (equipo_empowerlink) y Tier 2
+  // (equipo_tier2 aprobado). Las filas Tier 2 llegan de get_equipo con
+  // participante_id "t2:<uuid>", por eso el prefijo es la fuente de verdad.
+  const tier1Sorted = sorted.filter((m) => !tier2EquipoId(m));
+  const tier2Sorted = sorted.filter((m) => !!tier2EquipoId(m));
+
+  const collapsedTier1 = tier1Sorted
     .filter((m) => !isSinSupervisor(m))
     .slice(0, PREVIEW_COUNT);
-  const previewTeam = expanded ? sorted : collapsedTeam;
-  const hiddenCount = Math.max(0, sorted.length - collapsedTeam.length);
+  const collapsedTier2 = tier2Sorted
+    .filter((m) => !isSinSupervisor(m))
+    .slice(0, PREVIEW_COUNT);
+
+  const previewTier1 = expanded ? tier1Sorted : collapsedTier1;
+  const previewTier2 = expanded ? tier2Sorted : collapsedTier2;
+  const hiddenCount =
+    Math.max(0, tier1Sorted.length - collapsedTier1.length) +
+    Math.max(0, tier2Sorted.length - collapsedTier2.length);
 
   const faltanPago = pagosOk
     ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
@@ -1556,7 +1569,25 @@ function EquipoPreview({
         />
       ) : (
         <div>
-          {previewTeam.map((member, idx) => {
+          {[
+            { key: 'tier1', title: 'Tier 1', members: previewTier1, total: tier1Sorted.length },
+            { key: 'tier2', title: 'Tier 2', members: previewTier2, total: tier2Sorted.length },
+          ].map((section) => (
+            <div key={section.key} className="mb-4 last:mb-0">
+              <div className="flex items-center gap-2 mb-2 px-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  {section.title}
+                </span>
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                  {section.total}
+                </span>
+              </div>
+              {section.members.length === 0 ? (
+                <p className="text-xs text-slate-500 px-1 py-2">
+                  Sin miembros en {section.title}.
+                </p>
+              ) : (
+                section.members.map((member, idx) => {
             const hoy = loginMap.get(normalizarNombre(member.nombre));
             const pago = pagosMap.get(normalizarNombre(member.nombre));
             const sby = isStandby(member.nombre);
@@ -1755,7 +1786,10 @@ function EquipoPreview({
                 )}
               </div>
             );
-          })}
+                })
+              )}
+            </div>
+          ))}
           {hiddenCount > 0 && (
             <div className="flex justify-center mt-3">
               <button
