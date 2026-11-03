@@ -23,6 +23,16 @@ const ALIASES: Alias[] = [
       (t.includes("elio") &&
         (t.includes("carmen") || t.includes("leon") || t.includes("juarez"))),
   },
+  {
+    // Nombre registral completo ("LUIS DANIEL DIAZ MORALES") -> URL corta.
+    visible: "Luis Diaz",
+    coincide: (t) => t.includes("luis") && t.includes("diaz"),
+  },
+  {
+    // "FIHAMA DAILYS JOSE VILLARROEL MARIN" -> URL sin el segundo nombre.
+    visible: "Fihama Dailys Villarroel Marin",
+    coincide: (t) => t.includes("fihama"),
+  },
 ];
 
 function sinAcentos(valor: string): string {

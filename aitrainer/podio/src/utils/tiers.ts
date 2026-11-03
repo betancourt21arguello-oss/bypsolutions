@@ -81,5 +81,10 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
  * la lógica de tarifa Tier 2 por nombre normalizado.
  */
 function esTier2Forzado(nombre: string): boolean {
-  return normalizarNombre(nombre).includes("florimelda");
+  const n = normalizarNombre(nombre);
+  return (
+    n.includes("florimelda") ||
+    (n.includes("luis") && n.includes("diaz")) ||
+    n.includes("fihama")
+  );
 }
