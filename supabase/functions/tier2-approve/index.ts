@@ -124,22 +124,22 @@ function saveMinuteCredentials(equipoId: string, email: string, password: string
   }, 10000);
 }
 
-/** Clave aleatoria que cumple mayuscula/minuscula/digito/simbolo. */
+/** Clave sencilla y fácil de recordar en español: ByP + sílabas + números */
 function generatePassword(): string {
-  const lower = "abcdefghijkmnopqrstuvwxyz";
-  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const digits = "23456789";
-  const symbols = "!@#$%&*";
-  const all = lower + upper + digits + symbols;
-  const bytes = new Uint8Array(16);
+  const consonantes = "bcdfghjklmnpqrstvwxyz";
+  const vocales = "aeiou";
+  const digitos = "23456789";
+  const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   const pick = (set: string, b: number) => set[b % set.length];
   let out = "ByP";
-  out += pick(upper, bytes[0]);
-  out += pick(lower, bytes[1]);
-  out += pick(digits, bytes[2]);
-  out += pick(symbols, bytes[3]);
-  for (let i = 4; i < 14; i++) out += pick(all, bytes[i]);
+  // Patrón silábico español: CV + CV + NN
+  out += pick(vocales, bytes[0]);
+  out += pick(consonantes, bytes[1]);
+  out += pick(vocales, bytes[2]);
+  out += pick(consonantes, bytes[3]);
+  out += pick(digitos, bytes[4]);
+  out += pick(digitos, bytes[5]);
   return out;
 }
 
