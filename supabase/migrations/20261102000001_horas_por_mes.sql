@@ -3,10 +3,12 @@
 --
 -- Residencial (tipo = 'residencial'):
 --   equipo_snapshot.horas_aprobadas es el ACUMULADO DEL MES al momento del
---   export (~01:13 Caracas). El cierre del mes es el MAX por agente entre los
---   snapshots del mes y el snapshot del día 1 del mes siguiente (que todavía
---   puede contener el cierre del mes anterior; si ya se reinició, su valor es
---   menor y el MAX lo ignora).
+--   export (~01:13 Caracas). Se toma el MAX por agente de los snapshots con
+--   fecha > día 1 del mes y <= día 1 del mes siguiente. El día 1 del mes M se
+--   excluye porque puede traer todavía el cierre de M-1; el día 1 de M+1 se
+--   incluye: si no hubo reset es el cierre de M, y si hubo reset su valor es
+--   menor y el MAX lo ignora. El acumulado es monótono dentro del mes, así que
+--   perder la fila del día 1 no pierde horas.
 --   Los agentes se atribuyen al supervisor vía equipo_empowerlink (incluye
 --   inactivados), así que agentes ya fuera del equipo vivo siguen apareciendo
 --   mientras su fila exista.
@@ -52,7 +54,7 @@ AS $$
            NULLIF(regexp_replace(replace(btrim(s.horas_aprobadas::text), ',', '.'),
                                  '[^0-9.\-]', '', 'g'), '')::numeric AS h
       FROM public.equipo_snapshot s, m
-     WHERE s.fecha >= m.ini
+     WHERE s.fecha > m.ini
        AND s.fecha <= m.fin            -- incluye el día 1 del mes siguiente
        AND lower(btrim(s.nombre)) IN (SELECT clave FROM equipo)
   ),
