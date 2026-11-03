@@ -184,7 +184,3 @@ async function invokePartner(body: Record<string, unknown>): Promise<PartnerResu
 export function checkRoster(applicationId: string, token: string) {
   return invokePartner({ action: "check", application_id: applicationId, token });
 }
-
-export function addToRoster(applicationId: string, token: string) {
-  return invokePartner({ action: "add", application_id: applicationId, token });
-}

@@ -12,8 +12,8 @@
 //   check  · el candidato comprueba, antes de finalizar, si su email ya esta
 //            en el roster. Se busca por el email GUARDADO en la fila, nunca
 //            por uno que mande el cliente.
-//   add    · confirma que la solicitud quedo encolada. NO toca el roster: la
-//            aprobacion de un supervisor encola y el worker agrega el correo.
+//   add    · compatible con bundles viejos. NO toca el roster: el worker de
+//            tier2-approve crea Minute y luego agrega el correo.
 //   sync   · tarea programada. Trae el roster paginado y las horas del mes de
 //            cada contribuyente Tier 2. Solo se ejecuta con TTAI_SYNC_SECRET.
 //
@@ -154,10 +154,10 @@ async function handleAdd(body: any) {
     return json({ ok: false, reason: "not_complete", retryable: false });
   }
 
-  // El roster solo lo toca el worker tras la aprobacion de un supervisor.
-  // `add` se mantiene por compatibilidad con bundles viejos del registro:
-  // responde exito para no mostrar un error que el candidato no puede
-  // resolver, pero nunca escribe en Train Them AI.
+  // El roster solo lo toca el worker de tier2-approve, despues de crear y
+  // guardar la cuenta de Minute. `add` se mantiene por compatibilidad con
+  // bundles viejos del registro: responde exito para no mostrar un error que
+  // el candidato no puede resolver, pero nunca escribe en Train Them AI.
   return json({ ok: true, status: "pending_approval", retryable: false });
 }
 

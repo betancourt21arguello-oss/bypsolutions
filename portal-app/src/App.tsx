@@ -3223,15 +3223,15 @@ function PendientesAprobar() {
     void reload();
   }, [reload]);
 
-  const hasProcessing = rows.some((row) => row.estado === 'procesando');
+  const hasRows = rows.length > 0;
 
   useEffect(() => {
-    if (!hasProcessing) return;
+    if (!hasRows) return;
     const id = window.setInterval(() => {
       void reload(true);
-    }, 15000);
+    }, 7000);
     return () => window.clearInterval(id);
-  }, [hasProcessing, reload]);
+  }, [hasRows, reload]);
 
   useEffect(() => {
     const onVisible = () => {
@@ -3246,7 +3246,7 @@ function PendientesAprobar() {
     try {
       const res = await aprobarTier2(row.id);
       if (!res.ok) {
-        alert(`No se pudo encolar la aprobación: ${res.reason || res.error || 'error desconocido'}`);
+        alert(`No se pudo reencolar la activación: ${res.reason || res.error || 'error desconocido'}`);
       } else {
         setQueued((prev) => ({ ...prev, [row.id]: true }));
         window.setTimeout(() => {
@@ -3286,6 +3286,7 @@ function PendientesAprobar() {
   if (!loading && rows.length === 0 && !error) return null;
 
   const procesandoCount = rows.filter((row) => row.estado === 'procesando').length;
+  const enColaCount = rows.filter((row) => row.estado === 'pendiente').length;
 
   return (
     <section className="panel glass" aria-label="Agentes aún sin aprobar">
@@ -3295,7 +3296,7 @@ function PendientesAprobar() {
           <p className="text-xs" style={{ color: 'var(--text-2)' }}>
             {loading
               ? 'Cargando…'
-              : `${rows.length} solicitud${rows.length === 1 ? '' : 'es'} en cola${procesandoCount > 0 ? ` · ${procesandoCount} procesando` : ''}`}
+              : `${rows.length} solicitud${rows.length === 1 ? '' : 'es'}${enColaCount > 0 ? ` · ${enColaCount} en cola` : ''}${procesandoCount > 0 ? ` · ${procesandoCount} procesando` : ''}`}
           </p>
         </div>
         <button type="button" className="btn-ghost" onClick={() => void reload()} disabled={loading} title="Actualizar pendientes">
@@ -3309,6 +3310,7 @@ function PendientesAprobar() {
         {rows.map((row) => {
           const state = busy[row.id];
           const tel = (row.whatsapp || '').replace(/[^\d+]/g, '');
+          const enCola = row.estado === 'pendiente';
           const enProceso = row.estado === 'procesando';
           const enError = row.estado === 'error';
           const bloqueado = !!state || enProceso;
@@ -3319,33 +3321,41 @@ function PendientesAprobar() {
                 <span className="agent-sub">
                   {row.whatsapp || 'Sin celular'} · Fuente: {row.fuente || 'registro'}
                 </span>
+                {enCola && (
+                  <span className="text-xs text-amber-600 inline-flex items-center gap-1 mt-1">
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    En cola
+                  </span>
+                )}
                 {enProceso && (
                   <span className="text-xs text-sky-600 inline-flex items-center gap-1 mt-1">
                     <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
                     Procesando…
                   </span>
                 )}
-                {enError && row.error && (
+                {enError && (
                   <span className="text-xs text-rose-600 inline-flex items-start gap-1 mt-1">
                     <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
-                    {row.error}
+                    Error: {row.error || 'no se pudo activar la cuenta'} · intento {row.intentos}/5
                   </span>
                 )}
                 {queued[row.id] && !enProceso && (
-                  <span className="text-xs text-green-600 mt-1">Encolado</span>
+                  <span className="text-xs text-green-600 mt-1">Reencolado</span>
                 )}
               </div>
               <div className="agent-actions">
-                <button
-                  type="button"
-                  className="rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border border-green-200 hover:bg-green-100 transition-colors"
-                  onClick={() => void aprobar(row)}
-                  disabled={bloqueado}
-                  title={enError ? 'Reintentar aprobación' : 'Aprobar: agregar al roster y crear cuenta Minute'}
-                  aria-label={enError ? `Reintentar aprobación de ${row.nombre || row.email || 'candidato'}` : `Aprobar a ${row.nombre || row.email || 'candidato'}`}
-                >
-                  {enError ? <RotateCcw className="w-4 h-4" /> : <Check className="w-4 h-4" />}
-                </button>
+                {enError && (
+                  <button
+                    type="button"
+                    className="rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border border-green-200 hover:bg-green-100 transition-colors"
+                    onClick={() => void aprobar(row)}
+                    disabled={bloqueado}
+                    title="Reintentar activación: crear Minute y agregar al roster"
+                    aria-label={`Reintentar activación de ${row.nombre || row.email || 'candidato'}`}
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                )}
                 <a
                   href={tel ? `tel:${tel}` : undefined}
                   className={`rounded-md bg-slate-50 text-slate-600 px-3 py-1 text-sm font-medium border border-slate-200 transition-colors ${tel ? 'hover:bg-slate-100' : 'opacity-40 pointer-events-none'}`}

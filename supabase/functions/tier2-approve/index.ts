@@ -7,8 +7,8 @@
 // El worker:
 //   1. valida `x-sync-secret` contra TTAI_SYNC_SECRET,
 //   2. reclama una fila de forma atomica con `tier2_worker_claim`,
-//   3. agrega el correo al roster de TTAI (si falta),
-//   4. crea la cuenta de Minute con clave generada (si falta),
+//   3. crea la cuenta de Minute con clave generada y guarda la credencial,
+//   4. solo si la credencial existe, agrega el correo al roster de TTAI,
 //   5. guarda el resultado con `tier2_worker_finish`.
 //
 // Se usa fetch crudo a PostgREST con AbortController porque supabase-js no
@@ -213,22 +213,27 @@ async function handleWork(req: Request) {
   const pendingId = String(row.pending_id);
   const equipoId = String(row.equipo_tier2_id);
 
-  const roster = await addToRoster(row);
-
+  // ------------------------------------------------------------------
+  // 1. Minute PRIMERO. Sin credencial guardada no se toca el roster.
+  // ------------------------------------------------------------------
   let minuteStatus = "skipped";
   let minuteEmail: string | null = null;
   let minutePassword: string | null = null;
   let minuteError: string | null = null;
-  let minuteOk = true;
+  let minuteReady = row.has_minute === true;
+  let minuteRetry = false;
 
-  if (roster.ok && row.has_minute) {
+  if (minuteReady) {
     minuteStatus = "existing";
-  } else if (roster.ok) {
+  } else {
     const email = String(row.email || "").trim().toLowerCase();
     if (!email) {
       minuteStatus = "invalid";
       minuteError = "sin correo";
-      minuteOk = false;
+    } else if (!MINUTE_REGISTER_CODE) {
+      minuteStatus = "error";
+      minuteError = "MINUTE_REGISTER_CODE no configurado";
+      minuteRetry = true;
     } else {
       const password = generatePassword();
       const res = await httpJson(`${MINUTE_API_BASE}/api/v1/auth/web-register`, {
@@ -238,31 +243,62 @@ async function handleWork(req: Request) {
       }, 15000);
 
       if (res.ok) {
-        minuteStatus = "created";
-        minuteEmail = email;
-        minutePassword = password;
-        // Guardar antes de finish: si el worker muere despues, el reintento
-        // ve la credencial y no vuelve a crear la cuenta.
-        await saveMinuteCredentials(equipoId, email, password);
+        const saved = await saveMinuteCredentials(equipoId, email, password);
+        if (saved.ok) {
+          minuteStatus = "created";
+          minuteEmail = email;
+          minutePassword = password;
+          minuteReady = true;
+        } else {
+          minuteStatus = "error";
+          minuteError = `No se pudieron guardar las credenciales de Minute: ${
+            saved.body?.message || saved.body?.error || `HTTP ${saved.status}`
+          }`;
+          minuteRetry = true;
+        }
       } else {
+        const detail = JSON.stringify(res.body || {}).toLowerCase();
+        const alreadyExists = res.status === 409 ||
+          detail.includes("already registered") ||
+          detail.includes("ya existe") ||
+          detail.includes("ya está registrad");
+
         minuteStatus = "error";
-        minuteError = String(res.body?.detail || res.body?.error || `HTTP ${res.status}`);
-        minuteOk = false;
+        if (alreadyExists) {
+          minuteError =
+            "La cuenta de Minute ya existe para este correo, pero no hay credenciales guardadas. Revisión manual requerida.";
+          minuteRetry = false;
+        } else {
+          minuteError = String(res.body?.detail || res.body?.error || `HTTP ${res.status}`);
+          minuteRetry = res.networkError === true ||
+            res.status === 0 ||
+            res.status === 429 ||
+            res.status >= 500;
+        }
       }
     }
   }
 
-  const rosterTerminal = roster.status === "invalid" || roster.status === "email_on_another_org";
-  const retry = !roster.ok
-    ? !rosterTerminal
-    : (!minuteOk && minuteStatus === "error");
+  // ------------------------------------------------------------------
+  // 2. Roster solo si la cuenta de Minute quedo creada y guardada.
+  // ------------------------------------------------------------------
+  let roster = { ok: false, status: "", error: undefined as string | undefined };
+  let rosterRetry = false;
 
-  const errorMsg = roster.ok ? minuteError : (roster.error || minuteError);
+  if (minuteReady) {
+    roster = await addToRoster(row);
+    const rosterTerminal = roster.status === "invalid" || roster.status === "email_on_another_org";
+    rosterRetry = !roster.ok && !rosterTerminal;
+  }
+
+  const retry = minuteRetry || rosterRetry;
+  const errorMsg = [minuteError, roster.error].filter(Boolean).join(" · ") || null;
+  const minuteOk = minuteReady;
 
   const finish = await restRpc("tier2_worker_finish", {
     p_pending_id: pendingId,
     p_equipo_id: equipoId,
-    p_roster_status: roster.status,
+    p_roster_status: minuteReady ? roster.status : "",
     p_minute_status: minuteStatus,
     p_minute_email: minuteEmail,
     p_minute_password: minutePassword,
@@ -281,7 +317,7 @@ async function handleWork(req: Request) {
   }
 
   return json({
-    ok: roster.ok && minuteOk,
+    ok: minuteOk && roster.ok,
     processed: 1,
     intentos: row.intentos,
     roster: { ok: roster.ok, status: roster.status, error: roster.error },

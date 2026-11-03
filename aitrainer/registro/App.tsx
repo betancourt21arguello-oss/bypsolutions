@@ -1725,7 +1725,8 @@ export default function RegistroApp() {
               </div>
               <h2 className="text-xl font-bold mb-2 grad-text">Guardando tu registro…</h2>
               <p className="text-sm" style={{ color: "var(--muted)" }}>
-                Estamos guardando tu solicitud para que tu supervisor la apruebe.
+                Estamos guardando tu solicitud. Al terminar, la creación de tu cuenta
+                de Minute y tu acceso al equipo continúan automáticamente en segundo plano.
               </p>
             </div>
           </div>
