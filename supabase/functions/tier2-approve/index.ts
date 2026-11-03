@@ -35,7 +35,7 @@ const TTAI_SYNC_SECRET = Deno.env.get("TTAI_SYNC_SECRET") || "";
 
 const MINUTE_API_BASE = (Deno.env.get("MINUTE_API_BASE") ||
   "https://minute-api-production.nicebush-c949d8c8.eastus2.azurecontainerapps.io").replace(/\/+$/, "");
-const MINUTE_REGISTER_CODE = Deno.env.get("MINUTE_REGISTER_CODE") || "JFMVGH4C";
+const MINUTE_REGISTER_CODE = Deno.env.get("MINUTE_REGISTER_CODE") || "PE8EAR5V";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
