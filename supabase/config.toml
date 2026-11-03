@@ -17,3 +17,10 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/tier2-partner/deno.json"
 entrypoint = "./functions/tier2-partner/index.ts"
+
+[functions.tier2-approve]
+enabled = true
+# Requiere JWT: solo un supervisor autenticado puede aprobar o eliminar.
+verify_jwt = true
+import_map = "./functions/tier2-approve/deno.json"
+entrypoint = "./functions/tier2-approve/index.ts"

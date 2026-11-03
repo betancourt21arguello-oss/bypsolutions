@@ -12,7 +12,6 @@ import {
 import {
   HAS_SUPABASE,
   supabase,
-  addToRoster,
   checkRoster,
   sha256Hex,
   tier2Finalize,
@@ -119,7 +118,6 @@ export default function RegistroApp() {
   // Final
   const [finalState, setFinalState] = useState<"done" | "roster_error" | "another_org" | null>(null);
   const [finalDuplicate, setFinalDuplicate] = useState(false);
-  const [retrying, setRetrying] = useState(false);
 
   const [fechaHoy] = useState(() => fechaLarga(new Date()));
 
@@ -618,15 +616,8 @@ export default function RegistroApp() {
       }
 
       setStep("finishing");
-      const add = await addToRoster(id, token);
-      if (add.status === "email_on_another_org") {
-        setFinalState("another_org");
-      } else if (add.ok) {
-        setFinalDuplicate(add.status === "duplicate");
-        setFinalState("done");
-      } else {
-        setFinalState("roster_error");
-      }
+      setFinalDuplicate(false);
+      setFinalState("done");
       setStep("done");
     } catch (e) {
       console.error("tier2_finalize failed:", e);
@@ -634,23 +625,6 @@ export default function RegistroApp() {
       setStep(9);
     }
   }, [form.binance_confirmed, form.binance_id, form.payment_skip, form.usdt_wallet, guardar, mostrarError]);
-
-  const reintentarRoster = useCallback(async () => {
-    const id = applicationIdRef.current;
-    const token = formTokenRef.current;
-    if (!id || !token) return;
-    setRetrying(true);
-    const add = await addToRoster(id, token);
-    setRetrying(false);
-    if (add.status === "email_on_another_org") {
-      setFinalState("another_org");
-    } else if (add.ok) {
-      setFinalDuplicate(add.status === "duplicate");
-      setFinalState("done");
-    } else {
-      setFinalState("roster_error");
-    }
-  }, []);
 
   // ------------------------------------------------------------------
   // Navegacion
@@ -1497,7 +1471,7 @@ export default function RegistroApp() {
               </div>
               <h2 className="text-xl font-bold mb-2 grad-text">Guardando tu registro…</h2>
               <p className="text-sm" style={{ color: "var(--muted)" }}>
-                Estamos agregándote al roster de Train Them AI.
+                Estamos guardando tu solicitud para que tu supervisor la apruebe.
               </p>
             </div>
           </div>
@@ -1527,23 +1501,6 @@ export default function RegistroApp() {
                 <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
                   {I18N.rosterAnotherOrgMsg}
                 </p>
-              </>
-            )}
-
-            {finalScreen === "roster_error" && (
-              <>
-                <h2 className="text-xl font-bold mb-2">{I18N.rosterErrorTitle}</h2>
-                <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
-                  {I18N.rosterErrorMsg}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void reintentarRoster()}
-                  disabled={retrying}
-                  className="btn btn-primary w-full justify-center"
-                >
-                  {retrying ? <span className="animate-spin">◌</span> : I18N.retry}
-                </button>
               </>
             )}
           </div>

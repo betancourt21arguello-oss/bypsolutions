@@ -102,11 +102,11 @@ export const I18N: Record<string, string> = {
   agreementTitle:
     "Acuerdo de Participación, Cesión de Derechos, Confidencialidad y No Elusión",
   agreementIntro: "Lee el acuerdo completo y fírmalo para completar tu registro.",
-  doneTitle: "¡Registro completo!",
+  doneTitle: "¡Registro enviado!",
   doneMsg:
-    "Tu solicitud quedó guardada. Tu supervisor {supervisor} te dará las siguientes instrucciones.",
+    "Tu solicitud quedó guardada y está pendiente de aprobación. Tu supervisor {supervisor} la revisará y te dará las siguientes instrucciones.",
   doneDuplicateMsg:
-    "Tu solicitud quedó guardada. Tu correo ya estaba en el roster de Train Them AI, así que no hace falta agregarlo otra vez.",
+    "Tu solicitud quedó guardada y está pendiente de aprobación por tu supervisor.",
   rosterErrorTitle: "Tu registro quedó guardado",
   rosterErrorMsg:
     "No pudimos agregarte al roster de Train Them AI. Vuelve a intentarlo; si el problema sigue, escríbele a tu reclutador.",

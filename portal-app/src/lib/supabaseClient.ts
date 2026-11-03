@@ -298,3 +298,62 @@ export interface EmpowerlinkStatus {
   registrationError: string | null;
   registrationOrg: string | null;
 }
+
+// ============================================================
+// Tier 2: agentes todavía sin aprobar (sección Global)
+// ============================================================
+export interface PendienteTier2 {
+  id: string;
+  equipo_tier2_id: string;
+  nombre: string | null;
+  whatsapp: string | null;
+  fuente: string | null;
+  email: string | null;
+  estado: 'pendiente' | 'aprobado' | 'rechazado' | 'error';
+  roster_status: string | null;
+  minute_status: string | null;
+  error: string | null;
+  created_at: string;
+  actualizado_at: string;
+  aprobado_at: string | null;
+  aprobado_por: string | null;
+}
+
+export async function fetchPendientesTier2(): Promise<PendienteTier2[]> {
+  const { data, error } = await supabase.rpc('pendientes_tier2_list');
+  if (error) {
+    console.error('Error obteniendo pendientes Tier 2:', error);
+    return [];
+  }
+  return (data || []) as PendienteTier2[];
+}
+
+export interface AprobarTier2Result {
+  ok: boolean;
+  reason?: string;
+  roster?: { ok: boolean; status: string; error?: string };
+  minute?: { ok: boolean; status: string; error?: string };
+  retryable?: boolean;
+}
+
+export async function aprobarTier2(pendingId: string): Promise<AprobarTier2Result> {
+  const { data, error } = await supabase.functions.invoke('tier2-approve', {
+    body: { action: 'approve', pending_id: pendingId },
+  });
+  if (error) {
+    console.error('Error aprobando Tier 2:', error);
+    return { ok: false, reason: error.message, retryable: true };
+  }
+  return (data as AprobarTier2Result) ?? { ok: false, reason: 'sin_respuesta', retryable: true };
+}
+
+export async function rechazarTier2(pendingId: string): Promise<boolean> {
+  const { data, error } = await supabase.functions.invoke('tier2-approve', {
+    body: { action: 'reject', pending_id: pendingId },
+  });
+  if (error) {
+    console.error('Error eliminando Tier 2:', error);
+    return false;
+  }
+  return Boolean((data as { ok?: boolean })?.ok);
+}

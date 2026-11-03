@@ -78,7 +78,11 @@ import {
   fetchRecruitsSinAprobar,
   aprobarReferido,
   rechazarReferido,
+  fetchPendientesTier2,
+  aprobarTier2,
+  rechazarTier2,
   type RecruitSinAprobar,
+  type PendienteTier2,
 } from './lib/supabaseClient';
 import {
   construirLoginHoy,
@@ -2992,6 +2996,132 @@ function toneFor(text: string): string {
   return SUP_TONES[h % SUP_TONES.length];
 }
 
+function PendientesAprobar() {
+  const [rows, setRows] = useState<PendienteTier2[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<Record<string, 'aprobar' | 'eliminar' | undefined>>({});
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      setRows(await fetchPendientesTier2());
+    } catch (e: any) {
+      setError(friendlyNetworkMessage(e, 'Error al cargar pendientes'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const aprobar = async (row: PendienteTier2) => {
+    setBusy((prev) => ({ ...prev, [row.id]: 'aprobar' }));
+    try {
+      const res = await aprobarTier2(row.id);
+      if (!res.ok) {
+        const detalle = res.roster?.error || res.minute?.error || res.reason || 'No se pudo aprobar';
+        alert(`No se pudo aprobar: ${detalle}`);
+      } else if (res.minute && !res.minute.ok) {
+        alert('Roster OK, pero Minute falló: ' + (res.minute.error || res.minute.status));
+      }
+      await reload();
+    } finally {
+      setBusy((prev) => {
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+    }
+  };
+
+  const eliminar = async (row: PendienteTier2) => {
+    if (!confirm(`¿Eliminar el registro de ${row.nombre || row.email || 'este candidato'}?`)) return;
+    setBusy((prev) => ({ ...prev, [row.id]: 'eliminar' }));
+    try {
+      const ok = await rechazarTier2(row.id);
+      if (!ok) alert('No se pudo eliminar.');
+      await reload();
+    } finally {
+      setBusy((prev) => {
+        const next = { ...prev };
+        delete next[row.id];
+        return next;
+      });
+    }
+  };
+
+  if (!loading && rows.length === 0 && !error) return null;
+
+  return (
+    <section className="panel glass" aria-label="Agentes aún sin aprobar">
+      <div className="flex items-center justify-between gap-3 px-1 pb-3">
+        <div>
+          <h3 className="text-base font-bold">Agentes aún sin aprobar</h3>
+          <p className="text-xs" style={{ color: 'var(--text-2)' }}>
+            {loading ? 'Cargando…' : `${rows.length} solicitud${rows.length === 1 ? '' : 'es'} esperando aprobación`}
+          </p>
+        </div>
+        <button type="button" className="btn-ghost" onClick={() => void reload()} disabled={loading} title="Actualizar pendientes">
+          <RotateCcw className="w-4 h-4" />
+        </button>
+      </div>
+
+      {error && <p className="px-1 pb-2 text-sm text-rose-600">{error}</p>}
+
+      <div className="space-y-2">
+        {rows.map((row) => {
+          const state = busy[row.id];
+          const tel = (row.whatsapp || '').replace(/[^\d+]/g, '');
+          return (
+            <div key={row.id} className="lead agent-row" style={{ opacity: state ? 0.6 : 1 }}>
+              <div className="meta agent-row-meta">
+                <b>{row.nombre || row.email || 'Sin nombre'}</b>
+                <span className="agent-sub">
+                  {row.whatsapp || 'Sin celular'} · Fuente: {row.fuente || 'registro'}
+                </span>
+              </div>
+              <div className="agent-actions">
+                <button
+                  type="button"
+                  className="rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border border-green-200 hover:bg-green-100 transition-colors"
+                  onClick={() => void aprobar(row)}
+                  disabled={!!state}
+                  title="Aprobar: agregar al roster y crear cuenta Minute"
+                  aria-label={`Aprobar a ${row.nombre || row.email || 'candidato'}`}
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+                <a
+                  href={tel ? `tel:${tel}` : undefined}
+                  className={`rounded-md bg-slate-50 text-slate-600 px-3 py-1 text-sm font-medium border border-slate-200 transition-colors ${tel ? 'hover:bg-slate-100' : 'opacity-40 pointer-events-none'}`}
+                  title={row.whatsapp ? `Llamar a ${row.whatsapp}` : 'Sin celular'}
+                  aria-label={`Llamar a ${row.nombre || 'candidato'}`}
+                >
+                  <Phone className="w-4 h-4" />
+                </a>
+                <button
+                  type="button"
+                  className="rounded-md bg-red-50 text-red-600 px-3 py-1 text-sm font-medium border border-red-200 hover:bg-red-100 transition-colors"
+                  onClick={() => void eliminar(row)}
+                  disabled={!!state}
+                  title="Eliminar registro"
+                  aria-label={`Eliminar a ${row.nombre || row.email || 'candidato'}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function GlobalSection() {
   const { team, loading, error, reload } = useEquipoGlobal();
   const [saving, setSaving] = useState<Record<string, boolean>>({});
@@ -3663,6 +3793,9 @@ function GlobalSection() {
           {autoActivando ? 'Activando...' : 'Auto-activar'}
         </button>
       </div>
+
+      {/* ── Pendientes de aprobación (Tier 2) ── */}
+      <PendientesAprobar />
 
       {/* ── Buscador + botón de filtros ── */}
       <div className="g-toolbar">
