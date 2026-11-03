@@ -117,8 +117,6 @@ function referralIdentity(r: RecruitSinAprobar): string {
   if (email) return `e:${email}`;
   const whatsapp = digits(r.whatsapp);
   if (whatsapp) return `w:${whatsapp}`;
-  const name = (r.full_name || '').trim().toLowerCase();
-  if (name) return `n:${name}`;
   return `i:${r.id}`;
 }
 

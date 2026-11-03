@@ -5,7 +5,7 @@ import { findRecruitByEmail, createRecruitInitial, getEmpowerlinkRegistrationSta
 interface Props {
   nacionalidad: 'V' | 'E';
   cedula: string;
-  onNext: (data: { email: string; recruit?: RecruitData }) => void;
+  onNext: (data: { email: string; recruit?: RecruitData; recruitId?: string }) => void;
   onBack: () => void;
   onError: (msg: string) => void;
 }
@@ -83,7 +83,7 @@ export default function Step0Email({ nacionalidad, cedula, onNext, onBack, onErr
             type: 'success',
             message: '? Correo registrado. Continuando...',
           });
-          setTimeout(() => onNext({ email: emailTrimmed }), 600);
+          setTimeout(() => onNext({ email: emailTrimmed, recruitId }), 600);
         } else {
           throw new Error('No se pudo crear el registro');
         }

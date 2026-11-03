@@ -50,10 +50,17 @@ export default function CandidateRegistration({ onBackToLogin }: { onBackToLogin
     }
   }, []);
 
-  const handleEmailNext = useCallback((data: { email: string; recruit?: RecruitData }) => {
+  const handleEmailNext = useCallback((data: { email: string; recruit?: RecruitData; recruitId?: string }) => {
+    setCedulaData((prev) => (prev ? { ...prev, email: data.email } : prev));
     if (data.recruit) {
       setStep('personal');
       setPersonalDataId(data.recruit.id);
+    } else if (data.recruitId) {
+      // El RPC devuelve el id del pendiente (o del recluta existente). Hay que
+      // conservarlo: sin el, el paso de datos personales no puede guardar y el
+      // candidato reintenta el formulario, generando referidos duplicados.
+      setPersonalDataId(data.recruitId);
+      setStep('device');
     } else if (cedulaData) {
       setStep('device');
     }
@@ -118,7 +125,7 @@ export default function CandidateRegistration({ onBackToLogin }: { onBackToLogin
           recruitId={personalDataId} 
           cedula={cedulaData.cedula}
           nacionalidad={cedulaData.nacionalidad}
-          email={cedulaData.recruit?.email || ''}
+          email={cedulaData.recruit?.email || cedulaData.email || ''}
           onComplete={handlePersonalComplete}
           onError={setError}
           onBack={() => setStep('device')}

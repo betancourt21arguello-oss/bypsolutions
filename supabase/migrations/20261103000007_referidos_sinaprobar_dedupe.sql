@@ -83,6 +83,36 @@ USING ranked r
 WHERE s.id = r.id
   AND r.rn > 1;
 
+-- Segundo pase por correo: cubre el caso de dos filas con cedulas escritas
+-- distinto (o una sin cedula) pero el mismo correo. Sin esto, el indice UNIQUE
+-- de correo fallaria al crearse.
+WITH keyed AS (
+  SELECT
+    s.id,
+    lower(btrim(s.email)) AS identidad,
+    ((s.id_number IS NOT NULL AND btrim(s.id_number) <> '')::int
+     + (s.full_name IS NOT NULL AND btrim(s.full_name) <> '')::int
+     + (s.whatsapp IS NOT NULL AND btrim(s.whatsapp) <> '')::int) AS completitud,
+    s.created_at
+  FROM public.recruits_sinaprobar s
+  WHERE s.status = 'pending'
+    AND s.email IS NOT NULL
+    AND btrim(s.email) <> ''
+),
+ranked AS (
+  SELECT
+    id,
+    row_number() OVER (
+      PARTITION BY identidad
+      ORDER BY completitud DESC, created_at DESC NULLS LAST, id
+    ) AS rn
+  FROM keyed
+)
+DELETE FROM public.recruits_sinaprobar s
+USING ranked r
+WHERE s.id = r.id
+  AND r.rn > 1;
+
 -- ----------------------------------------------------------------------------
 -- 2) Candados para que no vuelvan a nacer duplicados
 -- ----------------------------------------------------------------------------
@@ -133,7 +163,6 @@ AS $$
         'c:' || public._crm_cedula_digits(s.id_number),
         'e:' || nullif(lower(btrim(s.email)), ''),
         'w:' || nullif(regexp_replace(coalesce(s.whatsapp, ''), '[^0-9]', '', 'g'), ''),
-        'n:' || nullif(lower(btrim(s.full_name)), ''),
         'i:' || s.id::text
       ) AS identidad
     FROM public.recruits_sinaprobar s
@@ -212,6 +241,16 @@ BEGIN
    LIMIT 1;
 
   IF v_id IS NOT NULL THEN
+    -- La persona ya es recluta. Si quedo un pendiente viejo con sus datos, se
+    -- cierra para que el supervisor no vea un "referido sin aprobar" duplicado.
+    UPDATE public.recruits_sinaprobar s
+       SET status = 'approved'
+     WHERE s.status = 'pending'
+       AND (
+         (v_cedula IS NOT NULL AND public._crm_cedula_digits(s.id_number) = v_cedula)
+         OR (v_email IS NOT NULL AND lower(btrim(s.email)) = v_email)
+       );
+
     RETURN v_id;
   END IF;
 
@@ -315,7 +354,94 @@ $$;
 GRANT EXECUTE ON FUNCTION public.create_recruit_initial(text, text, uuid, uuid, text) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 5) Aprobar: idempotente y resuelve el grupo de duplicados de una vez
+-- 5) Guardar datos personales sin borrar la referencia
+-- ----------------------------------------------------------------------------
+-- La version 00069 pisaba `referred_by` y `refer_id` con NULL cuando el
+-- llamador no los enviaba. El flujo del portal no los envia (los puso
+-- `create_recruit_initial`), asi que el referido quedaba sin "Ref: ...".
+-- COALESCE conserva el valor ya guardado.
+CREATE OR REPLACE FUNCTION public.update_recruit_personal_data(
+  p_id uuid,
+  p_full_name text,
+  p_birth_date date,
+  p_adult_confirmed boolean,
+  p_address text,
+  p_estado text,
+  p_municipio text,
+  p_parroquia text,
+  p_zoom_office text,
+  p_environment_type text,
+  p_business_name text DEFAULT NULL,
+  p_whatsapp text DEFAULT NULL,
+  p_referred_by text DEFAULT NULL,
+  p_refer_id uuid DEFAULT NULL,
+  p_device_brand text DEFAULT NULL,
+  p_detected_device_model text DEFAULT NULL,
+  p_device_platform text DEFAULT NULL,
+  p_device_detection_source text DEFAULT NULL,
+  p_device_verification text DEFAULT NULL,
+  p_phone_model text DEFAULT NULL,
+  p_ip_address text DEFAULT NULL,
+  p_user_agent text DEFAULT NULL,
+  p_empowerlink_consent_accepted boolean DEFAULT false,
+  p_empowerlink_commitment_accepted boolean DEFAULT false,
+  p_empowerlink_consent_version text DEFAULT 'cookies-v4-a1'
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM set_config('row_security', 'off', true);
+
+  UPDATE public.recruits
+  SET
+    full_name = p_full_name,
+    birth_date = p_birth_date,
+    adult_confirmed = p_adult_confirmed,
+    address = p_address,
+    estado = p_estado,
+    municipio = p_municipio,
+    parroquia = p_parroquia,
+    zoom_office = p_zoom_office,
+    environment_type = p_environment_type,
+    business_name = p_business_name,
+    whatsapp = p_whatsapp,
+    referred_by = COALESCE(p_referred_by, referred_by),
+    refer_id = COALESCE(p_refer_id::text, refer_id),
+    device_brand = p_device_brand,
+    detected_device_model = p_detected_device_model,
+    device_platform = p_device_platform,
+    device_detection_source = p_device_detection_source,
+    device_verification = p_device_verification,
+    phone_model = COALESCE(NULLIF(btrim(p_phone_model), ''), phone_model),
+    ip_address = p_ip_address,
+    user_agent = p_user_agent,
+    empowerlink_consent_accepted = p_empowerlink_consent_accepted,
+    empowerlink_commitment_accepted = p_empowerlink_commitment_accepted,
+    empowerlink_consent_version = p_empowerlink_consent_version,
+    updated_at = now()
+  WHERE id = p_id;
+
+  IF NOT FOUND THEN
+    UPDATE public.recruits_sinaprobar
+    SET
+      full_name = p_full_name,
+      whatsapp = p_whatsapp,
+      referred_by = COALESCE(p_referred_by, referred_by),
+      refer_id = COALESCE(p_refer_id, refer_id)
+    WHERE id = p_id AND status = 'pending';
+  END IF;
+
+  RETURN true;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.update_recruit_personal_data(uuid, text, date, boolean, text, text, text, text, text, text, text, text, text, uuid, text, text, text, text, text, text, text, text, boolean, boolean, text) TO anon, authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 6) Aprobar: idempotente y resuelve el grupo de duplicados de una vez
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.aprobar_referido(p_id UUID)
 RETURNS boolean
@@ -439,7 +565,7 @@ BEGIN
   END IF;
 
   -- Un clic aprueba el grupo completo: la fila elegida y sus duplicados
-  -- pendientes (misma cedula o correo).
+  -- pendientes (misma cedula, correo o telefono).
   UPDATE public.recruits_sinaprobar s
      SET status = 'approved'
    WHERE s.status = 'pending'
@@ -447,6 +573,8 @@ BEGIN
        s.id = p_id
        OR (v_cedula IS NOT NULL AND public._crm_cedula_digits(s.id_number) = v_cedula)
        OR (v_email IS NOT NULL AND lower(btrim(s.email)) = v_email)
+       OR (v_whatsapp IS NOT NULL
+           AND regexp_replace(coalesce(s.whatsapp, ''), '[^0-9]', '', 'g') = v_whatsapp)
      );
 
   RETURN true;
@@ -456,7 +584,7 @@ $$;
 GRANT EXECUTE ON FUNCTION public.aprobar_referido(uuid) TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
--- 6) Rechazar: borra la fila y sus duplicados pendientes del mismo grupo
+-- 7) Rechazar: borra la fila y sus duplicados pendientes del mismo grupo
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.rechazar_referido(p_id UUID)
 RETURNS boolean
@@ -468,6 +596,7 @@ DECLARE
   v_rec      public.recruits_sinaprobar%ROWTYPE;
   v_cedula   text;
   v_email    text;
+  v_whatsapp text;
   v_deleted  integer;
 BEGIN
   SELECT *
@@ -480,8 +609,9 @@ BEGIN
     RETURN false;
   END IF;
 
-  v_cedula := public._crm_cedula_digits(v_rec.id_number);
-  v_email  := nullif(lower(btrim(v_rec.email)), '');
+  v_cedula   := public._crm_cedula_digits(v_rec.id_number);
+  v_email    := nullif(lower(btrim(v_rec.email)), '');
+  v_whatsapp := nullif(regexp_replace(coalesce(v_rec.whatsapp, ''), '[^0-9]', '', 'g'), '');
 
   DELETE FROM public.recruits_sinaprobar s
    WHERE s.status = 'pending'
@@ -489,6 +619,8 @@ BEGIN
        s.id = p_id
        OR (v_cedula IS NOT NULL AND public._crm_cedula_digits(s.id_number) = v_cedula)
        OR (v_email IS NOT NULL AND lower(btrim(s.email)) = v_email)
+       OR (v_whatsapp IS NOT NULL
+           AND regexp_replace(coalesce(s.whatsapp, ''), '[^0-9]', '', 'g') = v_whatsapp)
      );
 
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
