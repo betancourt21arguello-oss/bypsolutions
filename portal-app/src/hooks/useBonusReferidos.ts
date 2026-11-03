@@ -55,7 +55,8 @@ function normalizar(data: unknown): BonusReferido[] {
   }));
 }
 
-export function useBonusReferidos(recruiterId: string | undefined) {
+/** `mes`: YYYY-MM-01 de un mes cerrado; null = mes en curso. */
+export function useBonusReferidos(recruiterId: string | undefined, mes: string | null = null) {
   const [rows, setRows] = useState<BonusReferido[]>([]);
   const [loading, setLoading] = useState(true);
   const [ok, setOk] = useState(false);
@@ -70,7 +71,7 @@ export function useBonusReferidos(recruiterId: string | undefined) {
     try {
       const { data, error } = await supabase.rpc("get_bonus_referidos", {
         p_supervisor_id: recruiterId.trim(),
-        p_mes: null,
+        p_mes: mes,
       });
       if (error) {
         console.warn("[bonos] get_bonus_referidos no disponible:", error.message);
@@ -87,7 +88,7 @@ export function useBonusReferidos(recruiterId: string | undefined) {
     } finally {
       setLoading(false);
     }
-  }, [recruiterId]);
+  }, [recruiterId, mes]);
 
   useEffect(() => {
     reload();

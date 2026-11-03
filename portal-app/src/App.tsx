@@ -6,6 +6,16 @@ import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
 import { useBonusReferidos, type BonusReferido } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
 import ReferralBonusDashboard from './components/ReferralBonusDashboard';
+import {
+  type Periodo,
+  periodoActual,
+  esPeriodoActual,
+  listaPeriodos,
+  rangoPeriodo,
+  labelPeriodo,
+  clavePeriodo,
+  parseClavePeriodo,
+} from './lib/periodo';
 import { InstallPWA } from './components/InstallPWA';
 import {
   entregarHeadmount,
@@ -489,13 +499,102 @@ function useAsesoresComercialesAsignados(recruiterId: string | undefined) {
   return { data, loading, error };
 }
 
+interface HorasPeriodo {
+  /** Cierre residencial por agente (nombre tal cual del snapshot). */
+  residencial: { nombre: string; horas: number }[];
+  /** Por comercio asignado: horas del asesor y total de su empresa en el mes. */
+  comercial: Map<string, { empresaId: string | null; horas: number; empresaHoras: number }>;
+}
+
+/**
+ * Horas de cierre de un mes cerrado (RPC get_horas_mes). Para el mes en curso
+ * devuelve `data: null` y el portal usa los datos vivos.
+ */
+function useHorasPeriodo(recruiterId: string | undefined, periodo: Periodo) {
+  const actual = esPeriodoActual(periodo);
+  const [data, setData] = useState<HorasPeriodo | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancel = false;
+    setData(null);
+    setError('');
+    if (actual || !recruiterId || !recruiterId.trim()) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    (async () => {
+      try {
+        const { data: rows, error } = await supabase.rpc('get_horas_mes', {
+          p_supervisor_id: recruiterId.trim(),
+          p_anio: periodo.year,
+          p_mes: periodo.month,
+        });
+        if (cancel) return;
+        if (error) throw error;
+        const residencial: HorasPeriodo['residencial'] = [];
+        const comercial: HorasPeriodo['comercial'] = new Map();
+        for (const r of (rows || []) as any[]) {
+          if (r.tipo === 'residencial') {
+            if (isAsesorComercial(r.nombre)) continue;
+            residencial.push({ nombre: r.nombre, horas: Number(r.horas) || 0 });
+          } else if (r.tipo === 'comercial') {
+            comercial.set(r.nombre, {
+              empresaId: r.empresa_id ?? null,
+              horas: Number(r.horas) || 0,
+              empresaHoras: Number(r.empresa_horas) || 0,
+            });
+          }
+        }
+        setData({ residencial, comercial });
+      } catch (err: any) {
+        if (!cancel) setError(err.message || 'Error al cargar horas del mes');
+      } finally {
+        if (!cancel) setLoading(false);
+      }
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, [recruiterId, periodo.year, periodo.month, actual]);
+
+  return { data, loading, error, actual };
+}
+
+/** Sustituye las horas vivas de los asesores por las de cierre del mes. */
+function aplicarHorasPeriodo(
+  asesores: AsesorComercialAsignado[],
+  historico: HorasPeriodo | null
+): AsesorComercialAsignado[] {
+  if (!historico) return asesores;
+  return asesores.map((a) => {
+    const h = historico.comercial.get(a.nombre_comercio);
+    const empresaHoras = h?.empresaHoras ?? 0;
+    const umbral = Number(a.umbral_horas ?? 51) || 51;
+    const tarifa = Number(a.tarifa_bono ?? 0.7) || 0.7;
+    const califica = empresaHoras > umbral;
+    return {
+      ...a,
+      horas_mes: h?.horas ?? 0,
+      empresa_total_horas: empresaHoras,
+      bono_califica: califica,
+      bono_usd: califica ? Math.round(empresaHoras * tarifa * 100) / 100 : 0,
+    };
+  });
+}
+
 function useComisionesEstimadas(
   regularTeam: EquipoMember[],
   asesoresAsignados: AsesorComercialAsignado[],
   bonusReferidos: BonusReferido[],
-  bonusDisponible: boolean
+  bonusDisponible: boolean,
+  historico: HorasPeriodo | null = null
 ) {
-  const horasResidencial = regularTeam.reduce((sum, m) => sum + parseHoras(m.horas_aprobadas), 0);
+  const horasResidencial = historico
+    ? historico.residencial.reduce((sum, r) => sum + r.horas, 0)
+    : regularTeam.reduce((sum, m) => sum + parseHoras(m.horas_aprobadas), 0);
   const montoResidencial = horasResidencial * 0.30;
 
   // Los supervisores (rol en la tabla `recruiters`) cobran en Comercial desde
@@ -1907,21 +2006,40 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   // asignado en podio_comercios_asignado (solo las que tienen supervisor). No
   // son los placeholders "Asesor Comercial NNN" de get_equipo.
   const {
-    data: asesoresAsignados,
+    data: asesoresAsignadosVivos,
     loading: asesoresLoading,
     error: asesoresError,
   } = useAsesoresComercialesAsignados(user.id);
 
+  // Selector de mes: por defecto el mes en curso (datos vivos); meses cerrados
+  // usan el cierre de get_horas_mes / get_bonus_referidos(p_mes).
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoActual());
+  const periodos = useMemo(() => listaPeriodos(12), []);
+  const {
+    data: horasPeriodo,
+    loading: horasPeriodoLoading,
+    error: horasPeriodoError,
+    actual: periodoEsActual,
+  } = useHorasPeriodo(user.id, periodo);
+  const asesoresAsignados = useMemo(
+    () => aplicarHorasPeriodo(asesoresAsignadosVivos, horasPeriodo),
+    [asesoresAsignadosVivos, horasPeriodo]
+  );
+
   // Comercio abierto en el portal de detalles (clic en el nombre).
   const [comercioAbierto, setComercioAbierto] = useState<AsesorComercialAsignado | null>(null);
   // Bono por referidos: una fila por empresa referida por este supervisor.
-  const { rows: bonusReferidos, ok: bonusDisponible } = useBonusReferidos(user.id);
+  const { rows: bonusReferidos, ok: bonusDisponible } = useBonusReferidos(
+    user.id,
+    periodoEsActual ? null : rangoPeriodo(periodo).desde
+  );
 
   const comisiones = useComisionesEstimadas(
     regularTeam,
     asesoresAsignados,
     bonusReferidos,
-    bonusDisponible
+    bonusDisponible,
+    horasPeriodo
   );
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
@@ -2138,9 +2256,29 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
 
       <div className="comisiones-panel animate-fade-in">
         <div className="comisiones-head">
-          <div className="comisiones-title">Comisiones estimadas</div>
-          <div className="comisiones-sub">Mes en curso (1 al 30)</div>
+          <div className="comisiones-title">
+            {periodoEsActual ? 'Comisiones estimadas' : `Cierre ${labelPeriodo(periodo)}`}
+          </div>
+          <label className="comisiones-sub" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            Mes:
+            <select
+              value={clavePeriodo(periodo)}
+              onChange={(e) => setPeriodo(parseClavePeriodo(e.target.value))}
+              aria-label="Seleccionar mes"
+              style={{ background: 'transparent', border: '1px solid currentColor', borderRadius: 6, padding: '2px 6px' }}
+            >
+              {periodos.map((p, i) => (
+                <option key={clavePeriodo(p)} value={clavePeriodo(p)}>
+                  {labelPeriodo(p)}{i === 0 ? ' (en curso)' : ''}
+                </option>
+              ))}
+            </select>
+            {horasPeriodoLoading && <span>Cargando…</span>}
+          </label>
         </div>
+        {horasPeriodoError && (
+          <p className="text-sm text-rose-600">No se pudo cargar el histórico: {horasPeriodoError}</p>
+        )}
         <div className="comisiones-grid">
           <div className="comision-item">
             <div className="label">Residencial</div>
@@ -2693,7 +2831,7 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
                   </button>
                   <span>
                     {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'}
-                    · mes {horasMes.toFixed(2)} h
+                    · {periodoEsActual ? 'mes' : labelPeriodo(periodo)} {horasMes.toFixed(2)} h
                     {ajusteMinutos > 0 ? ` · +${ajusteMinutos.toFixed(0)} min` : ''}
                     · promedio {promedioDia.toFixed(2)} h/día
                   </span>
