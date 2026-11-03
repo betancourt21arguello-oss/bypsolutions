@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-10-30T13:56:04.845Z",
+ "generatedAt": "2026-11-03T00:32:51.708Z",
  "accounts": 2,
- "accountsOk": 0,
- "orgs": 0,
- "totalTasks": 0,
+ "accountsOk": 2,
+ "orgs": 4,
+ "totalTasks": 135,
  "totalSessions": 0,
  "totalMinutes": 0,
  "totalHours": 0,
@@ -19,6 +19,6 @@
  },
  "access": {
   "adminEndpointsAvailable": 0,
-  "adminEndpointsBlocked": 0
+  "adminEndpointsBlocked": 28
  }
 }
