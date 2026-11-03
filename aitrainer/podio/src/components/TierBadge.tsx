@@ -1,3 +1,4 @@
+import { BadgeCheck } from "lucide-react";
 import { MemberTier } from "../types";
 
 const TIER_META: Record<
@@ -25,21 +26,36 @@ interface TierBadgeProps {
   tier?: MemberTier | null;
   size?: keyof typeof TAMANOS;
   className?: string;
+  /** true cuando el miembro Tier 2 ya tenia su propio headmount. */
+  headmountPropio?: boolean;
 }
 
 export default function TierBadge({
   tier,
   size = "sm",
   className = "",
+  headmountPropio = false,
 }: TierBadgeProps) {
   const meta = TIER_META[tier === 2 ? 2 : 1];
+  const iconSize = size === "md" ? 12 : 10;
 
   return (
-    <span
-      title={meta.title}
-      className={`inline-flex shrink-0 items-center rounded-full border font-black uppercase tracking-wider leading-none align-middle ${meta.className} ${TAMANOS[size]} ${className}`}
-    >
-      {meta.label}
+    <span className={`inline-flex shrink-0 items-center gap-1 align-middle ${className}`}>
+      <span
+        title={meta.title}
+        className={`inline-flex shrink-0 items-center rounded-full border font-black uppercase tracking-wider leading-none ${meta.className} ${TAMANOS[size]}`}
+      >
+        {meta.label}
+      </span>
+      {headmountPropio && (
+        <span
+          title="Ya tiene headmount"
+          aria-label="Ya tiene headmount"
+          className="inline-flex shrink-0 items-center"
+        >
+          <BadgeCheck size={iconSize} className="shrink-0 text-emerald-600" aria-hidden />
+        </span>
+      )}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-import { EquipoMember, RachaInfo } from "../types";
+import type { EquipoMember, RachaInfo } from "../types";
 
 /**
  * Parseo de horas: las columnas de horas en Supabase son TEXT ("8.2", "", null).
@@ -37,16 +37,35 @@ export function getNetHours(
  *
  * Recibe la fila completa para que sea imposible olvidar el `racha` que trae
  * las horas de daily_podio ya resueltas y normalizadas.
+ *
+ * TIER 2
+ * ------
+ * Cuando la persona tambien existe en Tier 1, `mergeTierMembers` deja las
+ * horas de la fila Tier 2 en `tier2_horas_aprobadas`. Esas mandan para la
+ * PAGA, mientras que la racha/historial siguen leyendo las horas Tier 1. El
+ * override va ANTES de `racha.mesConDatos` a proposito: si no, un graduado
+ * Tier 1 con fila diaria en 0 cobraria 0 aunque Train Them AI le reporte
+ * horas. Y no se pisa un 0 real de Tier 2: la comprobacion es por presencia
+ * del campo, no por `> 0`.
  */
 export function getHorasMes(
   member:
     | (Pick<EquipoMember, "horas_aprobadas" | "prev_month"> & {
+        tier?: EquipoMember["tier"];
+        tier2_horas_aprobadas?: string | null;
         racha?: (RachaInfo & { horasMes?: number; mesConDatos?: boolean }) | null;
       })
     | null
     | undefined
 ): number {
   if (!member) return 0;
+  if (
+    member.tier === 2 &&
+    member.tier2_horas_aprobadas != null &&
+    member.tier2_horas_aprobadas !== ""
+  ) {
+    return parseHoras(member.tier2_horas_aprobadas);
+  }
   // Si hay fila en get_podio_mes, sus horas mandan INCLUSO cuando son 0: un 0
   // real de daily_podio significa "este ciclo no produjo nada" y hay que pagar
   // 0, no caer al acumulado (que contaría lo ya pagado). El flag `mesConDatos`

@@ -43,7 +43,17 @@
 /portal-app/* /portal-app/ 200
 
 # ---------- AITRAINER - APPLY FORM ----------
+# version.json debe servirse como archivo real: autoUpdate.ts lo pide en cada
+# acceso para detectar builds nuevos. Sin esta regla, el catch-all del apply
+# podria devolver el index.html y el auto-update nunca veria el build publicado.
+/aitrainer/apply/version.json /aitrainer/apply/version.json 200
 /aitrainer/apply/* /aitrainer/apply/ 200
+
+# ---------- AITRAINER - REGISTRO TIER 2 ----------
+# Destino CARPETA (no index.html): Cloudflare descarta como bucle infinito las
+# reglas 200 cuyo destino termina en .html y la subruta caeria en el catch-all.
+/aitrainer/registro /aitrainer/registro/ 301
+/aitrainer/registro/* /aitrainer/registro/ 200
 
 # ---------- AITRAINER - INFORME DIARIO ----------
 /aitrainer/informediario/* /aitrainer/informediario/ 200

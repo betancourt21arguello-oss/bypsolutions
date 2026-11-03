@@ -1,8 +1,12 @@
 import { CompensationInfo, EquipoMember } from "../types";
 import { getCompensationInfo, formatCurrency } from "../utils/compensation";
-import { META_MENSUAL_HORAS, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+import { getTarifaTier2 } from "../utils/tarifas";
+import { getTierMeta } from "../utils/tiers";
 
-type MiembroSalario = Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "racha">;
+type MiembroSalario = Pick<
+  EquipoMember,
+  "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tier2_horas_aprobadas"
+>;
 
 interface Props {
   /** Fila del miembro (las horas del mes se derivan con prev_month y racha). */
@@ -13,9 +17,9 @@ interface Props {
 }
 
 /**
- * Badge de compensación con el sistema de rachas:
- *   base $2.00/h · racha (visual, sin cambio de tarifa) · meta 100h $2.50/h +
- *   $3.3344/h por hora extra.
+ * Badge de compensación tier-aware:
+ *   Tier 1: base $2.00/h · meta 100h $2.50/h + $3.3344/h extra.
+ *   Tier 2: $2.50/h (1-50h) · $3.00/h (51-80h) · $3.50/h (81+h).
  */
 export default function CompensationBadge({
   member,
@@ -24,6 +28,8 @@ export default function CompensationBadge({
   showProgress = true,
 }: Props) {
   const info: CompensationInfo = getCompensationInfo(member);
+  const tier = member.tier ?? 1;
+  const meta = getTierMeta(tier);
 
   const sizeClasses = {
     sm: {
@@ -72,20 +78,24 @@ export default function CompensationBadge({
           {info.level === 3 ? (
             <div className="flex items-center gap-1.5 mt-1">
               <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
-                META {META_MENSUAL_HORAS}h ALCANZADA
+                {tier === 2 ? `NIVEL MÁXIMO · ${meta.metaHoras}h` : `META ${meta.metaHoras}h ALCANZADA`}
               </span>
               <span className="text-[9px] text-slate-500">
-                {info.horas.toFixed(1)}h • ${TARIFA_RACHA.toFixed(2)}/h + ${TARIFA_EXCEDENTE.toFixed(4)}/h extra
+                {info.horas.toFixed(1)}h • {info.subLabel}
               </span>
             </div>
           ) : (
             <>
               <div className="flex justify-between text-[9px] font-mono text-slate-500 mb-1">
                 <span>
-                  {info.horas.toFixed(1)}h / {META_MENSUAL_HORAS}h
+                  {info.horas.toFixed(1)}h / {info.nextLevelAt ?? meta.metaHoras}h
                 </span>
                 <span className={info.level === 2 ? "text-emerald-600 font-bold" : "text-blue-600 font-bold"}>
-                  {info.hoursToNext.toFixed(1)}h → ${TARIFA_RACHA.toFixed(2)}/h
+                  {info.hoursToNext.toFixed(1)}h → $
+                  {tier === 2
+                    ? getTarifaTier2(info.nextLevelAt ?? meta.metaHoras).toFixed(2)
+                    : "2.50"}
+                  /h
                 </span>
               </div>
               <div

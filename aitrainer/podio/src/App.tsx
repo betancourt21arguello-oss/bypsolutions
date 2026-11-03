@@ -16,7 +16,6 @@ import PodiumSpotlight from "./components/PodiumSpotlight";
 import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
 import ServiceWorkerUpdate from "./components/ServiceWorkerUpdate";
-import AgentRankCard from "./components/AgentRankCard";
 const HallOfFame = lazy(() => import("./components/HallOfFame"));
 const CellWar = lazy(() => import("./components/CellWar"));
 const ReferralLeaderboard = lazy(() => import("./components/ReferralLeaderboard"));
@@ -33,6 +32,7 @@ import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { normalizarNombre } from "./utils/racha";
+import { mergeTierMembers } from "./utils/tiers";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
 import { CalidadFicha } from "./types";
@@ -113,8 +113,13 @@ export default function App() {
           fetchAjustesManualesFromSupabase().catch(() => [] as AjusteManual[]),
         ]);
 
+      // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
+      // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
+      // Tier 2 y la paga se calcula con las horas de equipo_tier2.
+      const unified = mergeTierMembers(liveMembers);
+
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
-      const podioMembers = liveMembers.filter(
+      const podioMembers = unified.filter(
         (m) => !isAsesorComercial(m.nombre)
       );
       const podioRecruits = liveRecruits.filter(
@@ -787,11 +792,14 @@ export default function App() {
             Comunidad ByP • Robot Androide Gamificado • Conectado a Supabase
           </p>
           <p className="text-[10px] font-black text-slate-500">
-            Racha semanal de 25h (cierra domingo 8:00 pm) · $
+            Tier 1 · racha semanal de 25h (cierra domingo 8:00 pm) · $
             {TARIFA_BASE.toFixed(2)}/h hasta 100h del mes · $
             {TARIFA_RACHA.toFixed(2)}/h al alcanzar 100h · $
-            {TARIFA_EXCEDENTE.toFixed(4)}/h por hora extra. La racha se reconoce
-            en verde, pero la tarifa depende solo de las horas.
+            {TARIFA_EXCEDENTE.toFixed(4)}/h por hora extra.
+          </p>
+          <p className="text-[10px] font-black text-slate-500">
+            Tier 2 · $2.50/h de 1 a 50h · $3.00/h de 51 a 80h · $3.50/h desde 81h
+            (tarifa única sobre el total del mes).
           </p>
           <p className="text-[11px] font-black text-slate-500 mt-1">
             Total equipo: {totalEquipoHoras}h

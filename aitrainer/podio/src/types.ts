@@ -10,6 +10,19 @@ export interface EquipoMember {
   suppervisot_id?: string | null;
   prev_month?: string | null;
   tier?: MemberTier;
+  /** Correo del roster (Tier 2 lo trae; Tier 1 puede venir null). */
+  email?: string | null;
+  /** Clave estable que arma get_podio_equipo ("t1:<id>" / "t2:<uuid>"). */
+  miembro_key?: string | null;
+  /** true si el miembro Tier 2 ya tenia su propio headmount al registrarse. */
+  headmount_propio?: boolean;
+  /**
+   * Horas del mes de la fila Tier 2, cuando esta persona tambien existe en
+   * Tier 1. La paga se calcula con estas, pero la racha/historial se conserva
+   * del registro Tier 1 (ver utils/tiers.ts y utils/horas.ts).
+   */
+  tier2_horas_aprobadas?: string | null;
+  tier2_no_aprobadas?: string | null;
   /**
    * Racha y meta del mes calculadas en el cliente desde las horas REALES por
    * dia de `daily_podio` (NUNCA vienen de Supabase como un campo). Se adjuntan
@@ -459,6 +472,8 @@ export interface RachaInfo {
 export interface PagoInfo {
   horas: number;
   enRacha: boolean;
+  /** Tier con el que se calculo el pago (1 por defecto). */
+  tier: MemberTier;
   metaAlcanzada: boolean;
   /** $/h de las primeras 100h del mes. */
   tarifaBase: number;

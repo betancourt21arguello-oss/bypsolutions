@@ -1,6 +1,7 @@
 import { Crown, Zap, Flame, Star } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getVisualLevelColor } from "../utils/compensation";
+import { getTierMeta } from "../utils/tiers";
 import { nombreCorto, getHorasMes } from "../utils/neon";
 import { inicialesNombre } from "../utils/nombre";
 import TierBadge from "./TierBadge";
@@ -22,14 +23,15 @@ export default function AgentRankCard({
   // y el número que se muestra deben reflejar solo la producción del mes.
   const horas = getHorasMes(member);
   const enRacha = member.racha?.enRacha ?? false;
-  const visual = getVisualLevelColor(horas, enRacha);
+  const visual = getVisualLevelColor(horas, enRacha, member.tier);
+  const metaHoras = getTierMeta(member.tier ?? 1).metaHoras;
 
   // Short display name (primer nombre + inicial del segundo)
   const shortName = nombreCorto(member.nombre);
 
   // Level mini badge icon
   const getLevelIcon = () => {
-    if (horas >= 100) return <Crown className="w-3.5 h-3.5" />;
+    if (horas >= metaHoras) return <Crown className="w-3.5 h-3.5" />;
     if (enRacha) return <Flame className="w-3.5 h-3.5" />;
     if (horas > 0) return <Zap className="w-3.5 h-3.5" />;
     return <Star className="w-3.5 h-3.5" />;
@@ -64,7 +66,7 @@ export default function AgentRankCard({
 
         <div
           className={`relative w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-            horas >= 100
+            horas >= metaHoras
               ? "bg-gradient-to-br from-amber-400 to-orange-500 text-white"
               : enRacha
               ? "bg-gradient-to-br from-emerald-500 to-teal-500 text-white"
@@ -86,7 +88,7 @@ export default function AgentRankCard({
             >
               {shortName}
             </span>
-            <TierBadge tier={member.tier} />
+            <TierBadge tier={member.tier} headmountPropio={member.headmount_propio} />
           </div>
           <div className="text-xs text-gray-400 truncate">
             {member.supervisor || "Comunidad ByP"}

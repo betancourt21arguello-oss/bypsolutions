@@ -257,7 +257,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
                 {conProyectado.slice(0, 6).map((m) => (
                   <span key={m.nombre} className="inline-flex items-center gap-1 whitespace-nowrap">
                     {nombreCorto(m.nombre)}
-                    <TierBadge tier={m.tier} />
+                    <TierBadge tier={m.tier} headmountPropio={m.headmount_propio} />
                   </span>
                 ))}
                 {conProyectado.length > 6 ? ` +${conProyectado.length - 6}` : ""}
@@ -280,7 +280,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
                 className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2 py-1"
               >
                 {nombreCorto(m.nombre)}
-                <TierBadge tier={m.tier} />
+                <TierBadge tier={m.tier} headmountPropio={m.headmount_propio} />
                 <span className="font-mono text-amber-600">
                   −{(m.racha?.faltanSemana ?? 0).toFixed(1)}h
                 </span>

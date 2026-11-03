@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { getNeonLevel } from "../utils/neon";
-import { META_MENSUAL_HORAS } from "../utils/tarifas";
+import { getTierMeta } from "../utils/tiers";
+import { MemberTier } from "../types";
 
 interface RobotAvatarProps {
   horas: number;
@@ -9,6 +10,8 @@ interface RobotAvatarProps {
   size?: number;
   /** Semanas verdes consecutivas, para el badge motivador. */
   semanasEnRacha?: number;
+  /** Tier del miembro: cambia el umbral de "meta" (100h T1 / 81h T2). */
+  tier?: MemberTier;
 }
 
 /**
@@ -25,9 +28,11 @@ export default function RobotAvatar({
   enRacha = false,
   size = 130,
   semanasEnRacha = 0,
+  tier = 1,
 }: RobotAvatarProps) {
-  const lvl = getNeonLevel(horas, enRacha);
-  const meta = horas >= META_MENSUAL_HORAS;
+  const lvl = getNeonLevel(horas, enRacha, tier);
+  const metaHoras = getTierMeta(tier).metaHoras;
+  const meta = horas >= metaHoras;
   const racha = !meta && enRacha;
   const despierto = meta || racha;
 
@@ -299,7 +304,7 @@ export default function RobotAvatar({
           animate={{ opacity: 1, y: 0 }}
           className="absolute -bottom-1 z-20 whitespace-nowrap text-[8.5px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-[0_0_14px_rgba(255,183,3,0.5)]"
         >
-          ⚡ Meta 100h alcanzada
+          ⚡ Meta {metaHoras}h alcanzada
         </motion.span>
       )}
       {racha && (

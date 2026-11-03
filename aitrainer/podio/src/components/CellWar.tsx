@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Swords, Zap } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getHorasMes } from "../utils/neon";
+import { getTierMeta } from "../utils/tiers";
 import { nombreVisible } from "../utils/nombre";
 
 interface CellWarProps {
@@ -34,7 +35,7 @@ export default function CellWar({ members }: CellWarProps) {
     // La guerra de células mide la producción DEL MES: horas_aprobadas −
     // prev_month, con el umbral de la meta (100h, misma referencia que el
     // tramo $2.50/h) y el volumen total de la célula.
-    const qualified = team.filter((m) => getHorasMes(m) >= 100).length;
+    const qualified = team.filter((m) => getHorasMes(m) >= getTierMeta(m.tier ?? 1).metaHoras).length;
     const enRacha = team.filter((m) => m.racha?.enRacha).length;
     const volumen = team.reduce((s, m) => s + getHorasMes(m), 0);
     return {
@@ -115,15 +116,15 @@ export default function CellWar({ members }: CellWarProps) {
                     {Math.round(cell.pctQualified)}%
                   </span>
                   <div className="text-[9px] text-slate-400 uppercase font-bold">
-                    calificados 100h+
+                    calificados meta
                   </div>
                 </div>
               </div>
 
-              {/* Barra 1: % calificados 100h+ */}
+              {/* Barra 1: % calificados meta */}
               <div className="mb-2.5">
                 <div className="flex justify-between text-[9.5px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  <span>Agentes con 100h+ (meta del mes)</span>
+                  <span>Agentes con la meta cumplida</span>
                   <span className="text-slate-800 font-mono">
                     {cell.qualified}/{cell.total}
                   </span>

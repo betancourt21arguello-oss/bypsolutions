@@ -35,6 +35,39 @@
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
+# ---------------------------------------------------------------------------
+# Formulario de postulacion (aitrainer/apply)
+# ---------------------------------------------------------------------------
+# El apply es un unico index.html con todo el bundle inline: si el telefono
+# guarda ese HTML, el candidato se queda en una version vieja para siempre
+# (los navegadores in-app de WhatsApp/Instagram son los peores). No se cachea
+# ni el HTML ni el manifiesto de version. Los assets con hash de /assets/
+# conservan su cache largo de arriba.
+/aitrainer/apply
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/apply/
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+# Todo el apply (incluido addpaymentmethod) sin cache de borde/navegador.
+# El bundle va inline en el HTML, asi que no hay assets versionados que
+# conservar aparte.
+/aitrainer/apply/*
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/apply/index.html
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/apply/addpaymentmethod/
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/apply/addpaymentmethod/index.html
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/apply/version.json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/json; charset=utf-8
+
 # Service worker - must not be cached (allows updates)
 /portal-app/sw.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0

@@ -1,7 +1,7 @@
-import { PagoInfo } from "../types";
+import type { MemberTier, PagoInfo } from "../types";
 
 /**
- * TARIFAS VIGENTES (sistema de rachas)
+ * TARIFAS VIGENTES — TIER 1 (sistema de rachas)
  * ---------------------------------------------------------------------------
  *   Con menos de 100h del mes ............ $2.00 / hora
  *   Al alcanzar 100h del mes ............ $2.50 / hora las primeras 100h
@@ -11,48 +11,77 @@ import { PagoInfo } from "../types";
  * robot en estado RACHA, historial de rachas) y nada más. El único premium es
  * la meta de 100h del mes.
  *
- * Por qué (decisión del 2026-09-28): antes la racha daba $2.50/h, lo que
- * mezclaba dos cosas distintas. La racha mide CONSISTENCIA (25h producidas
- * cada semana) y la meta de 100h mide VOLUMEN. Un agente puede mantener la
- * racha y tener 30h de mes, sin haber llegado a la meta: cobrar $2.50 por eso
- * era premiar la constancia con la tarifa del volumen. Ahora la racha se ve
- * verde y motiva, pero el dinero depende solo de las horas.
+ * TARIFAS TIER 2
+ * ---------------------------------------------------------------------------
+ *   Tarifa UNICA segun el total de horas aprobadas del mes (no progresiva):
+ *     0 h ............ $0
+ *     1–50 h ......... $2.50/h  (pago = horas × 2.50)
+ *     51–80 h ........ $3.00/h  (pago = horas × 3.00)
+ *     81+ h .......... $3.50/h  (pago = horas × 3.50)
  *
- * Tampoco castiga a quien llega a 100h sin racha: la meta se cumple igual.
- * Ver .kilo/plans/1790466250342-podio-payment-streak-gamification.md
- * ("Streaks are visual progress indicators only").
- *
- * La tarifa de $2.80/h y los tramos de 140h/160h quedaron ELIMINADOS.
- * El pago del mes se recalcula completo cada vez que cambian las horas.
+ * Al cambiar de tramo se recalcula TODO el mes con la tarifa nueva. No hay
+ * pago mixto ni excedente: el total es `horas × tarifa`.
  */
 export const TARIFA_BASE = 2.0;
 export const TARIFA_RACHA = 2.5;
 export const TARIFA_EXCEDENTE = 3.3344;
 
-/** Meta mensual de horas: al alcanzarla se enciende el robot y sube la tarifa base. */
-export const META_MENSUAL_HORAS = 100;
+export const TARIFA_T2_1 = 2.5; // 1–50 h
+export const TARIFA_T2_2 = 3.0; // 51–80 h
+export const TARIFA_T2_3 = 3.5; // 81+ h
 
-/** Las primeras 100h del mes se pagan a tarifa base; el resto a tarifa excedente.
+/** Meta mensual de horas Tier 1: al alcanzarla sube la tarifa base. */
+export const META_MENSUAL_HORAS = 100;
+/** Meta Tier 2: 81 h (ahi se alcanza la tarifa maxima). */
+export const META_T2_HORAS = 81;
+
+export function getTarifaTier2(horas: number): number {
+  if (horas <= 0) return 0;
+  if (horas <= 50) return TARIFA_T2_1;
+  if (horas <= 80) return TARIFA_T2_2;
+  return TARIFA_T2_3;
+}
+
+/**
+ * Pago del mes.
  *
- * @param enRacha se recibe para mantener la firma y porque varias vistas lo
- *   necesitan para pintar el estado visual, pero NO participa en el cálculo:
- *   la racha no sube la tarifa. Ver el encabezado del archivo.
+ * Tier 1: comportamiento historico (primeras 100h a base/racha y el resto a
+ *   excedente). `enRacha` se recibe para mantener la firma y porque varias
+ *   vistas lo usan para pintar, pero NO participa en el calculo.
+ *
+ * Tier 2: tarifa unica por tramo sobre TODAS las horas del mes.
  */
 export function calcPago(
   horasMes: number,
-  enRacha: boolean
+  enRacha: boolean,
+  tier: MemberTier = 1
 ): PagoInfo {
   const horas = Math.max(0, horasMes);
-  const metaAlcanzada = horas >= META_MENSUAL_HORAS;
 
+  if (tier === 2) {
+    const tarifaBase = getTarifaTier2(horas);
+    const pagoTotal = horas * tarifaBase;
+    return {
+      horas,
+      enRacha,
+      tier: 2,
+      metaAlcanzada: horas >= META_T2_HORAS,
+      tarifaBase,
+      horasBase: horas,
+      pagoBase: pagoTotal,
+      horasExcedente: 0,
+      tarifaExcedente: 0,
+      pagoExcedente: 0,
+      pagoTotal,
+      tarifaEfectiva: tarifaBase,
+    };
+  }
+
+  const metaAlcanzada = horas >= META_MENSUAL_HORAS;
   const horasBase = Math.min(horas, META_MENSUAL_HORAS);
   const horasExcedente = Math.max(0, horas - META_MENSUAL_HORAS);
 
-  // SOLO la meta de 100h sube la tarifa base. `enRacha` se ignora a propósito:
-  // mantener la racha ya se premia con la semana en verde y el robot encendido
-  // en estado RACHA, que es reconocimiento, no dinero.
   const tarifaBase = metaAlcanzada ? TARIFA_RACHA : TARIFA_BASE;
-
   const pagoBase = horasBase * tarifaBase;
   const pagoExcedente = horasExcedente * TARIFA_EXCEDENTE;
   const pagoTotal = pagoBase + pagoExcedente;
@@ -60,6 +89,7 @@ export function calcPago(
   return {
     horas,
     enRacha,
+    tier: 1,
     metaAlcanzada,
     tarifaBase,
     horasBase,

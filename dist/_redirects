@@ -49,6 +49,12 @@
 /aitrainer/apply/version.json /aitrainer/apply/version.json 200
 /aitrainer/apply/* /aitrainer/apply/ 200
 
+# ---------- AITRAINER - REGISTRO TIER 2 ----------
+# Destino CARPETA (no index.html): Cloudflare descarta como bucle infinito las
+# reglas 200 cuyo destino termina en .html y la subruta caeria en el catch-all.
+/aitrainer/registro /aitrainer/registro/ 301
+/aitrainer/registro/* /aitrainer/registro/ 200
+
 # ---------- AITRAINER - INFORME DIARIO ----------
 /aitrainer/informediario/* /aitrainer/informediario/ 200
 

@@ -7,6 +7,7 @@ import TierBadge from "./TierBadge";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
+import { getTierMeta } from "../utils/tiers";
 import { fechaCorta } from "../utils/racha";
 import { fraseRacha } from "../utils/rachaDaily";
 
@@ -34,6 +35,9 @@ export default function AgentProgressHero({
   const pago = getPago(member);
   const horas = pago.horas;
   const enRacha = racha?.enRacha ?? false;
+  const tier = member.tier ?? 1;
+  const meta = getTierMeta(tier);
+  const metaHoras = meta.metaHoras;
 
   // AJUSTE MANUAL del mes (horas). El dinero ya esta dentro de `pago` porque
   // getPago() suma las horas del ajuste antes de calcPago(). Aqui separamos la
@@ -42,12 +46,12 @@ export default function AgentProgressHero({
   const ajusteHoras = ajusteManual?.ajuste_manual_monto ?? 0;
   const ajusteDinero =
     ajusteManual && ajusteHoras > 0
-      ? pago.pagoTotal - calcPago(getHorasMes(member), enRacha).pagoTotal
+      ? pago.pagoTotal - calcPago(getHorasMes(member), enRacha, tier).pagoTotal
       : 0;
-  const lvl = getNeonLevel(horas, enRacha);
+  const lvl = getNeonLevel(horas, enRacha, tier);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
-  const pctMes = Math.min(100, (horas / META_MENSUAL_HORAS) * 100);
+  const pctMes = Math.min(100, (horas / metaHoras) * 100);
   // QC de la semana en curso: lo que ya está producido pero sin aprobar.
   const qcSemana = racha?.qc.horasSemana ?? 0;
 
@@ -59,26 +63,28 @@ export default function AgentProgressHero({
   // incluye la proyeccion con QC, asi que se usa ese para el badge.
   const rachaVisible = enRacha || racha?.estadoSemana === "racha";
 
-  const estadoBadge = rachaVisible
-    ? pendiente
-      ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-white"
-      : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
-    : racha?.estadoSemana === "sin-datos"
-    ? "bg-slate-200 text-slate-600"
-    : "bg-rose-100 text-rose-700 border border-rose-200";
+  const estadoBadge =
+    tier === 2
+      ? lvl.badge
+      : rachaVisible
+      ? pendiente
+        ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-white"
+        : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
+      : racha?.estadoSemana === "sin-datos"
+      ? "bg-slate-200 text-slate-600"
+      : "bg-rose-100 text-rose-700 border border-rose-200";
 
-  // El badge dice la tarifa REAL que se está cobrando (`pago.tarifaBase`), que
-  // depende solo de la meta de 100h. Antes ponía $2.50/h en racha, lo que
-  // prometía una tarifa que la racha ya no da: "en racha" es reconocimiento
-  // visual, el premium es la meta del mes.
   const tarifaReal = pago.tarifaBase;
-  const estadoTexto = rachaVisible
-    ? pendiente
-      ? `RACHA PENDIENTE DE QC · $${tarifaReal.toFixed(2)}/h`
-      : `RACHA ACTIVA · $${tarifaReal.toFixed(2)}/h`
-    : racha?.estadoSemana === "sin-datos"
-    ? "RACHA EN EVALUACIÓN"
-    : `SIN RACHA · $${tarifaReal.toFixed(2)}/h`;
+  const estadoTexto =
+    tier === 2
+      ? `${lvl.name} · $${tarifaReal.toFixed(2)}/h`
+      : rachaVisible
+      ? pendiente
+        ? `RACHA PENDIENTE DE QC · $${tarifaReal.toFixed(2)}/h`
+        : `RACHA ACTIVA · $${tarifaReal.toFixed(2)}/h`
+      : racha?.estadoSemana === "sin-datos"
+      ? "RACHA EN EVALUACIÓN"
+      : `SIN RACHA · $${tarifaReal.toFixed(2)}/h`;
 
   return (
     <motion.div
@@ -114,6 +120,7 @@ export default function AgentProgressHero({
           horas={horas}
           enRacha={enRacha}
           semanasEnRacha={racha?.semanasEnRacha ?? 0}
+          tier={tier}
           size={118}
         />
 
@@ -131,7 +138,7 @@ export default function AgentProgressHero({
             >
               <Cpu className="w-3 h-3" /> {lvl.name}
             </span>
-            <TierBadge tier={member.tier} size="md" />
+            <TierBadge tier={member.tier} size="md" headmountPropio={member.headmount_propio} />
             {refInfo.count > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
                 +{refInfo.count} ref (${refInfo.bonus})
@@ -424,10 +431,10 @@ export default function AgentProgressHero({
       <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-            Meta del mes · 100h
+            {tier === 2 ? `Nivel máximo Tier 2 · ${metaHoras}h` : `Meta del mes · ${metaHoras}h`}
           </span>
           <span className={`text-[11px] font-mono font-black ${lvl.text}`}>
-            {horas.toFixed(1)}/100h ⚡
+            {horas.toFixed(1)}/{metaHoras}h ⚡
           </span>
         </div>
 
@@ -450,10 +457,12 @@ export default function AgentProgressHero({
           <span className="text-slate-500">
             {pago.metaAlcanzada
               ? "Meta alcanzada: robot iluminado 🔆"
-              : `${(100 - horas).toFixed(1)}h para encender la meta`}
+              : `${(metaHoras - horas).toFixed(1)}h para ${tier === 2 ? "el nivel máximo" : "encender la meta"}`}
           </span>
           <span className={pago.metaAlcanzada ? "text-amber-600" : "text-slate-400"}>
-            +${TARIFA_EXCEDENTE.toFixed(4)}/h extra
+            {tier === 2
+              ? `$${pago.tarifaBase.toFixed(2)}/h`
+              : `+$${TARIFA_EXCEDENTE.toFixed(4)}/h extra`}
           </span>
         </div>
 
@@ -461,7 +470,7 @@ export default function AgentProgressHero({
         <div className="grid grid-cols-3 gap-2 mt-3">
           <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 text-center">
             <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-slate-400">
-              <CircleDollarSign className="w-3 h-3" /> Primeras 100h
+              <CircleDollarSign className="w-3 h-3" /> {tier === 2 ? "Horas del mes" : `Primeras ${META_MENSUAL_HORAS}h`}
             </span>
             <span className="block text-sm font-black font-mono text-slate-900 mt-1">
               {fmt(pago.pagoBase)}
@@ -473,31 +482,33 @@ export default function AgentProgressHero({
 
           <div
             className={`rounded-2xl border p-2.5 text-center ${
-              pago.horasExcedente > 0
+              tier !== 2 && pago.horasExcedente > 0
                 ? "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200"
                 : "bg-slate-50 border-slate-200"
             }`}
           >
             <span
               className={`flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider ${
-                pago.horasExcedente > 0 ? "text-amber-700" : "text-slate-400"
+                tier !== 2 && pago.horasExcedente > 0 ? "text-amber-700" : "text-slate-400"
               }`}
             >
-              <TrendingUp className="w-3 h-3" /> Horas extra
+              <TrendingUp className="w-3 h-3" /> {tier === 2 ? "Tarifa Tier 2" : "Horas extra"}
             </span>
             <span
               className={`block text-sm font-black font-mono mt-1 ${
-                pago.horasExcedente > 0 ? "text-amber-800" : "text-slate-400"
+                tier !== 2 && pago.horasExcedente > 0 ? "text-amber-800" : "text-slate-800"
               }`}
             >
-              {fmt(pago.pagoExcedente)}
+              {tier === 2 ? `$${pago.tarifaBase.toFixed(2)}/h` : fmt(pago.pagoExcedente)}
             </span>
             <span
               className={`text-[9px] font-mono ${
-                pago.horasExcedente > 0 ? "text-amber-600" : "text-slate-400"
+                tier !== 2 && pago.horasExcedente > 0 ? "text-amber-600" : "text-slate-400"
               }`}
             >
-              {pago.horasExcedente.toFixed(1)}h × ${TARIFA_EXCEDENTE.toFixed(4)}
+              {tier === 2
+                ? "1–50 / 51–80 / 81+ h"
+                : `${pago.horasExcedente.toFixed(1)}h × $${TARIFA_EXCEDENTE.toFixed(4)}`}
             </span>
           </div>
 
@@ -528,11 +539,21 @@ export default function AgentProgressHero({
         </div>
 
         <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
-          Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h hasta las 100h del mes · $
-          {TARIFA_RACHA.toFixed(2)}/h al alcanzar las 100h · $
-          {TARIFA_EXCEDENTE.toFixed(4)}/h por cada hora por encima de 100h. La
-          racha semanal de 25h es reconocimiento: mantiene la semana en verde y
-          el robot encendido, pero no cambia la tarifa.
+          {tier === 2 ? (
+            <>
+              Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.50/h de 1 a
+              50h · $3.00/h de 51 a 80h · $3.50/h desde 81h. No es progresivo: al cambiar
+              de tramo se recalcula todo el mes.
+            </>
+          ) : (
+            <>
+              Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h hasta las 100h del mes · $
+              {TARIFA_RACHA.toFixed(2)}/h al alcanzar las 100h · $
+              {TARIFA_EXCEDENTE.toFixed(4)}/h por cada hora por encima de 100h. La
+              racha semanal de 25h es reconocimiento: mantiene la semana en verde y
+              el robot encendido, pero no cambia la tarifa.
+            </>
+          )}
         </p>
       </div>
     </motion.div>

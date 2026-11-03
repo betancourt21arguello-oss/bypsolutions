@@ -9,3 +9,11 @@ entrypoint = "./functions/send-credentials/index.ts"
 # Specifies static files to be bundled with the function. Supports glob patterns.
 # For example, if you want to serve static HTML pages in your function:
 # static_files = [ "./functions/send-credentials/*.html" ]
+
+[functions.tier2-partner]
+enabled = true
+# El formulario es anonimo: la funcion valida id + form_token contra la fila y
+# la accion `sync` exige el header x-sync-secret.
+verify_jwt = false
+import_map = "./functions/tier2-partner/deno.json"
+entrypoint = "./functions/tier2-partner/index.ts"

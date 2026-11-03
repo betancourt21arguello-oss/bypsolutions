@@ -47,7 +47,7 @@ export default function PodiumSpotlight({
   ) => {
     if (!item) return null;
     const { member, horas, pagoHoras, refBonus, refCount, ingresoTotal } = item;
-    const lvl = getNeonLevel(horas, member.racha?.enRacha);
+    const lvl = getNeonLevel(horas, member.racha?.enRacha, member.tier);
     const shortName = nombreCorto(member.nombre);
 
     const placeStyles = {
@@ -116,7 +116,7 @@ export default function PodiumSpotlight({
             {shortName}
           </span>
           <div className="flex min-w-0 items-center justify-center gap-1">
-            <TierBadge tier={member.tier} />
+            <TierBadge tier={member.tier} headmountPropio={member.headmount_propio} />
             <span className="truncate text-[10px] text-slate-400">
               {member.supervisor || "Comunidad ByP"}
             </span>
