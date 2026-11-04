@@ -68,7 +68,7 @@ const r = computeRachaDaily(member, undefined, undefined, mes(), 25.9, null, AHO
 check(cerca(r.horasMesProducidas, 93.3), `producidas del mes = 93.3 -> ${r.horasMesProducidas}`);
 check(cerca(r.horasMesAprobadas, 54.3), `aprobadas del mes = 54.3 -> ${r.horasMesAprobadas}`);
 check(cerca(r.horasMesQc, 13.1), `en espera de QC = 93.3 - 54.3 - 25.9 = 13.1 (antes 38.8) -> ${r.horasMesQc}`);
-check(cerca(r.horasMes, 54.3), `la base del PAGO sigue siendo la aprobada (54.3) -> ${r.horasMes}`);
+check(cerca(r.horasMes, 93.3), `la base del PAGO es la producción del mes (93.3) -> ${r.horasMes}`);
 
 const f = frase(r);
 console.log(`       "${f}"`);

@@ -29,10 +29,13 @@ export function getNetHours(
  * HORAS A PAGAR del ciclo actual de un miembro.
  *
  * Fuente primaria: `daily_podio` vía get_podio_mes (RPC 20240101000051), que
- * expone `horas_aprobadas_mes = SUM(horas_aprobadas_dia)`. Es la fuente
- * correcta porque se paga sobre lo APROBADO, no sobre lo producido.
- * Ej. Luis Diaz: 6.4h aprobadas por daily_podio vs 27.2h del acumulado
- * histórico — se le deben 6.4h de este ciclo.
+ * expone `horas_mes = SUM(horas_del_dia)`. Es la base del PAGO porque es la
+ * misma que usa la planilla (scripts/export_planilla_pago.mjs) y el total de
+ * producción que reporta EmpowerLink. Las horas aprobadas del mes se muestran
+ * por separado (`horasMesAprobadas`) para el desglose, pero NO se usan para
+ * pagar: la serie de aprobadas está fechada por día de aprobación y al inicio
+ * de mes arrastra trabajo del mes anterior (Dennych: 17.6h aprobadas el 01/11
+ * por trabajo del 31/10), inflando el mes corriente.
  *
  * Respaldo: `horas_aprobadas − prev_month`, el método anterior. Se usa solo si
  * el miembro no tiene fila en get_podio_mes (nunca ha entrado al exportador).

@@ -124,7 +124,7 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
             {fmt(pago.pagoTotal)}
           </span>
           <span className="text-[10px] text-slate-500 font-mono">
-            {pago.horas.toFixed(1)}h aprobadas
+            {pago.horas.toFixed(1)}h del mes
           </span>
         </div>
 

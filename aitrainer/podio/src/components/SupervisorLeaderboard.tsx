@@ -61,7 +61,7 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
           <div className="p-2.5 bg-blue-50 border border-blue-100 rounded-xl text-blue-600"><Shield className="w-4 h-4" /></div>
           <div>
             <h3 className="text-[15px] font-bold tracking-tight text-slate-800">Rendimiento por Supervisor</h3>
-            <p className="text-[11px] text-slate-500">Equipos ordenados por volumen total de horas aprobadas</p>
+            <p className="text-[11px] text-slate-500">Equipos ordenados por volumen total de horas del mes</p>
           </div>
         </div>
         <div className="px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-bold">{supervisorStats.length} Divisiones</div>
@@ -86,7 +86,7 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
                   </div>
                 </div>
                 <div className="flex items-center justify-between sm:justify-end gap-6 sm:gap-8 border-t sm:border-t-0 border-slate-100 pt-2 sm:pt-0">
-                  <div className="text-left sm:text-right"><span className="block text-[10px] uppercase font-bold text-slate-400">Horas Aprobadas</span><span className="text-[14px] font-black font-mono text-slate-800">{sup.total_aprobadas.toFixed(1)}h</span></div>
+                  <div className="text-left sm:text-right"><span className="block text-[10px] uppercase font-bold text-slate-400">Horas del mes</span><span className="text-[14px] font-black font-mono text-slate-800">{sup.total_aprobadas.toFixed(1)}h</span></div>
                   <div className="text-left sm:text-right"><span className="block text-[10px] uppercase font-bold text-slate-400">Promedio</span><span className="text-[14px] font-bold font-mono text-blue-600">{sup.avg_aprobadas.toFixed(1)}h</span></div>
                   <div className="text-left sm:text-right"><span className="block text-[10px] uppercase font-bold text-slate-400">Eficacia</span><span className="text-[14px] font-bold font-mono text-emerald-600">{sup.ratio_aprobacion}%</span></div>
                   <div className="text-slate-400 pl-2">{isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}</div>

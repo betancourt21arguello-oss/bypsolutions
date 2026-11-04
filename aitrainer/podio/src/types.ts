@@ -402,8 +402,9 @@ export interface RachaInfo {
   horasMesQc: number;
   /**
    * Horas PRODUCIDAS del mes (suma de horas_del_dia en get_podio_mes). `null`
-   * cuando el agente no tiene fila de mes. No confundir con `horasMes`, que es
-   * la base del PAGO y por eso vale las horas aprobadas.
+   * cuando el agente no tiene fila de mes. Es la base del PAGO (`horasMes`): la
+   * planilla paga producción, no aprobadas. Las aprobadas van en
+   * `horasMesAprobadas` y son solo desglose.
    */
   horasMesProducidas: number | null;
   /**

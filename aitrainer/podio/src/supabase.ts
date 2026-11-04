@@ -50,13 +50,18 @@ export const fetchMembersFromSupabase = async (): Promise<EquipoMember[]> => {
     );
   }
 
-  const { data, error } = await supabase.rpc("get_podio_equipo");
+  try {
+    const { data, error } = await supabase.rpc("get_podio_equipo");
 
-  if (error) throw error;
-  return ((data || []) as EquipoMember[]).map((m) => ({
-    ...m,
-    tier: m.tier ?? 1,
-  }));
+    if (error) throw error;
+    return ((data || []) as EquipoMember[]).map((m) => ({
+      ...m,
+      tier: m.tier ?? 1,
+    }));
+  } catch (e) {
+    console.warn("[podio] get_podio_equipo falló, devolviendo lista vacía:", e);
+    return [];
+  }
 };
 
 export const fetchRecruitsFromSupabase = async (): Promise<Recruit[]> => {

@@ -81,6 +81,7 @@ export default function App() {
   const [achievementGridShown, setAchievementGridShown] = useState(false);
   const [showSupervisorLeaderboard, setShowSupervisorLeaderboard] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [supabaseDown, setSupabaseDown] = useState(false);
 
   // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
   useEffect(() => {
@@ -96,11 +97,16 @@ export default function App() {
   const loadData = async () => {
     setLoading(true);
     setErrorEnv(null);
+    setSupabaseDown(false);
 
     try {
       const recruitsPromise = cleanupReferrals()
         .then(() => fetchRecruitsFromSupabase())
-        .catch(() => [] as Recruit[]);
+        .catch((err) => {
+          setSupabaseDown(true);
+          console.warn("[podio] reclutados no disponibles:", err);
+          return [] as Recruit[];
+        });
 
       const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows] =
         await Promise.all([
@@ -109,8 +115,14 @@ export default function App() {
           fetchDailyPodio(),
           fetchPodioMes(),
           fetchPodioSemanal(),
-          fetchCalidadFromSupabase().catch(() => [] as CalidadFicha[]),
-          fetchAjustesManualesFromSupabase().catch(() => [] as AjusteManual[]),
+          fetchCalidadFromSupabase().catch((err) => {
+            setSupabaseDown(true);
+            return [] as CalidadFicha[];
+          }),
+          fetchAjustesManualesFromSupabase().catch((err) => {
+            setSupabaseDown(true);
+            return [] as AjusteManual[];
+          }),
         ]);
 
       // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
@@ -379,7 +391,22 @@ export default function App() {
           </div>
         )}
 
-        {!errorEnv && members.length === 0 && (
+        {supabaseDown && (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 space-y-1">
+            <p className="font-bold">Supabase no responde temporalmente</p>
+            <p className="text-amber-700 text-[11px]">
+              Los datos pueden estar incompletos. Vuelve a intentarlo cuando se restablezca la conexión.
+            </p>
+            <button
+              onClick={loadData}
+              className="mt-1 px-4 py-2 rounded-full bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 active:scale-95 transition-all"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
+        {!errorEnv && members.length === 0 && !supabaseDown && (
           <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center space-y-2 shadow-xs">
             <p className="text-sm font-black text-slate-800">
               No hay datos disponibles

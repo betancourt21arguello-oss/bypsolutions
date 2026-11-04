@@ -134,7 +134,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
               {/* Stat Bar */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-mono text-zinc-400">
-                  <span>Horas Aprobadas</span>
+                  <span>Horas del mes</span>
                   <span className="font-bold text-zinc-200">{hoursA.toFixed(1)}h</span>
                 </div>
                 <div className="h-1.5 bg-zinc-900 rounded-full overflow-hidden">
@@ -203,7 +203,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
               {/* Stat Bar */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[10px] font-mono text-zinc-400">
-                  <span>Horas Aprobadas</span>
+                  <span>Horas del mes</span>
                   <span className="font-bold text-zinc-200">{hoursB.toFixed(1)}h</span>
                 </div>
                 <div className="h-1.5 bg-zinc-900 rounded-full overflow-hidden">

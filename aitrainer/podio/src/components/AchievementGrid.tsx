@@ -26,8 +26,8 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
     {
       id: "centurion",
       titulo: "Centurión de Campo",
-      descripcion: "Lograr 100+ horas individuales aprobadas",
-      requisito: ">= 100 horas aprobadas",
+      descripcion: "Lograr 100+ horas individuales producidas",
+      requisito: ">= 100 horas producidas",
       badgeEmoji: "🛡️",
       colorClass: "from-amber-500/10 to-amber-500/20 text-amber-400 border-amber-500/20",
       unlockedBy: members
@@ -37,8 +37,8 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
     {
       id: "elite-global",
       titulo: "Leyenda del Apex",
-      descripcion: "Lograr 150+ horas individuales aprobadas",
-      requisito: ">= 150 horas aprobadas",
+      descripcion: "Lograr 150+ horas individuales producidas",
+      requisito: ">= 150 horas producidas",
       badgeEmoji: "👑",
       colorClass: "from-violet-500/10 to-violet-500/20 text-violet-400 border-violet-500/20",
       unlockedBy: members
@@ -48,7 +48,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
     {
       id: "inmaculado",
       titulo: "Impecable",
-      descripcion: "0 horas desaprobadas con un mínimo de 50h aprobadas",
+      descripcion: "0 horas desaprobadas con un mínimo de 50h producidas",
       requisito: "0h desaprobadas y >= 50h",
       badgeEmoji: "✨",
       colorClass: "from-emerald-500/10 to-emerald-500/20 text-emerald-400 border-emerald-500/20",

@@ -520,7 +520,7 @@ export default function AgentProgressHero({
               {fmt(pago.pagoTotal)}
             </span>
             <span className="text-[9px] text-slate-500 font-mono">
-              {horas.toFixed(1)}h aprobadas
+              {horas.toFixed(1)}h del mes
             </span>
           </div>
           {ajusteManual && (

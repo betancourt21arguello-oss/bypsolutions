@@ -563,18 +563,20 @@ export function computeRachaDaily(
   };
 
   // --- Horas del mes -------------------------------------------------------
-  // El PAGO se calcula sobre horas APROBADAS (no producidas), que es lo que el
-  // agente termina cobrando. `get_podio_mes` expone `horas_aprobadas_mes` =
-  // SUM(horas_aprobadas_dia) de daily_podio: cuando existe, es la fuente del
-  // pago. Cuando no existe (mes no verificado), se cae a `horas_mes` (producción)
-  // y, si tampoco hay fila de mes, al acumulado vivo de equipo_empowerlink
-  // (horas_aprobadas − prev_month), que ya son aprobadas.
-  const horasMes =
-    mes && mes.horas_aprobadas_mes != null
-      ? mes.horas_aprobadas_mes
-      : mes
-        ? mes.horas_mes
-        : horasNetas(member?.horas_aprobadas, member?.prev_month);
+  // La PAGA del mes se calcula sobre horas PRODUCIDAS (`horas_del_dia`), que es
+  // la misma base de la planilla (scripts/export_planilla_pago.mjs) y el total
+  // que muestra el ranking de EmpowerLink. Las horas aprobadas del mes se
+  // reportan aparte en `horasMesAprobadas` para el desglose.
+  //
+  // NO usar `horas_aprobadas_mes` como base del pago: la serie de aprobadas del
+  // portal está fechada por día de APROBACIÓN, no de producción. Al inicio del
+  // mes incluye aprobaciones de trabajo del mes anterior (Dennych: 17.6h
+  // aprobadas el 01/11 por trabajo del 31/10), lo que infla el mes corriente.
+  // Si no hay fila de mes, se cae al acumulado vivo de equipo_empowerlink
+  // (horas_aprobadas − prev_month), que es el único respaldo disponible.
+  const horasMes = mes
+    ? mes.horas_mes
+    : horasNetas(member?.horas_aprobadas, member?.prev_month);
 
   // --- Desglose del mes verificado -------------------------------------------
   // producidas = aprobadas + en espera de QC + rechazadas.
@@ -767,8 +769,8 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   // separar lo aprobado de lo pendiente del MES, que es el número que le
   // importa a quien cobra. Antes solo se podía ver el QC de la semana.
   // El desglose cuadra con EmpowerLink: producidas = aprobadas + en espera de QC
-  // + rechazadas. `horasMes` NO sirve como "producidas": es la base del PAGO y
-  // vale las aprobadas, por eso antes salia el mismo numero en las dos.
+  // + rechazadas. `horasMes` es la base del PAGO y ahora vale la producción
+  // real del mes; `horasMesAprobadas` es el desglose de lo aprobado.
   if (racha.verificado && racha.horasMesAprobadas !== null) {
     const producidas = racha.horasMesProducidas ?? racha.horasMes;
     sufijoQc =
