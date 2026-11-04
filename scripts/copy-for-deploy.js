@@ -8,6 +8,7 @@ const copies = [
   ["aitrainer/index.html", "dist/aitrainer/index.html"],
   ["crm/index.html", "dist/crm/index.html"],
   ["crm/admin/index.html", "dist/crm/admin/index.html"],
+  ["rank/index.html", "dist/rank/index.html"],
 ];
 
 for (const [src, dst] of copies) {
