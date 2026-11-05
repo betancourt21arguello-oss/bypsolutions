@@ -389,7 +389,7 @@ export default function AgentProgressHero({
 
         {/* Frase + ritmo */}
         <div className="mt-3 space-y-1.5">
-          <p className="text-[11px] font-bold text-slate-700 leading-snug">{fraseRacha(racha)}</p>
+          <p className="text-[11px] font-bold text-slate-700 leading-snug">{fraseRacha(racha, member.tier)}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono font-bold text-slate-500">
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="w-3 h-3" />

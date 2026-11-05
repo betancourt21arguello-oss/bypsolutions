@@ -50,6 +50,12 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
       porNombre.get(normalizarNombre(t2.nombre));
 
     if (!match) {
+      // Si ya hay una fila Tier 1 forzada al mismo Tier 2 (por ejemplo Dennych
+      // Pino: "Dennych Jose Pino Griman" en Tier 1 y "Dennych Pino" en el
+      // roster), no se muestra la fila Tier 2 suelta: seria la misma persona
+      // dos veces y con 0h porque el roster aun no tiene horas aprobadas.
+      const par = parTier2(t2.nombre);
+      if (par && tier1.some((m) => parTier2(m.nombre) === par)) continue;
       salida.push(t2);
       continue;
     }
@@ -86,6 +92,26 @@ function esTier2Forzado(nombre: string): boolean {
     n.includes("florimelda") ||
     (n.includes("luis") && n.includes("diaz")) ||
     n.includes("fihama") ||
-    (n.includes("maria") && n.includes("villegas"))
+    (n.includes("maria") && n.includes("villegas")) ||
+    (n.includes("dennych") && n.includes("pino"))
   );
+}
+
+/**
+ * Pareja de tokens que identifica a la misma persona entre el nombre completo
+ * de EmpowerLink y el nombre corto del roster Tier 2. Se usa solo para evitar
+ * la ficha duplicada cuando el match por email/nombre exacto no alcanza.
+ */
+function parTier2(nombre: string): string | null {
+  const n = normalizarNombre(nombre);
+  const pares: [string, string][] = [
+    ["dennych", "pino"],
+    ["fihama", "villarroel"],
+    ["luis", "diaz"],
+    ["maria", "villegas"],
+  ];
+  for (const [a, b] of pares) {
+    if (n.includes(a) && n.includes(b)) return `${a}:${b}`;
+  }
+  return null;
 }

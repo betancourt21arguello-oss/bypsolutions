@@ -2,6 +2,7 @@ import {
   CalidadFicha,
   DiaRacha,
   EquipoMember,
+  MemberTier,
   PodioDiaRow,
   PodioMesRow,
   PodioSemanalRow,
@@ -747,7 +748,10 @@ export function construirRachaDailyMap(
 }
 
 /** Frase corta y accionable, ahora con el desglose de QC. */
-export function fraseRacha(racha: RachaInfo | null | undefined): string {
+export function fraseRacha(
+  racha: RachaInfo | null | undefined,
+  tier: MemberTier = 1
+): string {
   if (!racha) return "Racha en evaluación: aún no hay historial suficiente.";
   if (racha.estadoSemana === "sin-datos") {
     return "Racha en evaluación: se activa al cerrar la primera semana con 25h.";
@@ -794,10 +798,13 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   }
   if (racha.enRacha) {
     const semanas = `${racha.semanasEnRacha} semana${racha.semanasEnRacha === 1 ? "" : "s"}`;
-    // La racha NO sube la tarifa: es reconocimiento visual. El único premium es
-    // la meta de 100h del mes, así que el $2.50/h se nombra siempre junto a 100h
-    // para no prometer una tarifa que la racha ya no da.
-    return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales; la racha pinta la semana en verde y suma al mes, y la tarifa sube a $2.50/h al llegar a 100h.${sufijoQc}`;
+    // La racha NO sube la tarifa: es reconocimiento visual. El premium depende
+    // del tramo del mes, que es distinto en Tier 1 (100h) y Tier 2 (51h/81h).
+    const tarifa =
+      tier === 2
+        ? "la tarifa Tier 2 se recalcula por tramos (51h y 81h)"
+        : "la tarifa sube a $2.50/h al llegar a 100h";
+    return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales; la racha pinta la semana en verde y suma al mes, y ${tarifa}.${sufijoQc}`;
   }
   if (racha.faltanSemana <= 0) {
     return `Sumaste 25h esta semana: cierra verde el domingo a las 8:00 pm.${sufijoQc}`;
@@ -808,5 +815,9 @@ export function fraseRacha(racha: RachaInfo | null | undefined): string {
   if (racha.cumpleProyectado) {
     return `Sin racha: te faltan ${racha.faltanSemana.toFixed(1)}h aprobadas, pero con tu QC pendiente la semana cerraría en verde.${sufijoQc}`;
   }
-  return `Sin racha: faltan ${racha.faltanSemana.toFixed(1)}h para cerrar la semana en verde. El $2.50/h depende de las 100h del mes, no de la racha.${sufijoQc}`;
+  const tarifaSinRacha =
+    tier === 2
+      ? "La tarifa Tier 2 se recalcula por tramos del mes, no por la racha."
+      : "El $2.50/h depende de las 100h del mes, no de la racha.";
+  return `Sin racha: faltan ${racha.faltanSemana.toFixed(1)}h para cerrar la semana en verde. ${tarifaSinRacha}${sufijoQc}`;
 }
