@@ -93,7 +93,8 @@ function esTier2Forzado(nombre: string): boolean {
     (n.includes("luis") && n.includes("diaz")) ||
     n.includes("fihama") ||
     (n.includes("maria") && n.includes("villegas")) ||
-    (n.includes("dennych") && n.includes("pino"))
+    (n.includes("dennych") && n.includes("pino")) ||
+    (n.includes("liliana") && n.includes("castro"))
   );
 }
 
@@ -106,6 +107,7 @@ function parTier2(nombre: string): string | null {
   const n = normalizarNombre(nombre);
   const pares: [string, string][] = [
     ["dennych", "pino"],
+    ["liliana", "castro"],
     ["fihama", "villarroel"],
     ["luis", "diaz"],
     ["maria", "villegas"],
