@@ -18,6 +18,7 @@
     "build:registro": "vite build --config vite.registro.config.ts && node scripts/copy-registro.js",
     "check:registro": "tsc -p tsconfig.check.json --noEmit",
     "apply:tier2": "node scripts/apply-migration.mjs supabase/migrations/20261103000002_equipo_tier2.sql",
+    "apply:roster": "node scripts/apply-migration.mjs supabase/migrations/20261105000001_podio_roster_links.sql",
     "deploy:tier2": "supabase functions deploy tier2-partner --no-verify-jwt",
     "apply:pendiente-tier2": "node scripts/apply-migration.mjs supabase/migrations/20261103000004_pendiente_aprobar_tier2.sql",
     "apply:tier2-async": "node scripts/apply-migration.mjs supabase/migrations/20261103000005_tier2_aprobacion_async.sql",

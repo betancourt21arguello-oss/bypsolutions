@@ -139,6 +139,13 @@
 # ---------- RANK ----------
 /rank /rank/ 200
 
+# ---------- ROOSTER (interno) ----------
+# La UI es estatica y la API vive en la Pages Function /rooster/api/*.
+# No se agrega /rooster/* como catch-all: las rutas de la API deben llegar a
+# la Function, no reescribirse al index de la pagina.
+/rooster /rooster/ 301
+/rooster/ /rooster/ 200
+
 # ---------- ROOT ----------
 /* / 200
 
