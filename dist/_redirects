@@ -137,7 +137,12 @@
 /aitrainer/* /aitrainer/:splat 200
 
 # ---------- RANK ----------
+# /rank y /rank/ deben servir la pagina real. Sin la regla explicita de /rank/
+# cae en el catch-all ROOT (/* /) y devuelve la landing raiz.
 /rank /rank/ 200
+/rank/ /rank/ 200
+/rank/index.html /rank/ 200
+/rank/* /rank/ 200
 
 # ---------- ROOSTER (interno) ----------
 # La UI es estatica y la API vive en la Pages Function /rooster/api/*.

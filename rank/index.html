@@ -73,9 +73,9 @@
     <button onclick="load()">Reintentar</button>
   </div>
   <div class="acciones">
-    <a href="https://partners.trainthemai.com/api/v1/partner/tasks" target="_blank" rel="noopener"><button>Ver tareas</button></a>
-    <a href="https://partners.trainthemai.com/api/v1/partner/roster" target="_blank" rel="noopener"><button>Agregar al roster</button></a>
-    <a href="https://partners.trainthemai.com/api/v1/partner/recordings" target="_blank" rel="noopener"><button>Ver clips</button></a>
+    <a href="/api/rank-data?type=tasks" target="_blank" rel="noopener"><button>Ver tareas</button></a>
+    <a href="https://partners.trainthemai.com/" target="_blank" rel="noopener"><button>Agregar al roster</button></a>
+    <a href="/api/rank-data?type=recordings" target="_blank" rel="noopener"><button>Ver clips</button></a>
   </div>
   <div id="app"><div class="grid kpis"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div>
 </div>
@@ -92,7 +92,8 @@ function kpi(l, v, u, hint) {
 }
 
 function render(d) {
-  const c = d.contributors, t = c.totals || {}, s = c.stats || {}, sum = d.payments.summary || {}, sch = d.payments.payment_schedule || {};
+  const c = d.contributors || {}, t = c.totals || {}, s = c.stats || {};
+  const p = d.payments || {}, sum = p.summary || {}, sch = p.payment_schedule || {};
   $("#upd").textContent = "Actualizado " + (c.updated || "—");
   const list = (c.contributors || []).slice().sort((a, b) =>
     (b.accepted_hours - a.accepted_hours) || (b.uploaded_hours - a.uploaded_hours));
@@ -142,15 +143,20 @@ async function load() {
   try {
     const r = await fetch("/api/rank-data", { cache: "no-store" });
     const d = await r.json();
-    if (!d.ok) throw new Error(d.error);
+    if (!d.contributors || !d.payments) {
+      throw new Error((d.errors && d.errors[0] && d.errors[0].error) || d.error || "datos incompletos");
+    }
     lastData = d;
-    if (warn) warn.style.display = "none";
+    if (warn) warn.style.display = d.ok ? "none" : "";
     render(d);
   } catch (e) {
-    if (warn) {
-      warn.style.display = "";
-      // Si hay datos previos, seguimos mostrándolos; si no, el esqueleto de carga queda.
-      if (lastData) render(lastData);
+    if (lastData) {
+      // Si ya hay datos previos, seguimos mostrándolos y avisamos.
+      if (warn) warn.style.display = "";
+      render(lastData);
+    } else {
+      if (warn) warn.style.display = "none";
+      $("#app").innerHTML = `<div class="card err">No se pudo cargar la información (${esc(e.message || "sin conexión")}).</div>`;
     }
   }
 }
