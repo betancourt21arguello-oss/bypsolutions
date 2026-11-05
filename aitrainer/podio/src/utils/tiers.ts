@@ -45,17 +45,15 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
 
   for (const t2 of tier2) {
     const email = String(t2.email || "").trim().toLowerCase();
+    const par = parTier2(t2.nombre);
     const match =
       (email ? porEmail.get(email) : undefined) ??
-      porNombre.get(normalizarNombre(t2.nombre));
+      porNombre.get(normalizarNombre(t2.nombre)) ??
+      (par
+        ? tier1.find((m) => parTier2(m.nombre) === par)
+        : undefined);
 
     if (!match) {
-      // Si ya hay una fila Tier 1 forzada al mismo Tier 2 (por ejemplo Dennych
-      // Pino: "Dennych Jose Pino Griman" en Tier 1 y "Dennych Pino" en el
-      // roster), no se muestra la fila Tier 2 suelta: seria la misma persona
-      // dos veces y con 0h porque el roster aun no tiene horas aprobadas.
-      const par = parTier2(t2.nombre);
-      if (par && tier1.some((m) => parTier2(m.nombre) === par)) continue;
       salida.push(t2);
       continue;
     }

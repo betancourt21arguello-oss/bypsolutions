@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-03T13:30:02.112Z",
+ "generatedAt": "2026-11-05T13:30:03.731Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-11-03T13:30:02.118Z",
+   "collectedAt": "2026-11-05T13:30:03.736Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -449,7 +449,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-03T13:30:05.327Z",
+     "collectedAt": "2026-11-05T13:30:06.556Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -466,7 +466,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/c6533f4c-36a1-4059-83b8-563c12c7a49f/3010813-hd_1920_1080_24fps.mp4?st=2026-10-03T01%3A21%3A06Z&se=2027-10-03T01%3A26%3A06Z&sp=r&sv=2026-10-06&sr=b&sig=S5ScTgwD6b0XvG/pc%2BykAKXokJidl7rWgt/1zi/gT1Y%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -554,7 +554,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dc3d764-7434-4b62-a604-39c44cc9f82e/6316126-uhd_3840_2160_25fps.mp4?st=2026-10-03T01%3A19%3A11Z&se=2027-10-03T01%3A24%3A11Z&sp=r&sv=2026-10-06&sr=b&sig=%2BTunl/ItZp92EUPO%2BpcDH1BQ0B7gbw21%2BrIFWFa2Jjw%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": 72000000,
        "limitHours": 20,
        "recordedMs": 0,
@@ -620,7 +620,7 @@
        "instructionsVideoUrl": null,
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -709,8 +709,8 @@
        "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
-       "limitMs": 36000000,
-       "limitHours": 10,
+       "limitMs": 18000000,
+       "limitHours": 5,
        "recordedMs": 0,
        "recordedMinutes": 0,
        "percentage": null
@@ -848,6 +848,28 @@
        "percentage": null
       },
       {
+       "id": "baa3c99f-0bdc-41d0-a1a2-6e0c786a21de",
+       "name": "Greet a guest at the door (2+ people required)",
+       "description": "Have someone knock or ring at your door. Open it, greet them, invite them in, and take their coat or bag and put it away. Your phone must be mounted on your head, pointed at the other person's face the whole time.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/baa3c99f-0bdc-41d0-a1a2-6e0c786a21de/greet_guest.jpg?st=2026-10-22T19%3A30%3A45Z&se=2027-10-22T19%3A35%3A45Z&sp=r&sv=2026-10-06&sr=b&sig=mdMAOodOvNA4YpYxfmrivzwV6W9axpqdg7mqOKKldfo%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/baa3c99f-0bdc-41d0-a1a2-6e0c786a21de/greet_guest_muted.mp4?st=2026-10-22T19%3A30%3A46Z&se=2027-10-22T19%3A35%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=Umlvt%2BnAKfn2hdY2lXq/WXxOB9LEH1VuZ3o97HJ4lvc%3D",
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "50e7f7b4-4668-4702-bcda-89748f0c6c48",
        "name": "Grilling & Barbecue",
        "description": "Light the grill, cook and flip food, plate it, and shut the grill down. Must: A grill or barbecue in use, including lighting or tending it.",
@@ -862,7 +884,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/50e7f7b4-4668-4702-bcda-89748f0c6c48/1396152-hd_1920_1080_30fps.mp4?st=2026-10-03T01%3A19%3A56Z&se=2027-10-03T01%3A24%3A56Z&sp=r&sv=2026-10-06&sr=b&sig=uMYGyH1cZCyLdXuLtx34kLOCMLzjBLv%2BNchZGsQqrsA%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -904,6 +926,28 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/796d0968-db05-480c-b7b6-07cef4a2711b/Screenshot%202026-09-24%20at%207.25.35%E2%80%AFPM.png?st=2026-09-25T02%3A22%3A12Z&se=2027-09-25T02%3A27%3A12Z&sp=r&sv=2026-06-06&sr=b&sig=6BJA5PlRWJXBNhdzNwPLY3qTGctAL1LAYIshQwJpkiU%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/796d0968-db05-480c-b7b6-07cef4a2711b/20621391-hd_1920_1080_60fps.mp4?st=2026-09-25T02%3A22%3A13Z&se=2027-09-25T02%3A27%3A13Z&sp=r&sv=2026-06-06&sr=b&sig=eYMnSArYeaKp7hyluCu1%2B2BdXqY0bkkxY0e/uCFrr38%3D",
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "4dedb381-dd3a-44ec-9871-8dc2e3c4435b",
+       "name": "Hand someone an item they ask for (2+ people required)",
+       "description": "Stand across from another person. They ask you for an everyday item (a cup, a remote, a towel, keys). Find it, walk it over, and hand it to them. Repeat with different items. Your phone must be mounted on your head, pointed at the other person's face the whole time.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/4dedb381-dd3a-44ec-9871-8dc2e3c4435b/hand_item.jpg?st=2026-10-22T19%3A31%3A46Z&se=2027-10-22T19%3A36%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=Gofa5TMP2oY%2Bhzon6KG%2BgSJU7GN%2BT4egNYFQP2jPOuE%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4dedb381-dd3a-44ec-9871-8dc2e3c4435b/hand_item_muted.mp4?st=2026-10-22T19%3A31%3A46Z&se=2027-10-22T19%3A36%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=YmB1Frakz%2BO3lEUptCFkQM7pX1JSJ1kd7fR9L5gnfcM%3D",
        "priority": 95,
        "isUserRestricted": false,
        "isBonusRate": false,
@@ -1038,7 +1082,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/3021d497-49ec-47e2-99b0-5db002c5705d/7423648-uhd_3840_2160_30fps.mp4?st=2026-07-08T21%3A15%3A31Z&se=2027-07-08T21%3A20%3A31Z&sp=r&sv=2026-06-06&sr=b&sig=WuqpFgGsznlg5w7vyWXWm7LD/9DauZ602Lxa/XbvTwg%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1126,7 +1170,7 @@
        "instructionsVideoUrl": null,
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1148,7 +1192,7 @@
        "instructionsVideoUrl": null,
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1280,7 +1324,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/6463e8ab-bf33-46b0-b53b-496a0f307639/download.mp4?st=2026-07-10T01%3A40%3A44Z&se=2027-07-10T01%3A45%3A44Z&sp=r&sv=2026-06-06&sr=b&sig=JH0bOHvU45Wm%2BJU2nCyx87By6gJAj0qSk1UX2yaCNc4%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1324,7 +1368,7 @@
        "instructionsVideoUrl": null,
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1390,7 +1434,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/7c504182-7d4c-4f3b-9846-eb996d6d7d38/6682261-uhd_3840_2160_25fps.mp4?st=2026-09-25T01%3A52%3A52Z&se=2027-09-25T01%3A57%3A52Z&sp=r&sv=2026-06-06&sr=b&sig=JM/ZxC9A%2BF8ePfVdhefo14XQT7MXr7V34S/bbTL9tMY%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1828,7 +1872,7 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/0d5f3c09-61ff-4446-bdd3-b13be5c10670/Screenshot%202026-07-09%20at%209.37.00%E2%80%AFAM.png?st=2026-07-09T16%3A32%3A10Z&se=2027-07-09T16%3A37%3A10Z&sp=r&sv=2026-06-06&sr=b&sig=3innZpyvRGPzm67xWYqktxr%2BZ3pPCpy%2BMeLLIFoG11U%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/0d5f3c09-61ff-4446-bdd3-b13be5c10670/8469665-uhd_3840_2160_25fps.mp4?st=2026-07-08T21%3A27%3A50Z&se=2027-07-08T21%3A32%3A50Z&sp=r&sv=2026-06-06&sr=b&sig=i1LVSZrzz%2BPbRrosTo2tMKZwMXerUtV4VAJ8WHDiZec%3D",
-       "priority": 58,
+       "priority": 95,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1863,7 +1907,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 64
+      "count": 66
      },
      "progressStatus": {
       "status": 404,
@@ -1976,7 +2020,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-03T13:30:08.303Z",
+     "collectedAt": "2026-11-05T13:30:09.810Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2302,8 +2346,8 @@
        "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
-       "limitMs": 36000000,
-       "limitHours": 10,
+       "limitMs": 18000000,
+       "limitHours": 5,
        "recordedMs": 0,
        "recordedMinutes": 0,
        "percentage": null
@@ -2389,7 +2433,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/5607c1cf-7a3f-4f90-a556-c4f6f6adc2ac/teamwork_furniture_assembly_muted.mp4?st=2026-10-21T00%3A45%3A50Z&se=2027-10-21T00%3A50%3A50Z&sp=r&sv=2026-10-06&sr=b&sig=VBo3euqSLOCDrNGSHVKbvGOTXY3PfNMcSQKk6kH1N5k%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2455,7 +2499,29 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/e47e38f8-afb3-4899-bf17-fbfc56428319/house_tour_muted.mp4?st=2026-10-16T18%3A44%3A50Z&se=2027-10-16T18%3A49%3A50Z&sp=r&sv=2026-10-06&sr=b&sig=IEZM87LfT/4pDCAOYuoIRToipaWUR8nalnP7IqLbS8s%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "baa3c99f-0bdc-41d0-a1a2-6e0c786a21de",
+       "name": "Greet a guest at the door (2+ people required)",
+       "description": "Have someone knock or ring at your door. Open it, greet them, invite them in, and take their coat or bag and put it away. Your phone must be mounted on your head, pointed at the other person's face the whole time.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/baa3c99f-0bdc-41d0-a1a2-6e0c786a21de/greet_guest.jpg?st=2026-10-22T19%3A30%3A45Z&se=2027-10-22T19%3A35%3A45Z&sp=r&sv=2026-10-06&sr=b&sig=mdMAOodOvNA4YpYxfmrivzwV6W9axpqdg7mqOKKldfo%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/baa3c99f-0bdc-41d0-a1a2-6e0c786a21de/greet_guest_muted.mp4?st=2026-10-22T19%3A30%3A46Z&se=2027-10-22T19%3A35%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=Umlvt%2BnAKfn2hdY2lXq/WXxOB9LEH1VuZ3o97HJ4lvc%3D",
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2529,6 +2595,28 @@
        "percentage": null
       },
       {
+       "id": "4dedb381-dd3a-44ec-9871-8dc2e3c4435b",
+       "name": "Hand someone an item they ask for (2+ people required)",
+       "description": "Stand across from another person. They ask you for an everyday item (a cup, a remote, a towel, keys). Find it, walk it over, and hand it to them. Repeat with different items. Your phone must be mounted on your head, pointed at the other person's face the whole time.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/4dedb381-dd3a-44ec-9871-8dc2e3c4435b/hand_item.jpg?st=2026-10-22T19%3A31%3A46Z&se=2027-10-22T19%3A36%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=Gofa5TMP2oY%2Bhzon6KG%2BgSJU7GN%2BT4egNYFQP2jPOuE%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4dedb381-dd3a-44ec-9871-8dc2e3c4435b/hand_item_muted.mp4?st=2026-10-22T19%3A31%3A46Z&se=2027-10-22T19%3A36%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=YmB1Frakz%2BO3lEUptCFkQM7pX1JSJ1kd7fR9L5gnfcM%3D",
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": true,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "6ece14c1-bcfe-4f40-820d-1ddc31514d05",
        "name": "Hand Washing Clothes",
        "description": "Wash clothing by hand in a sink, basin, or tub, and wring or hang to dry.",
@@ -2565,7 +2653,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/2dcbd26e-026c-4647-8a2a-396250ff9f69/teamwork_hang_art_mirrors_muted.mp4?st=2026-10-21T00%3A46%3A58Z&se=2027-10-21T00%3A51%3A58Z&sp=r&sv=2026-10-06&sr=b&sig=6u6//BuHoePMRHQ2uYW%2BNE0C9j6U%2BtV7OnDU34kPb84%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2763,7 +2851,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/43862b64-a4e9-4ef7-9f23-17fb1915b785/e360fbe4391be34049dbf9122508756e.mov?st=2026-10-13T16%3A25%3A28Z&se=2027-10-13T16%3A30%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=Ee1sUN8tnzxM93ZfsYjdzweDDUv030dWod42gtqKVho%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2785,7 +2873,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/9b78e713-95f3-459a-abc9-aa866e0072a1/6612067-uhd_4096_2160_25fps.mp4?st=2026-09-25T02%3A13%3A08Z&se=2027-09-25T02%3A18%3A08Z&sp=r&sv=2026-06-06&sr=b&sig=fewHIAk%2BYgHmUO9CP324K2NQ8rEG/OL5p4MMgjtLFUo%3D",
        "priority": 95,
        "isUserRestricted": false,
-       "isBonusRate": true,
+       "isBonusRate": false,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3509,7 +3597,7 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/0d5f3c09-61ff-4446-bdd3-b13be5c10670/Screenshot%202026-07-09%20at%209.37.00%E2%80%AFAM.png?st=2026-07-09T16%3A32%3A10Z&se=2027-07-09T16%3A37%3A10Z&sp=r&sv=2026-06-06&sr=b&sig=3innZpyvRGPzm67xWYqktxr%2BZ3pPCpy%2BMeLLIFoG11U%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/0d5f3c09-61ff-4446-bdd3-b13be5c10670/8469665-uhd_3840_2160_25fps.mp4?st=2026-07-08T21%3A27%3A50Z&se=2027-07-08T21%3A32%3A50Z&sp=r&sv=2026-06-06&sr=b&sig=i1LVSZrzz%2BPbRrosTo2tMKZwMXerUtV4VAJ8WHDiZec%3D",
-       "priority": 58,
+       "priority": 95,
        "isUserRestricted": false,
        "isBonusRate": true,
        "limitMs": null,
@@ -3544,7 +3632,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 71
+      "count": 73
      },
      "progressStatus": {
       "status": 404,
@@ -3657,7 +3745,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-03T13:30:10.993Z",
+     "collectedAt": "2026-11-05T13:30:13.409Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3767,7 +3855,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-11-03T13:30:13.587Z",
+   "collectedAt": "2026-11-05T13:30:16.006Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -3873,7 +3961,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-03T13:30:15.598Z",
+     "collectedAt": "2026-11-05T13:30:18.207Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,

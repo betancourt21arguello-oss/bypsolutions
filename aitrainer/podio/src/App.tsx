@@ -235,11 +235,26 @@ export default function App() {
 
   // La llave del roster es el nombre CRUDO, pero la URL puede venir con el
   // nombre visible ("?agente=Elionira Juárez"): se aceptan las dos formas.
+  // Tambien se normaliza el nombre recibido, para que variantes registrales
+  // ("MARIA DEL VALLE VILLEGAS RAMIREZ") caigan en la misma ficha.
+  const nombreUrl = agentFromUrl ? nombreVisible(agentFromUrl) : "";
   const targetAgent = agentFromUrl
     ? members.find((m) => m.nombre === agentFromUrl) ||
-      members.find((m) => nombreVisible(m.nombre) === agentFromUrl) ||
+      members.find((m) => nombreVisible(m.nombre) === nombreUrl) ||
       null
     : null;
+
+  // Si la URL llego con un alias o con el nombre registral, se reescribe a la
+  // URL canonica (nombre visible) sin recargar ni dejar historial duplicado.
+  useEffect(() => {
+    if (!targetAgent) return;
+    const canonico = nombreVisible(targetAgent.nombre);
+    if (!canonico || agentFromUrl === canonico) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("agente", canonico);
+    window.history.replaceState({}, "", url.toString());
+    setAgentFromUrl(canonico);
+  }, [targetAgent, agentFromUrl]);
 
   // Obtener link de referido en runtime via RPC (fallback al JSON estatico)
   useEffect(() => {
