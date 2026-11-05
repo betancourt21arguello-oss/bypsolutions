@@ -136,6 +136,9 @@
 /aitrainer/ /aitrainer/ 200
 /aitrainer/* /aitrainer/:splat 200
 
+# ---------- RANK ----------
+/rank /rank/ 200
+
 # ---------- ROOT ----------
 /* / 200
 

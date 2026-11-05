@@ -46,6 +46,14 @@
   .kv span:first-child{color:var(--mut)}
   .kv span:last-child{font-variant-numeric:tabular-nums}
   .err{color:var(--bad);padding:24px;text-align:center}
+  .warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .warn b{color:#f59e0b;font-weight:700}
+  .warn button{background:#fbbf24;color:#451a03;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:auto}
+  .warn button:hover{background:#fcd34d}
+  .acciones{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
+  .acciones a{text-decoration:none}
+  .acciones button{background:var(--panel);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:10px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px}
+  .acciones button:hover{border-color:var(--acc);background:rgba(94,234,212,.08)}
   .sk{height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#141a23,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
   @keyframes s{to{background-position:-200% 0}}
 </style>
@@ -54,11 +62,21 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>ByP <span>Rank</span></h1>
+      <h1>Rank</h1>
       <div class="sub" id="upd">Cargando…</div>
     </div>
     <div class="live"><span class="dot"></span><span>en vivo</span></div>
   </header>
+  <div id="warn" style="display:none">
+    <b>La API de datos no responde temporalmente.</b>
+    <span>Los datos mostrados pueden estar desactualizados.</span>
+    <button onclick="load()">Reintentar</button>
+  </div>
+  <div class="acciones">
+    <a href="https://partners.trainthemai.com/api/v1/partner/tasks" target="_blank" rel="noopener"><button>Ver tareas</button></a>
+    <a href="https://partners.trainthemai.com/api/v1/partner/roster" target="_blank" rel="noopener"><button>Agregar al roster</button></a>
+    <a href="https://partners.trainthemai.com/api/v1/partner/recordings" target="_blank" rel="noopener"><button>Ver clips</button></a>
+  </div>
   <div id="app"><div class="grid kpis"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div>
 </div>
 <script>
@@ -110,8 +128,6 @@ function render(d) {
         <div class="kv"><span>Tasa de aprobación</span><span>${Math.round(rate <= 1 ? rate * 100 : rate)}%</span></div>
         <div class="kv"><span>Horas rechazadas</span><span>${h(t.rejected_hours)} h</span></div></div>
       <div class="card"><h2>Tarifas y pagos</h2>
-        <div class="kv"><span>Residencial</span><span>${usd(t.split_rates_usd?.residential)} / h</span></div>
-        <div class="kv"><span>Comercial</span><span>${usd(t.split_rates_usd?.commercial)} / h</span></div>
         <div class="kv"><span>Pagos realizados</span><span>${sum.payments_count || 0}</span></div>
         <div class="kv"><span>Último pago</span><span>${esc(last || "—")}</span></div>
         <div class="kv"><span>En revisión (si aprueban)</span><span>${usd(sch.in_review?.usd_if_accepted)}</span></div></div>
@@ -119,14 +135,23 @@ function render(d) {
   </div>`;
 }
 
+let lastData = null;
+
 async function load() {
+  const warn = $("#warn");
   try {
     const r = await fetch("/api/rank-data", { cache: "no-store" });
     const d = await r.json();
     if (!d.ok) throw new Error(d.error);
+    lastData = d;
+    if (warn) warn.style.display = "none";
     render(d);
   } catch (e) {
-    $("#app").innerHTML = `<div class="card err">No se pudo cargar la información (${esc(e.message)}).</div>`;
+    if (warn) {
+      warn.style.display = "";
+      // Si hay datos previos, seguimos mostrándolos; si no, el esqueleto de carga queda.
+      if (lastData) render(lastData);
+    }
   }
 }
 load();
