@@ -186,14 +186,14 @@ export async function inactivarSupervisor(
 }
 
 /**
- * Muestra un toast (se reutiliza el sistema de toasts del portal si existe).
- * Si no hay implementación global, usa window.alert como fallback.
+ * Muestra un toast usando el sistema de toasts del portal.
+ * El componente ToastHost se monta en main.tsx.
  */
 export function showToast(message: string, type: 'success' | 'error' | 'info' = 'success') {
   if (typeof window !== 'undefined' && (window as any).__PORTAL_TOAST__) {
     (window as any).__PORTAL_TOAST__({ type, message });
   } else {
-    window.alert(message);
+    import('../components/ToastHost').then(({ emitToast }) => emitToast(message, type));
   }
 }
 

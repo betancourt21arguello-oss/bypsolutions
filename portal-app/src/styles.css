@@ -393,21 +393,33 @@ html[data-theme="light"] .aurora::after { opacity: .16; }
   font-size: 11px;
   font-weight: 600;
   letter-spacing: .02em;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text-2);
+  transition: all .18s ease;
+  cursor: pointer;
+  white-space: nowrap;
 }
-.chip::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
+.chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
 }
-.chip.green { color: var(--green); background: rgba(52,211,153,.12); }
-.chip.amber { color: var(--amber); background: rgba(251,191,36,.12); }
-.chip.blue  { color: var(--blue);  background: rgba(96,165,250,.12); }
-.chip.rose  { color: var(--accent-2); background: rgba(244,63,94,.13); }
-.chip.slate { color: var(--text-3); background: rgba(150,158,171,.10); }
+.chip.no-underline { text-decoration: none; }
+.chip svg { width: 13px; height: 13px; flex-shrink: 0; }
+.chip.green { color: #34D399; background: rgba(52,211,153,.10); border-color: rgba(52,211,153,.18); }
+.chip.green:hover { border-color: rgba(52,211,153,.35); color: #34D399; }
+.chip.amber { color: #FBBF24; background: rgba(251,191,36,.10); border-color: rgba(251,191,36,.18); }
+.chip.amber:hover { border-color: rgba(251,191,36,.35); color: #FBBF24; }
+.chip.blue  { color: #60A5FA; background: rgba(96,165,250,.10); border-color: rgba(96,165,250,.18); }
+.chip.blue:hover  { border-color: rgba(96,165,250,.35); color: #60A5FA; }
+.chip.rose  { color: #FB7185; background: rgba(251,113,133,.10); border-color: rgba(251,113,133,.18); }
+.chip.rose:hover  { border-color: rgba(251,113,133,.35); color: #FB7185; }
+.chip.slate { color: var(--text-3); background: var(--surface); border-color: var(--border); }
+.chip.slate:hover { border-color: var(--border-strong); color: var(--text); }
+.chip.gray  { color: var(--text-3); background: rgba(150,158,171,.08); border-color: rgba(150,158,171,.14); }
+.chip.gray:hover  { border-color: rgba(150,158,171,.25); color: var(--text); }
 
 /* ============ LOGIN ============ */
 .login-card {
@@ -749,6 +761,65 @@ html[data-theme="light"] .nav button.on { color: #fff; }
 @media (max-width: 560px) {
   .search-row { margin: 8px 0 0; padding: 0 2px; }
   .search-row input { height: 40px; font-size: 15px; } /* iOS no hace zoom al enfocar */
+}
+
+/* ============ TIER SECTION HEADERS (Mi equipo) ============ */
+.tier-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.tier-badge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.tier-badge.tier-badge-violet {
+  background: linear-gradient(135deg, #8B5CF6, #A78BFA);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.tier-badge.tier-badge-rose {
+  background: linear-gradient(135deg, #F43F5E, #FB7185);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.tier-subtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-3);
+  letter-spacing: .02em;
+}
+.tier-count {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+@media (max-width: 560px) {
+  .tier-section-header {
+    padding: 8px 10px;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .tier-badge { font-size: 11px; }
+  .tier-subtitle { display: none; }
 }
 
 /* Pie de la tarjeta de login: declara el denominador. Sin el, "sin login: 3"
@@ -2999,6 +3070,11 @@ html[data-theme="light"] .lead-chips .chip.amber { color: #B45309; background: #
  @keyframes toastOut {
    from { opacity: 1; transform: translateY(0) scale(1); }
    to { opacity: 0; transform: translateY(16px) scale(.94); }
+ }
+
+ @keyframes toast-in {
+   from { opacity: 0; transform: translateX(24px); }
+   to   { opacity: 1; transform: translateX(0); }
  }
 /* ---------------------------------------------------------------------------
    Nombre de comercio como enlace + animacion del portal de detalles.

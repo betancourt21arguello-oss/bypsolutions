@@ -139,9 +139,16 @@
 # ---------- RANK ----------
 # /rank y /rank/ deben servir la pagina real. Sin la regla explicita de /rank/
 # cae en el catch-all ROOT (/* /) y devuelve la landing raiz.
+# Las sub-paginas van ANTES del catch-all: gana la primera regla que coincide.
 /rank /rank/ 200
 /rank/ /rank/ 200
 /rank/index.html /rank/ 200
+/rank/tasks /rank/tasks/ 200
+/rank/tasks/ /rank/tasks/ 200
+/rank/tasks/index.html /rank/tasks/ 200
+/rank/clips /rank/clips/ 200
+/rank/clips/ /rank/clips/ 200
+/rank/clips/index.html /rank/clips/ 200
 /rank/* /rank/ 200
 
 # ---------- ROOSTER (interno) ----------

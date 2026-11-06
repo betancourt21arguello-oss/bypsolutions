@@ -1,9 +1,0 @@
-{
-  "/_global-error/page": "/_global-error",
-  "/_not-found/page": "/_not-found",
-  "/api/certificacion/route": "/api/certificacion",
-  "/api/health/route": "/api/health",
-  "/api/prospects/[id]/route": "/api/prospects/[id]",
-  "/api/prospects/route": "/api/prospects",
-  "/page": "/"
-}

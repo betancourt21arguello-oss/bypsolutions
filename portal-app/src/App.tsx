@@ -640,45 +640,51 @@ function aplicarHorasPeriodo(
   });
 }
 
-function useComisionesEstimadas(
-  asesoresAsignados: AsesorComercialAsignado[],
-  bonusReferidos: BonusReferido[],
-  bonusDisponible: boolean,
-  residencialHoras: number | null
-) {
-  // null = todavía no hay dato de snapshots del mes: no se muestra el bruto.
-  const residencialListo = residencialHoras !== null;
-  const horasResidencial = residencialHoras ?? 0;
-  const montoResidencial = horasResidencial * 0.30;
+function useComisionesRPC(recruiterId: string | undefined, periodo: Periodo) {
+  const [residencial, setResidencial] = useState({ horas: 0, monto: 0 });
+  const [comercial, setComercial] = useState({ horas: 0, monto: 0 });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  // Los supervisores (rol en la tabla `recruiters`) cobran en Comercial desde
-  // la hora 1 a $0.70/h. El umbral de 51 h del bono por referidos NO se les
-  // aplica: ese umbral solo rige para el bono de la empresa referida.
-  const TARIFA_COMERCIAL = 0.70;
-
-  if (bonusDisponible) {
-    const horasComercial = bonusReferidos.reduce((sum, row) => sum + row.horasMes, 0);
-    const montoComercial = horasComercial * TARIFA_COMERCIAL;
-    return { montoResidencial, montoComercial, horasResidencial, horasComercial, residencialListo };
-  }
-
-  const porEmpresa = new Map<string, AsesorComercialAsignado>();
-  for (const a of asesoresAsignados) {
-    const clave = a.empresa_id ?? a.nombre_comercio;
-    const prev = porEmpresa.get(clave);
-    if (!prev || (Number(a.horas_mes) || 0) > (Number(prev.horas_mes) || 0)) {
-      porEmpresa.set(clave, a);
+  useEffect(() => {
+    let cancel = false;
+    if (!recruiterId || !recruiterId.trim()) {
+      setLoading(false);
+      return;
     }
-  }
-  const empresas = [...porEmpresa.values()];
-  const horasComercial = empresas.reduce((sum, a) => {
-    const horas = Number(a.empresa_total_horas ?? a.horas_mes ?? 0) || 0;
-    return sum + horas;
-  }, 0);
-  // Comercial para supervisores: $0.70/h desde la hora 1 (sin umbral de 51 h).
-  const montoComercial = horasComercial * TARIFA_COMERCIAL;
+    setLoading(true);
+    setError('');
+    (async () => {
+      try {
+        const { data: rows, error: rpcError } = await supabase.rpc('get_comisiones_supervisor', {
+          p_supervisor_id: recruiterId.trim(),
+          p_anio: periodo.year,
+          p_mes: periodo.month,
+        });
+        if (cancel) return;
+        if (rpcError) throw rpcError;
+        let resH = 0, resM = 0, comH = 0, comM = 0;
+        for (const r of (rows || []) as any[]) {
+          if (r.linea === 'residencial') {
+            resH = Number(r.horas_total) || 0;
+            resM = Number(r.pago) || 0;
+          } else if (r.linea === 'comercial') {
+            comH = Number(r.horas_total) || 0;
+            comM = Number(r.pago) || 0;
+          }
+        }
+        setResidencial({ horas: resH, monto: resM });
+        setComercial({ horas: comH, monto: comM });
+      } catch (err: any) {
+        if (!cancel) setError(err.message || 'Error al cargar comisiones');
+      } finally {
+        if (!cancel) setLoading(false);
+      }
+    })();
+    return () => { cancel = true; };
+  }, [recruiterId, periodo.year, periodo.month]);
 
-  return { montoResidencial, montoComercial, horasResidencial, horasComercial, residencialListo };
+  return { residencial, comercial, loading, error };
 }
 
 type EstadoAgente = 'inactivo' | 'debe entregar headmount' | 'en proceso' | 'activo';
@@ -1287,6 +1293,9 @@ function EquipoPreview({
     navigator.clipboard.writeText(link).then(() => {
       setCopiedLink(nombre);
       setTimeout(() => setCopiedLink(null), 2000);
+      showToast('Enlace de pago copiado al portapapeles', 'success');
+    }).catch(() => {
+      showToast('No se pudo copiar el enlace', 'error');
     });
   }, []);
 
@@ -1570,17 +1579,16 @@ function EquipoPreview({
       ) : (
         <div>
           {[
-            { key: 'tier1', title: 'Tier 1', members: previewTier1, total: tier1Sorted.length },
-            { key: 'tier2', title: 'Tier 2', members: previewTier2, total: tier2Sorted.length },
+            { key: 'tier2', title: 'Equipo Tier 2', subtitle: 'Train Them AI', members: previewTier2, total: tier2Sorted.length, color: 'violet' },
+            { key: 'tier1', title: 'Equipo EmpowerLink', subtitle: 'Tier 1', members: previewTier1, total: tier1Sorted.length, color: 'rose' },
           ].map((section) => (
             <div key={section.key} className="mb-4 last:mb-0">
-              <div className="flex items-center gap-2 mb-2 px-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="tier-section-header">
+                <span className={`tier-badge tier-badge-${section.color}`}>
                   {section.title}
                 </span>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                  {section.total}
-                </span>
+                <span className="tier-subtitle">{section.subtitle}</span>
+                <span className="tier-count">{section.total}</span>
               </div>
               {section.members.length === 0 ? (
                 <p className="text-xs text-slate-500 px-1 py-2">
@@ -2167,19 +2175,13 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   // Comercio abierto en el portal de detalles (clic en el nombre).
   const [comercioAbierto, setComercioAbierto] = useState<AsesorComercialAsignado | null>(null);
   // Bono por referidos: una fila por empresa referida por este supervisor.
-  const { rows: bonusReferidos, ok: bonusDisponible } = useBonusReferidos(
+  const { rows: bonusReferidos } = useBonusReferidos(
     user.id,
     periodoEsActual ? null : rangoPeriodo(periodo).desde
   );
 
-  const comisiones = useComisionesEstimadas(
-    asesoresAsignados,
-    bonusReferidos,
-    bonusDisponible,
-    horasPeriodo
-      ? horasPeriodo.residencial.reduce((sum, r) => sum + r.horas, 0)
-      : null
-  );
+  // Comisiones estimadas: Tier 1 (daily_podio producción) + Tier 2 (equipo_tier2_daily).
+  const { residencial: comisionRes, comercial: comisionCom, loading: comisionLoading, error: comisionError } = useComisionesRPC(user.id, periodo);
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
@@ -2473,28 +2475,26 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
                 </option>
               ))}
             </select>
-            {horasPeriodoLoading && <span>Cargando…</span>}
+            {comisionLoading && <span>Cargando…</span>}
           </label>
         </div>
-        {horasPeriodoError && (
-          <p className="text-sm text-rose-600">No se pudo cargar el histórico: {horasPeriodoError}</p>
+        {comisionError && (
+          <p className="text-sm text-rose-600">No se pudo cargar el histórico: {comisionError}</p>
         )}
         <div className="comisiones-grid">
           <div className="comision-item">
             <div className="label">Residencial</div>
-            <div className="monto">{comisiones.residencialListo ? `$${comisiones.montoResidencial.toFixed(2)}` : '—'}</div>
+            <div className="monto">{comisionLoading ? '—' : `$${comisionRes.monto.toFixed(2)}`}</div>
             <div className="detalle">
-              {comisiones.residencialListo
-                ? `${comisiones.horasResidencial.toFixed(2)} h × $0.30`
-                : horasPeriodoError
-                  ? 'Sin datos del mes'
-                  : 'Cargando snapshots…'}
+              {comisionLoading
+                ? 'Cargando…'
+                : `${comisionRes.horas.toFixed(2)} h × $0.30`}
             </div>
           </div>
           <div className="comision-item">
             <div className="label">Comercial</div>
-            <div className="monto">${comisiones.montoComercial.toFixed(2)}</div>
-            <div className="detalle">{comisiones.horasComercial.toFixed(2)} h × $0.70 (desde la hora 1)</div>
+            <div className="monto">{comisionLoading ? '—' : `$${comisionCom.monto.toFixed(2)}`}</div>
+            <div className="detalle">{comisionLoading ? 'Cargando…' : `${comisionCom.horas.toFixed(2)} h × $0.70 (desde la hora 1)`}</div>
           </div>
         </div>
       </div>
