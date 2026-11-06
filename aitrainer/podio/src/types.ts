@@ -159,6 +159,8 @@ export interface PodioDiaRow {
   total_equipo_dia: number | null;
   rank_dia: number | null;
   es_provisional: boolean;
+  /** Email del contribuyente (solo en filas Tier 2). Se usa para cruzar con el roster del podio. */
+  email?: string | null;
 }
 
 /**

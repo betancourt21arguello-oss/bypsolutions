@@ -268,4 +268,65 @@ export const fetchAjustesManualesFromSupabase = async (): Promise<AjusteManual[]
   }
 };
 
+/**
+ * Snapshots diarios Tier 2 desde public.equipo_tier2_daily (RPC get_podio_tier2_daily).
+ *
+ * La tabla se alimenta con el cron tier2-sync-cron.sql que llama a la Edge
+ * Function tier2-partner (sync), la cual consulta GET /api/v1/partner/contributors/daily
+ * de Train Them AI y guarda los deltas diarios por email y fecha.
+ *
+ * Las filas se devuelven mapeadas a PodioDiaRow para que el motor de racha
+ * (construirRachaDailyMap) las procese igual que las de Tier 1.
+ *
+ * `approved_hours` es signed (puede ser negativo si QC revierte horas) y es
+ * el delta real del dia: se usa como `horas_del_dia` y `horas_aprobadas_dia`.
+ * `pending_hours` se mapea a `qc_efectivo` para el desglose de QC.
+ *
+ * SECURITY DEFINER en la RPC (migracion 20261105000001): equipo_tier2_daily tiene
+ * RLS habilitado sin policies, asi que se lee via RPC igual que daily_podio.
+ */
+export const fetchTier2DailyPodio = async (
+  dias = DIAS_HISTORIAL_DAILY
+): Promise<PodioDiaRow[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_tier2_daily", { p_dias: dias });
+    if (error) {
+      console.warn("[podio] get_podio_tier2_daily no disponible:", error.message);
+      return [];
+    }
+    const raw = desempaquetarRpc<Record<string, unknown>>(data, "get_podio_tier2_daily");
+    return raw.map((r: Record<string, unknown>) => {
+      const fecha = String(r.fecha || "").slice(0, 10);
+      const approved = numRow(r.approved_hours);
+      const pending = numRow(r.pending_hours);
+      return {
+        nombre: String(r.nombre || ""),
+        email: String(r.email || "").trim().toLowerCase() || null,
+        fecha,
+        horas_del_dia: approved,
+        qc_efectivo: pending,
+        qc_ultima_fecha: null,
+        horas_aprobadas_dia: approved,
+        ventana_14d_calculada: null,
+        dias_produccion_14d: null,
+        mediana_activa_dia: null,
+        mediana_equipo_dia: null,
+        total_equipo_dia: null,
+        rank_dia: null,
+        es_provisional: false,
+      } satisfies PodioDiaRow;
+    });
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar las horas diarias Tier 2:", e);
+    return [];
+  }
+};
+
+function numRow(v: unknown): number {
+  const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
 

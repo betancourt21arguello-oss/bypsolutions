@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, Suspense, lazy } from "react";
 import confetti from "canvas-confetti";
-import { EquipoMember, Recruit, AjusteManual } from "./types";
+import { EquipoMember, Recruit, AjusteManual, PodioDiaRow } from "./types";
 import {
   fetchMembersFromSupabase,
   fetchRecruitsFromSupabase,
@@ -10,6 +10,7 @@ import {
   fetchCalidadFromSupabase,
   cleanupReferrals,
   fetchAjustesManualesFromSupabase,
+  fetchTier2DailyPodio,
 } from "./supabase";
 import { computeReferralStats } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
@@ -108,7 +109,7 @@ export default function App() {
           return [] as Recruit[];
         });
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows] =
+      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows, tier2DailyRows] =
         await Promise.all([
           fetchMembersFromSupabase(),
           recruitsPromise,
@@ -123,12 +124,43 @@ export default function App() {
             setSupabaseDown(true);
             return [] as AjusteManual[];
           }),
+          fetchTier2DailyPodio().catch((err) => {
+            console.warn("[podio] Tier 2 daily no disponible:", err);
+            return [] as PodioDiaRow[];
+          }),
         ]);
 
       // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
       // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
       // Tier 2 y la paga se calcula con las horas de equipo_tier2.
       const unified = mergeTierMembers(liveMembers);
+
+      // Indice email → nombre del podio para cruzar las filas diarias Tier 2
+      // (que vienen con el nombre del roster TTAI) con el nombre que usa Podio.
+      const emailToName = new Map<string, string>();
+      for (const m of unified) {
+        const email = String(m.email || "").trim().toLowerCase();
+        if (email) emailToName.set(email, m.nombre);
+      }
+
+      // Mapea las filas diarias Tier 2 al nombre del podio via email, para que
+      // el motor de racha las agrupe con el mismo nombre que equipo_empowerlink.
+      // Si el email no coincide con ningun miembro, se conserva el nombre
+      // original (el del roster TTAI), que el normalizador de rachaDaily.ts
+      // puede cruzar igual si es la misma persona con distinta capitalizacion.
+      const tier2DailyMapped: PodioDiaRow[] = [];
+      for (const r of tier2DailyRows) {
+        const emailKey = r.email;
+        const podioName = emailKey ? emailToName.get(emailKey) : undefined;
+        tier2DailyMapped.push({
+          ...r,
+          nombre: podioName ?? r.nombre,
+        });
+      }
+
+      // Mezcla Tier 1 + Tier 2 diario. Las filas Tier 2 SOLO existen para
+      // miembros con email (el resto no tendra dato en equipo_tier2_daily).
+      const allDailyRows = [...dailyRows, ...tier2DailyMapped];
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
       const podioMembers = unified.filter(
@@ -169,7 +201,7 @@ export default function App() {
       // lean sin recalcular ni volver a pedir datos.
       const rachaMap = construirRachaDailyMap(
         podioMembers,
-        dailyRows,
+        allDailyRows,
         mesRows,
         semanalRows,
         calidadMap
