@@ -6,10 +6,10 @@
 <meta name="robots" content="noindex">
 <title>Rank · ByP Solutions</title>
 <style>
-  :root{--bg:#07090d;--panel:#0d1117;--line:#1b222c;--tx:#e8edf3;--mut:#7d8896;--acc:#5eead4;--acc2:#7c9cff;--warn:#fbbf24;--bad:#f87171}
+  :root{--bg:#f4f7fb;--panel:#ffffff;--line:#dbe4f0;--tx:#1f2a3a;--mut:#6b7b90;--acc:#5b8def;--acc2:#8fb4f8;--warn:#f5a623;--bad:#e87070}
   *{box-sizing:border-box;margin:0}
   body{background:var(--bg);color:var(--tx);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;
-    background-image:radial-gradient(900px 400px at 85% -10%,rgba(94,234,212,.08),transparent),radial-gradient(700px 400px at -10% 0,rgba(124,156,255,.07),transparent)}
+    background-image:radial-gradient(900px 400px at 85% -10%,rgba(91,141,239,.08),transparent),radial-gradient(700px 400px at -10% 0,rgba(143,180,248,.07),transparent)}
   .wrap{max-width:1080px;margin:0 auto;padding:40px 20px 64px}
   header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:32px}
   h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
@@ -20,7 +20,7 @@
   @keyframes p{50%{opacity:.35}}
   .grid{display:grid;gap:14px}
   .kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:14px}
-  .card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(31,42,58,.06)}
   .lbl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
   .val{font-size:30px;font-weight:600;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
   .val small{font-size:13px;color:var(--mut);font-weight:400;margin-left:4px}
@@ -46,19 +46,19 @@
   .kv span:first-child{color:var(--mut)}
   .kv span:last-child{font-variant-numeric:tabular-nums}
   .err{color:var(--bad);padding:24px;text-align:center}
-  .warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .warn b{color:#f59e0b;font-weight:700}
-  .warn button{background:#fbbf24;color:#451a03;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:auto}
-  .warn button:hover{background:#fcd34d}
+.warn{background:rgba(245,166,35,.12);border:1px solid rgba(245,166,35,.35);color:#b45309;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.warn b{color:#b45309;font-weight:700}
+.warn button{background:#f5a623;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:auto}
+.warn button:hover{background:#f7b84a}
   .acciones{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
   .acciones a{text-decoration:none}
   .acciones button{background:var(--panel);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:10px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px}
   .acciones button:hover{border-color:var(--acc);background:rgba(94,234,212,.08)}
-  .sk{height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#141a23,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
+  .sk{height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#edf1f7,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
   @keyframes s{to{background-position:-200% 0}}
-  .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(4,7,11,.74);backdrop-filter:blur(8px)}
+  .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(31,42,58,.35);backdrop-filter:blur(8px)}
   .modal.on{display:flex}
-  .sheet{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.55);animation:in .18s ease-out}
+  .sheet{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 24px 80px rgba(31,42,58,.18);animation:in .18s ease-out}
   @keyframes in{from{opacity:0;transform:translateY(8px) scale(.98)}}
   .sheet h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
   .sheet .desc{color:var(--mut);font-size:12px;margin:6px 0 0}
@@ -67,13 +67,13 @@
   .iconbtn:hover{color:var(--tx)}
   .field{display:block;margin-top:16px}
   .field span{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
-  .field input{width:100%;background:#0a0f15;border:1px solid var(--line);border-radius:9px;padding:11px 12px;color:var(--tx);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+  .field input{width:100%;background:#f8fafd;border:1px solid var(--line);border-radius:9px;padding:11px 12px;color:var(--tx);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
   .field input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(94,234,212,.1)}
   .sheet .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
   .btn{border:1px solid var(--line);background:transparent;color:var(--tx);border-radius:8px;padding:10px 14px;font-size:12px;cursor:pointer}
   .btn:hover{border-color:var(--mut)}
-  .btn.primary{background:var(--acc);border-color:var(--acc);color:#042421;font-weight:700}
-  .btn.primary:hover{background:#7ff0dc}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn.primary:hover{background:#4a7de0}
   .btn:disabled{opacity:.55;cursor:not-allowed}
   .formmsg{margin-top:14px;font-size:12px;border-radius:8px;padding:9px 11px;display:none}
   .formmsg.ok{display:block;background:rgba(94,234,212,.1);border:1px solid rgba(94,234,212,.35);color:var(--acc)}
