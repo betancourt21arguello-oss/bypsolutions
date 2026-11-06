@@ -357,7 +357,7 @@ export default function App() {
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-amber-900">
               Este informe cubre <strong>{ventana.texto}</strong> (día operativo:{" "}
-              {fechaBonita(fecha)}). El portal de EmpowerLink todavía no ha subido
+              {fechaBonita(fecha)}). El portal de Tier 1 todavía no ha subido
               las horas de ese día
               {informe.captura.ultimaDisponible && (
                 <>
@@ -513,7 +513,7 @@ export default function App() {
         </div>
 
         <footer className="pt-2 text-center text-[10px] text-slate-400">
-          Fuentes: equipo_empowerlink · podio_hoy · v_daily_podio · informe_diario — datos
+          Fuentes: Tier 1 · podio_hoy · v_daily_podio · informe_diario — datos
           leídos {horaCaracas(new Date().toISOString())} —{" "}
           <span className="underline decoration-dotted">aitrainer/informediario</span>
         </footer>

@@ -41,7 +41,7 @@ export default function Step0Cedula({ onNext, onGoToEmail, onError, onBack }: Pr
         if (empowerlinkStatus?.accountCreatedAt) {
           setValidationResult({
             type: 'error',
-            message: 'Esta cédula ya completó el registro en EmpowerLink. Contacte a su supervisor.',
+            message: 'Esta cédula ya completó el registro en Tier 1. Contacte a su supervisor.',
             recruit,
             empowerlinkStatus,
           });
@@ -50,7 +50,7 @@ export default function Step0Cedula({ onNext, onGoToEmail, onError, onBack }: Pr
 
         setValidationResult({
           type: 'exists',
-          message: '? Cédula encontrada. ' + (empowerlinkStatus?.emailSentAt ? 'Correo de confirmación enviado.' : 'Falta completar el registro en EmpowerLink.'),
+          message: '? Cédula encontrada. ' + (empowerlinkStatus?.emailSentAt ? 'Correo de confirmación enviado.' : 'Falta completar el registro en Tier 1.'),
           recruit,
           empowerlinkStatus: empowerlinkStatus ?? undefined,
         });
@@ -168,10 +168,10 @@ export default function Step0Cedula({ onNext, onGoToEmail, onError, onBack }: Pr
                 {validationResult.empowerlinkStatus && (
                   <div className='mt-2 space-y-1'>
                     {validationResult.empowerlinkStatus.accountCreatedAt && (
-                      <p className='text-xs text-green-400'>? Cuenta EmpowerLink creada</p>
+                      <p className='text-xs text-green-400'>? Cuenta Tier 1 creada</p>
                     )}
                     {!validationResult.empowerlinkStatus.accountCreatedAt && (
-                      <p className='text-xs text-amber-400'>? Falta crear cuenta en EmpowerLink</p>
+                      <p className='text-xs text-amber-400'>? Falta crear cuenta en Tier 1</p>
                     )}
                   </div>
                 )}

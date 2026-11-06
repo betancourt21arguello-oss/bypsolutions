@@ -1,4 +1,4 @@
-import { ACTIVITY_MAP } from "./activities";
+import { ACTIVITY_MAP, type ActivityDef } from "./activities";
 
 export interface PlanSlot {
   time: string; // "7:00 AM"
@@ -257,12 +257,21 @@ export interface PlanInput {
   avgDuration: number; // minutos por clip
   dailyHours: number;
   days: number[]; // índices de día JS (0=Dom)
+  /** Catálogo activo (API del rank). Si falta, se usa el catálogo local. */
+  activities?: ActivityDef[];
 }
 
 export function generatePlan(input: PlanInput): WeekPlan {
-  const { activityIds, avgDuration, dailyHours, days } = input;
-  const validIds = activityIds.filter((id) => ACTIVITY_MAP[id]);
-  const safeIds = validIds.length > 0 ? validIds : [8, 25, 50, 48, 18, 39];
+  const { activityIds, avgDuration, dailyHours, days, activities } = input;
+  // El catálogo puede venir del API del rank (IDs dinámicos), no solo del local.
+  const activityMap: Record<number, ActivityDef> = activities?.length
+    ? Object.fromEntries(activities.map((a) => [a.id, a]))
+    : ACTIVITY_MAP;
+  const validIds = activityIds.filter((id) => activityMap[id]);
+  const fallbackIds = activities?.length
+    ? activities.slice(0, 6).map((a) => a.id)
+    : [8, 25, 50, 48, 18, 39];
+  const safeIds = validIds.length > 0 ? validIds : fallbackIds;
 
   const rawSlots = Math.round((Math.max(1, dailyHours) * 60) / Math.max(1, avgDuration));
   const slotsPerDay = Math.min(32, Math.max(1, rawSlots));
@@ -283,7 +292,8 @@ export function generatePlan(input: PlanInput): WeekPlan {
         candidate = pool[(i + 1) % pool.length];
       }
       prevId = candidate;
-      const act = ACTIVITY_MAP[candidate];
+      const act = activityMap[candidate];
+      if (!act) continue;
       const start = cursor;
       const end = cursor + avgDuration;
       slots.push({

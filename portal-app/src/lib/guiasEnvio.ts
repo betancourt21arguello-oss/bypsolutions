@@ -9,8 +9,17 @@
  * hoja" es mejor que degradar a una lista vacía, que parece un error.
  */
 
-const GAS_URL = import.meta.env.VITE_GUIAS_GAS_URL || '';
-const GAS_TOKEN = import.meta.env.VITE_GUIAS_GAS_TOKEN || '';
+/**
+ * Las variables de entorno se inyectan en build time. Cloudflare Pages no las
+ * tiene configuradas para este mini programa, así que se dejan los valores
+ * canónicos como respaldo: sin ellos el portal quedaba mostrando "no configurado"
+ * aunque el GAS estuviera publicado y funcionando.
+ */
+const GAS_URL =
+  import.meta.env.VITE_GUIAS_GAS_URL ||
+  'https://script.google.com/macros/s/AKfycbxlWAgnwqtwPb929m99sJJ-cx5mRQfRwf6Ic7u9S9_kZaqpXZXqmpgTS-UGdZwD7Dzn3w/exec';
+const GAS_TOKEN =
+  import.meta.env.VITE_GUIAS_GAS_TOKEN || 'guias-envio-byp-2026-10-06-a8f3c2e1d9b4';
 
 /**
  * Enlace directo al tab, para cuando no hay GAS configurado.
@@ -35,8 +44,6 @@ export interface GuiaEnvio {
   reclutador: string;
   comentario: string;
   recibido: boolean;
-  /** Si la columna J (ocultar) es "Si", no se muestra en el portal. */
-  ocultar: boolean;
 }
 
 export function hayGasConfigurado(): boolean {
@@ -120,7 +127,6 @@ function normalizar(f: any): GuiaEnvio {
     reclutador: String(f.reclutador ?? ''),
     comentario: String(f.comentario ?? ''),
     recibido: f.recibido === true,
-    ocultar: f.ocultar === true,
   };
 }
 
@@ -142,7 +148,6 @@ async function escribir(fila: number, cuerpo: Record<string, unknown>): Promise<
 export async function marcarRecibido(fila: number, recibido: boolean): Promise<GuiaEnvio> {
   return escribir(fila, {
     recibido: recibido ? 'SI' : '',
-    ocultar: recibido ? 'SI' : '',
   });
 }
 

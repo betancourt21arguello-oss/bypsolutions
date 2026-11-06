@@ -311,7 +311,7 @@ export default function ReportModal({
             )}
 
             <p className="border-t border-slate-100 pt-3 text-[10px] text-slate-400">
-              Fuentes: equipo_empowerlink (patrón), podio_hoy (horas de hoy), v_daily_podio
+              Fuentes: Tier 1 (patrón), podio_hoy (horas de hoy), v_daily_podio
               (horas de la semana) e informe_diario (check-ins y justificaciones). Entran
               los agentes con head_mount “entregado” y estado distinto de inactivo / debe
               entregar headmount: {kpis.total} de {kpis.rosterTotal}.

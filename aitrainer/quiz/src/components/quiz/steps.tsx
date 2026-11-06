@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ACTIVITIES, CATEGORIES, type CategoryKey } from "@/lib/activities";
+import type { ActivityDef, CategoryDef } from "@/lib/activities";
 import type { PhoneChoice } from "@/lib/device-check";
 import type { WeekPlan } from "@/lib/schedule";
 import { calcEarnings, formatMinutes, RATE_TIERS } from "@/lib/schedule";
@@ -852,22 +852,37 @@ export function ActivitiesStep({
   selected,
   onToggle,
   onToggleCategory,
+  activities,
+  categories,
+  loading,
+  error,
+  onRetry,
 }: {
   selected: number[];
   onToggle: (id: number) => void;
-  onToggleCategory: (cat: CategoryKey, ids: number[]) => void;
+  onToggleCategory: (cat: string, ids: number[]) => void;
+  activities: ActivityDef[];
+  categories: CategoryDef[];
+  loading?: boolean;
+  error?: boolean;
+  onRetry?: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const categoryMeta = useMemo(
+    () => new Map(categories.map((c) => [c.key, c])),
+    [categories],
+  );
   const byCategory = useMemo(() => {
-    const map = new Map<CategoryKey, typeof ACTIVITIES>();
-    for (const c of CATEGORIES) map.set(c.key, []);
-    for (const a of ACTIVITIES) {
-      if (!query || a.name.toLowerCase().includes(query.toLowerCase())) {
-        map.get(a.category)!.push(a);
-      }
+    const q = query.trim().toLowerCase();
+    const map = new Map<string, ActivityDef[]>();
+    for (const c of categories) map.set(c.key, []);
+    for (const a of activities) {
+      if (q && !a.name.toLowerCase().includes(q)) continue;
+      if (!map.has(a.category)) map.set(a.category, []);
+      map.get(a.category)!.push(a);
     }
     return map;
-  }, [query]);
+  }, [activities, categories, query]);
 
   return (
     <StepShell
@@ -882,6 +897,22 @@ export function ActivitiesStep({
         actividades marques, más variada será tu semana y más fácil será sostener el ritmo sin
         aburrirte.
       </div>
+      {error && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
+          <span>
+            ⚠️ No pudimos cargar la lista de tareas en vivo desde el rank. Estás viendo el catálogo
+            local.
+          </span>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="ml-auto rounded-lg bg-amber-300 px-3 py-1.5 text-[11px] font-bold text-amber-900 transition hover:bg-amber-400"
+            >
+              Reintentar
+            </button>
+          )}
+        </div>
+      )}
       <div className="mb-4 flex items-center justify-between gap-3">
         <input
           value={query}
@@ -893,47 +924,54 @@ export function ActivitiesStep({
           {selected.length} ✓
         </span>
       </div>
-
-      <div className="max-h-[420px] space-y-4 overflow-y-auto pr-1">
-        {CATEGORIES.map((cat) => {
-          const acts = byCategory.get(cat.key) ?? [];
-          if (acts.length === 0) return null;
-          const allIn = acts.every((a) => selected.includes(a.id));
-          return (
-            <div key={cat.key}>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  {cat.emoji} {cat.label}
-                </p>
-                <button
-                  onClick={() => onToggleCategory(cat.key, acts.map((a) => a.id))}
-                  className="text-xs font-bold text-sky-600 hover:underline"
-                >
-                  {allIn ? "Quitar todas" : "Todas"}
-                </button>
+      {loading && activities.length === 0 ? (
+        <div className="space-y-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-10 animate-pulse rounded-xl bg-slate-100" />
+          ))}
+        </div>
+      ) : (
+        <div className="max-h-[420px] space-y-4 overflow-y-auto pr-1">
+          {[...byCategory.entries()].map(([key, acts]) => {
+            if (acts.length === 0) return null;
+            const cat = categoryMeta.get(key) ?? { key, label: key, emoji: "🎬" };
+            const allIn = acts.every((a) => selected.includes(a.id));
+            return (
+              <div key={key}>
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    {cat.emoji} {cat.label}
+                  </p>
+                  <button
+                    onClick={() => onToggleCategory(cat.key, acts.map((a) => a.id))}
+                    className="text-xs font-bold text-sky-600 hover:underline"
+                  >
+                    {allIn ? "Quitar todas" : "Todas"}
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {acts.map((a) => {
+                    const on = selected.includes(a.id);
+                    return (
+                      <button
+                        key={a.id}
+                        onClick={() => onToggle(a.id)}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          on
+                            ? "border-sky-400 bg-sky-100 text-sky-700"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                        }`}
+                      >
+                        {a.emoji} {a.name}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {acts.map((a) => {
-                  const on = selected.includes(a.id);
-                  return (
-                    <button
-                      key={a.id}
-                      onClick={() => onToggle(a.id)}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                        on
-                          ? "border-sky-400 bg-sky-100 text-sky-700"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                      }`}
-                    >
-                      {a.emoji} {a.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {selected.length > 0 && selected.length < 4 && (
         <p className="mt-3 text-xs font-semibold text-amber-600">

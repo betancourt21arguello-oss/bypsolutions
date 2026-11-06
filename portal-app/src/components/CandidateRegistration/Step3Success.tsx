@@ -28,13 +28,13 @@ export default function Step3Success({ recruitId: _recruitId, onBack }: Props) {
       <div className='text-5xl mb-4'>?</div>
       <h2 className='text-xl font-bold mb-2'>¡Todo listo!</h2>
       <p className='text-sm mb-6 text-slate-400'>
-        Tu solicitud quedó registrada. Ahora debes completar tu registro en EmpowerLink para crear tu cuenta.
+        Tu solicitud quedó registrada. Ahora debes completar tu registro en Tier 1 para crear tu cuenta.
       </p>
 
       <div className='mb-6 p-4 rounded-xl bg-rose-400/10 border border-rose-400/20 text-left'>
         <p className='text-sm font-medium mb-2'>Siguiente paso:</p>
         <p className='text-xs text-slate-400 mb-3'>
-          Abre el siguiente enlace en tu navegador para crear tu cuenta de EmpowerLink:
+          Abre el siguiente enlace en tu navegador para crear tu cuenta de Tier 1:
         </p>
         <div className='flex items-center gap-2'>
           <input
@@ -57,7 +57,7 @@ export default function Step3Success({ recruitId: _recruitId, onBack }: Props) {
           rel='noreferrer'
           className='btn-primary mt-3 w-full text-sm'
         >
-          Abrir EmpowerLink <ExternalLink className='w-4 h-4' />
+          Abrir Tier 1 <ExternalLink className='w-4 h-4' />
         </a>
       </div>
 
@@ -65,7 +65,7 @@ export default function Step3Success({ recruitId: _recruitId, onBack }: Props) {
         <p>?? <strong>Importante:</strong></p>
         <ul className='list-disc list-inside space-y-1'>
           <li>Guarda este enlace para acceder a tu cuenta</li>
-          <li>Completa el formulario de registro en EmpowerLink</li>
+          <li>Completa el formulario de registro en Tier 1</li>
           <li>Revisa tu correo para confirmar la cuenta</li>
           <li>Completa la capacitación, examen y firma</li>
         </ul>

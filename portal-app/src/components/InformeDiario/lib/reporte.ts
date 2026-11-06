@@ -200,7 +200,7 @@ export function reporteWhatsApp(datos: DatosReporte): string {
     L.push("");
   }
   L.push(
-    `🔎 _Fuente: equipo_empowerlink + daily_podio (horas de ${ventanaTexto}) + informe_diario${
+    `🔎 _Fuente: Tier 1 + daily_podio (horas de ${ventanaTexto}) + informe_diario${
       kpis.minuteOk ? " + minute_scrapper" : ""
     }. Generado ${horaCaracas(generado.toISOString()).replace(/\.$/, "")}._`
   );

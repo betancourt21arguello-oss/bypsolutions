@@ -1,0 +1,163 @@
+﻿# ============================================================
+# ByP Solutions - Redirect Rules Simplificados
+# ============================================================
+
+# ---------- INVOICE ----------
+/invoice/* /invoice/ 200
+
+# ---------- TRACK ----------
+/track/* /track/ 200
+
+# ---------- CRM PORTAL (Cliente) ----------
+/crm/* /crm/ 200
+
+# ---------- AITRAINER - CRM Reclutadores ----------
+# Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
+/aitrainer/crm/assets/* /aitrainer/crm/assets/:splat 200
+# SPA fallback: todo lo demás redirige a index.html
+/aitrainer/crm/* /aitrainer/crm/ 200
+
+# ---------- AITRAINER - Reclutador (Next.js export) ----------
+/aitrainer/reclutador/* /aitrainer/reclutador/ 200
+
+# ---------- MEDIA (assets estáticos) ----------
+/aitrainer/media/* /aitrainer/media/:splat 200
+# Imagenes del sitio (logo del portal QA, etc.). Sin regla explicita, el
+# catch-all ROOT del final las sustituye por la landing y el logo no carga.
+/img/* /img/:splat 200
+/favicon.ico /favicon.ico 200
+
+# ---------- PORTAL APP (Reclutadores) ----------
+# Sirve archivos estáticos directamente (JS, CSS, imágenes, etc.)
+/portal-app/manifest.webmanifest /portal-app/manifest.webmanifest 200
+/portal-app/sw.js /portal-app/sw.js 200
+/portal-app/favicon.ico /portal-app/favicon.ico 200
+/portal-app/logo.png /portal-app/logo.png 200
+/portal-app /portal-app/ 200
+/portal-app/assets/* /portal-app/assets/:splat 200
+/portal-app/icons/* /portal-app/icons/:splat 200
+/portal-app/materials/* /portal-app/materials/:splat 200
+
+# El portal-app es una SPA sin router: toda subruta cae en su index.html.
+# Sin esto /portal-app/<algo> da 404 en vez de abrir el portal.
+/portal-app/* /portal-app/ 200
+
+# ---------- AITRAINER - APPLY FORM ----------
+# version.json debe servirse como archivo real: autoUpdate.ts lo pide en cada
+# acceso para detectar builds nuevos. Sin esta regla, el catch-all del apply
+# podria devolver el index.html y el auto-update nunca veria el build publicado.
+/aitrainer/apply/version.json /aitrainer/apply/version.json 200
+/aitrainer/apply/* /aitrainer/apply/ 200
+
+# ---------- AITRAINER - REGISTRO TIER 2 ----------
+# Destino CARPETA (no index.html): Cloudflare descarta como bucle infinito las
+# reglas 200 cuyo destino termina en .html y la subruta caeria en el catch-all.
+/aitrainer/registro /aitrainer/registro/ 301
+/aitrainer/registro/* /aitrainer/registro/ 200
+
+# ---------- AITRAINER - INFORME DIARIO ----------
+/aitrainer/informediario/* /aitrainer/informediario/ 200
+
+# ---------- AITRAINER - PODIO ----------
+# El build de podio emite JS/CSS con hash en /aitrainer/podio/assets/.
+# Los assets existen como archivos reales en dist/aitrainer/podio/assets/, asi
+# que Cloudflare Pages los sirve como estatico sin necesitar una regla de
+# redirect. No se anade ninguna para ellos a proposito: una regla con splat
+# convertia un asset inexistente en un 200 con el HTML de la landing.
+#
+# Enlace heredado: el panel de empresas vive en /aitrainer/empresas/, no bajo
+# el podio. Se redirige (301) conservando la query, p.ej. ?asesor=frank.
+# Debe ir ANTES de la regla SPA de podio: gana la primera regla que coincide.
+/aitrainer/podio/empresas /aitrainer/empresas/ 301
+/aitrainer/podio/empresas/* /aitrainer/empresas/ 301
+
+/aitrainer/podio/assets/* /aitrainer/podio/assets/:splat 200
+/aitrainer/podio/sw.js /aitrainer/podio/sw.js 200
+/aitrainer/podio/version.json /aitrainer/podio/version.json 200
+/aitrainer/podio/favicon.ico /aitrainer/podio/favicon.ico 200
+/aitrainer/podio/logo.webp /aitrainer/podio/logo.webp 200
+
+# SPA: cualquier subruta de podio (leaderboard, duel, etc.) sirve el index de
+# podio, no el index raiz del sitio.
+#
+# El destino debe ser la CARPETA ("/aitrainer/podio/"), no
+# "/aitrainer/podio/index.html": Cloudflare Pages descarta como "infinite loop"
+# toda regla 200 cuyo destino termine en /index.html o .html, y entonces la
+# subruta cae en el catch-all y devuelve la landing raiz.
+/aitrainer/podio/* /aitrainer/podio/ 200
+
+# ---------- AITRAINER - EMPRESAS (asesores comerciales) ----------
+# El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank
+/aitrainer/empresas/* /aitrainer/empresas/ 200
+
+# ---------- AITRAINER - FORM ----------
+/form/* /form/ 200
+
+# ---------- INGRESO (Oferta Laboral) ----------
+/ingreso /ingreso/ 200
+/ingreso/* /ingreso/ 200
+
+# ---------- FIREBASEAI (portal de datos Minute) ----------
+# Assets estaticos del portal y datos generados por el colector
+/firebaseai/data/* /firebaseai/data/:splat 200
+/firebaseai/app.js /firebaseai/app.js 200
+# Fallback: cualquier otra ruta del portal sirve el index
+/firebaseai /firebaseai/ 200
+/firebaseai/* /firebaseai/ 200
+
+# ---------- QA MINUTE (portal de revision) ----------
+# La UI es estatica en /qa/ y la API es la Pages Function /qa/api/*.
+/QA /qa/ 301
+/QA/* /qa/:splat 301
+/qa /qa/ 301
+# Los archivos reales del portal necesitan regla propia: el catch-all ROOT del
+# final reescribe cualquier ruta a la landing (por eso /qa/ mostraba la home).
+/qa/app.js /qa/app.js 200
+/qa/styles.css /qa/styles.css 200
+# Portal admin (gestion de tokens) en /qa/admin/.
+/qa/admin/app.js /qa/admin/app.js 200
+# Sin la barra final, los assets relativos se resuelven contra /qa/ y el
+# admin carga la app de cuenta o /styles.css. Redirigir al canonico.
+/qa/admin /qa/admin/ 301
+/qa/admin/* /qa/admin/ 200
+# UI del portal: sirve el archivo real si existe (app.js, styles.css...) y
+# /qa/ cae en su index.html. Debe ir despues de las reglas de /qa/admin/.
+/qa/* /qa/:splat 200
+
+# ---------- AITRAINER (Guía del Operador POV) ----------
+# Antes no habia regla y /aitrainer/ (p.ej. links de referido "?r003") caia en
+# el catch-all ROOT, sirviendo la landing raiz en vez de la Guia del Operador,
+# que es quien lee los codigos de referido. Igual que en el resto del archivo:
+# primero las reglas especificas de sub-apps (media, crm, reclutador, podio,
+# informediario, empresas...) que YA pasaron arriba, y aqui el resto: sirve el
+# archivo real si existe (quiz, entrena-la-ia-hoy, assets de sub-apps...) via
+# splat a si mismo, y la raiz /aitrainer/ cae en la Guia del Operador.
+/aitrainer /aitrainer/ 200
+/aitrainer/ /aitrainer/ 200
+/aitrainer/* /aitrainer/:splat 200
+
+# ---------- RANK ----------
+# /rank y /rank/ deben servir la pagina real. Sin la regla explicita de /rank/
+# cae en el catch-all ROOT (/* /) y devuelve la landing raiz.
+# Las sub-paginas van ANTES del catch-all: gana la primera regla que coincide.
+/rank /rank/ 200
+/rank/ /rank/ 200
+/rank/index.html /rank/ 200
+/rank/tasks /rank/tasks/ 200
+/rank/tasks/ /rank/tasks/ 200
+/rank/tasks/index.html /rank/tasks/ 200
+/rank/clips /rank/clips/ 200
+/rank/clips/ /rank/clips/ 200
+/rank/clips/index.html /rank/clips/ 200
+/rank/* /rank/ 200
+
+# ---------- ROOSTER (interno) ----------
+# La UI es estatica y la API vive en la Pages Function /rooster/api/*.
+# No se agrega /rooster/* como catch-all: las rutas de la API deben llegar a
+# la Function, no reescribirse al index de la pagina.
+/rooster /rooster/ 301
+/rooster/ /rooster/ 200
+
+# ---------- ROOT ----------
+/* / 200
+

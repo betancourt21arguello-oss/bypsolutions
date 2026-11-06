@@ -6,7 +6,7 @@
  * es otro dominio y otra hoja.
  *
  * Por que un Apps Script y no gviz / export CSV:
- *   1. La columna F es un HYPERLINK. `gviz` y `export?format=csv` devuelven el
+ *   1. La columna H es un HYPERLINK. `gviz` y `export?format=csv` devuelven el
  *      TEXTO de la celda ("Rastrear Envío" / "No encontrado en DB"), nunca el
  *      destino. Sin getRichTextValues() el front no puede abrir el link de Zoom.
  *   2. Compartir la hoja como editor NO habilita escritura desde el navegador:
@@ -22,14 +22,19 @@
  * "cualquiera, anónimo", y sin token sería un endpoint abierto para siempre.
  *
  * ---------------------------------------------------------------------------
- * VERIFICADO EN VIVO (2026-10-01) contra la hoja, no asumido:
- *   - 9 columnas y 68 filas de datos. Encabezados:
+ * VERIFICADO EN VIVO (2026-11-06) contra la hoja, no asumido:
+ *   - 10 columnas y 94 filas de datos. Encabezados:
  *     A Nombre · B Cedula · C Celular · D Guia · E Oficina de zoom ·
- *     F link de zoom · G Reclutador · H comentarios · I Recibido?
+ *     F Reclutador · G Column 11 · H Column 10 (link de zoom) ·
+ *     I comentarios · J Recibido?
+ *   - El orden real importa: al insertar la columna F (Reclutador), las
+ *     columnas de link, comentario y recibido corrieron una posición a la
+ *     derecha. Leerlas con el mapeo viejo ocultaba las guías recibidas y
+ *     escribía los comentarios encima del link.
  *   - El ID canónico es `1ezbA9CHXicd8oBzYzsFjy8FV7slckxuv-tGvEa2Hux8`, con
  *     j MINÚSCULA en "Fjy8". Con "FJy8" en mayúscula Google responde 404, que
  *     parece un problema de permisos y hace perder horas.
- *   - La columna F en `export?format=csv` y en `gviz` devuelve el TEXTO de la
+ *   - La columna H en `export?format=csv` y en `gviz` devuelve el TEXTO de la
  *     celda ("Rastrear Envío" / "No encontrado en DB"), nunca el destino del
  *     HYPERLINK. Confirmado: hace falta leer la fórmula celda a celda.
  *   - `export?format=csv` responde 200 con `Access-Control-Allow-Origin: *`, así
@@ -49,11 +54,10 @@ var COL_CEDULA = 2;
 var COL_CELULAR = 3;
 var COL_GUIA = 4;
 var COL_OFICINA = 5;
-var COL_RECLUTADOR = 6;  // Columna F
-var COL_LINK_ZOOM = 7;   // Columna G
-var COL_COMENTARIO = 8;  // Columna H
-var COL_RECIBIDO = 9;    // Columna I
-var COL_OCULTAR = 10;    // Columna J
+var COL_RECLUTADOR = 6;   // Columna F
+var COL_LINK_ZOOM = 8;    // Columna H (texto/enlace "Rastrear Envío")
+var COL_COMENTARIO = 9;   // Columna I
+var COL_RECIBIDO = 10;    // Columna J
 var ULTIMA_COLUMNA = 10;
 
 var RECIBIDO_SI = 'SI';
@@ -84,9 +88,9 @@ function texto_(v) {
 }
 
 /**
- * Resuelve la URL de una celda de la columna F.
+ * Resuelve la URL de una celda de la columna H.
  *
- * La columna F es un HYPERLINK, y un HYPERLINK en Apps Script NO es un
+ * La columna H es un HYPERLINK, y un HYPERLINK en Apps Script NO es un
  * RichTextValue: es una celda con formula, asi que la URL vive en el texto de
  * la formula (=HYPERLINK("https://…","Rastrear Envío")). Por eso se mira
  * primero getFormula() y solo después getRichTextValue(): si algún día alguien
@@ -112,7 +116,6 @@ function linkDeCelda_(celda) {
 
 function leerFila_(fila, valores, indice, linkZoom) {
   var recibido = texto_(valores[COL_RECIBIDO - 1]).toUpperCase();
-  var ocultar = texto_(valores[COL_OCULTAR - 1]).toUpperCase();
   return {
     fila: fila,
     nombre: texto_(valores[COL_NOMBRE - 1]),
@@ -123,8 +126,7 @@ function leerFila_(fila, valores, indice, linkZoom) {
     linkZoom: linkZoom || '',
     reclutador: texto_(valores[COL_RECLUTADOR - 1]),
     comentario: texto_(valores[COL_COMENTARIO - 1]),
-    recibido: recibido === RECIBIDO_SI,
-    ocultar: ocultar === 'SI'
+    recibido: recibido === RECIBIDO_SI
   };
 }
 
@@ -196,7 +198,7 @@ function doGet(e) {
 }
 
 /**
- * Escritura de H (comentario) e I (recibido), celda a celda y SOLO si vienen
+ * Escritura de I (comentario) y J (recibido), celda a celda y SOLO si vienen
  * en el cuerpo: la hoja la edita gente a mano y un setValues por rango con un
  * getValues viejo pisaría lo que otro escribió entre la lectura y la escritura.
  */
@@ -220,7 +222,7 @@ function doPost(e) {
 
   var fila = cuerpo.fila;
   // Sin estas dos guardas, alguien que pase fila: 1 sobrescribe los
-  // encabezados A1:I1 y la hoja deja de tener sentido para siempre.
+  // encabezados A1:J1 y la hoja deja de tener sentido para siempre.
   if (
     typeof fila !== 'number' ||
     !isFinite(fila) ||
@@ -233,9 +235,8 @@ function doPost(e) {
 
   var escribeI = Object.prototype.hasOwnProperty.call(cuerpo, 'recibido');
   var escribeH = Object.prototype.hasOwnProperty.call(cuerpo, 'comentario');
-  var escribeJ = Object.prototype.hasOwnProperty.call(cuerpo, 'ocultar');
 
-  if (!escribeI && !escribeH && !escribeJ) {
+  if (!escribeI && !escribeH) {
     return json_({ ok: false, error: 'nada que escribir' });
   }
 
@@ -255,22 +256,12 @@ function doPost(e) {
     comentario = c.slice(0, MAX_COMENTARIO);
   }
 
-  var ocultar = null;
-  if (escribeJ) {
-    var o = cuerpo.ocultar === null ? '' : String(cuerpo.ocultar);
-    if (o !== RECIBIDO_SI && o !== '') {
-      return json_({ ok: false, error: 'ocultar invalido' });
-    }
-    ocultar = o;
-  }
-
   // Dos personas marcando a la vez no deben pisarse.
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     if (recibido !== null) hoja.getRange(fila, COL_RECIBIDO).setValue(recibido);
     if (comentario !== null) hoja.getRange(fila, COL_COMENTARIO).setValue(comentario);
-    if (ocultar !== null) hoja.getRange(fila, COL_OCULTAR).setValue(ocultar);
   } finally {
     lock.releaseLock();
   }
@@ -280,7 +271,6 @@ function doPost(e) {
   var actualizada = leerFila_(fila, filaLeida, 0, leerLinks_(hoja, fila, 1)[0]);
   if (comentario !== null) actualizada.comentario = comentario;
   if (recibido !== null) actualizada.recibido = recibido === RECIBIDO_SI;
-  if (ocultar !== null) actualizada.ocultar = ocultar === RECIBIDO_SI;
 
   return json_({ ok: true, fila: actualizada });
 }

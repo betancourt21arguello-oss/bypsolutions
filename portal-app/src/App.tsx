@@ -3,7 +3,7 @@ import CandidateRegistration from './components/CandidateRegistration/CandidateR
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
-import { useBonusReferidos, type BonusReferido } from './hooks/useBonusReferidos';
+import { useBonusReferidos } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
 import ReferralBonusDashboard from './components/ReferralBonusDashboard';
 import {
@@ -1579,15 +1579,15 @@ function EquipoPreview({
       ) : (
         <div>
           {[
-            { key: 'tier2', title: 'Equipo Tier 2', subtitle: 'Train Them AI', members: previewTier2, total: tier2Sorted.length, color: 'violet' },
-            { key: 'tier1', title: 'Equipo EmpowerLink', subtitle: 'Tier 1', members: previewTier1, total: tier1Sorted.length, color: 'rose' },
+            { key: 'tier2', title: 'Equipo Tier 2', subtitle: '', members: previewTier2, total: tier2Sorted.length, color: 'violet' },
+            { key: 'tier1', title: 'Equipo Tier 1', subtitle: '', members: previewTier1, total: tier1Sorted.length, color: 'rose' },
           ].map((section) => (
             <div key={section.key} className="mb-4 last:mb-0">
               <div className="tier-section-header">
                 <span className={`tier-badge tier-badge-${section.color}`}>
                   {section.title}
                 </span>
-                <span className="tier-subtitle">{section.subtitle}</span>
+                {section.subtitle && <span className="tier-subtitle">{section.subtitle}</span>}
                 <span className="tier-count">{section.total}</span>
               </div>
               {section.members.length === 0 ? (
@@ -1978,7 +1978,7 @@ function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string;
       <div className="panel-head flex items-center justify-between mb-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900 mb-1">
-            Feedback de calidad — EmpowerLink
+            Feedback de calidad — Tier 1
           </h3>
           <p className="text-xs text-slate-500">
             Alertas de calidad de tu equipo pendientes de notificar
@@ -2163,8 +2163,6 @@ function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }
   const periodos = useMemo(() => listaPeriodos(12), []);
   const {
     data: horasPeriodo,
-    loading: horasPeriodoLoading,
-    error: horasPeriodoError,
     actual: periodoEsActual,
   } = useHorasPeriodo(user.id, periodo);
   const asesoresAsignados = useMemo(
@@ -4420,7 +4418,7 @@ function GlobalSection() {
             <EmptyState
               icon="🌍"
               title="Sin agentes en el tracker"
-              description="Aún no hay miembros registrados en equipo_empowerlink."
+              description="Aún no hay miembros registrados en el Tier 1."
             />
           ) : (
             <EmptyState

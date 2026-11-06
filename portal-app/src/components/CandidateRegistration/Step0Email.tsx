@@ -170,10 +170,10 @@ export default function Step0Email({ nacionalidad, cedula, onNext, onBack, onErr
                 {result.empowerlinkStatus && (
                   <div className='mt-2 space-y-1'>
                     {result.empowerlinkStatus.accountCreatedAt && (
-                      <p className='text-xs text-green-400'>? Cuenta EmpowerLink creada</p>
+                      <p className='text-xs text-green-400'>? Cuenta Tier 1 creada</p>
                     )}
                     {!result.empowerlinkStatus.accountCreatedAt && (
-                      <p className='text-xs text-amber-400'>? Falta crear cuenta en EmpowerLink</p>
+                      <p className='text-xs text-amber-400'>? Falta crear cuenta en Tier 1</p>
                     )}
                   </div>
                 )}

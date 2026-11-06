@@ -90,19 +90,17 @@ export default function MaterialesGuias() {
   const visibles = useMemo(() => {
     const q = normalizarNombre(busqueda.trim());
     const filtradas = guias
-      .filter((g) => !g.ocultar)
       .filter((g) => guiaVisibleParaUsuario(g.reclutador, userId))
+      .filter((g) => verRecibidos || !g.recibido)
       .filter((g) => coincide(g, q));
     // Pendientes primero; dentro de cada grupo, alfabético es.
     return filtradas.sort((a, b) => {
       if (a.recibido !== b.recibido) return a.recibido ? 1 : -1;
       return a.nombre.localeCompare(b.nombre, 'es');
     });
-  }, [guias, busqueda, coincide, userId]);
+  }, [guias, busqueda, coincide, userId, verRecibidos]);
 
-  const guiasVisibles = guias.filter(
-    (g) => !g.ocultar && guiaVisibleParaUsuario(g.reclutador, userId)
-  );
+  const guiasVisibles = guias.filter((g) => guiaVisibleParaUsuario(g.reclutador, userId));
   const pendientes = guiasVisibles.filter((g) => !g.recibido).length;
   const total = guiasVisibles.length;
 
@@ -260,7 +258,11 @@ export default function MaterialesGuias() {
             ? 'La hoja no tiene guías cargadas todavía.'
             : guiasVisibles.length === 0
               ? 'No tienes guías asignadas.'
-              : 'Ninguna guía coincide con la búsqueda.'}
+              : !verRecibidos && pendientes === 0
+                ? 'Todas tus guías ya están recibidas. Activa "Mostrar los recibidos" para verlas.'
+                : busqueda
+                  ? 'Ninguna guía coincide con la búsqueda.'
+                  : 'No hay guías pendientes.'}
         </p>
       )}
 

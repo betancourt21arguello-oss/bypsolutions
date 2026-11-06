@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import NoAplica from "@/components/quiz/no-aplica";
 import ScheduleView from "@/components/quiz/schedule-view";
 import {
@@ -18,7 +18,8 @@ import {
   YesNoStep,
   type LeadContact,
 } from "@/components/quiz/steps";
-import type { CategoryKey } from "@/lib/activities";
+import { ACTIVITIES, CATEGORIES, type ActivityDef, type CategoryDef } from "@/lib/activities";
+import { fetchRankActivities, type RankCatalogResult } from "@/lib/rank-tasks";
 import {
   construirRegistro,
   detectEquipo,
@@ -126,6 +127,35 @@ export default function QuizApp() {
   const [guard, setGuard] = useState<Guard>({ kind: "idle" });
   /** Pista del equipo detectado: "Parece que estás en un iPhone…". */
   const [deviceHint, setDeviceHint] = useState<string | null>(null);
+  /** Catálogo de actividades en vivo desde el API del rank. */
+  const [catalog, setCatalog] = useState<RankCatalogResult | null>(null);
+  const [catalogStatus, setCatalogStatus] = useState<"idle" | "loading" | "ready" | "error">(
+    "idle",
+  );
+
+  const loadCatalog = useCallback(async () => {
+    setCatalogStatus("loading");
+    try {
+      const result = await fetchRankActivities();
+      setCatalog(result);
+      setCatalogStatus("ready");
+    } catch (err) {
+      console.warn("[quiz] catálogo del rank no disponible; usando catálogo local:", err);
+      setCatalogStatus("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCatalog();
+  }, [loadCatalog]);
+
+  // Fallback local si el API del rank no responde (el quiz nunca se queda sin tareas).
+  const activities: ActivityDef[] = catalog?.activities?.length
+    ? catalog.activities
+    : ACTIVITIES;
+  const categories: CategoryDef[] = catalog?.categories?.length
+    ? catalog.categories
+    : CATEGORIES;
 
   // Restaurar progreso guardado
   useEffect(() => {
@@ -170,11 +200,12 @@ export default function QuizApp() {
     if (!answers.phone) return null;
     return generatePlan({
       activityIds: answers.activities,
+      activities,
       avgDuration: CLIP_MINUTES,
       dailyHours: answers.dailyHours || 3,
       days: answers.days.length ? answers.days : [1, 2, 3, 4, 5, 6],
     });
-  }, [answers]);
+  }, [answers, activities]);
 
   const update = (patch: Partial<Answers>) => setAnswers((a) => ({ ...a, ...patch }));
 
@@ -584,6 +615,11 @@ export default function QuizApp() {
           <>
             <ActivitiesStep
               selected={answers.activities}
+              activities={activities}
+              categories={categories}
+              loading={catalogStatus === "loading"}
+              error={catalogStatus === "error"}
+              onRetry={loadCatalog}
               onToggle={(id) => {
                 const has = answers.activities.includes(id);
                 update({
@@ -592,7 +628,7 @@ export default function QuizApp() {
                     : [...answers.activities, id],
                 });
               }}
-              onToggleCategory={(cat: CategoryKey, ids: number[]) => {
+              onToggleCategory={(_cat: string, ids: number[]) => {
                 const allIn = ids.every((i) => answers.activities.includes(i));
                 const base = answers.activities.filter((i) => !ids.includes(i));
                 update({ activities: allIn ? base : [...new Set([...base, ...ids])] });

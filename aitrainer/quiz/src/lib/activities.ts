@@ -10,11 +10,18 @@ export type CategoryKey =
 export interface ActivityDef {
   id: number;
   name: string;
-  category: CategoryKey;
+  /** Clave de categoría. Las tareas del API usan `category_es` como clave. */
+  category: string;
   emoji: string;
 }
 
-export const CATEGORIES: { key: CategoryKey; label: string; emoji: string }[] = [
+export interface CategoryDef {
+  key: string;
+  label: string;
+  emoji: string;
+}
+
+export const CATEGORIES: CategoryDef[] = [
   { key: "hogar", label: "Hogar interior", emoji: "🏠" },
   { key: "cocina", label: "Cocina", emoji: "🍳" },
   { key: "mascotas", label: "Mascotas", emoji: "🐾" },
