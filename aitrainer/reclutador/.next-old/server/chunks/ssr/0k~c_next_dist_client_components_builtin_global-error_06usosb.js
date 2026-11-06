@@ -1,0 +1,3 @@
+module.exports=[39853,(a,b,c)=>{let{createClientModuleProxy:d}=a.r(895);a.n(d("[project]/aitrainer/reclutador/node_modules/next/dist/client/components/builtin/global-error.js <module evaluation>"))},75480,(a,b,c)=>{let{createClientModuleProxy:d}=a.r(895);a.n(d("[project]/aitrainer/reclutador/node_modules/next/dist/client/components/builtin/global-error.js"))},24357,a=>{"use strict";a.i(39853);var b=a.i(75480);a.n(b)},19374,a=>{a.n(a.i(24357))}];
+
+//# sourceMappingURL=0k~c_next_dist_client_components_builtin_global-error_06usosb.js.map

@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cotización - Elite SDR Squad - ByP Solutions</title>
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <style>
+        :root {
+            --primary: #4b5563;
+            --secondary: #c4b5fd;
+            --accent: #a78bfa;
+            --accent-strong: #8b5cf6;
+            --bg: #faf5ff;
+            --card-bg: #ffffff;
+            --text: #374151;
+            --text-light: #9ca3af;
+            --border: #ede9fe;
+            --success: #86efac;
+            --highlight-bg: #f5f3ff;
+            --gradient-hero: linear-gradient(135deg, #faf5ff 0%, #f0f9ff 100%);
+            --gradient-special: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+            --shadow-soft: 0 4px 20px rgba(139, 92, 246, 0.08);
+            --shadow-hover: 0 8px 30px rgba(139, 92, 246, 0.15);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.7;
+            color: var(--text);
+            background: var(--gradient-hero);
+            margin: 0;
+            padding: 40px 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 920px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 70px;
+            border-radius: 24px;
+            box-shadow: var(--shadow-soft);
+            border: 1px solid var(--border);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 50px;
+            padding-bottom: 35px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo-container img {
+            max-height: 90px;
+            opacity: 0.85;
+            transition: opacity 0.3s ease;
+        }
+
+        .logo-container:hover img {
+            opacity: 1;
+        }
+
+        .company-info {
+            text-align: right;
+        }
+
+        .company-info h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: -0.02em;
+        }
+
+        .company-info p {
+            margin: 5px 0;
+            font-size: 13px;
+            color: var(--text-light);
+            font-weight: 400;
+        }
+
+        .client-info {
+            margin-bottom: 35px;
+            padding: 24px 28px;
+            background: var(--highlight-bg);
+            border-radius: 16px;
+            border-left: 4px solid var(--accent);
+        }
+
+        .client-info h2 {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: var(--accent-strong);
+            margin: 0 0 10px;
+            font-weight: 600;
+        }
+
+        .client-info p {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+            color: var(--text);
+        }
+
+        .proposal-title {
+            background: var(--gradient-special);
+            padding: 35px;
+            border-radius: 18px;
+            margin-bottom: 45px;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .proposal-title::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+        }
+
+        .proposal-title h3 {
+            margin: 0 0 10px;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -0.02em;
+        }
+
+        .proposal-title p {
+            margin: 0;
+            color: var(--text-light);
+            font-size: 15px;
+        }
+
+        .section-header {
+            margin: 40px 0 22px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-header::before {
+            content: '';
+            width: 5px;
+            height: 28px;
+            background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+            border-radius: 10px;
+        }
+
+        .section-header h4 {
+            margin: 0;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        .description-text {
+            color: var(--text);
+            margin-bottom: 10px;
+            font-size: 15px;
+            line-height: 1.8;
+        }
+
+        .description-text i {
+            color: var(--accent-strong);
+            font-style: italic;
+        }
+
+        .description-text b {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 22px;
+            margin-bottom: 45px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 32px 24px;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.04);
+        }
+
+        .card:hover {
+            transform: translateY(-6px);
+            box-shadow: var(--shadow-hover);
+            border-color: var(--secondary);
+        }
+
+        .card.featured {
+            border: 2px solid var(--accent-strong);
+            background: var(--highlight-bg);
+            box-shadow: 0 4px 20px rgba(139, 92, 246, 0.15);
+            transform: scale(1.03);
+            z-index: 2;
+        }
+
+        .card.featured:hover {
+            transform: scale(1.03) translateY(-6px);
+        }
+
+        .card h5 {
+            margin: 0 0 18px;
+            font-size: 14px;
+            color: var(--text);
+            font-weight: 600;
+            letter-spacing: 0.02em;
+        }
+
+        .price {
+            font-size: 36px;
+            font-weight: 800;
+            color: var(--text);
+            margin-bottom: 6px;
+            letter-spacing: -0.03em;
+            line-height: 1;
+        }
+
+        .price span {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-light);
+        }
+
+        .badge {
+            position: absolute;
+            top: -13px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+            color: white;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+            white-space: nowrap;
+        }
+
+        .features {
+            list-style: none;
+            padding: 0;
+            margin: 24px 0 0;
+            text-align: left;
+            font-size: 13px;
+            color: var(--text);
+        }
+
+        .features li {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(237, 233, 254, 0.5);
+        }
+
+        .features li:last-child {
+            border-bottom: none;
+        }
+
+        .features li::before {
+            content: "✓";
+            color: var(--accent-strong);
+            margin-right: 10px;
+            font-weight: 700;
+            font-size: 14px;
+            background: var(--highlight-bg);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .special-package {
+            background: var(--gradient-special);
+            padding: 45px;
+            border-radius: 20px;
+            margin-top: 45px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-soft);
+        }
+
+        .special-package h4 {
+            color: var(--primary);
+            margin-top: 0;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+
+        .special-package > p {
+            color: var(--text);
+            margin: 8px 0 28px;
+            font-size: 14px;
+            opacity: 0.85;
+        }
+
+        .special-package .price-big {
+            font-size: 48px;
+            font-weight: 800;
+            color: var(--text);
+            margin: 15px 0 25px;
+            letter-spacing: -0.03em;
+            line-height: 1;
+        }
+
+        .special-package .price-big span {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-light);
+        }
+
+        .special-package .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+        }
+
+        .special-package .grid-2 > div:first-child {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .special-package .grid-2 > div:last-child {
+            background: rgba(255, 255, 255, 0.7);
+            padding: 22px;
+            border-radius: 14px;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+
+        .special-package .grid-2 p {
+            margin: 8px 0;
+            line-height: 1.7;
+        }
+
+        .special-package .grid-2 strong {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        .footer-note {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-top: 50px;
+            padding-top: 25px;
+            border-top: 1px solid var(--border);
+            line-height: 1.7;
+        }
+
+        .footer-note p {
+            margin: 8px 0;
+        }
+
+        .footer-note strong {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            margin: 22px 0;
+            font-size: 14px;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .comparison-table thead {
+            background: var(--highlight-bg);
+        }
+
+        .comparison-table th {
+            text-align: left;
+            padding: 16px 20px;
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--primary);
+        }
+
+        .comparison-table tbody tr {
+            transition: background 0.2s ease;
+        }
+
+        .comparison-table tbody tr:hover {
+            background: rgba(197, 181, 253, 0.08);
+        }
+
+        .comparison-table td {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        .comparison-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        ul:not(.features) {
+            margin: 12px 0;
+            padding-left: 24px;
+            color: var(--text);
+        }
+
+        ul:not(.features) li {
+            margin-bottom: 10px;
+            line-height: 1.7;
+        }
+
+        ul:not(.features) li strong {
+            color: var(--primary);
+            font-weight: 700;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 20px 15px;
+            }
+
+            .container {
+                padding: 35px 25px;
+            }
+
+            .grid,
+            .special-package .grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                flex-direction: column;
+                gap: 24px;
+            }
+
+            .company-info {
+                text-align: left;
+            }
+
+            .card.featured {
+                transform: none;
+            }
+
+            .card.featured:hover {
+                transform: translateY(-6px);
+            }
+
+            .special-package {
+                padding: 30px 22px;
+            }
+
+            .special-package .grid-2 {
+                grid-template-columns: 1fr;
+            }
+
+            .proposal-title h3 {
+                font-size: 20px;
+            }
+
+            .price {
+                font-size: 30px;
+            }
+
+            .special-package .price-big {
+                font-size: 38px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 28px 18px;
+            }
+
+            .card {
+                padding: 24px 18px;
+            }
+
+            .price {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div class="logo-container">
+            <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions Logo">
+        </div>
+        <div class="company-info">
+            <h1>ByP Solutions</h1>
+            <p>Aliado Estratégico de Reporting Pal</p>
+            <p>Guatemala | LATAM</p>
+            <p>www.bypsolutionsbpo.com</p>
+        </div>
+    </header>
+
+    <div class="client-info">
+        <h2>Propuesta preparada para:</h2>
+        <p>EmpowerLink BPO (Colombia)</p>
+    </div>
+
+    <div class="proposal-title">
+        <h3>Elite SDR Squad: Especialistas en Cierre & Ventas</h3>
+        <p>Talento Bilingüe CON EXPERIENCIA  para Operaciones de Alto Impacto</p>
+    </div>
+
+    <div class="section-header">
+        <h4>Resumen de Perfil</h4>
+    </div>
+    <p class="description-text">A diferencia de los <i>Appointment Setters</i> tradicionales, nuestros <b>SDRs (Sales Development Representatives)</b> cuentan con experiencia específica en manejo de objeciones, calificación de leads complejos y cierre estratégico. Seleccionamos talento con un historial comprobado en ventas consultivas.</p>
+
+    <div class="section-header">
+        <h4>Niveles de Inversión</h4>
+    </div>
+
+    <div class="grid">
+        <!-- 1 SDR -->
+        <div class="card">
+            <h5>1 SDR con experiencia</h5>
+            <div class="price">$800<span>/mes</span></div>
+            <ul class="features">
+                <li>Bilingüe (C1/C2)</li>
+                <li>40 Horas / Semana</li>
+                <li>Lunes a Viernes</li>
+                <li>Soporte Directo</li>
+            </ul>
+        </div>
+
+        <!-- 5 SDRs -->
+        <div class="card featured">
+            <div class="badge">MÁS POPULAR</div>
+            <h5>Bundle 5 SDRs</h5>
+            <div class="price">$3,750<span>/mes</span></div>
+            <ul class="features">
+                <li><strong>1 Supervisor GRATIS</strong></li>
+                <li>Ahorro de $250/mes</li>
+                <li>Gestión de Equipos</li>
+                <li>KPIs Semanales</li>
+            </ul>
+        </div>
+
+        <!-- 10 SDRs Base -->
+        <div class="card">
+            <h5>Bundle 10 SDRs</h5>
+            <div class="price">$7,200<span>/mes</span></div>
+            <ul class="features">
+                <li><strong>2 Supervisores GRATIS</strong></li>
+                <li>Ahorro de $800/mes</li>
+                <li>Escalabilidad Inmediata</li>
+                <li>Operación Dedicada</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="special-package">
+        <h4>Paquete de Crecimiento: Squad 10 Agents (Full Coverage)</h4>
+        <p>Diseñado para EmpowerLink: Máxima cobertura incluyendo soporte en fin de semana.</p>
+        
+        <div class="grid-2">
+            <div>
+                <div class="price-big">$7,900<span>/mes</span></div>
+                <ul class="features">
+                    <li><strong>10 SDRs (con experiencia) Bilingües</strong></li>
+                    <li>Lunes a Viernes (8h/día)</li>
+                    <li><strong>Sábados (4h Part-time incluido)</strong></li>
+                    <li><strong>2 Supervisores GRATIS</strong></li>
+                    <li>Reportes de Reporting Pal incluídos</li>
+                </ul>
+            </div>
+            <div>
+                <p><strong>Estructura Salarial:</strong></p>
+                <p>• Salario Base: $500 + Comisiones</p>
+                <p>• Proyección de aumento a los 6 meses según desempeño.</p>
+                <p>• Supervisores dedicados ($600 value) cubiertos por ByP.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="section-header">
+        <h4>Detalle de Tarifas Horarias</h4>
+    </div>
+    <table class="comparison-table">
+        <thead>
+            <tr>
+                <th>Servicio</th>
+                <th>Horario</th>
+                <th>Tarifa por Hora</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>SDR con experiencia (Días Hábiles)</td>
+                <td>Lunes - Viernes</td>
+                <td>$5.00</td>
+            </tr>
+            <tr>
+                <td>SDR Senior (Fines de Semana)</td>
+                <td>Sábado / Domingo</td>
+                <td>$6.00</td>
+            </tr>
+            <tr>
+                <td>Appointment Setter (Nivel Entrada)</td>
+                <td>Lunes - Viernes</td>
+                <td>Tarifa Plana $500/mes</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="section-header">
+        <h4>Compromiso de Crecimiento ByP</h4>
+    </div>
+    <p class="description-text">Entendemos que el éxito de EmpowerLink depende de la retención del talento. Nuestra propuesta inicia con una estructura de costos optimizada que permite:</p>
+    <ul>
+        <li><b>Fase 1 (Mes 1-6):</b> Enfoque en entrenamiento, KPIs y estabilización de Pipeline.</li>
+        <li><b>Fase 2 (Mes 6+):</b> Ajuste salarial pro-activo para el talento "Top Performer", asegurando continuidad y experiencia acumulada en su cuenta.</li>
+    </ul>
+
+    <div class="footer-note">
+        <p><strong>Nota:</strong> Los precios están expresados en USD. No incluyen impuestos locales si aplican. Las comisiones por ventas cerradas son definidas y pagadas directamente por el cliente para incentivar el alto rendimiento.</p>
+        <p>&copy; 2026 ByP Solutions BPO. Confidencial para EmpowerLink BPO.</p>
+    </div>
+</div>
+
+</body>
+</html>

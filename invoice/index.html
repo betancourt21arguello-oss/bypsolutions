@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <title>Factura - ByP Solutions</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .invoice-shadow { box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4">
+
+  <main class="max-w-3xl mx-auto bg-white rounded-lg invoice-shadow overflow-hidden">
+    <!-- Header -->
+    <header class="bg-blue-600 text-white px-6 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions Logo" class="h-12 w-12 object-contain bg-white rounded-full p-1" />
+        <div>
+          <h1 class="text-xl font-bold tracking-widest">FACTURA</h1>
+        </div>
+      </div>
+      <div class="text-right text-sm leading-tight">
+        <p class="font-semibold text-base">Betancourt Y Páez</p>
+        <p class="text-blue-100">ByP Solutions • Paz que Impulsa</p>
+        <p class="text-blue-100">Maracay - Venezuela</p>
+      </div>
+    </header>
+
+    <!-- Body -->
+    <div class="p-5 text-sm text-gray-800">
+      <!-- Invoice metadata -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+        <div>
+          <p class="text-gray-500 text-xs uppercase font-semibold">Fecha de Emisión</p>
+          <p id="fecha" class="font-medium text-base">-</p>
+        </div>
+        <div>
+          <p class="text-gray-500 text-xs uppercase font-semibold">N° de Factura</p>
+          <p id="factura" class="font-medium text-base">-</p>
+        </div>
+        <div class="bg-gray-50 rounded p-3 border border-gray-200">
+          <p class="text-gray-500 text-xs uppercase font-semibold mb-1">Facturar a:</p>
+          <p id="facturar-a" class="whitespace-pre-line">-</p>
+        </div>
+        <div class="bg-gray-50 rounded p-3 border border-gray-200">
+          <p class="text-gray-500 text-xs uppercase font-semibold mb-1">Pagar a:</p>
+          <p id="pagar-a" class="whitespace-pre-line">-</p>
+        </div>
+      </div>
+
+      <!-- Items table -->
+      <table class="w-full text-left border-collapse mb-4">
+        <thead>
+          <tr class="bg-blue-600 text-white text-xs uppercase">
+            <th class="px-3 py-2 rounded-tl-md">Descripción</th>
+            <th class="px-3 py-2 w-24 text-center">Cantidad</th>
+            <th class="px-3 py-2 w-32 text-right rounded-tr-md">Monto</th>
+          </tr>
+        </thead>
+        <tbody id="items-body" class="text-sm">
+          <!-- Rows injected via JS -->
+        </tbody>
+      </table>
+
+      <!-- Total -->
+      <div class="flex justify-end border-t border-gray-200 pt-3">
+        <div class="bg-blue-600 text-white px-5 py-2 rounded-md font-semibold text-base">
+          TOTAL A PAGAR: <span id="total">$0.00 USD</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Payment Information -->
+  <section class="max-w-3xl mx-auto bg-white rounded-lg invoice-shadow overflow-hidden mt-4">
+    <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-gray-800">
+
+      <!-- Transferencia Internacional (2 cols) -->
+      <div class="md:col-span-2">
+        <h2 class="text-sm font-semibold text-gray-700 mb-2 border-b border-gray-200 pb-1">
+          Transferencia Internacional (USD)
+        </h2>
+
+        <!-- Información del Beneficiario -->
+        <div class="border border-gray-200 rounded-md p-3 mb-3">
+          <h3 class="text-blue-600 font-bold text-center text-sm mb-2">Información del Beneficiario</h3>
+          <dl class="space-y-1.5">
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Beneficiario:</dt><dd class="text-right">Raúl Betancourt</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Cédula de identidad:</dt><dd class="text-right">v019276400</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Banco Beneficiario:</dt><dd class="text-right">Banesco S.A., Panamá</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Dirección del Banco:</dt><dd class="text-right">Ave. Aquilino De La Guardia y Calle 47, Torre Banesco Apartado 0823-0599, Panamá, República de Panamá</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Tipo de Cuenta:</dt><dd class="text-right">Cuenta de Ahorros</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Número de Cuenta:</dt><dd class="text-right">221022828629</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">SWIFT/BIC:</dt><dd class="text-right">BANSPAPAXXX</dd></div>
+          </dl>
+        </div>
+
+        <!-- Banco Intermediario -->
+        <div class="border border-gray-200 rounded-md p-3">
+          <h3 class="text-blue-600 font-bold text-center text-sm mb-2">Banco Intermediario</h3>
+          <p class="font-semibold mb-2">Deutsche Bank New York</p>
+          <dl class="space-y-1.5">
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Banco Intermediario:</dt><dd class="text-right">Deutsche Bank New York</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">ABA:</dt><dd class="text-right">021001033</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">SWIFT:</dt><dd class="text-right">BKTRUS33XXX</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Dirección:</dt><dd class="text-right">60 Wall St., Mail Stop NYC 60-2710, New York, NY 10005, USA</dd></div>
+            <div class="flex justify-between gap-3"><dt class="font-semibold">Cuenta de Banesco:</dt><dd class="text-right">04441612</dd></div>
+          </dl>
+        </div>
+      </div>
+
+      <!-- Pago USDT -->
+      <div>
+        <h2 class="text-sm font-semibold text-gray-700 mb-2 border-b border-gray-200 pb-1 text-center">
+          Pago USDT (BEP20)
+        </h2>
+        <div class="border border-gray-200 rounded-md p-3 flex flex-col items-center text-center">
+          <!-- QR generado dinámicamente -->
+          <img
+            id="usdt-qr"
+            src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=0x95d94a3b039acc4c4e1857077706eabc22ef91d7"
+            alt="QR USDT BEP20"
+            class="w-32 h-32 mb-2"
+          />
+          <!-- Dirección USDT -->
+          <div class="border border-blue-300 rounded-md px-3 py-2 font-mono text-[11px] leading-tight break-all mb-2 select-all">
+            0x95d94a3b039acc4c4e1857077706eabc22ef91d7
+          </div>
+          <p class="text-[11px] text-gray-500 mb-2 leading-snug">
+            Escanea el código QR o copia la dirección para realizar el pago en USDT (BEP20)
+          </p>
+          <div class="border border-blue-300 rounded-md px-3 py-1.5 text-blue-600 font-semibold text-xs">
+            Binance ID: 43803038
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-50 border-t border-gray-200 px-5 py-3 text-center text-xs text-gray-600">
+      <span class="font-semibold text-gray-700">Betancourt Y Páez - ByP Solutions</span>
+      <span class="mx-1">|</span>
+      Paz que Impulsa • Maracay - Venezuela
+      <span class="mx-1">|</span>
+      <span class="italic">Gracias por confiar en nuestros servicios</span>
+    </footer>
+  </section>
+
+  <script>
+    const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTinkmgcRj5DFq5IdDCQe-Vwy1AOoImYaTfir6IaWt97wAB_I2pfAC5AWukI3md08Hw6LraUzjleZQO/pub?gid=0&single=true&output=csv&range=A1:G50';
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = '';
+      let insideQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+
+        if (insideQuotes) {
+          if (char === '"') {
+            if (next === '"') {
+              cell += '"';
+              i++;
+            } else {
+              insideQuotes = false;
+            }
+          } else {
+            cell += char;
+          }
+        } else {
+          if (char === '"') {
+            insideQuotes = true;
+          } else if (char === ',') {
+            row.push(cell);
+            cell = '';
+          } else if (char === '\n' || char === '\r') {
+            if (char === '\r' && next === '\n') i++;
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = '';
+          } else {
+            cell += char;
+          }
+        }
+      }
+      if (cell || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function formatMoney(value) {
+      const num = parseFloat(String(value).replace(/[^0-9.\-]/g, ''));
+      if (isNaN(num)) return '$0.00 USD';
+      return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD';
+    }
+
+    function splitCellLines(value) {
+      return String(value || '')
+        .split(/\r?\n/)
+        .map(line => line.trim());
+    }
+
+    function escapeHTML(value) {
+      return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function render(rows) {
+      if (!rows || rows.length < 2) {
+        document.getElementById('items-body').innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-gray-500">No se encontraron datos.</td></tr>';
+        return;
+      }
+
+      const dataRows = rows.slice(1);
+      const first = dataRows[0];
+
+      // Metadata from first data row
+      document.getElementById('fecha').textContent = first[0] || '-';
+      document.getElementById('factura').textContent = first[1] || '-';
+      document.getElementById('facturar-a').textContent = first[2] || '-';
+      document.getElementById('pagar-a').textContent = first[3] || '-';
+
+      // Items: every line break inside description/cantidad/monto creates a new invoice item.
+      const tbody = document.getElementById('items-body');
+      tbody.innerHTML = '';
+      let total = 0;
+      let itemIndex = 0;
+
+      dataRows.forEach((r) => {
+        const descriptions = splitCellLines(r[4]).filter(Boolean);
+        const quantities = splitCellLines(r[5]);
+        const amounts = splitCellLines(r[6]);
+        const maxItems = Math.max(descriptions.length, quantities.length, amounts.length);
+
+        for (let i = 0; i < maxItems; i++) {
+          const desc = descriptions[i] || '';
+          const qty = quantities[i] || '0';
+          const amount = amounts[i] || '0';
+          if (!desc.trim()) continue;
+
+          const numAmount = parseFloat(String(amount).replace(/[^0-9.\-]/g, '')) || 0;
+          total += numAmount;
+
+          const tr = document.createElement('tr');
+          tr.className = itemIndex % 2 === 0 ? 'bg-white' : 'bg-gray-50';
+          tr.innerHTML = `
+            <td class="px-3 py-2 border-b border-gray-100 align-top">${escapeHTML(desc)}</td>
+            <td class="px-3 py-2 border-b border-gray-100 text-center align-top">${escapeHTML(qty)}</td>
+            <td class="px-3 py-2 border-b border-gray-100 text-right align-top font-medium">${formatMoney(amount)}</td>
+          `;
+          tbody.appendChild(tr);
+          itemIndex++;
+        }
+      });
+
+      if (tbody.children.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-gray-500">No se encontraron ítems.</td></tr>';
+      }
+
+      document.getElementById('total').textContent = formatMoney(total);
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch(SHEET_CSV);
+        if (!res.ok) throw new Error('No se pudo cargar el spreadsheet');
+        const csv = await res.text();
+        const rows = parseCSV(csv);
+        render(rows);
+      } catch (err) {
+        console.error(err);
+        document.getElementById('items-body').innerHTML = `<tr><td colspan="3" class="px-3 py-4 text-center text-red-500">Error al cargar los datos.</td></tr>`;
+      }
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

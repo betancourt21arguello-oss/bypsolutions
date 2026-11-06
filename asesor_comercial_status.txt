@@ -1,0 +1,24 @@
+﻿ESTADO DE CUENTA: asesor.comercial@empowerlinkbpo.net
+(Datoric Commercial - LATAM | consultado via API oficial de Minute, sept 2026)
+
+RESUMEN:
+- Sesiones: 51 | Total aprobado: 9,29 horas (557 min)
+- Videos rechazados/flagged: 0 | Videos pendientes: 0
+- Calidad general: GREAT (clarity=great, variety=great, task=great)
+- recordingAuthorization: APPROVED | userState: active
+
+HORAS NO APROBADAS: NINGUNA (ningun video tiene flag de revision;
+no existen motivos de rechazo para esta cuenta)
+
+DESGLOSE POR TAREA (min):
+- Reabastecimiento y orden de estantes: 156,7
+- Limpieza de vestibulo y areas comunes: 120,0
+- Mantenimiento de servicio automotriz: 100,4
+- Cambio de aceite y fluidos: 57,9
+- Recorte de Piezas: 52,1
+- Limpieza de corrales y retiro de desechos: 17,0
+- Cableado de enchufes y luces: 15,6
+- Limpieza profunda de bano de hotel: 11,6
+- Lavado de equipos: 10,8
+- Conteo de ciclo e inventario: 9,1
+- Limpieza de gallineros/animales: 5,7
