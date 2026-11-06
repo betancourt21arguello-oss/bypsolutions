@@ -124,6 +124,10 @@
 # /qa/ cae en su index.html. Debe ir despues de las reglas de /qa/admin/.
 /qa/* /qa/:splat 200
 
+# ---------- AITRAINER QUIZ · API (Pages Function) ----------
+# Debe ir ANTES del catch-all /aitrainer/*; si no, la Function recibe HTML.
+/aitrainer/quiz/api/* /aitrainer/quiz/api/:splat 200
+
 # ---------- AITRAINER (Guía del Operador POV) ----------
 # Antes no habia regla y /aitrainer/ (p.ej. links de referido "?r003") caia en
 # el catch-all ROOT, sirviendo la landing raiz en vez de la Guia del Operador,

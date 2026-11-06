@@ -1,13 +1,40 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { ActivityDef, CategoryDef } from "@/lib/activities";
 import type { PhoneChoice } from "@/lib/device-check";
 import type { WeekPlan } from "@/lib/schedule";
 import { calcEarnings, formatMinutes, RATE_TIERS } from "@/lib/schedule";
+import { HERO_VIDEO } from "@/lib/media";
+import type { MinuteExperienceCheck } from "@/lib/supabase-client";
 
-/** Total de pasos del quiz */
-export const TOTAL_STEPS = 11;
+/** Total de pasos del quiz (referencia; el progreso real lo da el contexto). */
+export const TOTAL_STEPS = 13;
+
+/* ------------------------------ Progreso ------------------------------- */
+
+interface StepProgress {
+  step: number;
+  total: number;
+}
+
+const StepProgressContext = createContext<StepProgress | null>(null);
+
+export function StepProgressProvider({
+  step,
+  total,
+  children,
+}: StepProgress & { children: ReactNode }) {
+  return (
+    <StepProgressContext.Provider value={{ step, total }}>
+      {children}
+    </StepProgressContext.Provider>
+  );
+}
+
+export function useStepProgress(): StepProgress {
+  return useContext(StepProgressContext) ?? { step: 1, total: TOTAL_STEPS };
+}
 
 /* ---------------------------------- UI base ---------------------------------- */
 
@@ -18,19 +45,22 @@ export function StepShell({
   subtitle,
   children,
 }: {
-  step: number;
-  total: number;
+  step?: number;
+  total?: number;
   title: string;
   subtitle?: string;
   children: ReactNode;
 }) {
-  const pct = Math.round((step / total) * 100);
+  const progress = useStepProgress();
+  const currentStep = progress.step || step || 1;
+  const currentTotal = progress.total || total || TOTAL_STEPS;
+  const pct = Math.round((currentStep / currentTotal) * 100);
   return (
     <div className="animate-step mx-auto w-full max-w-2xl">
       <div className="mb-6">
         <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
           <span>
-            Paso {step} de {total}
+            Paso {currentStep} de {currentTotal}
           </span>
           <span className="text-sky-600">{pct}% completado</span>
         </div>
@@ -170,8 +200,6 @@ export function PhoneStep({
 }) {
   return (
     <StepShell
-      step={1}
-      total={TOTAL_STEPS}
       title="¿Tienes un teléfono compatible?"
       subtitle="Tu celular es tu cámara de trabajo: se monta en el headmount y graba todo en primera persona. El sistema validará tu modelo automáticamente."
     >
@@ -214,15 +242,18 @@ export function PhoneStep({
 export function PovStep({ onNext }: { onNext: () => void }) {
   return (
     <StepShell
-      step={2}
-      total={TOTAL_STEPS}
       title="La cámara ve lo que tú ves"
       subtitle="Así es como los robots aprenden a moverse por el mundo real — y así es como tú generas ingresos desde casa grabando tareas rutinarias."
     >
       <div className="overflow-hidden rounded-2xl border border-slate-200">
-        <img
-          src="https://images.pexels.com/photos/9788573/pexels-photo-9788573.jpeg?auto=compress&cs=tinysrgb&fit=crop&h=627&w=1200"
-          alt="Persona grabando en primera persona"
+        <video
+          src={HERO_VIDEO}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-label="Persona grabando en primera persona"
           className="h-52 w-full object-cover md:h-64"
         />
       </div>
@@ -274,8 +305,8 @@ export function YesNoStep({
   onNo,
   icon,
 }: {
-  step: number;
-  total: number;
+  step?: number;
+  total?: number;
   title: string;
   subtitle?: string;
   yesLabel?: string;
@@ -303,6 +334,7 @@ export function YesNoStep({
 export function HeadmountStep({
   onYes,
   onNo,
+  onOwn,
   exitLabel,
   rethinkMessage,
   onExit,
@@ -311,6 +343,7 @@ export function HeadmountStep({
 }: {
   onYes: () => void;
   onNo: () => void;
+  onOwn: () => void;
   exitLabel: string;
   rethinkMessage: ReactNode;
   onExit: () => void;
@@ -319,10 +352,8 @@ export function HeadmountStep({
 }) {
   return (
     <StepShell
-      step={7}
-      total={TOTAL_STEPS}
       title="Te entregamos el headmount"
-      subtitle="Te entregamos el headmount 100% gratis: grabas en primera persona con el celular montado en él. Con él confirmas las 3 reglas del proyecto en un solo paso."
+      subtitle="Te entregamos el headmount 100% gratis: grabas en primera persona con el celular montado en él. Si ya tienes tu propio headmount, también puedes continuar."
     >
       <video
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/usetheheadmount.mp4"
@@ -372,9 +403,12 @@ export function HeadmountStep({
           />
         </div>
       ) : (
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="mt-4 grid gap-3">
           <Option onClick={onYes}>
             ✅ Sí, acepto las reglas y quiero recibir mi headmount
+          </Option>
+          <Option onClick={onOwn}>
+            <span className="mr-2">😎</span> Ya tengo mi propio headmount
           </Option>
           <Option danger onClick={onNo}>
             ❌ No, ahora mismo no puedo
@@ -411,8 +445,6 @@ export function AvailabilityStep({
 }) {
   return (
     <StepShell
-      step={8}
-      total={TOTAL_STEPS}
       title="Disponibilidad inmediata"
       subtitle="Dos preguntas cortas para priorizar la entrega de tu headmount. Sé honesto: esto no te descarta, solo ordena la lista de espera."
     >
@@ -483,8 +515,6 @@ const DELIVERY_OPTIONS = [
 export function DeliveryStep({ value, onPick }: { value: string; onPick: (v: string) => void }) {
   return (
     <StepShell
-      step={10}
-      total={TOTAL_STEPS}
       title="¿Cómo prefieres recibir tu headmount?"
       subtitle="El headmount es 100% gratis, pero hay que coordinar la entrega. Podemos entregarlo físicamente en Maracay o Caracas, o enviarlo sin costo a cualquier oficina de Zoom."
     >
@@ -540,8 +570,6 @@ export function CommitmentStep({
 }) {
   return (
     <StepShell
-      step={5}
-      total={TOTAL_STEPS}
       title="El compromiso real: 100 horas al mes"
       subtitle={
         "No es un trabajo de \"un ratito al día\". Para llegar a la tarifa de $3.33/h extra necesitas 100 horas aprobadas al mes. El mínimo del proyecto son 100 h/mes: si haces menos de 100 h se te pagan a $2/h porque estás por debajo del mínimo. Eso equivale a 4 a 8 horas diarias según los días que elijas. Sé honesto contigo antes de seguir."
@@ -641,8 +669,6 @@ export function HoursStep({
 
   return (
     <StepShell
-      step={6}
-      total={TOTAL_STEPS}
       title="Diseña tu jornada"
       subtitle="Mueve los controles y mira en tiempo real cuánto ganarías cada mes. El mínimo para asegurar tu Salario Base son 100 h/mes; de ahí en adelante, cada hora extra suma $3.33/h. Sé honesto contigo mismo: un plan realista se cumple. Recuerda: para alcanzar la Tarifa Máxima necesitas 160 h/mes; eso se logra con 6.5 h/día, 6 días a la semana. ⚠️ Aviso: este cálculo es una estimación basada en horas aprobadas por la IA. Tu ingreso final depende de la cantidad de minutos efectivamente aprobados."
     >
@@ -782,18 +808,18 @@ export function HoursStep({
           type="range"
           min={4.5}
           max={8}
-          step={0.5}
+          step={0.1}
           value={dailyHours}
           onChange={(e) => onChange(Number(e.target.value), days)}
           className="mt-4 w-full accent-sky-500"
         />
         <div className="mt-1 flex justify-between text-xs text-slate-400">
           <span>4.5 h</span>
-          <span className="font-semibold text-sky-600">6.5 h (tu meta: 160 h/mes)</span>
+          <span className="font-semibold text-sky-600">4.6 h (meta: 120 h/mes)</span>
           <span>8 h</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {[4.5, 6.5, 8].map((h) => (
+          {[4.6, 6.5, 8].map((h) => (
             <button
               key={h}
               onClick={() => onChange(h, days)}
@@ -803,7 +829,7 @@ export function HoursStep({
                   : "border-slate-200 bg-white text-slate-500 hover:border-slate-300"
               }`}
             >
-              {h === 6.5 ? "6.5 h · meta 160 h/mes" : `${h} h/día`}
+              {h === 4.6 ? "4.6 h · meta 120 h/mes" : h === 6.5 ? "6.5 h · meta 160 h/mes" : `${h} h/día`}
             </button>
           ))}
         </div>
@@ -886,8 +912,6 @@ export function ActivitiesStep({
 
   return (
     <StepShell
-      step={9}
-      total={TOTAL_STEPS}
       title="¿Qué actividades puedes hacer normalmente?"
       subtitle="Marca todo lo que podrías grabar de verdad en tu casa. Con esto armamos tu rotación semanal para que nunca repitas lo mismo dos días seguidos."
     >
@@ -995,8 +1019,6 @@ export function SalaryStep({
 }) {
   return (
     <StepShell
-      step={10}
-      total={TOTAL_STEPS}
       title="Tu meta personal está calculada"
       subtitle="Esto es lo que ganarías cada mes con tu jornada. Antes de continuar, entiende bien cómo funciona tu pago."
     >
@@ -1093,8 +1115,8 @@ export function RulesStep({
   exitLabel,
   bullets,
 }: {
-  step: number;
-  total: number;
+  step?: number;
+  total?: number;
   title: string;
   subtitle: string;
   onYes: () => void;
@@ -1140,7 +1162,277 @@ export function RulesStep({
   );
 }
 
-/* -------- Paso 11 · Datos del lead (antes Paso 14) ---------------------------- */
+/* ---------------- Paso · Experiencia en Minute y comparativa ----------------- */
+
+function checkStatusCopy(check: MinuteExperienceCheck | null): {
+  tone: "ok" | "warn";
+  text: string;
+} | null {
+  if (!check || check.status === "not_attempted") return null;
+  if (check.status === "verified") {
+    return {
+      tone: "ok",
+      text: "Validamos tu experiencia contra nuestros registros. Tu perfil pasa como Tier 2 verificado.",
+    };
+  }
+  if (check.status === "found_code_mismatch") {
+    return {
+      tone: "warn",
+      text: "Encontramos tu correo, pero el código de organización no coincide. Un supervisor lo revisará manualmente.",
+    };
+  }
+  if (check.status === "not_found") {
+    return {
+      tone: "warn",
+      text: "No pudimos validar automáticamente. Puedes continuar; un supervisor lo revisará manualmente.",
+    };
+  }
+  return {
+    tone: "warn",
+    text: "La validación no está disponible ahora. Puedes continuar; un supervisor lo revisará manualmente.",
+  };
+}
+
+export function ExperienceStep({
+  experience,
+  minuteEmail,
+  minuteCode,
+  minuteCheck,
+  proofRequired,
+  validating,
+  onPickExperience,
+  onEmail,
+  onCode,
+  onValidate,
+  onNext,
+}: {
+  experience: boolean | null;
+  minuteEmail: string;
+  minuteCode: string;
+  minuteCheck: MinuteExperienceCheck | null;
+  proofRequired: boolean;
+  validating: boolean;
+  onPickExperience: (value: boolean) => void;
+  onEmail: (value: string) => void;
+  onCode: (value: string) => void;
+  onValidate: () => void;
+  onNext: () => void;
+}) {
+  const status = checkStatusCopy(minuteCheck);
+  const needsProof = experience === true && proofRequired;
+  const canContinue =
+    experience === false ||
+    (experience === true &&
+      (!needsProof || (minuteEmail.trim().length > 0 && minuteCode.trim().length > 0)));
+
+  return (
+    <StepShell
+      title="Tu experiencia en Minute"
+      subtitle="Hay varias empresas wave3 que ofrecen trabajos parecidos. Trabajar con nosotros, que somos un BPO, tiene ventajas y también algunas contras. Los dos modelos son válidos; al final depende de tus objetivos."
+    >
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-slate-700">
+          <p className="font-bold text-sky-700">🏢 BPO (nosotros)</p>
+          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed">
+            <li>• Estructura y supervisores con atención humana y personalizada.</li>
+            <li>• Un equipo que aboga por ti y por tus pagos.</li>
+            <li>• Información detallada de tu productividad.</li>
+            <li>• Comunidad, bonos, premios y concursos.</li>
+            <li>• Apoyo con el headmount y otros recursos.</li>
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
+          <p className="font-bold text-slate-800">🧑‍💻 Wave3 independiente</p>
+          <ul className="mt-2 space-y-1.5 text-xs leading-relaxed">
+            <li>• Más autonomía y menos intermediarios.</li>
+            <li>• Sin la estructura, el respaldo de pagos, la supervisión personalizada ni el apoyo logístico de un BPO.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
+          <p className="text-sm font-bold">Tier 1 · Academia</p>
+          <ul className="mt-2 space-y-1">
+            <li>• Cliente que te enseña desde cero.</li>
+            <li>• $2/h.</li>
+            <li>• Si cumples la meta de 100 h, todas tus horas se pagan a $2.5/h.</li>
+            <li>• Después de las 100 h, cada hora extra se paga a $3.33/h.</li>
+          </ul>
+        </div>
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs leading-relaxed text-emerald-900">
+          <p className="text-sm font-bold">Tier 2 · Cliente exigente</p>
+          <ul className="mt-2 space-y-1">
+            <li>• Requiere experiencia y conocer las prácticas que causan rechazo de videos.</li>
+            <li>• $3.5/h si cumples el mínimo de 81 h/mes.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p className="mt-6 text-base font-semibold text-slate-900">
+        ¿Ya tienes experiencia usando la app de Minute para grabar?
+      </p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <Option active={experience === true} onClick={() => onPickExperience(true)}>
+          🎬 Sí, ya grabé con Minute
+        </Option>
+        <Option danger active={experience === false} onClick={() => onPickExperience(false)}>
+          🌱 No, sería mi primera vez
+        </Option>
+      </div>
+
+      {experience === true && (
+        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <p className="text-xs font-semibold text-slate-500">
+            Con estos datos intentamos validar tu experiencia contra nuestros registros. No pedimos
+            tu contraseña.
+          </p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-slate-700">
+                Correo con el que grabaste en Minute
+              </span>
+              <input
+                value={minuteEmail}
+                onChange={(e) => onEmail(e.target.value)}
+                type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="nombre@gmail.com"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-slate-700">
+                Código de organización con el que grabaste
+              </span>
+              <input
+                value={minuteCode}
+                onChange={(e) => onCode(e.target.value)}
+                type="text"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Ej: BYP-EMPOWERLINK"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+              />
+            </label>
+          </div>
+
+          <button
+            onClick={onValidate}
+            disabled={validating || !minuteEmail.trim() || !minuteCode.trim()}
+            className="mt-3 rounded-xl border border-sky-300 bg-white px-4 py-2 text-xs font-bold text-sky-700 transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {validating ? "Validando… ⏳" : "Validar con nuestros registros"}
+          </button>
+
+          {status && (
+            <div
+              className={`mt-3 rounded-xl border p-3 text-xs leading-relaxed ${
+                status.tone === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-amber-200 bg-amber-50 text-amber-800"
+              }`}
+            >
+              {status.text}
+              {minuteCheck?.found && (
+                <div className="mt-2 grid grid-cols-2 gap-1 font-semibold sm:grid-cols-4">
+                  <span>Minutos: {minuteCheck.minutes ?? 0}</span>
+                  <span>Videos: {minuteCheck.videos ?? 0}</span>
+                  <span>Rechazados: {minuteCheck.rejected ?? 0}</span>
+                  <span>Código: {minuteCode || "—"}</span>
+                </div>
+              )}
+              {!proofRequired && minuteCheck?.status !== "verified" && (
+                <p className="mt-1 text-[11px] opacity-80">
+                  En esta variante puedes continuar sin validar: el supervisor lo revisará.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-5">
+        <PrimaryButton onClick={onNext} disabled={!canContinue}>
+          {!canContinue
+            ? needsProof
+              ? "Responde y completa correo y código para continuar"
+              : "Elige una opción para continuar"
+            : "Continuar →"}
+        </PrimaryButton>
+      </div>
+    </StepShell>
+  );
+}
+
+/* ---------------- Paso · Motivación y exclusividad -------------------------- */
+
+export function MotivationStep({
+  motivation,
+  exclusivity,
+  onMotivation,
+  onExclusivity,
+  onNext,
+}: {
+  motivation: string;
+  exclusivity: boolean;
+  onMotivation: (value: string) => void;
+  onExclusivity: (value: boolean) => void;
+  onNext: () => void;
+}) {
+  const length = motivation.trim().length;
+  const valid = length >= 20 && length <= 500 && exclusivity;
+
+  return (
+    <StepShell
+      title="Antes de terminar"
+      subtitle="Queremos conocerte un poco más y dejar claro un punto importante del proyecto."
+    >
+      <label className="block">
+        <span className="text-base font-semibold text-slate-900">
+          ¿Por qué quieres grabar con nosotros?
+        </span>
+        <textarea
+          value={motivation}
+          onChange={(e) => onMotivation(e.target.value.slice(0, 500))}
+          rows={4}
+          placeholder="Cuéntanos qué te motiva y cómo planeas sostener tu jornada."
+          className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
+        />
+      </label>
+      <p
+        className={`mt-1 text-right text-xs ${
+          length > 0 && length < 20 ? "text-amber-600" : "text-slate-400"
+        }`}
+      >
+        {length}/500 {length > 0 && length < 20 ? "· mínimo 20 caracteres" : ""}
+      </p>
+
+      <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+        <input
+          type="checkbox"
+          checked={exclusivity}
+          onChange={(e) => onExclusivity(e.target.checked)}
+          className="mt-0.5 h-4 w-4 accent-sky-500"
+        />
+        <span>
+          Entiendo que no puedo grabar para dos empresas simultáneamente y que hacerlo es motivo de
+          baneo y posible pérdida de horas.
+        </span>
+      </label>
+
+      <div className="mt-5">
+        <PrimaryButton onClick={onNext} disabled={!valid}>
+          {valid ? "Continuar a mis datos →" : "Completa tu respuesta y acepta la exclusividad"}
+        </PrimaryButton>
+      </div>
+    </StepShell>
+  );
+}
+
+/* -------- Paso · Datos del lead (antes Paso 14) ---------------------------- */
 
 export interface LeadContact {
   name: string;
@@ -1215,8 +1507,6 @@ export function LeadFormStep({
 
   return (
     <StepShell
-      step={11}
-      total={TOTAL_STEPS}
       title="Último paso: tus datos de contacto"
       subtitle={`Con ${formatMinutes((plan.monthlyHours * 60) / 4.33)} a la semana, tu meta es de $${plan.salary.toFixed(0)} USDT/mes. Recibe tu plan semanal personalizado y la validación de tu equipo por WhatsApp.`}
     >

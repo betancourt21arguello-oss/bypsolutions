@@ -41,6 +41,30 @@ export interface AitrainerRow {
   respuestas_quiz?: unknown | null;
   origen?: string;
 
+  // --- experiencia Minute / atribución / experimentos (paridad con el cliente) ---
+  experiencia_minute?: boolean | null;
+  experiencia_verificada?: boolean | null;
+  minute_email?: string | null;
+  minute_code?: string | null;
+  minute_code_match?: boolean | null;
+  minute_check_status?: string | null;
+  minute_minutos?: number | null;
+  minute_videos?: number | null;
+  minute_rechazados?: number | null;
+  tier_evaluacion?: string | null;
+  motivacion?: string | null;
+  acepta_exclusividad?: boolean | null;
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  utm_term?: string | null;
+  fbclid?: string | null;
+  fbc?: string | null;
+  fbp?: string | null;
+  landing_url?: string | null;
+  experiments?: unknown | null;
+
   // --- gana-con-ia ---
   owner_name?: string | null;
   business_name?: string | null;

@@ -18,6 +18,8 @@ export const HEADMOUNT_PROPIO_TABLE = "headmount_propio";
 
 /** Renglón tal cual se guarda, con las columnas de public."formulario-aitrainer". */
 export interface AitrainerClientRow {
+  /** UUID generado en el navegador para poder encadenar CAPI sin SELECT (RLS). */
+  id?: string;
   nombre?: string;
   whatsapp?: string;
   email?: string | null;
@@ -45,6 +47,31 @@ export interface AitrainerClientRow {
   minute_account_found?: boolean | null;
   minute_account_source?: string | null;
   minute_checked_at?: string | null;
+  // Experiencia en Minute (paso nuevo).
+  experiencia_minute?: boolean | null;
+  experiencia_verificada?: boolean | null;
+  minute_email?: string | null;
+  minute_code?: string | null;
+  minute_code_match?: boolean | null;
+  minute_check_status?: string | null;
+  minute_minutos?: number | null;
+  minute_videos?: number | null;
+  minute_rechazados?: number | null;
+  tier_evaluacion?: string | null;
+  motivacion?: string | null;
+  acepta_exclusividad?: boolean | null;
+  // Atribución de ads.
+  utm_source?: string | null;
+  utm_medium?: string | null;
+  utm_campaign?: string | null;
+  utm_content?: string | null;
+  utm_term?: string | null;
+  fbclid?: string | null;
+  fbc?: string | null;
+  fbp?: string | null;
+  referrer?: string | null;
+  landing_url?: string | null;
+  experiments?: unknown | null;
   origen?: string;
   created_at?: string;
 }
@@ -118,6 +145,146 @@ export async function checkMinuteEmailClient(email: string): Promise<MinuteCheck
   }
 }
 
+/**
+ * Resultado de la validación pasiva de experiencia en Minute.
+ * `found` y `codeMatch` se interpretan juntos: si el RPC falla, el candidato
+ * continúa como `tier2_pendiente` y el supervisor revisa manualmente.
+ */
+export interface MinuteExperienceCheck {
+  found: boolean;
+  codeMatch: boolean | null;
+  minutes: number | null;
+  sessions: number | null;
+  videos: number | null;
+  rejected: number | null;
+  source: string;
+  status: "verified" | "found_code_mismatch" | "not_found" | "error" | "not_attempted";
+  checkedAt: string | null;
+}
+
+function statusForExperience(found: boolean, codeMatch: boolean | null): MinuteExperienceCheck["status"] {
+  if (found && codeMatch === true) return "verified";
+  if (found) return "found_code_mismatch";
+  return "not_found";
+}
+
+/**
+ * Valida correo + código de organización contra los datos ya scrapeados de
+ * Minute (RPC `check_minute_experience`). Nunca lanza.
+ */
+export async function checkMinuteExperienceClient(
+  email: string,
+  code: string,
+): Promise<MinuteExperienceCheck> {
+  const cfg = getClientConfig();
+  if (!cfg) {
+    return {
+      found: false,
+      codeMatch: null,
+      minutes: null,
+      sessions: null,
+      videos: null,
+      rejected: null,
+      source: "none",
+      status: "error",
+      checkedAt: null,
+    };
+  }
+
+  const endpoint = `${cfg.url}/rest/v1/rpc/check_minute_experience`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_email: email.trim().toLowerCase(),
+        p_code: code.trim() || null,
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return {
+        found: false,
+        codeMatch: null,
+        minutes: null,
+        sessions: null,
+        videos: null,
+        rejected: null,
+        source: "none",
+        status: "error",
+        checkedAt: null,
+      };
+    }
+
+    const data = (await res.json().catch(() => null)) as
+      | Array<{
+          found?: boolean | null;
+          code_match?: boolean | null;
+          minutes_total?: number | string | null;
+          sessions_count?: number | null;
+          videos_count?: number | null;
+          rejected_count?: number | null;
+          source?: string | null;
+          checked_at?: string | null;
+        }>
+      | null;
+    const row = Array.isArray(data) ? data[0] : null;
+    if (!row) {
+      return {
+        found: false,
+        codeMatch: null,
+        minutes: null,
+        sessions: null,
+        videos: null,
+        rejected: null,
+        source: "none",
+        status: "error",
+        checkedAt: null,
+      };
+    }
+
+    const found = row.found === true;
+    const codeMatch = typeof row.code_match === "boolean" ? row.code_match : null;
+    const minutes =
+      row.minutes_total === null || row.minutes_total === undefined
+        ? null
+        : Number(row.minutes_total);
+
+    return {
+      found,
+      codeMatch,
+      minutes: Number.isFinite(minutes as number) ? (minutes as number) : null,
+      sessions: row.sessions_count ?? null,
+      videos: row.videos_count ?? null,
+      rejected: row.rejected_count ?? null,
+      source: row.source ?? "none",
+      status: statusForExperience(found, codeMatch),
+      checkedAt: row.checked_at ?? null,
+    };
+  } catch {
+    return {
+      found: false,
+      codeMatch: null,
+      minutes: null,
+      sessions: null,
+      videos: null,
+      rejected: null,
+      source: "none",
+      status: "error",
+      checkedAt: null,
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /** Inserta una fila en public."formulario-aitrainer" desde el navegador. Nunca lanza. */
 export async function insertAitrainerLeadClient(
   row: AitrainerClientRow,
@@ -140,6 +307,9 @@ export async function insertAitrainerLeadClient(
         apikey: cfg.key,
         Authorization: `Bearer ${cfg.key}`,
         "Content-Type": "application/json",
+        // La tabla solo tiene policy de INSERT para anon: `return=representation`
+        // falla porque no hay SELECT. El id se genera en el navegador y se envía
+        // en el body, así el caller puede encadenar la Conversions API.
         Prefer: "return=minimal",
       },
       body: JSON.stringify(row),
@@ -156,8 +326,7 @@ export async function insertAitrainerLeadClient(
       };
     }
 
-    const data = (await res.json().catch(() => null)) as Array<{ id?: string }> | null;
-    return { ok: true, id: data?.[0]?.id ?? null };
+    return { ok: true, id: row.id ?? null };
   } catch (err) {
     return {
       ok: false,

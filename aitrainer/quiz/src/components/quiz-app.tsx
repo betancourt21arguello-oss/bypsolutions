@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import NoAplica from "@/components/quiz/no-aplica";
 import ScheduleView from "@/components/quiz/schedule-view";
 import {
@@ -8,13 +8,15 @@ import {
   AvailabilityStep,
   CommitmentStep,
   DeliveryStep,
+  ExperienceStep,
   HeadmountStep,
   HoursStep,
   LeadFormStep,
+  MotivationStep,
   PhoneStep,
   PovStep,
   PrimaryButton,
-  TOTAL_STEPS,
+  StepProgressProvider,
   YesNoStep,
   type LeadContact,
 } from "@/components/quiz/steps";
@@ -34,11 +36,31 @@ import { DeviceBlocked, DeviceChecking } from "@/components/quiz/device-guard";
 import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/schedule";
 import {
   checkMinuteEmailClient,
+  checkMinuteExperienceClient,
   insertAitrainerLeadClient,
   insertHeadmountPropioRow,
   type AitrainerClientRow,
+  type MinuteExperienceCheck,
 } from "@/lib/supabase-client";
-import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
+import {
+  leadValueForTier,
+  sendCapiEvent,
+  trackCustomPixel,
+  trackPixel,
+} from "@/lib/meta-pixel";
+import {
+  captureAttribution,
+  loadAttribution,
+  mergeAttribution,
+  type Attribution,
+} from "@/lib/attribution";
+import {
+  DEFAULT_EXPERIMENTS,
+  experimentVariant,
+  resolveExperiments,
+  type ExperimentAssignment,
+} from "@/lib/experiments";
+import { HERO_VIDEO } from "@/lib/media";
 
 type Screen = "landing" | "quiz" | "noaplica" | "success";
 
@@ -73,14 +95,54 @@ interface Answers {
   activities: number[];
   /** Verificación del equipo real (mismo truco del validador) → respuestas_quiz */
   equipoVerificacion: EquipoVerificacion | null;
+  /** Experiencia previa usando Minute. */
+  experience: boolean | null;
+  minuteEmail: string;
+  minuteCode: string;
+  minuteCheck: MinuteExperienceCheck | null;
+  motivation: string;
+  exclusivity: boolean;
+  attribution: Attribution | null;
+  experiments: ExperimentAssignment[];
+}
+
+type StepKey =
+  | "phone"
+  | "pov"
+  | "venezuela"
+  | "fiber"
+  | "commitment"
+  | "hours"
+  | "headmount"
+  | "availability"
+  | "activities"
+  | "delivery"
+  | "experience"
+  | "motivation"
+  | "contact";
+
+const BASE_FLOW: StepKey[] = [
+  "phone",
+  "pov",
+  "venezuela",
+  "fiber",
+  "commitment",
+  "hours",
+  "headmount",
+  "availability",
+  "activities",
+  "delivery",
+  "experience",
+  "motivation",
+  "contact",
+];
+
+function flowFor(answers: Answers): StepKey[] {
+  return BASE_FLOW.filter((key) => !(key === "delivery" && answers.headmountPropio));
 }
 
 /** Duración estándar de cada clip: el punto dulce del proyecto (una tarea = un clip). */
 const CLIP_MINUTES = 25;
-
-/** Video real de un agente grabando en POV (reemplaza la foto del hero). */
-const HERO_VIDEO =
-  "https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/WhatsApp%20Video%202026-08-21%20at%207.53.48%20AM.mp4";
 
 const DEFAULTS: Answers = {
   phone: "",
@@ -94,13 +156,22 @@ const DEFAULTS: Answers = {
   headmountPropio: null,
   availability: "",
   impediment: null,
-  dailyHours: 6.5,
+  dailyHours: 4.6,
   days: [1, 2, 3, 4, 5, 6],
   activities: [],
   equipoVerificacion: null,
+  experience: null,
+  minuteEmail: "",
+  minuteCode: "",
+  minuteCheck: null,
+  motivation: "",
+  exclusivity: false,
+  attribution: null,
+  experiments: DEFAULT_EXPERIMENTS,
 };
 
-const STORAGE_KEY = "minute-data-quiz-v2";
+const STORAGE_KEY = "minute-data-quiz-v3";
+const VALID_STEPS = new Set<StepKey>(BASE_FLOW);
 
 // Static export under /aitrainer/quiz → prefix raw links/assets with the basePath.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -117,12 +188,14 @@ function Logo({ className = "h-10" }: { className?: string }) {
 
 export default function QuizApp() {
   const [screen, setScreen] = useState<Screen>("landing");
-  const [step, setStep] = useState(0);
+  const [stepKey, setStepKey] = useState<StepKey>("phone");
   const [answers, setAnswers] = useState<Answers>(DEFAULTS);
   const [rethink, setRethink] = useState(false);
   const [leadName, setLeadName] = useState("");
   /** El correo ya tenía actividad en Minute; se muestra un aviso no bloqueante. */
   const [minuteAccountFound, setMinuteAccountFound] = useState(false);
+  /** Validación de experiencia en curso dentro del paso. */
+  const [validatingExperience, setValidatingExperience] = useState(false);
   /** Estado del filtro estricto del paso 1 (verificación del equipo real). */
   const [guard, setGuard] = useState<Guard>({ kind: "idle" });
   /** Pista del equipo detectado: "Parece que estás en un iPhone…". */
@@ -132,6 +205,11 @@ export default function QuizApp() {
   const [catalogStatus, setCatalogStatus] = useState<"idle" | "loading" | "ready" | "error">(
     "idle",
   );
+
+  const leadIdRef = useRef<string | null>(null);
+  const leadEventIdRef = useRef<string | null>(null);
+  const completeEventIdRef = useRef<string | null>(null);
+  const completeFiredRef = useRef(false);
 
   const loadCatalog = useCallback(async () => {
     setCatalogStatus("loading");
@@ -157,36 +235,84 @@ export default function QuizApp() {
     ? catalog.categories
     : CATEGORIES;
 
-  // Restaurar progreso guardado
+  // Flujo dinámico: si el candidato ya tiene headmount propio no se pide entrega.
+  const flow = useMemo(() => flowFor(answers), [answers]);
+
+  // Arranque: atribución, experimentos, progreso guardado y autostart.
   useEffect(() => {
+    const search = window.location.search;
+    const experiments = resolveExperiments(search);
+    const attribution = captureAttribution(search, document.referrer);
+
+    let saved: { screen?: string; stepKey?: string; answers?: Partial<Answers> } | null = null;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      if (saved?.screen === "quiz" && saved.step > 0) {
-        setScreen("quiz");
-        // Los saves antiguos (13 pasos) podrían traer índices fuera del nuevo rango (0-10).
-        setStep(Math.min(saved.step, 10));
-        setAnswers({ ...DEFAULTS, ...(saved.answers ?? {}) });
-      }
+      if (raw) saved = JSON.parse(raw);
     } catch {
-      /* ignore */
+      saved = null;
+    }
+
+    const restoredAnswers: Answers = {
+      ...DEFAULTS,
+      ...(saved?.answers ?? {}),
+      experiments,
+      attribution: mergeAttribution(saved?.answers?.attribution ?? null, attribution),
+    };
+
+    // Variante hours=160 solo si no hay un progreso guardado que respetar.
+    if (!saved && experimentVariant(experiments, "hours") === "160") {
+      restoredAnswers.dailyHours = 6.2;
+      restoredAnswers.days = [1, 2, 3, 4, 5, 6];
+    }
+
+    setAnswers(restoredAnswers);
+
+    const restoredKey =
+      saved?.screen === "quiz" && saved.stepKey && VALID_STEPS.has(saved.stepKey as StepKey)
+        ? (saved.stepKey as StepKey)
+        : null;
+
+    if (restoredKey) {
+      const safeKey =
+        restoredKey === "delivery" && restoredAnswers.headmountPropio
+          ? "experience"
+          : restoredKey;
+      setStepKey(safeKey);
+      setScreen("quiz");
+      return;
+    }
+
+    const autostart = new URLSearchParams(search).get("autostart") === "1";
+    if (autostart) {
+      setScreen("quiz");
+      setStepKey("phone");
+      trackPixel("ViewContent", {
+        content_name: "Entrena la IA · Quiz",
+        content_type: "quiz",
+      });
+      trackCustomPixel("QuizStarted", {
+        experiment_name: experiments[0]?.name,
+        experiment_variant: experiments[0]?.variant,
+      });
     }
   }, []);
 
   useEffect(() => {
     if (screen === "quiz") {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ screen, step, answers }));
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({ screen, stepKey, answers }),
+        );
       } catch {
         /* ignore */
       }
     }
-  }, [screen, step, answers]);
+  }, [screen, stepKey, answers]);
 
   // Pista temprana del equipo real, igual que el validador ("Parece que estás en un iPhone…").
   useEffect(() => {
-    if (screen !== "quiz" || step !== 0) return;
+    if (screen !== "quiz" || stepKey !== "phone") return;
     let vivo = true;
     detectEquipo(900).then((det) => {
       if (vivo) setDeviceHint(pistaEquipo(det));
@@ -194,7 +320,7 @@ export default function QuizApp() {
     return () => {
       vivo = false;
     };
-  }, [screen, step]);
+  }, [screen, stepKey]);
 
   const plan: WeekPlan | null = useMemo(() => {
     if (!answers.phone) return null;
@@ -256,33 +382,144 @@ export default function QuizApp() {
     detectEquipo(900).then((d) => setDeviceHint(pistaEquipo(d)));
   };
 
-  const goNext = () => {
-    setRethink(false);
-    setStep((s) => s + 1);
+  const trackStep = (currentKey: StepKey, currentAnswers: Answers) => {
+    const currentFlow = flowFor(currentAnswers);
+    trackCustomPixel("QuizStep", {
+      step_key: currentKey,
+      step_number: currentFlow.indexOf(currentKey) + 1,
+      total_steps: currentFlow.length,
+      experiment_name: currentAnswers.experiments[0]?.name,
+      experiment_variant: currentAnswers.experiments[0]?.variant,
+    });
   };
+
+  const goNext = (override?: Partial<Answers>) => {
+    setRethink(false);
+    const current = override ? { ...answers, ...override } : answers;
+    const currentFlow = flowFor(current);
+    trackStep(stepKey, current);
+    const index = currentFlow.indexOf(stepKey);
+    const next = currentFlow[index + 1];
+    if (next) setStepKey(next);
+  };
+
+  /** Tier evaluado a partir de la experiencia y su validación pasiva. */
+  const tierForAnswers = (a: Answers): string | null => {
+    if (a.experience === true && a.minuteCheck?.status === "verified") {
+      return "tier2_verificado";
+    }
+    if (a.experience === true) return "tier2_pendiente";
+    if (a.experience === false) return "tier1";
+    return null;
+  };
+
+  const validateExperience = async () => {
+    const email = answers.minuteEmail.trim();
+    const code = answers.minuteCode.trim();
+    if (!email || !code) return;
+    setValidatingExperience(true);
+    try {
+      const check = await checkMinuteExperienceClient(email, code);
+      update({ minuteCheck: check });
+      if (check.found) setMinuteAccountFound(true);
+    } finally {
+      setValidatingExperience(false);
+    }
+  };
+
+  const goNextFromExperience = () => {
+    const nextAnswers: Answers = {
+      ...answers,
+      minuteCheck:
+        answers.minuteCheck ??
+        {
+          found: false,
+          codeMatch: null,
+          minutes: null,
+          sessions: null,
+          videos: null,
+          rejected: null,
+          source: "none",
+          status: "not_attempted",
+          checkedAt: null,
+        },
+    };
+    const tier = tierForAnswers(nextAnswers);
+    trackCustomPixel("QuizTierEvaluado", {
+      tier,
+      experiencia: answers.experience,
+      status: nextAnswers.minuteCheck?.status ?? "not_attempted",
+      minutes: nextAnswers.minuteCheck?.minutes ?? null,
+      videos: nextAnswers.minuteCheck?.videos ?? null,
+      rejected: nextAnswers.minuteCheck?.rejected ?? null,
+      value: leadValueForTier(tier),
+    });
+    goNext();
+  };
+
+  const goNextFromMotivation = () => {
+    trackCustomPixel("QuizMotivationCompleted");
+    goNext();
+  };
+
   const goNoAplica = () => {
+    trackCustomPixel("QuizDisqualified", {
+      step_key: stepKey,
+      reason: stepKey === "phone" ? "equipo_no_compatible" : "requisito_no_cumplido",
+    });
     setScreen("noaplica");
   };
+
+  const freshAnswers = (): Answers => {
+    const experiments = answers.experiments.length ? answers.experiments : DEFAULT_EXPERIMENTS;
+    const fresh: Answers = {
+      ...DEFAULTS,
+      experiments,
+      attribution: loadAttribution() ?? answers.attribution,
+    };
+    if (experimentVariant(experiments, "hours") === "160") {
+      fresh.dailyHours = 6.2;
+      fresh.days = [1, 2, 3, 4, 5, 6];
+    }
+    return fresh;
+  };
+
   const restart = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch {
       /* ignore */
     }
-    setAnswers(DEFAULTS);
-    setStep(0);
+    setAnswers(freshAnswers());
+    setStepKey("phone");
     setRethink(false);
     setGuard({ kind: "idle" });
     setDeviceHint(null);
+    setMinuteAccountFound(false);
+    setValidatingExperience(false);
+    leadIdRef.current = null;
+    leadEventIdRef.current = null;
+    completeEventIdRef.current = null;
+    completeFiredRef.current = false;
     setScreen("landing");
   };
   const startQuiz = () => {
-    setAnswers(DEFAULTS);
-    setStep(0);
+    setAnswers(freshAnswers());
+    setStepKey("phone");
     setGuard({ kind: "idle" });
     setDeviceHint(null);
+    setMinuteAccountFound(false);
+    setValidatingExperience(false);
+    leadIdRef.current = null;
+    leadEventIdRef.current = null;
+    completeEventIdRef.current = null;
+    completeFiredRef.current = false;
     setScreen("quiz");
     trackPixel("ViewContent", { content_name: "Entrena la IA · Quiz", content_type: "quiz" });
+    trackCustomPixel("QuizStarted", {
+      experiment_name: answers.experiments[0]?.name,
+      experiment_variant: answers.experiments[0]?.variant,
+    });
   };
 
   const handleSubmit = async ({ name, whatsapp, email, idNumber }: LeadContact) => {
@@ -293,10 +530,23 @@ export default function QuizApp() {
       .map((d) => DAY_LABELS[d].label)
       .join(", ");
 
-    // Detección pasiva: ¿este correo ya grabó en Minute? Si falla, se guarda
-    // `null` y el lead sigue su curso; nunca se bloquea el quiz por esto.
+    // Validación de experiencia: si el candidato ya validó en el paso, se usa
+    // ese resultado. Si no, se conserva el chequeo pasivo por correo existente.
     const minute = await checkMinuteEmailClient(email);
-    setMinuteAccountFound(minute.found === true);
+    const minuteCheck: MinuteExperienceCheck | null =
+      answers.minuteCheck && answers.minuteCheck.status !== "not_attempted"
+        ? answers.minuteCheck
+        : null;
+    if (minute.found === true || minuteCheck?.found) setMinuteAccountFound(true);
+
+    const tier = tierForAnswers(answers);
+    const leadValue = leadValueForTier(tier);
+    const attribution = mergeAttribution(answers.attribution, loadAttribution());
+    const experiments = answers.experiments.length
+      ? answers.experiments
+      : DEFAULT_EXPERIMENTS;
+    const experimentName = experiments[0]?.name ?? null;
+    const experimentVariantValue = experiments[0]?.variant ?? null;
 
     const respuestasQuiz = {
       telefono: answers.phone || null,
@@ -321,16 +571,38 @@ export default function QuizApp() {
       acepta_cero_rostros: answers.noFaces ?? true,
       // Verificación del equipo real desde el navegador (mismo truco del validador)
       equipo_verificacion: answers.equipoVerificacion ?? null,
-      // Paso 10 · si ya tiene su propio headmount
+      // Paso · si ya tiene su propio headmount
       headmount_propio: answers.headmountPropio ?? false,
       fit_score: plan.score,
       minute_account_found: minute.found,
       minute_account_source: minute.source,
       minute_checked_at: minute.checkedAt,
+      // Paso · experiencia en Minute
+      experiencia_minute: answers.experience,
+      minute_email: answers.minuteEmail || null,
+      minute_code: answers.minuteCode || null,
+      minute_code_match: minuteCheck?.codeMatch ?? null,
+      minute_check_status: minuteCheck?.status ?? "not_attempted",
+      minute_minutos: minuteCheck?.minutes ?? null,
+      minute_videos: minuteCheck?.videos ?? null,
+      minute_rechazados: minuteCheck?.rejected ?? null,
+      motivacion: answers.motivation,
+      acepta_exclusividad: answers.exclusivity,
+      tier_evaluacion: tier,
+      atribucion: attribution,
+      experimentos: experiments,
+      experiment_name: experimentName,
+      experiment_variant: experimentVariantValue,
       fecha_envio: new Date().toISOString(),
     };
 
+    const leadId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
     const row: AitrainerClientRow = {
+      id: leadId,
       nombre: name,
       whatsapp,
       email,
@@ -355,6 +627,31 @@ export default function QuizApp() {
       actividades: answers.activities,
       plan_semanal: plan,
       respuestas_quiz: respuestasQuiz,
+      // Experiencia en Minute
+      experiencia_minute: answers.experience,
+      experiencia_verificada: minuteCheck?.status === "verified",
+      minute_email: answers.minuteEmail || null,
+      minute_code: answers.minuteCode || null,
+      minute_code_match: minuteCheck?.codeMatch ?? null,
+      minute_check_status: minuteCheck?.status ?? "not_attempted",
+      minute_minutos: minuteCheck?.minutes ?? null,
+      minute_videos: minuteCheck?.videos ?? null,
+      minute_rechazados: minuteCheck?.rejected ?? null,
+      tier_evaluacion: tier,
+      motivacion: answers.motivation,
+      acepta_exclusividad: answers.exclusivity,
+      // Atribución
+      utm_source: attribution?.utm_source ?? null,
+      utm_medium: attribution?.utm_medium ?? null,
+      utm_campaign: attribution?.utm_campaign ?? null,
+      utm_content: attribution?.utm_content ?? null,
+      utm_term: attribution?.utm_term ?? null,
+      fbclid: attribution?.fbclid ?? null,
+      fbc: attribution?.fbc ?? null,
+      fbp: attribution?.fbp ?? null,
+      referrer: attribution?.referrer ?? null,
+      landing_url: attribution?.landing_url ?? null,
+      experiments,
       // Solo se escriben si la comprobación fue concluyente. Así el quiz sigue
       // guardando el lead aunque la migración de columnas aún no esté aplicada.
       ...(minute.found !== null
@@ -375,16 +672,18 @@ export default function QuizApp() {
       console.error("[quiz] guardar lead en Supabase:", res.skipped ? res.reason : res.error);
       throw new Error("No pudimos guardar tu preselección. Intenta de nuevo.");
     }
+    const persistedLeadId = res.id ?? leadId;
+    leadIdRef.current = persistedLeadId;
 
-    // Paso 10 · si el candidato ya tiene su propio headmount, registrarlo
+    // Paso · si el candidato ya tiene su propio headmount, registrarlo
     // en la tabla especial (no bloquea si falla).
     if (answers.delivery === "propio") {
-      const idNumber = row.id_number ?? "";
-      const digitos = idNumber.replace(/\D/g, "");
+      const cedula = row.id_number ?? "";
+      const digitos = cedula.replace(/\D/g, "");
       const telefono = answers.phone ?? "";
       if (digitos.length >= 6 && telefono) {
         await insertHeadmountPropioRow({
-          cedula: idNumber,
+          cedula,
           whatsapp: telefono,
           nombre: row.nombre ?? null,
         });
@@ -402,23 +701,46 @@ export default function QuizApp() {
     completionUrl.searchParams.set("quiz", "completed");
     window.history.replaceState(null, "", completionUrl.toString());
 
-    // ---- Meta Pixel: QuizCompleted + Lead + QuizQualified (custom) ----------
+    // ---- Meta Pixel: QuizCompleted + Lead (con eventID para CAPI) ----------
+    const leadEventId =
+      leadEventIdRef.current ??
+      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    leadEventIdRef.current = leadEventId;
+
     trackPixel("PageView", {
       content_name: "Entrena la IA · Quiz completado",
       content_type: "quiz",
     });
-    trackCustomPixel("QuizCompleted");
+    trackCustomPixel("QuizCompleted", { tier });
     const zonaPrioritaria = answers.delivery === "presencial"; // Caracas / Maracay
-    trackPixel("Lead", {
-      content_name: "Entrena la IA · Quiz",
-      value: 50,
-      currency: "USD",
-      fit_score: plan.score,
-      horas_mes: plan.monthlyHours,
-      salario_estimado: plan.salary,
-      entrega_headmount: answers.delivery || null,
-      zona_prioritaria: zonaPrioritaria,
+    trackPixel(
+      "Lead",
+      {
+        content_name: "Entrena la IA · Quiz",
+        value: leadValue,
+        currency: "USD",
+        tier,
+        fit_score: plan.score,
+        horas_mes: plan.monthlyHours,
+        salario_estimado: plan.salary,
+        entrega_headmount: answers.delivery || null,
+        zona_prioritaria: zonaPrioritaria,
+        experiment_name: experimentName,
+        experiment_variant: experimentVariantValue,
+      },
+      { eventID: leadEventId },
+    );
+
+    // CAPI server-side con el mismo event_id (fire-and-forget).
+    sendCapiEvent({
+      leadId: persistedLeadId,
+      eventName: "Lead",
+      eventId: leadEventId,
+      eventSourceUrl: window.location.href,
     });
+
     if (plan.score >= 80 && zonaPrioritaria && plan.monthlyHours >= 160) {
       trackPixel("QuizQualified", {
         content_name: "Entrena la IA · Quiz",
@@ -431,6 +753,35 @@ export default function QuizApp() {
 
     setScreen("success");
   };
+
+  // CompleteRegistration: una sola vez en la pantalla de éxito, con eventID
+  // compartido entre navegador y CAPI para que Meta deduplique.
+  useEffect(() => {
+    if (screen !== "success") return;
+    if (completeFiredRef.current) return;
+    completeFiredRef.current = true;
+
+    const eventId =
+      completeEventIdRef.current ??
+      (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    completeEventIdRef.current = eventId;
+
+    const tier = tierForAnswers(answers);
+    trackPixel(
+      "CompleteRegistration",
+      { content_name: "Entrena la IA · Quiz", value: leadValueForTier(tier), currency: "USD", tier },
+      { eventID: eventId },
+    );
+    sendCapiEvent({
+      leadId: leadIdRef.current,
+      eventName: "CompleteRegistration",
+      eventId,
+      eventSourceUrl: window.location.href,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
 
   /* ------------------------------- Landing -------------------------------- */
   if (screen === "landing") return <Landing onStart={startQuiz} />;
@@ -454,8 +805,8 @@ export default function QuizApp() {
 
   /* ------------------------------ Paso actual ------------------------------ */
   const renderStep = () => {
-    switch (step) {
-      case 0:
+    switch (stepKey) {
+      case "phone":
         // Filtro estricto: nada avanza si el equipo real no concuerda con lo declarado.
         if (guard.kind === "checking") return <DeviceChecking declarado={guard.declarado} />;
         if (guard.kind === "blocked") {
@@ -483,13 +834,11 @@ export default function QuizApp() {
             </p>
           </>
         );
-      case 1:
+      case "pov":
         return <PovStep onNext={goNext} />;
-      case 2:
+      case "venezuela":
         return (
           <YesNoStep
-            step={3}
-            total={TOTAL_STEPS}
             icon="🇻🇪"
             title="¿Resides en Venezuela?"
             subtitle="El envío y la entrega del headmount se coordinan dentro de Venezuela (Caracas, Maracay y oficinas Zoom en todo el país)."
@@ -497,7 +846,7 @@ export default function QuizApp() {
             noLabel="No, vivo fuera de Venezuela"
             onYes={() => {
               update({ venezuela: true });
-              goNext();
+              goNext({ venezuela: true });
             }}
             onNo={() => {
               update({ venezuela: false });
@@ -505,11 +854,9 @@ export default function QuizApp() {
             }}
           />
         );
-      case 3:
+      case "fiber":
         return (
           <YesNoStep
-            step={4}
-            total={TOTAL_STEPS}
             icon="🌐"
             title="¿Tienes internet de fibra óptica estable?"
             subtitle="Cada video puede pesar cientos de MB: necesitas buena velocidad de subida para que tus horas se registren y se aprueben sin problemas."
@@ -517,7 +864,7 @@ export default function QuizApp() {
             noLabel="No, mi conexión es inestable o lenta"
             onYes={() => {
               update({ fiber: true });
-              goNext();
+              goNext({ fiber: true });
             }}
             onNo={() => {
               update({ fiber: false });
@@ -525,33 +872,33 @@ export default function QuizApp() {
             }}
           />
         );
-       case 4:
-         return (
-           <CommitmentStep
-             onYes={() => {
-               update({ commitment: true });
-               goNext();
-             }}
-             onNo={() => setRethink(true)}
-             showRethink={rethink}
-             onReconsider={() => {
-               update({ commitment: true });
-               goNext();
-             }}
-             onExit={goNoAplica}
-             exitLabel="No, salir del proceso"
-             rethinkContinueLabel="Sí, puedo empezar por el mínimo y escalar"
-             rethinkMessage={
-               <>
-                 Mucha gente empieza con 4 horas diarias y sube en la segunda semana, cuando ya tiene
-                 la rutina armada. El mínimo absoluto del proyecto son 100 horas al mes (unas 4 h
-                 diarias, 7 días). ¿Crees que podrías comprometerte con al menos el mínimo y escalar
-                 desde ahí?
-               </>
-             }
-           />
-         );
-      case 5:
+      case "commitment":
+        return (
+          <CommitmentStep
+            onYes={() => {
+              update({ commitment: true });
+              goNext({ commitment: true });
+            }}
+            onNo={() => setRethink(true)}
+            showRethink={rethink}
+            onReconsider={() => {
+              update({ commitment: true });
+              goNext({ commitment: true });
+            }}
+            onExit={goNoAplica}
+            exitLabel="No, salir del proceso"
+            rethinkContinueLabel="Sí, puedo empezar por el mínimo y escalar"
+            rethinkMessage={
+              <>
+                Mucha gente empieza con 4 horas diarias y sube en la segunda semana, cuando ya tiene
+                la rutina armada. El mínimo absoluto del proyecto son 100 horas al mes (unas 4 h
+                diarias, 7 días). ¿Crees que podrías comprometerte con al menos el mínimo y escalar
+                desde ahí?
+              </>
+            }
+          />
+        );
+      case "hours":
         return (
           <>
             <HoursStep
@@ -560,22 +907,33 @@ export default function QuizApp() {
               onChange={(h, d) => update({ dailyHours: h, days: d })}
             />
             <div className="mt-4">
-              <PrimaryButton onClick={goNext}>Continuar con mi jornada →</PrimaryButton>
+              <PrimaryButton onClick={() => goNext()}>Continuar con mi jornada →</PrimaryButton>
             </div>
           </>
         );
-      case 6:
+      case "headmount":
         return (
           <HeadmountStep
             onYes={() => {
               update({ headmount: true, quality: true, noFaces: true });
-              goNext();
+              goNext({ headmount: true, quality: true, noFaces: true });
             }}
             onNo={() => setRethink(true)}
+            onOwn={() => {
+              const patch = {
+                headmount: true,
+                quality: true,
+                noFaces: true,
+                headmountPropio: true,
+                delivery: "propio",
+              };
+              update(patch);
+              goNext(patch);
+            }}
             showRethink={rethink}
             onReconsider={() => {
               update({ headmount: true, quality: true, noFaces: true });
-              goNext();
+              goNext({ headmount: true, quality: true, noFaces: true });
             }}
             onExit={goNoAplica}
             exitLabel="No, salir del proceso"
@@ -589,7 +947,7 @@ export default function QuizApp() {
             }
           />
         );
-      case 7:
+      case "availability":
         return (
           <>
             <AvailabilityStep
@@ -600,7 +958,7 @@ export default function QuizApp() {
             />
             <div className="mt-4">
               <PrimaryButton
-                onClick={goNext}
+                onClick={() => goNext()}
                 disabled={!answers.availability || answers.impediment === null}
               >
                 {!answers.availability || answers.impediment === null
@@ -610,7 +968,7 @@ export default function QuizApp() {
             </div>
           </>
         );
-      case 8:
+      case "activities":
         return (
           <>
             <ActivitiesStep
@@ -635,7 +993,7 @@ export default function QuizApp() {
               }}
             />
             <div className="mt-4">
-              <PrimaryButton onClick={goNext} disabled={answers.activities.length < 4}>
+              <PrimaryButton onClick={() => goNext()} disabled={answers.activities.length < 4}>
                 {answers.activities.length < 4
                   ? `Selecciona al menos 4 actividades (${answers.activities.length}/4)`
                   : `¡Listo! Calcular mi salario 💸`}
@@ -643,26 +1001,61 @@ export default function QuizApp() {
             </div>
           </>
         );
-      case 9:
+      case "delivery":
         return (
           <DeliveryStep
             value={answers.delivery}
             onPick={(v) => {
               update({ delivery: v, headmountPropio: v === "propio" });
-              goNext();
+              goNext({ delivery: v, headmountPropio: v === "propio" });
             }}
           />
         );
-      case 10:
+      case "experience":
+        return (
+          <ExperienceStep
+            experience={answers.experience}
+            minuteEmail={answers.minuteEmail}
+            minuteCode={answers.minuteCode}
+            minuteCheck={answers.minuteCheck}
+            proofRequired={experimentVariant(answers.experiments, "proof") !== "optional"}
+            validating={validatingExperience}
+            onPickExperience={(value) =>
+              update({
+                experience: value,
+                minuteCheck: value ? answers.minuteCheck : null,
+              })
+            }
+            onEmail={(value) => update({ minuteEmail: value, minuteCheck: null })}
+            onCode={(value) => update({ minuteCode: value, minuteCheck: null })}
+            onValidate={validateExperience}
+            onNext={goNextFromExperience}
+          />
+        );
+      case "motivation":
+        return (
+          <MotivationStep
+            motivation={answers.motivation}
+            exclusivity={answers.exclusivity}
+            onMotivation={(value) => update({ motivation: value })}
+            onExclusivity={(value) => update({ exclusivity: value })}
+            onNext={goNextFromMotivation}
+          />
+        );
+      case "contact":
         return plan ? <LeadFormStep plan={plan} onSubmit={handleSubmit} /> : null;
       default:
         return null;
     }
   };
 
+  const currentStepNumber = Math.max(1, flow.indexOf(stepKey) + 1);
+
   return (
     <QuizShell onRestart={restart}>
-      <div className="mx-auto w-full max-w-2xl">{renderStep()}</div>
+      <StepProgressProvider step={currentStepNumber} total={flow.length}>
+        <div className="mx-auto w-full max-w-2xl">{renderStep()}</div>
+      </StepProgressProvider>
     </QuizShell>
   );
 }
