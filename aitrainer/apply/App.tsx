@@ -11,6 +11,9 @@ import {
   uploadContractFiles,
   createRecruitInitial,
   updateRecruitPersonalData,
+  createMinutePending,
+  invokeTier1Minute,
+  associateMinute,
 } from "./supabaseClient";
 import { type CedulaNacionalidad, type FormState } from "./types";
 import ContractStep from "./ContractStep";
@@ -317,6 +320,9 @@ export default function App() {
   // pendiente, hay que mostrarle donde enviarlo.
   const [paymentSkipped, setPaymentSkipped] = useState(false);
   const [paymentWarning, setPaymentWarning] = useState<string | null>(null);
+  // Estado de la cuenta de Minute (creada en segundo plano al verificar el correo)
+  const [minuteToken, setMinuteToken] = useState<string | null>(null);
+  const MINUTE_STORAGE_KEY = "byp_apply_minute_token";
   // Codigo de organizacion de EmpowerLink. Se resuelve una vez al arrancar
   // desde el Sup_URL del recruiter / fallbackUrls.ts / cache / default.
   const [org, setOrg] = useState<OrgResolution>({ org: "EQUIPO-DANIELA", source: "default" });
@@ -685,6 +691,29 @@ export default function App() {
   // Paso 1 · Correo
   // ------------------------------------------------------------------
 
+  // ------------------------------------------------------------------
+  // Minute en segundo plano: al verificar el correo se crea la cuenta
+  // de Minute sin bloquear el formulario. El token se guarda para
+  // asociar las credenciales al recruit cuando se genere.
+  // ------------------------------------------------------------------
+  const crearMinuteEnBackground = useCallback(async (correo: string) => {
+    if (!HAS_SUPABASE || !supabase) return;
+
+    const pendiente = await createMinutePending(correo);
+    if (!pendiente.ok || !pendiente.token) {
+      return;
+    }
+
+    setMinuteToken(pendiente.token);
+    try {
+      localStorage.setItem(MINUTE_STORAGE_KEY, pendiente.token);
+    } catch {
+      /* localStorage no disponible: el token vive en memoria */
+    }
+
+    await invokeTier1Minute(correo, pendiente.token);
+  }, [createMinutePending, invokeTier1Minute, HAS_SUPABASE, setMinuteToken]);
+
   /**
    * Comprueba el correo antes de crear la postulacion.
    *
@@ -725,6 +754,7 @@ export default function App() {
     //                                       supervisor y no se sigue
     if (!binding.emailTaken) {
       setEmailNotice(I18N.emailFree);
+      void crearMinuteEnBackground(correo);
       setEmailBusy(false);
       setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
       return;
@@ -771,6 +801,7 @@ export default function App() {
           return;
         }
       }
+      void crearMinuteEnBackground(correo);
       setEmailBusy(false);
       setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
       return;
@@ -779,7 +810,8 @@ export default function App() {
     setEmailBlocked(true);
     setEmailNotice(I18N.emailTakenOtherCedula);
     setEmailBusy(false);
-  }, [form.step1_email, form.step0_cedula, precargarDesde, supabase, update]);
+  }, [form.step1_email, form.step0_cedula, precargarDesde, supabase, update, crearMinuteEnBackground]);
+
 
   const handleDeviceChoice = useCallback(async (choice: PhoneChoice) => {
     setDeviceChecking(true);
@@ -1080,6 +1112,9 @@ export default function App() {
         localStorage.setItem(applicationStorageKey, recruitId);
         applicationIdRef.current = recruitId;
         setApplicationId(recruitId);
+        if (minuteToken) {
+          void associateMinute(minuteToken, recruitId);
+        }
         return true;
       }
 
@@ -1090,6 +1125,9 @@ export default function App() {
       localStorage.setItem(applicationStorageKey, savedId);
       applicationIdRef.current = savedId;
       setApplicationId(savedId);
+      if (minuteToken) {
+        void associateMinute(minuteToken, savedId);
+      }
       return true;
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
@@ -1099,7 +1137,7 @@ export default function App() {
     } finally {
       setSubmitting(false);
     }
-  }, [form, cedulaCanonical]);
+  }, [form, cedulaCanonical, minuteToken, associateMinute]);
 
   // ------------------------------------------------------------------
   // Paso 6: el contrato de comodato

@@ -710,3 +710,143 @@ export async function updateApplicationStatus(
     .eq("id", id);
   if (error) throw error;
 }
+
+// ============================================================================
+// Minute Tier 1 (apply): creacion de cuenta en segundo plano
+// ============================================================================
+
+const MINUTE_FUNCTION_URL =
+  import.meta.env.VITE_SUPABASE_URL &&
+  `${import.meta.env.VITE_SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/tier1-minute`;
+
+export interface MinutePendingResult {
+  ok: boolean;
+  status?: string;
+  email?: string;
+  password?: string;
+  error?: string;
+  retryable?: boolean;
+}
+
+/**
+ * Inserta una fila pendiente en `minute_pending_tier1` para que el edge
+ * function `tier1-minute` cree la cuenta de Minute en segundo plano.
+ * Se llama justo despues de verificar el correo (paso 1), antes de que exista
+ * el recruit. Devuelve el token que se usara para asociar las credenciales
+ * al recruit cuando se cree.
+ */
+export async function createMinutePending(email: string): Promise<{ ok: boolean; token?: string; error?: string }> {
+  if (!supabase) return { ok: false, error: "Supabase no configurado" };
+
+  const token = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  const { error } = await supabase.from("minute_pending_tier1").insert({
+    email: email.toLowerCase().trim(),
+    token,
+    minute_status: "pending",
+  });
+
+  if (error) {
+    console.error("createMinutePending failed:", error);
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, token };
+}
+
+/**
+ * Llama al edge function `tier1-minute` (action "create") para crear la
+ * cuenta de Minute en segundo plano. No bloquea al candidato.
+ */
+export async function invokeTier1Minute(
+  email: string,
+  token: string
+): Promise<MinutePendingResult> {
+  if (!MINUTE_FUNCTION_URL) {
+    return { ok: false, error: "URL de tier1-minute no configurada" };
+  }
+
+  try {
+    const res = await fetch(MINUTE_FUNCTION_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "create", email, token }),
+    });
+
+    const text = await res.text();
+    let data: any = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+
+    if (!res.ok) {
+      return { ok: false, error: data?.error || `HTTP ${res.status}`, retryable: res.status === 0 || res.status >= 500 };
+    }
+
+    return {
+      ok: data.ok ?? false,
+      status: data.status,
+      email: data.email,
+      password: data.password,
+      error: data.error,
+      retryable: data.retryable ?? false,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "error de red",
+      retryable: true,
+    };
+  }
+}
+
+/**
+ * Asocia las credenciales de Minute pendientes (token) con el recruit recién
+ * creado. Se llama despues de submit_application.
+ */
+export async function associateMinute(
+  token: string,
+  recruitId: string
+): Promise<{ ok: boolean; minuteStatus?: string; error?: string }> {
+  if (!supabase) return { ok: false, error: "Supabase no configurado" };
+
+  const { data, error } = await supabase.rpc("tier1_asociar_minute", {
+    p_token: token,
+    p_recruit_id: recruitId,
+  });
+
+  if (error) {
+    console.error("tier1_asociar_minute failed:", error);
+    return { ok: false, error: error.message };
+  }
+
+  return {
+    ok: (data as any)?.ok ?? false,
+    minuteStatus: (data as any)?.minute_status,
+  };
+}
+
+/**
+ * Lee las credenciales de Minute de un recluta Tier 1. Solo supervisores /
+ * admins pueden leerlas (el RPC valida el rol).
+ */
+export interface MinuteCredentials {
+  ok: boolean;
+  email?: string | null;
+  password?: string | null;
+  reason?: string;
+}
+
+export async function getMinuteCredentials(
+  recruitId: string
+): Promise<MinuteCredentials> {
+  if (!supabase) return { ok: false, reason: "Supabase no configurado" };
+
+  const { data, error } = await supabase.rpc("tier1_minute_credentials", {
+    p_recruit_id: recruitId,
+  });
+
+  if (error) {
+    console.error("tier1_minute_credentials failed:", error);
+    return { ok: false, reason: error.message };
+  }
+
+  return (data as MinuteCredentials) ?? { ok: false, reason: "sin_respuesta" };
+}
