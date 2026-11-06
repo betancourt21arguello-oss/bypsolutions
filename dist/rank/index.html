@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rank · ByP Solutions</title>
+<style>
+  :root{--bg:#07090d;--panel:#0d1117;--line:#1b222c;--tx:#e8edf3;--mut:#7d8896;--acc:#5eead4;--acc2:#7c9cff;--warn:#fbbf24;--bad:#f87171}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--tx);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;
+    background-image:radial-gradient(900px 400px at 85% -10%,rgba(94,234,212,.08),transparent),radial-gradient(700px 400px at -10% 0,rgba(124,156,255,.07),transparent)}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 20px 64px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:32px}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--mut);font-size:12px;margin-top:4px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .live{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:p 2s infinite}
+  @keyframes p{50%{opacity:.35}}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:14px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .lbl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+  .val{font-size:30px;font-weight:600;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+  .val small{font-size:13px;color:var(--mut);font-weight:400;margin-left:4px}
+  .hint{color:var(--mut);font-size:12px;margin-top:2px}
+  .two{grid-template-columns:2fr 1fr;margin-top:14px}
+  @media(max-width:820px){.two{grid-template-columns:1fr}}
+  h2{font-size:13px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.09em;margin-bottom:14px}
+  .row{display:grid;grid-template-columns:34px 1fr 90px;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+  .row:first-of-type{border-top:0}
+  .pos{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--mut);font-size:13px}
+  .top .pos{color:var(--acc)}
+  .nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}
+  .bar{height:4px;background:var(--line);border-radius:4px;margin-top:7px;overflow:hidden;display:flex}
+  .bar i{display:block;height:100%}
+  .b-acc{background:linear-gradient(90deg,var(--acc2),var(--acc))}
+  .b-pen{background:var(--warn);opacity:.8}
+  .hrs{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .meta{color:var(--mut);font-size:11px}
+  .leg{display:flex;gap:14px;margin-bottom:6px;font-size:11px;color:var(--mut)}
+  .leg b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+  .kv{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+  .kv:first-of-type{border-top:0}
+  .kv span:first-child{color:var(--mut)}
+  .kv span:last-child{font-variant-numeric:tabular-nums}
+  .err{color:var(--bad);padding:24px;text-align:center}
+  .warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .warn b{color:#f59e0b;font-weight:700}
+  .warn button{background:#fbbf24;color:#451a03;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;margin-left:auto}
+  .warn button:hover{background:#fcd34d}
+  .acciones{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}
+  .acciones a{text-decoration:none}
+  .acciones button{background:var(--panel);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:10px 14px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px}
+  .acciones button:hover{border-color:var(--acc);background:rgba(94,234,212,.08)}
+  .sk{height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#141a23,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
+  @keyframes s{to{background-position:-200% 0}}
+  .modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(4,7,11,.74);backdrop-filter:blur(8px)}
+  .modal.on{display:flex}
+  .sheet{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.55);animation:in .18s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(8px) scale(.98)}}
+  .sheet h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+  .sheet .desc{color:var(--mut);font-size:12px;margin:6px 0 0}
+  .sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .iconbtn{background:none;border:0;color:var(--mut);font-size:22px;line-height:1;padding:0;cursor:pointer}
+  .iconbtn:hover{color:var(--tx)}
+  .field{display:block;margin-top:16px}
+  .field span{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+  .field input{width:100%;background:#0a0f15;border:1px solid var(--line);border-radius:9px;padding:11px 12px;color:var(--tx);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+  .field input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(94,234,212,.1)}
+  .sheet .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+  .btn{border:1px solid var(--line);background:transparent;color:var(--tx);border-radius:8px;padding:10px 14px;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:var(--mut)}
+  .btn.primary{background:var(--acc);border-color:var(--acc);color:#042421;font-weight:700}
+  .btn.primary:hover{background:#7ff0dc}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .formmsg{margin-top:14px;font-size:12px;border-radius:8px;padding:9px 11px;display:none}
+  .formmsg.ok{display:block;background:rgba(94,234,212,.1);border:1px solid rgba(94,234,212,.35);color:var(--acc)}
+  .formmsg.warn{display:block;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35);color:var(--warn)}
+  .formmsg.bad{display:block;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Rank</h1>
+      <div class="sub" id="upd">Cargando…</div>
+    </div>
+    <div class="live"><span class="dot"></span><span>en vivo</span></div>
+  </header>
+  <div id="warn" class="warn" style="display:none">
+    <b>La API de datos no responde temporalmente.</b>
+    <span>Los datos mostrados pueden estar desactualizados.</span>
+    <button onclick="load()">Reintentar</button>
+  </div>
+  <div class="acciones">
+    <a href="/rank/tasks/"><button>Ver tareas</button></a>
+    <button onclick="openRoster()">Agregar al roster</button>
+    <a href="/rank/clips/"><button>Ver clips</button></a>
+  </div>
+  <div id="app"><div class="grid kpis"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div></div>
+</div>
+
+<div class="modal" id="rosterModal" role="dialog" aria-modal="true" aria-labelledby="rosterTitle">
+  <div class="sheet" role="document">
+    <div class="sheet-head">
+      <div>
+        <h3 id="rosterTitle">Agregar al roster</h3>
+        <p class="desc">Suma un colaborador al roster de Train Them AI. El correo debe ser el mismo con el que se registró.</p>
+      </div>
+      <button class="iconbtn" type="button" onclick="closeRoster()" aria-label="Cerrar">×</button>
+    </div>
+    <form id="rosterForm" novalidate>
+      <label class="field">
+        <span>Nombre completo</span>
+        <input id="rosterName" name="name" type="text" autocomplete="name" placeholder="Ej. María Pérez" required>
+      </label>
+      <label class="field">
+        <span>Correo electrónico</span>
+        <input id="rosterEmail" name="email" type="email" autocomplete="email" placeholder="nombre@correo.com" required>
+      </label>
+      <label class="field" id="rosterKeyField" style="display:none">
+        <span>Clave de administrador</span>
+        <input id="rosterKey" name="key" type="password" autocomplete="off" placeholder="clave de administrador">
+      </label>
+      <div class="formmsg" id="rosterMsg" role="status" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" class="btn" onclick="closeRoster()">Cancelar</button>
+        <button type="submit" class="btn primary" id="rosterSubmit">Agregar</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const h = (n) => (Number(n) || 0).toFixed(2);
+const usd = (n) => "$" + (Number(n) || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Solo primer nombre + inicial del apellido (privacidad de los contribuidores).
+const short = (n) => { const p = String(n || "").trim().toLowerCase().split(/\s+/); return p.length > 1 ? p[0] + " " + p[1][0] + "." : p[0] || "—"; };
+
+function kpi(l, v, u, hint) {
+  return `<div class="card"><div class="lbl">${l}</div><div class="val">${v}${u ? `<small>${u}</small>` : ""}</div><div class="hint">${hint || "&nbsp;"}</div></div>`;
+}
+
+function render(d) {
+  const c = d.contributors || {}, t = c.totals || {}, s = c.stats || {};
+  const p = d.payments || {}, sum = p.summary || {}, sch = p.payment_schedule || {};
+  $("#upd").textContent = "Actualizado " + (c.updated || "—");
+  const list = (c.contributors || []).slice().sort((a, b) =>
+    (b.accepted_hours - a.accepted_hours) || (b.uploaded_hours - a.uploaded_hours));
+  const max = Math.max(0.01, ...list.map((x) => x.uploaded_hours || 0));
+  const rows = list.map((x, i) => {
+    const acc = ((x.accepted_hours || 0) / max) * 100;
+    const pen = (((x.pending_hours || 0) + (x.rejected_hours || 0)) / max) * 100;
+    return `<div class="row ${i < 3 && x.uploaded_hours ? "top" : ""}">
+      <div class="pos">${String(i + 1).padStart(2, "0")}</div>
+      <div><div class="nm">${esc(short(x.name))}</div>
+        <div class="bar"><i class="b-acc" style="width:${acc}%"></i><i class="b-pen" style="width:${pen}%"></i></div>
+        <div class="meta">${x.uploads || 0} clips · ${h(x.accepted_hours)} h aprobadas · ${h(x.pending_hours)} h en revisión</div></div>
+      <div class="hrs">${h(x.uploaded_hours)} h</div></div>`;
+  }).join("");
+  const rate = Number(s.acceptance_rate) || 0;
+  const last = sum.last_payment && typeof sum.last_payment === "object" ? sum.last_payment.date : sum.last_payment;
+
+  $("#app").innerHTML = `
+  <div class="grid kpis">
+    ${kpi("Horas subidas", h(t.uploaded_hours), "h", `${t.uploads || 0} clips`)}
+    ${kpi("Aprobadas", h(t.accepted_hours), "h", `${h(t.pending_hours)} h en revisión`)}
+    ${kpi("Pendiente de pago", usd(sum.outstanding_usd), "", sch.next_payment_date ? "Próximo pago " + esc(sch.next_payment_date) : "")}
+  </div>
+  <div class="grid two">
+    <div class="card"><h2>Ranking de contribuidores</h2>
+      <div class="leg"><span><b class="b-acc"></b>Aprobadas</span><span><b class="b-pen"></b>Revisión / rechazadas</span></div>
+      ${rows || '<div class="hint">Sin datos todavía.</div>'}</div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><h2>Equipo</h2>
+        <div class="kv"><span>En roster</span><span>${s.roster ?? list.length}</span></div>
+        <div class="kv"><span>Grabando</span><span>${s.recording ?? 0}</span></div>
+        <div class="kv"><span>Tasa de aprobación</span><span>${Math.round(rate <= 1 ? rate * 100 : rate)}%</span></div>
+        <div class="kv"><span>Horas rechazadas</span><span>${h(t.rejected_hours)} h</span></div></div>
+      <div class="card"><h2>Tarifas y pagos</h2>
+        <div class="kv"><span>Pagos realizados</span><span>${sum.payments_count || 0}</span></div>
+        <div class="kv"><span>Último pago</span><span>${esc(last || "—")}</span></div>
+        <div class="kv"><span>En revisión (si aprueban)</span><span>${usd(sch.in_review?.usd_if_accepted)}</span></div></div>
+    </div>
+  </div>`;
+}
+
+let lastData = null;
+
+async function load() {
+  const warn = $("#warn");
+  try {
+    const r = await fetch("/api/rank-data", { cache: "no-store" });
+    const d = await r.json();
+    if (!d.contributors || !d.payments) {
+      throw new Error((d.errors && d.errors[0] && d.errors[0].error) || d.error || "datos incompletos");
+    }
+    lastData = d;
+    if (warn) warn.style.display = d.ok ? "none" : "";
+    render(d);
+  } catch (e) {
+    if (lastData) {
+      // Si ya hay datos previos, seguimos mostrándolos y avisamos.
+      if (warn) warn.style.display = "";
+      render(lastData);
+    } else {
+      if (warn) warn.style.display = "none";
+      $("#app").innerHTML = `<div class="card err">No se pudo cargar la información (${esc(e.message || "sin conexión")}).</div>`;
+    }
+  }
+}
+const rosterModal = $("#rosterModal");
+const rosterForm = $("#rosterForm");
+const rosterMsg = $("#rosterMsg");
+const rosterSubmit = $("#rosterSubmit");
+const rosterKeyField = $("#rosterKeyField");
+const rosterKey = $("#rosterKey");
+const ROSTER_KEY_STORE = "byp.rank.roster.key";
+
+try {
+  const savedKey = sessionStorage.getItem(ROSTER_KEY_STORE);
+  if (savedKey) rosterKey.value = savedKey;
+} catch {}
+
+function setRosterMsg(text, kind) {
+  rosterMsg.textContent = text || "";
+  rosterMsg.className = "formmsg" + (kind ? " " + kind : "");
+}
+
+function showKeyField(message) {
+  rosterKeyField.style.display = "";
+  if (message) setRosterMsg(message, "warn");
+  setTimeout(() => rosterKey.focus(), 30);
+}
+
+function openRoster() {
+  setRosterMsg("");
+  rosterModal.classList.add("on");
+  document.body.style.overflow = "hidden";
+  setTimeout(() => $("#rosterName").focus(), 30);
+}
+
+function closeRoster() {
+  rosterModal.classList.remove("on");
+  document.body.style.overflow = "";
+}
+
+rosterModal.addEventListener("click", (e) => {
+  if (e.target === rosterModal) closeRoster();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && rosterModal.classList.contains("on")) closeRoster();
+});
+
+async function enviarRoster(name, email, key) {
+  return fetch("/api/rank-data?type=roster", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(key ? { "x-rank-token": key } : {}),
+    },
+    body: JSON.stringify({ name, email }),
+  });
+}
+
+rosterForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#rosterName").value.trim();
+  const email = $("#rosterEmail").value.trim().toLowerCase();
+  const key = rosterKey.value.trim();
+
+  if (name.length < 2) {
+    setRosterMsg("Escribe el nombre completo del colaborador.", "bad");
+    $("#rosterName").focus();
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    setRosterMsg("Escribe un correo electrónico válido.", "bad");
+    $("#rosterEmail").focus();
+    return;
+  }
+
+  rosterSubmit.disabled = true;
+  rosterSubmit.textContent = "Agregando…";
+  setRosterMsg("");
+  try {
+    let d = {};
+    let r = await enviarRoster(name, email, key);
+    d = await r.json().catch(() => ({}));
+
+    if (!r.ok && d.need_token) {
+      showKeyField(d.error || "Ingresa la clave de administrador.");
+      return;
+    }
+
+    if (!r.ok || !d.ok) {
+      throw new Error(d.error || "No se pudo agregar al roster.");
+    }
+
+    if (key) {
+      try {
+        sessionStorage.setItem(ROSTER_KEY_STORE, key);
+      } catch {}
+    }
+
+    setRosterMsg(
+      d.already
+        ? "Ese correo ya estaba en el roster."
+        : `${name} fue agregado al roster correctamente.`,
+      d.already ? "warn" : "ok"
+    );
+    rosterForm.reset();
+    if (key) rosterKey.value = key;
+    load();
+  } catch (err) {
+    setRosterMsg(err.message || "No se pudo agregar al roster.", "bad");
+  } finally {
+    rosterSubmit.disabled = false;
+    rosterSubmit.textContent = "Agregar";
+  }
+});
+
+load();
+setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
+

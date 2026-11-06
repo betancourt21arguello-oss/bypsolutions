@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Clips · ByP Solutions</title>
+<style>
+  :root{--bg:#07090d;--panel:#0d1117;--line:#1b222c;--tx:#e8edf3;--mut:#7d8896;--acc:#5eead4;--acc2:#7c9cff;--warn:#fbbf24;--bad:#f87171;--ok:#34d399}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--tx);font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;
+    background-image:radial-gradient(900px 400px at 85% -10%,rgba(94,234,212,.08),transparent),radial-gradient(700px 400px at -10% 0,rgba(124,156,255,.07),transparent)}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 20px 72px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+  .back{display:inline-flex;align-items:center;gap:6px;color:var(--mut);text-decoration:none;font-size:12px;margin-bottom:8px}
+  .back:hover{color:var(--acc)}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--mut);font-size:12px;margin-top:4px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .live{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:p 2s infinite}
+  @keyframes p{50%{opacity:.35}}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:14px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .lbl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+  .val{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+  .val small{font-size:13px;color:var(--mut);font-weight:400;margin-left:4px}
+  .hint{color:var(--mut);font-size:12px;margin-top:2px}
+  .strip{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .pill{border:1px solid var(--line);background:rgba(255,255,255,.018);border-radius:999px;padding:6px 11px;font-size:11px;color:var(--mut);display:flex;align-items:center;gap:7px}
+  .pill b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
+  .pill.warn{border-color:rgba(251,191,36,.3);color:#e8b84b}
+  .pill.bad{border-color:rgba(248,113,113,.3);color:#f19a9a}
+  .toolbar{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}
+  .searchwrap{position:relative;display:flex;align-items:center}
+  .searchwrap svg{position:absolute;left:14px;width:16px;height:16px;color:var(--mut);pointer-events:none}
+  .searchwrap input{width:100%;background:#0a0f15;border:1px solid var(--line);border-radius:10px;padding:13px 82px 13px 42px;color:var(--tx);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+  .searchwrap input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(94,234,212,.08)}
+  .searchwrap input::placeholder{color:#5b6572}
+  .searchwrap kbd{position:absolute;right:38px;color:var(--mut);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:11px ui-monospace,Menlo,Consolas,monospace}
+  .searchwrap .clear{position:absolute;right:10px;width:22px;height:22px;border:0;border-radius:50%;background:#1b222c;color:var(--mut);font-size:14px;line-height:1;cursor:pointer;display:none}
+  .searchwrap .clear:hover{color:var(--tx)}
+  .searchwrap.hasq .clear{display:block}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  select,input[type=date]{background:#0a0f15;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px 10px;font:inherit;font-size:12px;outline:none;cursor:pointer}
+  select:focus,input[type=date]:focus{border-color:var(--acc)}
+  input[type=date]{color-scheme:dark;cursor:text}
+  .range{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:11px}
+  .go{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:8px 11px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .go:hover{border-color:var(--acc);color:var(--acc)}
+  .go:disabled{opacity:.55;cursor:not-allowed}
+  .meta-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 2px 12px;color:var(--mut);font-size:12px}
+  .meta-row strong{color:var(--tx);font-weight:600}
+  .clips{display:flex;flex-direction:column;gap:8px}
+  .clip{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 80px 118px 80px;gap:16px;align-items:center;transition:border-color .15s}
+  .clip:hover{border-color:#2a3542}
+  .clip-title{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .clip-sub{color:var(--mut);font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pname{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pdate{color:var(--mut);font-size:11px;margin-top:2px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .dur{font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:#c7d2de}
+  .status{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:600;letter-spacing:.03em;border:1px solid;white-space:nowrap}
+  .status:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+  .st-accepted{color:#6ee7b7;background:rgba(52,211,153,.09);border-color:rgba(52,211,153,.32)}
+  .st-in_review{color:#fbbf24;background:rgba(251,191,36,.09);border-color:rgba(251,191,36,.32)}
+  .st-not_accepted{color:#fca5a5;background:rgba(248,113,113,.09);border-color:rgba(248,113,113,.32)}
+  .st-ineligible{color:#c4b5fd;background:rgba(167,139,250,.09);border-color:rgba(167,139,250,.32)}
+  .st-removed{color:#94a3b8;background:rgba(148,163,184,.09);border-color:rgba(148,163,184,.28)}
+  .st-unknown{color:#94a3b8;background:rgba(148,163,184,.07);border-color:rgba(148,163,184,.22)}
+  .open{color:var(--acc);text-decoration:none;font-size:11px;white-space:nowrap;border:1px solid rgba(94,234,212,.3);border-radius:7px;padding:5px 9px}
+  .open:hover{background:rgba(94,234,212,.1)}
+  mark{background:rgba(251,191,36,.22);color:#fde68a;border-radius:3px;padding:0 1px}
+  .empty{padding:56px 24px;text-align:center;color:var(--mut)}
+  .empty .ico{font-size:30px;margin-bottom:10px;opacity:.6}
+  .empty h3{color:var(--tx);font-size:15px;font-weight:600;margin-bottom:6px}
+  .empty p{font-size:12px;max-width:440px;margin:0 auto}
+  .empty .go{margin:16px auto 0}
+  .err{color:var(--bad);padding:32px;text-align:center}
+  .warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fbbf24;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .warn button{margin-left:auto;background:#fbbf24;color:#451a03;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer}
+  .bad{color:var(--bad)}
+  .sk{height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#141a23,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
+  .sk-row{height:72px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#141a23,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
+  @keyframes s{to{background-position:-200% 0}}
+  @media(max-width:900px){
+    .clip{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px}
+    .clip .dur{grid-column:1}
+    .clip .status{grid-column:2}
+    .clip .linkcell{grid-column:3;justify-self:end}
+  }
+  @media(max-width:640px){
+    .clip{grid-template-columns:1fr auto;gap:8px 12px}
+    .clip>div:nth-child(1){grid-column:1/-1}
+    .clip>div:nth-child(2){grid-column:1}
+    .clip .dur{grid-column:2;justify-self:end}
+    .clip .status{grid-column:1}
+    .clip .linkcell{grid-column:2;justify-self:end}
+    .searchwrap kbd{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="/rank/">← Rank</a>
+      <h1>Clips <span>grabados</span></h1>
+      <div class="sub" id="upd">Cargando…</div>
+    </div>
+    <div class="live"><span class="dot"></span><span>en vivo</span></div>
+  </header>
+
+  <div id="warn" class="warn" style="display:none">
+    <b>No se pudo actualizar la lista de clips.</b>
+    <span>Se muestran los últimos datos disponibles.</span>
+    <button onclick="load(true)">Reintentar</button>
+  </div>
+
+  <div class="grid kpis" id="kpis">
+    <div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>
+  </div>
+
+  <div class="strip" id="strip"></div>
+
+  <div class="card toolbar">
+    <div class="searchwrap" id="searchwrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input id="q" type="search" placeholder="Buscar por colaborador, correo, tarea o categoría…" autocomplete="off" spellcheck="false" aria-label="Buscar clips">
+      <kbd>/</kbd>
+      <button class="clear" id="clearQ" type="button" aria-label="Limpiar búsqueda">×</button>
+    </div>
+
+    <div class="row">
+      <select id="status" aria-label="Filtrar por estado"></select>
+      <select id="sort" aria-label="Ordenar clips">
+        <option value="newest">Más recientes</option>
+        <option value="oldest">Más antiguos</option>
+        <option value="longest">Mayor duración</option>
+        <option value="shortest">Menor duración</option>
+        <option value="name">Colaborador A–Z</option>
+      </select>
+      <div class="range">
+        <span>Desde</span><input id="from" type="date" aria-label="Desde">
+        <span>Hasta</span><input id="to" type="date" aria-label="Hasta">
+      </div>
+      <div class="spacer"></div>
+      <button class="go" id="export" type="button">Exportar CSV</button>
+      <button class="go" id="refresh" type="button">Actualizar</button>
+    </div>
+  </div>
+
+  <div class="meta-row"><span id="activeFilters"></span></div>
+  <div class="clips" id="list">
+    <div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div>
+  </div>
+  <div id="empty" class="card empty" style="display:none"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const hours = (v) => num(v).toFixed(2);
+const STATUS = {
+  accepted: "Aprobado",
+  in_review: "En revisión",
+  not_accepted: "No aprobado",
+  ineligible: "Inelegible",
+  removed: "Eliminado",
+  unknown: "Sin estado",
+};
+
+const state = {
+  data: null,
+  recordings: [],
+  q: "",
+  status: "all",
+  sort: "newest",
+  from: "",
+  to: "",
+};
+
+function first(obj, keys) {
+  if (!obj || typeof obj !== "object") return null;
+  for (const key of keys) {
+    const value = obj[key];
+    if (value !== null && value !== undefined && value !== "") return value;
+  }
+  return null;
+}
+function statusKey(raw) {
+  const s = String(raw ?? "").toLowerCase().replace(/[\s-]+/g, "_");
+  if (/not_accept|reject|rechaz|declin/.test(s)) return "not_accepted";
+  if (/inelig|ineleg/.test(s)) return "ineligible";
+  if (/remov|delet|elimin/.test(s)) return "removed";
+  if (/review|revis|pending|pendiente|process/.test(s)) return "in_review";
+  if (/accept|aprob/.test(s)) return "accepted";
+  return "unknown";
+}
+function statusLabel(raw) {
+  const key = statusKey(raw);
+  if (key !== "unknown") return STATUS[key];
+  return raw ? String(raw) : STATUS.unknown;
+}
+function minutesOf(r) {
+  const direct = first(r, ["duration_minutes", "minutes", "duration_min", "clip_minutes", "length_minutes"]);
+  if (direct != null) return num(direct);
+  const hrs = first(r, ["duration_hours", "hours", "clip_hours", "duration_hrs"]);
+  if (hrs != null) return num(hrs) * 60;
+  const secs = first(r, ["duration_seconds", "seconds", "duration_secs"]);
+  if (secs != null) return num(secs) / 60;
+  return 0;
+}
+function dateRaw(r) {
+  return first(r, ["recorded_at", "recorded_on", "created_at", "uploaded_at", "date", "timestamp", "created"]);
+}
+function parseDate(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw === "number") {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+function dateKey(r) {
+  const raw = dateRaw(r);
+  if (!raw) return "";
+  const d = parseDate(raw);
+  if (!d) return String(raw).slice(0, 10);
+  return d.toISOString().slice(0, 10);
+}
+function fmtDate(r) {
+  const raw = dateRaw(r);
+  if (!raw) return "—";
+  const d = parseDate(raw);
+  if (!d) return String(raw);
+  try {
+    return new Intl.DateTimeFormat("es", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d);
+  } catch {
+    return d.toISOString().slice(0, 16).replace("T", " ");
+  }
+}
+function fmtDuration(minutes) {
+  if (!minutes) return "—";
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+function person(r) {
+  const c = r.contributor && typeof r.contributor === "object" ? r.contributor : {};
+  const email = first(r, ["email", "contributor_email", "user_email", "account_email"]) || first(c, ["email"]) || "";
+  const name = first(r, ["contributor_name", "full_name", "user_name", "name"]) || first(c, ["name", "full_name"]) || email || "—";
+  return { name: String(name), email: String(email) };
+}
+function taskInfo(r) {
+  const t = r.task && typeof r.task === "object" ? r.task : {};
+  const title = first(r, ["task_title", "title_es", "task_name", "title"]) || first(t, ["title_es", "title", "name"]) || "Clip sin título";
+  const category = first(r, ["category_es", "task_category", "category"]) || first(t, ["category_es", "category"]) || "";
+  return { title: String(title), category: String(category) };
+}
+function clipLink(r) {
+  const raw = first(r, ["url", "clip_url", "video_url", "recording_url", "link", "web_url"]);
+  if (!raw) return "";
+  const value = String(raw);
+  return /^(https?:\/\/|\/)/i.test(value) ? value : "";
+}
+function mark(text, query) {
+  const safe = esc(text);
+  const words = String(query || "").trim().split(/\s+/).filter((w) => w.length >= 2).map(escRe);
+  if (!words.length) return safe;
+  return safe.replace(new RegExp(`(${words.join("|")})`, "gi"), "<mark>$1</mark>");
+}
+function kpi(label, value, unit, hint) {
+  return `<div class="card"><div class="lbl">${label}</div><div class="val">${value}${unit ? `<small>${unit}</small>` : ""}</div><div class="hint">${hint || "&nbsp;"}</div></div>`;
+}
+function normalize(data) {
+  const raw = Array.isArray(data.recordings) ? data.recordings : Array.isArray(data.clips) ? data.clips : [];
+  return raw.map((r, i) => {
+    const p = person(r);
+    const t = taskInfo(r);
+    return {
+      raw: r,
+      id: String(first(r, ["id", "clip_id", "recording_id"]) || `clip-${i}`),
+      name: p.name,
+      email: p.email,
+      title: t.title,
+      category: t.category,
+      status: statusKey(first(r, ["status", "review_status", "state", "approval_status", "result"])),
+      statusRaw: first(r, ["status", "review_status", "state", "approval_status", "result"]),
+      minutes: minutesOf(r),
+      date: dateRaw(r),
+      dateKey: dateKey(r),
+      link: clipLink(r),
+    };
+  });
+}
+
+function renderKpis() {
+  const d = state.data || {};
+  const t = d.totals || {};
+  const clips = num(t.clips ?? d.count ?? state.recordings.length);
+  const totalHours = num(t.hours ?? d.total_hours);
+  const accepted = num(t.accepted_hours);
+  const review = num(t.in_review_hours);
+  const pct = totalHours > 0 ? Math.round((accepted / totalHours) * 100) : 0;
+  $("#kpis").innerHTML = `
+    ${kpi("Clips", clips, "", `${d.count ?? state.recordings.length} en el reporte`)}
+    ${kpi("Horas totales", hours(totalHours), "h", `${d.total ?? state.recordings.length} registros`)}
+    ${kpi("Aprobadas", hours(accepted), "h", `${pct}% del total`)}
+    ${kpi("En revisión", hours(review), "h", review ? "pendientes de revisión" : "nada pendiente")}`;
+
+  const t2 = d.totals || {};
+  $("#strip").innerHTML = [
+    ["No aprobadas", t2.not_accepted_hours],
+    ["Inelegibles", t2.ineligible_hours],
+    ["Eliminadas", t2.removed_hours],
+    ["Periodo", d.since ? "desde " + d.since : null],
+  ].filter(([, v]) => v !== null && v !== undefined)
+    .map(([label, v]) => `<span class="pill ${/No aprobadas|Eliminadas/.test(label) ? "bad" : ""}">${label} <b>${typeof v === "number" ? hours(v) + " h" : esc(v)}</b></span>`)
+    .join("");
+}
+
+function renderStatusOptions() {
+  const counts = {};
+  for (const r of state.recordings) counts[r.status] = (counts[r.status] || 0) + 1;
+  const items = [
+    { key: "all", label: "Todos los estados", count: state.recordings.length },
+    ...Object.keys(STATUS).filter((k) => k !== "unknown" || counts.unknown).map((k) => ({ key: k, label: STATUS[k], count: counts[k] || 0 })),
+  ];
+  $("#status").innerHTML = items
+    .map((s) => `<option value="${s.key}">${esc(s.label)} (${s.count})</option>`)
+    .join("");
+  $("#status").value = state.status;
+}
+
+function filtered() {
+  const words = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = state.recordings.filter((r) => {
+    if (state.status !== "all" && r.status !== state.status) return false;
+    if (state.from && r.dateKey && r.dateKey < state.from) return false;
+    if (state.to && r.dateKey && r.dateKey > state.to) return false;
+    if (!words.length) return true;
+    const hay = `${r.name} ${r.email} ${r.title} ${r.category} ${r.statusRaw || ""}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  const time = (r) => {
+    const d = parseDate(r.date);
+    return d ? d.getTime() : 0;
+  };
+  return list.sort((a, b) => {
+    if (state.sort === "oldest") return time(a) - time(b);
+    if (state.sort === "longest") return b.minutes - a.minutes;
+    if (state.sort === "shortest") return a.minutes - b.minutes;
+    if (state.sort === "name") return a.name.localeCompare(b.name, "es");
+    return time(b) - time(a);
+  });
+}
+
+function renderList() {
+  const d = state.data || {};
+  const list = filtered();
+  const total = state.recordings.length;
+  $("#activeFilters").innerHTML = (() => {
+    const chips = [];
+    if (state.q.trim()) chips.push(`Búsqueda: “${esc(state.q.trim())}”`);
+    if (state.status !== "all") chips.push(`Estado: ${esc(STATUS[state.status] || state.status)}`);
+    if (state.from) chips.push(`Desde ${esc(state.from)}`);
+    if (state.to) chips.push(`Hasta ${esc(state.to)}`);
+    return chips.length ? `<strong>${list.length}</strong> de ${total} clips · ` + chips.join(" <span style=\"color:#3d4753\">·</span> ") : `<strong>${list.length}</strong> de ${total} clips`;
+  })();
+
+  if (!list.length) {
+    $("#list").innerHTML = "";
+    const filteredOut = state.q.trim() || state.status !== "all" || state.from || state.to;
+    $("#empty").style.display = "";
+    $("#empty").innerHTML = filteredOut
+      ? `<div class="ico">⌕</div><h3>Sin resultados</h3><p>No hay clips que coincidan con la búsqueda o los filtros seleccionados.</p><button class="go" onclick="resetFilters()">Limpiar filtros</button>`
+      : `<div class="ico">◎</div><h3>No hay clips en este período</h3><p>${esc(d.updated || "Todavía no hay un período disponible.")}</p><p style="margin-top:6px">Los clips aparecen aquí cuando terminan de procesarse.</p><button class="go" onclick="load(true)">Actualizar</button>`;
+    return;
+  }
+  $("#empty").style.display = "none";
+  $("#list").innerHTML = list.map((r) => `<article class="clip">
+    <div>
+      <div class="clip-title">${mark(r.title, state.q)}</div>
+      <div class="clip-sub">${r.category ? mark(r.category, state.q) : "Sin categoría"}${r.email ? ` · ${mark(r.email, state.q)}` : ""}</div>
+    </div>
+    <div>
+      <div class="pname">${mark(r.name, state.q)}</div>
+      <div class="pdate">${esc(fmtDate(r))}</div>
+    </div>
+    <div class="dur">${fmtDuration(r.minutes)}</div>
+    <div><span class="status st-${r.status}" title="${esc(statusLabel(r.statusRaw))}">${esc(statusLabel(r.statusRaw))}</span></div>
+    <div class="linkcell">${r.link ? `<a class="open" href="${esc(r.link)}" target="_blank" rel="noopener">Abrir ↗</a>` : ""}</div>
+  </article>`).join("");
+}
+
+function resetFilters() {
+  state.q = "";
+  state.status = "all";
+  state.sort = "newest";
+  state.from = "";
+  state.to = "";
+  $("#q").value = "";
+  $("#status").value = "all";
+  $("#sort").value = "newest";
+  $("#from").value = "";
+  $("#to").value = "";
+  $("#searchwrap").classList.remove("hasq");
+  renderList();
+}
+
+function csvCell(value) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
+function exportCsv() {
+  const list = filtered();
+  const rows = [
+    ["Colaborador", "Correo", "Tarea", "Categoría", "Estado", "Duración (min)", "Fecha", "Enlace"],
+    ...list.map((r) => [r.name, r.email, r.title, r.category, statusLabel(r.statusRaw), r.minutes ? r.minutes.toFixed(2) : "", r.date || "", r.link]),
+  ];
+  const csv = "\ufeff" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `clips-byp-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function draw(data) {
+  state.data = data;
+  state.recordings = normalize(data);
+  $("#upd").textContent = `Actualizado ${data.updated || "—"}${data.since ? " · desde " + data.since : ""}`;
+  renderKpis();
+  renderStatusOptions();
+  renderList();
+}
+
+async function load(manual = false) {
+  const warn = $("#warn");
+  const btn = $("#refresh");
+  if (manual && btn) {
+    btn.disabled = true;
+    btn.textContent = "Actualizando…";
+  }
+  try {
+    const r = await fetch(`/api/rank-data?type=recordings${manual ? "&nocache=1" : ""}`, { cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok || !d.ok || !d.data) throw new Error((d && d.error) || "datos incompletos");
+    warn.style.display = "none";
+    draw(d.data);
+  } catch (e) {
+    if (state.data) {
+      warn.style.display = "";
+      draw(state.data);
+    } else {
+      warn.style.display = "none";
+      $("#kpis").innerHTML = "";
+      $("#strip").innerHTML = "";
+      $("#list").innerHTML = `<div class="card err">No se pudieron cargar los clips (${esc(e.message || "sin conexión")}).<div style="margin-top:14px"><button class="go" onclick="load(true)">Reintentar</button></div></div>`;
+      $("#activeFilters").textContent = "Error de carga";
+    }
+  } finally {
+    if (manual && btn) {
+      btn.disabled = false;
+      btn.textContent = "Actualizar";
+    }
+  }
+}
+
+$("#q").addEventListener("input", (e) => {
+  state.q = e.target.value;
+  $("#searchwrap").classList.toggle("hasq", Boolean(state.q));
+  renderList();
+});
+$("#clearQ").addEventListener("click", () => {
+  state.q = "";
+  $("#q").value = "";
+  $("#searchwrap").classList.remove("hasq");
+  $("#q").focus();
+  renderList();
+});
+$("#status").addEventListener("change", (e) => {
+  state.status = e.target.value;
+  renderList();
+});
+$("#sort").addEventListener("change", (e) => {
+  state.sort = e.target.value;
+  renderList();
+});
+$("#from").addEventListener("change", (e) => {
+  state.from = e.target.value;
+  renderList();
+});
+$("#to").addEventListener("change", (e) => {
+  state.to = e.target.value;
+  renderList();
+});
+$("#export").addEventListener("click", exportCsv);
+$("#refresh").addEventListener("click", () => load(true));
+
+document.addEventListener("keydown", (e) => {
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+  if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+    e.preventDefault();
+    $("#q").focus();
+    $("#q").select();
+  }
+  if (e.key === "Escape" && document.activeElement === $("#q")) {
+    state.q = "";
+    $("#q").value = "";
+    $("#searchwrap").classList.remove("hasq");
+    renderList();
+  }
+});
+
+load();
+</script>
+</body>
+</html>
