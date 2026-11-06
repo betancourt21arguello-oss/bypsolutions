@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+/* ── Light pastel-blue base ── */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #b6c6e3 transparent;
+  }
+  body {
+    background: #f4f8ff;
+    color: #3b4a63;
+  }
+}
+
+/* ── Smooth transitions & scroll snap ── */
+html {
+  scroll-behavior: smooth;
+}
+
+/* ── Selection counter badge pulse ── */
+@keyframes pulse-badge {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+.animate-pulse-badge {
+  animation: pulse-badge 0.35s ease-in-out;
+}
+
+/* ── Gradient text utility (pastel blue) ── */
+.gradient-text {
+  background: linear-gradient(135deg, #3f8cf2, #7fb0f0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Glass utility (light) ── */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 178, 235, 0.28);
+}
+
+.glass-strong {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(148, 178, 235, 0.35);
+}
+
+/* ── Card glow on hover (pastel blue) ── */
+.card-glow {
+  position: relative;
+  overflow: hidden;
+}
+.card-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(99, 151, 235, 0.10), transparent 60%);
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.card-glow:hover::before {
+  opacity: 1;
+}
+
+/* ── Form input reset ── */
+input, textarea, select {
+  outline: none;
+}

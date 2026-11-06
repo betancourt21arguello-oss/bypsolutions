@@ -1,0 +1,345 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-paper: #f4efe4;
+  --color-cream: #fbf8f0;
+  --color-ink: #17130b;
+  --color-ink2: #26200f;
+  --color-mute: #6d6250;
+  --color-faint: #a2967c;
+  --color-line: #d9d0bb;
+  --color-linesoft: rgba(23, 19, 11, 0.12);
+  --color-signal: #ec4a0d;
+  --color-signaldeep: #bf3705;
+  --color-live: #148a58;
+  --color-amberish: #a97407;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  background-image:
+    linear-gradient(rgba(23, 19, 11, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 19, 11, 0.045) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-signal);
+  color: var(--color-cream);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+/* ── grain overlay ─────────────────────────────── */
+.noise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+/* ── keyframes ─────────────────────────────────── */
+@keyframes ticker-x {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-x 32s linear infinite;
+}
+
+@keyframes rec-blink {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0.12;
+  }
+}
+.rec-dot {
+  animation: rec-blink 1.15s steps(1) infinite;
+}
+
+@keyframes ring-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.ring-pulse {
+  animation: ring-pulse 2.2s ease-out infinite;
+}
+
+@keyframes scan-sweep {
+  0% {
+    top: -25%;
+  }
+  100% {
+    top: 115%;
+  }
+}
+.scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22%;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.055), transparent);
+  animation: scan-sweep 5.5s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes kb-breathe {
+  0%,
+  100% {
+    transform: scale(1.03) translateY(0);
+  }
+  50% {
+    transform: scale(1.11) translateY(-1.5%);
+  }
+}
+.kb-img {
+  animation: kb-breathe 24s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(6%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.sheet-panel {
+  animation: sheet-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.backdrop-fade {
+  animation: fade-in 0.3s ease both;
+}
+
+@keyframes draw-stroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.check-circle {
+  stroke-dasharray: 170;
+  stroke-dashoffset: 170;
+  animation: draw-stroke 0.7s 0.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.check-path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: draw-stroke 0.5s 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes ldot {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.ldot {
+  animation: ldot 1s infinite ease-in-out;
+}
+.ldot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ldot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* ── scroll reveal ─────────────────────────────── */
+.reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── tarjetas de opción (radio) ─────────────────── */
+.opt {
+  display: block;
+  cursor: pointer;
+}
+.opt-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
+  background: var(--color-cream);
+  padding: 0.8rem 1rem;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.12s ease;
+}
+.opt:hover .opt-card {
+  border-color: rgba(23, 19, 11, 0.5);
+}
+.opt:active .opt-card {
+  transform: scale(0.985);
+}
+.opt input:checked ~ .opt-card {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-cream);
+}
+.opt input:focus-visible ~ .opt-card {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+.opt-dot {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  border-radius: 9999px;
+  border: 2px solid rgba(23, 19, 11, 0.35);
+  position: relative;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+.opt-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: var(--color-cream);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.opt input:checked ~ .opt-card .opt-dot {
+  border-color: var(--color-signal);
+  background: var(--color-signal);
+}
+.opt input:checked ~ .opt-card .opt-dot::after {
+  opacity: 1;
+}
+
+/* ── filas de confirmación (checkbox) ───────────── */
+.chk {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  cursor: pointer;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--color-linesoft);
+}
+.chk-box {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex: none;
+  border-radius: 0.3rem;
+  border: 1.5px solid rgba(23, 19, 11, 0.35);
+  background: var(--color-cream);
+  color: transparent;
+  display: grid;
+  place-items: center;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.12s ease;
+}
+.chk-box svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 0.15s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.chk:hover .chk-box {
+  border-color: var(--color-ink);
+}
+.chk:active .chk-box {
+  transform: scale(0.92);
+}
+.chk input:checked ~ .chk-box {
+  background: var(--color-signal);
+  border-color: var(--color-signal);
+  color: var(--color-cream);
+}
+.chk input:checked ~ .chk-box svg {
+  opacity: 1;
+  transform: none;
+}
+.chk input:focus-visible ~ .chk-box {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+/* ── reduced motion ────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .check-circle,
+  .check-path {
+    stroke-dashoffset: 0 !important;
+  }
+}
