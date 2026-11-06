@@ -1,0 +1,26 @@
+
+[functions.send-credentials]
+enabled = true
+verify_jwt = false
+import_map = "./functions/send-credentials/deno.json"
+# Uncomment to specify a custom file path to the entrypoint.
+# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
+entrypoint = "./functions/send-credentials/index.ts"
+# Specifies static files to be bundled with the function. Supports glob patterns.
+# For example, if you want to serve static HTML pages in your function:
+# static_files = [ "./functions/send-credentials/*.html" ]
+
+[functions.tier2-partner]
+enabled = true
+# El formulario es anonimo: la funcion valida id + form_token contra la fila y
+# la accion `sync` exige el header x-sync-secret.
+verify_jwt = false
+import_map = "./functions/tier2-partner/deno.json"
+entrypoint = "./functions/tier2-partner/index.ts"
+
+[functions.tier2-approve]
+enabled = true
+# Requiere JWT: solo un supervisor autenticado puede aprobar o eliminar.
+verify_jwt = true
+import_map = "./functions/tier2-approve/deno.json"
+entrypoint = "./functions/tier2-approve/index.ts"

@@ -1,0 +1,77 @@
+# Dependencias
+**/node_modules/
+node_modules
+
+# Paquetes mobile
+*.apk
+ps-minute.png
+playstore-minute.png
+
+# Secretos y credenciales: nunca deben ir al repo.
+.env
+.env.*
+!.env.example
+.dev.vars
+.empower_token
+emails.json
+scripts/.env
+scripts/firebaseai/credentials.json
+scripts/firebaseai/scraper-credentials.json
+scripts/firebaseai/.scraper-pass.txt
+scripts/firebaseai/qa/accounts.csv
+scripts/firebaseai/qa/accounts*.json
+scripts/firebaseai/qa/.qa-token
+scripts/firebaseai/qa/last-run.json
+scripts/firebaseai/qa/scraper.log
+scripts/firebaseai/qa/portal.log
+aitrainer/podio-empoweras/.env
+
+# Logs y estado de ejecucion local (los escribe la maquina que corre el scrape).
+logs/
+*.log
+*deploy-log.txt
+scripts/empowerlink/scraper.log
+scripts/empowerlink/last-run.json
+scripts/firebaseai/last-run.json
+
+# Artefactos de herramientas MCP (capturas y snapshots de pagina).
+.playwright-mcp/
+
+# Estado local de wrangler/miniflare: caches de R2, sqlite de observabilidad
+# y temporales de build. Es estado de la maquina, no del proyecto.
+.wrangler/
+
+.kilo/plans/
+.kilo/*.tmp
+.kilo/*.json.*.tmp
+.kilo/_*.txt
+.kilo/_*.ps1
+.kilo/podio-commit-msg.txt
+.kilo/verify-*.txt
+.kilo/verify-*.ps1
+tmp_modify.ps1
+
+# Salidas de sondeo de un solo uso (raiz y scripts/).
+_*_out.txt
+_*_out.json
+_*_out.log
+_*.log
+t_probe_tmp.txt
+scripts/_probe_*.mjs
+portal-app/_probe-*.cjs
+portal-app/probe-*.html
+scripts/_diag*.mjs
+scripts/_rec*.mjs
+scripts/_dec*.mjs
+scripts/_tmp_*.mjs
+scripts/_emp_*.mjs
+scripts/_schema.mjs
+scripts/_find.mjs
+scripts/_lines.mjs
+scripts/_out.txt
+scripts/_artifacts.txt
+scripts/_empfiles.txt
+scripts/_rpcnames.txt
+scripts/_rpcs.txt
+scripts/_*_textos.txt
+scripts/_orig_*.txt
