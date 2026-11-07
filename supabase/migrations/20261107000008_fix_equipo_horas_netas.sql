@@ -1,29 +1,23 @@
 -- ============================================================================
--- Fix get_equipo() ("Mi equipo" del portal) para devolver horas netas del mes
--- actual (horas_aprobadas - prev_month) y agregar las cuentas Tier 2
--- vinculadas via podio_roster_links, igual que get_equipo_global().
+-- Fix get_equipo() ("Mi equipo" del portal) para devolver horas del mes
+-- corriente segun daily_podio (igual que @aitrainer/podio), y no el acumulado
+-- historico de equipo_empowerlink.
 --
 -- Problema:
---   get_equipo() devolvia el valor bruto de horas_aprobadas (acumulado que
---   arrastrra prev_month), mientras que el podio (?agente=) y
---   get_equipo_global() muestran horas netas del mes. Por eso el portal
---   mostraba p. ej. "49.90 h aprobadas" para un agente cuyo podio muestra el
---   valor neto del mes, y no coincidían.
---
---   Además, un mismo agente puede aparecer como fila Tier 1 (equipo_empowerlink)
---   y como fila Tier 2 (equipo_tier2 aprobada) si su cuenta Tier 2 está
---   vinculada a su URL de Podio. El match por nombre falla cuando el nombre
---   Tier 2 está truncado (p. ej. "Maria Del Valle..." vs "Maria Del Valle
---   Villegas De Torin"), por eso se ve duplicado. El match ahora se hace por
---   email, que es confiable.
+--   1. get_equipo() devolvia horas_aprobadas (acumulado historico) de
+--      equipo_empowerlink, mientras que el podio (?agente=) muestra horas del
+--      mes en curso desde daily_podio. Oliver mostraba 49.90 en el portal y
+--      2.00 en el podio.
+--   2. Maria Del Valle Villegas De Torin aparecía duplicada (fila Tier 1 y
+--      fila Tier 2) y se mostraba como Tier 1 cuando deberia ser Tier 2.
 --
 -- Solucion:
---   * horas_aprobadas = round(greatest(horas_aprobadas - prev_month, 0), 2)
---     para Tier 1 (equipo_empowerlink).
---   * Para agentes vinculados en podio_roster_links, se suman las horas de
---     todas las cuentas Tier 2 vinculadas (netas de su prev_month) y se
---     excluyen esas filas Tier 2 sueltas para no duplicar (match por email).
---   * no_aprobadas sigue la misma regla (agregado vinculado o valor crudo).
+--   * horas_aprobadas = horas_mes de get_podio_mes() (produccion del mes
+--     corriente en daily_podio), coincidiendo con el podio.
+--   * Para agentes vinculados via podio_roster_links, se usa participante_id
+--     con prefijo t2: para que el frontend los muestre en Equipo Tier 2.
+--   * Se eliminan filas Tier 2 vinculadas para evitar duplicados (match por
+--     email, robusto contra nombres truncados).
 -- ============================================================================
 
 DROP FUNCTION IF EXISTS public.get_equipo(text);
@@ -51,16 +45,17 @@ SECURITY DEFINER
 STABLE
 SET search_path = public
 AS $$
-  WITH links AS (
+  WITH mes_produccion AS (
+    -- Horas del mes corriente desde daily_podio (misma fuente que el podio).
+    SELECT *
+    FROM public.get_podio_mes()
+  ),
+  links AS (
     SELECT
       lower(btrim(l.podio_agent))    AS agent_key,
       lower(btrim(l.tier2_email))    AS email_key,
       l.created_at,
-      t.horas_aprobadas,
-      t.no_aprobadas,
-      t.prev_month,
-      t.headmount_propio,
-      t.updated_at
+      t.id                           AS tier2_id
     FROM public.podio_roster_links l
     LEFT JOIN public.equipo_tier2 t
       ON lower(btrim(t.email)) = lower(btrim(l.tier2_email))
@@ -70,32 +65,21 @@ AS $$
   links_agg AS (
     SELECT
       agent_key,
-      count(*)::int AS cuentas,
-      (array_agg(email_key ORDER BY created_at))[1] AS email_principal,
-      coalesce(sum(public._podio_horas_num(horas_aprobadas)), 0) AS horas,
-      coalesce(sum(public._podio_horas_num(no_aprobadas)), 0)    AS no_aprobadas,
-      coalesce(sum(public._podio_horas_num(prev_month)), 0)      AS prev_month,
-      bool_or(coalesce(headmount_propio, false))                 AS headmount_propio,
-      max(updated_at)                                            AS updated_at
+      (array_agg(tier2_id ORDER BY created_at))[1] AS tier2_id
     FROM links
     GROUP BY agent_key
   )
-  -- Tier 1: equipo_empowerlink del reclutador, horas netas del mes.
-  -- Si el nombre del agente coincide con un podio_agent vinculado, se usan
-  -- las horas agregadas de todas sus cuentas Tier 2 vinculadas.
+  -- Tier 1: equipo_empowerlink del reclutador.
+  -- horas_aprobadas = produccion del mes corriente desde daily_podio.
+  -- Si esta vinculado a cuentas Tier 2, participante_id es t2: para que el
+  -- frontend lo muestre en la seccion Equipo Tier 2.
   SELECT
     e.nombre,
-    CASE WHEN a.agent_key IS NOT NULL
-      THEN round(greatest(a.horas - a.prev_month, 0), 2)::text
-      ELSE round(greatest(public._podio_horas_num(e.horas_aprobadas) - public._podio_horas_num(e.prev_month), 0), 2)::text
-    END AS horas_aprobadas,
-    CASE WHEN a.agent_key IS NOT NULL
-      THEN round(a.no_aprobadas, 2)::text
-      ELSE e.no_aprobadas
-    END AS no_aprobadas,
+    coalesce(round(mp.horas_mes, 2), 0)::text AS horas_aprobadas,
+    e.no_aprobadas,
     e.supervisor::text,
     e.flag,
-    e.participante_id::text,
+    CASE WHEN la.agent_key IS NOT NULL THEN 't2:' || la.tier2_id ELSE e.participante_id::text END AS participante_id,
     COALESCE(e.tiene_headmount, false),
     e.estado,
     COALESCE(e.inactivados, false),
@@ -106,28 +90,21 @@ AS $$
     e.motivo_inactivacion,
     false AS tiene_minute
   FROM public.equipo_empowerlink e
-  LEFT JOIN links_agg a
-    ON lower(btrim(e.nombre)) = a.agent_key
+  LEFT JOIN mes_produccion mp
+    ON lower(btrim(e.nombre)) = lower(btrim(mp.nombre))
+  LEFT JOIN links_agg la
+    ON lower(btrim(e.nombre)) = la.agent_key
   WHERE e.suppervisot_id::text = p_supervisor_id
     AND COALESCE(e.origen, 'equipo') <> 'apply'
 
   UNION ALL
 
-  -- Tier 2 aprobado del reclutador. Si la cuenta esta vinculada (su email
-  -- aparece en podio_roster_links apuntando a un podio_agent que coincide con
-  -- una fila Tier 1 de este supervisor), sus horas ya se sumaron en la ficha
-  -- base, asi que no se muestra suelta para no duplicar. El match es por
-  -- email, no por nombre, porque el nombre Tier 2 puede estar truncado.
+  -- Tier 2 aprobado del reclutador NO vinculado a un Tier 1 (standalone).
+  -- Las cuentas vinculadas ya aparecen a traves de su fila Tier 1.
   SELECT
     coalesce(t.full_name, t.email) AS nombre,
-    CASE WHEN a.agent_key IS NOT NULL
-      THEN round(greatest(a.horas - a.prev_month, 0), 2)::text
-      ELSE round(greatest(public._podio_horas_num(t.horas_aprobadas) - public._podio_horas_num(t.prev_month), 0), 2)::text
-    END AS horas_aprobadas,
-    CASE WHEN a.agent_key IS NOT NULL
-      THEN round(a.no_aprobadas, 2)::text
-      ELSE t.no_aprobadas
-    END AS no_aprobadas,
+    coalesce(round(mp.horas_mes, 2), 0)::text AS horas_aprobadas,
+    t.no_aprobadas,
     coalesce(r.full_name, NULLIF(t.reclutador_alias, ''), t.supervisor, '')::text AS supervisor,
     t.flag,
     't2:' || t.id::text AS participante_id,
@@ -139,24 +116,17 @@ AS $$
     NULL::boolean AS reingreso_recomendado,
     NULL::text AS comentario_reingreso,
     NULL::text AS motivo_inactivacion,
-    (m.equipo_tier2_id IS NOT NULL) AS tiene_minute
+    (mc.equipo_tier2_id IS NOT NULL) AS tiene_minute
   FROM public.equipo_tier2 t
-  LEFT JOIN links_agg a
-    ON lower(btrim(coalesce(t.full_name, t.email))) = a.agent_key
+  LEFT JOIN mes_produccion mp
+    ON lower(btrim(coalesce(t.full_name, t.email))) = lower(btrim(mp.nombre))
   LEFT JOIN public.recruiters r ON r.id = t.recruiter_id
-  LEFT JOIN public.minute_credentials m ON m.equipo_tier2_id = t.id
+  LEFT JOIN public.minute_credentials mc ON mc.equipo_tier2_id = t.id
   WHERE t.status = 'complete'
     AND t.aprobacion_status = 'aprobado'
     AND t.recruiter_id::text = p_supervisor_id
-    AND (
-      a.agent_key IS NOT NULL
-      OR NOT EXISTS (
-        SELECT 1
-        FROM public.podio_roster_links l
-        WHERE lower(btrim(l.tier2_email)) = lower(btrim(t.email))
-      )
-    )
     AND NOT EXISTS (
+      -- Excluir cuentas Tier 2 vinculadas a un Tier 1 de este supervisor
       SELECT 1
       FROM public.podio_roster_links l2
       JOIN public.equipo_empowerlink e2
@@ -169,4 +139,4 @@ $$;
 GRANT EXECUTE ON FUNCTION public.get_equipo(text) TO anon, authenticated;
 
 COMMENT ON FUNCTION public.get_equipo(text) IS
-  'Equipo del reclutador (Tier 1 + Tier 2 aprobado) con horas netas del mes actual: horas_aprobadas - prev_month. Para agentes vinculados via podio_roster_links, suma horas netas de todas las cuentas vinculadas. Elimina filas Tier 2 duplicadas cuando el email de la cuenta Tier 2 esta vinculado a un agente Tier 1 del mismo supervisor (match por email, robusto contra nombres truncados).';
+  'Equipo del reclutador (Tier 1 + Tier 2 aprobado) con horas del mes corriente desde daily_podio (get_podio_mes), igual que el podio. Para agentes vinculados via podio_roster_links, devuelve participante_id t2: para que el frontend los muestre en Equipo Tier 2. Elimina filas Tier 2 duplicadas vinculadas a un Tier 1 del mismo supervisor (match por email).';
