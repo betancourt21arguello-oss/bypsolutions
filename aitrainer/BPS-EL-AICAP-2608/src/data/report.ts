@@ -442,7 +442,7 @@ export const raciGroups: {
 ];
 
 export const incentiveTiers = [
-  { level: "Nivel Base", hours: "0 – 99 horas", empowerRate: "USD 2.00 / hora", bypBonus: "Tarifa base · sin bono", calc: "USD 2.00 / hora", accent: "brand" },
+  { level: "Nivel Base", hours: "0 – 99 horas", empowerRate: "USD 2.50 / hora", bypBonus: "Tarifa base · sin bono", calc: "USD 2.50 / hora", accent: "brand" },
   { level: "Nivel Cumplimiento", hours: "100 – 119 horas", empowerRate: "USD 2.50 / hora", bypBonus: "Sin bono de ByP", calc: "USD 2.50 / hora", accent: "brand" },
   { level: "Nivel Destacado", hours: "120 – 139 horas", empowerRate: "USD 2.50 / hora", bypBonus: "+ $[X] · Partner de Calidad", calc: "USD 2.50 / hora + $[X]", accent: "mint" },
   { level: "Nivel Alto Rendimiento", hours: "140 – 159 horas", empowerRate: "USD 2.50 / hora", bypBonus: "+ $[Y] · High Performer", calc: "USD 2.50 / hora + $[Y]", accent: "mint" },

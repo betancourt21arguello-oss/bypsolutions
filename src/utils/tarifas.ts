@@ -41,10 +41,9 @@ export function calcPago(totalHours: number, _enRacha: boolean): PagoResult {
 }
 
 export function getProjectedRate(enRacha: boolean): number {
-  return enRacha ? BASE_RATE : 2.00;
+  return BASE_RATE;
 }
 
 export function getCurrentRate(hours: number, enRacha: boolean): number {
-  if (hours >= META_HOURS) return BASE_RATE;
-  return enRacha ? BASE_RATE : 2.00;
+  return BASE_RATE;
 }

@@ -50,13 +50,13 @@ export function getCompensationInfo(
     const projectedTotal = 100 * 2.50;
     return {
       tier: 'projected',
-      hourlyRate: 2.00,
+      hourlyRate: 2.50,
       projectedHourlyRate: 2.50,
       monthlyEstimate: projectedTotal,
-      basePay: totalHours * 2.00,
+      basePay: totalHours * 2.50,
       bonusPay: 0,
       extraPay: 0,
-      totalPay: totalHours * 2.00,
+      totalPay: totalHours * 2.50,
       message: `🎯 EN META - Proyectado: $${projectedTotal.toFixed(2)}/mes a $2.50/h`,
       subMessage: `Llevas ${totalHours}h. Mantén la racha y alcanza 100h para $2.50/h + $3.33/h extra`,
       ctaText: 'Ver plan semanal',
@@ -67,18 +67,18 @@ export function getCompensationInfo(
   }
 
   const catchUpPlan = getCatchUpPlan(racha);
-  const projectedAt2 = 100 * 2.00;
+  const projectedAt2 = 100 * 2.50;
   
   return {
     tier: 'base',
-    hourlyRate: 2.00,
-    projectedHourlyRate: 2.00,
+    hourlyRate: 2.50,
+    projectedHourlyRate: 2.50,
     monthlyEstimate: projectedAt2,
-    basePay: totalHours * 2.00,
+    basePay: totalHours * 2.50,
     bonusPay: 0,
     extraPay: 0,
-    totalPay: totalHours * 2.00,
-    message: `⚠️ FUERA DE META - Actual: $${(totalHours * 2.00).toFixed(2)} a $2.00/h`,
+    totalPay: totalHours * 2.50,
+    message: `⚠️ FUERA DE META - Actual: $${(totalHours * 2.50).toFixed(2)} a $2.50/h`,
     subMessage: catchUpPlan[0] || 'Necesitas recuperar el ritmo para proyectar $2.50/h',
     ctaText: 'Ver plan de recuperación',
     ctaVariant: 'warning',

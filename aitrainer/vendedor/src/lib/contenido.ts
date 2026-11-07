@@ -85,7 +85,7 @@ export const DOLOR_B2C = [
 export const PROMESA_B2C = [
   "Te enviamos el headmount (soporte de cabeza) gratis a tu casa.",
   "Trabajo 100% remoto desde tu vivienda, tú gestionas tu tiempo.",
-  "Tarifa escalonada: $2.00/h hasta 100h, $2.50/h desde 101h, $2.80/h desde 160h.",
+  "Tarifa escalonada: $2.50/h hasta 100h, $2.50/h desde 101h, $2.80/h desde 160h.",
   "Bonos por referidos ($20 por referido que cumpla sus primeras 100h), permanencia y KPIs de calidad.",
   "Capacitación inicial + acompañamiento de control de calidad.",
 ];
@@ -107,7 +107,7 @@ export const OBJECIONES_B2C = [
   {
     objecion: "«¿Y si no llego a 100 horas?»",
     respuesta:
-      "Se te paga por hora aprobada al nivel que alcances. 100h = $200 con $2.00/h. Si pasas de 101h, todo tu volumen entra a $2.50/h. La meta la pones tú, nosotros ponemos el canal.",
+      "Se te paga por hora aprobada al nivel que alcances. 100h = $250 con $2.50/h. Si pasas de 101h, todo tu volumen entra a $2.50/h. La meta la pones tú, nosotros ponemos el canal.",
   },
   {
     objecion: "«¿Tengo que comprar el soporte?»",
@@ -393,7 +393,7 @@ export const GUIONES: Guion[] = [
     texto: `Buenas, disculpe que lo moleste un segundo: trabajo con un proyecto remoto que paga en DÓLARES por hora a personas que graban sus tareas de la casa — cocinar, limpiar, doblar ropa.
 Antes de explicarte necesito saber una cosa: ¿tu teléfono es iPhone 12 o más nuevo, Samsung S22 o más nuevo, o Pixel 6?
 [SI] → Perfecto, ese equipo sirve. ¿Tienes internet de fibra óptica en tu casa?
-[SÍ] → Entonces calificas. Te mando por WhatsApp una ficha de 60 segundos y si pasas te enviamos gratis el soporte de cabeza. Se paga $2.00 por hora aprobada y desde 101 horas sube a $2.50. ¿Te lo mando ahora?`,
+[SÍ] → Entonces calificas. Te mando por WhatsApp una ficha de 60 segundos y si pasas te enviamos gratis el soporte de cabeza. Se paga $2.50 por hora aprobada y desde 101 horas se mantiene en $2.50. ¿Te lo mando ahora?`,
   },
   {
     id: "b2c-wa1",
@@ -406,7 +406,7 @@ Te contacto porque vi que tienes un [MODELO DE TELÉFONO] y estás en [ZONA].
 Tenemos un proyecto remoto en Venezuela: grabas con tu teléfono, en primera persona, tus tareas de la casa (cocinar, limpiar, organizar). Esos videos entrenan IA y robots domésticos.
 
 • Pago mensual en dólares por horas aprobadas
-• $2.00/h hasta 100 h · $2.50/h desde 101 h · $2.80/h desde 160 h
+• $2.50/h hasta 100 h · $2.50/h desde 101 h · $2.80/h desde 160 h
 • El soporte de cabeza lo enviamos gratis
 • 100% remoto, desde tu casa
 • Sin rostro en cámara
@@ -513,7 +513,7 @@ export const EXAMEN: Pregunta[] = [
   {
     id: "q1",
     pregunta: "¿Cuánto gana el vendedor por hora aprobada de un agente B2C?",
-    opciones: ["$0.15", "$0.50", "$2.00", "$15.00"],
+    opciones: ["$0.15", "$0.50", "$2.50", "$15.00"],
     correcta: 0,
     porQue: "B2C paga $0.15 por hora aprobada de cada agente de tu cartera, mes vencido.",
   },

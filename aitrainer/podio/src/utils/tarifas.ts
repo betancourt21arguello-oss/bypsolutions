@@ -3,13 +3,13 @@ import type { MemberTier, PagoInfo } from "../types";
 /**
  * TARIFAS VIGENTES — TIER 1 (sistema de rachas)
  * ---------------------------------------------------------------------------
- *   Con menos de 100h del mes ............ $2.00 / hora
+ *   Con menos de 100h del mes ............ $2.50 / hora
  *   Al alcanzar 100h del mes ............ $2.50 / hora las primeras 100h
  *   Cada hora por encima de 100h ........ $3.3344 / hora
  *
  * LA RACHA NO SUBE LA TARIFA. Es un reconocimiento VISUAL (semana en verde,
  * robot en estado RACHA, historial de rachas) y nada más. El único premium es
- * la meta de 100h del mes.
+ * la meta de 100h del mes (tramo extra a $3.3344/h).
  *
  * TARIFAS TIER 2
  * ---------------------------------------------------------------------------
@@ -22,7 +22,7 @@ import type { MemberTier, PagoInfo } from "../types";
  * Al cambiar de tramo se recalcula TODO el mes con la tarifa nueva. No hay
  * pago mixto ni excedente: el total es `horas × tarifa`.
  */
-export const TARIFA_BASE = 2.0;
+export const TARIFA_BASE = 2.5;
 export const TARIFA_RACHA = 2.5;
 export const TARIFA_EXCEDENTE = 3.3344;
 

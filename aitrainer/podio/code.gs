@@ -282,15 +282,21 @@ function calculateNomina(members, monthlyHours, ajustes) {
     }
     
     // Construir fila de nómina
+    const binanceId = getBinanceId(member);
+    const whatsapp = getWhatsApp(member);
+    const tipoContrato = getTipoContrato(member);
+    const missingFields = getMissingFields(member);
+    
     return {
-      binanceId: member.binance_id || member.binanceId || '', // Campo a completar en BD
+      binanceId,
       amountToBePaid: Number(pago.pagoTotal.toFixed(2)),
       horasMes: Number(horasMes.toFixed(2)),
       tier: tier === 2 ? 'Tier 2' : 'Tier 1',
       nombreCompleto: member.nombre,
       email: member.email || '',
-      whatsapp: member.whatsapp || member.telefono || member.phone || '', // Campo a completar en BD
-      tipoContrato: member.tipo_contrato || member.contract_type || (member.flag === 'comercial' ? 'Comercial' : 'Residencial'), // Campo a completar
+      whatsapp,
+      tipoContrato,
+      missingFields,
       // Campos adicionales para debug/verificación
       horasAprobadas: parseHoras(member.horas_aprobadas),
       prevMonth: parseHoras(member.prev_month),

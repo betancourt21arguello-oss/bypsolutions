@@ -58,7 +58,7 @@ export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 export const BASE_HOURS = 100;
 export const BASE_SALARY = 250;
 export const EXTRA_HOURLY_RATE = 3.33;
-export const CONTINGENCY_HOURLY_RATE = 2.0;
+export const CONTINGENCY_HOURLY_RATE = 2.5;
 export const FULL_TIME_HOURS = 160;
 
 export function salaryForHours(monthlyHours: number): number {
@@ -108,7 +108,7 @@ export const RATE_TIERS = [
     min: 0,
     max: 100,
     rate: CONTINGENCY_HOURLY_RATE,
-    payment: "$2.00/h",
+    payment: "$2.50/h",
     emoji: "⚠️",
   },
   {
@@ -180,7 +180,7 @@ export function calcEarnings(dailyHours: number, daysPerWeek: number): Earnings 
   const tier = RATE_TIERS[tierIndex];
   const rateLabel =
     tierIndex === 0
-      ? "$2.00/h · contingencia"
+      ? "$2.50/h · contingencia"
       : tierIndex === 1
         ? "$250 USDT · salario base"
         : "$3.33/h extra · salario base + acelerador";
@@ -327,7 +327,7 @@ export function generatePlan(input: PlanInput): WeekPlan {
   const tierIndex = monthlyHours < BASE_HOURS ? 0 : monthlyHours === BASE_HOURS ? 1 : 2;
   const rateLabel =
     tierIndex === 0
-      ? "$2.00/h · contingencia"
+      ? "$2.50/h · contingencia"
       : tierIndex === 1
         ? "$250 USDT · salario base"
         : "$3.33/h extra · salario base + acelerador";
