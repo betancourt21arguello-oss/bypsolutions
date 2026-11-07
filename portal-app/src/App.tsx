@@ -3418,15 +3418,16 @@ function GlobalSection() {
   const { team, loading, error, reload } = useEquipoGlobal();
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
+  const [copiedPaymentLink, setCopiedPaymentLink] = useState<string | null>(null);
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
   const [justifying, setJustifying] = useState(false);
   const { data: pagos } = usePagos();
   const pagosMap = useMemo(
-    () => construirPagosMap(team.map((m) => m.nombre), pagos),
-    [team, pagos]
+    () => construirPagosMap(team.map((m) => m.nombre), pagos.filas),
+    [team, pagos.filas]
   );
-  const pagosOk = !!pagos;
+  const pagosOk = !!pagos.filas;
   // Grupos collapsed (accordion) so the list stays manageable on mobile.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
@@ -3918,6 +3919,16 @@ function GlobalSection() {
     setTimeout(() => setCopiedCreds(null), 2200);
   }, []);
 
+  const copyPaymentLink = useCallback((link: string, nombre: string) => {
+    navigator.clipboard.writeText(link).then(() => {
+      setCopiedPaymentLink(nombre);
+      setTimeout(() => setCopiedPaymentLink(null), 2000);
+      alert('Enlace de pago copiado al portapapeles');
+    }).catch(() => {
+      alert('No se pudo copiar el enlace');
+    });
+  }, []);
+
   const renderAgentRow = (m: EquipoMemberGlobal) => {
     const horasNum = parseHoras(m.horas_aprobadas);
     const esTier2 = !!m.es_tier2 || !!tier2EquipoId(m);
@@ -4040,8 +4051,27 @@ function GlobalSection() {
                   )}
                 </button>
               )}
-              {pago?.falta && (
-                <span className="chip amber" title="Faltan datos de pago para este agente">
+              {pago?.falta && pago.link && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    copyPaymentLink(pago.link!, m.nombre);
+                  }}
+                  className="chip amber no-underline"
+                  title={`Copiar enlace de pago de ${nombreVisible(m.nombre)} para compartirlo con tu equipo`}
+                  aria-label={`Copiar enlace de método de pago de ${nombreVisible(m.nombre)}`}
+                >
+                  Faltan datos de pago
+                  {copiedPaymentLink === m.nombre ? (
+                    <span className="w-3 h-3 text-[10px]">✓</span>
+                  ) : (
+                    <ExternalLink className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+              {pago?.falta && !pago.link && (
+                <span className="chip amber" title="Sin registro en el portal de pagos: el enlace se crea cuando se da de alta">
                   Faltan datos de pago
                 </span>
               )}
