@@ -16,12 +16,18 @@ interface Alias {
 const ALIASES: Alias[] = [
   {
     visible: 'Elionira Juárez',
-    // Cubre el nombre registral completo y sus recortes ("Elio Juárez",
-    // "Elio Leon"), mas el propio "Elionira Juárez" si ya esta guardado asi.
     coincide: (t) =>
       t.includes('elionira') ||
       (t.includes('elio') &&
         (t.includes('carmen') || t.includes('leon') || t.includes('juarez'))),
+  },
+  {
+    visible: 'Maria Del Valle Villegas De Torin',
+    coincide: (t) =>
+      t.includes('maria') &&
+      t.includes('valle') &&
+      t.includes('villegas') &&
+      (t.includes('ramirez') || t.includes('torin')),
   },
 ];
 

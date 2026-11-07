@@ -347,25 +347,46 @@ async function copiarCredencialesMinute(
   }
 }
 
-function deduplicarYannelys<T extends Pick<EquipoMember, 'nombre' | 'supervisor'>>(rows: T[]): T[] {
-  const nombreObjetivo = normalizarNombre('Yannelys Yamali Montilla');
-  const supervisorPreferido = normalizarNombre('Francisco Campos');
-  const duplicados = rows.filter(
-    (member) => normalizarNombre(member.nombre) === nombreObjetivo,
-  );
-  if (duplicados.length < 2) return rows;
+const STOP_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'un', 'una']);
 
-  const preferido =
-    duplicados.find(
-      (member) => normalizarNombre(member.supervisor ?? '') === supervisorPreferido,
-    ) ??
-    duplicados.find((member) => Boolean(member.supervisor?.trim())) ??
-    duplicados[0];
+function tokensSignificativos(nombre: string): string[] {
+  return normalizarNombre(nombre)
+    .split(/\s+/)
+    .filter((t) => t.length > 1 && !STOP_WORDS.has(t));
+}
 
-  return rows.filter(
-    (member) =>
-      normalizarNombre(member.nombre) !== nombreObjetivo || member === preferido,
-  );
+function esMismaPersona(a: string, b: string): boolean {
+  const ta = tokensSignificativos(a);
+  const tb = tokensSignificativos(b);
+  if (ta.length < 2 || tb.length < 2) return false;
+  const comunes = ta.filter((t) => tb.includes(t)).length;
+  return comunes >= 3 && comunes >= Math.min(ta.length, tb.length) * 0.5;
+}
+
+function deduplicarMiembros<T extends Pick<EquipoMember, 'nombre' | 'supervisor' | 'participante_id'>>(rows: T[]): T[] {
+  const resultado: T[] = [];
+
+  for (const row of rows) {
+    let reemplazado = false;
+    for (let i = 0; i < resultado.length; i++) {
+      if (esMismaPersona(row.nombre, resultado[i].nombre)) {
+        const existenteEsT2 = resultado[i].participante_id?.startsWith('t2:');
+        const rowEsT2 = row.participante_id?.startsWith('t2:');
+        if (existenteEsT2 && !rowEsT2) {
+          resultado[i] = row;
+        } else if (existenteEsT2 === rowEsT2 && !resultado[i].supervisor && row.supervisor) {
+          resultado[i] = row;
+        }
+        reemplazado = true;
+        break;
+      }
+    }
+    if (!reemplazado) {
+      resultado.push(row);
+    }
+  }
+
+  return resultado;
 }
 
 function useEquipoEmpowerlink(recruiterId: string | undefined) {
@@ -385,7 +406,7 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     try {
       const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
       if (error) throw error;
-      setTeam(deduplicarYannelys((data || []) as EquipoMember[]));
+      setTeam(deduplicarMiembros((data || []) as EquipoMember[]));
     } catch (err: any) {
       setError(err.message || 'Error al cargar equipo');
     } finally {
@@ -742,7 +763,7 @@ function useEquipoGlobal() {
     try {
       const { data, error } = await supabase.rpc('get_equipo_global');
       if (error) throw error;
-      setTeam(deduplicarYannelys((data || []) as EquipoMemberGlobal[]));
+      setTeam(deduplicarMiembros((data || []) as EquipoMemberGlobal[]));
     } catch (e: any) {
       setError(friendlyNetworkMessage(e, 'Error al cargar equipo global'));
     } finally {
