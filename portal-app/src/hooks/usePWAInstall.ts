@@ -74,9 +74,15 @@ export function usePWAInstall() {
     }
   };
 
+  const hasNative = !!deferredPrompt || !!(window as any).deferredPWAInstallPrompt;
+
   return {
-    canInstall: !isInstalled,
-    hasNativePrompt: !!deferredPrompt || !!(window as any).deferredPWAInstallPrompt,
+    // Solo se muestra el banner cuando hay un deferredPrompt real. Si el
+    // navegador nunca dispara beforeinstallprompt (no cumple criterios de
+    // instalabilidad, SW no registrado, etc.) no tiene sentido mostrar un
+    // botón "1 Clic" que no puede hacer nada.
+    canInstall: !isInstalled && hasNative,
+    hasNativePrompt: hasNative,
     isInstalled,
     isMobile,
     isIOS,
