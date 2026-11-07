@@ -432,6 +432,8 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
 
   const regularTeam = team.filter((m) => !isAsesorComercial(m.nombre));
   const activeRegularTeam = regularTeam.filter((m) => !m.inactivados);
+  /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>"). */
+  const activeTier1Team = activeRegularTeam.filter((m) => !tier2EquipoId(m));
 
   // Calculate totals (rounded to 2 decimals) — solo el equipo regular.
   const totalHorasAprobadas = Number(regularTeam.reduce((sum, member) => {
@@ -3129,7 +3131,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       )}
 
       <EquipoPreview
-        team={activeRegularTeam}
+        team={activeTier1Team}
         recruiterId={user.id}
         onReloadTeam={reloadTeam}
         loginMap={loginMap}
