@@ -91,14 +91,6 @@ function claveCaracas(): string {
   });
 }
 
-/** Estado de login de hoy: `uploads > 0` o submitted_hours > 0 en la fila de hoy. */
-function tieneLoginHoy(m: TTAIContributor, daily: TTADailySnapshot[]): boolean {
-  if (m.uploads > 0) return true;
-  const hoy = claveCaracas();
-  const fila = daily.find((d) => d.date === hoy);
-  return Boolean(fila && fila.submitted_hours > 0);
-}
-
 /** Mapea el estado de la API al label mostrado en el chip "Status". */
 function etiquetaStatus(status: string | null | undefined): string {
   if (!status) return 'Sin datos';
@@ -189,14 +181,14 @@ export function useTTAIEquipoTier2(
     setLoading(true);
     setError(null);
     try {
-      const [equipo, ttai] = await Promise.all([
+      const [equipo, respuestaTTAI] = await Promise.all([
         fetchEmailsEquipoTier2(recruiterId),
         fetchTTAI(),
       ]);
-      setUpdated(ttai.updated);
+      setUpdated(respuestaTTAI.updated);
 
       const porEmail = new Map<string, TTAIContributor>();
-      for (const m of ttai.contributors) {
+      for (const m of respuestaTTAI.contributors) {
         porEmail.set(m.email.toLowerCase(), m);
       }
 
@@ -206,8 +198,7 @@ export function useTTAIEquipoTier2(
         .map((e) => {
           const ttai = porEmail.get(e.email.toLowerCase());
           const nombre = ttai?.name ?? e.full_name ?? e.email;
-          const filasHoy = ttai?.daily;
-          const filaHoy = filasHoy?.find((d) => d.date === hoy);
+          const filaHoy = respuestaTTAI.daily.find((d) => d.date === hoy);
           const horasHoy = filaHoy?.submitted_hours ?? 0;
           const uploads = ttai?.uploads ?? 0;
           const tieneLogin =

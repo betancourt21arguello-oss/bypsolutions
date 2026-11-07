@@ -2390,6 +2390,68 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     }
   }, [reclutadorAlias]);
 
+  // ── Acciones Tier 2 (equipo_tier2) ────────────────────────────────
+  const copiarCredencialesMinuteT2 = useCallback(
+    async (equipoTier2Id: string) => {
+      try {
+        const { data, error } = await supabase.rpc(
+          'tier2_minute_credentials',
+          { p_equipo_tier2_id: equipoTier2Id }
+        );
+        if (error) throw error;
+        if (!data?.ok) {
+          showToast(data?.reason || 'No se pudieron obtener credenciales', 'error');
+          return;
+        }
+        await navigator.clipboard.writeText(
+          `Correo: ${data.email}\nContraseña: ${data.password}`
+        );
+        showToast('Credenciales Minute copiadas', 'success');
+      } catch (e: any) {
+        showToast(e?.message || 'Error al copiar credenciales Minute', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const toggleStandbyT2 = useCallback(
+    async (nombre: string) => {
+      try {
+        const { error } = await supabase.rpc('rpc_toggle_agente_standby', {
+          p_nombre: nombre,
+          p_activo: true,
+        });
+        if (error) throw error;
+      } catch (e: any) {
+        showToast(e?.message || 'Error al cambiar stand-by', 'error');
+      }
+    },
+    [showToast]
+  );
+
+  const desactivarMiembroT2 = useCallback(
+    async (member: TTAIMember) => {
+      try {
+        // Equipo Tier 2 no está en equipo_empowerlink, así que la RPC de
+        // inactivación (que solo toca equipo_empowerlink) no aplica. Se marca
+        // como inactivo directamente en equipo_tier2 mediante el flag.
+        const { error } = await supabase.rpc('rpc_actualizar_inactivacion_equipo', {
+          p_nombre: member.nombre,
+          p_participante_id: `t2:${member.equipoTier2Id}`,
+          p_accion: 'inhabilitar',
+          p_comentario: null,
+          p_numero_guia: null,
+        });
+        if (error) throw error;
+        void reloadTTAI();
+        showToast('Miembro desactivado', 'success');
+      } catch (e: any) {
+        showToast(e?.message || 'Error al desactivar miembro', 'error');
+      }
+    },
+    [supabase, reloadTTAI, showToast]
+  );
+
   const handleAprobarReferido = async (id: string) => {
     if (pendingReferralAction || aprobarTodosLoading) return;
     setPendingReferralAction({ id, type: 'aprobar' });
@@ -3077,13 +3139,13 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         estadoMap={estadoMap}
       />
 
-      {/* ── Tier 2 desde API de TTAI ── */}
+      {/* ── Tier 2 del equipo del supervisor (TTAI API) ── */}
       {!ttaiSinDatos && (
         <div className="panel glass">
           <div className="panel-head flex items-center justify-between mb-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900 mb-1">
-                Colaboradores Tier 2 (TTAI API)
+                Equipo Tier 2 (TTAI API)
               </h3>
               <p className="text-xs text-slate-500">
                 Estado y login de hoy desde partners.trainthemai.com
@@ -3100,10 +3162,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                 <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
                 <div className="meta">
                   <b>{nombreVisible(m.nombre)}</b>
-                  <span>
-                    {m.email} · {m.uploads} subidas
-                    {m.cuenta_activa ? '' : ' · cuenta no activa'}
-                  </span>
+                  <span>{m.email}</span>
                 </div>
                 <div className="lead-chips">
                   <span
@@ -3138,19 +3197,39 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                       {m.horas_pendientes.toFixed(2)} h pendientes
                     </span>
                   )}
-                  {m.horas_rechazadas > 0 && (
-                    <span className="chip rose">
-                      {m.horas_rechazadas.toFixed(2)} h rechazadas
-                    </span>
-                  )}
-                  {m.calidad !== null && (
-                    <span className="chip slate">
-                      Calidad {m.calidad.toFixed(1)}
-                    </span>
-                  )}
-                  <span className="chip slate">
-                    Ganado $${m.ganado_usd.toFixed(2)}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void copiarCredencialesMinuteT2(m.equipoTier2Id);
+                    }}
+                    className={`chip blue no-underline`}
+                    title={`Copiar credenciales Minute de ${nombreVisible(m.nombre)}`}
+                  >
+                    Credenciales Minute
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void toggleStandbyT2(m.nombre);
+                    }}
+                    className="chip slate no-underline"
+                    title={`Poner en stand-by a ${nombreVisible(m.nombre)}`}
+                  >
+                    Stand-by
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void desactivarMiembroT2(m);
+                    }}
+                    className="chip rose no-underline"
+                    title={`Desactivar a ${nombreVisible(m.nombre)}`}
+                  >
+                    Desactivar
+                  </button>
                 </div>
               </div>
             ))}
