@@ -128,13 +128,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
-function getNavItems(role: 'supervisor' | 'reclutador' | null): NavItem[] {
-  const items = [...NAV_ITEMS];
-  if (role === 'supervisor') {
-    items.push({ id: 'leaderboard', label: 'Ranking', icon: TrendingUp });
-    items.push({ id: 'admin', label: 'Admin', icon: Users });
-  }
-  return items;
+function getNavItems(_role: 'supervisor' | 'reclutador' | null): NavItem[] {
+  return [...NAV_ITEMS];
 }
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
