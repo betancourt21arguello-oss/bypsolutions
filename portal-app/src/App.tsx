@@ -372,9 +372,9 @@ function deduplicarMiembros<T extends Pick<EquipoMember, 'nombre' | 'supervisor'
       if (esMismaPersona(row.nombre, resultado[i].nombre)) {
         const existenteEsT2 = resultado[i].participante_id?.startsWith('t2:');
         const rowEsT2 = row.participante_id?.startsWith('t2:');
-        if (existenteEsT2 && !rowEsT2) {
+        if (rowEsT2 && !existenteEsT2) {
           resultado[i] = row;
-        } else if (existenteEsT2 === rowEsT2 && !resultado[i].supervisor && row.supervisor) {
+        } else if (rowEsT2 === existenteEsT2 && !resultado[i].supervisor && row.supervisor) {
           resultado[i] = row;
         }
         reemplazado = true;
