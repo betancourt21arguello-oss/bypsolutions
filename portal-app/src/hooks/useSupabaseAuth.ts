@@ -6,7 +6,7 @@ export { supabase };
 export function useSupabaseAuth() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [user, setUser] = useState<any>(null);
-  const [role, setRole] = useState<'supervisor' | 'reclutador' | null>(null);
+  const [role, setRole] = useState<'supervisor' | 'reclutador' | 'admin' | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   /** Consulta el rol del usuario en la tabla recruiters */

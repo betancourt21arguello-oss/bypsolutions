@@ -128,7 +128,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
-function getNavItems(_role: 'supervisor' | 'reclutador' | null): NavItem[] {
+function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
   return [...NAV_ITEMS];
 }
 
@@ -862,8 +862,8 @@ export default function App() {
           setResetSent={setResetSent}
           onShowRegistration={() => setShowRegistration(true)}
         />
-      ) : role === 'supervisor' ? (
-        /* ── SUPERVISOR: dashboard completo (actual) ── */
+      ) : (role === 'supervisor' || role === 'admin') ? (
+        /* ── SUPERVISOR/ADMIN: dashboard completo ── */
         <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] min-h-screen">
           <header className={`sidebar hidden lg:flex flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
@@ -954,10 +954,10 @@ export default function App() {
               {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
-              {section === 'global' && role === 'supervisor' && <GlobalSection />}
+              {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
-              {section === 'admin' && role === 'supervisor' && <AdminDashboard onBack={() => setSection('dashboard')} />}
+              {section === 'admin' && (role === 'supervisor' || role === 'admin') && <AdminDashboard onBack={() => setSection('dashboard')} />}
             </div>
           </main>
 
@@ -1271,7 +1271,7 @@ function KPICard({ icon, label, short, value, deltaUp, deltaDown, iconColor = 'r
 
 interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
-  role: 'supervisor' | 'reclutador' | null;
+  role: 'supervisor' | 'reclutador' | 'admin' | null;
   onOpenLeaderboard: () => void;
   onOpenInformeDiario?: () => void;
 }
@@ -1955,7 +1955,7 @@ function EquipoPreview({
   );
 }
 
-function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string; role: 'supervisor' | 'reclutador' | null }) {
+function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string; role: 'supervisor' | 'reclutador' | 'admin' | null }) {
   const { calidad, loading, error, marcarNotificado } = useCalidadEmpowerlink(
     recruiterId,
     role,

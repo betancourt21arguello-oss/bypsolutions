@@ -19,7 +19,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './useSupabaseAuth';
 
-type Role = 'supervisor' | 'reclutador' | null;
+type Role = 'supervisor' | 'reclutador' | 'admin' | null;
 
 export interface CalidadEmpowerlinkRow {
   data_id: string;
@@ -58,7 +58,7 @@ export function useCalidadEmpowerlink(
   const reload = useCallback(async () => {
     // Solo supervisores ven esta sección: si no hay id ni rol de supervisor,
     // no se lee nada y no se pinta nada.
-    if (!recruiterId || !recruiterId.trim() || role !== 'supervisor') {
+    if (!recruiterId || !recruiterId.trim() || (role !== 'supervisor' && role !== 'admin')) {
       setCalidad([]);
       setLoading(false);
       setError(null);
