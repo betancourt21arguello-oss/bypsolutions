@@ -2274,7 +2274,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     filas: ttaiFilas,
     loading: ttaiLoading,
     error: ttaiError,
-    updated: ttaiUpdated,
     reload: reloadTTAI,
   } = useTTAIEquipoTier2(user.id);
 
@@ -3139,19 +3138,13 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         estadoMap={estadoMap}
       />
 
-      {/* ── Tier 2 del equipo del supervisor (TTAI API) ── */}
+      {/* ── Equipo Tier 2 (TTAI API) ── */}
       {!ttaiSinDatos && (
         <div className="panel glass">
-          <div className="panel-head flex items-center justify-between mb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 mb-1">
-                Equipo Tier 2 (TTAI API)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Estado y login de hoy desde partners.trainthemai.com
-                {ttaiUpdated ? ` · actualizado ${ttaiUpdated}` : ''}
-              </p>
-            </div>
+          <div className="panel-head">
+            <h3 className="text-sm font-bold text-slate-900 mb-1">
+              Equipo Tier 2
+            </h3>
             {ttaiError && (
               <span className="text-xs text-rose-600">{ttaiError}</span>
             )}
@@ -3159,78 +3152,94 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
           <div className="space-y-2">
             {ttaiFilas.map((m: TTAIMember) => (
               <div key={m.email} className="lead">
-                <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
-                <div className="meta">
-                  <b>{nombreVisible(m.nombre)}</b>
-                  <span>{m.email}</span>
-                </div>
-                <div className="lead-chips">
-                  <span
-                    className={`chip ${
-                      m.status.toLowerCase() === 'aprobado'
-                        ? 'green'
-                        : m.status.toLowerCase() === 'registrado' ||
-                          m.status.toLowerCase() === 'pendiente'
-                        ? 'slate'
-                        : m.status.toLowerCase() === 'rechazado' ||
-                          m.status.toLowerCase() === 'retenido'
-                        ? 'rose'
-                        : 'blue'
-                    }`}
-                    title={`Status: ${m.status}`}
-                  >
-                    Status: {m.status}
-                  </span>
-                  <span
-                    className={`chip ${
-                      m.tiene_login_hoy ? 'green' : 'rose'
-                    }`}
-                    title={`Login hoy: ${m.horas_hoy.toFixed(1)} h · ${m.uploads} subidas`}
-                  >
-                    {m.tiene_login_hoy ? 'Login hoy' : 'Sin login hoy'}
-                  </span>
-                  <span className="chip blue">
-                    {m.horas_aprobadas.toFixed(2)} h aceptadas
-                  </span>
-                  {m.horas_pendientes > 0 && (
-                    <span className="chip amber">
-                      {m.horas_pendientes.toFixed(2)} h pendientes
+                <a
+                  href={podioUrl(m.nombre)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block"
+                  title={`Abrir podio de ${nombreVisible(m.nombre)}`}
+                >
+                  <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
+                  <div className="meta">
+                    <b>{nombreVisible(m.nombre)}</b>
+                    <span>{m.email}</span>
+                  </div>
+                  <div className="lead-chips">
+                    <span
+                      className={`chip ${
+                        m.status.toLowerCase() === 'aprobado'
+                          ? 'green'
+                          : m.status.toLowerCase() === 'registrado' ||
+                            m.status.toLowerCase() === 'pendiente'
+                          ? 'slate'
+                          : m.status.toLowerCase() === 'rechazado' ||
+                            m.status.toLowerCase() === 'retenido'
+                          ? 'rose'
+                          : 'blue'
+                      }`}
+                      title={`Status: ${m.status}`}
+                    >
+                      Status: {m.status}
                     </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void copiarCredencialesMinuteT2(m.equipoTier2Id);
-                    }}
-                    className={`chip blue no-underline`}
-                    title={`Copiar credenciales Minute de ${nombreVisible(m.nombre)}`}
-                  >
-                    Credenciales Minute
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void toggleStandbyT2(m.nombre);
-                    }}
-                    className="chip slate no-underline"
-                    title={`Poner en stand-by a ${nombreVisible(m.nombre)}`}
-                  >
-                    Stand-by
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void desactivarMiembroT2(m);
-                    }}
-                    className="chip rose no-underline"
-                    title={`Desactivar a ${nombreVisible(m.nombre)}`}
-                  >
-                    Desactivar
-                  </button>
-                </div>
+                    <span
+                      className={`chip ${
+                        m.tiene_login_hoy ? 'green' : 'rose'
+                      }`}
+                      title={`Login hoy: ${m.horas_hoy.toFixed(1)} h`}
+                    >
+                      {m.tiene_login_hoy ? 'Login hoy' : 'Sin login'}
+                    </span>
+                    <span className="chip blue">
+                      {m.horas_aprobadas.toFixed(2)} h aceptadas
+                    </span>
+                    {m.horas_pendientes > 0 && (
+                      <span className="chip amber">
+                        {m.horas_pendientes.toFixed(2)} h pendientes
+                      </span>
+                    )}
+                    {m.horas_rechazadas > 0 && (
+                      <span className="chip rose">
+                        {m.horas_rechazadas.toFixed(2)} h rechazadas
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void copiarCredencialesMinuteT2(m.equipoTier2Id);
+                      }}
+                      className={`chip blue no-underline`}
+                      title={`Copiar credenciales Minute de ${nombreVisible(m.nombre)}`}
+                    >
+                      Credenciales Minute
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void toggleStandbyT2(m.nombre);
+                      }}
+                      className="chip slate no-underline"
+                      title={`Poner en stand-by a ${nombreVisible(m.nombre)}`}
+                    >
+                      Stand-by
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void desactivarMiembroT2(m);
+                      }}
+                      className="chip rose no-underline"
+                      title={`Desactivar a ${nombreVisible(m.nombre)}`}
+                    >
+                      Desactivar
+                    </button>
+                  </div>
+                </a>
               </div>
             ))}
           </div>
