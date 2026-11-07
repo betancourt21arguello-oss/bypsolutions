@@ -105,7 +105,7 @@ import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
-import { useTTAIContributors, type TTAIMember } from './lib/ttai';
+import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai';
 
 const BUILD_VERSION = '2026-11-03-v3.9.0';
 const APP_VERSION = '3.9';
@@ -2265,16 +2265,18 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     [activeRegularTeam, pagos.filas]
   );
 
-  // ── TTAI Tier 2 (solo API) ──────────────────────────────────────────
+  // ── TTAI Tier 2 — solo el equipo del supervisor (equipo_tier2) ──
   // Los colaboradores Tier 2 se leen de partners.trainthemai.com con la key
-  // del .env. El chip "Status" usa el campo `status` de la API y el login de
-  // hoy se detecta con `uploads > 0` o `daily[].submitted_hours > 0`.
+  // del .env, filtrados por los emails de equipo_tier2 del reclutador.
+  // El chip "Status" usa el campo `status` de la API y el login de hoy se
+  // detecta con `uploads > 0` o `daily[].submitted_hours > 0` (Caracas).
   const {
     filas: ttaiFilas,
     loading: ttaiLoading,
     error: ttaiError,
     updated: ttaiUpdated,
-  } = useTTAIContributors();
+    reload: reloadTTAI,
+  } = useTTAIEquipoTier2(user.id);
 
   const ttaiSinDatos = ttaiLoading || ttaiFilas.length === 0;
 

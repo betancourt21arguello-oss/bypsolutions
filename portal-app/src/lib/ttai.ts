@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * TTAI Partner Data API — Tier 2 contributors (solo API)
+ * TTAI Partner Data API — Tier 2 colaboradores del supervisor (solo API)
  * ============================================================================
  * Lee el roster y las horas de los colaboradores Tier 2 directamente de la
  * API de partners.trainthemai.com usando TTAI_API_KEY.
@@ -9,10 +9,14 @@
  * (Registered, Mixed, Pending, Approved, Held, Rejected, Not matched) y el
  * login de hoy se detecta con `uploads > 0` o `daily[].submitted_hours > 0`
  * de la fecha de hoy (Caracas).
+ *
+ * El filtro por equipo del supervisor se hace cruzando los emails de
+ * `equipo_tier2` (Supabase) con los datos de la API de TTAI.
  * ============================================================================
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { supabase } from './supabaseClient';
 
 const TTAI_API_KEY =
   (import.meta.env.VITE_TTAI_API_KEY as string | undefined) || '';
@@ -62,9 +66,12 @@ export interface TTAIResponse {
   daily: TTADailySnapshot[];
 }
 
+/** Un colaborador Tier 2 del equipo del supervisor, con datos de TTAI. */
 export interface TTAIMember {
   nombre: string;
   email: string;
+  /** uuid de la fila en equipo_tier2 (para credenciales Minute). */
+  equipoTier2Id: string;
   /** Estado mapeado del campo `status` de la API de TTAI. */
   status: string;
   horas_hoy: number;
@@ -74,7 +81,6 @@ export interface TTAIMember {
   horas_pendientes: number;
   horas_rechazadas: number;
   calidad: number | null;
-  ganado_usd: number;
   cuenta_activa: boolean;
 }
 
@@ -109,11 +115,8 @@ function etiquetaStatus(status: string | null | undefined): string {
   return map[s] ?? status;
 }
 
-async function fetchTTAI(email?: string): Promise<TTAIResponse> {
-  const url = new URL(`${TTAI_BASE_URL}/api/v1/partner/contributors`);
-  if (email) url.searchParams.set('email', email);
-
-  const res = await fetch(url.toString(), {
+async function fetchTTAI(): Promise<TTAIResponse> {
+  const res = await fetch(`${TTAI_BASE_URL}/api/v1/partner/contributors`, {
     headers: {
       Authorization: `Bearer ${TTAI_API_KEY}`,
       Accept: 'application/json',
@@ -129,7 +132,30 @@ async function fetchTTAI(email?: string): Promise<TTAIResponse> {
   return (await res.json()) as TTAIResponse;
 }
 
-export interface UseTTAIContributorsResult {
+/** Emails del equipo_tier2 del supervisor que estén completos y aprobados. */
+async function fetchEmailsEquipoTier2(
+  recruiterId: string
+): Promise<{ id: string; email: string; full_name: string | null }[]> {
+  const { data, error } = await supabase
+    .from('equipo_tier2')
+    .select('id, email, full_name')
+    .eq('recruiter_id', recruiterId)
+    .eq('status', 'complete')
+    .eq('aprobacion_status', 'aprobado');
+
+  if (error) {
+    console.warn('[ttai] no se pudo leer equipo_tier2:', error.message);
+    return [];
+  }
+
+  return (data || []).map((r: any) => ({
+    id: r.id,
+    email: r.email,
+    full_name: r.full_name,
+  }));
+}
+
+export interface UseTTAIEquipoTier2Result {
   filas: TTAIMember[];
   loading: boolean;
   error: string | null;
@@ -138,17 +164,23 @@ export interface UseTTAIContributorsResult {
 }
 
 /**
- * Hook: lee todos los colaboradores Tier 2 de la API de TTAI y expone
- * filas listas para renderizar en el panel, con el campo "Status" y
- * detección de login de hoy.
+ * Hook: lee los colaboradores Tier 2 del equipo del supervisor desde
+ * equipo_tier2 y cruza sus datos con la API de TTAI por email.
  */
-export function useTTAIContributors(email?: string): UseTTAIContributorsResult {
+export function useTTAIEquipoTier2(
+  recruiterId?: string
+): UseTTAIEquipoTier2Result {
   const [filas, setFilas] = useState<TTAIMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updated, setUpdated] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
+    if (!recruiterId) {
+      setFilas([]);
+      setLoading(false);
+      return;
+    }
     if (!TTAI_API_KEY) {
       setError('TTAI_API_KEY no configurada');
       setLoading(false);
@@ -157,35 +189,53 @@ export function useTTAIContributors(email?: string): UseTTAIContributorsResult {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchTTAI(email);
-      setUpdated(data.updated);
+      const [equipo, ttai] = await Promise.all([
+        fetchEmailsEquipoTier2(recruiterId),
+        fetchTTAI(),
+      ]);
+      setUpdated(ttai.updated);
+
+      const porEmail = new Map<string, TTAIContributor>();
+      for (const m of ttai.contributors) {
+        porEmail.set(m.email.toLowerCase(), m);
+      }
+
       const hoy = claveCaracas();
-      const out: TTAIMember[] = data.contributors.map((m) => {
-        const filaHoy = data.daily.find((d) => d.date === hoy);
-        const horasHoy = filaHoy?.submitted_hours ?? 0;
-        const tieneLogin = tieneLoginHoy(m, data.daily);
-        return {
-          nombre: m.name,
-          email: m.email,
-          status: etiquetaStatus(m.status),
-          horas_hoy: horasHoy,
-          uploads: m.uploads,
-          tiene_login_hoy: tieneLogin,
-          horas_aprobadas: m.accepted_hours,
-          horas_pendientes: m.pending_hours,
-          horas_rechazadas: m.rejected_hours,
-          calidad: m.quality,
-          ganado_usd: m.earned_usd,
-          cuenta_activa: m.account_status === 'active',
-        };
-      });
+      const out: TTAIMember[] = equipo
+        .filter((e) => e.email)
+        .map((e) => {
+          const ttai = porEmail.get(e.email.toLowerCase());
+          const nombre = ttai?.name ?? e.full_name ?? e.email;
+          const filasHoy = ttai?.daily;
+          const filaHoy = filasHoy?.find((d) => d.date === hoy);
+          const horasHoy = filaHoy?.submitted_hours ?? 0;
+          const uploads = ttai?.uploads ?? 0;
+          const tieneLogin =
+            uploads > 0 || Boolean(filaHoy && filaHoy.submitted_hours > 0);
+
+          return {
+            nombre,
+            email: e.email,
+            equipoTier2Id: e.id,
+            status: ttai ? etiquetaStatus(ttai.status) : 'Sin datos TTAI',
+            horas_hoy: horasHoy,
+            uploads,
+            tiene_login_hoy: tieneLogin,
+            horas_aprobadas: ttai?.accepted_hours ?? 0,
+            horas_pendientes: ttai?.pending_hours ?? 0,
+            horas_rechazadas: ttai?.rejected_hours ?? 0,
+            calidad: ttai?.quality ?? null,
+            cuenta_activa: ttai?.account_status === 'active',
+          };
+        });
+
       setFilas(out);
     } catch (e: any) {
-      setError(e?.message || 'Error al cargar colaboradores TTAI');
+      setError(e?.message || 'Error al cargar colaboradores Tier 2 TTAI');
     } finally {
       setLoading(false);
     }
-  }, [email]);
+  }, [recruiterId]);
 
   useEffect(() => {
     void reload();
