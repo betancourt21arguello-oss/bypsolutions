@@ -3128,16 +3128,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         </div>
       )}
 
-      <EquipoPreview
-        team={activeRegularTeam}
-        recruiterId={user.id}
-        onReloadTeam={reloadTeam}
-        loginMap={loginMap}
-        pagosMap={pagosMap}
-        pagosOk={pagos.ok}
-        estadoMap={estadoMap}
-      />
-
       {/* ── Equipo Tier 2 (TTAI API) ── */}
       {!ttaiSinDatos && (
         <div className="panel glass">
