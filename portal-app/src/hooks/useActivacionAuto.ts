@@ -40,6 +40,47 @@ async function fetchDailyPodio(): Promise<DiaActivacion[]> {
   }
 }
 
+/** Trae los últimos N días de `informediario_ttai` para complementar la activación de Tier 2. */
+async function fetchDailyTTAI(dias: number): Promise<DiaActivacion[]> {
+  try {
+    const hasta = new Date();
+    const desde = new Date(hasta);
+    desde.setDate(desde.getDate() - dias + 1);
+    const fmt = (d: Date) => d.toISOString().slice(0, 10);
+    const { data, error } = await supabase.rpc('get_informediario_ttai', {
+      desde: fmt(desde),
+      hasta: fmt(hasta),
+    });
+    if (error) {
+      console.warn('[activacion-auto] get_informediario_ttai:', error.message);
+      return [];
+    }
+    if (!data) return [];
+    const raw: any[] = Array.isArray(data)
+      ? data
+      : Array.isArray((data as any)?.get_informediario_ttai)
+        ? (data as any).get_informediario_ttai
+        : [];
+    return raw.map((f: any) => ({
+      nombre: String(f.nombre ?? ''),
+      fecha: String(f.fecha ?? '').slice(0, 10),
+      horasDelDia: (f.horas_enviadas ?? 0) > 0 ? Number(f.horas_enviadas) : (f.horas_aprobadas ?? 0) > 0 ? Number(f.horas_aprobadas) : Number(f.horas_del_dia ?? 0),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** Combina dos arrays de DiaActivacion: los datos de TTAI sobreescriben los de Podio para el mismo (nombre, fecha). */
+function mergeDailyData(podio: DiaActivacion[], ttai: DiaActivacion[]): DiaActivacion[] {
+  const map = new Map<string, DiaActivacion>();
+  for (const d of podio) map.set(`${d.nombre}|${d.fecha}`, d);
+  for (const d of ttai) {
+    if (d.horasDelDia > 0) map.set(`${d.nombre}|${d.fecha}`, d);
+  }
+  return [...map.values()];
+}
+
 export function useActivacionAuto(miembros: MiembroConHoras[] = []) {
   const [activaciones, setActivaciones] = useState<ActivacionMiembro[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,7 +111,11 @@ export function useActivacionAuto(miembros: MiembroConHoras[] = []) {
     setError(null);
 
     try {
-      const filas = await fetchDailyPodio();
+      const [filasPodio, filasTTAI] = await Promise.all([
+        fetchDailyPodio(),
+        fetchDailyTTAI(DIAS_HISTORIAL),
+      ]);
+      const filas = mergeDailyData(filasPodio, filasTTAI);
       const resultado = computeActivacion(actuales, filas);
       setActivaciones(resultado);
       setOk(true);

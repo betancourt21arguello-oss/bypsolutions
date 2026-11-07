@@ -1736,28 +1736,6 @@ function EquipoPreview({
                       <Pause className="w-3 h-3" />
                     )}
                   </button>
-                  {!esTier2 && member.participante_id && !member.tiene_headmount && !esperandoHeadmount && (
-                    <button
-                      type="button"
-                      onClick={() => handleEntregarHeadmount(member)}
-                      className={`chip ${actionStates[member.nombre]?.loading ? 'amber' : 'green'} no-underline`}
-                      title="Entregar head mount"
-                      aria-label={`Entregar head mount a ${nombreVisible(member.nombre)}`}
-                      disabled={actionStates[member.nombre]?.loading || !memberCanAct}
-                    >
-                      {actionStates[member.nombre]?.loading ? (
-                        <>
-                          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                          </svg>
-                          ...
-                        </>
-                      ) : (
-                        'Entregar head mount'
-                      )}
-                    </button>
-                  )}
                   {esperandoHeadmount ? (
                     <>
                       <button
@@ -3443,6 +3421,12 @@ function GlobalSection() {
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
   const [justifying, setJustifying] = useState(false);
+  const { data: pagos } = usePagos();
+  const pagosMap = useMemo(
+    () => construirPagosMap(team.map((m) => m.nombre), pagos),
+    [team, pagos]
+  );
+  const pagosOk = !!pagos;
   // Grupos collapsed (accordion) so the list stays manageable on mobile.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
@@ -3938,6 +3922,7 @@ function GlobalSection() {
     const horasNum = parseHoras(m.horas_aprobadas);
     const esTier2 = !!m.es_tier2 || !!tier2EquipoId(m);
     const showAlert = !esTier2 && !m.inactivados && horasNum === 0 && !m.tiene_headmount && isActivo(m.estado);
+    const pago = pagosMap.get(normalizarNombre(m.nombre));
     const isSaving = !!saving[m.nombre];
     const hasJustificacion = !!m.justificacion && m.justificacion.trim().length > 0;
     const initials = inicialesNombre(m.nombre);
@@ -4055,6 +4040,11 @@ function GlobalSection() {
                   )}
                 </button>
               )}
+              {pago?.falta && (
+                <span className="chip amber" title="Faltan datos de pago para este agente">
+                  Faltan datos de pago
+                </span>
+              )}
             </>
           ) : (
             <>
@@ -4065,15 +4055,6 @@ function GlobalSection() {
                 disabled={isSaving || m.inactivados}
                 title={m.tiene_headmount ? 'Tiene headmount' : 'No tiene headmount'}
               >
-              </button>
-              <button
-                type="button"
-                className="ml-2 rounded-md bg-green-50 text-green-600 px-3 py-1 text-sm font-medium border-green-200 hover:bg-green-100 transition-colors"
-                onClick={() => toggleHeadmount(m)}
-                title="Entregar head mount"
-                disabled={isSaving || m.inactivados}
-              >
-                <UserCheck className="mr-1 h-4 w-4" />activar
               </button>
               {!m.inactivados && (
                 <button

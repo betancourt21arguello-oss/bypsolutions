@@ -24,3 +24,9 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/tier2-approve/deno.json"
 entrypoint = "./functions/tier2-approve/index.ts"
+
+[functions.tier1-informe-diario]
+enabled = true
+verify_jwt = false
+import_map = "./functions/tier1-informe-diario/deno.json"
+entrypoint = "./functions/tier1-informe-diario/index.ts"
