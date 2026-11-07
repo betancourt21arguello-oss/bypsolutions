@@ -82,13 +82,7 @@ export async function fetchComercios(per: string = "mes"): Promise<EmpresaResume
 
   const { data, error } = await supabase
     .from("podio_comercios")
-    .select(`
-      *,
-      podio_comercios_asignado (
-        supervisor_id,
-        supervisor_nombre
-      )
-    `)
+    .select("*")
     .order("fecha", { ascending: false });
 
   if (error) throw error;
@@ -133,13 +127,7 @@ export async function fetchComerciosRaw(): Promise<ComercioRow[]> {
 
   const { data, error } = await supabase
     .from("podio_comercios")
-    .select(`
-      *,
-      podio_comercios_asignado (
-        supervisor_id,
-        supervisor_nombre
-      )
-    `)
+    .select("*")
     .order("fecha", { ascending: false });
 
   if (error) throw error;
