@@ -27,7 +27,8 @@ const RobotAvatar = lazy(() => import("./components/RobotAvatar"));
 const ReferralMiniCards = lazy(() => import("./components/ReferralMiniCards"));
 const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderboard"));
 const DuelArena = lazy(() => import("./components/DuelArena"));
-import { ArrowLeft, CheckCircle, Clock, Users, Search, X } from "lucide-react";
+const InvoicePortal = lazy(() => import("./components/InvoicePortal"));
+import { ArrowLeft, CheckCircle, Clock, Users, Search, X, Download, Filter, DollarSign, Building2, UserCog, AlertTriangle, ChevronDown } from "lucide-react";
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
@@ -38,6 +39,59 @@ import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
 import { CalidadFicha } from "./types";
 
+// Invoice Portal Skeleton
+function InvoicePortalSkeleton() {
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8 space-y-4 animate-pulse">
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2">
+        {[...Array(7)].map((_, i) => (
+          <div key={i} className="bg-white rounded-xl border border-slate-200 p-3 shadow-xs">
+            <div className="h-3 w-3/4 bg-slate-200 rounded mb-2" />
+            <div className="h-6 w-1/2 bg-slate-200 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+        <div className="h-6 w-1/4 bg-slate-200 rounded mb-3" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="space-y-1">
+              <div className="h-3 w-1/3 bg-slate-200 rounded" />
+              <div className="h-8 w-full bg-slate-200 rounded" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              <tr>
+                {[...Array(16)].map((_, i) => (
+                  <th key={i} className="px-3 py-2">
+                    <div className="h-4 w-3/4 bg-slate-200 rounded" />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {[...Array(8)].map((_, row) => (
+                <tr key={row}>
+                  {[...Array(16)].map((_, col) => (
+                    <td key={col} className="px-3 py-2">
+                      <div className={`h-3 w-${col < 3 ? "3/4" : "1/2"} bg-slate-200 rounded`} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Lógica de rutas:
  *  - Sin ?agente=...    → vista general: Podio Top 3 + Salón de la Fama + Guerra de Células
@@ -46,8 +100,13 @@ import { CalidadFicha } from "./types";
  */
 function readAgentFromUrl(): string | null {
   if (typeof window === "undefined") return null;
-  const q = new URLSearchParams(window.location.search).get("agente");
-  return q ? decodeURIComponent(q) : null;
+  const params = new URLSearchParams(window.location.search);
+  return params.get("agente") ? decodeURIComponent(params.get("agente")!) : null;
+}
+
+function readViewFromUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("view");
 }
 
 /**
@@ -76,6 +135,9 @@ export default function App() {
   const [agentFromUrl, setAgentFromUrl] = useState<string | null>(() =>
     readAgentFromUrl()
   );
+  const [viewFromUrl, setViewFromUrl] = useState<string | null>(() =>
+    readViewFromUrl()
+  );
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [shareUrlLoading, setShareUrlLoading] = useState(false);
   const [showHistorial, setShowHistorial] = useState(false);
@@ -86,7 +148,10 @@ export default function App() {
 
   // Mantener agentFromUrl sincronizado con los cambios de URL (back/forward)
   useEffect(() => {
-    const onPop = () => setAgentFromUrl(readAgentFromUrl());
+    const onPop = () => {
+      setAgentFromUrl(readAgentFromUrl());
+      setViewFromUrl(readViewFromUrl());
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -472,7 +537,11 @@ export default function App() {
           </div>
         )}
 
-        {agentFromUrl ? (
+        {viewFromUrl === "invoice" ? (
+          <Suspense fallback={<InvoicePortalSkeleton />}>
+            <InvoicePortal />
+          </Suspense>
+        ) : agentFromUrl ? (
           <>
             {targetAgent ? (
               <>

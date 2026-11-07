@@ -319,6 +319,77 @@ function calculateNomina(members, monthlyHours, ajustes) {
   return nomina;
 }
 
+// ==================== HELPERS CAMPOS FALTANTES ====================
+/**
+ * Obtiene Binance ID de las fuentes disponibles:
+ * 1. equipo_empowerlink (via get_podio_equipo) -> binance_id
+ * 2. equipo_tier2 -> binance_id
+ * Si no existe, devuelve link para agregarlo
+ */
+function getBinanceId(member) {
+  const nombre = member.nombre;
+  
+  // 1. equipo_empowerlink (Tier 1) - campo binance_id
+  if (member.binance_id) return member.binance_id;
+  if (member.binanceId) return member.binanceId;
+  
+  // 2. equipo_tier2 (Tier 2) - campo binance_id
+  if (member.tier === 2) {
+    if (member.tier2_binance_id) return member.tier2_binance_id;
+    if (member.tier2_binanceId) return member.tier2_binanceId;
+  }
+  
+  // No encontrado - generar link de instrucción
+  return `⚠️ FALTA: Agregar binance_id a ${member.tier === 2 ? 'equipo_tier2' : 'equipo_empowerlink'} para "${nombre}" | SQL: UPDATE ${member.tier === 2 ? 'equipo_tier2' : 'equipo_empowerlink'} SET binance_id = 'TU_BINANCE_ID' WHERE nombre = '${nombre.replace(/'/g, "''")}';`;
+}
+
+/**
+ * Obtiene WhatsApp de las fuentes disponibles
+ */
+function getWhatsApp(member) {
+  if (member.whatsapp) return member.whatsapp;
+  if (member.telefono) return member.telefono;
+  if (member.phone) return member.phone;
+  if (member.tier === 2 && member.tier2_whatsapp) return member.tier2_whatsapp;
+  if (member.tier === 2 && member.tier2_telefono) return member.tier2_telefono;
+  
+  return `⚠️ FALTA: Agregar whatsapp/telefono a ${member.tier === 2 ? 'equipo_tier2' : 'equipo_empowerlink'} para "${member.nombre}"`;
+}
+
+/**
+ * Obtiene tipo de contrato (Comercial/Residencial/Rate)
+ */
+function getTipoContrato(member) {
+  if (member.tipo_contrato) return member.tipo_contrato;
+  if (member.contract_type) return member.contract_type;
+  if (member.flag === 'comercial') return 'Comercial';
+  if (member.flag === 'residencial') return 'Residencial';
+  if (member.tier === 2 && member.tier2_tipo_contrato) return member.tier2_tipo_contrato;
+  if (member.tier === 2 && member.tier2_contract_type) return member.tier2_contract_type;
+  
+  return `⚠️ FALTA: Agregar tipo_contrato (Comercial/Residencial/Rate) a ${member.tier === 2 ? 'equipo_tier2' : 'equipo_empowerlink'} para "${member.nombre}"`;
+}
+
+/**
+ * Genera resumen de campos faltantes para el miembro
+ */
+function getMissingFields(member) {
+  const missing = [];
+  const table = member.tier === 2 ? 'equipo_tier2' : 'equipo_empowerlink';
+  
+  if (!member.binance_id && !member.binanceId && !(member.tier === 2 && (member.tier2_binance_id || member.tier2_binanceId))) {
+    missing.push(`binance_id en ${table}`);
+  }
+  if (!member.whatsapp && !member.telefono && !member.phone && !(member.tier === 2 && (member.tier2_whatsapp || member.tier2_telefono))) {
+    missing.push(`whatsapp/telefono en ${table}`);
+  }
+  if (!member.tipo_contrato && !member.contract_type && member.flag !== 'comercial' && member.flag !== 'residencial' && !(member.tier === 2 && (member.tier2_tipo_contrato || member.tier2_contract_type))) {
+    missing.push(`tipo_contrato en ${table}`);
+  }
+  
+  return missing.length > 0 ? missing.join(' | ') : '✅ Completo';
+}
+
 // ==================== EXPORTAR A GOOGLE SHEETS ====================
 function exportToSheets(config, nomina) {
   const ss = SpreadsheetApp.openById(config.spreadsheetId);
@@ -349,7 +420,8 @@ function exportToSheets(config, nomina) {
     'Ajuste Concepto',
     'Ajuste Monto ($)',
     'Miembro Key',
-    'Headmount Propio'
+    'Headmount Propio',
+    'Campos Faltantes'
   ];
   
   // Data rows
@@ -371,7 +443,8 @@ function exportToSheets(config, nomina) {
     item.ajusteConcepto,
     item.ajusteMonto,
     item.miembroKey,
-    item.headmountPropio ? 'SÍ' : 'NO'
+    item.headmountPropio ? 'SÍ' : 'NO',
+    item.missingFields
   ]);
   
   // Escribir todo de una vez
