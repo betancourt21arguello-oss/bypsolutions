@@ -131,7 +131,7 @@ export default function App() {
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [teamCapacity, setTeamCapacity] = useState(20);
-  const [role] = useState("recruiter");
+  const [role] = useState("supervisor");
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"binance" | "transferencia">("binance");
   const [binanceEmail, setBinanceEmail] = useState("");
@@ -638,7 +638,7 @@ export default function App() {
                     <label className="label block mb-1">Rol</label>
                     <input
                       className="field"
-                      value="Recruiter"
+                      value="Supervisor"
                       disabled
                       style={{ opacity: 0.7, cursor: "not-allowed" }}
                     />
