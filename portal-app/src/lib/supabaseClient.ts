@@ -405,3 +405,21 @@ export async function rechazarTier2(pendingId: string): Promise<boolean> {
   }
   return Boolean((data as { ok?: boolean })?.ok);
 }
+
+export interface ActualizarEstadoAgentesResult {
+  success: boolean;
+  total_actualizados: number;
+  activados: number;
+  inactivados: number;
+  errores: string[];
+}
+
+export async function actualizarEstadoAgentes(): Promise<ActualizarEstadoAgentesResult> {
+  if (!supabase) return { success: false, total_actualizados: 0, activados: 0, inactivados: 0, errores: ['Supabase no configurado'] };
+  const { data, error } = await supabase.rpc('rpc_actualizar_estado_agentes');
+  if (error) {
+    console.error('Error actualizando estado de agentes:', error);
+    return { success: false, total_actualizados: 0, activados: 0, inactivados: 0, errores: [error.message] };
+  }
+  return data as ActualizarEstadoAgentesResult;
+}

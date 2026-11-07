@@ -40,7 +40,7 @@ export function getNeonLevel(
   }
 
   const projectedRate = getProjectedRate(racha.onTrack);
-  const currentRate = 2.50;
+  const currentRate = totalHours >= 100 ? 2.50 : 2.00;
 
   if (racha.onTrack) {
     return {

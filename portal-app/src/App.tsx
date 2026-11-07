@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
+import { AdminDashboard } from './components/AdminDashboard';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
 import { useBonusReferidos } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
@@ -111,15 +112,30 @@ const APP_VERSION = '3.9';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'admin';
 
-const NAV_ITEMS = [
+interface NavItem {
+  id: Section;
+  label: string;
+  icon: React.ElementType;
+}
+
+const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'pool', label: 'Pool', icon: Users },
   { id: 'global', label: 'Global', icon: Globe },
   { id: 'materials', label: 'Materiales', icon: FileText },
   { id: 'informediario', label: 'Informe', icon: FileText },
-] as const;
+];
+
+function getNavItems(role: 'supervisor' | 'reclutador' | null): NavItem[] {
+  const items = [...NAV_ITEMS];
+  if (role === 'supervisor') {
+    items.push({ id: 'leaderboard', label: 'Ranking', icon: TrendingUp });
+    items.push({ id: 'admin', label: 'Admin', icon: Users });
+  }
+  return items;
+}
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
 // "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
@@ -791,6 +807,15 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // Permitir acceso directo a /admin vía URL
+  useEffect(() => {
+    const path = window.location.pathname;
+    // La base es /portal-app/, así que /portal-app/admin -> /admin
+    if (path === '/portal-app/admin' || path === '/portal-app/admin/') {
+      setSection('admin');
+    }
+  }, []);
+
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
   };
@@ -866,7 +891,7 @@ export default function App() {
               </button>
             </div>
           <nav className="nav flex-1 overflow-y-auto">
-            {NAV_ITEMS.map((item) => {
+            {getNavItems(role).map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -937,11 +962,12 @@ export default function App() {
               {section === 'global' && role === 'supervisor' && <GlobalSection />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
+              {section === 'admin' && role === 'supervisor' && <AdminDashboard onBack={() => setSection('dashboard')} />}
             </div>
           </main>
 
-          <nav className="bottom-nav lg:hidden">
-            {NAV_ITEMS.map((item) => {
+<nav className="bottom-nav lg:hidden">
+            {getNavItems(role).map((item) => {
               const Icon = item.icon;
               return (
                 <button
@@ -949,7 +975,7 @@ export default function App() {
                   onClick={() => setSection(item.id)}
                   className={`${section === item.id ? 'on' : ''}`}
                 >
-                  <Icon className="w-5 h-5" />
+                  <Icon className="w-5 w-5" />
                   <span className="text-[11px]">{item.label}</span>
                 </button>
               );
@@ -2120,7 +2146,7 @@ function getTimeAgo(dateString: string | null): string {
   return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
-function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
+export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);

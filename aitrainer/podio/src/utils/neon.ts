@@ -40,7 +40,7 @@ export interface LightLevel {
  * la animación.
  *   100h+ del mes  → META ALCANZADA: robot iluminado. $2.50/h + $3.3344/h extra.
  *   con racha      → RACHA: robot motivadísimo (nunca en reposo), verde.
- *   sin racha      → EN CARGA: bot en reposo. $2.50/h hasta llegar a 100h.
+ *   sin racha      → EN CARGA: bot en reposo. $2.00/h hasta llegar a 100h.
  */
 export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 1): LightLevel {
   if (tier === 2) {
@@ -146,7 +146,7 @@ export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 
   return {
     key: "off",
     name: "EN CARGA",
-    tag: "Bot en reposo · Sin racha · Tarifa base $2.50/h",
+    tag: "Bot en reposo · Sin racha · Tarifa base $2.00/h",
     rate: TARIFA_BASE,
     hex: "#64748B",
     hexSoft: "rgba(100,116,139,0.12)",
@@ -161,7 +161,7 @@ export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 
 
 /**
  * Tarifa de las primeras 100h del mes (lo que se muestra como "$X/h"):
- *   $2.50/h al alcanzar la meta de 100h; $2.50/h por debajo, tenga o no racha.
+ *   $2.50/h al alcanzar la meta de 100h; $2.00/h por debajo, tenga o no racha.
  * Nunca devuelve $2.80: ese tramo quedó eliminado junto con 140h/160h.
  */
 export function getRate(horas: number, enRacha = false, tier: MemberTier = 1): number {

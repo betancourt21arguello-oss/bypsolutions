@@ -21,7 +21,7 @@ type MiembroSalario = Pick<
  * Tier 1:
  *   100h+    → Meta alcanzada (dorado, robot iluminado)
  *   en racha → Racha activa (esmeralda; la racha NO cambia la tarifa)
- *   resto    → En camino (gris, $2.50/h)
+ *   resto    → En camino (gris, $2.00/h)
  *
  * Tier 2:
  *   81h+     → Nivel 3 (dorado)
@@ -141,7 +141,7 @@ export function getMotivationalCopy(
   const faltanRacha = racha ? racha.faltanSemana : 0;
   const faltanMes = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
   if (faltanRacha > 0) {
-    return `Te faltan ${faltanRacha.toFixed(1)}h esta semana para cerrar en verde 🔥 La racha no cambia la tarifa ($2.50/h): el $2.50/h llega con las 100h del mes.`;
+    return `Te faltan ${faltanRacha.toFixed(1)}h esta semana para cerrar en verde 🔥 La racha no cambia la tarifa ($2.00/h): el $2.50/h llega con las 100h del mes.`;
   }
   return `Asegura 25h esta semana: faltan ${faltanMes}h para encender la meta de 100h y cobrar $2.50/h ⚡`;
 }

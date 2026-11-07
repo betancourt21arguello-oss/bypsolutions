@@ -8,8 +8,8 @@ import { RangoSemana } from "../types";
  *   - La semana de racha abre el DOMINGO a las 8:01 pm (hora Venezuela) y cierra
  *     el DOMINGO siguiente a las 8:00 pm.
  *   - Cada semana cerrada debe tener >= 25h aprobadas para contar como racha.
- *   - La racha NO cambia la tarifa: las horas del mes se pagan a $2.50/h hasta
- *     100h y a $3.3344/h de ahí en adelante, con racha o sin ella
+ *   - La racha NO cambia la tarifa: las horas del mes se pagan a $2.00/h hasta
+ *     100h y a $2.50/h de ahí en adelante, con racha o sin ella
  *     (ver utils/tarifas.ts).
  *   - Meta diaria de referencia: 5h/día. Si un día se produjo menos, hay que
  *     recuperar esas horas en los días siguientes o trabajar sábado/domingo.
