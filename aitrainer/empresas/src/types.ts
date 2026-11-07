@@ -1,53 +1,37 @@
-export interface AsesorRow {
-  asesor: string;
-  asesor_email: string | null;
-  asesor_nombre: string | null;
-  empresa_nombre: string | null;
-  row_type: "diario" | "persona" | "resumen";
-  fecha: string | null;
-  horas: number | null;
-  horas_aprobadas: number | null;
-  personas: number | null;
-  nombre: string | null;
-  horas_rechazadas: number | null;
-  horas_en_espera: number | null;
-  ajuste_manual_minutos: number | null;
-  falta_capacitacion: boolean | null;
-  falta_examen: boolean | null;
-  falta_firma: boolean | null;
-  falta_datos_bancarios: boolean | null;
-  horas_totales: number | null;
-  personas_total: number | null;
-  faltan_capacitacion: number | null;
-  faltan_examen: number | null;
-  faltan_firma: number | null;
-  faltan_datos_bancarios: number | null;
-  scraped_at: string | null;
+export interface ComercioRow {
+  fecha: string;
+  nombre: string;
+  vista: "directo" | "empresa";
+  medida: "prod" | "apr";
+  horas_del_dia: number;
+  horas_por_dia: string | null;
+  frente_al_resto: string | null;
+  clasificacion: string | null;
+  empresa: string | null;
+  empresa_id: string | null;
+  total_horas: number | null;
+  promedio_14d: number | null;
+  mejor_dia_horas: number | null;
+  mejor_dia_fecha: string | null;
+  dias_con_produccion: number | null;
+  periodo_dias: number | null;
+  periodo_total_horas: number | null;
+  agente_id: string | null;
+  supervisor_id: string | null;
+  supervisor_nombre: string | null;
 }
 
-export interface Cifras {
-  dias: number;
-  horas: number;
-  horasAprobadas: number;
-  horasRechazadas: number;
-  horasEspera: number;
-  produccionUltimos3: number;
-  ultimos3: { fecha: string; horas: number; aprobadas: number }[];
-  resumen: {
-    personas: number;
-    horas: number;
-    horasAprobadas: number;
-    horasRechazadas: number;
-    horasEspera: number;
-  } | null;
-  equipo: {
-    nombre: string;
-    horasAprobadas: number;
-    horasRechazadas: number;
-    horasEspera: number;
-    ajusteManualMinutos: number;
-    horasTotales: number;
-  }[];
+export interface EmpresaResumen {
+  empresa: string;
+  empresa_id: string | null;
+  supervisor_id: string | null;
+  supervisor_nombre: string | null;
+  referido_id: string | null;
+  referido_nombre: string | null;
+  producidas: number;
+  aprobadas: number;
+  personas: number;
+  filas: ComercioRow[];
 }
 
 export interface Periodo {

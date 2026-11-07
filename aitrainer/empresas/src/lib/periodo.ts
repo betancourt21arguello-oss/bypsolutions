@@ -1,5 +1,17 @@
-import type { AsesorRow, Cifras, Periodo } from "../types";
-import { VALOR_HORA } from "../types";
+import type { ComercioRow, Periodo } from "./comercios";
+import { round2 } from "./comercios";
+
+export interface Cifras {
+  dias: number;
+  horas: number;
+  horasAprobadas: number;
+  horasRechazadas: number;
+  horasEspera: number;
+  produccionUltimos3: number;
+  ultimos3: { fecha: string; horas: number; aprobadas: number }[];
+  resumen: { personas: number; horas: number; horasAprobadas: number; horasRechazadas: number; horasEspera: number } | null;
+  equipo: { nombre: string; horasAprobadas: number; horasRechazadas: number; horasEspera: number; ajusteManualMinutos: number; horasTotales: number }[];
+}
 
 /** YYYY-MM-DD en hora local. */
 export const dia = (d: Date | string | number): string => {
@@ -34,10 +46,10 @@ export function mesNombre(clave: string): string {
  * "Este mes", luego cada mes con datos de mayor a menor, y al final
  * "Ultimos 60 dias" y "Todo el periodo".
  */
-export function periodos(diarios: AsesorRow[]): Periodo[] {
+export function periodos(diarios: ComercioRow[]): Periodo[] {
   const vistos = new Set<string>();
   for (const f of diarios) {
-    if (n(f.horas) <= 0 && n(f.horas_aprobadas) <= 0) continue;
+    if (f.horas_del_dia <= 0) continue;
     const k = mesClave(f.fecha || "");
     if (k) vistos.add(k);
   }
@@ -51,8 +63,8 @@ export function periodos(diarios: AsesorRow[]): Periodo[] {
   return out;
 }
 
-/** Filtra las filas 'diario' al periodo elegido. */
-export function filtra(diarios: AsesorRow[], per: string): AsesorRow[] {
+/** Filtra las filas al periodo elegido. */
+export function filtra(diarios: ComercioRow[], per: string): ComercioRow[] {
   if (per === "todo") return [...diarios];
   if (per === "60d") {
     const lim = new Date();
@@ -65,35 +77,21 @@ export function filtra(diarios: AsesorRow[], per: string): AsesorRow[] {
   return diarios.filter((f) => mesClave(f.fecha || "") === clave);
 }
 
-/** Convierte a numero, o 0 si no es numerico. Numeric de Postgres llega texto. */
-const n = (v: unknown): number => {
-  const x = Number(v);
-  return Number.isFinite(x) ? x : 0;
-};
-
-/**
- * Agrega las filas del periodo.
- *
- * `resumen` y `equipo` son el ultimo estado que reporto EmpowerLink: la RPC
- * `empresa_resumen` / `empresa_mi_gente` solo devuelve el mes en curso, asi que
- * no se pueden recalcular por periodo historico. Se toma el snapshot mas
- * reciente cuyo dia caiga dentro del periodo.
- */
-export function cifras(rows: AsesorRow[], per: string): Cifras {
-  const todas = rows.filter((r) => r.row_type === "diario");
-  const sel = filtra(todas, per);
+/** Agrega las filas del periodo. */
+export function cifras(rows: ComercioRow[], per: string): Cifras {
+  const sel = filtra(rows, per);
+  const diarios = sel.filter((f) => f.vista === "directo");
 
   const porDia = new Map<string, { horas: number; aprobadas: number }>();
-  for (const f of sel) {
+  for (const f of diarios) {
     const k = (f.fecha || "").slice(0, 10);
     if (!k) continue;
     const prev = porDia.get(k) || { horas: 0, aprobadas: 0 };
-    // Varias filas del mismo dia (una por corrida) -> sumar y quedarse con la
-    // maxima de aprobadas: la ultima corrida trae el total real del dia.
-    porDia.set(k, {
-      horas: prev.horas + n(f.horas),
-      aprobadas: Math.max(prev.aprobadas, n(f.horas_aprobadas)),
-    });
+    if (f.medida === "prod") {
+      porDia.set(k, { horas: prev.horas + f.horas_del_dia, aprobadas: prev.aprobadas });
+    } else if (f.medida === "apr") {
+      porDia.set(k, { horas: prev.horas, aprobadas: Math.max(prev.aprobadas, f.horas_del_dia) });
+    }
   }
 
   const diasOrden = [...porDia.keys()].sort();
@@ -105,69 +103,40 @@ export function cifras(rows: AsesorRow[], per: string): Cifras {
   const horas = diasOrden.reduce((s, k) => s + porDia.get(k)!.horas, 0);
   const horasAprobadas = diasOrden.reduce((s, k) => s + porDia.get(k)!.aprobadas, 0);
 
-  // Rechazadas / en espera: ultimo snapshot del periodo.
-  //
-  // `empresa_resumen` solo devuelve el mes en curso del lado de EmpowerLink, asi
-  // que la fila 'resumen' mas reciente que caiga DENTRO del periodo es la mejor
-  // aproximacion. Si el periodo es un mes ya cerrado puede no existir: se cae a
-  // la mas reciente global y la UI lo aclara.
-  const resumenRows = rows
-    .filter((r) => r.row_type === "resumen" && r.fecha)
-    .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""));
-  const enPeriodo = resumenRows.filter((r) => {
-    const k = mesClave(r.fecha || "");
-    if (per === "todo" || per === "60d") return true;
-    return k === (per === "mes" ? mesClave(new Date()) : per);
-  });
-  const ultimoResumen = enPeriodo[0] || null;
+  const equipoMap = new Map<string, { horasAprobadas: number; horasRechazadas: number }>();
+  for (const f of diarios) {
+    const prev = equipoMap.get(f.nombre) || { horasAprobadas: 0, horasRechazadas: 0 };
+    if (f.medida === "apr") {
+      equipoMap.set(f.nombre, { horasAprobadas: prev.horasAprobadas + f.horas_del_dia, horasRechazadas: prev.horasRechazadas });
+    }
+  }
 
-  const equipo = rows
-    .filter((r) => r.row_type === "persona" && r.nombre)
-    .map((r) => {
-      const base = n(r.horas_aprobadas);
-      const ajusteMin = n(r.ajuste_manual_minutos);
-      return {
-        nombre: r.nombre!,
-        horasAprobadas: base,
-        horasRechazadas: n(r.horas_rechazadas),
-        horasEspera: n(r.horas_en_espera),
-        ajusteManualMinutos: ajusteMin,
-        horasTotales: round2(base + ajusteMin / 60),
-      };
-    })
+  const equipo = [...equipoMap.entries()]
+    .map(([nombre, v]) => ({
+      nombre,
+      horasAprobadas: v.horasAprobadas,
+      horasRechazadas: v.horasRechazadas,
+      horasEspera: 0,
+      ajusteManualMinutos: 0,
+      horasTotales: round2(v.horasAprobadas),
+    }))
     .sort((a, b) => b.horasAprobadas - a.horasAprobadas);
 
   return {
     dias: diasOrden.length,
     horas: round2(horas),
     horasAprobadas: round2(horasAprobadas),
-    horasRechazadas: round2(ultimoResumen ? n(ultimoResumen.horas_rechazadas) : 0),
-    horasEspera: round2(ultimoResumen ? n(ultimoResumen.horas_en_espera) : 0),
+    horasRechazadas: 0,
+    horasEspera: 0,
     produccionUltimos3: round2(ultimos3.reduce((s, d) => s + d.horas, 0)),
     ultimos3,
-    resumen: ultimoResumen
-      ? {
-          personas: n(ultimoResumen.personas_total),
-          horas: n(ultimoResumen.horas_totales),
-          horasAprobadas: n(ultimoResumen.horas_aprobadas),
-          horasRechazadas: n(ultimoResumen.horas_rechazadas),
-          horasEspera: n(ultimoResumen.horas_en_espera),
-        }
-      : null,
+    resumen: null,
     equipo,
   };
 }
 
-export const round2 = (x: number): number => Math.round(x * 100) / 100;
+export const round2Local = (x: number): number => Math.round(x * 100) / 100;
 
-/**
- * Monto logrado: SOLO las horas aprobadas del periodo x $3 la hora.
- *
- * Las horas rechazadas NO se pagan y quedan fuera de la cuenta (igual que las
- * que siguen en espera del QC: todavia no se sabe si se aprueban).
- *
- * No proyecta: la cifra sube a medida que el QC va approveando.
- */
 export function monto(horasAprobadas: number): number {
-  return round2(horasAprobadas * VALOR_HORA);
+  return round2Local(horasAprobadas * 3);
 }

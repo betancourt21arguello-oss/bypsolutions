@@ -1,15 +1,9 @@
 import { supabase } from "../supabase";
-import type { CuentaCalidad, EmpresaDashboard, FeedbackCalidad, FeedbackDetalle, PersonaEmpresa } from "../types";
+import type { ComercioRow, EmpresaResumen, Periodo } from "../types";
 
 const numberValue = (value: unknown): number => {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
-};
-
-const nullableNumber = (value: unknown): number | null => {
-  if (value == null || value === "") return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
 };
 
 const textValue = (value: unknown): string | null =>
@@ -17,60 +11,143 @@ const textValue = (value: unknown): string | null =>
 
 const rows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
-const parsePersona = (value: Record<string, unknown>): PersonaEmpresa => ({
-  nombre: String(value.nombre ?? "Sin nombre"),
-  horas_producidas_14d: numberValue(value.horas_producidas_14d),
-  horas_aprobadas_14d: numberValue(value.horas_aprobadas_14d),
-});
+const parseComercioRow = (value: Record<string, unknown>): ComercioRow => {
+  const asignado = value.podio_comercios_asignado;
+  const asignadoArray = Array.isArray(asignado) ? asignado : [asignado];
+  const asignadoObj = asignadoArray[0] || {};
 
-const parseCuenta = (value: Record<string, unknown>): CuentaCalidad => ({
-  etiqueta: textValue(value.etiqueta),
-  es_actual: Boolean(value.es_actual),
-  estado: textValue(value.estado),
-  horas_subidas: nullableNumber(value.horas_subidas),
-  horas_aceptadas: nullableNumber(value.horas_aceptadas),
-  horas_pendientes: nullableNumber(value.horas_pendientes),
-  horas_rechazadas: nullableNumber(value.horas_rechazadas),
-  porcentaje_rechazado: textValue(value.porcentaje_rechazado),
-  rechazos_14d: nullableNumber(value.rechazos_14d),
-  ultima_actividad: textValue(value.ultima_actividad),
-});
+  return {
+    fecha: String(value.fecha ?? ""),
+    nombre: String(value.nombre ?? ""),
+    vista: (textValue(value.vista) as "directo" | "empresa") ?? "directo",
+    medida: (textValue(value.medida) as "prod" | "apr") ?? "prod",
+    horas_del_dia: numberValue(value.horas_del_dia),
+    horas_por_dia: textValue(value.horas_por_dia),
+    frente_al_resto: textValue(value.frente_al_resto),
+    clasificacion: textValue(value.clasificacion),
+    empresa: textValue(value.empresa),
+    empresa_id: textValue(value.empresa_id),
+    total_horas: numberValue(value.total_horas),
+    promedio_14d: numberValue(value.promedio_14d),
+    mejor_dia_horas: numberValue(value.mejor_dia_horas),
+    mejor_dia_fecha: textValue(value.mejor_dia_fecha),
+    dias_con_produccion: numberValue(value.dias_con_produccion),
+    periodo_dias: numberValue(value.periodo_dias),
+    periodo_total_horas: numberValue(value.periodo_total_horas),
+    agente_id: textValue(value.agente_id),
+    supervisor_id: textValue(asignadoObj.supervisor_id),
+    supervisor_nombre: textValue(asignadoObj.supervisor_nombre),
+  };
+};
 
-const parseFeedbackDetalle = (value: Record<string, unknown>): FeedbackDetalle => ({
-  titulo: textValue(value.titulo),
-  lo_que_pide_cliente: textValue(value.lo_que_pide_cliente),
-});
+export function periodos(diarios: ComercioRow[]): Periodo[] {
+  const vistos = new Set<string>();
+  for (const f of diarios) {
+    const k = (f.fecha || "").slice(0, 7);
+    if (k) vistos.add(k);
+  }
+  const hoy = new Date().toISOString().slice(0, 7);
+  const out: Periodo[] = [{ v: "mes", t: "Este mes" }];
+  const NOM = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+  ];
+  for (const k of [...vistos].sort().reverse()) {
+    if (k !== hoy) {
+      const [y, m] = k.split("-");
+      const mi = NOM[Number(m) - 1];
+      out.push({ v: k, t: mi ? `${mi} de ${y}` : k });
+    }
+  }
+  out.push({ v: "60d", t: "Ultimos 60 dias" });
+  out.push({ v: "todo", t: "Todo el periodo" });
+  return out;
+}
 
-const parseFeedback = (value: Record<string, unknown>): FeedbackCalidad => ({
-  data_id: String(value.data_id ?? ""),
-  nombre: String(value.nombre ?? "Sin nombre"),
-  categoria: textValue(value.categoria),
-  feedback_titulo: textValue(value.feedback_titulo),
-  lo_que_pide_cliente: textValue(value.lo_que_pide_cliente),
-  feedback_detalles: rows<Record<string, unknown>>(value.feedback_detalles).map(parseFeedbackDetalle),
-  aviso_cliente: textValue(value.aviso_cliente),
-  detalle_mejora: textValue(value.detalle_mejora),
-  tendencia: textValue(value.tendencia),
-  avisos_numero: nullableNumber(value.avisos_numero),
-  avisos_limite: nullableNumber(value.avisos_limite),
-  aviso_expira: textValue(value.aviso_expira),
-  actualizado_at: textValue(value.actualizado_at),
-  cuentas: rows<Record<string, unknown>>(value.cuentas).map(parseCuenta),
-});
+export function filtra(diarios: ComercioRow[], per: string): ComercioRow[] {
+  if (per === "todo") return [...diarios];
+  if (per === "60d") {
+    const lim = new Date();
+    lim.setHours(0, 0, 0, 0);
+    lim.setDate(lim.getDate() - 59);
+    const limK = lim.toISOString().slice(0, 10);
+    return diarios.filter((f) => (f.fecha || "") >= limK);
+  }
+  const clave = per === "mes" ? new Date().toISOString().slice(0, 7) : per;
+  return diarios.filter((f) => (f.fecha || "").slice(0, 7) === clave);
+}
 
-export async function fetchEmpresasDashboard(): Promise<EmpresaDashboard[]> {
+export async function fetchComercios(per: string = "mes"): Promise<EmpresaResumen[]> {
   if (!supabase) throw new Error("Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env");
 
-  const { data, error } = await supabase.rpc("get_empresas_ranking_calidad");
+  const { data, error } = await supabase
+    .from("podio_comercios")
+    .select(`
+      *,
+      podio_comercios_asignado (
+        supervisor_id,
+        supervisor_nombre
+      )
+    `)
+    .order("fecha", { ascending: false });
+
   if (error) throw error;
 
-  return rows<Record<string, unknown>>(data).map((row) => ({
-    empresa_id: textValue(row.empresa_id),
-    empresa: String(row.empresa ?? "Sin empresa"),
-    agentes: numberValue(row.agentes),
-    horas_producidas_14d: numberValue(row.horas_producidas_14d),
-    horas_aprobadas_14d: numberValue(row.horas_aprobadas_14d),
-    personas: rows<Record<string, unknown>>(row.personas).map(parsePersona),
-    feedback: rows<Record<string, unknown>>(row.feedback).map(parseFeedback),
-  }));
+  const allRows = rows<Record<string, unknown>>(data ?? []).map(parseComercioRow);
+  const filtered = filtra(allRows, per);
+
+  const byEmpresa = new Map<string, EmpresaResumen>();
+  for (const row of filtered) {
+    const key = row.empresa || row.nombre;
+    if (!byEmpresa.has(key)) {
+      byEmpresa.set(key, {
+        empresa: key,
+        empresa_id: row.empresa_id || null,
+        supervisor_id: row.supervisor_id || null,
+        supervisor_nombre: row.supervisor_nombre || null,
+        referido_id: row.agente_id || null,
+        referido_nombre: null,
+        producidas: 0,
+        aprobadas: 0,
+        personas: 0,
+        filas: [],
+      });
+    }
+    const emp = byEmpresa.get(key)!;
+    emp.filas.push(row);
+    if (row.vista === "directo") {
+      if (row.medida === "prod") emp.producidas += row.horas_del_dia;
+      if (row.medida === "apr") emp.aprobadas += row.horas_del_dia;
+    }
+  }
+
+  for (const emp of byEmpresa.values()) {
+    emp.personas = new Set(emp.filas.map((f) => f.nombre)).size;
+  }
+
+  return [...byEmpresa.values()].sort((a, b) => b.producidas - a.producidas);
 }
+
+export async function fetchComerciosRaw(): Promise<ComercioRow[]> {
+  if (!supabase) throw new Error("Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env");
+
+  const { data, error } = await supabase
+    .from("podio_comercios")
+    .select(`
+      *,
+      podio_comercios_asignado (
+        supervisor_id,
+        supervisor_nombre
+      )
+    `)
+    .order("fecha", { ascending: false });
+
+  if (error) throw error;
+
+  return rows<Record<string, unknown>>(data ?? []).map(parseComercioRow);
+}
+
+export const round2 = (x: number): number => Math.round(x * 100) / 100;
+
+export type { ComercioRow, EmpresaResumen } from "../types";
+export type { Periodo };

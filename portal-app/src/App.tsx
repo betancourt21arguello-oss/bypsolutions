@@ -954,7 +954,7 @@ export default function App() {
               {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
-              {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection />}
+              {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection user={user} />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
               {section === 'admin' && (role === 'supervisor' || role === 'admin') && <AdminDashboard onBack={() => setSection('dashboard')} />}
@@ -3435,8 +3435,15 @@ function PendientesAprobar() {
   );
 }
 
-function GlobalSection() {
+function GlobalSection({ user }: { user: { id: string; email: string; user_metadata?: any } }) {
   const { team, loading, error, reload } = useEquipoGlobal();
+  const {
+    data: asesoresAsignadosVivos,
+  } = useAsesoresComercialesAsignados(user.id);
+  const totalHorasAsesores = useMemo(
+    () => (asesoresAsignadosVivos || []).reduce((acc, a) => acc + Number(a.horas_mes ?? a.total_horas ?? 0), 0),
+    [asesoresAsignadosVivos]
+  );
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [copiedPaymentLink, setCopiedPaymentLink] = useState<string | null>(null);
@@ -3713,10 +3720,6 @@ function GlobalSection() {
   // para que sirvan como preajustes de filtro (y como resumen del equipo).
   const activosCount = useMemo(
     () => team.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
-    [team],
-  );
-  const asesoresComercialesCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && isAsesorComercialEmpresa(m)).length,
     [team],
   );
   const debeEntregarCount = useMemo(
@@ -4288,9 +4291,9 @@ function GlobalSection() {
           onClick={() => applyPreset('asesores')}
           aria-pressed={activePreset === 'asesores'}
         >
-          <div className="tracker-stat-num">{asesoresComercialesCount}</div>
+          <div className="tracker-stat-num">{totalHorasAsesores}</div>
           <div className="tracker-stat-lbl">Asesores Comerciales</div>
-          <div className="tracker-stat-sub">tienen headmount</div>
+          <div className="tracker-stat-sub">horas totales</div>
         </button>
         <button
           type="button"
