@@ -14,7 +14,7 @@ const AGREEMENT_SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "2. Estructura de Compensación",
-    body: "ByP compensa al Reclutador según el siguiente esquema: $0.15 por hora de video aprobada del total de su cartera de agentes activos mensual. Calculado del 1 de cada mes al ultimo dia de mes. Y $0.50 por hora aprobada en clientes comerciales",
+    body: "ByP compensa al Reclutador según el siguiente esquema: $0.30 por hora de video aprobada del total de su cartera de agentes activos mensual. Calculado del 1 de cada mes al ultimo dia de mes. Y $0.70 por hora aprobada en clientes comerciales",
   },
   {
     title: "3. Responsabilidades y Filtros",
@@ -68,7 +68,7 @@ const RAQUEL_AGREEMENT_SECTIONS: { title: string; body: string }[] = [
   },
   {
     title: "2. Estructura de Compensación",
-    body: "Ofrecemos una comisión de $20.00 por cada agente que nos refieras. Este monto se paga una vez el agente haya completado sus primeras 100 horas de grabación. La fecha de corte es el 30 de cada mes, y se paga los primeros 7 días del mes. Para clientes comerciales que consigas, ofrecemos una comisión de $0.5 la hora de grabacion aprobada de toda tu cartera. Es decir, $50 por cada 100 horas en tu cartera.",
+    body: "Ofrecemos una comisión de $20.00 por cada agente que nos refieras. Este monto se paga una vez el agente haya completado sus primeras 100 horas de grabación. La fecha de corte es el 30 de cada mes, y se paga los primeros 7 días del mes. Para clientes comerciales que consigas, ofrecemos una comisión de $0.70 la hora de grabacion aprobada de toda tu cartera. Es decir, $70 por cada 100 horas en tu cartera.",
   },
   {
     title: "3. Responsabilidades y Filtros",
