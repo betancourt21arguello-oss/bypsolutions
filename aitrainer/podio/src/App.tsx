@@ -273,6 +273,7 @@ export default function App() {
   const targetAgent = agentFromUrl
     ? members.find((m) => m.nombre === agentFromUrl) ||
       members.find((m) => nombreVisible(m.nombre) === nombreUrl) ||
+      members.find((m) => normalizarNombre(m.nombre) === normalizarNombre(agentFromUrl)) ||
       null
     : null;
 
