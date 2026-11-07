@@ -14,7 +14,7 @@ import tailwindcss from "@tailwindcss/vite";
  * Vacio: la seccion "Pagos" (admindata) se elimino del portal, asi que su ruta
  * ya no se publica. Sin esta lista, /portal-app/admindata sirve la landing.
  */
-const RUTAS_CON_ARCHIVO: string[] = [];
+const RUTAS_CON_ARCHIVO: string[] = ['admin'];
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
