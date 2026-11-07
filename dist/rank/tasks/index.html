@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tareas · ByP Solutions</title>
+<style>
+  :root{--bg:#f4f8ff;--panel:#ffffff;--line:#e3ecfd;--tx:#1f2a3a;--mut:#7a8fae;--acc:#7ea0ff;--acc2:#b3c9ff;--warn:#f5cf8e;--bad:#ffb3b3;--ok:#b3e6b3}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--tx);font:14px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;
+    background-image:radial-gradient(900px 400px at 85% -10%,rgba(126,160,255,.06),transparent),radial-gradient(700px 400px at -10% 0,rgba(179,201,255,.05),transparent)}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 20px 72px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+  .back{display:inline-flex;align-items:center;gap:6px;color:var(--mut);text-decoration:none;font-size:12px;margin-bottom:8px}
+  .back:hover{color:var(--acc)}
+  h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--mut);font-size:12px;margin-top:4px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .live{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:p 2s infinite}
+  @keyframes p{50%{opacity:.35}}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:14px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .lbl{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.09em}
+  .val{font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+  .val small{font-size:13px;color:var(--mut);font-weight:400;margin-left:4px}
+  .hint{color:var(--mut);font-size:12px;margin-top:2px}
+  .toolbar{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}
+  .searchwrap{position:relative;display:flex;align-items:center}
+  .searchwrap svg{position:absolute;left:14px;width:16px;height:16px;color:var(--mut);pointer-events:none}
+  .searchwrap input{width:100%;background:#f6f9ff;border:1px solid var(--line);border-radius:10px;padding:13px 82px 13px 42px;color:var(--tx);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+  .searchwrap input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(126,160,255,.12)}
+  .searchwrap input::placeholder{color:#9aa5b4}
+  .searchwrap kbd{position:absolute;right:38px;color:var(--mut);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:11px ui-monospace,Menlo,Consolas,monospace}
+  .searchwrap .clear{position:absolute;right:10px;width:22px;height:22px;border:0;border-radius:50%;background:#e3ecfd;color:var(--mut);font-size:14px;line-height:1;cursor:pointer;display:none}
+  .searchwrap .clear:hover{color:var(--tx)}
+  .searchwrap.hasq .clear{display:block}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:7px 12px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .tab b{font-weight:600;font-variant-numeric:tabular-nums;color:#aab4c0}
+  .tab:hover{border-color:#c7d7f7;color:var(--tx)}
+  .tab.on{background:rgba(179,201,255,.14);border-color:rgba(179,201,255,.5);color:var(--acc)}
+  .tab.on b{color:var(--acc)}
+  .spacer{flex:1}
+  select{background:#f6f9ff;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px 10px;font:12px inherit;outline:none;cursor:pointer;max-width:260px}
+  select:focus{border-color:var(--acc)}
+  .go{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:8px 11px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:7px}
+  .go:hover{border-color:var(--acc);color:var(--acc)}
+  .go.on{background:rgba(245,207,142,.14);border-color:rgba(245,207,142,.5);color:#9a5d00}
+  .go b{font-variant-numeric:tabular-nums}
+  .meta-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 2px 12px;color:var(--mut);font-size:12px}
+  .meta-row strong{color:var(--tx);font-weight:600}
+  .tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .task{background:linear-gradient(180deg,rgba(255,255,255,.028),transparent),var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;display:flex;flex-direction:column;min-height:190px;transition:border-color .15s,transform .15s}
+  .task:hover{border-color:#c7d7f7;transform:translateY(-1px)}
+  .task.fav{border-color:rgba(245,207,142,.32)}
+  .task-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .badge{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;border-radius:999px;padding:3px 8px;border:1px solid}
+  .badge.residential{color:#6fb8ff;background:rgba(179,201,255,.14);border-color:rgba(179,201,255,.32)}
+  .badge.commercial{color:#8fb4f8;background:rgba(143,180,248,.14);border-color:rgba(143,180,248,.32)}
+  .badge.other{color:#9aa5b4;background:rgba(154,165,180,.12);border-color:rgba(154,165,180,.3)}
+  .star{background:none;border:0;color:#c7d7f7;font-size:18px;line-height:1;cursor:pointer;padding:0;transition:color .15s,transform .15s}
+  .star:hover{color:#f5cf8e;transform:scale(1.1)}
+  .star.on{color:#f5cf8e}
+  .task h3{font-size:15px;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+  .t-en{color:var(--mut);font-size:11px;margin-top:2px}
+  .catline{color:var(--acc2);font-size:11px;margin:8px 0 6px}
+  .catline span{color:#9aa5b4}
+  .task p{color:#a7b1bd;font-size:12.5px;margin-bottom:10px}
+  .task details{margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+  .task summary{cursor:pointer;color:var(--mut);font-size:11px;list-style:none;display:flex;align-items:center;gap:6px}
+  .task summary::-webkit-details-marker{display:none}
+  .task summary:before{content:"+";color:var(--acc);font-weight:700;width:10px}
+  .task details[open] summary:before{content:"−"}
+  .task details p{color:var(--mut);font-size:12px;margin:8px 0 0}
+  .task-foot{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .copy{background:#f6f9ff;border:1px solid var(--line);color:var(--mut);border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer}
+  .copy:hover{border-color:var(--acc);color:var(--acc)}
+  .ok{color:var(--acc);font-size:11px;opacity:0;transition:opacity .2s}
+  .ok.show{opacity:1}
+  mark{background:rgba(245,207,142,.22);color:#fde68a;border-radius:3px;padding:0 1px}
+  .empty{padding:56px 24px;text-align:center;color:var(--mut)}
+  .empty .ico{font-size:28px;margin-bottom:10px;opacity:.6}
+  .empty h3{color:var(--tx);font-size:15px;font-weight:600;margin-bottom:6px}
+  .empty p{font-size:12px;max-width:420px;margin:0 auto}
+  .empty button{margin-top:16px}
+  .err{color:var(--bad);padding:32px;text-align:center}
+  .warn{background:rgba(245,207,142,.14);border:1px solid rgba(245,207,142,.4);color:#9a5d00;border-radius:10px;padding:12px 14px;margin:14px 0;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .warn button{margin-left:auto;background:#f5cf8e;color:#9a5d00;border:none;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer}
+  .bad{color:var(--bad)}
+  .sk{height:60px;border-radius:12px;background:linear-gradient(90deg,var(--panel),#eef3fb,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
+  .sk-task{height:190px;border-radius:13px;background:linear-gradient(90deg,var(--panel),#eef3fb,var(--panel));background-size:200% 100%;animation:s 1.4s infinite}
+  @keyframes s{to{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="/rank/">← Rank</a>
+      <h1>Tareas <span>del roster</span></h1>
+      <div class="sub" id="upd">Cargando…</div>
+    </div>
+    <div class="live"><span class="dot"></span><span>en vivo</span></div>
+  </header>
+
+  <div id="warn" class="warn" style="display:none">
+    <b>No se pudo actualizar la lista de tareas.</b>
+    <span>Se muestran los últimos datos disponibles.</span>
+    <button onclick="load(true)">Reintentar</button>
+  </div>
+
+  <div class="grid kpis" id="kpis">
+    <div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div>
+  </div>
+
+  <div class="card toolbar">
+    <div class="searchwrap" id="searchwrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input id="q" type="search" placeholder="Buscar por título, categoría o descripción…" autocomplete="off" spellcheck="false" aria-label="Buscar tareas">
+      <kbd>/</kbd>
+      <button class="clear" id="clearQ" type="button" aria-label="Limpiar búsqueda">×</button>
+    </div>
+
+    <div class="row">
+      <div class="tabs" id="segTabs"></div>
+      <div class="spacer"></div>
+      <select id="cat" aria-label="Filtrar por categoría"></select>
+      <select id="sort" aria-label="Ordenar tareas">
+        <option value="category">Ordenar: categoría</option>
+        <option value="title">Título A–Z</option>
+        <option value="title_desc">Título Z–A</option>
+      </select>
+      <button class="go" id="favToggle" type="button" title="Mostrar solo favoritos">★ Favoritos <b id="favCount">0</b></button>
+    </div>
+
+    <div class="row" style="border-top:1px solid var(--line);padding-top:12px">
+      <span class="hint" id="count">Cargando tareas…</span>
+      <div class="spacer"></div>
+      <button class="go" id="copyAll" type="button">Copiar lista</button>
+      <button class="go" id="export" type="button">Exportar CSV</button>
+      <button class="go" id="refresh" type="button">Actualizar</button>
+    </div>
+  </div>
+
+  <div class="meta-row"><span id="activeFilters"></span></div>
+  <div class="tasks" id="list">
+    <div class="sk-task"></div><div class="sk-task"></div><div class="sk-task"></div>
+    <div class="sk-task"></div><div class="sk-task"></div><div class="sk-task"></div>
+  </div>
+  <div id="empty" class="card empty" style="display:none">
+    <div class="ico">⌕</div>
+    <h3>Sin resultados</h3>
+    <p>No hay tareas que coincidan con la búsqueda o los filtros seleccionados.</p>
+    <button class="go" onclick="resetFilters()">Limpiar filtros</button>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const FAV_KEY = "byp.rank.tasks.favs.v1";
+const SEG_LABEL = { residential: "Residencial", commercial: "Comercial" };
+
+const state = {
+  tasks: [],
+  byId: new Map(),
+  segments: [],
+  q: "",
+  segment: "all",
+  category: "all",
+  sort: "category",
+  favOnly: false,
+  favs: new Set(),
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
+  if (Array.isArray(saved)) state.favs = new Set(saved.filter((x) => typeof x === "string"));
+} catch {}
+
+function segLabel(segment) {
+  return SEG_LABEL[segment] || String(segment || "General");
+}
+function segClass(segment) {
+  return Object.prototype.hasOwnProperty.call(SEG_LABEL, segment) ? segment : "other";
+}
+function kpi(label, value, unit, hint) {
+  return `<div class="card"><div class="lbl">${label}</div><div class="val">${value}${unit ? `<small>${unit}</small>` : ""}</div><div class="hint">${hint || "&nbsp;"}</div></div>`;
+}
+function mark(text, query) {
+  const safe = esc(text);
+  const words = String(query || "").trim().split(/\s+/).filter((w) => w.length >= 2).map(escRe);
+  if (!words.length) return safe;
+  return safe.replace(new RegExp(`(${words.join("|")})`, "gi"), "<mark>$1</mark>");
+}
+
+function normalize(payload) {
+  const tasks = [];
+  for (const catalog of payload.catalogs || []) {
+    const segment = String(catalog.segment || "").toLowerCase();
+    (catalog.tasks || []).forEach((t, i) => {
+      const id = `${segment}|${i}|${t.title_en || t.title_es || ""}`;
+      tasks.push({
+        id,
+        segment,
+        org_code: catalog.org_code || "",
+        title_es: t.title_es || t.title_en || "—",
+        title_en: t.title_en || t.title_es || "—",
+        category_es: t.category_es || t.category_en || "Sin categoría",
+        category_en: t.category_en || t.category_es || "",
+        description_es: t.description_es || t.description_en || "",
+        description_en: t.description_en || t.description_es || "",
+      });
+    });
+  }
+  return tasks;
+}
+
+function renderKpis(payload) {
+  const cats = new Set(state.tasks.map((t) => t.category_es));
+  const clip = payload.clip_minutes || {};
+  const dur = clip.min != null && clip.max != null ? `${clip.min}–${clip.max}` : "—";
+  $("#kpis").innerHTML = `
+    ${kpi("Tareas", state.tasks.length, "", `${payload.catalogs?.length || 0} catálogos`)}
+    ${kpi("Categorías", cats.size, "", "en todos los segmentos")}
+    ${kpi("Segmentos", state.segments.length, "", state.segments.map(segLabel).join(" · ") || "—")}
+    ${kpi("Duración por clip", dur, "min", "mínimo y máximo")}`;
+}
+
+function renderSegments() {
+  const counts = {};
+  for (const t of state.tasks) counts[t.segment] = (counts[t.segment] || 0) + 1;
+  const items = [
+    { key: "all", label: "Todas", count: state.tasks.length },
+    ...state.segments.map((s) => ({ key: s, label: segLabel(s), count: counts[s] || 0 })),
+  ];
+  $("#segTabs").innerHTML = items
+    .map((s) => `<button class="tab ${state.segment === s.key ? "on" : ""}" data-seg="${esc(s.key)}" type="button">${esc(s.label)} <b>${s.count}</b></button>`)
+    .join("");
+}
+
+function renderCategories() {
+  const counts = new Map();
+  for (const t of state.tasks) {
+    if (state.segment !== "all" && t.segment !== state.segment) continue;
+    counts.set(t.category_es, (counts.get(t.category_es) || 0) + 1);
+  }
+  const entries = [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "es"));
+  if (state.category !== "all" && !counts.has(state.category)) state.category = "all";
+  const total = entries.reduce((n, [, c]) => n + c, 0);
+  $("#cat").innerHTML =
+    `<option value="all">Todas las categorías (${total})</option>` +
+    entries.map(([name, count]) => `<option value="${esc(name)}">${esc(name)} (${count})</option>`).join("");
+  $("#cat").value = state.category;
+}
+
+function filtered() {
+  const words = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = state.tasks.filter((t) => {
+    if (state.segment !== "all" && t.segment !== state.segment) return false;
+    if (state.category !== "all" && t.category_es !== state.category) return false;
+    if (state.favOnly && !state.favs.has(t.id)) return false;
+    if (!words.length) return true;
+    const hay = `${t.title_es} ${t.title_en} ${t.category_es} ${t.category_en} ${t.description_es} ${t.description_en}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  return list.sort((a, b) => {
+    if (state.sort === "title") return a.title_es.localeCompare(b.title_es, "es");
+    if (state.sort === "title_desc") return b.title_es.localeCompare(a.title_es, "es");
+    return a.category_es.localeCompare(b.category_es, "es") || a.title_es.localeCompare(b.title_es, "es");
+  });
+}
+
+function renderList() {
+  const list = filtered();
+  const total = state.tasks.length;
+  $("#count").innerHTML = `<strong>${list.length}</strong> de ${total} tareas`;
+  $("#favCount").textContent = state.favs.size;
+  $("#favToggle").classList.toggle("on", state.favOnly);
+
+  const chips = [];
+  if (state.q.trim()) chips.push(`Búsqueda: “${esc(state.q.trim())}”`);
+  if (state.segment !== "all") chips.push(`Segmento: ${esc(segLabel(state.segment))}`);
+  if (state.category !== "all") chips.push(`Categoría: ${esc(state.category)}`);
+  if (state.favOnly) chips.push("Solo favoritos");
+  $("#activeFilters").innerHTML = chips.length ? chips.join(" <span style=\"color:#9aa5b4\">·</span> ") : "&nbsp;";
+
+  if (!list.length) {
+    $("#list").innerHTML = "";
+    $("#empty").style.display = "";
+    return;
+  }
+  $("#empty").style.display = "none";
+  $("#list").innerHTML = list.map((t) => {
+    const fav = state.favs.has(t.id);
+    return `<article class="task ${fav ? "fav" : ""}">
+      <div class="task-top">
+        <span class="badge ${segClass(t.segment)}">${esc(segLabel(t.segment))}</span>
+        <button class="star ${fav ? "on" : ""}" type="button" data-fav="${esc(t.id)}" aria-pressed="${fav}" aria-label="${fav ? "Quitar de favoritos" : "Agregar a favoritos"}" title="${fav ? "Quitar de favoritos" : "Agregar a favoritos"}">★</button>
+      </div>
+      <h3>${mark(t.title_es, state.q)}</h3>
+      <div class="t-en">${mark(t.title_en, state.q)}</div>
+      <div class="catline">${mark(t.category_es, state.q)} <span>/ ${mark(t.category_en, state.q)}</span></div>
+      <p>${mark(t.description_es, state.q)}</p>
+      <details>
+        <summary>Descripción en inglés</summary>
+        <p>${mark(t.description_en, state.q)}</p>
+      </details>
+      <div class="task-foot">
+        <button class="copy" type="button" data-copy="${esc(t.id)}">Copiar tarea</button>
+        <span class="ok" data-ok="${esc(t.id)}">Copiado</span>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function resetFilters() {
+  state.q = "";
+  state.segment = "all";
+  state.category = "all";
+  state.sort = "category";
+  state.favOnly = false;
+  $("#q").value = "";
+  $("#sort").value = "category";
+  $("#searchwrap").classList.remove("hasq");
+  renderSegments();
+  renderCategories();
+  renderList();
+}
+
+function saveFavs() {
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify([...state.favs]));
+  } catch {}
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch {}
+    ta.remove();
+    return ok;
+  }
+}
+
+function flash(id) {
+  const el = document.querySelector(`[data-ok="${CSS.escape(id)}"]`);
+  if (!el) return;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 1400);
+}
+
+function csvCell(value) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
+
+function exportCsv() {
+  const list = filtered();
+  const rows = [
+    ["Segmento", "Categoría ES", "Categoría EN", "Título ES", "Título EN", "Descripción ES", "Descripción EN"],
+    ...list.map((t) => [segLabel(t.segment), t.category_es, t.category_en, t.title_es, t.title_en, t.description_es, t.description_en]),
+  ];
+  const csv = "\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `tareas-byp-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+let lastPayload = null;
+
+function draw(payload) {
+  lastPayload = payload;
+  state.tasks = normalize(payload);
+  state.byId = new Map(state.tasks.map((t) => [t.id, t]));
+  state.segments = [...new Set(state.tasks.map((t) => t.segment))];
+  $("#upd").textContent = `Actualizado ${payload.updated || "—"}${payload.partner ? " · " + payload.partner : ""}`;
+  renderKpis(payload);
+  renderSegments();
+  renderCategories();
+  renderList();
+}
+
+async function load(manual = false) {
+  const warn = $("#warn");
+  const btn = $("#refresh");
+  if (manual && btn) {
+    btn.disabled = true;
+    btn.textContent = "Actualizando…";
+  }
+  try {
+    const r = await fetch(`/api/rank-data?type=tasks${manual ? "&nocache=1" : ""}`, { cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok || !d.ok || !d.data) {
+      throw new Error((d && d.error) || "datos incompletos");
+    }
+    warn.style.display = "none";
+    draw(d.data);
+  } catch (e) {
+    if (lastPayload) {
+      warn.style.display = "";
+      draw(lastPayload);
+    } else {
+      warn.style.display = "none";
+      $("#kpis").innerHTML = "";
+      $("#list").innerHTML = `<div class="card err">No se pudieron cargar las tareas (${esc(e.message || "sin conexión")}).<div style="margin-top:14px"><button class="go" onclick="load(true)">Reintentar</button></div></div>`;
+      $("#count").textContent = "Error de carga";
+    }
+  } finally {
+    if (manual && btn) {
+      btn.disabled = false;
+      btn.textContent = "Actualizar";
+    }
+  }
+}
+
+$("#q").addEventListener("input", (e) => {
+  state.q = e.target.value;
+  $("#searchwrap").classList.toggle("hasq", Boolean(state.q));
+  renderList();
+});
+
+$("#clearQ").addEventListener("click", () => {
+  state.q = "";
+  $("#q").value = "";
+  $("#searchwrap").classList.remove("hasq");
+  $("#q").focus();
+  renderList();
+});
+
+$("#segTabs").addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-seg]");
+  if (!tab) return;
+  state.segment = tab.dataset.seg;
+  state.category = "all";
+  renderSegments();
+  renderCategories();
+  renderList();
+});
+
+$("#cat").addEventListener("change", (e) => {
+  state.category = e.target.value;
+  renderList();
+});
+
+$("#sort").addEventListener("change", (e) => {
+  state.sort = e.target.value;
+  renderList();
+});
+
+$("#favToggle").addEventListener("click", () => {
+  state.favOnly = !state.favOnly;
+  renderList();
+});
+
+$("#list").addEventListener("click", async (e) => {
+  const star = e.target.closest("[data-fav]");
+  if (star) {
+    const id = star.dataset.fav;
+    if (state.favs.has(id)) state.favs.delete(id);
+    else state.favs.add(id);
+    saveFavs();
+    renderList();
+    return;
+  }
+  const copy = e.target.closest("[data-copy]");
+  if (copy) {
+    const t = state.byId.get(copy.dataset.copy);
+    if (!t) return;
+    const ok = await copyText(`${t.title_es}\n${t.description_es}`);
+    if (ok) flash(t.id);
+  }
+});
+
+$("#copyAll").addEventListener("click", async () => {
+  const list = filtered();
+  const text = list.map((t) => `• ${t.title_es} — ${t.category_es}`).join("\n");
+  const ok = await copyText(text || "Sin tareas para copiar");
+  const btn = $("#copyAll");
+  const prev = btn.textContent;
+  btn.textContent = ok ? `Copiadas ${list.length}` : "No se pudo copiar";
+  setTimeout(() => (btn.textContent = prev), 1600);
+});
+
+$("#export").addEventListener("click", exportCsv);
+$("#refresh").addEventListener("click", () => load(true));
+
+document.addEventListener("keydown", (e) => {
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+  if ((e.key === "/" && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) {
+    e.preventDefault();
+    $("#q").focus();
+    $("#q").select();
+  }
+  if (e.key === "Escape" && document.activeElement === $("#q")) {
+    state.q = "";
+    $("#q").value = "";
+    $("#searchwrap").classList.remove("hasq");
+    renderList();
+  }
+});
+
+load();
+</script>
+</body>
+</html>

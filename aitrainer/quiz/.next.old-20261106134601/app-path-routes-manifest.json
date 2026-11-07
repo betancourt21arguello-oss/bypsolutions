@@ -1,0 +1,10 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/_global-error/page": "/_global-error",
+  "/api/health/route": "/api/health",
+  "/gana-con-ia/page": "/gana-con-ia",
+  "/page": "/",
+  "/admin/page": "/admin",
+  "/api/gana-con-ia/leads/route": "/api/gana-con-ia/leads",
+  "/api/leads/route": "/api/leads"
+}

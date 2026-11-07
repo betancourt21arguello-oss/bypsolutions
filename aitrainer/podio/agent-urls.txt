@@ -1,0 +1,93 @@
+﻿================================================================
+URLs INDIVIDUALES DE AGENTES - Comunidad ByP Podio
+================================================================
+Base: https://bypsolutionsbpo.com/aitrainer/podio/
+Parámetro: ?agente=<nombre del agente>
+Generado: 2026-08-25 08:28
+Total de agentes: 26
+================================================================
+
+Podio general (sin agente):
+  https://bypsolutionsbpo.com/aitrainer/podio/
+
+----------------------------------------------------------------
+
+1. Lermit Useche Chacon
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Lermit%20Useche%20Chacon
+
+2. Liliana Vanessa Castro Pereira
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Liliana%20Vanessa%20Castro%20Pereira
+
+3. María Eloísa Medina Hernández
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Mar%C3%ADa%20Elo%C3%ADsa%20Medina%20Hern%C3%A1ndez
+
+4. Mariangel Gabriela Espejo Moreno
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Mariangel%20Gabriela%20Espejo%20Moreno
+
+5. Albany Acosta
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Albany%20Acosta
+
+6. Alejandro Jose Leon Rivas
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Alejandro%20Jose%20Leon%20Rivas
+
+7. Brandy Yuleixy Cudris Álvarez
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Brandy%20Yuleixy%20Cudris%20%C3%81lvarez
+
+8. Carla Borges
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Carla%20Borges
+
+9. Marianny Gabriela Bejarano Moreno
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Marianny%20Gabriela%20Bejarano%20Moreno
+
+10. Dayerling Nazareth Morales Núñez
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Dayerling%20Nazareth%20Morales%20N%C3%BA%C3%B1ez
+
+11. Diego Enrique Avila Escalona
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Diego%20Enrique%20Avila%20Escalona
+
+12. Michelle Carolina Hurtado Flores
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Michelle%20Carolina%20Hurtado%20Flores
+
+13. Eduvigis Isabel Guareguan Decena
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Eduvigis%20Isabel%20Guareguan%20Decena
+
+14. Moira Nazari Realza Pinto
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Moira%20Nazari%20Realza%20Pinto
+
+15. Eliana Morena
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Eliana%20Morena
+
+16. Eliana Moreno
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Eliana%20Moreno
+
+17. Fidelizze Yanara Del Valle Gutierrez Escalona
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Fidelizze%20Yanara%20Del%20Valle%20Gutierrez%20Escalona
+
+18. Valeria Carolina López Barcelo
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Valeria%20Carolina%20L%C3%B3pez%20Barcelo
+
+19. Waleska Carolina Arguelles Cárdenas
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Waleska%20Carolina%20Arguelles%20C%C3%A1rdenas
+
+20. Wendy Samantha Lovera Hernandez
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Wendy%20Samantha%20Lovera%20Hernandez
+
+21. Yadilmar Peñaloza Moncada
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Yadilmar%20Pe%C3%B1aloza%20Moncada
+
+22. Iliannys Álvarez
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Iliannys%20%C3%81lvarez
+
+23. Jackelin Elizabeth Jerez Chacon
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Jackelin%20Elizabeth%20Jerez%20Chacon
+
+24. Jesús Guillen
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Jes%C3%BAs%20Guillen
+
+25. Jonathan Jose Ruiz Perez
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Jonathan%20Jose%20Ruiz%20Perez
+
+26. Laura Virginia Melendez Castillo
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Laura%20Virginia%20Melendez%20Castillo
+
+

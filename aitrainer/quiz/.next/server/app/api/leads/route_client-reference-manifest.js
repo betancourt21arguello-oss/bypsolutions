@@ -1,0 +1,1 @@
+globalThis.__RSC_MANIFEST=(globalThis.__RSC_MANIFEST||{});globalThis.__RSC_MANIFEST["/api/leads/route"]={"moduleLoading":{"prefix":"/aitrainer/quiz/_next/"},"ssrModuleMapping":{},"edgeSSRModuleMapping":{},"clientModules":{},"entryCSSFiles":{"D:\\crm byp solutions\\aitrainer\\quiz\\src\\app\\api\\leads\\route":[]},"rscModuleMapping":{},"edgeRscModuleMapping":{}};

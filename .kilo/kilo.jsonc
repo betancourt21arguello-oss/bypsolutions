@@ -1,0 +1,11 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "snapshot": false,
+  "mcp": {
+    "meta-ads": {
+      "type": "remote",
+      "url": "https://meta-ads.mcp.pipeboard.co/",
+      "enabled": true
+    }
+  }
+}

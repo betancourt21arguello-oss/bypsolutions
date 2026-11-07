@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+/* ─── RESET PRINT-FIRST ─────────────────────────────────────── */
+:root {
+  --negro:   #0a0a0a;
+  --gris:    #4b5563;
+  --linea:   #d1d5db;
+  --verde:   #16a34a;
+  --verde-l: #dcfce7;
+  --azul:    #1d4ed8;
+  --azul-l:  #dbeafe;
+  --rojo-l:  #fee2e2;
+  --amarillo:#f59e0b;
+  --papel:   #ffffff;
+}
+
+html { font-size: 15px; }
+
+body {
+  background: #e5e7eb;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  color: var(--negro);
+}
+
+/* ─── HOJA A4 ────────────────────────────────────────────────── */
+.page {
+  background: var(--papel);
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 14mm 14mm 16mm;
+  box-shadow: 0 4px 32px rgba(0,0,0,.18);
+}
+
+/* columnas */
+.cols-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.cols-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5mm; }
+
+/* divisores */
+.hr { border: none; border-top: .5pt solid var(--linea); margin: 5mm 0; }
+.hr-bold { border: none; border-top: 1.5pt solid var(--negro); margin: 4mm 0; }
+
+/* tipografía */
+.label  { font-size: 6.5pt; letter-spacing: .12em; text-transform: uppercase; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; color: var(--gris); }
+.mono   { font-family: 'Courier New', monospace; }
+h1 { font-size: 26pt; font-weight: 900; line-height: 1.05; font-family: 'Helvetica Neue', Arial, sans-serif; letter-spacing: -.04em; }
+h2 { font-size: 10pt; font-weight: 800; font-family: 'Helvetica Neue', Arial, sans-serif; text-transform: uppercase; letter-spacing: .06em; margin: 5mm 0 2mm; color: var(--negro); }
+h3 { font-size: 8.5pt; font-weight: 700; font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0 0 1mm; }
+p, li { font-size: 8pt; line-height: 1.55; }
+small { font-size: 6.5pt; line-height: 1.4; color: var(--gris); }
+
+/* cajas */
+.box { border: .5pt solid var(--linea); border-radius: 2mm; padding: 4mm; }
+.box-verde  { background: var(--verde-l); border-color: #bbf7d0; }
+.box-azul   { background: var(--azul-l);  border-color: #bfdbfe; }
+.box-gris   { background: #f9fafb; border-color: var(--linea); }
+.box-neg    { background: var(--negro); color: #fff; border-color: var(--negro); }
+.box-amarillo { background: #fffbeb; border-color: #fde68a; }
+
+/* etiquetas pill */
+.pill { display: inline-block; font-size: 6pt; font-weight: 700; font-family: 'Helvetica Neue', Arial, sans-serif; text-transform: uppercase; letter-spacing: .1em; border-radius: 99px; padding: 0.5mm 2.5mm; border: .5pt solid; }
+.pill-verde  { background: var(--verde-l); border-color: #86efac; color: #15803d; }
+.pill-azul   { background: var(--azul-l);  border-color: #93c5fd; color: #1d4ed8; }
+.pill-rojo   { background: var(--rojo-l);  border-color: #fca5a5; color: #b91c1c; }
+.pill-gris   { background: #f3f4f6; border-color: #d1d5db; color: #374151; }
+
+/* número grande */
+.big-num { font-size: 22pt; font-weight: 900; font-family: 'Helvetica Neue', Arial, sans-serif; line-height: 1; letter-spacing: -.03em; }
+.mid-num { font-size: 14pt; font-weight: 800; font-family: 'Helvetica Neue', Arial, sans-serif; line-height: 1; }
+
+/* tabla */
+table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
+thead tr { background: var(--negro); color: #fff; }
+th { padding: 1.5mm 2.5mm; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; font-size: 6.5pt; text-transform: uppercase; letter-spacing: .06em; text-align: left; }
+td { padding: 1.5mm 2.5mm; border-bottom: .3pt solid var(--linea); vertical-align: top; }
+tr:nth-child(even) td { background: #f9fafb; }
+
+/* íconos check/x */
+.ok  { color: var(--verde);  font-weight: 900; }
+.no  { color: #dc2626; font-weight: 900; }
+
+/* utils */
+.mt1 { margin-top: 2mm; }
+.mt2 { margin-top: 5mm; }
+.mt3 { margin-top: 8mm; }
+.fw9 { font-weight: 900; font-family: 'Helvetica Neue', Arial, sans-serif; }
+.verde { color: var(--verde); }
+.azul  { color: var(--azul); }
+.gris  { color: var(--gris); }
+.negro { color: var(--negro); }
+
+/* IMPRIMIR */
+@media print {
+  body { background: white; }
+  .page { box-shadow: none; margin: 0; width: 100%; }
+  .no-print { display: none !important; }
+}

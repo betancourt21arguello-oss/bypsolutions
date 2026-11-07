@@ -1,0 +1,366 @@
+{
+ "mes": "2026-09",
+ "_fixture": "SOLO PRUEBA: 2 de 142 personas. No usar para escribir.",
+ "filas": [
+  {
+   "fecha": "2026-09-01",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 1.66,
+   "aprobadas": 1.57
+  },
+  {
+   "fecha": "2026-09-02",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-03",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 1.19,
+   "aprobadas": 1
+  },
+  {
+   "fecha": "2026-09-04",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-05",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0.17,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-06",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0.16
+  },
+  {
+   "fecha": "2026-09-07",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-08",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0.74,
+   "aprobadas": 0.82
+  },
+  {
+   "fecha": "2026-09-09",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-10",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-11",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0.26,
+   "aprobadas": 0.24
+  },
+  {
+   "fecha": "2026-09-12",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 1.39,
+   "aprobadas": 1.31
+  },
+  {
+   "fecha": "2026-09-13",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 1.26,
+   "aprobadas": 1.19
+  },
+  {
+   "fecha": "2026-09-14",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2.35,
+   "aprobadas": 2.22
+  },
+  {
+   "fecha": "2026-09-15",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2.52,
+   "aprobadas": 2.38
+  },
+  {
+   "fecha": "2026-09-16",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2.23,
+   "aprobadas": 2.11
+  },
+  {
+   "fecha": "2026-09-17",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2,
+   "aprobadas": 1.89
+  },
+  {
+   "fecha": "2026-09-18",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2.34,
+   "aprobadas": 2.04
+  },
+  {
+   "fecha": "2026-09-19",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-20",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 3.93,
+   "aprobadas": 3.71
+  },
+  {
+   "fecha": "2026-09-21",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0.8,
+   "aprobadas": 0.76
+  },
+  {
+   "fecha": "2026-09-22",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0.83,
+   "aprobadas": 0.79
+  },
+  {
+   "fecha": "2026-09-23",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2.69,
+   "aprobadas": 2.53
+  },
+  {
+   "fecha": "2026-09-24",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-25",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 4.2,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-26",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 2.99,
+   "aprobadas": 3.96
+  },
+  {
+   "fecha": "2026-09-27",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-28",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-29",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-30",
+   "nombre": "Wendy Samantha Lovera Hernandez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-01",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.19,
+   "aprobadas": 1.19
+  },
+  {
+   "fecha": "2026-09-02",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.87,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-03",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.61,
+   "aprobadas": 1.48
+  },
+  {
+   "fecha": "2026-09-04",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.62,
+   "aprobadas": 0.62
+  },
+  {
+   "fecha": "2026-09-05",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.23,
+   "aprobadas": 0.23
+  },
+  {
+   "fecha": "2026-09-06",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-07",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-08",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.44,
+   "aprobadas": 0.44
+  },
+  {
+   "fecha": "2026-09-09",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.98,
+   "aprobadas": 0.98
+  },
+  {
+   "fecha": "2026-09-10",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.17,
+   "aprobadas": 1.17
+  },
+  {
+   "fecha": "2026-09-11",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.22,
+   "aprobadas": 0.22
+  },
+  {
+   "fecha": "2026-09-12",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.24,
+   "aprobadas": 1.24
+  },
+  {
+   "fecha": "2026-09-13",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 2,
+   "aprobadas": 2
+  },
+  {
+   "fecha": "2026-09-14",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.72,
+   "aprobadas": 0.72
+  },
+  {
+   "fecha": "2026-09-15",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.52,
+   "aprobadas": 0.46
+  },
+  {
+   "fecha": "2026-09-16",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.97,
+   "aprobadas": 1.02
+  },
+  {
+   "fecha": "2026-09-17",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.35,
+   "aprobadas": 1.35
+  },
+  {
+   "fecha": "2026-09-18",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.22,
+   "aprobadas": 1.22
+  },
+  {
+   "fecha": "2026-09-19",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-20",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 3.24,
+   "aprobadas": 3.23
+  },
+  {
+   "fecha": "2026-09-21",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.18,
+   "aprobadas": 1.18
+  },
+  {
+   "fecha": "2026-09-22",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.3,
+   "aprobadas": 0.3
+  },
+  {
+   "fecha": "2026-09-23",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.8,
+   "aprobadas": 0.79
+  },
+  {
+   "fecha": "2026-09-24",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-25",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 1.96,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-26",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0.38,
+   "aprobadas": 1.96
+  },
+  {
+   "fecha": "2026-09-27",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-28",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-29",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  },
+  {
+   "fecha": "2026-09-30",
+   "nombre": "Jonathan Jose Ruiz Perez",
+   "horas": 0,
+   "aprobadas": 0
+  }
+ ]
+}
