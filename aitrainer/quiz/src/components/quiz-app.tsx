@@ -21,7 +21,7 @@ import {
   type LeadContact,
 } from "@/components/quiz/steps";
 import { ACTIVITIES, CATEGORIES, type ActivityDef, type CategoryDef } from "@/lib/activities";
-import { fetchRankActivities, type RankCatalogResult } from "@/lib/rank-tasks";
+import { fetchRankActivities, RANK_TASKS_URL, type RankCatalogResult } from "@/lib/rank-tasks";
 import {
   construirRegistro,
   detectEquipo,
@@ -37,11 +37,13 @@ import { DAY_LABELS, generatePlan, WEEK_ORDER, type WeekPlan } from "@/lib/sched
 import {
   checkMinuteEmailClient,
   checkMinuteExperienceClient,
+  checkQuizDuplicatesClient,
   insertAitrainerLeadClient,
   insertHeadmountPropioRow,
   type AitrainerClientRow,
   type MinuteExperienceCheck,
 } from "@/lib/supabase-client";
+import { DuplicateLeadError, type DuplicateField } from "@/lib/lead-errors";
 import {
   leadValueForTier,
   sendCapiEvent,
@@ -179,8 +181,10 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 function Logo({ className = "h-10" }: { className?: string }) {
   return (
     <img
-      src="https://bypsolutionsbpo.com/img/logo.png"
+      src={`${basePath}/brand/logo.png`}
       alt="ByP Solutions"
+      width={160}
+      height={40}
       className={`${className} w-auto object-contain`}
     />
   );
@@ -212,13 +216,18 @@ export default function QuizApp() {
   const completeFiredRef = useRef(false);
 
   const loadCatalog = useCallback(async () => {
+    // Sin endpoint configurado usamos el catálogo local: no hay petición, no hay
+    // 502 en consola y el paso de actividades funciona igual.
+    if (!RANK_TASKS_URL) {
+      setCatalogStatus("idle");
+      return;
+    }
     setCatalogStatus("loading");
     try {
       const result = await fetchRankActivities();
       setCatalog(result);
       setCatalogStatus("ready");
-    } catch (err) {
-      console.warn("[quiz] catálogo del rank no disponible; usando catálogo local:", err);
+    } catch {
       setCatalogStatus("error");
     }
   }, []);
@@ -525,6 +534,22 @@ export default function QuizApp() {
   const handleSubmit = async ({ name, whatsapp, email, idNumber }: LeadContact) => {
     if (!plan) throw new Error("Plan no disponible");
 
+    // Bloqueo temprano y con mensaje por campo: correo, cédula y WhatsApp deben
+    // ser únicos en todo el proceso. El INSERT conserva la última barrera.
+    const normalizedId = idNumber.toString().toUpperCase().trim();
+    const duplicates = await checkQuizDuplicatesClient({
+      email,
+      idNumber: normalizedId,
+      whatsapp,
+    });
+    if (duplicates) {
+      const fields: DuplicateField[] = [];
+      if (duplicates.email) fields.push("email");
+      if (duplicates.idNumber) fields.push("idNumber");
+      if (duplicates.whatsapp) fields.push("whatsapp");
+      if (fields.length) throw new DuplicateLeadError(fields);
+    }
+
     const days = answers.days.length ? answers.days : [1, 2, 3, 4, 5, 6];
     const diasTexto = WEEK_ORDER.filter((d) => days.includes(d))
       .map((d) => DAY_LABELS[d].label)
@@ -606,7 +631,7 @@ export default function QuizApp() {
       nombre: name,
       whatsapp,
       email,
-      id_number: idNumber.toString().toUpperCase().trim(),
+      id_number: normalizedId,
       dispositivo: answers.phone || null,
       // Confirmaciones → confirmo_* (llegar al formulario implica haberlas superado)
       confirmo_venezuela: answers.venezuela ?? true,
@@ -669,6 +694,9 @@ export default function QuizApp() {
     // no hay servidor Next.js, por eso /api/leads devolvía 405).
     const res = await insertAitrainerLeadClient(row);
     if (!res.ok) {
+      if (!res.skipped && res.conflict?.length) {
+        throw new DuplicateLeadError(res.conflict);
+      }
       console.error("[quiz] guardar lead en Supabase:", res.skipped ? res.reason : res.error);
       throw new Error("No pudimos guardar tu preselección. Intenta de nuevo.");
     }
@@ -1179,6 +1207,7 @@ function Landing({ onStart }: { onStart: () => void }) {
             <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-100 shadow-xl shadow-sky-200/40">
               <video
                 src={HERO_VIDEO}
+                poster={`${basePath}/images/hero-hands.jpg`}
                 autoPlay
                 muted
                 loop

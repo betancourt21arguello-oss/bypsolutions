@@ -13,8 +13,17 @@
  * (ver supabase/migrations/20260914000000_aitrainer_quiz_fields.sql).
  */
 
+import { missingColumnFromError, withoutColumns } from "@/lib/postgrest";
+import { duplicateFieldsFromError, type DuplicateField } from "@/lib/lead-errors";
+
 export const SUPABASE_TABLE = "formulario-aitrainer";
 export const HEADMOUNT_PROPIO_TABLE = "headmount_propio";
+
+/**
+ * Columnas que el PostgREST remoto rechazó por no existir (migración pendiente).
+ * Se recuerdan durante la sesión para no repetir el 400 en cada envío.
+ */
+const unsupportedColumns = new Set<string>();
 
 /** Renglón tal cual se guarda, con las columnas de public."formulario-aitrainer". */
 export interface AitrainerClientRow {
@@ -79,7 +88,13 @@ export interface AitrainerClientRow {
 export type SupabaseClientInsertResult =
   | { ok: true; id: string | null }
   | { ok: false; skipped: true; reason: string }
-  | { ok: false; skipped: false; error: string; status?: number };
+  | {
+      ok: false;
+      skipped: false;
+      error: string;
+      status?: number;
+      conflict?: DuplicateField[];
+    };
 
 function getClientConfig(): { url: string; key: string } | null {
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
@@ -285,6 +300,70 @@ export async function checkMinuteExperienceClient(
   }
 }
 
+export interface QuizDuplicateCheck {
+  email: boolean;
+  idNumber: boolean;
+  whatsapp: boolean;
+}
+
+/**
+ * Consulta si el correo, la cédula o el WhatsApp ya existen en el proceso.
+ * El RPC `check_quiz_duplicates` es SECURITY DEFINER y solo devuelve booleanos,
+ * así el rol anon no necesita SELECT sobre la tabla (que contiene PII).
+ * Devuelve null si la comprobación no se pudo hacer; el INSERT sigue siendo la
+ * última barrera (trigger + índice único).
+ */
+export async function checkQuizDuplicatesClient(input: {
+  email: string;
+  idNumber: string;
+  whatsapp: string;
+}): Promise<QuizDuplicateCheck | null> {
+  const cfg = getClientConfig();
+  if (!cfg) return null;
+
+  const endpoint = `${cfg.url}/rest/v1/rpc/check_quiz_duplicates`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_email: input.email.trim().toLowerCase(),
+        p_id_number: input.idNumber.trim().toUpperCase(),
+        p_whatsapp: input.whatsapp.trim(),
+      }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+
+    const data = (await res.json().catch(() => null)) as
+      | Array<{
+          email_taken?: boolean | null;
+          id_number_taken?: boolean | null;
+          whatsapp_taken?: boolean | null;
+        }>
+      | null;
+    const row = Array.isArray(data) ? data[0] : null;
+    if (!row) return null;
+
+    return {
+      email: row.email_taken === true,
+      idNumber: row.id_number_taken === true,
+      whatsapp: row.whatsapp_taken === true,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /** Inserta una fila en public."formulario-aitrainer" desde el navegador. Nunca lanza. */
 export async function insertAitrainerLeadClient(
   row: AitrainerClientRow,
@@ -301,32 +380,50 @@ export async function insertAitrainerLeadClient(
   const endpoint = `${cfg.url}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
 
   try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        "Content-Type": "application/json",
-        // La tabla solo tiene policy de INSERT para anon: `return=representation`
-        // falla porque no hay SELECT. El id se genera en el navegador y se envía
-        // en el body, así el caller puede encadenar la Conversions API.
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify(row),
-      cache: "no-store",
-    });
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const body = withoutColumns(row, unsupportedColumns);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+          // La tabla solo tiene policy de INSERT para anon: `return=representation`
+          // falla porque no hay SELECT. El id se genera en el navegador y se envía
+          // en el body, así el caller puede encadenar la Conversions API.
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify(body),
+        cache: "no-store",
+      });
 
-    if (!res.ok) {
+      if (res.ok) return { ok: true, id: row.id ?? null };
+
       const detail = await res.text().catch(() => "");
+      const missing = res.status === 400 ? missingColumnFromError(detail) : null;
+
+      // El esquema remoto va por detrás de este bundle: reintenta sin la columna
+      // desconocida para no perder el lead mientras se aplica la migración.
+      if (missing && !unsupportedColumns.has(missing) && missing !== "id") {
+        unsupportedColumns.add(missing);
+        continue;
+      }
+
+      const conflict = duplicateFieldsFromError(detail);
       return {
         ok: false,
         skipped: false,
         status: res.status,
         error: `Supabase ${res.status}: ${detail.slice(0, 500)}`,
+        ...(conflict.length ? { conflict } : {}),
       };
     }
 
-    return { ok: true, id: row.id ?? null };
+    return {
+      ok: false,
+      skipped: false,
+      error: "Supabase: demasiadas columnas desconocidas; no se pudo guardar el lead",
+    };
   } catch (err) {
     return {
       ok: false,

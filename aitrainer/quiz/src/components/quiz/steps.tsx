@@ -7,9 +7,54 @@ import type { WeekPlan } from "@/lib/schedule";
 import { calcEarnings, formatMinutes, RATE_TIERS } from "@/lib/schedule";
 import { HERO_VIDEO } from "@/lib/media";
 import type { MinuteExperienceCheck } from "@/lib/supabase-client";
+import {
+  DuplicateLeadError,
+  DUPLICATE_FIELD_LABEL,
+  DUPLICATE_FIELD_MESSAGE,
+  type DuplicateField,
+} from "@/lib/lead-errors";
 
 /** Total de pasos del quiz (referencia; el progreso real lo da el contexto). */
 export const TOTAL_STEPS = 13;
+
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+/**
+ * Video remoto (R2) con degradación elegante: si la red falla o el host no
+ * responde, se muestra el poster local en lugar de un reproductor roto.
+ */
+function StepVideo({
+  src,
+  poster,
+  className,
+  label,
+}: {
+  src: string;
+  poster: string;
+  className: string;
+  label?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return <img src={poster} alt={label ?? ""} className={className} />;
+  }
+
+  return (
+    <video
+      src={src}
+      poster={poster}
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      aria-label={label}
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  );
+}
 
 /* ------------------------------ Progreso ------------------------------- */
 
@@ -246,14 +291,10 @@ export function PovStep({ onNext }: { onNext: () => void }) {
       subtitle="Así es como los robots aprenden a moverse por el mundo real — y así es como tú generas ingresos desde casa grabando tareas rutinarias."
     >
       <div className="overflow-hidden rounded-2xl border border-slate-200">
-        <video
+        <StepVideo
           src={HERO_VIDEO}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          aria-label="Persona grabando en primera persona"
+          poster={`${basePath}/images/hero-hands.jpg`}
+          label="Persona grabando en primera persona"
           className="h-52 w-full object-cover md:h-64"
         />
       </div>
@@ -355,12 +396,10 @@ export function HeadmountStep({
       title="Te entregamos el headmount"
       subtitle="Te entregamos el headmount 100% gratis: grabas en primera persona con el celular montado en él. Si ya tienes tu propio headmount, también puedes continuar."
     >
-      <video
+      <StepVideo
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/usetheheadmount.mp4"
-        autoPlay
-        muted
-        loop
-        playsInline
+        poster={`${basePath}/images/head-mount.jpg`}
+        label="Cómo se usa el headmount"
         className="aspect-video w-full rounded-2xl border border-slate-200 bg-slate-100 object-cover"
       />
 
@@ -575,12 +614,10 @@ export function CommitmentStep({
         "No es un trabajo de \"un ratito al día\". Para llegar a la tarifa de $3.33/h extra necesitas 100 horas aprobadas al mes. El mínimo del proyecto son 100 h/mes: si haces menos de 100 h se te pagan a $2/h porque estás por debajo del mínimo. Eso equivale a 4 a 8 horas diarias según los días que elijas. Sé honesto contigo antes de seguir."
       }
     >
-      <video
+      <StepVideo
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/tasks.mp4"
-        autoPlay
-        muted
-        loop
-        playsInline
+        poster={`${basePath}/images/hero-hands.jpg`}
+        label="Ejemplos de tareas del hogar"
         className="aspect-video w-full rounded-2xl border border-slate-200 bg-slate-100 object-cover"
       />
 
@@ -1467,10 +1504,12 @@ export function LeadFormStep({
   const [idLetter, setIdLetter] = useState("V"); // V = venezolana, E = extranjera
   const [cedula, setCedula] = useState(""); // solo dígitos, 6-8
   const [error, setError] = useState<string | null>(null);
+  const [duplicateFields, setDuplicateFields] = useState<DuplicateField[]>([]);
   const [loading, setLoading] = useState(false);
 
   const submit = async () => {
     setError(null);
+    setDuplicateFields([]);
     if (name.trim().length < 2) {
       setError("Escribe tu nombre completo.");
       return;
@@ -1499,8 +1538,12 @@ export function LeadFormStep({
         email: cleanEmail,
         idNumber,
       });
-    } catch {
-      setError("No pudimos guardar tu preselección. Intenta de nuevo.");
+    } catch (err) {
+      if (err instanceof DuplicateLeadError) {
+        setDuplicateFields(err.fields);
+      } else {
+        setError("No pudimos guardar tu preselección. Intenta de nuevo.");
+      }
       setLoading(false);
     }
   };
@@ -1526,7 +1569,13 @@ export function LeadFormStep({
           <label className="mb-2 block text-sm font-bold text-slate-700">
             Número de WhatsApp *
           </label>
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
+          <div
+            className={`flex items-center rounded-xl border bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100 ${
+              duplicateFields.includes("whatsapp")
+                ? "border-rose-300 ring-2 ring-rose-100"
+                : "border-slate-200"
+            }`}
+          >
             <span className="border-r border-slate-200 px-4 py-3 text-sm font-bold text-slate-500">
               🇻🇪 +58
             </span>
@@ -1539,6 +1588,11 @@ export function LeadFormStep({
               className="w-full bg-transparent px-4 py-3 text-slate-800 placeholder-slate-400 outline-none"
             />
           </div>
+          {duplicateFields.includes("whatsapp") && (
+            <p className="mt-1.5 text-xs font-bold text-rose-600">
+              Este número de WhatsApp ya está registrado.
+            </p>
+          )}
           <p className="mt-1.5 text-xs text-slate-400">
             Por aquí te contacta tu supervisor para validar tu equipo y coordinar el headmount.
           </p>
@@ -1547,7 +1601,13 @@ export function LeadFormStep({
           <label className="mb-2 block text-sm font-bold text-slate-700">
             Correo electrónico *
           </label>
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
+          <div
+            className={`flex items-center rounded-xl border bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100 ${
+              duplicateFields.includes("email")
+                ? "border-rose-300 ring-2 ring-rose-100"
+                : "border-slate-200"
+            }`}
+          >
             <span className="border-r border-slate-200 px-4 py-3 text-sm font-bold text-slate-500">
               ✉️
             </span>
@@ -1563,6 +1623,11 @@ export function LeadFormStep({
               className="w-full bg-transparent px-4 py-3 text-slate-800 placeholder-slate-400 outline-none"
             />
           </div>
+          {duplicateFields.includes("email") && (
+            <p className="mt-1.5 text-xs font-bold text-rose-600">
+              Este correo electrónico ya está registrado.
+            </p>
+          )}
           <p className="mt-1.5 text-xs text-slate-400">
             Te enviamos tu plan semanal en PDF y las credenciales de la app Minute Data.
           </p>
@@ -1571,7 +1636,13 @@ export function LeadFormStep({
           <label className="mb-2 block text-sm font-bold text-slate-700">
             Cédula de identidad *
           </label>
-          <div className="flex items-stretch overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100">
+          <div
+            className={`flex items-stretch overflow-hidden rounded-xl border bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100 ${
+              duplicateFields.includes("idNumber")
+                ? "border-rose-300 ring-2 ring-rose-100"
+                : "border-slate-200"
+            }`}
+          >
             <span className="flex items-center">
               <select
                 value={idLetter}
@@ -1595,12 +1666,40 @@ export function LeadFormStep({
               className="w-full bg-transparent px-4 py-3 text-slate-800 placeholder-slate-400 outline-none"
             />
           </div>
+          {duplicateFields.includes("idNumber") && (
+            <p className="mt-1.5 text-xs font-bold text-rose-600">
+              Esta cédula ya está registrada.
+            </p>
+          )}
           <p className="mt-1.5 text-xs text-slate-400">
             La usamos para validar tu identidad al confirmar tu equipo. Formato:{" "}
             <strong className="text-slate-500">{idLetter}12123123</strong> (6 a 8 números, sin
             puntos).
           </p>
         </div>
+        {duplicateFields.length > 0 && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="rounded-2xl border border-rose-200 bg-rose-50 p-4"
+          >
+            <p className="text-sm font-bold text-rose-700">
+              No podemos enviar tu preselección: ya existe un registro con estos datos
+            </p>
+            <ul className="mt-2 space-y-2 text-sm leading-relaxed text-rose-700">
+              {duplicateFields.map((field) => (
+                <li key={field}>
+                  <strong className="font-bold">{DUPLICATE_FIELD_LABEL[field]}:</strong>{" "}
+                  {DUPLICATE_FIELD_MESSAGE[field]}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs font-medium text-rose-600">
+              Corrige el dato marcado en rojo. Si ya completaste el quiz y necesitas retomarlo,
+              escríbenos por WhatsApp indicando tu nombre y cédula.
+            </p>
+          </div>
+        )}
         {error && (
           <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-600">
             {error}

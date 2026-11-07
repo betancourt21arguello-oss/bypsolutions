@@ -1,15 +1,14 @@
 import type { ActivityDef, CategoryDef } from "./activities";
 
 /**
- * Fuente de actividades del quiz: el mismo endpoint que alimenta /rank/tasks/.
- * En producción el quiz y el rank viven en el mismo origen (bypsolutionsbpo.com),
- * por eso la ruta absoluta funciona tanto en el export estático como en local
- * (donde, si no existe el proxy, se cae al catálogo local).
+ * Fuente de actividades del quiz.
  *
- * Se puede sobreescribir con NEXT_PUBLIC_RANK_TASKS_URL.
+ * Por defecto usa el catálogo local incluido en el bundle. El endpoint en vivo
+ * del rank es opcional: si el proxy o TTAI fallan (502/503), el quiz no debe
+ * llenar la consola de errores ni bloquear el paso de actividades. Para
+ * habilitarlo, define NEXT_PUBLIC_RANK_TASKS_URL en el build.
  */
-export const RANK_TASKS_URL =
-  process.env.NEXT_PUBLIC_RANK_TASKS_URL || "/api/rank-data?type=tasks";
+export const RANK_TASKS_URL = (process.env.NEXT_PUBLIC_RANK_TASKS_URL ?? "").trim();
 
 /** Catálogo que usa el quiz (tareas del hogar). */
 export const RANK_TASKS_SEGMENT = "residential";

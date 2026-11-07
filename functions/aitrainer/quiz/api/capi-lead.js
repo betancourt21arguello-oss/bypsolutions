@@ -145,10 +145,10 @@ export async function onRequest(context) {
 
   if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
   if (!originAllowed(request)) return json({ ok: false, error: "forbidden_origin" }, 403);
-  if (!cfg.enabled) return json({ ok: false, error: "capi_disabled" }, 503);
-  if (!cfg.token) return json({ ok: false, error: "capi_not_configured" }, 503);
+  if (!cfg.enabled) return json({ ok: true, skipped: "capi_disabled" }, 200);
+  if (!cfg.token) return json({ ok: true, skipped: "capi_not_configured" }, 200);
   if (!cfg.supabaseUrl || !cfg.serviceKey) {
-    return json({ ok: false, error: "supabase_not_configured" }, 503);
+    return json({ ok: true, skipped: "supabase_not_configured" }, 200);
   }
 
   let body;

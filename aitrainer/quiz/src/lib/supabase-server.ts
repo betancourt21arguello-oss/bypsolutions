@@ -7,6 +7,8 @@
  *   (fallback) SUPABASE_ANON_KEY → requiere policy de INSERT para anon (ver migración)
  */
 
+import { missingColumnFromError, withoutColumns } from "@/lib/postgrest";
+
 export const SUPABASE_TABLE = "formulario-aitrainer";
 
 export interface AitrainerRow {
@@ -119,6 +121,9 @@ export function isSupabaseConfigured(): boolean {
   return getConfig() !== null;
 }
 
+/** Columnas rechazadas por el esquema remoto; se evitan en los siguientes envíos. */
+const unsupportedColumns = new Set<string>();
+
 /** Inserta una fila en `formulario-aitrainer`. Nunca lanza: devuelve un resultado tipado. */
 export async function insertAitrainerLead(row: AitrainerRow): Promise<SupabaseInsertResult> {
   const cfg = getConfig();
@@ -133,20 +138,33 @@ export async function insertAitrainerLead(row: AitrainerRow): Promise<SupabaseIn
   const endpoint = `${cfg.url}/rest/v1/${encodeURIComponent(SUPABASE_TABLE)}`;
 
   try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
-      body: JSON.stringify(row),
-      cache: "no-store",
-    });
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const body = withoutColumns(row, unsupportedColumns);
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify(body),
+        cache: "no-store",
+      });
 
-    if (!res.ok) {
+      if (res.ok) {
+        const data = (await res.json().catch(() => null)) as Array<{ id?: string }> | null;
+        return { ok: true, id: data?.[0]?.id ?? null };
+      }
+
       const detail = await res.text().catch(() => "");
+      const missing = res.status === 400 ? missingColumnFromError(detail) : null;
+
+      if (missing && !unsupportedColumns.has(missing) && missing !== "id") {
+        unsupportedColumns.add(missing);
+        continue;
+      }
+
       return {
         ok: false,
         skipped: false,
@@ -155,8 +173,11 @@ export async function insertAitrainerLead(row: AitrainerRow): Promise<SupabaseIn
       };
     }
 
-    const data = (await res.json().catch(() => null)) as Array<{ id?: string }> | null;
-    return { ok: true, id: data?.[0]?.id ?? null };
+    return {
+      ok: false,
+      skipped: false,
+      error: "Supabase: demasiadas columnas desconocidas; no se pudo guardar el lead",
+    };
   } catch (err) {
     return {
       ok: false,
