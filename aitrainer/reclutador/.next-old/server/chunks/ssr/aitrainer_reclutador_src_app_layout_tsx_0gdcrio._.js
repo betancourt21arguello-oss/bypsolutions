@@ -1,3 +1,0 @@
-module.exports=[52710,a=>{"use strict";var b=a.i(19212);a.s(["default",0,function({children:a}){return(0,b.jsx)("html",{lang:"en",children:(0,b.jsx)("body",{className:"bg-slate-100 text-slate-900 antialiased",children:a})})},"metadata",0,{title:"Arena Next.js PostgreSQL Starter",description:"Starter template with Next.js, Drizzle, and PostgreSQL."}])},72139,a=>{a.n(a.i(52710))}];
-
-//# sourceMappingURL=aitrainer_reclutador_src_app_layout_tsx_0gdcrio._.js.map

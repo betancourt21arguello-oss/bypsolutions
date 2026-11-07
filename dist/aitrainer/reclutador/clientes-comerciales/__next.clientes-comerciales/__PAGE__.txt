@@ -1,9 +1,0 @@
-1:"$Sreact.fragment"
-2:I[47257,["/aitrainer/reclutador/_next/static/chunks/0dbhjjzl8qfwv.js"],"ClientPageRoot"]
-3:I[73954,["/aitrainer/reclutador/_next/static/chunks/0dbhjjzl8qfwv.js","/aitrainer/reclutador/_next/static/chunks/0bz51jcqr6jr..js"],"default"]
-6:I[97367,["/aitrainer/reclutador/_next/static/chunks/0dbhjjzl8qfwv.js"],"OutletBoundary"]
-7:"$Sreact.suspense"
-0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"Component":"$3","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@4","$@5"]}}],[["$","script","script-0",{"src":"/aitrainer/reclutador/_next/static/chunks/0bz51jcqr6jr..js","async":true}]],["$","$L6",null,{"children":["$","$7",null,{"name":"Next.MetadataOutlet","children":"$@8"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"a5edQlef8Rg87O83SEt10"}
-4:{}
-5:"$0:rsc:props:children:0:props:serverProvidedParams:params"
-8:null

@@ -1,6 +1,0 @@
-1:"$Sreact.fragment"
-2:I[7121,[],""]
-3:I[4581,[],""]
-4:I[2593,["177","static/chunks/app/layout-fbc2787aed2e6611.js"],""]
-:HL["/aitrainer/quiz/_next/static/css/59a20e99d7f28132.css","style"]
-0:{"rsc":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/aitrainer/quiz/_next/static/css/59a20e99d7f28132.css","precedence":"next"}]],["$","html",null,{"lang":"es","children":["$","body",null,{"className":"bg-[#F5F9FE] font-sans text-slate-800 antialiased","children":[["$","$L2",null,{"parallelRouterKey":"children","template":["$","$L3",null,{}]}],["$","$L4",null,{"id":"meta-pixel","strategy":"afterInteractive","children":"!function(f,b,e,v,n,t,s)\n          {if(f.fbq)return;n=f.fbq=function(){n.callMethod?\n          n.callMethod.apply(n,arguments):n.queue.push(arguments)};\n          if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';\n          n.queue=[];t=b.createElement(e);t.async=!0;\n          t.src=v;s=b.getElementsByTagName(e)[0];\n          s.parentNode.insertBefore(t,s)}(window,document,'script',\n          'https://connect.facebook.net/en_US/fbevents.js');\n          fbq('init', '1759633331739589');\n          fbq('track', 'PageView');"}]]}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"el28E3pu3Y1LyRuH47A1A"}

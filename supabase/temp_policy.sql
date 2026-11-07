@@ -1,1 +1,0 @@
-CREATE POLICY "Service role full access" ON metricas_diarias_agentes FOR ALL USING (auth.role() = 'service_role');

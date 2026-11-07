@@ -1,9 +1,0 @@
-{
-  "/_global-error/page": "app/_global-error/page.js",
-  "/_not-found/page": "app/_not-found/page.js",
-  "/api/certificacion/route": "app/api/certificacion/route.js",
-  "/api/health/route": "app/api/health/route.js",
-  "/api/prospects/[id]/route": "app/api/prospects/[id]/route.js",
-  "/api/prospects/route": "app/api/prospects/route.js",
-  "/page": "app/page.js"
-}
