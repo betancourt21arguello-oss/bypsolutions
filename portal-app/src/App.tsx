@@ -105,6 +105,7 @@ import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
+import { useTTAIContributors, type TTAIMember } from './lib/ttai';
 
 const BUILD_VERSION = '2026-11-03-v3.9.0';
 const APP_VERSION = '3.9';
@@ -2264,6 +2265,19 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     [activeRegularTeam, pagos.filas]
   );
 
+  // ── TTAI Tier 2 (solo API) ──────────────────────────────────────────
+  // Los colaboradores Tier 2 se leen de partners.trainthemai.com con la key
+  // del .env. El chip "Status" usa el campo `status` de la API y el login de
+  // hoy se detecta con `uploads > 0` o `daily[].submitted_hours > 0`.
+  const {
+    filas: ttaiFilas,
+    loading: ttaiLoading,
+    error: ttaiError,
+    updated: ttaiUpdated,
+  } = useTTAIContributors();
+
+  const ttaiSinDatos = ttaiLoading || ttaiFilas.length === 0;
+
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
   const resumenLogin = useMemo(() => construirLoginHoy(miembrosLogin), [miembrosLogin]);
   const faltantesLogin = useMemo(() => filtrarSinLogin(miembrosLogin), [miembrosLogin]);
@@ -3060,6 +3074,87 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
       />
+
+      {/* ── Tier 2 desde API de TTAI ── */}
+      {!ttaiSinDatos && (
+        <div className="panel glass">
+          <div className="panel-head flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 mb-1">
+                Colaboradores Tier 2 (TTAI API)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Estado y login de hoy desde partners.trainthemai.com
+                {ttaiUpdated ? ` · actualizado ${ttaiUpdated}` : ''}
+              </p>
+            </div>
+            {ttaiError && (
+              <span className="text-xs text-rose-600">{ttaiError}</span>
+            )}
+          </div>
+          <div className="space-y-2">
+            {ttaiFilas.map((m: TTAIMember) => (
+              <div key={m.email} className="lead">
+                <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
+                <div className="meta">
+                  <b>{nombreVisible(m.nombre)}</b>
+                  <span>
+                    {m.email} · {m.uploads} subidas
+                    {m.cuenta_activa ? '' : ' · cuenta no activa'}
+                  </span>
+                </div>
+                <div className="lead-chips">
+                  <span
+                    className={`chip ${
+                      m.status.toLowerCase() === 'aprobado'
+                        ? 'green'
+                        : m.status.toLowerCase() === 'registrado' ||
+                          m.status.toLowerCase() === 'pendiente'
+                        ? 'slate'
+                        : m.status.toLowerCase() === 'rechazado' ||
+                          m.status.toLowerCase() === 'retenido'
+                        ? 'rose'
+                        : 'blue'
+                    }`}
+                    title={`Status: ${m.status}`}
+                  >
+                    Status: {m.status}
+                  </span>
+                  <span
+                    className={`chip ${
+                      m.tiene_login_hoy ? 'green' : 'rose'
+                    }`}
+                    title={`Login hoy: ${m.horas_hoy.toFixed(1)} h · ${m.uploads} subidas`}
+                  >
+                    {m.tiene_login_hoy ? 'Login hoy' : 'Sin login hoy'}
+                  </span>
+                  <span className="chip blue">
+                    {m.horas_aprobadas.toFixed(2)} h aceptadas
+                  </span>
+                  {m.horas_pendientes > 0 && (
+                    <span className="chip amber">
+                      {m.horas_pendientes.toFixed(2)} h pendientes
+                    </span>
+                  )}
+                  {m.horas_rechazadas > 0 && (
+                    <span className="chip rose">
+                      {m.horas_rechazadas.toFixed(2)} h rechazadas
+                    </span>
+                  )}
+                  {m.calidad !== null && (
+                    <span className="chip slate">
+                      Calidad {m.calidad.toFixed(1)}
+                    </span>
+                  )}
+                  <span className="chip slate">
+                    Ganado $${m.ganado_usd.toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
