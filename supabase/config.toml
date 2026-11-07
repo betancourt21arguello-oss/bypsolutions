@@ -30,3 +30,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/tier1-informe-diario/deno.json"
 entrypoint = "./functions/tier1-informe-diario/index.ts"
+
+[functions.tier1-metricas-diarias]
+enabled = true
+verify_jwt = false
+import_map = "./functions/tier1-metricas-diarias/deno.json"
+entrypoint = "./functions/tier1-metricas-diarias/index.ts"
