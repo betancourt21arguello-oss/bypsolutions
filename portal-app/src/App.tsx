@@ -1511,20 +1511,13 @@ function EquipoPreview({
   // (equipo_tier2 aprobado). Las filas Tier 2 llegan de get_equipo con
   // participante_id "t2:<uuid>", por eso el prefijo es la fuente de verdad.
   const tier1Sorted = sorted.filter((m) => !tier2EquipoId(m));
-  const tier2Sorted = sorted.filter((m) => !!tier2EquipoId(m));
 
   const collapsedTier1 = tier1Sorted
     .filter((m) => !isSinSupervisor(m))
     .slice(0, PREVIEW_COUNT);
-  const collapsedTier2 = tier2Sorted
-    .filter((m) => !isSinSupervisor(m))
-    .slice(0, PREVIEW_COUNT);
 
   const previewTier1 = expanded ? tier1Sorted : collapsedTier1;
-  const previewTier2 = expanded ? tier2Sorted : collapsedTier2;
-  const hiddenCount =
-    Math.max(0, tier1Sorted.length - collapsedTier1.length) +
-    Math.max(0, tier2Sorted.length - collapsedTier2.length);
+  const hiddenCount = Math.max(0, tier1Sorted.length - collapsedTier1.length);
 
   const faltanPago = pagosOk
     ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
@@ -1623,7 +1616,6 @@ function EquipoPreview({
       ) : (
         <div>
           {[
-            { key: 'tier2', title: 'Equipo Tier 2', subtitle: '', members: previewTier2, total: tier2Sorted.length, color: 'violet' },
             { key: 'tier1', title: 'Equipo Tier 1', subtitle: '', members: previewTier1, total: tier1Sorted.length, color: 'rose' },
           ].map((section) => (
             <div key={section.key} className="mb-4 last:mb-0">
