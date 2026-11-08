@@ -3159,9 +3159,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                         {m.tiene_login_hoy ? 'Login hoy' : 'Sin login'}
                       </span>
                       <span className="chip blue">
-                        {m.uploads} subidas
-                      </span>
-                      <span className="chip blue">
                         {m.horas_aprobadas.toFixed(2)} h aceptadas
                       </span>
                       {m.horas_pendientes > 0 && (
