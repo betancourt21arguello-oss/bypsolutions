@@ -227,6 +227,28 @@ export default function App() {
       // miembros con email (el resto no tendra dato en equipo_tier2_daily).
       const allDailyRows = [...dailyRows, ...tier2DailyMapped];
 
+      // Horas de Tier 1 del mes corriente por agente (desde dailyRows, filas
+      // de fetchDailyPodio = equipo_empowerlink). Se usan para pagar a
+      // TARIFA_BASE ($2.0/h) en un desglose separado para miembros fusionados
+      // Tier 1 + Tier 2.
+      const mesCorrente = ((): string => {
+        if (dailyRows.length === 0) {
+          const ahora = new Date();
+          return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
+        }
+        const ordenado = [...dailyRows].sort((a, b) =>
+          b.fecha.localeCompare(a.fecha),
+        );
+        return ordenado[0].fecha.slice(0, 7); // "2026-11"
+      })();
+
+      const horasTier1Map = new Map<string, number>();
+      for (const r of dailyRows) {
+        if (!r.fecha.startsWith(mesCorrente)) continue;
+        const clave = normalizarNombre(r.nombre);
+        horasTier1Map.set(clave, (horasTier1Map.get(clave) ?? 0) + r.horas_del_dia);
+      }
+
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
       const podioMembers = unified.filter(
         (m) => !isAsesorComercial(m.nombre)
@@ -275,6 +297,7 @@ export default function App() {
         ...m,
         racha: rachaMap.get(m.nombre) ?? null,
         ajusteManual: ajustesMap.get(normalizarNombre(m.nombre)) ?? null,
+        horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
       }));
 
       const sorted = [...conRacha].sort(

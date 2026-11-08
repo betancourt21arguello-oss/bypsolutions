@@ -36,6 +36,14 @@ export interface EquipoMember {
    * Null/undefined cuando el agente no tiene ajuste en el mes actual.
    */
   ajusteManual?: AjusteManual | null;
+
+  /**
+   * Horas de Tier 1 (equipo_empowerlink / daily_podio fuente tier_1) del mes
+   * corriente para miembros fusionados Tier 1 + Tier 2. Se adjunta en App.tsx
+   * desde dailyRows filtradas por nombre y mes. Se pagan a TARIFA_BASE ($2.0/h)
+   * en un desglose separado (ver getPago en utils/neon.ts).
+   */
+  horasTier1?: number;
 }
 
 /**

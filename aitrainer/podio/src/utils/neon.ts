@@ -173,14 +173,22 @@ export function getPago(
   member:
     | Pick<
         EquipoMember,
-        "horas_aprobadas" | "prev_month" | "racha" | "ajusteManual" | "tier" | "tier2_horas_aprobadas"
+        | "horas_aprobadas"
+        | "prev_month"
+        | "racha"
+        | "ajusteManual"
+        | "tier"
+        | "tier2_horas_aprobadas"
+        | "horasTier1"
       >
     | null
     | undefined
 ): PagoInfo {
   if (!member) return calcPago(0, false, 1);
   const tier = member.tier ?? 1;
-  const horasTier1 = getHorasMesTier1(member);
+  // Horas de Tier 1: usar valor adjuntado desde App.tsx (calculado desde
+  // dailyRows filtradas por fuente tier_1), con respaldo a getHorasMesTier1().
+  const horasTier1 = member.horasTier1 ?? getHorasMesTier1(member);
   const horasTier2 = getHorasMes(member);
   const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
 
