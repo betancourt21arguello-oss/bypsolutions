@@ -46,7 +46,7 @@ export default function AgentProgressHero({
   const ajusteHoras = ajusteManual?.ajuste_manual_monto ?? 0;
   const ajusteDinero =
     ajusteManual && ajusteHoras > 0
-      ? pago.pagoTotal - calcPago(getHorasMes(member), enRacha, tier).pagoTotal
+      ? ajusteHoras * pago.tarifaBase
       : 0;
   const lvl = getNeonLevel(horas, enRacha, tier);
   const refInfo = getReferralBonus(member.nombre, referralStats);
