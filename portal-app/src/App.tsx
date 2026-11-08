@@ -105,7 +105,7 @@ import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
-import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai';
+
 
 const BUILD_VERSION = '2026-11-03-v3.9.0';
 const APP_VERSION = '3.9';
@@ -2267,19 +2267,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     [activeRegularTeam, pagos.filas]
   );
 
-  // ── TTAI Tier 2 — solo el equipo del supervisor (equipo_tier2) ──
-  // Los colaboradores Tier 2 se leen de partners.trainthemai.com con la key
-  // del .env, filtrados por los emails de equipo_tier2 del reclutador.
-  // El chip "Status" usa el campo `status` de la API y el login de hoy se
-  // detecta con `uploads > 0` o `daily[].submitted_hours > 0` (Caracas).
-  const {
-    filas: ttaiFilas,
-    loading: ttaiLoading,
-    error: ttaiError,
-    reload: reloadTTAI,
-  } = useTTAIEquipoTier2(user.id);
-
-  const ttaiSinDatos = ttaiLoading || ttaiFilas.length === 0;
 
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
   const resumenLogin = useMemo(() => construirLoginHoy(miembrosLogin), [miembrosLogin]);
@@ -2390,68 +2377,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       );
     }
   }, [reclutadorAlias]);
-
-  // ── Acciones Tier 2 (equipo_tier2) ────────────────────────────────
-  const copiarCredencialesMinuteT2 = useCallback(
-    async (equipoTier2Id: string) => {
-      try {
-        const { data, error } = await supabase.rpc(
-          'tier2_minute_credentials',
-          { p_equipo_tier2_id: equipoTier2Id }
-        );
-        if (error) throw error;
-        if (!data?.ok) {
-          showToast(data?.reason || 'No se pudieron obtener credenciales', 'error');
-          return;
-        }
-        await navigator.clipboard.writeText(
-          `Correo: ${data.email}\nContraseña: ${data.password}`
-        );
-        showToast('Credenciales Minute copiadas', 'success');
-      } catch (e: any) {
-        showToast(e?.message || 'Error al copiar credenciales Minute', 'error');
-      }
-    },
-    [showToast]
-  );
-
-  const toggleStandbyT2 = useCallback(
-    async (nombre: string) => {
-      try {
-        const { error } = await supabase.rpc('rpc_toggle_agente_standby', {
-          p_nombre: nombre,
-          p_activo: true,
-        });
-        if (error) throw error;
-      } catch (e: any) {
-        showToast(e?.message || 'Error al cambiar stand-by', 'error');
-      }
-    },
-    [showToast]
-  );
-
-  const desactivarMiembroT2 = useCallback(
-    async (member: TTAIMember) => {
-      try {
-        // Equipo Tier 2 no está en equipo_empowerlink, así que la RPC de
-        // inactivación (que solo toca equipo_empowerlink) no aplica. Se marca
-        // como inactivo directamente en equipo_tier2 mediante el flag.
-        const { error } = await supabase.rpc('rpc_actualizar_inactivacion_equipo', {
-          p_nombre: member.nombre,
-          p_participante_id: `t2:${member.equipoTier2Id}`,
-          p_accion: 'inhabilitar',
-          p_comentario: null,
-          p_numero_guia: null,
-        });
-        if (error) throw error;
-        void reloadTTAI();
-        showToast('Miembro desactivado', 'success');
-      } catch (e: any) {
-        showToast(e?.message || 'Error al desactivar miembro', 'error');
-      }
-    },
-    [supabase, reloadTTAI, showToast]
-  );
 
   const handleAprobarReferido = async (id: string) => {
     if (pendingReferralAction || aprobarTodosLoading) return;
@@ -3139,114 +3064,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
       />
-
-      {/* ── Equipo Tier 2 (TTAI API) ── */}
-      {!ttaiSinDatos && (
-        <div className="panel glass">
-          <div className="panel-head">
-            <h3 className="text-sm font-bold text-slate-900 mb-1">
-              Equipo Tier 2
-            </h3>
-            {ttaiError && (
-              <span className="text-xs text-rose-600">{ttaiError}</span>
-            )}
-          </div>
-          <div className="space-y-2">
-            {ttaiFilas.map((m: TTAIMember) => (
-              <div key={m.email} className="lead">
-                <a
-                  href={podioUrl(m.nombre)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block"
-                  title={`Abrir podio de ${nombreVisible(m.nombre)}`}
-                >
-                  <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
-                  <div className="meta">
-                    <b>{nombreVisible(m.nombre)}</b>
-                    <span>{m.email}</span>
-                  </div>
-                  <div className="lead-chips">
-                    <span
-                      className={`chip ${
-                        m.status.toLowerCase() === 'aprobado'
-                          ? 'green'
-                          : m.status.toLowerCase() === 'registrado' ||
-                            m.status.toLowerCase() === 'pendiente'
-                          ? 'slate'
-                          : m.status.toLowerCase() === 'rechazado' ||
-                            m.status.toLowerCase() === 'retenido'
-                          ? 'rose'
-                          : 'blue'
-                      }`}
-                      title={`Status: ${m.status}`}
-                    >
-                      Status: {m.status}
-                    </span>
-                    <span
-                      className={`chip ${
-                        m.tiene_login_hoy ? 'green' : 'rose'
-                      }`}
-                      title={`Login hoy: ${m.horas_hoy.toFixed(1)} h`}
-                    >
-                      {m.tiene_login_hoy ? 'Login hoy' : 'Sin login'}
-                    </span>
-                    <span className="chip blue">
-                      {m.horas_aprobadas.toFixed(2)} h aceptadas
-                    </span>
-                    {m.horas_pendientes > 0 && (
-                      <span className="chip amber">
-                        {m.horas_pendientes.toFixed(2)} h pendientes
-                      </span>
-                    )}
-                    {m.horas_rechazadas > 0 && (
-                      <span className="chip rose">
-                        {m.horas_rechazadas.toFixed(2)} h rechazadas
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void copiarCredencialesMinuteT2(m.equipoTier2Id);
-                      }}
-                      className={`chip blue no-underline`}
-                      title={`Copiar credenciales Minute de ${nombreVisible(m.nombre)}`}
-                    >
-                      Credenciales Minute
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void toggleStandbyT2(m.nombre);
-                      }}
-                      className="chip slate no-underline"
-                      title={`Poner en stand-by a ${nombreVisible(m.nombre)}`}
-                    >
-                      Stand-by
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void desactivarMiembroT2(m);
-                      }}
-                      className="chip rose no-underline"
-                      title={`Desactivar a ${nombreVisible(m.nombre)}`}
-                    >
-                      Desactivar
-                    </button>
-                  </div>
-                </a>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
       <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
