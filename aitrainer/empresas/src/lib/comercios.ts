@@ -109,10 +109,8 @@ export async function fetchComercios(per: string = "mes"): Promise<EmpresaResume
     }
     const emp = byEmpresa.get(key)!;
     emp.filas.push(row);
-    if (row.vista === "directo") {
-      if (row.medida === "prod") emp.producidas += row.horas_del_dia;
-      if (row.medida === "apr") emp.aprobadas += row.horas_del_dia;
-    }
+    if (row.medida === "prod") emp.producidas += row.horas_del_dia;
+    if (row.medida === "apr") emp.aprobadas += row.horas_del_dia;
   }
 
   for (const emp of byEmpresa.values()) {

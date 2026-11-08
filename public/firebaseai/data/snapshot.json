@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-06T13:59:27.423Z",
+ "generatedAt": "2026-11-08T15:35:09.411Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-11-06T13:59:27.431Z",
+   "collectedAt": "2026-11-08T15:35:09.417Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -449,7 +449,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-06T13:59:30.813Z",
+     "collectedAt": "2026-11-08T15:35:12.858Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -982,7 +982,7 @@
       {
        "id": "fb9f8809-761e-456d-8d85-aa18b6c6b2ad",
        "name": "Have a conversation with someone (2+ people required)",
-       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.",
+       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.\nMUST: You must be standing, and your camera must be pointed toward the other user's face.",
        "categories": [
         "Social Tasks"
        ],
@@ -1576,7 +1576,7 @@
       {
        "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
        "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1588,7 +1588,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy_muted.mp4?st=2026-10-19T17%3A29%3A04Z&se=2027-10-19T17%3A34%3A04Z&sp=r&sv=2026-10-06&sr=b&sig=XEWRQWnBf40ioxe8cC/wIpCJX4hxIkTiKRBbc2x1Luc%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1598,7 +1598,7 @@
       {
        "id": "1d71215b-ba74-4d60-a9d3-13e44a0f22aa",
        "name": "Teach me first, then repeat: Brew Coffee (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1610,7 +1610,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee_muted.mp4?st=2026-10-21T00%3A54%3A49Z&se=2027-10-21T00%3A59%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=lEMkO%2BomWt8PDg2Li8EFSMjn6jVEW9F2B1rHKNuVXsA%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1620,7 +1620,7 @@
       {
        "id": "94792b5c-61d4-4cbc-8665-4b3ec95f79da",
        "name": "Teach me first, then repeat: Cooking (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1632,7 +1632,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking_muted.mp4?st=2026-10-19T17%3A41%3A35Z&se=2027-10-19T17%3A46%3A35Z&sp=r&sv=2026-10-06&sr=b&sig=9X%2BTh5xvWBUEriqEDd5Cahn/6q7pEjxjd0JsYAa3YTw%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1642,7 +1642,7 @@
       {
        "id": "bc2612bc-1451-47da-9ff0-5ef597d51afb",
        "name": "Teach me first, then repeat: Fold, Hang, or Line-Dry Clothes (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1654,7 +1654,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes_muted.mp4?st=2026-10-19T17%3A34%3A16Z&se=2027-10-19T17%3A39%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=6f2pLQbbb91hrrSRXfNqTpER%2BP3dUF9Jn8pMnKE8Pq8%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1664,7 +1664,7 @@
       {
        "id": "4587613e-ae9d-4f13-8f77-bb33985d3797",
        "name": "Teach me first, then repeat: Kitchen Clean & Tidy (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1676,7 +1676,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy_muted.mp4?st=2026-10-19T17%3A26%3A28Z&se=2027-10-19T17%3A31%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=5O/gfZh3vSMtf44DCacFRfoDFS6gqAbjKeYQPNm2cow%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1686,7 +1686,7 @@
       {
        "id": "1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8",
        "name": "Teach me first, then repeat: Leaf Raking or Blowing (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1698,7 +1698,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=QPzsg71eqixGTWf7zEmzri6cgXvxplbe9H17FvsxV6o%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1708,7 +1708,7 @@
       {
        "id": "b0299243-72a6-4e88-ac94-616cd3b70750",
        "name": "Teach me first, then repeat: Putting Groceries & Food Away (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1720,7 +1720,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away_muted.mp4?st=2026-10-19T17%3A26%3A46Z&se=2027-10-19T17%3A31%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=FK2QekTVIt6AfALnsc2becAsa0YSJFSM8W5rJRrl%2BmM%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1730,7 +1730,7 @@
       {
        "id": "a582b1a6-868b-4117-bdfe-ea4898f234c2",
        "name": "Teach me first, then repeat: Sweep the Porch (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1742,7 +1742,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch_muted.mp4?st=2026-10-19T17%3A36%3A57Z&se=2027-10-19T17%3A41%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=HfTR9ihPJIS6KejHAVueOrsKwhVqo/SpKSdq4rQMEu8%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1752,7 +1752,7 @@
       {
        "id": "1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06",
        "name": "Teach me first, then repeat: Toy or Clothing Pickup (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1764,7 +1764,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup_muted.mp4?st=2026-10-19T17%3A29%3A11Z&se=2027-10-19T17%3A34%3A11Z&sp=r&sv=2026-10-06&sr=b&sig=ug1e5jSDaUGtRMiLZjmf1OwULixZmziwv80Ku%2BtH%2B8o%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -1774,7 +1774,7 @@
       {
        "id": "6ff674b9-014a-4cb7-bd34-b5cca4b57d97",
        "name": "Teach me first, then repeat: Watering Outdoor Plants (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -1786,7 +1786,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants_muted.mp4?st=2026-10-21T00%3A53%3A38Z&se=2027-10-21T00%3A58%3A38Z&sp=r&sv=2026-10-06&sr=b&sig=ma7C7/m7s6vq2cwB%2BliK0HOVncTyBw00TGA6GoUqEqs%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -2020,7 +2020,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-06T13:59:33.752Z",
+     "collectedAt": "2026-11-08T15:35:15.797Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2663,7 +2663,7 @@
       {
        "id": "fb9f8809-761e-456d-8d85-aa18b6c6b2ad",
        "name": "Have a conversation with someone (2+ people required)",
-       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.",
+       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.\nMUST: You must be standing, and your camera must be pointed toward the other user's face.",
        "categories": [
         "Social Tasks"
        ],
@@ -3301,7 +3301,7 @@
       {
        "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
        "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3313,7 +3313,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/28abcce2-f54e-487b-8600-07f3e5acd482/teach_bedroom_clean_tidy_muted.mp4?st=2026-10-19T17%3A29%3A04Z&se=2027-10-19T17%3A34%3A04Z&sp=r&sv=2026-10-06&sr=b&sig=XEWRQWnBf40ioxe8cC/wIpCJX4hxIkTiKRBbc2x1Luc%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3323,7 +3323,7 @@
       {
        "id": "1d71215b-ba74-4d60-a9d3-13e44a0f22aa",
        "name": "Teach me first, then repeat: Brew Coffee (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3335,7 +3335,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1d71215b-ba74-4d60-a9d3-13e44a0f22aa/teach_brew_coffee_muted.mp4?st=2026-10-21T00%3A54%3A49Z&se=2027-10-21T00%3A59%3A49Z&sp=r&sv=2026-10-06&sr=b&sig=lEMkO%2BomWt8PDg2Li8EFSMjn6jVEW9F2B1rHKNuVXsA%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3345,7 +3345,7 @@
       {
        "id": "94792b5c-61d4-4cbc-8665-4b3ec95f79da",
        "name": "Teach me first, then repeat: Cooking (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3357,7 +3357,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/94792b5c-61d4-4cbc-8665-4b3ec95f79da/teach_cooking_muted.mp4?st=2026-10-19T17%3A41%3A35Z&se=2027-10-19T17%3A46%3A35Z&sp=r&sv=2026-10-06&sr=b&sig=9X%2BTh5xvWBUEriqEDd5Cahn/6q7pEjxjd0JsYAa3YTw%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3367,7 +3367,7 @@
       {
        "id": "bc2612bc-1451-47da-9ff0-5ef597d51afb",
        "name": "Teach me first, then repeat: Fold, Hang, or Line-Dry Clothes (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3379,7 +3379,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/bc2612bc-1451-47da-9ff0-5ef597d51afb/teach_fold_hang_line_dry_clothes_muted.mp4?st=2026-10-19T17%3A34%3A16Z&se=2027-10-19T17%3A39%3A16Z&sp=r&sv=2026-10-06&sr=b&sig=6f2pLQbbb91hrrSRXfNqTpER%2BP3dUF9Jn8pMnKE8Pq8%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3389,7 +3389,7 @@
       {
        "id": "4587613e-ae9d-4f13-8f77-bb33985d3797",
        "name": "Teach me first, then repeat: Kitchen Clean & Tidy (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3401,7 +3401,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/4587613e-ae9d-4f13-8f77-bb33985d3797/teach_kitchen_clean_tidy_muted.mp4?st=2026-10-19T17%3A26%3A28Z&se=2027-10-19T17%3A31%3A28Z&sp=r&sv=2026-10-06&sr=b&sig=5O/gfZh3vSMtf44DCacFRfoDFS6gqAbjKeYQPNm2cow%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3411,7 +3411,7 @@
       {
        "id": "1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8",
        "name": "Teach me first, then repeat: Leaf Raking or Blowing (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3423,7 +3423,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1dbddc56-d8bd-4cd9-ba8d-6fefd66bc2e8/teach_leaf_raking_blowing_muted.mp4?st=2026-10-21T00%3A51%3A51Z&se=2027-10-21T00%3A56%3A51Z&sp=r&sv=2026-10-06&sr=b&sig=QPzsg71eqixGTWf7zEmzri6cgXvxplbe9H17FvsxV6o%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3433,7 +3433,7 @@
       {
        "id": "b0299243-72a6-4e88-ac94-616cd3b70750",
        "name": "Teach me first, then repeat: Putting Groceries & Food Away (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3445,7 +3445,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/b0299243-72a6-4e88-ac94-616cd3b70750/teach_putting_groceries_away_muted.mp4?st=2026-10-19T17%3A26%3A46Z&se=2027-10-19T17%3A31%3A46Z&sp=r&sv=2026-10-06&sr=b&sig=FK2QekTVIt6AfALnsc2becAsa0YSJFSM8W5rJRrl%2BmM%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3455,7 +3455,7 @@
       {
        "id": "a582b1a6-868b-4117-bdfe-ea4898f234c2",
        "name": "Teach me first, then repeat: Sweep the Porch (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3467,7 +3467,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/a582b1a6-868b-4117-bdfe-ea4898f234c2/teach_sweep_porch_muted.mp4?st=2026-10-19T17%3A36%3A57Z&se=2027-10-19T17%3A41%3A57Z&sp=r&sv=2026-10-06&sr=b&sig=HfTR9ihPJIS6KejHAVueOrsKwhVqo/SpKSdq4rQMEu8%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3477,7 +3477,7 @@
       {
        "id": "1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06",
        "name": "Teach me first, then repeat: Toy or Clothing Pickup (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3489,7 +3489,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/1c0f9a0f-b570-4594-bf7c-ec19ca3f9b06/teach_toy_clothing_pickup_muted.mp4?st=2026-10-19T17%3A29%3A11Z&se=2027-10-19T17%3A34%3A11Z&sp=r&sv=2026-10-06&sr=b&sig=ug1e5jSDaUGtRMiLZjmf1OwULixZmziwv80Ku%2BtH%2B8o%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3499,7 +3499,7 @@
       {
        "id": "6ff674b9-014a-4cb7-bd34-b5cca4b57d97",
        "name": "Teach me first, then repeat: Watering Outdoor Plants (2+ people required)",
-       "description": "2+ people required. Another person does the task first while you watch and record. Then you do the same task yourself, copying what they did. No need to reset the scene in between. Keep the phone pointed at what the other person is doing.",
+       "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
        "categories": [
         "Repeat after me"
        ],
@@ -3511,7 +3511,7 @@
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/6ff674b9-014a-4cb7-bd34-b5cca4b57d97/teach_watering_outdoor_plants_muted.mp4?st=2026-10-21T00%3A53%3A38Z&se=2027-10-21T00%3A58%3A38Z&sp=r&sv=2026-10-06&sr=b&sig=ma7C7/m7s6vq2cwB%2BliK0HOVncTyBw00TGA6GoUqEqs%3D",
        "priority": 99,
        "isUserRestricted": false,
-       "isBonusRate": false,
+       "isBonusRate": true,
        "limitMs": null,
        "limitHours": null,
        "recordedMs": 0,
@@ -3745,7 +3745,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-06T13:59:36.989Z",
+     "collectedAt": "2026-11-08T15:35:19.061Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3855,7 +3855,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-11-06T13:59:39.596Z",
+   "collectedAt": "2026-11-08T15:35:21.784Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -3961,7 +3961,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-06T13:59:41.643Z",
+     "collectedAt": "2026-11-08T15:35:24.925Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
