@@ -66,21 +66,32 @@ export function getHorasMes(
     | undefined
 ): number {
   if (!member) return 0;
+  // Horas del miembro en Tier 1 (equipo_empowerlink). Se resuelve con el mismo
+  // criterio que para un miembro Tier 1 puro: fila de get_podio_mes si existe,
+  // si no horas_aprobadas menos prev_month.
+  const horasTier1 = (): number => {
+    // Si hay fila en get_podio_mes, sus horas mandan INCLUSO cuando son 0: un 0
+    // real de daily_podio significa "este ciclo no produjo nada" y hay que pagar
+    // 0, no caer al acumulado (que contaría lo ya pagado). El flag `mesConDatos`
+    // es lo que distingue "tiene fila en 0" de "no tiene fila": con un simple
+    // `> 0` no se podría diferenciar y se pagaría de más.
+    if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
+    return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+  };
+
   if (
     member.tier === 2 &&
     member.tier2_horas_aprobadas != null &&
     member.tier2_horas_aprobadas !== ""
   ) {
-    return parseHoras(member.tier2_horas_aprobadas);
+    // Miembro en ambos tiers (fusionado por mergeTierMembers): las horas de
+    // Tier 1 (equipo_empowerlink) y las de Tier 2 (roster TTAI) son fuentes
+    // independientes y ambas cuentan para el pago del mes. Antes solo se
+    // tomaban las de Tier 2 y las de Tier 1 se quedaban solo para la racha,
+    // dejando sin reflejar horas que el agente ya produjo en Tier 1.
+    return parseHoras(member.tier2_horas_aprobadas) + horasTier1();
   }
-  // Si hay fila en get_podio_mes, sus horas mandan INCLUSO cuando son 0: un 0
-  // real de daily_podio significa "este ciclo no produjo nada" y hay que pagar
-  // 0, no caer al acumulado (que contaría lo ya pagado). El flag `mesConDatos`
-  // es lo que distingue "tiene fila en 0" de "no tiene fila": con un simple
-  // `> 0` no se podría diferenciar y se pagaría de más.
+
   if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
-  return getNetHours(
-    parseHoras(member.horas_aprobadas),
-    member.prev_month
-  );
+  return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
 }
