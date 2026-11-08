@@ -105,6 +105,7 @@ import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
+import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai';
 
 
 const BUILD_VERSION = '2026-11-03-v3.9.0';
@@ -2267,6 +2268,25 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     [activeRegularTeam, pagos.filas]
   );
 
+  // ── TTAI Tier 2 — datos de la API de partners.trainthemai.com ──
+  const {
+    filas: ttaiFilas,
+    loading: ttaiLoading,
+    error: ttaiError,
+    reload: reloadTTAI,
+  } = useTTAIEquipoTier2(user.id);
+
+  // Mapa de "faltan datos de pago" para el equipo Tier 2 (cruce por nombre).
+  const pagosMapT2 = useMemo(
+    () =>
+      ttaiFilas.length
+        ? construirPagosMap(
+            ttaiFilas.map((m) => m.nombre),
+            pagos.filas
+          )
+        : new Map<string, EstadoPago>(),
+    [ttaiFilas, pagos.filas]
+  );
 
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
   const resumenLogin = useMemo(() => construirLoginHoy(miembrosLogin), [miembrosLogin]);
@@ -2377,6 +2397,30 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       );
     }
   }, [reclutadorAlias]);
+
+  // ── Acciones Tier 2 (equipo_tier2) ────────────────────────────────
+  const copiarCredencialesMinuteT2 = useCallback(
+    async (equipoTier2Id: string) => {
+      try {
+        const { data, error } = await supabase.rpc(
+          'tier2_minute_credentials',
+          { p_equipo_tier2_id: equipoTier2Id }
+        );
+        if (error) throw error;
+        if (!data?.ok) {
+          showToast(data?.reason || 'No se pudieron obtener credenciales', 'error');
+          return;
+        }
+        await navigator.clipboard.writeText(
+          `Correo: ${data.email}\nContraseña: ${data.password}`
+        );
+        showToast('Credenciales Minute copiadas', 'success');
+      } catch (e: any) {
+        showToast(e?.message || 'Error al copiar credenciales Minute', 'error');
+      }
+    },
+    [showToast]
+  );
 
   const handleAprobarReferido = async (id: string) => {
     if (pendingReferralAction || aprobarTodosLoading) return;
@@ -3064,6 +3108,115 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
       />
+
+      {/* ── Tier 2 (TTAI API + equipo_tier2 de Supabase) ── */}
+      {!ttaiLoading && ttaiFilas.length > 0 && (
+        <div className="panel glass mt-4">
+          <div className="panel-head flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 mb-1">
+                Tier 2
+              </h3>
+              <p className="text-xs text-slate-500">
+                Datos desde partners.trainthemai.com API
+                {ttaiError ? ` · ${ttaiError}` : ''}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {ttaiFilas.map((m: TTAIMember) => {
+              const pago = pagosMapT2.get(normalizarNombre(m.nombre));
+              const faltaPago = Boolean(pago?.falta);
+              return (
+                <div key={m.email} className="lead">
+                  <a
+                    href={podioUrl(m.nombre)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block"
+                    title={`Abrir podio de ${nombreVisible(m.nombre)}`}
+                  >
+                    <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
+                    <div className="meta">
+                      <b>{nombreVisible(m.nombre)}</b>
+                      <span>{m.email}</span>
+                    </div>
+                    <div className="lead-chips">
+                      <span
+                        className={`chip ${
+                          m.status.toLowerCase() === 'aprobado'
+                            ? 'green'
+                            : m.status.toLowerCase() === 'registrado' ||
+                              m.status.toLowerCase() === 'pendiente'
+                            ? 'slate'
+                            : m.status.toLowerCase() === 'rechazado' ||
+                              m.status.toLowerCase() === 'retenido'
+                            ? 'rose'
+                            : 'blue'
+                        }`}
+                        title={`Status: ${m.status}`}
+                      >
+                        Status: {m.status}
+                      </span>
+                      <span
+                        className={`chip ${
+                          m.tiene_login_hoy ? 'green' : 'rose'
+                        }`}
+                        title={`Login hoy: ${m.horas_hoy.toFixed(1)} h`}
+                      >
+                        {m.tiene_login_hoy ? 'Login hoy' : 'Sin login'}
+                      </span>
+                      <span className="chip blue">
+                        {m.uploads} subidas
+                      </span>
+                      <span className="chip blue">
+                        {m.horas_aprobadas.toFixed(2)} h aceptadas
+                      </span>
+                      {m.horas_pendientes > 0 && (
+                        <span className="chip amber">
+                          {m.horas_pendientes.toFixed(2)} h pendientes
+                        </span>
+                      )}
+                      {m.horas_rechazadas > 0 && (
+                        <span className="chip rose">
+                          {m.horas_rechazadas.toFixed(2)} h rechazadas
+                        </span>
+                      )}
+                      <span className="chip slate">
+                        Calidad {m.calidad?.toFixed(1) ?? '—'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void copiarCredencialesMinuteT2(m.equipoTier2Id);
+                        }}
+                        className="chip blue no-underline"
+                        title={`Credenciales Minute de ${nombreVisible(m.nombre)}`}
+                      >
+                        Credenciales Minute
+                      </button>
+                      {faltaPago && pago?.link && (
+                        <a
+                          href={pago.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="chip rose no-underline"
+                          title={`Faltan datos de pago de ${nombreVisible(m.nombre)}`}
+                        >
+                          Faltan datos de pago
+                        </a>
+                      )}
+                    </div>
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
