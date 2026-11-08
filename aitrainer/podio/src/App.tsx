@@ -245,9 +245,10 @@ export default function App() {
       const horasTier1Map = new Map<string, number>();
       for (const r of dailyRows) {
         if (!r.fecha.startsWith(mesCorrente)) continue;
-        // Solo filas de fuente tier_1 (equipo_empowerlink). El ajuste manual
-        // se paga aparte por getPago() y no cuenta como horas de Tier 1.
-        if (r.fuente === 'ajuste_manual') continue;
+        // Solo filas de fuente 'tier_1' (equipo_empowerlink nuevo del mes).
+        // Se excluyen 'empowerlink_ranking' (ya consolidadas en horas_aprobadas)
+        // y 'ajuste_manual' (se paga aparte por getPago()).
+        if (r.fuente !== 'tier_1') continue;
         const clave = normalizarNombre(r.nombre);
         horasTier1Map.set(clave, (horasTier1Map.get(clave) ?? 0) + r.horas_del_dia);
       }
