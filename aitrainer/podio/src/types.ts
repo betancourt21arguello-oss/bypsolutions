@@ -488,6 +488,10 @@ export interface PagoInfo {
   pagoTotal: number;
   /** pagoTotal / horas (0 si aún no hay horas). */
   tarifaEfectiva: number;
+  /** Horas de Tier 1 (equipo_empowerlink) pagadas a $2.00/h. Solo > 0 en miembros fusionados Tier 1 + Tier 2. */
+  horasTier1: number;
+  /** Pago de las horas de Tier 1: horasTier1 × $2.00/h. */
+  pagoTier1: number;
 }
 
 // --- RECRUITS & REFERRALS ---

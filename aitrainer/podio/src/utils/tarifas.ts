@@ -74,6 +74,8 @@ export function calcPago(
       pagoExcedente: 0,
       pagoTotal,
       tarifaEfectiva: tarifaBase,
+      horasTier1: 0,
+      pagoTier1: 0,
     };
   }
 
@@ -99,5 +101,7 @@ export function calcPago(
     pagoExcedente,
     pagoTotal,
     tarifaEfectiva: horas > 0 ? pagoTotal / horas : 0,
+    horasTier1: 0,
+    pagoTier1: 0,
   };
 }

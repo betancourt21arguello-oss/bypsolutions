@@ -536,6 +536,19 @@ export default function AgentProgressHero({
               </span>
             </div>
           )}
+          {pago.horasTier1 > 0 && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-2.5 text-center shadow-xs">
+              <span className="block text-[8.5px] font-black uppercase tracking-wider text-blue-700">
+                Horas Tier 1
+              </span>
+              <span className="block text-sm font-black font-mono text-slate-900 mt-1">
+                {fmt(pago.pagoTier1)}
+              </span>
+              <span className="text-[9px] text-slate-500 font-mono">
+                {pago.horasTier1.toFixed(1)}h × $2.00
+              </span>
+            </div>
+          )}
         </div>
 
         <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">

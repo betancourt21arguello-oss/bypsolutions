@@ -10,7 +10,7 @@ import {
   TARIFA_T2_2,
   TARIFA_T2_3,
 } from "./tarifas";
-import { getHorasMes } from "./horas";
+import { getHorasMes, getHorasMesTier1 } from "./horas";
 import { nombreVisible } from "./nombre";
 
 // getNetHours / getHorasMes viven en utils/horas.ts (los usa también
@@ -179,9 +179,31 @@ export function getPago(
     | undefined
 ): PagoInfo {
   if (!member) return calcPago(0, false, 1);
-  const horasBase = getHorasMes(member);
+  const tier = member.tier ?? 1;
+  const horasTier1 = getHorasMesTier1(member);
+  const horasTier2 = getHorasMes(member);
   const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
-  return calcPago(horasBase + ajusteHoras, member.racha?.enRacha ?? false, member.tier ?? 1);
+
+  // Miembro fusionado Tier 1 + Tier 2: las horas de Tier 1 se pagan a $2.00/h
+  // en un desglose separado, y las horas de Tier 2 (más el ajuste manual) se
+  // pagan a la tarifa Tier 2 según el tramo alcanzado.
+  if (tier === 2 && horasTier1 > 0) {
+    const pagoTier1 = horasTier1 * TARIFA_BASE;
+    const pagoTier2Result = calcPago(
+      horasTier2 + ajusteHoras,
+      member.racha?.enRacha ?? false,
+      2
+    );
+    return {
+      ...pagoTier2Result,
+      horas: horasTier2 + ajusteHoras,
+      horasTier1,
+      pagoTier1,
+      pagoTotal: pagoTier1 + pagoTier2Result.pagoTotal,
+    };
+  }
+
+  return calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier);
 }
 
 /**

@@ -66,32 +66,40 @@ export function getHorasMes(
     | undefined
 ): number {
   if (!member) return 0;
-  // Horas del miembro en Tier 1 (equipo_empowerlink). Se resuelve con el mismo
-  // criterio que para un miembro Tier 1 puro: fila de get_podio_mes si existe,
-  // si no horas_aprobadas menos prev_month.
-  const horasTier1 = (): number => {
-    // Si hay fila en get_podio_mes, sus horas mandan INCLUSO cuando son 0: un 0
-    // real de daily_podio significa "este ciclo no produjo nada" y hay que pagar
-    // 0, no caer al acumulado (que contaría lo ya pagado). El flag `mesConDatos`
-    // es lo que distingue "tiene fila en 0" de "no tiene fila": con un simple
-    // `> 0` no se podría diferenciar y se pagaría de más.
-    if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
-    return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
-  };
 
   if (
     member.tier === 2 &&
     member.tier2_horas_aprobadas != null &&
     member.tier2_horas_aprobadas !== ""
   ) {
-    // Miembro en ambos tiers (fusionado por mergeTierMembers): las horas de
-    // Tier 1 (equipo_empowerlink) y las de Tier 2 (roster TTAI) son fuentes
-    // independientes y ambas cuentan para el pago del mes. Antes solo se
-    // tomaban las de Tier 2 y las de Tier 1 se quedaban solo para la racha,
-    // dejando sin reflejar horas que el agente ya produjo en Tier 1.
-    return parseHoras(member.tier2_horas_aprobadas) + horasTier1();
+    // Miembro fusionado Tier 1 + Tier 2: getHorasMes devuelve solo las horas
+    // de Tier 2 (roster TTAI), que son las que definen la tarifa/tramo Tier 2.
+    // Las horas de Tier 1 se obtienen aparte con getHorasMesTier1() y se pagan
+    // a $2.00/h en un desglose separado (ver getPago en utils/neon.ts).
+    return parseHoras(member.tier2_horas_aprobadas);
   }
 
+  if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
+  return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+}
+
+/**
+ * Horas de Tier 1 (equipo_empowerlink) de un miembro fusionado.
+ * Se resuelve con el mismo criterio que para un miembro Tier 1 puro:
+ * fila de get_podio_mes si existe, si no horas_aprobadas menos prev_month.
+ * Devuelve 0 para miembros que no son Tier 1 o no tienen horas de Tier 1.
+ */
+export function getHorasMesTier1(
+  member:
+    | (Pick<EquipoMember, "horas_aprobadas" | "prev_month"> & {
+        tier?: EquipoMember["tier"];
+        racha?: (RachaInfo & { horasMes?: number; mesConDatos?: boolean }) | null;
+      })
+    | null
+    | undefined
+): number {
+  if (!member) return 0;
+  // Si hay fila en get_podio_mes, sus horas mandan INCLUSO cuando son 0.
   if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
   return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
 }
