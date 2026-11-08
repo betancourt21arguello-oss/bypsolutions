@@ -793,6 +793,7 @@ function useEquipoGlobal() {
 
 export default function App() {
   const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
+  const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user?.id);
   const [section, setSection] = useState<Section>('dashboard');
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
@@ -1507,17 +1508,20 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  // "Mi equipo" se muestra separado: Tier 1 (equipo_empowerlink) y Tier 2
-  // (equipo_tier2 aprobado). Las filas Tier 2 llegan de get_equipo con
-  // participante_id "t2:<uuid>", por eso el prefijo es la fuente de verdad.
-  const tier1Sorted = sorted.filter((m) => !tier2EquipoId(m));
-
-  const collapsedTier1 = tier1Sorted
+  const tier2Nombres = new Set(ttaiFilas.map((m) => m.nombre.toLowerCase()));
+  const tier1SinTier2 = sorted.filter(
+    (m) => !tier2EquipoId(m) && !tier2Nombres.has(m.nombre.toLowerCase()),
+  );
+  const collapsedTier1SinTier2 = tier1SinTier2
     .filter((m) => !isSinSupervisor(m))
     .slice(0, PREVIEW_COUNT);
-
-  const previewTier1 = expanded ? tier1Sorted : collapsedTier1;
-  const hiddenCount = Math.max(0, tier1Sorted.length - collapsedTier1.length);
+  const previewTier1SinTier2 = expanded
+    ? tier1SinTier2
+    : collapsedTier1SinTier2;
+  const hiddenCountSinTier2 = Math.max(
+    0,
+    tier1SinTier2.length - collapsedTier1SinTier2.length,
+  );
 
   const faltanPago = pagosOk
     ? team.filter((m) => pagosMap.get(normalizarNombre(m.nombre))?.falta).length
@@ -1616,7 +1620,7 @@ function EquipoPreview({
       ) : (
         <div>
           {[
-            { key: 'tier1', title: 'Equipo Tier 1', subtitle: '', members: previewTier1, total: tier1Sorted.length, color: 'rose' },
+            { key: 'tier1', title: 'Equipo Tier 1', subtitle: '', members: previewTier1SinTier2, total: tier1SinTier2.length, color: 'rose' },
           ].map((section) => (
             <div key={section.key} className="mb-4 last:mb-0">
               <div className="tier-section-header">
@@ -1812,14 +1816,14 @@ function EquipoPreview({
               )}
             </div>
           ))}
-          {hiddenCount > 0 && (
+          {hiddenCountSinTier2 > 0 && (
             <div className="flex justify-center mt-3">
               <button
                 type="button"
                 onClick={() => setExpanded((v) => !v)}
                 className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
                 aria-expanded={expanded}
-                aria-label={expanded ? 'Ver menos miembros del equipo' : `Ver más miembros del equipo (${hiddenCount})`}
+                aria-label={expanded ? 'Ver menos miembros del equipo' : `Ver más miembros del equipo (${hiddenCountSinTier2})`}
               >
                 {expanded ? 'Ver menos' : 'Ver más'}
               </button>
@@ -2261,13 +2265,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   );
 
   // ── TTAI Tier 2 — datos de la API de partners.trainthemai.com ──
-  const {
-    filas: ttaiFilas,
-    loading: ttaiLoading,
-    error: ttaiError,
-    reload: reloadTTAI,
-  } = useTTAIEquipoTier2(user.id);
-
   // Mapa de "faltan datos de pago" para el equipo Tier 2 (cruce por nombre).
   const pagosMapT2 = useMemo(
     () =>
