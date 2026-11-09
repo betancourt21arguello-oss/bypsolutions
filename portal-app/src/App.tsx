@@ -793,7 +793,6 @@ function useEquipoGlobal() {
 
 export default function App() {
   const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
-  const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user?.id);
   const [section, setSection] = useState<Section>('dashboard');
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
@@ -1508,6 +1507,7 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
+  const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user?.id);
   const tier2Nombres = new Set(ttaiFilas.map((m) => m.nombre.toLowerCase()));
   const tier1SinTier2 = sorted.filter(
     (m) => !tier2EquipoId(m) && !tier2Nombres.has(m.nombre.toLowerCase()),
