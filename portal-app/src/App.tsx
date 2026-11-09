@@ -3182,7 +3182,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       />
 
       {/* ── Tier 2 (TTAI API + equipo_tier2 de Supabase) ── */}
-      {!ttaiLoading && ttaiFilas.length > 0 && (
+      {!ttaiLoading && (ttaiFilas.length > 0 || tier2ExclusionSet.size > 0) && (
         <div className="panel glass mt-4">
           <div className="panel-head flex items-center justify-between mb-3">
             <div>
@@ -3192,11 +3192,16 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
               <p className="text-xs text-slate-500">
                 Datos desde partners.trainthemai.com API
                 {ttaiError ? ` · ${ttaiError}` : ''}
+                {!ttaiLoading && ttaiFilas.length === 0 && (
+                  <span className="text-xs text-slate-400 ml-2">
+                    · Sin datos TTAI disponibles
+                  </span>
+                )}
               </p>
             </div>
           </div>
           <div className="space-y-2">
-            {ttaiFilas.map((m: TTAIMember) => {
+            {ttaiFilas.length > 0 && ttaiFilas.map((m: TTAIMember) => {
               const pago = pagosMapT2.get(normalizarNombre(m.nombre));
               const faltaPago = Boolean(pago?.falta);
               return (
@@ -3220,11 +3225,11 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                             ? 'green'
                             : m.status.toLowerCase() === 'registrado' ||
                               m.status.toLowerCase() === 'pendiente'
-                            ? 'slate'
-                            : m.status.toLowerCase() === 'rechazado' ||
-                              m.status.toLowerCase() === 'retenido'
-                            ? 'rose'
-                            : 'blue'
+                              ? 'slate'
+                              : m.status.toLowerCase() === 'rechazado' ||
+                                m.status.toLowerCase() === 'retenido'
+                                ? 'rose'
+                                : 'blue'
                         }`}
                         title={`Status: ${m.status}`}
                       >
@@ -3283,6 +3288,11 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                 </div>
               );
             })}
+            {ttaiFilas.length === 0 && tier2ExclusionSet.size > 0 && (
+              <div className="text-xs text-slate-500 px-1 py-2">
+                Sin datos de TTAI disponibles para este reclutador.
+              </div>
+            )}
           </div>
         </div>
       )}
