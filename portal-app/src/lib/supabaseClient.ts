@@ -150,7 +150,22 @@ export async function fetchRecruitsSinAprobar(
     throw new Error(error.message || 'No se pudieron cargar los referidos pendientes');
   }
 
-  return dedupeReferidosPendientes((data || []) as RecruitSinAprobar[]);
+  const all = dedupeReferidosPendientes((data || []) as RecruitSinAprobar[]);
+
+  const expectedReclutador = reclutador?.trim() || null;
+  if (expectedReclutador) {
+    const filtered = all.filter(
+      (r) => r.reclutador?.trim().toLowerCase() === expectedReclutador.toLowerCase()
+    );
+    if (filtered.length !== all.length) {
+      console.warn(
+        `RPC devolvió ${all.length} referidos, solo ${filtered.length} pertenecen al reclutador ${expectedReclutador}. Se filtraron los extra.`
+      );
+    }
+    return filtered;
+  }
+
+  return all;
 }
 
 export interface ReferralActionResult {

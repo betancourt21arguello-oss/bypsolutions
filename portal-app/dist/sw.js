@@ -19,7 +19,7 @@
  * El SW anterior a esta versión se auto-elimina al activarse para forzar
  * una actualización limpia (fix del bug "stale SW keeps serving old JS").
  */
-const CACHE_NAME = 'portal-app-v7';
+const CACHE_NAME = 'portal-app-v8';
 const SCOPE_PATH = '/portal-app/';
 const APP_SHELL = [
   '/portal-app/manifest.webmanifest',

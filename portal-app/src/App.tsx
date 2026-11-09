@@ -1286,6 +1286,7 @@ function EquipoPreview({
   pagosMap,
   pagosOk,
   estadoMap,
+  ttaiFilas,
 }: {
   team: EquipoMember[];
   recruiterId: string;
@@ -1294,6 +1295,7 @@ function EquipoPreview({
   pagosMap: Map<string, EstadoPago>;
   pagosOk: boolean;
   estadoMap: Map<string, EstadoAgente | null>;
+  ttaiFilas: TTAIMember[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
@@ -1507,7 +1509,6 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user?.id);
   const tier2Nombres = new Set(ttaiFilas.map((m) => m.nombre.toLowerCase()));
   const tier1SinTier2 = sorted.filter(
     (m) => !tier2EquipoId(m) && !tier2Nombres.has(m.nombre.toLowerCase()),
@@ -2166,6 +2167,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     sin100Horas,
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
+  const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
   /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>"). */
   const activeTier1Team = activeRegularTeam.filter((m) => !tier2EquipoId(m));
   // ASESORES COMERCIALES ASIGNADOS: filas de podio_comercios con supervisor
@@ -3096,6 +3098,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagosMap={pagosMap}
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
+        ttaiFilas={ttaiFilas}
       />
 
       {/* ── Tier 2 (TTAI API + equipo_tier2 de Supabase) ── */}
