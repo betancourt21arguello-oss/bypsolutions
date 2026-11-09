@@ -108,7 +108,7 @@ import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto'
 import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai';
 
 
-const BUILD_VERSION = '2026-11-03-v3.9.0';
+const BUILD_VERSION = '2026-11-09-v3.9.1';
 const APP_VERSION = '3.9';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
