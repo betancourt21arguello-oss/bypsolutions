@@ -2192,7 +2192,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         }
         setTier2ExclusionSet(nombres);
       } catch (e) {
-        // Fallback: probar sin filtro de recruiter_id por si RLS lo bloquea
+        // Fallback 1: sin filtro de recruiter_id ni estado (por si RLS bloquea)
         try {
           const { data: data2, error: error2 } = await supabase
             .from('equipo_tier2')
