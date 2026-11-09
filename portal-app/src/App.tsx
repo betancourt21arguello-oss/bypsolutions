@@ -1509,9 +1509,9 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  const tier2Nombres = new Set(ttaiFilas.map((m) => m.nombre.toLowerCase()));
+  const tier2Nombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
   const tier1SinTier2 = sorted.filter(
-    (m) => !tier2EquipoId(m) && !tier2Nombres.has(m.nombre.toLowerCase()),
+    (m) => !tier2EquipoId(m) && !tier2Nombres.has(normalizarNombre(m.nombre)),
   );
   const collapsedTier1SinTier2 = tier1SinTier2
     .filter((m) => !isSinSupervisor(m))
@@ -2169,8 +2169,11 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
   const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
-  /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>"). */
-  const activeTier1Team = activeRegularTeam.filter((m) => !tier2EquipoId(m));
+  /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>" o nombre en equipo_tier2). */
+  const tier2Nombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
+  const activeTier1Team = activeRegularTeam.filter(
+    (m) => !tier2EquipoId(m) && !tier2Nombres.has(normalizarNombre(m.nombre)),
+  );
   // ASESORES COMERCIALES ASIGNADOS: filas de podio_comercios con supervisor
   // asignado en podio_comercios_asignado (solo las que tienen supervisor). No
   // son los placeholders "Asesor Comercial NNN" de get_equipo.
