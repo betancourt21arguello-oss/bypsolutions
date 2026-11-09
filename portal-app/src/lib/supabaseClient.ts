@@ -153,19 +153,22 @@ export async function fetchRecruitsSinAprobar(
   const all = dedupeReferidosPendientes((data || []) as RecruitSinAprobar[]);
 
   const expectedReclutador = reclutador?.trim() || null;
-  if (expectedReclutador) {
-    const filtered = all.filter(
-      (r) => r.reclutador?.trim().toLowerCase() === expectedReclutador.toLowerCase()
-    );
-    if (filtered.length !== all.length) {
-      console.warn(
-        `RPC devolvió ${all.length} referidos, solo ${filtered.length} pertenecen al reclutador ${expectedReclutador}. Se filtraron los extra.`
-      );
-    }
-    return filtered;
+  if (!expectedReclutador) {
+    // Nunca devolver todos los referidos pendientes cuando no se conoce el
+    // reclutador (p. ej. alias nulo en la tabla de reclutadores). Devolver
+    // vacía es más seguro que exponer referidos ajenos.
+    return [];
   }
 
-  return all;
+  const filtered = all.filter(
+    (r) => r.reclutador?.trim().toLowerCase() === expectedReclutador.toLowerCase()
+  );
+  if (filtered.length !== all.length) {
+    console.warn(
+      `RPC devolvió ${all.length} referidos, solo ${filtered.length} pertenecen al reclutador ${expectedReclutador}. Se filtraron los extra.`
+    );
+  }
+  return filtered;
 }
 
 export interface ReferralActionResult {

@@ -25,29 +25,11 @@ import {
   FALLBACK_RECRUITER_URLS,
   DEFAULT_RECRUITER_URL,
   getFallbackRecruiterUrl,
+  extractOrg,
+  aliasFromQuery,
 } from "../fallbackUrls";
 
 const RECRUITER_URL_STORAGE_KEY = "byp_apply_recruiter_url";
-
-/** Los codigos que acepta el portal: letras, digitos, guion y guion bajo. */
-const ORG_PATTERN = /^[A-Z0-9_-]{2,64}$/;
-
-/**
- * Extrae y valida el `org` de una URL del portal.
- * Devuelve null si la URL no trae un org utilizable.
- */
-export function extractOrg(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    const org = parsed.searchParams.get("org");
-    if (!org) return null;
-    const normalized = org.trim().toUpperCase();
-    return ORG_PATTERN.test(normalized) ? normalized : null;
-  } catch {
-    return null;
-  }
-}
 
 function readCachedUrl(): string | null {
   try {
@@ -55,12 +37,6 @@ function readCachedUrl(): string | null {
   } catch {
     return null;
   }
-}
-
-/** Alias del recruiter en la query actual (?reclutador=daniela). */
-function aliasFromQuery(): string {
-  if (typeof window === "undefined") return "";
-  return new URLSearchParams(window.location.search).get("reclutador") || "";
 }
 
 export interface OrgResolution {
@@ -102,5 +78,6 @@ export function proxyUrlFor(org: string, page = "validacion.html"): string {
 /** Los orgs conocidos, para depurar desde la consola del navegador. */
 export const KNOWN_ORGS = FALLBACK_RECRUITER_URLS.map((r) => ({
   alias: r.alias,
-  org: extractOrg(r.url),
+  org: extractOrg(r.tier1Url),
+  tier2: extractOrg(r.tier2Url),
 }));

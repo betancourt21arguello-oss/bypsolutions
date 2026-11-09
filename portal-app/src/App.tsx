@@ -2143,6 +2143,7 @@ function getTimeAgo(dateString: string | null): string {
 export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
+  const [supUrlTier2, setSupUrlTier2] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
   const [pendingReferralAction, setPendingReferralAction] = useState<{
     id: string;
@@ -2341,8 +2342,10 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
           setReclutadorAlias(data.alias ?? null);
           if (data.alias) {
             setSupUrl(`https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=${encodeURIComponent(data.alias)}`);
+            setSupUrlTier2(`https://bypsolutionsbpo.com/aitrainer/registro?reclutador=${encodeURIComponent(data.alias)}`);
           } else {
             setSupUrl('');
+            setSupUrlTier2('');
           }
         } else {
           setError('No encontrado en la tabla de reclutadores');
@@ -2372,6 +2375,14 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   const copyToClipboard = () => {
     if (!supUrl) return;
     navigator.clipboard.writeText(supUrl).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const copyToClipboardTier2 = () => {
+    if (!supUrlTier2) return;
+    navigator.clipboard.writeText(supUrlTier2).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
@@ -2946,22 +2957,41 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         </div>
       )}
 
-      {supUrl && (
+      {(supUrl || supUrlTier2) && (
         <div className="aff">
-          <p className="overline">Tu enlace de afiliado</p>
-          <div className="aff-row">
-            <div className="aff-url">
-              <Link2 className="w-4 h-4" />
-              <span>{supUrl}</span>
+          <p className="overline">Tus enlaces de afiliado</p>
+          {supUrl && (
+            <div className="aff-row">
+              <span className="aff-label">Tier 1 (EmpowerLink):</span>
+              <div className="aff-url">
+                <Link2 className="w-4 h-4" />
+                <span>{supUrl}</span>
+              </div>
+              <button
+                onClick={copyToClipboard}
+                className="btn-copy"
+              >
+                <Copy className="w-4 h-4" />
+                {copied ? '¡Copiado!' : 'Copiar enlace'}
+              </button>
             </div>
-            <button
-              onClick={copyToClipboard}
-              className="btn-copy"
-            >
-              <Copy className="w-4 h-4" />
-              {copied ? '¡Copiado!' : 'Copiar enlace'}
-            </button>
-          </div>
+          )}
+          {supUrlTier2 && (
+            <div className="aff-row">
+              <span className="aff-label">Tier 2 (Registro/Minuto):</span>
+              <div className="aff-url">
+                <Link2 className="w-4 h-4" />
+                <span>{supUrlTier2}</span>
+              </div>
+              <button
+                onClick={copyToClipboardTier2}
+                className="btn-copy"
+              >
+                <Copy className="w-4 h-4" />
+                {copied ? '¡Copiado!' : 'Copiar enlace'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -6075,6 +6105,7 @@ function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
 
   const recruiterAlias = user?.email?.split('@')[0] ?? user?.id?.slice(0, 8) ?? 'ref';
   const affiliateLink = `https://bypsolutionsbpo.com/aitrainer/apply?reclutador=${encodeURIComponent(recruiterAlias)}`;
+  const affiliateLinkTier2 = `https://bypsolutionsbpo.com/aitrainer/registro?reclutador=${encodeURIComponent(recruiterAlias)}`;
 
 const loadReferidos = async () => {
     if (!user?.id) return;
@@ -6111,6 +6142,11 @@ const loadReferidos = async () => {
 
   const copyAffiliate = () => {
     navigator.clipboard?.writeText(affiliateLink).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2200);
+  };
+  const copyAffiliateTier2 = () => {
+    navigator.clipboard?.writeText(affiliateLinkTier2).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2200);
   };
@@ -6165,15 +6201,27 @@ const loadReferidos = async () => {
       </header>
       </header>
 <main className="max-w-3xl mx-auto px-4 py-8 pb-28 lg:pb-16">
-        {/* ── Tu enlace de afiliado ── */}
+        {/* ── Tus enlaces de afiliado ── */}
         <div className="aff" style={{ marginBottom: 24 }}>
-          <p className="overline">Tu enlace de afiliado</p>
+          <p className="overline">Tus enlaces de afiliado</p>
           <div className="aff-row">
+            <span className="aff-label">Tier 1 (EmpowerLink):</span>
             <div className="aff-url">
               <Link2 className="w-4 h-4" style={{ stroke: 'var(--text-3)' }} />
               <span>{affiliateLink}</span>
             </div>
             <button className="btn-copy" onClick={copyAffiliate}>
+              <Copy className="w-4 h-4" />
+              {copied ? '¡Copiado!' : 'Copiar enlace'}
+            </button>
+          </div>
+          <div className="aff-row">
+            <span className="aff-label">Tier 2 (Registro/Minuto):</span>
+            <div className="aff-url">
+              <Link2 className="w-4 h-4" style={{ stroke: 'var(--text-3)' }} />
+              <span>{affiliateLinkTier2}</span>
+            </div>
+            <button className="btn-copy" onClick={copyAffiliateTier2}>
               <Copy className="w-4 h-4" />
               {copied ? '¡Copiado!' : 'Copiar enlace'}
             </button>
