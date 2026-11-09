@@ -2159,6 +2159,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | 'enRacha' | 'sinRacha' | 'sinLogin' | 'sinMeta' | null>(null);
+  const [showAllTier2, setShowAllTier2] = useState(false);
   const { leaders } = useLeaderboard();
   const {
     regularTeam,
@@ -3182,29 +3183,25 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       />
 
       {/* ── Tier 2 (TTAI API + equipo_tier2 de Supabase) ── */}
-      {!ttaiLoading && (ttaiFilas.length > 0 || tier2ExclusionSet.size > 0) && (
-        <div className="panel glass mt-4">
-          <div className="panel-head flex items-center justify-between mb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 mb-1">
-                Tier 2
-              </h3>
-              <p className="text-xs text-slate-500">
-                Datos desde partners.trainthemai.com API
-                {ttaiError ? ` · ${ttaiError}` : ''}
-                {!ttaiLoading && ttaiFilas.length === 0 && (
-                  <span className="text-xs text-slate-400 ml-2">
-                    · Sin datos TTAI disponibles
-                  </span>
-                )}
-              </p>
+      {!ttaiLoading && (ttaiFilas.length > 0 || tier2ExclusionSet.size > 0) && (() => {
+        const tier2Visible = showAllTier2 ? ttaiFilas : ttaiFilas.slice(0, 5);
+        const tier2HiddenCount = Math.max(0, ttaiFilas.length - 5);
+        return (
+          <div className="panel glass" style={{ marginTop: 16 }}>
+            <div className="tier-section-header" style={{ marginBottom: 12 }}>
+              <span className="tier-badge">Tier 2</span>
+              {ttaiFilas.length > 0 && (
+                <span className="tier-count">{ttaiFilas.length}</span>
+              )}
             </div>
-          </div>
-          <div className="space-y-2">
-            {ttaiFilas.length > 0 && ttaiFilas.map((m: TTAIMember) => {
-              const pago = pagosMapT2.get(normalizarNombre(m.nombre));
-              const faltaPago = Boolean(pago?.falta);
-              return (
+            {ttaiError && (
+              <p className="text-xs text-rose-600" style={{ marginBottom: 8 }}>{ttaiError}</p>
+            )}
+            <div className="space-y-2">
+              {tier2Visible.map((m: TTAIMember) => {
+                const pago = pagosMapT2.get(normalizarNombre(m.nombre));
+                const faltaPago = Boolean(pago?.falta);
+                return (
                 <div key={m.email} className="lead">
                   <a
                     href={podioUrl(m.nombre)}
@@ -3288,14 +3285,28 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                 </div>
               );
             })}
-            {ttaiFilas.length === 0 && tier2ExclusionSet.size > 0 && (
-              <div className="text-xs text-slate-500 px-1 py-2">
-                Sin datos de TTAI disponibles para este reclutador.
-              </div>
-            )}
+              {ttaiFilas.length === 0 && tier2ExclusionSet.size > 0 && (
+                <div className="text-xs text-slate-500 px-1 py-2">
+                  Sin datos de TTAI disponibles para este reclutador.
+                </div>
+              )}
+              {tier2HiddenCount > 0 && (
+                <div className="flex justify-center mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTier2((v) => !v)}
+                    className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
+                    aria-expanded={showAllTier2}
+                    aria-label={showAllTier2 ? 'Ver menos agentes Tier 2' : `Ver más agentes Tier 2 (${tier2HiddenCount})`}
+                  >
+                    {showAllTier2 ? 'Ver menos' : 'Ver más'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
