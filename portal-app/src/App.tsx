@@ -1287,6 +1287,7 @@ function EquipoPreview({
   pagosOk,
   estadoMap,
   ttaiFilas,
+  tier2ExclusionSet,
 }: {
   team: EquipoMember[];
   recruiterId: string;
@@ -1296,6 +1297,7 @@ function EquipoPreview({
   pagosOk: boolean;
   estadoMap: Map<string, EstadoAgente | null>;
   ttaiFilas: TTAIMember[];
+  tier2ExclusionSet: Set<string>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
@@ -1509,7 +1511,8 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  const tier2Nombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
+  const ttaiNombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
+  const tier2Nombres = new Set([...tier2ExclusionSet, ...ttaiNombres]);
   const tier1SinTier2 = sorted.filter(
     (m) => !tier2EquipoId(m) && !tier2Nombres.has(normalizarNombre(m.nombre)),
   );
@@ -2169,8 +2172,31 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
   const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
+  const [tier2ExclusionSet, setTier2ExclusionSet] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const fetchTier2Exclusion = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('equipo_tier2')
+          .select('full_name')
+          .eq('status', 'complete')
+          .eq('aprobacion_status', 'aprobado');
+        if (error) throw error;
+        const nombres = new Set(
+          (data || []).map((r: any) => normalizarNombre(r.full_name)).filter(Boolean),
+        );
+        setTier2ExclusionSet(nombres);
+      } catch (e) {
+        console.warn('[tier2] no se pudo cargar lista de exclusión:', e);
+      }
+    };
+    void fetchTier2Exclusion();
+  }, []);
+
   /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>" o nombre en equipo_tier2). */
-  const tier2Nombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
+  const ttaiNombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
+  const tier2Nombres = new Set([...tier2ExclusionSet, ...ttaiNombres]);
   const activeTier1Team = activeRegularTeam.filter(
     (m) => !tier2EquipoId(m) && !tier2Nombres.has(normalizarNombre(m.nombre)),
   );
@@ -3132,6 +3158,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
         ttaiFilas={ttaiFilas}
+        tier2ExclusionSet={tier2ExclusionSet}
       />
 
       {/* ── Tier 2 (TTAI API + equipo_tier2 de Supabase) ── */}
