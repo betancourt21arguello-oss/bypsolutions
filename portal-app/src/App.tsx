@@ -2180,7 +2180,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         const { data, error } = await supabase
           .from('equipo_tier2')
           .select('full_name, email')
-          .eq('recruiter_id', user.id)
           .eq('status', 'complete')
           .eq('aprobacion_status', 'aprobado');
         if (error) throw error;
@@ -2193,11 +2192,27 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         }
         setTier2ExclusionSet(nombres);
       } catch (e) {
-        console.warn('[tier2] no se pudo cargar lista de exclusión:', e);
+        // Fallback: probar sin filtro de recruiter_id por si RLS lo bloquea
+        try {
+          const { data: data2, error: error2 } = await supabase
+            .from('equipo_tier2')
+            .select('full_name, email');
+          if (error2) throw error2;
+          const nombres = new Set<string>();
+          for (const r of (data2 || [])) {
+            const nm = normalizarNombre(r.full_name);
+            const em = normalizarNombre(r.email);
+            if (nm) nombres.add(nm);
+            if (em) nombres.add(em);
+          }
+          setTier2ExclusionSet(nombres);
+        } catch (e2) {
+          console.warn('[tier2] no se pudo cargar lista de exclusión:', e2);
+        }
       }
     };
     void fetchTier2Exclusion();
-  }, [user.id]);
+  }, []);
 
   /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>" o nombre/email en equipo_tier2). */
   const ttaiNombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
