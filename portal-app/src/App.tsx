@@ -2179,22 +2179,27 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       try {
         const { data, error } = await supabase
           .from('equipo_tier2')
-          .select('full_name')
+          .select('full_name, email')
+          .eq('recruiter_id', user.id)
           .eq('status', 'complete')
           .eq('aprobacion_status', 'aprobado');
         if (error) throw error;
-        const nombres = new Set(
-          (data || []).map((r: any) => normalizarNombre(r.full_name)).filter(Boolean),
-        );
+        const nombres = new Set<string>();
+        for (const r of (data || [])) {
+          const nm = normalizarNombre(r.full_name);
+          const em = normalizarNombre(r.email);
+          if (nm) nombres.add(nm);
+          if (em) nombres.add(em);
+        }
         setTier2ExclusionSet(nombres);
       } catch (e) {
         console.warn('[tier2] no se pudo cargar lista de exclusión:', e);
       }
     };
     void fetchTier2Exclusion();
-  }, []);
+  }, [user.id]);
 
-  /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>" o nombre en equipo_tier2). */
+  /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>" o nombre/email en equipo_tier2). */
   const ttaiNombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
   const tier2Nombres = new Set([...tier2ExclusionSet, ...ttaiNombres]);
   const activeTier1Team = activeRegularTeam.filter(
