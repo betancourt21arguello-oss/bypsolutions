@@ -168,7 +168,6 @@ function render(d) {
   <div class="grid kpis">
     ${kpi("Horas subidas", h(t.uploaded_hours), "h", `${t.uploads || 0} clips`)}
     ${kpi("Aprobadas", h(t.accepted_hours), "h", `${h(t.pending_hours)} h en revisión`)}
-    ${kpi("Pendiente de pago", usd(sum.outstanding_usd), "", sch.next_payment_date ? "Próximo pago " + esc(sch.next_payment_date) : "")}
   </div>
   <div class="grid two">
     <div class="card"><h2>Ranking de contribuidores</h2>
