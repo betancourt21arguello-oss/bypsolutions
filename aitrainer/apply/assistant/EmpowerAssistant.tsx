@@ -20,7 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Copy, ExternalLink } from "lucide-react";
 import type { FormState } from "../types";
-import { markEmpowerlinkAccountCreated } from "../supabaseClient";
+import { markEmpowerlinkAccountCreated, updateEmpowerlinkRegistration } from "../supabaseClient";
 import { buildPrefillSummary, buildPrefillValues } from "./prefill";
 import { EJEMPLO_CONTRASENA, RESUMEN_REGLAS, explicarErrorPortal, textosDe } from "./portalCoach";
 import { useEmpowerBridge } from "./useEmpowerBridge";
@@ -96,9 +96,37 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
     setSaveError(null);
     try {
       await markEmpowerlinkAccountCreated(applicationId, emailSent);
+      // Guardar todos los campos de seguimiento de EmpowerLink. El RPC ya
+      // escribio empowerlink_account_created_at y empowerlink_email_sent_at;
+      // aqui rellenamos los campos de auditoria que el RPC no toca.
+      try {
+        await updateEmpowerlinkRegistration(applicationId, {
+          status: "ok",
+          org: org.org,
+          error: null,
+          attempts: 1,
+          emailSentAt: emailSent ? new Date().toISOString() : null,
+          accountCreatedAt: new Date().toISOString(),
+        });
+      } catch (trackErr) {
+        // El marcado critico ya ocurrio. Un fallo de tracking no debe bloquear
+        // al usuario ni impedir que vea la pantalla final.
+        console.error("updateEmpowerlinkRegistration (ok) failed:", trackErr);
+      }
       onDone({ emailSent });
     } catch (e) {
       console.error("markEmpowerlinkAccountCreated failed:", e);
+      // Intentar registrar el error de tracking aunque el RPC haya fallado.
+      try {
+        await updateEmpowerlinkRegistration(applicationId, {
+          status: "error",
+          org: org.org,
+          error: e instanceof Error ? e.message : String(e),
+          attempts: 1,
+        });
+      } catch (trackErr) {
+        console.error("updateEmpowerlinkRegistration (error) failed:", trackErr);
+      }
       // La cuenta SI se creo en EmpowerLink aunque falle nuestro registro.
       // No bloquear al usuario por eso: lo avisamos y seguimos.
       setSaveError(
@@ -125,6 +153,33 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
     const t = window.setTimeout(() => sendPrefill(), 700);
     return () => window.clearTimeout(t);
   }, [sendPrefill]);
+
+  // Marcar el inicio del registro de EmpowerLink cuando el usuario entra al
+  // asistente. Idempotente: si el componente se monta dos veces (recarga), el
+  // segundo intento puede actualizar started_at pero no duplica nada.
+  useEffect(() => {
+    if (!applicationId) return;
+    let started = false;
+    const iniciar = async () => {
+      try {
+        await updateEmpowerlinkRegistration(applicationId, {
+          status: "started",
+          org: org.org,
+          attempts: 1,
+          startedAt: new Date().toISOString(),
+        });
+        started = true;
+      } catch (e) {
+        // No bloquear la UI por un fallo de tracking de inicio.
+        console.error("updateEmpowerlinkRegistration (start) failed:", e);
+      }
+    };
+    iniciar();
+    return () => {
+      // Al desmontar, si nunca se inicio, no hacer nada. Si se inicio y el
+      // usuario se fue sin terminar, started_at queda como marca de abandono.
+    };
+  }, [applicationId, org.org]);
 
   const milestones = reachedMilestones(state.step, state.message);
   const isError = state.status === "error";

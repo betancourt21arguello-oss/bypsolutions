@@ -14,6 +14,7 @@ import {
   createMinutePending,
   invokeTier1Minute,
   associateMinute,
+  updateEmpowerlinkRegistration,
 } from "./supabaseClient";
 import { type CedulaNacionalidad, type FormState } from "./types";
 import ContractStep from "./ContractStep";
@@ -281,6 +282,13 @@ const emptyForm = (): FormState => ({
   step4_skip: false,
   step8_like_rating: null,
   step8_info_viewed: false,
+  empowerlink_registration_status: "",
+  empowerlink_registration_org: "",
+  empowerlink_registration_error: null,
+  empowerlink_registration_attempts: 0,
+  empowerlink_registration_started_at: null,
+  empowerlink_email_sent_at: null,
+  empowerlink_account_created_at: null,
   ip_address: "",
   user_agent: "",
 });
@@ -466,6 +474,20 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // beforeunload: evitar que el usuario cierre la pestaña mientras esta
+  // registrando su cuenta en EmpowerLink. Solo activo en el paso "empowerlink".
+  // Los navegadores modernos ignoran el texto personalizado y muestran el suyo
+  // propio, pero e.returnValue activa el dialogo de confirmacion.
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (step !== "empowerlink") return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [step]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

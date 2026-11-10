@@ -64,6 +64,22 @@ export interface FormState {
   /** Cuando el candidato hace click en el boton de "ver mas informacion". */
   step8_info_viewed: boolean;
 
+  // --- EmpowerLink: seguimiento del registro de cuenta ----------------------
+  /** Estado del registro: "started" | "ok" | "error". */
+  empowerlink_registration_status: string;
+  /** Codigo de organizacion de EmpowerLink. */
+  empowerlink_registration_org: string;
+  /** Mensaje de error del portal, si lo hubo. */
+  empowerlink_registration_error: string | null;
+  /** Cuantos intentos se registraron (cada vez que entra al paso). */
+  empowerlink_registration_attempts: number;
+  /** Momento en que el candidato entro al asistente de EmpowerLink. */
+  empowerlink_registration_started_at: string | null;
+  /** Momento en que el portal dijo que envio el correo de confirmacion. */
+  empowerlink_email_sent_at: string | null;
+  /** Momento en que el portal confirmo que la cuenta se creo. */
+  empowerlink_account_created_at: string | null;
+
   ip_address: string;
   user_agent: string;
 }

@@ -296,6 +296,44 @@ export async function markEmpowerlinkAccountCreated(
 }
 
 /**
+ * Actualiza los campos de seguimiento del registro de EmpowerLink en `recruits`.
+ *
+ * Es un update directo (no RPC) porque las columnas de tracking no las toca
+ * ningun RPC existente. Si RLS lo bloquea, la excepcion se propaga y quien llama
+ * decide si es fatal o no. `mark_empowerlink_account_created` (el RPC) ya
+ * escribe `empowerlink_account_created_at` y `empowerlink_email_sent_at`, así
+ * que esta funcion solo rellena los campos de auditoria que el RPC no toca.
+ *
+ * Todos los parametros son opcionales: solo se envian los que se pasan.
+ */
+export async function updateEmpowerlinkRegistration(
+  id: string,
+  payload: {
+    status?: string | null;
+    org?: string | null;
+    error?: string | null;
+    attempts?: number | null;
+    startedAt?: string | null;
+    emailSentAt?: string | null;
+    accountCreatedAt?: string | null;
+  }
+): Promise<boolean> {
+  if (!supabase) return false;
+  const updates: Record<string, any> = {};
+  if (payload.status !== undefined) updates.empowerlink_registration_status = payload.status;
+  if (payload.org !== undefined) updates.empowerlink_registration_org = payload.org;
+  if (payload.error !== undefined) updates.empowerlink_registration_error = payload.error;
+  if (payload.attempts !== undefined) updates.empowerlink_registration_attempts = payload.attempts;
+  if (payload.startedAt !== undefined) updates.empowerlink_registration_started_at = payload.startedAt;
+  if (payload.emailSentAt !== undefined) updates.empowerlink_email_sent_at = payload.emailSentAt;
+  if (payload.accountCreatedAt !== undefined) updates.empowerlink_account_created_at = payload.accountCreatedAt;
+  if (Object.keys(updates).length === 0) return true;
+  const { error } = await supabase.from("recruits").update(updates).eq("id", id);
+  if (error) throw error;
+  return true;
+}
+
+/**
  * @deprecated El registro ya no lo crea un worker en segundo plano, asi que
  * no hay nada que sondear. Se mantiene porque el panel de recruiters puede
  * seguir leyendo el estado; el formulario de apply ya no lo usa.
