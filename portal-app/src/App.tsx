@@ -318,6 +318,8 @@ interface EquipoMember {
   tiene_minute?: boolean;
   /** true para filas que vienen de equipo_tier2 (solo lectura en Global). */
   es_tier2?: boolean;
+  /** Estado de la cuenta de Minute de un recluta Tier 1 ('pending' | 'created' | 'error'). */
+  minute_status?: string | null;
 }
 
 /**
@@ -345,6 +347,34 @@ async function copiarCredencialesMinute(
   try {
     const { data, error } = await supabase.rpc('tier2_minute_credentials', {
       p_equipo_tier2_id: equipoTier2Id,
+    });
+    if (error) throw error;
+
+    const res = (data || {}) as { ok?: boolean; email?: string; password?: string; reason?: string };
+    if (!res.ok || !res.email || !res.password) {
+      return { ok: false, reason: res.reason || 'no_credentials' };
+    }
+
+    await navigator.clipboard.writeText(`Correo: ${res.email}\nContraseña: ${res.password}`);
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || 'No se pudieron copiar las credenciales de Minute' };
+  }
+}
+
+/**
+ * Pide al RPC protegido el correo y la clave de Minute de un recluta Tier 1
+ * (identificado por su `recruits.id`, que es el `participante_id` que devuelve
+ * get_equipo para filas Tier 1) y los copia al portapapeles.
+ */
+async function copiarCredencialesMinuteT1(
+  recruitId: string,
+): Promise<{ ok: boolean; reason?: string; error?: string }> {
+  if (!recruitId) return { ok: false, reason: 'no_recruit_id' };
+
+  try {
+    const { data, error } = await supabase.rpc('tier1_minute_credentials', {
+      p_recruit_id: recruitId,
     });
     if (error) throw error;
 
@@ -1369,6 +1399,27 @@ function EquipoPreview({
     showToast('Credenciales de Minute copiadas', 'success');
   }, []);
 
+  /**
+   * Copia correo + contraseña de Minute de un recluta Tier 1. La clave no viaja
+   * en get_equipo: se pide al RPC protegido en el momento del click.
+   */
+  const copyMinuteCredentialsT1 = useCallback(async (member: EquipoMember) => {
+    const res = await copiarCredencialesMinuteT1(member.participante_id!);
+    if (!res.ok) {
+      showToast(
+        res.reason === 'no_credentials'
+          ? 'Las credenciales de Minute todavía no están listas. Intenta de nuevo en unos minutos.'
+          : res.error || 'No se pudieron obtener las credenciales de Minute.',
+        'error',
+      );
+      return;
+    }
+
+    setCopiedCreds(member.nombre);
+    setTimeout(() => setCopiedCreds(null), 2200);
+    showToast('Credenciales de Minute copiadas', 'success');
+  }, []);
+
   const isStandby = (nombre: string) => standby.has(normalizarNombre(nombre));
   const toggleStandby = async (nombre: string) => {
     const clave = normalizarNombre(nombre);
@@ -1702,6 +1753,25 @@ function EquipoPreview({
                       onClick={(e) => {
                         e.preventDefault();
                         void copyMinuteCredentials(member);
+                      }}
+                      className={`chip ${copiedCreds === member.nombre ? 'green' : 'blue'} no-underline`}
+                      title={`Copiar correo y contraseña de Minute de ${nombreVisible(member.nombre)}`}
+                      aria-label={`Copiar credenciales de Minute de ${nombreVisible(member.nombre)}`}
+                    >
+                      {copiedCreds === member.nombre ? 'Credenciales copiadas' : 'Credenciales Minute'}
+                      {copiedCreds === member.nombre ? (
+                        <span className="w-3 h-3 text-[10px]">✓</span>
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                  )}
+                  {!esTier2 && member.minute_status === 'created' && member.participante_id && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        void copyMinuteCredentialsT1(member);
                       }}
                       className={`chip ${copiedCreds === member.nombre ? 'green' : 'blue'} no-underline`}
                       title={`Copiar correo y contraseña de Minute de ${nombreVisible(member.nombre)}`}

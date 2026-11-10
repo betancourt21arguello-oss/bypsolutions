@@ -308,10 +308,11 @@ function cacheRecruiterUrl(url: string | null): void {
 }
 
 export default function App() {
-  const [step, setStep] = useState<Step>(0);
+  const [step, setStepState] = useState<Step>(0);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [, setMinuteError] = useState<string | null>(null);
   const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
   const [zoomOfficeMode, setZoomOfficeMode] = useState<"write" | "select">("write");
@@ -337,6 +338,19 @@ export default function App() {
   // Confirmacion de que el correo de alta llego: lo reporta el bridge.
   const [accountCreated, setAccountCreated] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+
+  const STEP_STORAGE_KEY = "byp_apply_step";
+
+  // Persiste el paso actual en localStorage en cada cambio, para que al
+  // reabrir el formulario se retome en el mismo paso (no desde el cero).
+  const setStep = useCallback((next: Step) => {
+    setStepState(next);
+    try {
+      localStorage.setItem(STEP_STORAGE_KEY, String(next));
+    } catch {
+      /* localStorage no disponible: el paso vive solo en memoria */
+    }
+  }, [STEP_STORAGE_KEY]);
 
   // Estado del link de informacion completa antes de postular.
   const [infoLinkClicked, setInfoLinkClicked] = useState(false);
@@ -474,6 +488,32 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // Resume-on-reopen: si hay un application_id guardado y un paso previo,
+  // restaurar el paso (clamp a pasos validos) y repopular applicationIdRef
+  // para que guardarSolicitud sea idempotente. También se recupera el token
+  // de Minute para poder asociar credenciales al reabrir.
+  useEffect(() => {
+    const savedApplicationId = localStorage.getItem(applicationStorageKey);
+    const savedStep = localStorage.getItem(STEP_STORAGE_KEY);
+    if (savedApplicationId && savedStep) {
+      const n = Number(savedStep);
+      let restored: Step = 0;
+      if (n === 0) restored = 0;
+      else if (n === 1) restored = 1;
+      else if (n === 2) restored = 2;
+      else if (n === 3) restored = 3;
+      else if (n === 4) restored = 4;
+      else if (n === 5) restored = 5;
+      else if (n === 6) restored = 6;
+      else if (n === 7) restored = 7;
+      setStepState(restored);
+      applicationIdRef.current = savedApplicationId;
+      setApplicationId(savedApplicationId);
+      const savedToken = localStorage.getItem(MINUTE_STORAGE_KEY);
+      if (savedToken) setMinuteToken(savedToken);
+    }
+  }, [applicationStorageKey, STEP_STORAGE_KEY, MINUTE_STORAGE_KEY, setApplicationId, setMinuteToken, setStepState]);
 
   // beforeunload: evitar que el usuario cierre la pestaña mientras esta
   // registrando su cuenta en EmpowerLink. Solo activo en el paso "empowerlink".
@@ -733,8 +773,12 @@ export default function App() {
       /* localStorage no disponible: el token vive en memoria */
     }
 
-    await invokeTier1Minute(correo, pendiente.token);
-  }, [createMinutePending, invokeTier1Minute, HAS_SUPABASE, setMinuteToken]);
+    const resultado = await invokeTier1Minute(correo, pendiente.token);
+    if (!resultado.ok) {
+      console.error("tier1-minute fallo:", resultado.error);
+      setMinuteError(resultado.error || "No se pudo crear la cuenta de Minute.");
+    }
+  }, [createMinutePending, invokeTier1Minute, HAS_SUPABASE, setMinuteToken, setMinuteError]);
 
   /**
    * Comprueba el correo antes de crear la postulacion.
@@ -1135,7 +1179,12 @@ export default function App() {
         applicationIdRef.current = recruitId;
         setApplicationId(recruitId);
         if (minuteToken) {
-          void associateMinute(minuteToken, recruitId);
+          const assoc = await associateMinute(minuteToken, recruitId);
+          if (!assoc.ok) {
+            console.error("associateMinute (referido) fallo:", assoc.error);
+          } else if (assoc.minuteStatus !== "created") {
+            console.warn("Minute no creada (referido), recruit:", recruitId, "estado:", assoc.minuteStatus);
+          }
         }
         return true;
       }
@@ -1148,7 +1197,12 @@ export default function App() {
       applicationIdRef.current = savedId;
       setApplicationId(savedId);
       if (minuteToken) {
-        void associateMinute(minuteToken, savedId);
+        const assoc = await associateMinute(minuteToken, savedId);
+        if (!assoc.ok) {
+          console.error("associateMinute fallo:", assoc.error);
+        } else if (assoc.minuteStatus !== "created") {
+          console.warn("Minute no creada, recruit:", savedId, "estado:", assoc.minuteStatus);
+        }
       }
       return true;
     } catch (e: any) {
