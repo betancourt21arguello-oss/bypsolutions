@@ -143,7 +143,7 @@ AS $$
     r.minute_status
   FROM public.equipo_empowerlink e
   LEFT JOIN public.recruits r
-    ON r.id = e.participante_id
+    ON r.id::text = e.participante_id::text
   LEFT JOIN mes_produccion mp
     ON lower(btrim(e.nombre)) = lower(btrim(mp.nombre))
   LEFT JOIN links_agg la
@@ -191,6 +191,3 @@ AS $$
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_equipo(text) TO anon, authenticated;
-
-COMMENT ON FUNCTION public.get_equipo(text) IS
-  'Equipo del reclutador (Tier 1 + Tier 2 aprobado) con horas del mes corriente desde daily_podio (get_podio_mes). Para agentes vinculados via podio_roster_links, devuelve participante_id t2:. Devuelve minute_status del recruit (Tier 1) para el boton Credenciales Minute del portal.');
