@@ -185,6 +185,6 @@ export function checkRoster(applicationId: string, token: string) {
   return invokePartner({ action: "check", application_id: applicationId, token });
 }
 
-export function triggerApproval() {
-  return invokePartner({ action: "trigger_approval" });
+export function triggerApproval(applicationId: string, token: string) {
+  return invokePartner({ action: "trigger_approval", application_id: applicationId, token });
 }

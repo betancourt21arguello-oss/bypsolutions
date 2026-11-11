@@ -859,7 +859,7 @@ export default function RegistroApp() {
       setStep("done");
       clearStoredSession();
 
-      triggerApproval().catch(() => {});
+      triggerApproval(id, token).catch(() => {});
     } catch (e) {
       console.error("tier2_finalize failed:", e);
       mostrarError("No pudimos cerrar tu registro. Revisa tu conexión y vuelve a intentarlo.");

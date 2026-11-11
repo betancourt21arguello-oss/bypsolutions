@@ -3,7 +3,7 @@ URLs DE REFERENCIA PARA CADA MIEMBRO DEL EQUIPO
 ======================================================================
 Base: https://bypsolutionsbpo.com/aitrainer/apply
 Generado: 2026-08-25T16:52
-Total miembros del equipo: 26
+Total miembros del equipo: 27
 
 Formato: ?reclutador=<alias>&referido=<uuid>
 - reclutador: alias del supervisor/celula (redirige al portal tras registro)
@@ -94,10 +94,13 @@ Formato: ?reclutador=<alias>&referido=<uuid>
   Eliana Morena
     [sin registro en recruits - no se puede generar URL de referido]
 
+  Oliver Javier Rojas Pérez
+    https://bypsolutionsbpo.com/aitrainer/apply?reclutador=daniela&referido=c3832db9-55bf-4aa9-86a4-fb13cf057b97
+
   Yadilmar P
     https://bypsolutionsbpo.com/aitrainer/apply?reclutador=daniela&referido=8c8da551-166d-44f1-9e73-a99f15934f5b
 
 
 ======================================================================
-RESUMEN: URLs generadas: 23 | Sin registro en recruits: 3
+RESUMEN: URLs generadas: 24 | Sin registro en recruits: 3
 ======================================================================

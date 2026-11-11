@@ -4,7 +4,7 @@ URLs INDIVIDUALES DE AGENTES - Comunidad ByP Podio
 Base: https://bypsolutionsbpo.com/aitrainer/podio/
 Parámetro: ?agente=<nombre del agente>
 Generado: 2026-08-25 08:28
-Total de agentes: 26
+Total de agentes: 27
 ================================================================
 
 Podio general (sin agente):
@@ -89,5 +89,8 @@ Podio general (sin agente):
 
 26. Laura Virginia Melendez Castillo
    https://bypsolutionsbpo.com/aitrainer/podio/?agente=Laura%20Virginia%20Melendez%20Castillo
+
+27. Oliver Javier Rojas Pérez
+   https://bypsolutionsbpo.com/aitrainer/podio/?agente=Oliver%20Javier%20Rojas%20P%C3%A9rez
 
 
