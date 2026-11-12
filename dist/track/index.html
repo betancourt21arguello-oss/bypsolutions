@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Track - ByP Solutions</title>
+  <link rel="icon" type="image/x-icon" href="./favicon.ico" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .ampm-btn.active { background: #d4a017; color: #fff; }
+    .spinner { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.75s linear infinite; margin-right: 0.5rem; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen">
+  <div class="max-w-3xl mx-auto px-4 py-8">
+    <header class="mb-8">
+      <h1 class="text-2xl font-bold text-gray-900">Track de Actividad</h1>
+      <p class="text-gray-600">Registro de bloques de tiempo por agente</p>
+    </header>
+
+    <div id="toast" class="fixed top-4 right-4 bg-green-600 text-white px-4 py-3 rounded shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+      <span id="toastMsg" class="font-medium"></span>
+    </div>
+
+    <div class="bg-white rounded-xl shadow border border-gray-200 p-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Fecha</label>
+          <input type="date" id="activityDate" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Agente</label>
+          <select id="agentSelect" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 outline-none bg-white"></select>
+        </div>
+        <div class="flex items-end">
+          <button type="button" id="addBlockBtn" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-md font-medium flex items-center justify-center gap-2">
+            <span>+</span> Agregar bloque
+          </button>
+        </div>
+      </div>
+
+      <div id="blocksContainer" class="space-y-4 mb-6">
+        <!-- time blocks injected here -->
+      </div>
+
+      <div class="border-t border-gray-200 pt-6 mb-6">
+        <label class="block text-sm font-medium text-gray-700 mb-2">Descripción / Actividades</label>
+        <textarea id="activityDescription" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-yellow-500 focus:border-yellow-500 outline-none"></textarea>
+      </div>
+
+      <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
+        <div class="flex items-start gap-3">
+          <span class="text-yellow-600 font-bold mt-0.5">⏱️</span>
+          <div>
+            <p class="text-sm font-medium text-gray-800">Horas totales:</p>
+            <p class="text-2xl font-bold text-gray-900" id="totalHours">0</p>
+            <p class="text-sm text-gray-600" id="hoursReadable">0 horas</p>
+          </div>
+        </div>
+      </div>
+
+      <form id="activityForm" class="space-y-4">
+        <button type="submit" id="submitBtn" class="w-full bg-gray-900 hover:bg-gray-800 text-white px-6 py-3 rounded-md font-bold transition-colors">
+          Guardar registro
+        </button>
+      </form>
+
+      <div id="actionsCard" class="mt-6 hidden space-y-4">
+        <div id="reportPreview" class="bg-gray-100 rounded-lg p-4 text-sm text-gray-700 whitespace-pre-line border border-gray-200"></div>
+        <div class="flex gap-3">
+          <button type="button" id="copyBtn" class="flex-1 bg-gray-900 hover:bg-gray-800 text-white px-4 py-2 rounded-md font-medium transition-colors">Copiar reporte</button>
+          <button type="button" id="pdfBtn" class="flex-1 bg-yellow-600 hover:bg-yellow-700 text-white px-4 py-2 rounded-md font-medium transition-colors">Generar PDF</button>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="downloadLocalBackups('json')" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-900 px-4 py-2 rounded-md text-sm font-medium transition-colors">Descargar JSON</button>
+          <button type="button" onclick="downloadLocalBackups('csv')" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-900 px-4 py-2 rounded-md text-sm font-medium transition-colors">Descargar CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./track.js"></script>
+</body>
+</html>

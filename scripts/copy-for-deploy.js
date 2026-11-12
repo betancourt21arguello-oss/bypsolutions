@@ -3,7 +3,7 @@ import { dirname } from "path";
 import { writeApplyBuildMeta } from "./apply-build-meta.js";
 
 const copies = [
-  ["track.html", "dist/track.html"],
+  ["track/index.html", "dist/track/index.html"],
   ["invoice/index.html", "dist/invoice/index.html"],
   ["aitrainer/index.html", "dist/aitrainer/index.html"],
   ["crm/index.html", "dist/crm/index.html"],

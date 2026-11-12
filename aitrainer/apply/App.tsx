@@ -1178,6 +1178,23 @@ export default function App() {
         localStorage.setItem(applicationStorageKey, recruitId);
         applicationIdRef.current = recruitId;
         setApplicationId(recruitId);
+
+        // `create_recruit_initial` deja el reclutado en `not_requested`.
+        // `mark_empowerlink_account_created` exige `awaiting_user_form`, asi que
+        // lo ponemos aqui para que el cierre del alta desde el navegador no
+        // falle con "estado actual: not_requested".
+        try {
+          await updateEmpowerlinkRegistration(recruitId, {
+            status: "awaiting_user_form",
+            org: org.org,
+            error: null,
+            attempts: 1,
+            startedAt: new Date().toISOString(),
+          });
+        } catch (regErr) {
+          console.error("updateEmpowerlinkRegistration (referido) fallo:", regErr);
+        }
+
         if (minuteToken) {
           const assoc = await associateMinute(minuteToken, recruitId);
           if (!assoc.ok) {

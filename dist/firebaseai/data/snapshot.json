@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-11T16:22:23.876Z",
+ "generatedAt": "2026-11-12T01:35:45.907Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-11-11T16:22:23.964Z",
+   "collectedAt": "2026-11-12T01:35:45.978Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -38,6 +38,7 @@
       "resourceKey": "BJdyDTLeV946mlPfYgdfcg",
       "role": "member",
       "allowDeveloperOptions": true,
+      "partnerAgreementPages": false,
       "disabled": false,
       "orgType": "residential",
       "collectionTypes": [
@@ -56,6 +57,7 @@
       "resourceKey": "VUTNsTwbjQZdVdi3uw8wWA",
       "role": "member",
       "allowDeveloperOptions": false,
+      "partnerAgreementPages": false,
       "disabled": false,
       "orgType": "residential",
       "collectionTypes": [
@@ -74,6 +76,7 @@
       "resourceKey": "sDIreWlzaonlv8nPY0plbQ",
       "role": "member",
       "allowDeveloperOptions": false,
+      "partnerAgreementPages": false,
       "disabled": false,
       "orgType": "residential",
       "collectionTypes": [
@@ -449,7 +452,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-11T16:22:26.969Z",
+     "collectedAt": "2026-11-12T01:35:50.043Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2020,7 +2023,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-11T16:22:29.757Z",
+     "collectedAt": "2026-11-12T01:35:53.471Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -3745,7 +3748,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-11T16:22:32.383Z",
+     "collectedAt": "2026-11-12T01:35:56.399Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3855,7 +3858,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-11-11T16:22:34.723Z",
+   "collectedAt": "2026-11-12T01:35:59.432Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -3871,6 +3874,7 @@
       "resourceKey": "LatYdRGNFouRpUXatXZ6OA",
       "role": "member",
       "allowDeveloperOptions": true,
+      "partnerAgreementPages": false,
       "disabled": false,
       "orgType": "commercial",
       "collectionTypes": [
@@ -3961,7 +3965,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-11T16:22:36.761Z",
+     "collectedAt": "2026-11-12T01:36:01.788Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
