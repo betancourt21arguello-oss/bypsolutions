@@ -183,7 +183,9 @@ export default function RachaResumen({ members }: RachaResumenProps) {
             <span className="text-[9px] text-amber-700 font-mono">racha pendiente</span>
           </div>
         )}
-        {/* Total de horas rechazadas del equipo (no_aprobadas de equipo_empowerlink). */}
+        {/* Total de horas rechazadas del equipo DEL MES EN CURSO.
+            Cada agente solo ve lo que le han rechazado este mes (no el
+            acumulado general de equipo_empowerlink). */}
         {(() => {
           const rechazadasEquipo = members.reduce(
             (s, m) => s + (m.racha?.horasRechazadas ?? 0),
@@ -193,7 +195,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           return (
             <div
               className="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-center shadow-xs"
-              title="Horas rechazadas / no aprobadas del equipo esta semana"
+              title="Horas rechazadas / no aprobadas del equipo este mes"
             >
               <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-rose-700">
                 <XCircle className="w-3 h-3" /> Rechazadas
@@ -201,7 +203,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
               <span className="block text-lg font-black font-mono text-rose-800 mt-0.5">
                 {rechazadasEquipo.toFixed(1)}h
               </span>
-              <span className="text-[9px] text-rose-700 font-mono">no aprobadas</span>
+              <span className="text-[9px] text-rose-700 font-mono">rechazadas este mes</span>
             </div>
           );
         })()}

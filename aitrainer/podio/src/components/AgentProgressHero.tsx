@@ -318,15 +318,16 @@ export default function AgentProgressHero({
             </p>
           )}
 
-          {/* Horas rechazadas (no_aprobadas) de equipo_empowerlink.
-              Solo se muestra para Tier 1. Tier 2 usa el bar de la API de TTAI. */}
+          {/* Horas rechazadas (no_aprobadas) del MES EN CURSO por agente.
+              Solo se muestra para Tier 1. Tier 2 usa el bar de la API de TTAI.
+              El valor viene de daily_podio del mes corriente, no del acumulado
+              general de equipo_empowerlink. */}
           {tier !== 2 && (racha?.horasRechazadas ?? 0) > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
               <XCircle className="w-3 h-3 shrink-0 mt-px" />
               <span>
-                {(racha?.horasRechazadas ?? 0).toFixed(1)}h
-                {" rechazadas "}
-                (no aprobadas) de tu acumulado en equipo_empowerlink.
+                {(racha?.horasRechazadas ?? 0).toFixed(1)}h rechazadas
+                {" (no aprobadas) del mes en curso"}
               </span>
             </p>
           )}

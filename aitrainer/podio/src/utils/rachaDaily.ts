@@ -720,6 +720,48 @@ function horasNetas(horas: string | null | undefined, prevMonth: string | null |
 }
 
 /**
+ * Horas rechazadas (no aprobadas) del MES CORRIENTE por agente, calculadas
+ * sobre daily_podio: para cada día verificado del mes,
+ * rechazadas_del_día = horas_del_dia − horas_aprobadas_dia.
+ * Solo se suman días con `horas_aprobadas_dia` definido (filas verificadas
+ * contra la RPC), para no afirmar rechazados donde solo hay producción sin
+ * desglose. Devuelve 0 si no hay días verificados del mes para ese agente.
+ * Esto reemplaza al `no_aprobadas` acumulado de equipo_empowerlink, que es
+ * histórico general y no pertenece al mes en curso.
+ */
+export function horasRechazadasMes(
+  filas: PodioDiaRow[],
+  nombre: string,
+  mesCorrente: string
+): number {
+  const clave = normalizarNombre(nombre);
+  let total = 0;
+  for (const fila of filas || []) {
+    if (!fila || !fila.nombre || !fila.fecha) continue;
+    if (String(fila.fecha).slice(0, 7) !== mesCorrente) continue;
+    if (normalizarNombre(fila.nombre) !== clave) continue;
+    if (fila.horas_aprobadas_dia == null) continue;
+    const producidas = num(fila.horas_del_dia);
+    const aprobadas = num(fila.horas_aprobadas_dia);
+    total += Math.max(0, producidas - aprobadas);
+  }
+  return total;
+}
+
+/**
+ * Mes corriente a partir de la última fila diaria (misma lógica que App.tsx):
+ * 'YYYY-MM' de la fecha más reciente, o el mes actual si no hay filas.
+ */
+export function mesCorrenteDeFilas(filas: PodioDiaRow[]): string {
+  if (filas.length === 0) {
+    const a = new Date();
+    return `${a.getFullYear()}-${String(a.getMonth() + 1).padStart(2, "0")}`;
+  }
+  const ordenado = [...filas].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return ordenado[0].fecha.slice(0, 7);
+}
+
+/**
  * Racha de todos los miembros, indexada por el nombre EXACTO que viene en
  * equipo_empowerlink (el que usan las URLs del podio).
  */
@@ -735,9 +777,11 @@ export function construirRachaDailyMap(
   const semanas = indexarSemanal(semanalRows);
   const meses = indexarMes(mesRows);
   const mapa = new Map<string, RachaInfo>();
+  const mesCorrente = mesCorrenteDeFilas(filas);
   for (const m of members || []) {
     const clave = normalizarNombre(m.nombre);
-    const horasRechazadas = num(m.no_aprobadas);
+    // Horas rechazadas del MES CORRIENTE (no el acumulado general de no_aprobadas)
+    const horasRechazadas = horasRechazadasMes(filas, m.nombre, mesCorrente);
     const calidad = calidadMap.get(m.nombre) ?? calidadMap.get(clave) ?? null;
     mapa.set(
       m.nombre,
