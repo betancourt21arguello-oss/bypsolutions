@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  fetchComercios,
   fetchComerciosRaw,
+  filtra,
   periodos,
+  resumenDesdeRaw,
   type ComercioRow,
   type EmpresaResumen,
   type Periodo,
@@ -44,7 +45,6 @@ function MesSelector({
 }
 
 export default function ComerciosPanel() {
-  const [empresas, setEmpresas] = useState<EmpresaResumen[] | null>(null);
   const [raw, setRaw] = useState<ComercioRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<string>("mes");
@@ -52,29 +52,34 @@ export default function ComerciosPanel() {
 
   useEffect(() => {
     let vivo = true;
-    setEmpresas(null);
+    setRaw(null);
     setError(null);
 
-    Promise.all([fetchComerciosRaw(), fetchComercios(periodo)])
-      .then(([rows, resumen]) => {
+    fetchComerciosRaw()
+      .then((rows) => {
         if (!vivo) return;
         setRaw(rows);
-        setEmpresas(resumen);
         setOpciones(periodos(rows));
       })
       .catch((err) => {
         if (!vivo) return;
         setError(err.message || String(err));
-        setEmpresas([]);
+        setRaw([]);
       });
 
     return () => {
       vivo = false;
     };
-  }, [periodo]);
+  }, []);
+
+  const empresas = useMemo<EmpresaResumen[]>(() => {
+    if (!raw) return [];
+    const filtered = filtra(raw, periodo);
+    return resumenDesdeRaw(filtered);
+  }, [raw, periodo]);
 
   const totales = useMemo(() => {
-    const rows = empresas ?? [];
+    const rows = empresas;
     return {
       empresas: rows.length,
       personas: rows.reduce((s, r) => s + r.personas, 0),
@@ -82,6 +87,11 @@ export default function ComerciosPanel() {
       aprobadas: rows.reduce((s, r) => s + r.aprobadas, 0),
     };
   }, [empresas]);
+
+  const rawFiltrado = useMemo<ComercioRow[]>(() => {
+    if (!raw) return [];
+    return filtra(raw, periodo);
+  }, [raw, periodo]);
 
   if (error) {
     return (
@@ -92,7 +102,7 @@ export default function ComerciosPanel() {
     );
   }
 
-  if (!empresas) {
+  if (!raw) {
     return (
       <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500 shadow-sm">
         Cargando datos de comercios…
@@ -212,14 +222,14 @@ export default function ComerciosPanel() {
               </tr>
             </thead>
             <tbody>
-              {(raw ?? []).length === 0 ? (
+              {rawFiltrado.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-sm text-slate-500">
                     Sin filas de detalle.
                   </td>
                 </tr>
               ) : (
-                (raw ?? []).map((f) => (
+                rawFiltrado.map((f) => (
                   <tr
                     key={`${f.fecha}-${f.nombre}-${f.vista}-${f.medida}`}
                     className="border-b border-slate-100 last:border-0"

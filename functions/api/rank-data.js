@@ -74,6 +74,40 @@ const purgeCache = async (origin, types) => {
 
 const esEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
+// Unificacion de identidades de colaboradores.
+// "alejandro barber" es un alias de Alejandro Davila (ajelandro.barber@proton.me).
+// Cualquier dato que llegue bajo ese nombre se unifica bajo la identidad canonica
+// y sus metricas se suman, para que el ranking no lo duplique.
+const UNIFICACION = {
+  "alejandro barber": { nombre: "Alejandro Davila", email: "ajelandro.barber@proton.me" },
+};
+
+const normalizarNombre = (n) => String(n ?? "").trim().toLowerCase();
+
+/** Unifica contributors duplicados bajo la identidad canonica, sumando metricas. */
+const unificarContributors = (contributors) => {
+  if (!Array.isArray(contributors)) return contributors;
+  const porNombre = new Map();
+  for (const c of contributors) {
+    const canon = UNIFICACION[normalizarNombre(c.name)];
+    const nombre = canon ? canon.nombre : c.name;
+    const email = canon ? canon.email : (c.email || null);
+    const prev = porNombre.get(nombre);
+    const suma = (campo) => Number(prev[campo] || 0) + Number(c[campo] || 0);
+    if (prev) {
+      prev.accepted_hours = suma("accepted_hours");
+      prev.uploaded_hours = suma("uploaded_hours");
+      prev.pending_hours = suma("pending_hours");
+      prev.rejected_hours = suma("rejected_hours");
+      prev.uploads = suma("uploads");
+      if (!prev.email && email) prev.email = email;
+    } else {
+      porNombre.set(nombre, { ...c, nombre, email });
+    }
+  }
+  return [...porNombre.values()].map(({ nombre, ...resto }) => ({ ...resto, name: nombre }));
+};
+
 // Agregar al roster es la unica operacion de escritura del proxy, asi que se
 // protege con la misma clave de administrador que usa /rooster: RANK_TOKEN,
 // ROOSTER_TOKEN o QA_TOKEN (la primera configurada). Sin clave no se escribe.
@@ -144,7 +178,12 @@ export async function onRequestGet({ env, request }) {
     const errors = [];
     for (const name of DASHBOARD_ENDPOINTS) {
       const result = await getEndpoint(ENDPOINTS[name], key);
-      responses[name] = result.ok ? result.data : null;
+      let data = result.ok ? result.data : null;
+      // Unifica alias de colaboradores (p. ej. "alejandro barber" -> Alejandro Davila).
+      if (name === "contributors" && data && Array.isArray(data.contributors)) {
+        data = { ...data, contributors: unificarContributors(data.contributors) };
+      }
+      responses[name] = data;
       if (!result.ok) {
         errors.push({ endpoint: ENDPOINTS[name], error: result.error || `HTTP ${result.status}` });
       }

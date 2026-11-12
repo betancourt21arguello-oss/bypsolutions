@@ -11,6 +11,9 @@ const textValue = (value: unknown): string | null =>
 
 const rows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
+const COLS =
+  "fecha,nombre,vista,medida,horas_del_dia,horas_por_dia,frente_al_resto,clasificacion,empresa,empresa_id,agente_id,total_horas,promedio_14d,mejor_dia_horas,mejor_dia_fecha,dias_con_produccion,periodo_dias,periodo_total_horas,podio_comercios_asignado(supervisor_id,supervisor_nombre)";
+
 const parseComercioRow = (value: Record<string, unknown>): ComercioRow => {
   const asignado = value.podio_comercios_asignado;
   const asignadoArray = Array.isArray(asignado) ? asignado : [asignado];
@@ -77,21 +80,10 @@ export function filtra(diarios: ComercioRow[], per: string): ComercioRow[] {
   return diarios.filter((f) => (f.fecha || "").slice(0, 7) === clave);
 }
 
-export async function fetchComercios(per: string = "mes"): Promise<EmpresaResumen[]> {
-  if (!supabase) throw new Error("Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env");
-
-  const { data, error } = await supabase
-    .from("podio_comercios")
-    .select("*")
-    .order("fecha", { ascending: false });
-
-  if (error) throw error;
-
-  const allRows = rows<Record<string, unknown>>(data ?? []).map(parseComercioRow);
-  const filtered = filtra(allRows, per);
-
+/** Agrupa filas ya filtradas por periodo en resumen por empresa. */
+export function resumenDesdeRaw(rows: ComercioRow[]): EmpresaResumen[] {
   const byEmpresa = new Map<string, EmpresaResumen>();
-  for (const row of filtered) {
+  for (const row of rows) {
     const key = row.empresa || row.nombre;
     if (!byEmpresa.has(key)) {
       byEmpresa.set(key, {
@@ -125,7 +117,7 @@ export async function fetchComerciosRaw(): Promise<ComercioRow[]> {
 
   const { data, error } = await supabase
     .from("podio_comercios")
-    .select("*")
+    .select(COLS)
     .order("fecha", { ascending: false });
 
   if (error) throw error;
