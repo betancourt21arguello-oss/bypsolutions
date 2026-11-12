@@ -91,6 +91,12 @@ export function useCalidadEmpowerlink(
 
   const marcarNotificado = useCallback(async (dataId: string) => {
     if (!dataId) return;
+    // Solo supervisores y admins pueden llamar a esta RPC, comprobación previa para
+    // evitar errores de permisos innecesarios.
+    if (role !== 'supervisor' && role !== 'admin') {
+      console.warn('[calidad-empowerlink] el usuario no tiene permiso para marcar como notificado, rol:', role);
+      return;
+    }
     const anterior = calidad;
     setCalidad(calidad.filter((c) => c.data_id !== dataId));
     try {
@@ -108,7 +114,7 @@ export function useCalidadEmpowerlink(
       );
       throw e;
     }
-  }, [calidad]);
+  }, [calidad, role]);
 
   return { calidad, loading, error, marcarNotificado };
 }

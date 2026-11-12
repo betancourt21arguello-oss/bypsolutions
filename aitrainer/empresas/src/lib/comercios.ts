@@ -12,12 +12,16 @@ const textValue = (value: unknown): string | null =>
 const rows = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 
 const COLS =
-  "fecha,nombre,vista,medida,horas_del_dia,horas_por_dia,frente_al_resto,clasificacion,empresa,empresa_id,agente_id,total_horas,promedio_14d,mejor_dia_horas,mejor_dia_fecha,dias_con_produccion,periodo_dias,periodo_total_horas,podio_comercios_asignado(supervisor_id,supervisor_nombre)";
+  "fecha,nombre,vista,medida,horas_del_dia,horas_por_dia,frente_al_resto,clasificacion,empresa,empresa_id,agente_id,total_horas,promedio_14d,mejor_dia_horas,mejor_dia_fecha,dias_con_produccion,periodo_dias,periodo_total_horas";
 
-const parseComercioRow = (value: Record<string, unknown>): ComercioRow => {
-  const asignado = value.podio_comercios_asignado;
-  const asignadoArray = Array.isArray(asignado) ? asignado : [asignado];
-  const asignadoObj = asignadoArray[0] || {};
+const parseComercioRow = (
+  value: Record<string, unknown>,
+  supervisores: Map<string, { id: string | null; nombre: string | null }>,
+): ComercioRow => {
+  const sup = supervisores.get(String(value.nombre ?? "")) || {
+    id: null,
+    nombre: null,
+  };
 
   return {
     fecha: String(value.fecha ?? ""),
@@ -38,8 +42,8 @@ const parseComercioRow = (value: Record<string, unknown>): ComercioRow => {
     periodo_dias: numberValue(value.periodo_dias),
     periodo_total_horas: numberValue(value.periodo_total_horas),
     agente_id: textValue(value.agente_id),
-    supervisor_id: textValue(asignadoObj.supervisor_id),
-    supervisor_nombre: textValue(asignadoObj.supervisor_nombre),
+    supervisor_id: sup.id,
+    supervisor_nombre: sup.nombre,
   };
 };
 
@@ -80,7 +84,6 @@ export function filtra(diarios: ComercioRow[], per: string): ComercioRow[] {
   return diarios.filter((f) => (f.fecha || "").slice(0, 7) === clave);
 }
 
-/** Agrupa filas ya filtradas por periodo en resumen por empresa. */
 export function resumenDesdeRaw(rows: ComercioRow[]): EmpresaResumen[] {
   const byEmpresa = new Map<string, EmpresaResumen>();
   for (const row of rows) {
@@ -115,14 +118,32 @@ export function resumenDesdeRaw(rows: ComercioRow[]): EmpresaResumen[] {
 export async function fetchComerciosRaw(): Promise<ComercioRow[]> {
   if (!supabase) throw new Error("Faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env");
 
-  const { data, error } = await supabase
-    .from("podio_comercios")
-    .select(COLS)
-    .order("fecha", { ascending: false });
+  const [comerciosRes, asignadoRes] = await Promise.all([
+    supabase.from("podio_comercios").select(COLS).order("fecha", { ascending: false }),
+    supabase
+      .from("podio_comercios_asignado")
+      .select("nombre_comercio, supervisor_id, supervisor_nombre"),
+  ]);
 
-  if (error) throw error;
+  if (comerciosRes.error) throw comerciosRes.error;
+  if (asignadoRes.error) throw asignadoRes.error;
 
-  return rows<Record<string, unknown>>(data ?? []).map(parseComercioRow);
+  const supervisores = new Map<
+    string,
+    { id: string | null; nombre: string | null }
+  >();
+  for (const a of rows<Record<string, unknown>>(asignadoRes.data ?? [])) {
+    const nombre = String(a.nombre_comercio ?? "");
+    if (!nombre) continue;
+    supervisores.set(nombre, {
+      id: textValue(a.supervisor_id),
+      nombre: textValue(a.supervisor_nombre),
+    });
+  }
+
+  return rows<Record<string, unknown>>(comerciosRes.data ?? []).map((v) =>
+    parseComercioRow(v, supervisores),
+  );
 }
 
 export const round2 = (x: number): number => Math.round(x * 100) / 100;
