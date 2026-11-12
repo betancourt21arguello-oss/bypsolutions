@@ -53,7 +53,7 @@ function normalizeBase(b) {
 const base = normalizeBase(resolveBase());
 const email = args.email;
 const password = args.password;
-const code = args.code || 'PE8EAR5V';
+const code = args.code || '4NQ58WDW';
 
 function unwrap(err) {
   let c = err;

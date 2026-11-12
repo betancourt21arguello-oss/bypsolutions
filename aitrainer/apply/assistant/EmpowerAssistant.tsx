@@ -159,7 +159,6 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
   // segundo intento puede actualizar started_at pero no duplica nada.
   useEffect(() => {
     if (!applicationId) return;
-    let started = false;
     const iniciar = async () => {
       try {
         await updateEmpowerlinkRegistration(applicationId, {
@@ -168,7 +167,6 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
           attempts: 1,
           startedAt: new Date().toISOString(),
         });
-        started = true;
       } catch (e) {
         // No bloquear la UI por un fallo de tracking de inicio.
         console.error("updateEmpowerlinkRegistration (start) failed:", e);

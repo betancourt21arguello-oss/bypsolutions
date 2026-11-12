@@ -185,6 +185,11 @@ export interface EmailBinding {
   storedIdNumber: string | null;
   /** La postulacion hallada, o null si el correo es de otra cedula. */
   recruit: RecruitRecord | null;
+  /**
+   * Si el correo ya tiene una cuenta de EmpowerLink creada (independientemente
+   * de si la cedula coincide). Solo un timestamp: no revela PII de terceros.
+   */
+  emailHasEmpowerlinkAccount: boolean | null;
 }
 
 export async function checkEmailCedulaBinding(
@@ -197,6 +202,7 @@ export async function checkEmailCedulaBinding(
     cedulaMatches: false,
     storedIdNumber: null,
     recruit: null,
+    emailHasEmpowerlinkAccount: null,
   };
   if (!supabase) return vacio;
 
@@ -254,6 +260,7 @@ export async function checkEmailCedulaBinding(
     cedulaMatches,
     storedIdNumber: fila.stored_id_number ?? null,
     recruit,
+    emailHasEmpowerlinkAccount: fila.empowerlink_account_created_at ?? null,
   };
 }
 

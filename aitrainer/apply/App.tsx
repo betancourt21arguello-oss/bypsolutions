@@ -169,6 +169,8 @@ const I18N: Record<string, string> = {
   emailInvalid: "Escribe un correo válido.",
   emailTakenOtherCedula:
     "Ese correo ya está registrado con otra cédula. Contacta a tu supervisor para que lo revisen.",
+  emailTakenEmpowerlinkAccount:
+    "Este correo ya tiene una cuenta de EmpowerLink creada. Contacta a tu supervisor para que la revisen.",
   emailTakenSameCedula: "Ya está registrado con tu cédula. Continuamos.",
   emailFree: "Correo listo. Continuamos con tus datos.",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
@@ -874,7 +876,14 @@ export default function App() {
     }
 
     setEmailBlocked(true);
-    setEmailNotice(I18N.emailTakenOtherCedula);
+    // Si el correo ya tiene una cuenta de EmpowerLink creada (sea con esta
+    // cedula o con otra), no se puede crear un registro nuevo: se muestra error,
+    // nunca exito.
+    if (binding.emailHasEmpowerlinkAccount) {
+      setEmailNotice(I18N.emailTakenEmpowerlinkAccount);
+    } else {
+      setEmailNotice(I18N.emailTakenOtherCedula);
+    }
     setEmailBusy(false);
   }, [form.step1_email, form.step0_cedula, precargarDesde, supabase, update, crearMinuteEnBackground]);
 
@@ -1213,6 +1222,24 @@ export default function App() {
       localStorage.setItem(applicationStorageKey, savedId);
       applicationIdRef.current = savedId;
       setApplicationId(savedId);
+
+      // `submit_application` deja el recluta en 'awaiting_user_form' (si los tres
+      // consentimientos son true) o 'needs-review'. `mark_empowerlink_account_created`
+      // exige 'awaiting_user_form', asi que lo ponemos aqui para que el cierre del
+      // alta desde el navegador no falle con "estado actual: not_requested".
+      // Es idempotente: recargar y reenviar no duplica nada.
+      try {
+        await updateEmpowerlinkRegistration(savedId, {
+          status: "awaiting_user_form",
+          org: org.org,
+          error: null,
+          attempts: 1,
+          startedAt: new Date().toISOString(),
+        });
+      } catch (regErr) {
+        console.error("updateEmpowerlinkRegistration (apply) fallo:", regErr);
+      }
+
       if (minuteToken) {
         const assoc = await associateMinute(minuteToken, savedId);
         if (!assoc.ok) {

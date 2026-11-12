@@ -6,6 +6,11 @@
 /invoice/* /invoice/ 200
 
 # ---------- TRACK ----------
+# Servir assets estáticos de track (track.js, assets/...) como archivos reales.
+# Sin esto, la regla catch-all /track/* /track/ reescribe track.js al index.html
+# y el navegador recibe text/html en vez de JavaScript/CSS.
+/track/track.js /track/track.js 200
+/track/assets/* /track/assets/:splat 200
 /track/* /track/ 200
 
 # ---------- CRM PORTAL (Cliente) ----------

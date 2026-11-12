@@ -35,7 +35,13 @@ const TTAI_SYNC_SECRET = Deno.env.get("TTAI_SYNC_SECRET") || "";
 
 const MINUTE_API_BASE = (Deno.env.get("MINUTE_API_BASE") ||
   "https://minute-api-production.nicebush-c949d8c8.eastus2.azurecontainerapps.io").replace(/\/+$/, "");
-const MINUTE_REGISTER_CODE = Deno.env.get("MINUTE_REGISTER_CODE") || "PE8EAR5V";
+const MINUTE_REGISTER_CODE = Deno.env.get("MINUTE_REGISTER_CODE") || "4NQ58WDW";
+const MINUTE_REGISTER_CODE_COMMERCIAL =
+  Deno.env.get("MINUTE_REGISTER_CODE_COMMERCIAL") || "FWAQ8EY4";
+
+function minuteRegisterCode(environmentType: string | null | undefined): string {
+  return environmentType === "commercial" ? MINUTE_REGISTER_CODE_COMMERCIAL : MINUTE_REGISTER_CODE;
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -239,7 +245,7 @@ async function handleWork(req: Request) {
       const res = await httpJson(`${MINUTE_API_BASE}/api/v1/auth/web-register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, code: MINUTE_REGISTER_CODE }),
+        body: JSON.stringify({ email, password, code: minuteRegisterCode(row.environment_type) }),
       }, 15000);
 
       if (res.ok) {
@@ -432,7 +438,7 @@ async function handleManualRegister(req: Request, body: any) {
     const regRes = await httpJson(`${MINUTE_API_BASE}/api/v1/auth/web-register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, code: MINUTE_REGISTER_CODE }),
+      body: JSON.stringify({ email, password, code: minuteRegisterCode(body?.environment_type) }),
     }, 15000);
 
     if (regRes.ok) {
