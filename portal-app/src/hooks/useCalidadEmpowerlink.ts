@@ -56,14 +56,14 @@ export function useCalidadEmpowerlink(
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    // Solo supervisores ven esta sección: si no hay id ni rol de supervisor,
-    // no se lee nada y no se pinta nada.
-    if (!recruiterId || !recruiterId.trim() || (role !== 'supervisor' && role !== 'admin')) {
-      setCalidad([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
+     // Solo supervisores ven esta sección: si no hay id ni rol de supervisor,
+     // no se lee nada y no se pinta nada.
+     if (!recruiterId || !recruiterId.trim() || role !== 'supervisor') {
+       setCalidad([]);
+       setLoading(false);
+       setError(null);
+       return;
+     }
 
     setLoading(true);
     setError(null);
@@ -91,12 +91,12 @@ export function useCalidadEmpowerlink(
 
   const marcarNotificado = useCallback(async (dataId: string) => {
     if (!dataId) return;
-    // Solo supervisores y admins pueden llamar a esta RPC, comprobación previa para
-    // evitar errores de permisos innecesarios.
-    if (role !== 'supervisor' && role !== 'admin') {
-      console.warn('[calidad-empowerlink] el usuario no tiene permiso para marcar como notificado, rol:', role);
-      return;
-    }
+     // Solo supervisores y admins pueden llamar a esta RPC, comprobación previa para
+     // evitar errores de permisos innecesarios.
+     if (role !== 'supervisor') {
+       console.warn('[calidad-empowerlink] el usuario no tiene permiso para marcar como notificado, rol:', role);
+       return;
+     }
     const anterior = calidad;
     setCalidad(calidad.filter((c) => c.data_id !== dataId));
     try {

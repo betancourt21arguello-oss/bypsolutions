@@ -2028,6 +2028,8 @@ function EquipoPreview({
 }
 
 function CalidadEmpowerlinkPreview({ recruiterId, role }: { recruiterId: string; role: 'supervisor' | 'reclutador' | 'admin' | null }) {
+  // Solo visible para supervisores, no para administradores, porque la RPC solo permite supervisores notificar feedback de calidad.
+  if (role !== 'supervisor') return null;
   const { calidad, loading, error, marcarNotificado } = useCalidadEmpowerlink(
     recruiterId,
     role,
@@ -2644,48 +2646,54 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         </div>
       </div>
 
-      <div className="comisiones-panel animate-fade-in">
-        <div className="comisiones-head">
-          <div className="comisiones-title">
-            {periodoEsActual ? 'Comisiones estimadas' : `Cierre ${labelPeriodo(periodo)}`}
-          </div>
-          <label className="comisiones-sub" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            Mes:
-            <select
-              value={clavePeriodo(periodo)}
-              onChange={(e) => setPeriodo(parseClavePeriodo(e.target.value))}
-              aria-label="Seleccionar mes"
-              style={{ background: 'transparent', border: '1px solid currentColor', borderRadius: 6, padding: '2px 6px' }}
-            >
-              {periodos.map((p, i) => (
-                <option key={clavePeriodo(p)} value={clavePeriodo(p)}>
-                  {labelPeriodo(p)}{i === 0 ? ' (en curso)' : ''}
-                </option>
-              ))}
-            </select>
-            {comisionLoading && <span>Cargando…</span>}
-          </label>
-        </div>
-        {comisionError && (
-          <p className="text-sm text-rose-600">No se pudo cargar el histórico: {comisionError}</p>
-        )}
-        <div className="comisiones-grid">
-          <div className="comision-item">
-            <div className="label">Residencial</div>
-            <div className="monto">{comisionLoading ? '—' : `$${comisionRes.monto.toFixed(2)}`}</div>
-            <div className="detalle">
-              {comisionLoading
-                ? 'Cargando…'
-                : `${comisionRes.horas.toFixed(2)} h × $0.30`}
-            </div>
-          </div>
-          <div className="comision-item">
-            <div className="label">Comercial</div>
-            <div className="monto">{comisionLoading ? '—' : `$${comisionCom.monto.toFixed(2)}`}</div>
-            <div className="detalle">{comisionLoading ? 'Cargando…' : `${comisionCom.horas.toFixed(2)} h × $0.70 (desde la hora 1)`}</div>
-          </div>
-        </div>
-      </div>
+       <div className="comisiones-panel animate-fade-in">
+         <div className="comisiones-head">
+           <div className="comisiones-title">
+             {periodoEsActual ? 'Comisiones estimadas' : `Cierre ${labelPeriodo(periodo)}`}
+           </div>
+           <label className="comisiones-sub" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+             Mes:
+             <select
+               value={clavePeriodo(periodo)}
+               onChange={(e) => setPeriodo(parseClavePeriodo(e.target.value))}
+               aria-label="Seleccionar mes"
+               style={{ background: 'transparent', border: '1px solid currentColor', borderRadius: 6, padding: '2px 6px' }}
+             >
+               {periodos.map((p, i) => (
+                 <option key={clavePeriodo(p)} value={clavePeriodo(p)}>
+                   {labelPeriodo(p)}{i === 0 ? ' (en curso)' : ''}
+                 </option>
+               ))}
+             </select>
+             {comisionLoading && <span>Cargando…</span>}
+           </label>
+         </div>
+         {comisionError && (
+           <p className="text-sm text-rose-600">No se pudo cargar el histórico: {comisionError}</p>
+         )}
+         <div className="comisiones-grid">
+           <div className="comision-item">
+             <div className="label">Residencial</div>
+             <div className="monto">{comisionLoading ? '—' : `$${comisionRes.monto.toFixed(2)}`}</div>
+             <div className="detalle">
+               {comisionLoading
+                 ? 'Cargando…'
+                 : `${comisionRes.horas.toFixed(2)} h × $0.30`}
+             </div>
+           </div>
+           <div className="comision-item">
+             <div className="label">Comercial</div>
+             <div className="monto">
+               {comisionLoading ? '—' : `$${(asesoresAsignados.reduce((s, m) => s + (Number(m.horas_mes) || 0), 0) * 0.70).toFixed(2)}`}
+             </div>
+             <div className="detalle">
+               {comisionLoading
+                 ? 'Cargando…'
+                 : `${asesoresAsignados.reduce((s, m) => s + (Number(m.horas_mes) || 0), 0).toFixed(2)} h × $0.70 cada hora (desde la hora 1)`}
+             </div>
+           </div>
+         </div>
+       </div>
 
       {activeRegularTeam.length > 0 && hasFlags && (
         <div className="status-banner glass animate-fade-in">
@@ -3380,70 +3388,58 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
-      {asesoresAsignados.length > 0 && (
-        <div className="panel glass">
-          <div className="panel-head">
-            <h3>Asesores Comerciales activos</h3>
-            <span className="text-xs font-medium px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
-              {asesoresAsignados.length} activos
-            </span>
-            <a
-              href="https://bypsolutionsbpo.com/aitrainer/podio/empresas/"
-              className="text-xs font-medium text-rose-400 hover:text-rose-300 underline underline-offset-4"
-              title="Abrir Podio Empresas"
-            >
-              Podio Empresas →
-            </a>
-          </div>
-          <div>
-          {asesoresAsignados.map((member, idx) => {
-            const horasHoy = Number(member.horas_del_dia) || 0;
-            const horasMes = Number(member.horas_mes ?? member.total_horas) || 0;
-            const promedioDia = Number(member.promedio_14d) || 0;
-            const ajusteMinutos = Number(member.ajuste_manual_minutos) || 0;
-            const empresaTotal = Number(member.empresa_total_horas) || 0;
-            const empresaAgentes = Number(member.empresa_agentes) || 1;
-            const bonoUsd = Number(member.bono_usd) || 0;
-            const bonoCalifica = Boolean(member.bono_califica);
-            const haLogueadoHoy = horasHoy > 0;
-            return (
-              <div key={member.nombre_comercio} className="lead">
-                <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>AC</div>
-                <div className="meta">
-                  <button
-                    type="button"
-                    onClick={() => setComercioAbierto(member)}
-                    className="comercio-link"
-                    title={`Ver detalles de ${member.nombre_comercio}`}
-                  >
-                    {member.nombre_comercio}
-                  </button>
-                  <span>
-                    {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'}
-                    · {periodoEsActual ? 'mes' : labelPeriodo(periodo)} {horasMes.toFixed(2)} h
-                    {ajusteMinutos > 0 ? ` · +${ajusteMinutos.toFixed(0)} min` : ''}
-                    · promedio {promedioDia.toFixed(2)} h/día
-                  </span>
-                  {empresaAgentes > 1 && (
-                    <span>
-                      Empresa {member.empresa ?? '—'}: {empresaTotal.toFixed(2)} h
-                      {bonoCalifica ? ` · bono $${bonoUsd.toFixed(2)}` : ''}
-                    </span>
-                  )}
-                  <span className={`chip ${haLogueadoHoy ? 'green' : 'rose'}`}>
-                    {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-          </div>
-        </div>
-      )}
+       {asesoresAsignados.length > 0 && (
+         <div className="panel glass">
+           <div className="panel-head">
+             <h3>Asesores Comerciales activos</h3>
+             <span className="text-xs font-medium px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+               {asesoresAsignados.length} activos
+             </span>
+             <a
+               href="https://bypsolutionsbpo.com/aitrainer/podio/empresas/"
+               className="text-xs font-medium text-rose-500 hover:text-rose-600 hover:underline"
+               title="Abrir Podio Empresas"
+             >
+               Podio Empresas →
+             </a>
+           </div>
+           <div className="space-y-1.5">
+             {asesoresAsignados.map((member, idx) => {
+               const horasHoy = Number(member.horas_del_dia) || 0;
+               const horasMes = Number(member.horas_mes ?? member.total_horas) || 0;
+               const promedioDia = Number(member.promedio_14d) || 0;
+               const haLogueadoHoy = horasHoy > 0;
+               return (
+                 <div key={member.nombre_comercio} className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-slate-100 bg-white hover:bg-slate-50 transition-colors">
+                   <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl font-bold text-sm ${String.fromCharCode(97 + (idx % 4))}`}>
+                     AC
+                   </div>
+                   <div className="min-w-0 flex-1">
+                     <button
+                       type="button"
+                       onClick={() => setComercioAbierto(member)}
+                       className="font-semibold text-slate-900 hover:text-blue-600 transition-colors text-left"
+                       title={`Ver detalles de ${member.nombre_comercio}`}
+                     >
+                       {member.nombre_comercio}
+                     </button>
+                     <p className="text-[12px] text-slate-500 mt-0.5">
+                       {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'} · mes {horasMes.toFixed(2)} h · promedio {promedioDia.toFixed(2)} h/día
+                     </p>
+                   </div>
+                   <span className={`chip shrink-0 px-3 py-1 text-xs font-medium rounded-full ${haLogueadoHoy ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'}`}>
+                     {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
+                   </span>
+                 </div>
+               );
+             })}
+           </div>
+         </div>
+       )}
 
       {/* Micro-dashboard de referidos: nombre del referido + horas del mes +
-          estado del bono ($0.70/h sobre 51 h). */}
-      <ReferralBonusDashboard rows={bonusReferidos} />
+          estado del bono ($0.70/h sobre 51 h). Solo visible para administradores. */}
+      {(role === 'admin') && <ReferralBonusDashboard rows={bonusReferidos} />}
 
       {(error || teamError || asesoresError) && (
         <div className="bg-rose-50 border border-rose-100 rounded-xl p-4">
