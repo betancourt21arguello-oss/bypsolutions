@@ -6,7 +6,10 @@
 /invoice/* /invoice/ 200
 
 # ---------- TRACK ----------
-/track/* /track/ 200
+/track /track.html 200
+/track/ /track.html 200
+/track/track.js /track/track.js 200
+/track/* /track.html 200
 
 # ---------- CRM PORTAL (Cliente) ----------
 /crm/* /crm/ 200

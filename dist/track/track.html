@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ByP Solutions — Activity Tracker</title>
+  <link rel="icon" href="https://bypsolutionsbpo.com/img/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f7faff;
+      --glass: rgba(255,255,255,0.78);
+      --text: #181e2e;
+      --muted: #6b7a99;
+      --border: rgba(148,163,184,0.35);
+      --indigo: #6366f1;
+      --aqua: #7dd3fc;
+      --lilac: #c4b5fd;
+      --gold: #d4a017;
+      --green: #22c55e;
+      --rose: #fb7185;
+      --gold-soft: #fef3c7;
+      --gold-border: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      padding: 20px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px;
+      box-shadow: 0 20px 60px rgba(99,102,241,0.1);
+      backdrop-filter: blur(14px);
+      margin-bottom: 20px;
+    }
+    .logo {
+      height: 48px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-weight: 900;
+      font-size: 24px;
+      margin-bottom: 4px;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+    input, select, textarea {
+      width: 100%;
+      height: 44px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.86);
+      padding: 0 14px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    textarea {
+      height: 100px;
+      resize: vertical;
+      padding: 12px 14px;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--aqua);
+      box-shadow: 0 0 0 4px rgba(125,211,252,0.18);
+    }
+    .btn {
+      width: 100%;
+      height: 48px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--aqua), var(--lilac));
+      color: #1e1b4b;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      font-family: inherit;
+      margin-top: 8px;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(96,165,250,.22);
+    }
+    .btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold), #fbbf24);
+      color: #1a2b5e;
+    }
+    .btn-gold:hover:not(:disabled) {
+      box-shadow: 0 10px 26px rgba(212,160,23,.22);
+    }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: rgba(255,255,255,0.9);
+    }
+    .error {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(251,113,133,0.12);
+      border: 1px solid rgba(251,113,133,0.25);
+      color: #9f1239;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .error.show { display: block; }
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      background: #1a2b5e;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(26,43,94,0.25);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: transform .3s, opacity .3s;
+      z-index: 1000;
+    }
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .time-block {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      background: rgba(255,255,255,0.6);
+      position: relative;
+    }
+    .remove-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.8);
+      color: var(--muted);
+      font-size: 14px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .remove-btn:hover {
+      background: #fff;
+      color: var(--rose);
+      border-color: var(--rose);
+    }
+    .time-block-header {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 12px;
+    }
+    .time-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .time-num {
+      width: 72px;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: rgba(255,255,255,0.9);
+      padding: 0 8px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text);
+    }
+    .time-colon {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .ampm-toggle {
+      display: flex;
+      gap: 4px;
+      margin-left: 4px;
+    }
+    .ampm-btn {
+      width: 48px;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255,255,255,0.7);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .ampm-btn.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #1a2b5e;
+    }
+    .ampm-btn:not(.active):hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .hours-display {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 20px;
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-border);
+      border-radius: 16px;
+      margin-top: 16px;
+    }
+    .hours-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .hours-value {
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--gold);
+      font-family: 'Inter', sans-serif;
+    }
+    .hours-readable {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .actions-card {
+      display: none;
+    }
+    .actions-card.show {
+      display: block;
+    }
+    .report-preview {
+      width: 100%;
+      min-height: 200px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.9);
+      padding: 16px;
+      font-family: 'Monospace', monospace;
+      font-size: 12px;
+      color: var(--text);
+      margin-bottom: 12px;
+      white-space: pre-wrap;
+    }
+    .actions-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hidden { display: none !important; }
+    .agent-disabled {
+      opacity: 0.85;
+      background: rgba(255,255,255,0.5);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <img src="https://bypsolutionsbpo.com/img/logo.png" alt="ByP Solutions" class="logo" />
+      <h1>Activity Tracker</h1>
+      <p class="sub">Registra tus bloques de tiempo y genera el reporte EoD</p>
+
+      <form id="activityForm" autocomplete="off">
+        <div class="form-row">
+          <div>
+            <label class="field-label" for="activityDate">Fecha</label>
+            <input id="activityDate" type="date" required />
+          </div>
+          <div>
+            <label class="field-label" for="agentSelect">Agente</label>
+            <select id="agentSelect" required>
+              <option value="">Selecciona un agente</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="field-label" for="activityDescription">Descripción de actividades</label>
+        <textarea id="activityDescription" placeholder="Describe qué hiciste hoy..." required></textarea>
+
+        <div id="blocksContainer"></div>
+
+        <button type="button" class="btn btn-outline" id="addBlockBtn">+ Añadir bloque de tiempo</button>
+
+        <div class="hours-display">
+          <span class="hours-label">Total</span>
+          <span class="hours-value" id="totalHours">0.0</span>
+          <span class="hours-readable" id="hoursReadable">0 horas</span>
+        </div>
+
+        <button type="submit" class="btn btn-gold" id="submitBtn">Guardar y generar reporte</button>
+        <div id="error" class="error"></div>
+      </form>
+    </div>
+
+    <div class="card actions-card" id="actionsCard">
+      <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 16px;">Reporte generado</h2>
+      <div class="report-preview" id="reportPreview"></div>
+      <div class="actions-row">
+        <button type="button" class="btn" id="copyBtn">Copiar reporte</button>
+        <button type="button" class="btn btn-outline" id="pdfBtn">Generar PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="alert" aria-live="polite">
+    <span id="toastMsg"></span>
+  </div>
+
+  <script type="module" src="/track/track.js"></script>
+</body>
+</html>
