@@ -1095,8 +1095,6 @@ export default function App() {
    * @returns `true` si hay un id utilizable (nuevo o ya existente).
    */
   const guardarSolicitud = useCallback(async (): Promise<boolean> => {
-    if (applicationIdRef.current) return true;
-
     setSubmitting(true);
     setError(null);
 
@@ -1140,78 +1138,92 @@ export default function App() {
     const tieneReferido = Boolean(form.step2_recruiter_id || form.step2_refer_id);
 
     try {
+      let recruitId: string | null = null;
+
       if (tieneReferido) {
         const [nac, num] = cedulaCanonical.split("-");
         const q = new URLSearchParams(window.location.search);
         const reclutador = q.get("reclutador") || null;
 
-        const recruitId = await createRecruitInitial({
-          nacionalidad: (nac ?? "") as "V" | "E",
-          cedula: num ?? "",
-          email: form.step2_email.trim() || form.step1_email,
-          recruiter_id: form.step2_recruiter_id || null,
-          referido: form.step2_refer_id || null,
-          reclutador,
-        });
+        // Si ya hay un applicationId, solo actualizar los datos personales
+        // (el alta de EmpowerLink y Minute se dispara tras la aprobacion).
+        if (applicationIdRef.current) {
+          await updateRecruitPersonalData(applicationIdRef.current, {
+            full_name: form.step2_full_name,
+            birth_date: form.step2_birth_date,
+            adult_confirmed: form.step2_adult_confirmed,
+            address: form.step2_address,
+            estado: form.step2_estado,
+            municipio: form.step2_municipio,
+            parroquia: form.step2_parroquia,
+            zoom_office: form.step2_zoom_office,
+            environment_type: "domestic",
+            business_name: form.step2_business_name || null,
+            whatsapp: form.step2_whatsapp,
+            referred_by: form.step2_referred_by || null,
+            refer_id: form.step2_refer_id || null,
+            device_brand: form.step0_device_brand,
+            detected_device_model: form.step0_detected_model,
+            device_platform: form.step0_device_platform,
+            device_detection_source: form.step0_device_source,
+            device_verification: form.step0_device_verification,
+            phone_model: form.step0_phone_model,
+            ip_address: form.ip_address,
+            user_agent: form.user_agent,
+            empowerlink_consent_accepted: form.step2_consent_accepted,
+            empowerlink_commitment_accepted: form.step2_commitment_accepted,
+          });
+          recruitId = applicationIdRef.current;
+        } else {
+          recruitId = await createRecruitInitial({
+            nacionalidad: (nac ?? "") as "V" | "E",
+            cedula: num ?? "",
+            email: form.step2_email.trim() || form.step1_email,
+            recruiter_id: form.step2_recruiter_id || null,
+            referido: form.step2_refer_id || null,
+            reclutador,
+          });
 
-        if (!recruitId) {
-          throw new Error("No se pudo crear el registro de referido.");
+          if (!recruitId) {
+            throw new Error("No se pudo crear el registro de referido.");
+          }
+
+          await updateRecruitPersonalData(recruitId, {
+            full_name: form.step2_full_name,
+            birth_date: form.step2_birth_date,
+            adult_confirmed: form.step2_adult_confirmed,
+            address: form.step2_address,
+            estado: form.step2_estado,
+            municipio: form.step2_municipio,
+            parroquia: form.step2_parroquia,
+            zoom_office: form.step2_zoom_office,
+            environment_type: "domestic",
+            business_name: form.step2_business_name || null,
+            whatsapp: form.step2_whatsapp,
+            referred_by: form.step2_referred_by || null,
+            refer_id: form.step2_refer_id || null,
+            device_brand: form.step0_device_brand,
+            detected_device_model: form.step0_detected_model,
+            device_platform: form.step0_device_platform,
+            device_detection_source: form.step0_device_source,
+            device_verification: form.step0_device_verification,
+            phone_model: form.step0_phone_model,
+            ip_address: form.ip_address,
+            user_agent: form.user_agent,
+            empowerlink_consent_accepted: form.step2_consent_accepted,
+            empowerlink_commitment_accepted: form.step2_commitment_accepted,
+          });
         }
-
-        await updateRecruitPersonalData(recruitId, {
-          full_name: form.step2_full_name,
-          birth_date: form.step2_birth_date,
-          adult_confirmed: form.step2_adult_confirmed,
-          address: form.step2_address,
-          estado: form.step2_estado,
-          municipio: form.step2_municipio,
-          parroquia: form.step2_parroquia,
-          zoom_office: form.step2_zoom_office,
-          environment_type: "domestic",
-          business_name: form.step2_business_name || null,
-          whatsapp: form.step2_whatsapp,
-          referred_by: form.step2_referred_by || null,
-          refer_id: form.step2_refer_id || null,
-          device_brand: form.step0_device_brand,
-          detected_device_model: form.step0_detected_model,
-          device_platform: form.step0_device_platform,
-          device_detection_source: form.step0_device_source,
-          device_verification: form.step0_device_verification,
-          phone_model: form.step0_phone_model,
-          ip_address: form.ip_address,
-          user_agent: form.user_agent,
-          empowerlink_consent_accepted: form.step2_consent_accepted,
-          empowerlink_commitment_accepted: form.step2_commitment_accepted,
-        });
 
         localStorage.setItem(applicationStorageKey, recruitId);
         applicationIdRef.current = recruitId;
         setApplicationId(recruitId);
+        return true;
+      }
 
-        // `create_recruit_initial` deja el reclutado en `not_requested`.
-        // `mark_empowerlink_account_created` exige `awaiting_user_form`, asi que
-        // lo ponemos aqui para que el cierre del alta desde el navegador no
-        // falle con "estado actual: not_requested".
-        try {
-          await updateEmpowerlinkRegistration(recruitId, {
-            status: "awaiting_user_form",
-            org: org.org,
-            error: null,
-            attempts: 1,
-            startedAt: new Date().toISOString(),
-          });
-        } catch (regErr) {
-          console.error("updateEmpowerlinkRegistration (referido) fallo:", regErr);
-        }
-
-        if (minuteToken) {
-          const assoc = await associateMinute(minuteToken, recruitId);
-          if (!assoc.ok) {
-            console.error("associateMinute (referido) fallo:", assoc.error);
-          } else if (assoc.minuteStatus !== "created") {
-            console.warn("Minute no creada (referido), recruit:", recruitId, "estado:", assoc.minuteStatus);
-          }
-        }
+      // Si ya existe applicationId (no-referido), solo actualizar datos.
+      if (applicationIdRef.current) {
+        await saveApplication(payload);
         return true;
       }
 
