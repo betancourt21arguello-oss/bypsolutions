@@ -15,11 +15,13 @@ function headers(): HeadersInit {
   return { Authorization: `Bearer ${key}` };
 }
 
-async function ttGet(path: string, email?: string): Promise<unknown> {
+async function ttGet(path: string, extra: Record<string, string> = {}): Promise<unknown> {
   const key = apiKey();
   if (!key) throw new Error("Falta VITE_TTAI_API_KEY");
   const url = new URL(`${BASE_URL}${path}`);
-  if (email) url.searchParams.set("email", email);
+  for (const [k, v] of Object.entries(extra)) {
+    if (v) url.searchParams.set(k, v);
+  }
   const res = await fetch(url.toString(), {
     headers: headers(),
     cache: "no-store",
@@ -28,19 +30,46 @@ async function ttGet(path: string, email?: string): Promise<unknown> {
   return res.json();
 }
 
+export interface TtapiContributorTotals {
+  accepted: number;
+  pending: number;
+  rejected: number;
+}
+
+export interface TtapiRejectedEntry {
+  clips: TtapiRejectedClip[];
+  feedback_rejected: string | null;
+}
+
+export interface TtapiDailySnapshot {
+  date: string;
+  email: string;
+  approved_hours: number;
+  submitted_hours: number;
+  cumulative_uploaded_hours: number;
+  cumulative_accepted_hours: number;
+  residential_approved_hours: number | null;
+  commercial_approved_hours: number | null;
+  pending_hours: number;
+  rejected_hours: number;
+  uploads: number;
+}
+
+export interface TtapiWeekApproved {
+  /** Horas aprobadas (delta) en la semana ISO en curso. */
+  semanaEnCurso: number;
+  /** Horas aprobadas (delta) en la semana ISO anterior. */
+  semanaPasada: number;
+}
+
 /**
  * Trae los totales de contribuyentes del API de TTAI y devuelve un mapa
- * email (lowercase) -> {accepted, pending, rejected, total}.
- * Se llama una sola vez para todo el equipo (sin filtro de email) para no
- * disparar una petición por agente.
+ * email (lowercase) -> {accepted, pending, rejected}.
  */
 export async function fetchTtapiContributorsMap(): Promise<
-  Map<string, { accepted: number; pending: number; rejected: number }>
+  Map<string, TtapiContributorTotals>
 > {
-  const map = new Map<
-    string,
-    { accepted: number; pending: number; rejected: number }
-  >();
+  const map = new Map<string, TtapiContributorTotals>();
   try {
     const data: any = await ttGet("/contributors");
     const contributors: any[] = data?.contributors ?? [];
@@ -61,28 +90,19 @@ export async function fetchTtapiContributorsMap(): Promise<
 
 /**
  * Trae los clips rechazados del API de TTAI y devuelve un mapa
- * email (lowercase) -> {clips: TtapiRejectedClip[], feedback: string | null}.
+ * email (lowercase) -> {clips, feedback_rejected}.
  */
 export async function fetchTtapiRejectedMap(): Promise<
-  Map<
-    string,
-    { clips: TtapiRejectedClip[]; feedback_rejected: string | null }
-  >
+  Map<string, TtapiRejectedEntry>
 > {
-  const map = new Map<
-    string,
-    { clips: TtapiRejectedClip[]; feedback_rejected: string | null }
-  >();
+  const map = new Map<string, TtapiRejectedEntry>();
   try {
     const data: any = await ttGet("/rejected-recordings");
     const recordings: any[] = data?.recordings ?? [];
     for (const r of recordings) {
       const email = String(r.email || "").trim().toLowerCase();
       if (!email) continue;
-      const entry = map.get(email) || {
-        clips: [],
-        feedback_rejected: null,
-      };
+      const entry = map.get(email) || { clips: [], feedback_rejected: null };
       entry.clips.push({
         recording_id: String(r.recording_id || ""),
         file_name: String(r.file_name || ""),
@@ -114,9 +134,112 @@ export async function fetchTtapiRejectedMap(): Promise<
 }
 
 /**
- * Adjunta los datos del API de TTAI a cada miembro Tier 2 del array `members`.
- * Los miembros sin email o que no aparecen en el API quedan con ttapi = null.
- * No modifica miembros Tier 1.
+ * Trae los snapshots diarios de un contribuyente (email).
+ * Con `from`/`to` (YYYY-MM-DD) se limita el rango; sin ellos, los últimos 30 días
+ * (historia completa cuando se indica email, según la documentación de TTAI).
+ */
+export async function fetchTtapiDailySnapshots(
+  email: string,
+  from?: string,
+  to?: string
+): Promise<TtapiDailySnapshot[]> {
+  try {
+    const data: any = await ttGet("/contributors/daily", {
+      email,
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    });
+    return (data?.snapshots ?? []).map((s: any) => ({
+      date: String(s.date || ""),
+      email: String(s.email || ""),
+      approved_hours: Number(s.approved_hours ?? 0) || 0,
+      submitted_hours: Number(s.submitted_hours ?? 0) || 0,
+      cumulative_uploaded_hours: Number(s.cumulative_uploaded_hours ?? 0) || 0,
+      cumulative_accepted_hours: Number(s.cumulative_accepted_hours ?? 0) || 0,
+      residential_approved_hours:
+        s.residential_approved_hours != null
+          ? Number(s.residential_approved_hours)
+          : null,
+      commercial_approved_hours:
+        s.commercial_approved_hours != null
+          ? Number(s.commercial_approved_hours)
+          : null,
+      pending_hours: Number(s.pending_hours ?? 0) || 0,
+      rejected_hours: Number(s.rejected_hours ?? 0) || 0,
+      uploads: Number(s.uploads ?? 0) || 0,
+    }));
+  } catch (e) {
+    console.warn("[ttapi] daily no disponible:", e);
+    return [];
+  }
+}
+
+function addDays(date: Date, days: number): Date {
+  const d = new Date(date);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d;
+}
+
+/**
+ * Clave de semana ISO (YYYY-Www), lunes=primer día.
+ */
+function isoWeekKey(date: Date): string {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7; // lunes=1 … domingo=7
+  d.setUTCDate(d.getUTCDate() + 4 - day); // jueves de esta semana
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(
+    ((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7
+  );
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+}
+
+function formatDateYMD(date: Date): string {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Resume las horas aprobadas (delta) del contribuyente en la semana ISO en curso
+ * y en la semana ISO anterior, a partir de sus snapshots diarios.
+ */
+export function summarizeWeeks(
+  snapshots: TtapiDailySnapshot[]
+): TtapiWeekApproved {
+  const now = new Date();
+  const currentKey = isoWeekKey(now);
+  const prevKey = isoWeekKey(addDays(now, -7));
+  let current = 0;
+  let previous = 0;
+  for (const s of snapshots) {
+    if (!s.date) continue;
+    const d = new Date(s.date + "T00:00:00Z");
+    const key = isoWeekKey(d);
+    if (key === currentKey) current += s.approved_hours;
+    else if (key === prevKey) previous += s.approved_hours;
+  }
+  return { semanaEnCurso: current, semanaPasada: previous };
+}
+
+/**
+ * Horas aprobadas (delta) de la semana en curso y la pasada para un email.
+ * Pide snapshots de las últimas ~45 días para cubrir ambas semanas.
+ */
+export async function fetchTtapiWeekApproved(
+  email: string
+): Promise<TtapiWeekApproved> {
+  const now = new Date();
+  const from = formatDateYMD(addDays(now, -45));
+  const to = formatDateYMD(now);
+  const snaps = await fetchTtapiDailySnapshots(email, from, to);
+  return summarizeWeeks(snaps);
+}
+
+/**
+ * Adjunta los datos del API de TTAI a cada miembro Tier 2 del array `members`:
+ * totales (accepted/pending/rejected), clips rechazados, feedback y las horas
+ * aprobadas de la semana en curso y la pasada. No modifica miembros Tier 1.
  */
 export async function attachTtapiToMembers(
   members: EquipoMember[]
@@ -126,23 +249,34 @@ export async function attachTtapiToMembers(
     fetchTtapiRejectedMap(),
   ]);
 
+  const tier2Emails = members
+    .filter((m) => m.tier === 2 && m.email)
+    .map((m) => String(m.email).trim().toLowerCase());
+
+  const weeklyMap = new Map<string, TtapiWeekApproved>();
+  await Promise.all(
+    tier2Emails.map(async (email) => {
+      weeklyMap.set(email, await fetchTtapiWeekApproved(email));
+    })
+  );
+
   return members.map((m) => {
     if (m.tier !== 2) return m;
     const email = String(m.email || "").trim().toLowerCase();
     if (!email) return m;
     const c = contribMap.get(email);
     const r = rejectedMap.get(email);
-    if (!c && !r) return m;
-    const accepted = c?.accepted ?? 0;
-    const pending = c?.pending ?? 0;
-    const rejected = c?.rejected ?? 0;
+    const w = weeklyMap.get(email);
+    if (!c && !r && !w) return m;
     return {
       ...m,
       ttapi: {
-        accepted_hours: accepted,
-        pending_hours: pending,
-        rejected_hours: rejected,
-        total_hours: accepted + pending + rejected,
+        accepted_hours: c?.accepted ?? 0,
+        pending_hours: c?.pending ?? 0,
+        rejected_hours: c?.rejected ?? 0,
+        total_hours: (c?.accepted ?? 0) + (c?.pending ?? 0) + (c?.rejected ?? 0),
+        semanaEnCurso: w?.semanaEnCurso ?? 0,
+        semanaPasada: w?.semanaPasada ?? 0,
         rejected_clips: r?.clips ?? [],
         feedback_rejected: r?.feedback_rejected ?? null,
       },

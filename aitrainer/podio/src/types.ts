@@ -55,6 +55,10 @@ export interface EquipoMember {
     pending_hours: number;
     rejected_hours: number;
     total_hours: number;
+    /** Horas aprobadas (delta del API) en la semana ISO en curso. */
+    semanaEnCurso: number;
+    /** Horas aprobadas (delta del API) en la semana ISO anterior. */
+    semanaPasada: number;
     rejected_clips: TtapiRejectedClip[];
     feedback_rejected: string | null;
   } | null;

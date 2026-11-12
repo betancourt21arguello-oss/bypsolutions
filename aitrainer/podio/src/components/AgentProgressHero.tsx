@@ -146,6 +146,26 @@ export default function AgentProgressHero({
               </span>
             )}
           </div>
+          {/* Horas aprobadas de la API (semana en curso / semana pasada) — solo Tier 2. */}
+          {tier === 2 && member.ttapi && (
+            <div className="flex items-center gap-3 mt-1.5 text-[10px] font-mono font-bold">
+              <span className="text-emerald-700">
+                Esta semana: {member.ttapi.semanaEnCurso.toFixed(1)}h aprobadas
+              </span>
+              <span className="text-slate-500">·</span>
+              <span className="text-slate-600">
+                Semana pasada: {(member.ttapi.semanaPasada + (member.horasTier1 ?? 0)).toFixed(1)}h aprobadas
+                {member.horasTier1 && member.horasTier1 > 0 && (
+                  <>
+                    <span className="text-slate-500"> · </span>
+                    <span className="text-blue-600">
+                      {member.horasTier1.toFixed(1)}h Tier 1 ($2/h)
+                    </span>
+                  </>
+                )}
+              </span>
+            </div>
+          )}
           <p className={`text-[11px] mt-1.5 font-bold ${lvl.text}`}>{lvl.tag}</p>
         </div>
       </div>

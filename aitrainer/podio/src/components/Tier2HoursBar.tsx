@@ -37,7 +37,7 @@ export default function Tier2HoursBar({
     <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-          Horas TTAI (API)
+          Horas cargadas del API
         </span>
         <span className="text-xs font-mono font-black text-slate-900">
           {total.toFixed(2)} h
