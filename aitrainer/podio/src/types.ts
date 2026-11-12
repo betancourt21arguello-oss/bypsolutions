@@ -44,6 +44,34 @@ export interface EquipoMember {
    * en un desglose separado (ver getPago en utils/neon.ts).
    */
   horasTier1?: number;
+
+  /**
+   * Datos del API de Train Them AI (solo Tier 2). Se adjunta en App.tsx desde
+   * GET /api/v1/partner/contributors y GET /api/v1/partner/rejected-recordings.
+   * Nunca se rellena para miembros puramente Tier 1.
+   */
+  ttapi?: {
+    accepted_hours: number;
+    pending_hours: number;
+    rejected_hours: number;
+    total_hours: number;
+    rejected_clips: TtapiRejectedClip[];
+    feedback_rejected: string | null;
+  } | null;
+}
+
+/**
+ * Un clip rechazado del API de Train Them AI
+ * (GET /api/v1/partner/rejected-recordings).
+ */
+export interface TtapiRejectedClip {
+  recording_id: string;
+  file_name: string;
+  duration_seconds: number | null;
+  duration_hours: number | null;
+  rejection_reason: string | null;
+  rejection_code: string | null;
+  reviewed_at: string | null;
 }
 
 /**

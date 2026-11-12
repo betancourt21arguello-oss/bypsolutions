@@ -35,6 +35,7 @@ import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { normalizarNombre } from "./utils/racha";
 import { mergeTierMembers } from "./utils/tiers";
+import { attachTtapiToMembers } from "./utils/ttapi";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
 import { CalidadFicha } from "./types";
@@ -199,11 +200,12 @@ export default function App() {
       // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
       // Tier 2 y la paga se calcula con las horas de equipo_tier2.
       const unified = mergeTierMembers(liveMembers);
+      const unifiedWithTtapi = await attachTtapiToMembers(unified);
 
       // Indice email → nombre del podio para cruzar las filas diarias Tier 2
       // (que vienen con el nombre del roster TTAI) con el nombre que usa Podio.
       const emailToName = new Map<string, string>();
-      for (const m of unified) {
+      for (const m of unifiedWithTtapi) {
         const email = String(m.email || "").trim().toLowerCase();
         if (email) emailToName.set(email, m.nombre);
       }
@@ -254,7 +256,7 @@ export default function App() {
       }
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
-      const podioMembers = unified.filter(
+      const podioMembers = unifiedWithTtapi.filter(
         (m) => !isAsesorComercial(m.nombre)
       );
       const podioRecruits = liveRecruits.filter(

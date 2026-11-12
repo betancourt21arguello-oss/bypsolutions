@@ -4,6 +4,7 @@ import { EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import TierBadge from "./TierBadge";
+import Tier2HoursBar from "./Tier2HoursBar";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
@@ -297,8 +298,9 @@ export default function AgentProgressHero({
             </p>
           )}
 
-          {/* Horas rechazadas (no_aprobadas) de equipo_empowerlink. */}
-          {(racha?.horasRechazadas ?? 0) > 0 && (
+          {/* Horas rechazadas (no_aprobadas) de equipo_empowerlink.
+              Solo se muestra para Tier 1. Tier 2 usa el bar de la API de TTAI. */}
+          {tier !== 2 && (racha?.horasRechazadas ?? 0) > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
               <XCircle className="w-3 h-3 shrink-0 mt-px" />
               <span>
@@ -307,6 +309,18 @@ export default function AgentProgressHero({
                 (no aprobadas) de tu acumulado en equipo_empowerlink.
               </span>
             </p>
+          )}
+
+          {/* Bar de horas del API de TTAI (solo Tier 2): Accepted / Pending / Rejected. */}
+          {tier === 2 && member.ttapi && (
+            <Tier2HoursBar
+              accepted={member.ttapi.accepted_hours}
+              pending={member.ttapi.pending_hours}
+              rejected={member.ttapi.rejected_hours}
+              total={member.ttapi.total_hours}
+              rejectedClips={member.ttapi.rejected_clips}
+              feedbackRejected={member.ttapi.feedback_rejected}
+            />
           )}
 
           {/* Feedback de calidad (aviso_cliente) de empowerlink_calidad. */}
