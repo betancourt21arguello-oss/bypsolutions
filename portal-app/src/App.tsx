@@ -61,6 +61,7 @@ import {
   Ban,
   UserCheck,
   Loader2,
+  Copy,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
