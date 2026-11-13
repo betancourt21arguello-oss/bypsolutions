@@ -61,7 +61,7 @@ export const FALLBACK_RECRUITER_URLS: FallbackRecruiterUrl[] = [
   },
   {
     alias: "ana",
-    tier1Url: "https://app.empowerlinkbpo.com/validacion.html?org=ANA",
+    tier1Url: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-ANA",
     tier2Url: "https://bypsolutionsbpo.com/aitrainer/registro?reclutador=ana",
   },
 ];
