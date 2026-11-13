@@ -50,6 +50,8 @@ import {
   normalizeBinanceId,
   validateBinanceId,
 } from "./paymentInfo";
+import EmpowerAssistant from "./assistant/EmpowerAssistant";
+import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 
 /**
  * Base del portal suelto de metodo de pago.
