@@ -324,6 +324,8 @@ export default function App() {
   const [deviceHint, setDeviceHint] = useState<string | null>(null);
   const [deviceChecking, setDeviceChecking] = useState(false);
   const [applicationId, setApplicationId] = useState<string | null>(null);
+  const [accountCreated, setAccountCreated] = useState<boolean>(false);
+  const [emailSent, setEmailSent] = useState<boolean>(false);
   // Estado del metodo de pago para la pantalla final: si el candidato lo dejo
   // pendiente, hay que mostrarle donde enviarlo.
   const [paymentSkipped, setPaymentSkipped] = useState(false);
@@ -2546,7 +2548,9 @@ export default function App() {
               form={form}
               applicationId={applicationId}
               org={org}
-              onDone={({ emailSent }) => {
+              onDone={({ emailSent: es }) => {
+                setAccountCreated(true);
+                setEmailSent(es);
                 setStep("done");
               }}
             />
