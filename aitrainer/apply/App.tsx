@@ -2540,6 +2540,19 @@ export default function App() {
           </div>
         )}
 
+        {step === "empowerlink" && (
+          <div className="glass rounded-2xl p-4 fade-in">
+            <EmpowerAssistant
+              form={form}
+              applicationId={applicationId}
+              org={org}
+              onDone={({ emailSent }) => {
+                setStep("done");
+              }}
+            />
+          </div>
+        )}
+
         {step === "submitting" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
             <div className="flex flex-col items-center justify-center py-10">
