@@ -2,50 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
   ArrowRight,
-  BadgeCheck,
   CheckCircle2,
-  ShieldCheck,
   Smartphone,
   Truck,
   Wallet,
 } from "lucide-react";
-import {
-  HAS_SUPABASE,
-  supabase,
-  checkRoster,
-  sha256Hex,
-  tier2Finalize,
-  tier2LookupByCedula,
-  tier2SignDocument,
-  tier2Start,
-  tier2Status,
-  tier2Update,
-  triggerApproval,
-  uploadTier2File,
-} from "./supabaseClient";
-import { emptyForm, type FormState, type Step, type Tier2Status } from "./types";
+import { emptyForm, type FormState, type Step } from "./types";
 import { I18N } from "./strings";
-import SignatureStep from "./SignatureStep";
-import {
-  COMODANTE,
-  CONTRACT_VERSION,
-  buildContract,
-  contractTextFor,
-  dataUrlToBytes,
-  fechaLarga,
-  ventanaComodato,
-  type ContractVars,
-} from "../apply/headmountContract";
-import { buildSignedContractPdf } from "../apply/contractPdf";
-import {
-  AGREEMENT_TITLE,
-  AGREEMENT_VERSION,
-  agreementSignatures,
-  agreementTextFor,
-  buildAgreement,
-  type AgreementVars,
-} from "./participationAgreement";
-import { buildSignedAgreementPdf } from "./agreementPdf";
 import {
   detectEquipo,
   mensajeBloqueo,
@@ -54,7 +17,6 @@ import {
   type DeviceDetection,
   type PhoneChoice,
 } from "../apply/device-check";
-import { getRecruiterFromQuery } from "../apply/recruiters";
 import { VENEZUELA } from "../apply/venezuela";
 import { ZOOM_OFFICES } from "../apply/zoomOffices";
 import { mismoLugar, prefillFromCedulaVE, validateCedulaVE } from "../apply/cedulaVE";
@@ -69,107 +31,7 @@ import { UsdtWalletField, normalizeWallet, validateUsdtWallet } from "./walletIn
 
 const LOGO = "https://bypsolutionsbpo.com/img/logo.png";
 
-const PASOS_BASE: Step[] = [0, 2, 3, 4, 5, 6, 7, 8, 9];
-
-// Guardamos id + token de la solicitud en curso para que, si el candidato
-// abandona y vuelve a entrar con la misma cedula, podamos consultar su fila
-// sin pedirle el correo otra vez. El token no se comparte entre dispositivos:
-// en otro equipo el flujo cae en el paso de email, que es la autenticacion.
-const SESSION_KEY = "tier2:solicitud:v1";
-
-interface StoredSession {
-  id: string;
-  token: string;
-  digitos: string;
-  progressStep: number;
-}
-
-function readStoredSession(): StoredSession | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredSession>;
-    if (
-      typeof parsed.id !== "string" ||
-      typeof parsed.token !== "string" ||
-      typeof parsed.digitos !== "string"
-    ) {
-      return null;
-    }
-    return {
-      id: parsed.id,
-      token: parsed.token,
-      digitos: parsed.digitos,
-      progressStep: typeof parsed.progressStep === "number" ? parsed.progressStep : 3,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredSession(session: StoredSession): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  } catch {
-    // Sin localStorage el formulario sigue funcionando; solo se pierde la
-    // reanudacion automatica y el candidato tendra que confirmar su correo.
-  }
-}
-
-function clearStoredSession(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(SESSION_KEY);
-  } catch {
-    // idem
-  }
-}
-
-/**
- * Decide en que paso debe continuar una solicitud incomplete.
- *
- * Se combina el ultimo paso guardado (`progress_step`) con lo que realmente
- * hay en la fila: si por cualquier motivo el progreso quedo atrasado, los datos
- * ya guardados mandan. Los pasos firmados se saltan para no pedir la firma dos
- * veces.
- */
-function resolveResumeStep(data: Tier2Status): Step {
-  const personal = Boolean(
-    data.full_name &&
-      data.whatsapp &&
-      data.birth_date &&
-      data.address &&
-      data.adult_confirmed
-  );
-  const location = Boolean(
-    data.estado &&
-      data.municipio &&
-      data.parroquia &&
-      (data.environment_type !== "commercial" || data.business_name)
-  );
-
-  let derived = 3;
-  if (!data.device_brand) derived = 3;
-  else if (!personal) derived = 4;
-  else if (!location) derived = 5;
-  else if (!data.headmount_propio && !data.zoom_office) derived = 6;
-  else if (!data.headmount_propio && !data.headmount_contract_signed) derived = 7;
-  else if (!data.agreement_signed) derived = 8;
-  else derived = 9;
-
-  const stored = typeof data.progress_step === "number" ? data.progress_step : 0;
-  let target = Math.max(derived, stored);
-  if (target < 3) target = 3;
-  if (target > 9) target = 9;
-  if (data.headmount_propio && target === 7) target = 8;
-
-  const pasos = data.headmount_propio
-    ? PASOS_BASE.filter((p) => p !== 7)
-    : PASOS_BASE;
-  return pasos.find((p) => typeof p === "number" && p >= target) ?? 9;
-}
+const PASOS_BASE: Step[] = [0, 2, 3, 4, 5, 6, 9];
 
 export default function RegistroApp() {
   const [step, setStep] = useState<Step>(0);
@@ -186,19 +48,11 @@ export default function RegistroApp() {
   const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
   const [emailBlocked, setEmailBlocked] = useState(false);
-  const [rosterWarning, setRosterWarning] = useState<string | null>(null);
 
   // Dispositivo
   const [deviceDetection, setDeviceDetection] = useState<DeviceDetection | null>(null);
   const [deviceHint, setDeviceHint] = useState<string | null>(null);
   const [deviceChecking, setDeviceChecking] = useState(false);
-
-  // Fila creada
-  const [applicationId, setApplicationId] = useState<string | null>(null);
-  const [formToken, setFormToken] = useState<string | null>(null);
-  const [resumed, setResumed] = useState(false);
-  const applicationIdRef = useRef<string | null>(null);
-  const formTokenRef = useRef<string | null>(null);
 
   // Zoom
   const [zoomMode, setZoomMode] = useState<"write" | "select">("write");
@@ -206,22 +60,7 @@ export default function RegistroApp() {
   const [showZoomOptions, setShowZoomOptions] = useState(false);
   const zoomRef = useRef<HTMLDivElement>(null);
 
-  // Firmas
-  const [comodatoRead, setComodatoRead] = useState(false);
-  const [comodatoAccepted, setComodatoAccepted] = useState(false);
-  const [comodatoSignature, setComodatoSignature] = useState<string | null>(null);
-  const [comodatoSigning, setComodatoSigning] = useState(false);
-  const [comodatoDone, setComodatoDone] = useState(false);
-  const [agreementRead, setAgreementRead] = useState(false);
-  const [agreementAccepted, setAgreementAccepted] = useState(false);
-  const [agreementSignature, setAgreementSignature] = useState<string | null>(null);
-  const [agreementSigning, setAgreementSigning] = useState(false);
-
-  // Final
-  const [finalState, setFinalState] = useState<"done" | "roster_error" | "another_org" | null>(null);
-  const [finalDuplicate, setFinalDuplicate] = useState(false);
-
-  const [fechaHoy] = useState(() => fechaLarga(new Date()));
+  const [fechaHoy] = useState(() => new Date().toLocaleDateString("es-VE", { weekday: "long", year: "numeric", month: "long", day: "numeric" }));
 
   useEffect(() => {
     setForm((f) => ({ ...f, user_agent: navigator.userAgent }));
@@ -233,36 +72,6 @@ export default function RegistroApp() {
       .then((r) => r.json())
       .then((d) => setForm((f) => ({ ...f, ip_address: d.ip || "" })))
       .catch(() => {});
-  }, []);
-
-  // Reclutador desde ?reclutador=
-  useEffect(() => {
-    const alias = new URLSearchParams(window.location.search).get("reclutador") || "";
-    if (!HAS_SUPABASE || !supabase || !alias) {
-      return;
-    }
-    getRecruiterFromQuery(supabase)
-      .then((r) => {
-        if (r) {
-          setForm((f) => ({
-            ...f,
-            recruiter_id: r.id,
-            reclutador_alias: alias,
-            supervisor: r.full_name,
-          }));
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const fuera = (e: MouseEvent) => {
-      if (zoomRef.current && !zoomRef.current.contains(e.target as Node)) {
-        setShowZoomOptions(false);
-      }
-    };
-    document.addEventListener("mousedown", fuera);
-    return () => document.removeEventListener("mousedown", fuera);
   }, []);
 
   const update = useCallback(
@@ -280,292 +89,25 @@ export default function RegistroApp() {
   const email = form.step1_email.trim().toLowerCase();
 
   const pasos = useMemo(
-    () => (form.headmount_propio ? PASOS_BASE.filter((p) => p !== 7) : PASOS_BASE),
-    [form.headmount_propio]
+    () => PASOS_BASE,
+    []
   );
   const isWizardStep = typeof step === "number";
   const currentIndex = isWizardStep ? pasos.indexOf(step) : -1;
 
   // ------------------------------------------------------------------
-  // Persistencia incremental
+  // Persistencia incremental (solo local, sin crear cuenta de Minute)
   // ------------------------------------------------------------------
   const guardar = useCallback(async (patch: Record<string, unknown>): Promise<boolean> => {
-    const id = applicationIdRef.current;
-    const token = formTokenRef.current;
-    if (!id || !token) {
-      mostrarError("No pudimos identificar tu registro. Recarga la página y vuelve a intentarlo.");
-      return false;
-    }
     try {
-      const res = await tier2Update(id, token, patch);
-      if (!res.ok) {
-        mostrarError("No pudimos guardar este paso. Revisa tu conexión y vuelve a intentarlo.");
-        return false;
-      }
+      update(patch as Partial<FormState>);
       return true;
     } catch (e) {
-      console.error("tier2_update failed:", e);
+      console.error("guardar paso falló:", e);
       mostrarError("No pudimos guardar este paso. Revisa tu conexión y vuelve a intentarlo.");
       return false;
     }
-  }, [mostrarError]);
-
-  const recordarProgreso = useCallback(
-    (progressStep: number) => {
-      const id = applicationIdRef.current;
-      const token = formTokenRef.current;
-      if (!id || !token) return;
-      writeStoredSession({ id, token, digitos, progressStep });
-    },
-    [digitos]
-  );
-
-  // Rellena el formulario con lo que ya esta en Supabase y salta al paso
-  // pendiente. No pide firmar de nuevo lo que ya esta firmado.
-  const aplicarReanudacion = useCallback(
-    (data: Tier2Status) => {
-      const brand =
-        data.device_brand === "iphone" ||
-        data.device_brand === "samsung" ||
-        data.device_brand === "pixel"
-          ? data.device_brand
-          : "";
-      const verification =
-        data.device_verification === "verificado" ||
-        data.device_verification === "no_verificable" ||
-        data.device_verification === "bloqueado"
-          ? data.device_verification
-          : "";
-
-      update({
-        step1_email: data.email || "",
-        step0_accepted: Boolean(data.device_brand),
-        step0_device_brand: brand,
-        step0_detected_model: data.detected_device_model || "",
-        step0_device_platform: data.device_platform || "",
-        step0_device_source: data.device_detection_source || "",
-        step0_device_verification: verification,
-        step0_phone_model: data.phone_model || "",
-        full_name: data.full_name || "",
-        whatsapp: data.whatsapp || "",
-        birth_date: data.birth_date || "",
-        adult_confirmed: Boolean(data.adult_confirmed),
-        address: data.address || "",
-        estado: data.estado || "",
-        municipio: data.municipio || "",
-        parroquia: data.parroquia || "",
-        environment_type: data.environment_type === "commercial" ? "commercial" : "domestic",
-        business_name: data.business_name || "",
-        headmount_propio: Boolean(data.headmount_propio),
-        zoom_office: data.zoom_office || "",
-        binance_id: data.binance_id || "",
-        binance_confirmed: Boolean(data.binance_confirmed),
-        usdt_wallet: data.usdt_wallet || "",
-        payment_skip: Boolean(data.payment_skipped),
-      });
-
-      const id = applicationIdRef.current;
-      const token = formTokenRef.current;
-      if (id && token) {
-        writeStoredSession({
-          id,
-          token,
-          digitos,
-          progressStep: typeof data.progress_step === "number" ? data.progress_step : 3,
-        });
-      }
-
-      setComodatoDone(Boolean(data.headmount_contract_signed));
-      setResumed(true);
-      setStep(resolveResumeStep(data));
-    },
-    [digitos, update]
-  );
-
-  // ------------------------------------------------------------------
-  // Paso 0: cedula
-  // ------------------------------------------------------------------
-  const verificarCedula = useCallback(async () => {
-    if (digitos.length < 6) {
-      mostrarError(I18N.cedulaTooShort);
-      return;
-    }
-    setCedulaBusy(true);
-    setError(null);
-    setCedulaNotice(null);
-    setCedulaBlocked(false);
-
-    try {
-      const lookup = await tier2LookupByCedula(cedulaCanonical);
-      if (lookup.found && lookup.status && lookup.status !== "incomplete") {
-        setCedulaBlocked(true);
-        setCedulaNotice(
-          "Ya completaste tu registro Tier 2 con esta cédula. Si necesitas cambiarlo, escríbele a tu reclutador."
-        );
-        setCedulaBusy(false);
-        return;
-      }
-      if (lookup.found) {
-        const stored = readStoredSession();
-        if (stored && stored.digitos === digitos) {
-          applicationIdRef.current = stored.id;
-          formTokenRef.current = stored.token;
-          setApplicationId(stored.id);
-          setFormToken(stored.token);
-
-          const data = await tier2Status(stored.id, stored.token);
-          if (data.ok && data.status === "incomplete") {
-            aplicarReanudacion(data);
-            setCedulaNotice("Encontramos tu registro incompleto. Continuamos donde lo dejaste.");
-            setCedulaBusy(false);
-            return;
-          }
-          if (data.ok && data.status && data.status !== "incomplete") {
-            clearStoredSession();
-            setCedulaBlocked(true);
-            setCedulaNotice(
-              "Ya completaste tu registro Tier 2 con esta cédula. Si necesitas cambiarlo, escríbele a tu reclutador."
-            );
-            setCedulaBusy(false);
-            return;
-          }
-
-          // El token guardado ya no sirve (fila cerrada o recreada): se
-          // descarta y el candidato confirma su correo para recuperar el acceso.
-          applicationIdRef.current = null;
-          formTokenRef.current = null;
-          setApplicationId(null);
-          setFormToken(null);
-          clearStoredSession();
-        }
-        setCedulaNotice(
-          "Encontramos un registro incompleto. Confirma tu correo para continuar donde lo dejaste."
-        );
-      } else {
-        const ve = await validateCedulaVE(form.step0_cedula_nacionalidad, digitos);
-        if (ve.success && ve.data) {
-          const pf = prefillFromCedulaVE(ve.data);
-          const estado = VENEZUELA.find((e) => mismoLugar(e.nombre, pf.estado));
-          const municipio = estado?.municipios.find((m) => mismoLugar(m.nombre, pf.municipio));
-          const parroquia = municipio?.parroquias.find((p) => mismoLugar(p.nombre, pf.parroquia));
-          update({
-            ...(pf.fullName ? { full_name: pf.fullName } : {}),
-            ...(estado ? { estado: estado.nombre } : {}),
-            ...(municipio ? { municipio: municipio.nombre } : {}),
-            ...(parroquia ? { parroquia: parroquia.nombre } : {}),
-          });
-          setCedulaNotice(pf.fullName ? `${I18N.cedulaHello}, ${pf.fullName}` : I18N.cedulaHello);
-        } else {
-          setCedulaNotice(I18N.cedulaHello);
-        }
-      }
-      setStep(2);
-    } catch (e) {
-      console.error("tier2 lookup failed:", e);
-      mostrarError("No pudimos verificar tu cédula. Revisa tu conexión y vuelve a intentarlo.");
-    } finally {
-      setCedulaBusy(false);
-    }
-  }, [aplicarReanudacion, cedulaCanonical, digitos, form.step0_cedula_nacionalidad, mostrarError, update]);
-
-  // ------------------------------------------------------------------
-  // Paso 2: email + roster check
-  // ------------------------------------------------------------------
-  const verificarEmail = useCallback(async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      mostrarError(I18N.emailInvalid);
-      return;
-    }
-    if (!form.recruiter_id) {
-      mostrarError(I18N.recruiterMissing);
-      return;
-    }
-
-    setEmailBusy(true);
-    setError(null);
-    setEmailNotice(null);
-    setEmailBlocked(false);
-    setRosterWarning(null);
-
-    try {
-      const start = await tier2Start({
-        idNumber: cedulaCanonical,
-        email,
-        recruiterId: form.recruiter_id,
-        reclutadorAlias: form.reclutador_alias,
-        supervisor: form.supervisor,
-      });
-
-      if (!start.ok || !start.id || !start.token) {
-        setEmailBlocked(true);
-        const reason = start.reason;
-        if (reason === "already_complete") {
-          setEmailNotice("Ya completaste tu registro Tier 2 con esta cédula. Escríbele a tu reclutador si necesitas cambiarlo.");
-        } else if (reason === "email_taken") {
-          setEmailNotice(I18N.emailTakenOtherCedula);
-        } else if (reason === "cedula_taken") {
-          setEmailNotice("Esta cédula ya está registrada con otro correo. Escríbele a tu reclutador.");
-        } else {
-          setEmailNotice("No pudimos iniciar tu registro. Revisa tu conexión y vuelve a intentarlo.");
-        }
-        setEmailBusy(false);
-        return;
-      }
-
-      applicationIdRef.current = start.id;
-      formTokenRef.current = start.token;
-      setApplicationId(start.id);
-      setFormToken(start.token);
-
-      const check = await checkRoster(start.id, start.token);
-      if (check.reason === "already_on_roster") {
-        setEmailBlocked(true);
-        setEmailNotice(
-          "Ese correo ya está en el roster de Train Them AI. Escríbele a tu reclutador para revisar tu caso."
-        );
-        setEmailBusy(false);
-        return;
-      }
-      if (check.reason === "upstream_unavailable" || check.reason === "config_error") {
-        setRosterWarning(
-          "No pudimos comprobar el roster en este momento. Puedes continuar; lo verificaremos al finalizar."
-        );
-      }
-
-      if (start.resume) {
-        const data = await tier2Status(start.id, start.token);
-        if (data.ok && data.status === "incomplete") {
-          aplicarReanudacion(data);
-          setEmailNotice("Reanudamos tu registro donde lo dejaste.");
-          setEmailBusy(false);
-          return;
-        }
-        if (data.ok && data.status && data.status !== "incomplete") {
-          setEmailBlocked(true);
-          setEmailNotice(
-            "Ya completaste tu registro Tier 2 con esta cédula. Escríbele a tu reclutador si necesitas cambiarlo."
-          );
-          setEmailBusy(false);
-          return;
-        }
-      }
-
-      writeStoredSession({
-        id: start.id,
-        token: start.token,
-        digitos,
-        progressStep: typeof start.progress_step === "number" ? start.progress_step : 3,
-      });
-      setResumed(Boolean(start.resume));
-      setEmailNotice(start.resume ? "Reanudamos tu registro." : I18N.emailFree);
-      setStep(3);
-    } catch (e) {
-      console.error("tier2_start failed:", e);
-      mostrarError("No pudimos validar tu correo. Revisa tu conexión y vuelve a intentarlo.");
-    } finally {
-      setEmailBusy(false);
-    }
-  }, [aplicarReanudacion, cedulaCanonical, digitos, email, form.reclutador_alias, form.recruiter_id, form.supervisor, mostrarError]);
+  }, [mostrarError, update]);
 
   const handleDeviceChoice = useCallback(
     async (choice: PhoneChoice) => {
@@ -592,6 +134,70 @@ export default function RegistroApp() {
     },
     [mostrarError, update]
   );
+
+  // ------------------------------------------------------------------
+  // Paso 0: cedula
+  // ------------------------------------------------------------------
+  const verificarCedula = useCallback(async () => {
+    if (digitos.length < 6) {
+      mostrarError(I18N.cedulaTooShort);
+      return;
+    }
+    setCedulaBusy(true);
+    setError(null);
+    setCedulaNotice(null);
+    setCedulaBlocked(false);
+
+    try {
+      const ve = await validateCedulaVE(form.step0_cedula_nacionalidad, digitos);
+      if (ve.success && ve.data) {
+        const pf = prefillFromCedulaVE(ve.data);
+        const estado = VENEZUELA.find((e) => mismoLugar(e.nombre, pf.estado));
+        const municipio = estado?.municipios.find((m) => mismoLugar(m.nombre, pf.municipio));
+        const parroquia = municipio?.parroquias.find((p) => mismoLugar(p.nombre, pf.parroquia));
+        update({
+          ...(pf.fullName ? { full_name: pf.fullName } : {}),
+          ...(estado ? { estado: estado.nombre } : {}),
+          ...(municipio ? { municipio: municipio.nombre } : {}),
+          ...(parroquia ? { parroquia: parroquia.nombre } : {}),
+        });
+        setCedulaNotice(pf.fullName ? `${I18N.cedulaHello}, ${pf.fullName}` : I18N.cedulaHello);
+      } else {
+        setCedulaNotice(I18N.cedulaHello);
+      }
+      setStep(2);
+    } catch (e) {
+      console.error("cedula verification failed:", e);
+      mostrarError("No pudimos verificar tu cédula. Revisa tu conexión y vuelve a intentarlo.");
+    } finally {
+      setCedulaBusy(false);
+    }
+  }, [cedulaCanonical, digitos, form.step0_cedula_nacionalidad, mostrarError, update]);
+
+  // ------------------------------------------------------------------
+  // Paso 2: email
+  // ------------------------------------------------------------------
+  const verificarEmail = useCallback(async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      mostrarError(I18N.emailInvalid);
+      return;
+    }
+
+    setEmailBusy(true);
+    setError(null);
+    setEmailNotice(null);
+    setEmailBlocked(false);
+
+    try {
+      setEmailNotice(I18N.emailFree);
+      setStep(3);
+    } catch (e) {
+      console.error("email verification failed:", e);
+      mostrarError("No pudimos validar tu correo. Revisa tu conexión y vuelve a intentarlo.");
+    } finally {
+      setEmailBusy(false);
+    }
+  }, [cedulaCanonical, digitos, email, mostrarError]);
 
   // ------------------------------------------------------------------
   // Validaciones
@@ -657,217 +263,6 @@ export default function RegistroApp() {
   }, [form.business_name, form.estado, form.environment_type, form.municipio, form.parroquia, mostrarError]);
 
   // ------------------------------------------------------------------
-  // Firmas
-  // ------------------------------------------------------------------
-  const contractVars = useMemo<ContractVars>(() => {
-    const { inicio, fin } = ventanaComodato();
-    return {
-      nombre: form.full_name.trim(),
-      cedula: cedulaCanonical,
-      direccion: form.address.trim(),
-      oficina: form.zoom_office.trim(),
-      inicio,
-      fin,
-    };
-  }, [form.full_name, form.address, form.zoom_office, cedulaCanonical]);
-
-  const comodatoBlocks = useMemo(() => buildContract(contractVars), [contractVars]);
-
-  const agreementVars = useMemo<AgreementVars>(
-    () => ({
-      nombre: form.full_name.trim(),
-      cedula: cedulaCanonical,
-      email,
-      fecha: fechaHoy,
-    }),
-    [cedulaCanonical, email, fechaHoy, form.full_name]
-  );
-
-  const agreementBlocks = useMemo(() => buildAgreement(agreementVars), [agreementVars]);
-
-  const agreementParties = useMemo(() => agreementSignatures(agreementVars), [agreementVars]);
-
-  const subirFirmaYDocs = useCallback(
-    async (kind: "comodato" | "acuerdo", pdfBytes: Uint8Array, firmaPng: Uint8Array) => {
-      const id = applicationIdRef.current;
-      if (!id) throw new Error("sin aplicación");
-      const sello = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      const pdfPath = await uploadTier2File(`${id}/${kind}-${sello}.pdf`, pdfBytes, "application/pdf");
-      const signaturePath = await uploadTier2File(
-        `${id}/${kind}-firma-${sello}.png`,
-        firmaPng,
-        "image/png"
-      );
-      return { pdfPath, signaturePath };
-    },
-    []
-  );
-
-  const firmarComodato = useCallback(async (): Promise<boolean> => {
-    if (!comodatoRead) {
-      mostrarError("Lee el contrato completo antes de firmar.");
-      return false;
-    }
-    if (!comodatoSignature) {
-      mostrarError("Firma en el recuadro para continuar.");
-      return false;
-    }
-    if (!comodatoAccepted) {
-      mostrarError("Acepta las condiciones del contrato para continuar.");
-      return false;
-    }
-    const id = applicationIdRef.current;
-    const token = formTokenRef.current;
-    if (!id || !token) {
-      mostrarError("No pudimos identificar tu registro. Recarga la página.");
-      return false;
-    }
-
-    setComodatoSigning(true);
-    setError(null);
-    try {
-      const firmadoEn = new Date();
-      const png = await dataUrlToBytes(comodatoSignature);
-      const { bytes } = await buildSignedContractPdf(contractVars, png, firmadoEn);
-      const { pdfPath, signaturePath } = await subirFirmaYDocs("comodato", bytes, png);
-      const hash = await sha256Hex(contractTextFor(contractVars));
-      const res = await tier2SignDocument({
-        id,
-        token,
-        document: "comodato",
-        pdfPath,
-        signaturePath,
-        version: CONTRACT_VERSION,
-        sha256: hash,
-      });
-      if (!res.ok) {
-        mostrarError("No pudimos registrar tu firma del contrato. Vuelve a intentarlo.");
-        return false;
-      }
-      setComodatoDone(true);
-      recordarProgreso(8);
-      return true;
-    } catch (e) {
-      console.error("firmarComodato failed:", e);
-      mostrarError("No pudimos preparar tu contrato firmado. Revisa tu conexión y vuelve a intentarlo.");
-      return false;
-    } finally {
-      setComodatoSigning(false);
-    }
-  }, [
-    comodatoAccepted,
-    comodatoRead,
-    comodatoSignature,
-    contractVars,
-    mostrarError,
-    recordarProgreso,
-    subirFirmaYDocs,
-  ]);
-
-  const firmarAcuerdo = useCallback(async (): Promise<boolean> => {
-    if (!agreementRead) {
-      mostrarError("Lee el acuerdo completo antes de firmar.");
-      return false;
-    }
-    if (!agreementSignature) {
-      mostrarError("Firma en el recuadro para continuar.");
-      return false;
-    }
-    if (!agreementAccepted) {
-      mostrarError("Acepta las condiciones del acuerdo para continuar.");
-      return false;
-    }
-    const id = applicationIdRef.current;
-    const token = formTokenRef.current;
-    if (!id || !token) {
-      mostrarError("No pudimos identificar tu registro. Recarga la página.");
-      return false;
-    }
-
-    setAgreementSigning(true);
-    setError(null);
-    try {
-      const firmadoEn = new Date();
-      const png = await dataUrlToBytes(agreementSignature);
-      const { bytes } = await buildSignedAgreementPdf(agreementVars, png, firmadoEn);
-      const { pdfPath, signaturePath } = await subirFirmaYDocs("acuerdo", bytes, png);
-      const hash = await sha256Hex(agreementTextFor(agreementVars));
-      const res = await tier2SignDocument({
-        id,
-        token,
-        document: "acuerdo",
-        pdfPath,
-        signaturePath,
-        version: AGREEMENT_VERSION,
-        sha256: hash,
-      });
-      if (!res.ok) {
-        mostrarError("No pudimos registrar tu firma del acuerdo. Vuelve a intentarlo.");
-        return false;
-      }
-      recordarProgreso(9);
-      return true;
-    } catch (e) {
-      console.error("firmarAcuerdo failed:", e);
-      mostrarError("No pudimos preparar tu acuerdo firmado. Revisa tu conexión y vuelve a intentarlo.");
-      return false;
-    } finally {
-      setAgreementSigning(false);
-    }
-  }, [agreementAccepted, agreementRead, agreementSignature, agreementVars, mostrarError, recordarProgreso, subirFirmaYDocs]);
-
-  // ------------------------------------------------------------------
-  // Finalizacion
-  // ------------------------------------------------------------------
-  const finalizar = useCallback(async () => {
-    const id = applicationIdRef.current;
-    const token = formTokenRef.current;
-    if (!id || !token) {
-      mostrarError("No pudimos identificar tu registro. Recarga la página.");
-      return;
-    }
-
-    const ok = await guardar({
-      binance_id: form.payment_skip ? null : normalizeBinanceId(form.binance_id),
-      binance_confirmed: form.binance_confirmed,
-      usdt_wallet: form.payment_skip ? null : normalizeWallet(form.usdt_wallet),
-      payment_skipped: form.payment_skip,
-      payment_submitted_at: new Date().toISOString(),
-      progress_step: 9,
-    });
-    if (!ok) return;
-
-    try {
-      const fin = await tier2Finalize(id, token);
-      if (!fin.ok) {
-        const motivos: Record<string, string> = {
-          missing_headmount: "Falta el contrato de comodato o marcar que ya tienes headmount.",
-          missing_agreement: "Falta firmar el acuerdo de participación.",
-          missing_payment: "Completa tu Binance ID y tu wallet USDT, o marca que lo llenas luego.",
-          missing_personal_data: "Faltan datos personales obligatorios.",
-          missing_business_name: "Falta el nombre del negocio.",
-          missing_zoom_office: "Falta la oficina ZOOM de retiro.",
-          invalid_or_locked: "No pudimos cerrar tu registro. Recarga la página e inténtalo de nuevo.",
-        };
-        mostrarError(motivos[fin.reason || ""] || "No pudimos cerrar tu registro.");
-        return;
-      }
-
-      setStep("finishing");
-      setFinalDuplicate(false);
-      setFinalState("done");
-      setStep("done");
-      clearStoredSession();
-
-      triggerApproval(id, token).catch(() => {});
-    } catch (e) {
-      console.error("tier2_finalize failed:", e);
-      mostrarError("No pudimos cerrar tu registro. Revisa tu conexión y vuelve a intentarlo.");
-      setStep(9);
-    }
-  }, [form.binance_confirmed, form.binance_id, form.payment_skip, form.usdt_wallet, guardar, mostrarError]);
-
-  // ------------------------------------------------------------------
   // Navegacion
   // ------------------------------------------------------------------
   const next = useCallback(async () => {
@@ -895,7 +290,6 @@ export default function RegistroApp() {
         progress_step: 4,
       });
       if (ok) {
-        recordarProgreso(4);
         setStep(4);
       }
       return;
@@ -913,7 +307,6 @@ export default function RegistroApp() {
         progress_step: 5,
       });
       if (ok) {
-        recordarProgreso(5);
         setStep(5);
       }
       return;
@@ -929,7 +322,6 @@ export default function RegistroApp() {
         progress_step: 6,
       });
       if (ok) {
-        recordarProgreso(6);
         setStep(6);
       }
       return;
@@ -939,29 +331,18 @@ export default function RegistroApp() {
         mostrarError("Selecciona o escribe la oficina ZOOM de retiro.");
         return;
       }
-      const nextStep = form.headmount_propio ? 8 : 7;
+      const nextStep = form.headmount_propio ? 9 : 7;
       const ok = await guardar({
         headmount_propio: form.headmount_propio,
         zoom_office: form.headmount_propio ? null : form.zoom_office.trim(),
         progress_step: nextStep,
       });
       if (ok) {
-        recordarProgreso(nextStep);
         setStep(nextStep);
       }
       return;
     }
     if (step === 7) {
-      const ok = await firmarComodato();
-      if (ok) setStep(8);
-      return;
-    }
-    if (step === 8) {
-      const ok = await firmarAcuerdo();
-      if (ok) setStep(9);
-      return;
-    }
-    if (step === 9) {
       if (!form.payment_skip) {
         const binanceError = validateBinanceId(form.binance_id);
         if (binanceError) {
@@ -978,16 +359,15 @@ export default function RegistroApp() {
           return;
         }
       }
-      await finalizar();
+      const ok = await guardar({ progress_step: 9 });
+      if (ok) {
+        setStep("done");
+      }
     }
   }, [
-    finalizar,
-    firmarAcuerdo,
-    firmarComodato,
     form,
     guardar,
     mostrarError,
-    recordarProgreso,
     step,
     validateDevice,
     validateLocation,
@@ -1012,11 +392,6 @@ export default function RegistroApp() {
   const searchedZoomOffices = filteredZoomOffices.filter((o) =>
     o.nombre.toLowerCase().includes(zoomSearch.toLowerCase())
   );
-
-  const comodatoNotice =
-    "El equipo es prestado, no recogido. Si completas las 100 horas aprobadas del mes, pasa a ser tuyo. Si no, lo devuelves a tu supervisor.";
-
-  const finalScreen = finalState;
 
   return (
     <div className="min-h-screen pb-12">
@@ -1163,7 +538,6 @@ export default function RegistroApp() {
                   update({ step1_email: e.target.value });
                   setEmailNotice(null);
                   setEmailBlocked(false);
-                  setRosterWarning(null);
                 }}
               />
             </form>
@@ -1181,22 +555,6 @@ export default function RegistroApp() {
               >
                 {emailNotice}
               </div>
-            )}
-
-            {rosterWarning && !emailBlocked && (
-              <div
-                className="mt-3 p-3 rounded-xl text-sm"
-                role="status"
-                style={{ background: "rgba(217,119,6,0.10)", border: "1px solid rgba(217,119,6,0.30)", color: "#92400e" }}
-              >
-                {rosterWarning}
-              </div>
-            )}
-
-            {resumed && !emailBlocked && (
-              <p className="mt-3 text-xs" style={{ color: "var(--muted)" }}>
-                Retomamos la solicitud que habías empezado.
-              </p>
             )}
           </div>
         )}
@@ -1465,7 +823,7 @@ export default function RegistroApp() {
                     {I18N.headmountPropioDetail}
                   </span>
                   <span className="inline-flex items-center gap-1 mt-2 text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
-                    <BadgeCheck size={12} aria-hidden /> {I18N.headmountPropioBadge}
+                    {I18N.headmountPropioBadge}
                   </span>
                 </span>
               </button>
@@ -1476,10 +834,9 @@ export default function RegistroApp() {
                 className="mt-4 p-3 rounded-xl text-xs flex items-start gap-2"
                 style={{ background: "rgba(22,163,107,0.1)", border: "1px solid rgba(22,163,107,0.24)" }}
               >
-                <ShieldCheck size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
                 <span>
-                  No necesitas firmar el contrato de comodato ni retirar equipo en una
-                  oficina ZOOM. El acuerdo de participación se firma igual.
+                  No necesitas firmar el contrato de comodato ni retirar equipo en una oficina ZOOM.
+                  Puedes continuar con el registro.
                 </span>
               </div>
             )}
@@ -1581,63 +938,8 @@ export default function RegistroApp() {
           </div>
         )}
 
-        {/* ============================== 7 · COMODATO ============================== */}
+        {/* ============================== 7 · PAGO ============================== */}
         {step === 7 && (
-          <SignatureStep
-            title="Contrato de comodato del Headmount"
-            intro="Lee el contrato y firma para recibir tu equipo de grabación."
-            blocks={comodatoBlocks}
-            notice={comodatoNotice}
-            acceptLabel="He leído el contrato de comodato y acepto sus condiciones, incluido que el Headmount es un préstamo y que debo devolverlo si no completo las 100 horas aprobadas."
-            leftRole="EL COMODANTE"
-            leftName={COMODANTE}
-            rightRole="EL COMODATARIO"
-            rightName={form.full_name}
-            read={comodatoRead}
-            onReadChange={setComodatoRead}
-            accepted={comodatoAccepted}
-            onAcceptedChange={setComodatoAccepted}
-            signature={comodatoSignature}
-            onSignatureChange={setComodatoSignature}
-            disabled={comodatoSigning}
-          />
-        )}
-
-        {step === 7 && comodatoDone && (
-          <div
-            className="mt-4 p-3 rounded-xl text-xs flex items-start gap-2"
-            style={{ background: "rgba(22,163,107,0.1)", border: "1px solid rgba(22,163,107,0.24)" }}
-          >
-            <CheckCircle2 size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
-            <span>Contrato firmado y guardado.</span>
-          </div>
-        )}
-
-        {/* ============================== 8 · ACUERDO ============================== */}
-        {step === 8 && (
-          <SignatureStep
-            title={AGREEMENT_TITLE}
-            intro={I18N.agreementIntro}
-            blocks={agreementBlocks}
-            acceptLabel="He leído el Acuerdo de Participación, Cesión de Derechos, Confidencialidad y No Elusión, declaro ser mayor de 18 años de edad y acepto sus condiciones."
-            leftRole={agreementParties.collector.role}
-            leftName={agreementParties.collector.name}
-            leftDetails={agreementParties.collector.details}
-            rightRole={agreementParties.company.role}
-            rightName={agreementParties.company.name}
-            rightDetails={agreementParties.company.details}
-            read={agreementRead}
-            onReadChange={setAgreementRead}
-            accepted={agreementAccepted}
-            onAcceptedChange={setAgreementAccepted}
-            signature={agreementSignature}
-            onSignatureChange={setAgreementSignature}
-            disabled={agreementSigning}
-          />
-        )}
-
-        {/* ============================== 9 · PAGO ============================== */}
-        {step === 9 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <h2 className="text-lg font-bold mb-1">{PAYMENT_COPY.title}</h2>
             <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>{PAYMENT_COPY.intro}</p>
@@ -1719,52 +1021,14 @@ export default function RegistroApp() {
           </div>
         )}
 
-        {/* ============================== FINALIZANDO ============================== */}
-        {step === "finishing" && (
-          <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="flex flex-col items-center justify-center py-10">
-              <div className="relative w-16 h-16 mb-6">
-                <div className="absolute inset-0 rounded-full border-4" style={{ borderColor: "rgba(114,87,199,0.15)" }} />
-                <div
-                  className="absolute inset-0 rounded-full border-4 border-transparent animate-spin"
-                  style={{ borderTopColor: "#7257c7", borderRightColor: "#9ad7e5" }}
-                />
-              </div>
-              <h2 className="text-xl font-bold mb-2 grad-text">Guardando tu registro…</h2>
-              <p className="text-sm" style={{ color: "var(--muted)" }}>
-                Estamos guardando tu solicitud. Al terminar, la creación de tu cuenta
-                de Minute y tu acceso al equipo continúan automáticamente en segundo plano.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* ============================== FIN ============================== */}
-        {step === "done" && finalScreen && (
+        {step === "done" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="text-5xl mb-4">
-              {finalScreen === "done" ? "✅" : finalScreen === "another_org" ? "⚠️" : "⏳"}
-            </div>
-
-            {finalScreen === "done" && (
-              <>
-                <h2 className="text-xl font-bold mb-2">{I18N.doneTitle}</h2>
-                <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
-                  {finalDuplicate
-                    ? I18N.doneDuplicateMsg
-                    : I18N.doneMsg.replace("{supervisor}", form.supervisor || "asignado")}
-                </p>
-              </>
-            )}
-
-            {finalScreen === "another_org" && (
-              <>
-                <h2 className="text-xl font-bold mb-2">{I18N.rosterAnotherOrgTitle}</h2>
-                <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
-                  {I18N.rosterAnotherOrgMsg}
-                </p>
-              </>
-            )}
+            <div className="text-5xl mb-4">✅</div>
+            <h2 className="text-xl font-bold mb-2">{I18N.doneTitle}</h2>
+            <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
+              {I18N.doneMsg.replace("{supervisor}", "tu supervisor")}
+            </p>
           </div>
         )}
 
@@ -1778,7 +1042,7 @@ export default function RegistroApp() {
           </div>
         )}
 
-        {isWizardStep && (step as number) >= 1 && step !== 9 && (
+        {isWizardStep && (step as number) >= 1 && step !== 7 && (
           <div className="mt-8 pt-6 flex flex-col gap-3" style={{ borderTop: "1px solid var(--line)" }}>
             <div className="flex items-center justify-between gap-4">
               <button onClick={back} className="btn btn-ghost">← {I18N.back}</button>
@@ -1787,11 +1051,11 @@ export default function RegistroApp() {
               </span>
               <button
                 onClick={() => void next()}
-                disabled={comodatoSigning || agreementSigning || emailBusy}
+                disabled={emailBusy}
                 className="btn btn-primary"
               >
-                {comodatoSigning || agreementSigning || emailBusy ? (
-                  <><span className="animate-spin">◌</span> {emailBusy ? I18N.emailVerifying : "Firmando…"}</>
+                {emailBusy ? (
+                  <><span className="animate-spin">◌</span> {I18N.emailVerifying}</>
                 ) : (
                   <>{I18N.saveAndContinue} <ArrowRight size={16} /></>
                 )}
@@ -1800,7 +1064,7 @@ export default function RegistroApp() {
           </div>
         )}
 
-        {step === 9 && (
+        {step === 7 && (
           <div className="mt-8 pt-6 flex flex-col gap-3" style={{ borderTop: "1px solid var(--line)" }}>
             <div className="flex items-center justify-between gap-4">
               <button onClick={back} className="btn btn-ghost">← {I18N.back}</button>
@@ -1812,14 +1076,6 @@ export default function RegistroApp() {
               </button>
             </div>
           </div>
-        )}
-
-        {/* La fila existe solo desde el paso del email; se muestra como
-            referencia para el candidato, no como dato editable. */}
-        {applicationId && formToken && (step as number) >= 3 && (
-          <p className="mt-4 text-center text-[10px] mono" style={{ color: "var(--muted)" }}>
-            Solicitud {applicationId.slice(0, 8)}
-          </p>
         )}
       </main>
     </div>

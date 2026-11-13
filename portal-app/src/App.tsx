@@ -36,7 +36,6 @@ import {
   Sun,
   Moon,
   Link2,
-  Copy,
   Image,
   Video,
   ClipboardList,
@@ -314,12 +313,8 @@ interface EquipoMember {
   reingreso_recomendado: boolean | null;
   comentario_reingreso: string | null;
   motivo_inactivacion: string | null;
-  /** true si el agente Tier 2 ya tiene credenciales de Minute guardadas. */
-  tiene_minute?: boolean;
   /** true para filas que vienen de equipo_tier2 (solo lectura en Global). */
   es_tier2?: boolean;
-  /** Estado de la cuenta de Minute de un recluta Tier 1 ('pending' | 'created' | 'error'). */
-  minute_status?: string | null;
 }
 
 /**
@@ -331,63 +326,6 @@ function tier2EquipoId(member: Pick<EquipoMember, 'participante_id'>): string | 
   if (!id || !id.startsWith('t2:')) return null;
   const uuid = id.slice(3);
   return uuid || null;
-}
-
-/**
- * Pide al RPC protegido el correo y la clave de Minute del agente Tier 2 y los
- * copia al portapapeles. Devuelve el motivo para que cada pantalla decida el
- * mensaje. `minute_credentials` nunca se lee por SELECT directo.
- */
-async function copiarCredencialesMinute(
-  member: Pick<EquipoMember, 'participante_id'>,
-): Promise<{ ok: boolean; reason?: string; error?: string }> {
-  const equipoTier2Id = tier2EquipoId(member);
-  if (!equipoTier2Id) return { ok: false, reason: 'not_tier2' };
-
-  try {
-    const { data, error } = await supabase.rpc('tier2_minute_credentials', {
-      p_equipo_tier2_id: equipoTier2Id,
-    });
-    if (error) throw error;
-
-    const res = (data || {}) as { ok?: boolean; email?: string; password?: string; reason?: string };
-    if (!res.ok || !res.email || !res.password) {
-      return { ok: false, reason: res.reason || 'no_credentials' };
-    }
-
-    await navigator.clipboard.writeText(`Correo: ${res.email}\nContraseña: ${res.password}`);
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || 'No se pudieron copiar las credenciales de Minute' };
-  }
-}
-
-/**
- * Pide al RPC protegido el correo y la clave de Minute de un recluta Tier 1
- * (identificado por su `recruits.id`, que es el `participante_id` que devuelve
- * get_equipo para filas Tier 1) y los copia al portapapeles.
- */
-async function copiarCredencialesMinuteT1(
-  recruitId: string,
-): Promise<{ ok: boolean; reason?: string; error?: string }> {
-  if (!recruitId) return { ok: false, reason: 'no_recruit_id' };
-
-  try {
-    const { data, error } = await supabase.rpc('tier1_minute_credentials', {
-      p_recruit_id: recruitId,
-    });
-    if (error) throw error;
-
-    const res = (data || {}) as { ok?: boolean; email?: string; password?: string; reason?: string };
-    if (!res.ok || !res.email || !res.password) {
-      return { ok: false, reason: res.reason || 'no_credentials' };
-    }
-
-    await navigator.clipboard.writeText(`Correo: ${res.email}\nContraseña: ${res.password}`);
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || 'No se pudieron copiar las credenciales de Minute' };
-  }
 }
 
 const STOP_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'un', 'una']);
@@ -1377,49 +1315,6 @@ function EquipoPreview({
     });
   }, []);
 
-  /**
-   * Copia correo + contraseña de Minute del agente Tier 2. La clave no viaja
-   * en get_equipo (sería visible para cualquiera que llame la RPC con otro id):
-   * se pide al RPC protegido en el momento del click.
-   */
-  const copyMinuteCredentials = useCallback(async (member: EquipoMember) => {
-    const res = await copiarCredencialesMinute(member);
-    if (!res.ok) {
-      showToast(
-        res.reason === 'no_credentials'
-          ? 'Las credenciales de Minute todavía no están listas. Intenta de nuevo en unos minutos.'
-          : res.error || 'No se pudieron obtener las credenciales de Minute.',
-        'error',
-      );
-      return;
-    }
-
-    setCopiedCreds(member.nombre);
-    setTimeout(() => setCopiedCreds(null), 2200);
-    showToast('Credenciales de Minute copiadas', 'success');
-  }, []);
-
-  /**
-   * Copia correo + contraseña de Minute de un recluta Tier 1. La clave no viaja
-   * en get_equipo: se pide al RPC protegido en el momento del click.
-   */
-  const copyMinuteCredentialsT1 = useCallback(async (member: EquipoMember) => {
-    const res = await copiarCredencialesMinuteT1(member.participante_id!);
-    if (!res.ok) {
-      showToast(
-        res.reason === 'no_credentials'
-          ? 'Las credenciales de Minute todavía no están listas. Intenta de nuevo en unos minutos.'
-          : res.error || 'No se pudieron obtener las credenciales de Minute.',
-        'error',
-      );
-      return;
-    }
-
-    setCopiedCreds(member.nombre);
-    setTimeout(() => setCopiedCreds(null), 2200);
-    showToast('Credenciales de Minute copiadas', 'success');
-  }, []);
-
   const isStandby = (nombre: string) => standby.has(normalizarNombre(nombre));
   const toggleStandby = async (nombre: string) => {
     const clave = normalizarNombre(nombre);
@@ -1746,44 +1641,6 @@ function EquipoPreview({
                     <span className="chip slate" title="Sin supervisor asignado">
                       Sin supervisor
                     </span>
-                  )}
-                  {esTier2 && member.tiene_minute && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void copyMinuteCredentials(member);
-                      }}
-                      className={`chip ${copiedCreds === member.nombre ? 'green' : 'blue'} no-underline`}
-                      title={`Copiar correo y contraseña de Minute de ${nombreVisible(member.nombre)}`}
-                      aria-label={`Copiar credenciales de Minute de ${nombreVisible(member.nombre)}`}
-                    >
-                      {copiedCreds === member.nombre ? 'Credenciales copiadas' : 'Credenciales Minute'}
-                      {copiedCreds === member.nombre ? (
-                        <span className="w-3 h-3 text-[10px]">✓</span>
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                    </button>
-                  )}
-                  {!esTier2 && member.minute_status === 'created' && member.participante_id && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void copyMinuteCredentialsT1(member);
-                      }}
-                      className={`chip ${copiedCreds === member.nombre ? 'green' : 'blue'} no-underline`}
-                      title={`Copiar correo y contraseña de Minute de ${nombreVisible(member.nombre)}`}
-                      aria-label={`Copiar credenciales de Minute de ${nombreVisible(member.nombre)}`}
-                    >
-                      {copiedCreds === member.nombre ? 'Credenciales copiadas' : 'Credenciales Minute'}
-                      {copiedCreds === member.nombre ? (
-                        <span className="w-3 h-3 text-[10px]">✓</span>
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                    </button>
                   )}
                   {pagosOk && pago?.falta && pago.link && (
                     <button
@@ -2523,29 +2380,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   }, [reclutadorAlias]);
 
   // ── Acciones Tier 2 (equipo_tier2) ────────────────────────────────
-  const copiarCredencialesMinuteT2 = useCallback(
-    async (equipoTier2Id: string) => {
-      try {
-        const { data, error } = await supabase.rpc(
-          'tier2_minute_credentials',
-          { p_equipo_tier2_id: equipoTier2Id }
-        );
-        if (error) throw error;
-        if (!data?.ok) {
-          showToast(data?.reason || 'No se pudieron obtener credenciales', 'error');
-          return;
-        }
-        await navigator.clipboard.writeText(
-          `Correo: ${data.email}\nContraseña: ${data.password}`
-        );
-        showToast('Credenciales Minute copiadas', 'success');
-      } catch (e: any) {
-        showToast(e?.message || 'Error al copiar credenciales Minute', 'error');
-      }
-    },
-    [showToast]
-  );
-
   const handleAprobarReferido = async (id: string) => {
     if (pendingReferralAction || aprobarTodosLoading) return;
     setPendingReferralAction({ id, type: 'aprobar' });
@@ -3334,18 +3168,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                       <span className="chip slate">
                         Calidad {m.calidad?.toFixed(1) ?? '—'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void copiarCredencialesMinuteT2(m.equipoTier2Id);
-                        }}
-                        className="chip blue no-underline"
-                        title={`Credenciales Minute de ${nombreVisible(m.nombre)}`}
-                      >
-                        Credenciales Minute
-                      </button>
                       {faltaPago && pago?.link && (
                         <a
                           href={pago.link}
@@ -3427,9 +3249,9 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                        {haLogueadoHoy ? `${horasHoy.toFixed(2)} h hoy` : 'Sin horas hoy'} · mes {horasMes.toFixed(2)} h · promedio {promedioDia.toFixed(2)} h/día
                      </p>
                    </div>
-                   <span className={`chip shrink-0 px-3 py-1 text-xs font-medium rounded-full ${haLogueadoHoy ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'}`}>
-                     {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
-                   </span>
+                    <span className={`chip shrink-0 px-3 py-1 text-xs font-medium rounded-full transition-all ${haLogueadoHoy ? 'bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-50 text-rose-600 border border-rose-100'}`}>
+                      {haLogueadoHoy ? 'Login hoy' : 'Sin login hoy'}
+                    </span>
                  </div>
                );
              })}
@@ -4242,20 +4064,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     setEstadoPromptTarget(null);
   };
 
-  const copyMinuteCredentials = useCallback(async (m: EquipoMemberGlobal) => {
-    const res = await copiarCredencialesMinute(m);
-    if (!res.ok) {
-      alert(
-        res.reason === 'no_credentials'
-          ? 'Las credenciales de Minute todavía no están listas para este agente.'
-          : res.error || 'No se pudieron obtener las credenciales de Minute.',
-      );
-      return;
-    }
-    setCopiedCreds(m.nombre);
-    setTimeout(() => setCopiedCreds(null), 2200);
-  }, []);
-
   const copyPaymentLink = useCallback((link: string, nombre: string) => {
     navigator.clipboard.writeText(link).then(() => {
       setCopiedPaymentLink(nombre);
@@ -4371,22 +4179,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
                 <span className="chip green" title="Headmount propio o contrato de comodato firmado">
                   Con headmount
                 </span>
-              )}
-              {m.tiene_minute && (
-                <button
-                  type="button"
-                  className={`chip ${copiedCreds === m.nombre ? 'green' : 'blue'} no-underline`}
-                  onClick={() => void copyMinuteCredentials(m)}
-                  title={`Copiar correo y contraseña de Minute de ${nombreVisible(m.nombre)}`}
-                  aria-label={`Copiar credenciales de Minute de ${nombreVisible(m.nombre)}`}
-                >
-                  {copiedCreds === m.nombre ? 'Credenciales copiadas' : 'Credenciales Minute'}
-                  {copiedCreds === m.nombre ? (
-                    <span className="w-3 h-3 text-[10px]">✓</span>
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                </button>
               )}
               {pago?.falta && pago.link && (
                 <button
