@@ -311,7 +311,7 @@ export default function App() {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [, setMinuteError] = useState<string | null>(null);
+  const [, setMinuteToken] = useState<string | null>(null);
   const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
   const [zoomOfficeMode, setZoomOfficeMode] = useState<"write" | "select">("write");

@@ -5,5 +5,5 @@
 UPDATE public.recruiters
 SET
   alias = 'ana',
-  "Sup_URL" = 'https://app.empowerlinkbpo.com/validacion.html?org=ANA'
+  "Sup_URL" = 'https://app.empowerlinkbpo.com/validacion.html?org=TEAM-ANA'
 WHERE id = '62592548-2c53-4f0b-b6d1-604e204ead65';
