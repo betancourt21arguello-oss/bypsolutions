@@ -1,0 +1,81 @@
+- generic [ref=f3e3]:
+  - banner [ref=f3e4]:
+    - img "ByP Solutions" [ref=f3e5]
+    - paragraph [ref=f3e6]: Postúlate para unirte a nuestra red élite de talento virtual
+  - main [ref=f3e16]:
+    - generic [ref=f3e42]:
+      - generic [ref=f3e43]:
+        - generic [ref=f3e44]:
+          - generic [aria-hidden] [ref=f3e45]: 🤝
+          - heading "Crea tu cuenta en EmpowerLink" [level=2] [ref=f3e46]
+          - generic [ref=f3e47]: TEAM-ANA
+        - 'img "Progreso: 0 de 5 pasos" [ref=f3e48]':
+          - generic "Equipo verificado" [ref=f3e49]
+          - generic "Cuenta creada en EmpowerLink" [ref=f3e50]
+          - generic "Correo de confirmación" [ref=f3e51]
+          - generic "Capacitación" [ref=f3e52]
+          - generic "Examen y firma" [ref=f3e53]
+        - paragraph [ref=f3e54]: 0/5 · Elige tu equipo
+      - generic [ref=f3e55]:
+        - generic [ref=f3e56]:
+          - generic [ref=f3e57]: Formulario de registro
+          - link "Abrir aparte" [ref=f3e58] [cursor=pointer]:
+            - /url: https://app.empowerlinkbpo.com/validacion.html?org=TEAM-ANA
+        - iframe [ref=f3e63]:
+          - generic [ref=f4e1]:
+            - banner [ref=f4e2]:
+              - generic [ref=f4e3]:
+                - link "EmpowerLink" [ref=f4e4] [cursor=pointer]:
+                  - /url: /
+                  - img "EmpowerLink" [ref=f4e5]
+                - link "Entrar" [ref=f4e6] [cursor=pointer]:
+                  - /url: /empowerlink/app.html
+            - main [ref=f4e7]:
+              - generic [ref=f4e8]:
+                - generic [ref=f4e9]:
+                  - generic [ref=f4e10]: EmpowerLink
+                  - heading "¿Con qué vas a grabar?" [level=1] [ref=f4e15]
+                  - paragraph [ref=f4e16]: Validamos tu equipo al instante con una lista clara de reglas. Es rápido y sin compromiso.
+                - generic "Pasos del proceso" [ref=f4e17]:
+                  - generic [ref=f4e18]:
+                    - generic [ref=f4e19]: "1"
+                    - generic [ref=f4e20]: Equipo
+                  - generic [ref=f4e22]:
+                    - generic [ref=f4e23]: "2"
+                    - generic [ref=f4e24]: Cuenta
+                  - generic [ref=f4e26]:
+                    - generic [ref=f4e27]: "3"
+                    - generic [ref=f4e28]: Capacitación
+                  - generic [ref=f4e30]:
+                    - generic [ref=f4e31]: "4"
+                    - generic [ref=f4e32]: Firma
+                - generic [ref=f4e35]:
+                  - paragraph [ref=f4e36]: Toca tu equipo
+                  - paragraph [ref=f4e37]: Para saber si ya puedes grabar.
+                  - generic [ref=f4e38]: "Importante: haz este registro desde el celular con el que vas a grabar. Vamos a verificar que coincida: si eliges un modelo distinto al del equipo desde el que estás entrando, no podrás continuar."
+                  - button "iPhone Apple" [ref=f4e39] [cursor=pointer]:
+                    - generic [ref=f4e43]:
+                      - generic [ref=f4e44]: iPhone
+                      - text: Apple
+                  - button "Google Pixel Google" [ref=f4e48] [cursor=pointer]:
+                    - generic [ref=f4e52]:
+                      - generic [ref=f4e53]: Google Pixel
+                      - text: Google
+                  - button "Samsung Galaxy Samsung" [ref=f4e57] [cursor=pointer]:
+                    - generic [ref=f4e61]:
+                      - generic [ref=f4e62]: Samsung Galaxy
+                      - text: Samsung
+                  - button "Otro celular No es ninguno de estos" [ref=f4e66] [cursor=pointer]:
+                    - generic [ref=f4e71]:
+                      - generic [ref=f4e72]: Otro celular
+                      - text: No es ninguno de estos
+                - paragraph [ref=f4e76]: Tus datos se tratan según nuestra política de privacidad.
+            - dialog "Cookies" [ref=f4e77]:
+              - generic [ref=f4e78]: CookiesEsta pagina no carga pixeles de seguimiento ni publicidad. Solo usamos las cookies necesarias para completar tu registro.
+              - button "Aceptar" [ref=f4e79] [cursor=pointer]
+              - button "Solo las necesarias" [ref=f4e80] [cursor=pointer]
+      - generic [ref=f3e64]:
+        - generic [aria-hidden] [ref=f3e65]: 👆
+        - generic [ref=f3e66]: Confirma que tu equipo es el que vas a usar para grabar.
+      - group [ref=f3e67]:
+        - generic "¿No se rellenó algún campo? Copiar mis datos aquí" [ref=f3e68] [cursor=pointer]

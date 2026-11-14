@@ -1,0 +1,26 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - img "ByP Solutions" [ref=e5]
+    - paragraph [ref=e6]: Postúlate para unirte a nuestra red élite de talento virtual
+  - main [ref=e16]:
+    - generic [ref=e17]:
+      - generic [ref=e18]:
+        - generic [ref=e19]: 👋
+        - heading "¡Bienvenid@ a ByP Solutions!" [level=2] [ref=e20]
+        - paragraph [ref=e21]: Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.
+        - link "📲 Ver el dossier completo del programa" [ref=e22] [cursor=pointer]:
+          - /url: https://bypsolutionsbpo.com/aitrainer/entrena-la-ia-hoy/#formulario
+      - heading "Cédula de identidad" [level=3] [ref=e23]
+      - paragraph [ref=e24]: Inicia tu registro con tu número de cédula de identidad de Venezuela.
+      - generic [ref=e25]:
+        - generic [ref=e26]:
+          - generic [ref=e27]: Nacionalidad
+          - combobox "Nacionalidad" [ref=e28]:
+            - option "V" [selected]
+            - option "E"
+          - generic [ref=e29]:
+            - generic [ref=e30]: Cédula de identidad
+            - textbox "Cédula de identidad" [active] [ref=e31]:
+              - /placeholder: "12345678"
+              - text: "10537304"
+        - button "Continuar" [ref=e32] [cursor=pointer]
