@@ -60,6 +60,12 @@
 /aitrainer/registro /aitrainer/registro/ 301
 /aitrainer/registro/* /aitrainer/registro/ 200
 
+# ---------- AITRAINER - REGISTRO COMERCIAL ----------
+# Next.js export con basePath /aitrainer/registrocomercial. Sirve la carpeta
+# para que index.html (y assets bajo _next/) se resuelvan correctamente.
+/aitrainer/registrocomercial /aitrainer/registrocomercial/ 200
+/aitrainer/registrocomercial/* /aitrainer/registrocomercial/ 200
+
 # ---------- AITRAINER - INFORME DIARIO ----------
 /aitrainer/informediario/* /aitrainer/informediario/ 200
 
