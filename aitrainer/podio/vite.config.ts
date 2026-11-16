@@ -44,6 +44,10 @@ const versionPlugin = {
 export default defineConfig({
   plugins: [react(), tailwindcss(), versionPlugin],
   base: '/aitrainer/podio/',
+  // Leer .env de la raiz del repo (allí viven VITE_SUPABASE_URL /
+  // VITE_SUPABASE_ANON_KEY). Sin esto, Vite lee el .env de aitrainer/podio/
+  // que esta vacio y las variables quedan sin inyectar en el bundle.
+  envDir: path.resolve(__dirname, '../..'),
   resolve: {
     dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
     alias: {
