@@ -290,7 +290,11 @@ function sumarVentana(
   const total = diasEntre(desde, hasta) + 1;
   for (let i = 0; i < total; i++) {
     const dia = serie.porFecha.get(sumarDias(desde, i));
-    if (!dia) return null; // hueco en el medio: no se puede afirmar la semana
+    // Día sin fila: el exportador no corrió ese día (o el agente no tuvo
+    // actividad). Se trata como 0h en vez de anular toda la semana. La UI
+    // distingue los días sin datos con `sinDatos: true` en la rejilla, así que
+    // el usuario sigue viendo qué días tienen dato y cuáles no.
+    if (!dia) continue;
     horas += dia.horas;
     aprobadas += dia.aprobadas ?? dia.horas;
     if (dia.qc > 0) qc = dia.qc; // último saldo, no suma
