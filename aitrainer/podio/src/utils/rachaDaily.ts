@@ -782,26 +782,19 @@ export function construirRachaDailyMap(
   const mapa = new Map<string, RachaInfo>();
   const mesCorrente = mesCorrenteDeFilas(filas);
 
-  // Nombres que tienen filas Tier 1: se usan para detectar miembros fusionados
-  // (tier 2 con datos tier 1) y medir su racha solo sobre filas Tier 1.
-  const nombresConTier1 = new Set<string>();
-  for (const fila of filas || []) {
-    if (fila?.fuente === "tier_1" && fila.nombre) {
-      nombresConTier1.add(normalizarNombre(fila.nombre));
-    }
-  }
+  // La racha se mide sobre la fuente propia de cada tier:
+  // - Tier 1 puro: filas tier_1 (equipo_empowerlink / daily_podio)
+  // - Tier 2 (fused o no): filas tier_2 (equipo_tier2_daily / API TTAI),
+  //   aí viven las horas reales del agente.
+  // Nunca se mezclan fuentes para la racha de un mismo miembro.
 
   for (const m of members || []) {
     const clave = normalizarNombre(m.nombre);
-
-    // Miembro fusionado Tier 1 + Tier 2: la racha se mide solo sobre filas
-    // Tier 1 (el historial/racha se conserva del registro Tier 1; el pago usa
-    // las horas Tier 2). Puro Tier 2 usa filas Tier 2; puro Tier 1 usa Tier 1.
     let fuenteFiltro: "tier_1" | "tier_2" | null = null;
     if (m.tier === 1) {
       fuenteFiltro = "tier_1";
     } else if (m.tier === 2) {
-      fuenteFiltro = nombresConTier1.has(clave) ? "tier_1" : "tier_2";
+      fuenteFiltro = "tier_2";
     }
 
     let serieFiltrada: SerieDaily | undefined;
