@@ -108,7 +108,8 @@ export const fetchDailyPodio = async (
     }
     // La RPC devuelve jsonb: puede venir como array (scalar jsonb) o envuelto
     // en { get_podio_daily: [...] } según la versión de PostgREST.
-    return desempaquetarRpc<PodioDiaRow>(data, "get_podio_daily");
+    const raw = desempaquetarRpc<PodioDiaRow>(data, "get_podio_daily");
+    return raw.map((r) => ({ ...r, fuente: (r.fuente as PodioDiaRow["fuente"] ?? "tier_1") }));
   } catch (e) {
     console.warn("[podio] no se pudieron cargar las horas diarias:", e);
     return [];
@@ -316,6 +317,7 @@ export const fetchTier2DailyPodio = async (
         total_equipo_dia: null,
         rank_dia: null,
         es_provisional: false,
+        fuente: "tier_2" as PodioDiaRow["fuente"],
       } satisfies PodioDiaRow;
     });
   } catch (e) {

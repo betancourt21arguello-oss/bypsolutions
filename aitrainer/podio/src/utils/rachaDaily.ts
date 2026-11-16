@@ -67,6 +67,8 @@ interface DiaDaily {
   /** QC pendiente de ese día. */
   qc: number;
   esProvisional: boolean;
+  /** Origen: 'tier_1' (equipo_empowerlink) o 'tier_2' (equipo_tier2_daily). */
+  fuente?: 'tier_1' | 'tier_2';
   /**
    * Horas APROBADAS del día, cuando la fila viene verificada contra la RPC.
    * null en las filas anteriores al backfill: ahí el QC sigue saliendo del
@@ -126,6 +128,7 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
       horas: num(fila.horas_del_dia),
       qc: num(fila.qc_efectivo),
       esProvisional: !!fila.es_provisional,
+      fuente: fila.fuente,
       aprobadas: fila.horas_aprobadas_dia == null ? null : num(fila.horas_aprobadas_dia),
     });
   }
@@ -778,14 +781,49 @@ export function construirRachaDailyMap(
   const meses = indexarMes(mesRows);
   const mapa = new Map<string, RachaInfo>();
   const mesCorrente = mesCorrenteDeFilas(filas);
+
+  // Nombres que tienen filas Tier 1: se usan para detectar miembros fusionados
+  // (tier 2 con datos tier 1) y medir su racha solo sobre filas Tier 1.
+  const nombresConTier1 = new Set<string>();
+  for (const fila of filas || []) {
+    if (fila?.fuente === "tier_1" && fila.nombre) {
+      nombresConTier1.add(normalizarNombre(fila.nombre));
+    }
+  }
+
   for (const m of members || []) {
     const clave = normalizarNombre(m.nombre);
-    // Horas rechazadas del MES CORRIENTE (no el acumulado general de no_aprobadas)
-    const horasRechazadas = horasRechazadasMes(filas, m.nombre, mesCorrente);
+
+    // Miembro fusionado Tier 1 + Tier 2: la racha se mide solo sobre filas
+    // Tier 1 (el historial/racha se conserva del registro Tier 1; el pago usa
+    // las horas Tier 2). Puro Tier 2 usa filas Tier 2; puro Tier 1 usa Tier 1.
+    let fuenteFiltro: "tier_1" | "tier_2" | null = null;
+    if (m.tier === 1) {
+      fuenteFiltro = "tier_1";
+    } else if (m.tier === 2) {
+      fuenteFiltro = nombresConTier1.has(clave) ? "tier_1" : "tier_2";
+    }
+
+    let serieFiltrada: SerieDaily | undefined;
+    const serie = series.get(clave);
+    if (serie && fuenteFiltro) {
+      const diasFiltrados = serie.dias.filter((d) => d.fuente === fuenteFiltro);
+      if (diasFiltrados.length > 0) {
+        serieFiltrada = {
+          dias: diasFiltrados,
+          porFecha: new Map(diasFiltrados.map((d) => [d.fecha, d])),
+        };
+      }
+    }
+
+    // Horas rechazadas del mes corriente, filtradas por la misma fuente para
+    // no mezclar rechazados Tier 1 con Tier 2 en miembros fusionados.
+    const filasFiltradas = fuenteFiltro ? filas.filter((f) => f.fuente === fuenteFiltro) : filas;
+    const horasRechazadas = horasRechazadasMes(filasFiltradas, m.nombre, mesCorrente);
     const calidad = calidadMap.get(m.nombre) ?? calidadMap.get(clave) ?? null;
     mapa.set(
       m.nombre,
-      computeRachaDaily(m, series.get(clave), semanas.get(clave), meses.get(clave), horasRechazadas, calidad, ahora)
+      computeRachaDaily(m, serieFiltrada, semanas.get(clave), meses.get(clave), horasRechazadas, calidad, ahora)
     );
   }
   return mapa;

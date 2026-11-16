@@ -174,6 +174,9 @@ export interface PodioDiaRow {
   /** 'YYYY-MM-DD' */
   fecha: string;
   horas_del_dia: number;
+  /** Origen de la fila: 'tier_1' (equipo_empowerlink / daily_podio) o 'tier_2' (equipo_tier2_daily).
+   * Esencial para miembros fusionados: su racha debe medirse solo sobre filas Tier 1. */
+  fuente?: 'tier_1' | 'tier_2';
   /** QC de ese día, ya resuelto (derivado de la RPC o del snapshot). */
   qc_efectivo: number;
   /** Último día con QC reportado para este agente (en toda la serie). */
