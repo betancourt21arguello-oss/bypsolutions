@@ -192,22 +192,22 @@ export function getPago(
   const horasTier2 = getHorasMes(member);
   const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
 
-  // Miembro fusionado Tier 1 + Tier 2: las horas de Tier 1 se pagan a $2.00/h
-  // en un desglose separado, y las horas de Tier 2 (más el ajuste manual) se
-  // pagan a la tarifa Tier 2 según el tramo alcanzado.
-  if (tier === 2 && horasTier1 > 0) {
-    const pagoTier1 = horasTier1 * TARIFA_BASE;
-    const pagoTier2Result = calcPago(
-      horasTier2 + ajusteHoras,
+  // Miembro Tier 2 (fused o puro): TODAS las horas (equipo_empowerlink +
+  // API + ajuste manual) se suman y se pagan a la tarifa Tier 2 según el
+  // tramo alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
+  if (tier === 2) {
+    const totalHoras = horasTier1 + horasTier2 + ajusteHoras;
+    const pagoResult = calcPago(
+      totalHoras,
       member.racha?.enRacha ?? false,
       2
     );
     return {
-      ...pagoTier2Result,
-      horas: horasTier2 + ajusteHoras,
+      ...pagoResult,
+      horas: totalHoras,
       horasTier1,
-      pagoTier1,
-      pagoTotal: pagoTier1 + pagoTier2Result.pagoTotal,
+      pagoTier1: 0,
+      pagoTotal: pagoResult.pagoTotal,
     };
   }
 

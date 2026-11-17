@@ -69,11 +69,11 @@ export function getHorasMes(
 
   if (member.tier === 2) {
     // Horas Tier 2 (API / equipo_tier2_daily): fuente complementaria a
-    // equipo_empowerlink (horasTier1). Definen la tarifa/tramo Tier 2.
-    // Si hay datos del API del mes corriente, se usan. Si no, se cae a
-    // tier2_horas_aprobadas del roster.
-    if (member.horasTier2Api != null && member.horasTier2Api > 0) {
-      return member.horasTier2Api;
+    // equipo_empowerlink (horasTier1). Se SUMAN para el total del mes:
+    // equipo_empowerlink es la fuente principal y el API la complementa.
+    const horasApi = member.horasTier2Api ?? 0;
+    if (horasApi > 0) {
+      return (member.horasTier1 ?? 0) + horasApi;
     }
     if (
       member.tier2_horas_aprobadas != null &&
