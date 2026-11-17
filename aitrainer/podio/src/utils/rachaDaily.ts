@@ -120,17 +120,34 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
       serie = new Map<string, DiaDaily>();
       porAgente.set(nombre, serie);
     }
-    // Última gana: el exportador reescribe la fila del día si corrige datos.
-    // `aprobadas` en null = fila no verificada: se trata como "no sabemos", y
-    // las funciones de abajo caen a la producción para no afirmar de más.
-    serie.set(fecha, {
-      fecha,
-      horas: num(fila.horas_del_dia),
-      qc: num(fila.qc_efectivo),
-      esProvisional: !!fila.es_provisional,
-      fuente: fila.fuente,
-      aprobadas: fila.horas_aprobadas_dia == null ? null : num(fila.horas_aprobadas_dia),
-    });
+    const existente = serie.get(fecha);
+    if (existente) {
+      // Múltiples fuentes pueden tener filas para el mismo día (ej. Tier 1
+      // de equipo_empowerlink + Tier 2 de la API TTAI). Se SUMAN en vez de
+      // sobrescribir, porque el usuario espera que ambas fuentes contribuyan
+      // al total del agente.
+      const horasNuevas = num(fila.horas_del_dia);
+      const aprobadasExistente = existente.aprobadas ?? existente.horas;
+      const aprobadasNueva =
+        fila.horas_aprobadas_dia != null ? num(fila.horas_aprobadas_dia) : horasNuevas;
+      serie.set(fecha, {
+        fecha,
+        horas: existente.horas + horasNuevas,
+        qc: Math.max(existente.qc, num(fila.qc_efectivo)),
+        esProvisional: existente.esProvisional || !!fila.es_provisional,
+        fuente: existente.fuente || fila.fuente,
+        aprobadas: aprobadasExistente + aprobadasNueva,
+      });
+    } else {
+      serie.set(fecha, {
+        fecha,
+        horas: num(fila.horas_del_dia),
+        qc: num(fila.qc_efectivo),
+        esProvisional: !!fila.es_provisional,
+        fuente: fila.fuente,
+        aprobadas: fila.horas_aprobadas_dia == null ? null : num(fila.horas_aprobadas_dia),
+      });
+    }
   }
 
   const salida = new Map<string, SerieDaily>();
@@ -786,35 +803,39 @@ export function construirRachaDailyMap(
   const mapa = new Map<string, RachaInfo>();
   const mesCorrente = mesCorrenteDeFilas(filas);
 
-  // La racha se mide sobre la fuente propia de cada tier:
-  // - Tier 1 puro: filas tier_1 (equipo_empowerlink / daily_podio)
-  // - Tier 2 (fused o no): filas tier_2 (equipo_tier2_daily / API TTAI),
-  //   aí viven las horas reales del agente.
-  // Nunca se mezclan fuentes para la racha de un mismo miembro.
+  // La racha se mide sobre TODAS las filas disponibles para cada miembro:
+  // - Tier 1: filas tier_1 (equipo_empowerlink / daily_podio)
+  // - Tier 2: TODAS las filas (tier_1 de equipo_empowerlink + tier_2 de API TTAI),
+  //   sumadas por fecha. La regla es: equipo_empowerlink (Supabase) es la fuente
+  //   principal y la API la complementa; se suman, no se filtran a una sola.
 
   for (const m of members || []) {
     const clave = normalizarNombre(m.nombre);
     let fuenteFiltro: "tier_1" | "tier_2" | null = null;
     if (m.tier === 1) {
       fuenteFiltro = "tier_1";
-    } else if (m.tier === 2) {
-      fuenteFiltro = "tier_2";
     }
+    // Tier 2: fuenteFiltro se queda null → no se filtra por fuente, se usan
+    // todas las filas (tier_1 + tier_2) y se suman por fecha en indexarDaily.
 
     let serieFiltrada: SerieDaily | undefined;
     const serie = series.get(clave);
-    if (serie && fuenteFiltro) {
-      const diasFiltrados = serie.dias.filter((d) => d.fuente === fuenteFiltro);
-      if (diasFiltrados.length > 0) {
-        serieFiltrada = {
-          dias: diasFiltrados,
-          porFecha: new Map(diasFiltrados.map((d) => [d.fecha, d])),
-        };
+    if (serie) {
+      if (fuenteFiltro) {
+        const diasFiltrados = serie.dias.filter((d) => d.fuente === fuenteFiltro);
+        if (diasFiltrados.length > 0) {
+          serieFiltrada = {
+            dias: diasFiltrados,
+            porFecha: new Map(diasFiltrados.map((d) => [d.fecha, d])),
+          };
+        }
+      } else {
+        serieFiltrada = serie;
       }
     }
 
-    // Horas rechazadas del mes corriente, filtradas por la misma fuente para
-    // no mezclar rechazados Tier 1 con Tier 2 en miembros fusionados.
+    // Horas rechazadas del mes corriente: para Tier 1 se filtran filas tier_1;
+    // para Tier 2 se usan todas las filas (ambas fuentes contribuyen al rechazo).
     const filasFiltradas = fuenteFiltro ? filas.filter((f) => f.fuente === fuenteFiltro) : filas;
     const horasRechazadas = horasRechazadasMes(filasFiltradas, m.nombre, mesCorrente);
     const calidad = calidadMap.get(m.nombre) ?? calidadMap.get(clave) ?? null;
