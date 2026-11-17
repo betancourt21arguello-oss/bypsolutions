@@ -255,6 +255,16 @@ export default function App() {
         horasTier1Map.set(clave, (horasTier1Map.get(clave) ?? 0) + r.horas_del_dia);
       }
 
+      // Horas diarias Tier 2 del API (equipo_tier2_daily) del mes corriente,
+      // sumadas por agente. Se suman a tier2_horas_aprobadas (equipo_empowerlink)
+      // porque equipo_empowerlink es la fuente principal y el API la complementa.
+      const horasTier2ApiMap = new Map<string, number>();
+      for (const r of tier2DailyMapped) {
+        if (!r.fecha.startsWith(mesCorrente)) continue;
+        const clave = normalizarNombre(r.nombre);
+        horasTier2ApiMap.set(clave, (horasTier2ApiMap.get(clave) ?? 0) + r.horas_del_dia);
+      }
+
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
       const podioMembers = unifiedWithTtapi.filter(
         (m) => !isAsesorComercial(m.nombre)
@@ -304,6 +314,7 @@ export default function App() {
         racha: rachaMap.get(m.nombre) ?? null,
         ajusteManual: ajustesMap.get(normalizarNombre(m.nombre)) ?? null,
         horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
+        horasTier2Api: horasTier2ApiMap.get(normalizarNombre(m.nombre)) ?? 0,
       }));
 
       const sorted = [...conRacha].sort(

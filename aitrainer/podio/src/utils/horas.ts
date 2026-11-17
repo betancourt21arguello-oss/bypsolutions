@@ -72,11 +72,13 @@ export function getHorasMes(
     member.tier2_horas_aprobadas != null &&
     member.tier2_horas_aprobadas !== ""
   ) {
-    // Miembro fusionado Tier 1 + Tier 2: getHorasMes devuelve solo las horas
-    // de Tier 2 (roster TTAI), que son las que definen la tarifa/tramo Tier 2.
-    // Las horas de Tier 1 se obtienen aparte con getHorasMesTier1() y se pagan
-    // a $2.00/h en un desglose separado (ver getPago en utils/neon.ts).
-    return parseHoras(member.tier2_horas_aprobadas);
+    // Miembro fusionado Tier 1 + Tier 2: se suman las horas de
+    // equipo_empowerlink (fuente principal, tier2_horas_aprobadas) con las
+    // horas diarias del API (horasTier2Api, de equipo_tier2_daily). El API
+    // complementa a equipo_empowerlink: nunca se sustituye, siempre se suma.
+    const horasEquipoEmpowerlink = parseHoras(member.tier2_horas_aprobadas);
+    const horasApi = member.horasTier2Api ?? 0;
+    return horasEquipoEmpowerlink + horasApi;
   }
 
   if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
