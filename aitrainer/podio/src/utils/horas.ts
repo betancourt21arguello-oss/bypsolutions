@@ -67,18 +67,21 @@ export function getHorasMes(
 ): number {
   if (!member) return 0;
 
-  if (
-    member.tier === 2 &&
-    member.tier2_horas_aprobadas != null &&
-    member.tier2_horas_aprobadas !== ""
-  ) {
-    // Miembro fusionado Tier 1 + Tier 2: se suman las horas de
-    // equipo_empowerlink (fuente principal, tier2_horas_aprobadas) con las
-    // horas diarias del API (horasTier2Api, de equipo_tier2_daily). El API
-    // complementa a equipo_empowerlink: nunca se sustituye, siempre se suma.
-    const horasEquipoEmpowerlink = parseHoras(member.tier2_horas_aprobadas);
-    const horasApi = member.horasTier2Api ?? 0;
-    return horasEquipoEmpowerlink + horasApi;
+  if (member.tier === 2) {
+    // Horas Tier 2 (API / equipo_tier2_daily): fuente complementaria a
+    // equipo_empowerlink (horasTier1). Definen la tarifa/tramo Tier 2.
+    // Si hay datos del API del mes corriente, se usan. Si no, se cae a
+    // tier2_horas_aprobadas del roster.
+    if (member.horasTier2Api != null && member.horasTier2Api > 0) {
+      return member.horasTier2Api;
+    }
+    if (
+      member.tier2_horas_aprobadas != null &&
+      member.tier2_horas_aprobadas !== ""
+    ) {
+      return parseHoras(member.tier2_horas_aprobadas);
+    }
+    return 0;
   }
 
   if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;

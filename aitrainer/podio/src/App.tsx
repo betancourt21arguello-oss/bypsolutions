@@ -256,8 +256,8 @@ export default function App() {
       }
 
       // Horas diarias Tier 2 del API (equipo_tier2_daily) del mes corriente,
-      // sumadas por agente. Se suman a tier2_horas_aprobadas (equipo_empowerlink)
-      // porque equipo_empowerlink es la fuente principal y el API la complementa.
+      // sumadas por agente. Es la fuente complementaria a equipo_empowerlink
+      // (horasTier1): se suman para el total, no se sustituyen.
       const horasTier2ApiMap = new Map<string, number>();
       for (const r of tier2DailyMapped) {
         if (!r.fecha.startsWith(mesCorrente)) continue;

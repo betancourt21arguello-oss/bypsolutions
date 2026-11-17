@@ -48,8 +48,9 @@ export interface EquipoMember {
   /**
    * Horas diarias Tier 2 del API (equipo_tier2_daily / get_podio_tier2_daily)
    * sumadas del mes corriente. Se adjunta en App.tsx desde tier2DailyRows
-   * filtradas por nombre y mes. Se SUMAN a tier2_horas_aprobadas (equipo_empowerlink)
-   * porque equipo_empowerlink es la fuente principal y el API la complementa.
+   * filtradas por nombre y mes. Es la fuente de las horas Tier 2 que definen
+   * la tarifa/tramo (ver getHorasMes en utils/horas.ts). equipo_empowerlink es
+   * la fuente principal (horasTier1) y el API la complementa (horasTier2Api).
    * Solo para miembros Tier 2.
    */
   horasTier2Api?: number;
