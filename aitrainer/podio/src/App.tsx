@@ -247,10 +247,10 @@ export default function App() {
       const horasTier1Map = new Map<string, number>();
       for (const r of dailyRows) {
         if (!r.fecha.startsWith(mesCorrente)) continue;
-        // Solo filas de fuente 'tier_1' (equipo_empowerlink nuevo del mes).
-        // Se excluyen 'empowerlink_ranking' (ya consolidadas en horas_aprobadas)
-        // y 'ajuste_manual' (se paga aparte por getPago()).
-        if (r.fuente !== 'tier_1') continue;
+        // Todas las filas de daily_podio del mes corriente cuentan como
+        // horasTier1 (equipo_empowerlink / scrapper). El campo `fuente`
+        // indica el origen (empowerlink_ranking, empowerlink_rpc, tier_1, etc.)
+        // pero no el tier del miembro, así que no se filtra por fuente aquí.
         const clave = normalizarNombre(r.nombre);
         horasTier1Map.set(clave, (horasTier1Map.get(clave) ?? 0) + r.horas_del_dia);
       }
