@@ -415,13 +415,17 @@ export async function aprobarTier2(pendingId: string): Promise<AprobarTier2Resul
   return (data as AprobarTier2Result) ?? { ok: false, reason: 'sin_respuesta' };
 }
 
-export async function rechazarTier2(pendingId: string): Promise<boolean> {
+export async function rechazarTier2(pendingId: string): Promise<{ ok: boolean; reason?: string }> {
   const { data, error } = await supabase.rpc('pendientes_tier2_eliminar', { p_id: pendingId });
   if (error) {
     console.error('Error eliminando Tier 2:', error.message || error);
-    return false;
+    return { ok: false, reason: error.message || 'error_desconocido' };
   }
-  return Boolean((data as { ok?: boolean })?.ok);
+  const payload = data as { ok?: boolean; error?: string } | null;
+  if (payload?.ok === false) {
+    return { ok: false, reason: payload.error || 'sin_respuesta' };
+  }
+  return { ok: true };
 }
 
 export interface ActualizarEstadoAgentesResult {

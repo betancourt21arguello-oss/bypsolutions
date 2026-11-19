@@ -93,8 +93,13 @@ const reviewState = (flag) => {
     : [];
   const count = flag && typeof flag.flaggedVideoCount === "number" ? flag.flaggedVideoCount : null;
   const verdict = (flag && flag.verdict) || null;
-  const flagged = !!(count && count > 0) || reasons.length > 0 || !!verdict;
-  return { flagged, approval: flagged ? "rejected" : "approved", verdict, count, reasons };
+
+  let approval = "pendiente";
+  if (verdict === "approved") approval = "approved";
+  else if (verdict === "rejected" || (count && count > 0) || reasons.length > 0) approval = "rejected";
+
+  const flagged = approval === "rejected";
+  return { flagged, approval, verdict, count, reasons };
 };
 
 export async function onRequest(context) {

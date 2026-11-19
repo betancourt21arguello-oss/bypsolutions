@@ -18,10 +18,20 @@ function config(env) {
     supabaseUrl: (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
     serviceKey: env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || "",
     firebaseKey: env.MINUTE_API_KEY || env.VITE_MINUTE_FIREBASE_API_KEY || "AIzaSyD1wdhw0mNPRIWA7ZALPnbZu4Lg7Lax5uE",
+    minIntervalMs: Number(env.MINUTE_QA_MIN_INTERVAL_MS || 200),
+    jitterMs: Number(env.MINUTE_QA_JITTER_MS || 200),
+    maxSessions: Math.max(1, Number(env.MINUTE_QA_MAX_SESSIONS || 20) || 20),
+    maxSubrequests: Math.min(40, Math.max(1, Number(env.QA_MAX_SUBREQUESTS) || 40) || 40),
   };
 }
 
-async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "" } = {}) {
+async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "", reserve = 0 } = {}) {
+  if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
+    const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
+    error.code = "SUBREQUEST_BUDGET_EXCEEDED";
+    throw error;
+  }
+  cfg.subrequestsUsed++;
   const url = cfg.supabaseUrl + "/rest/v1/" + table + (query || "");
   const headers = {
     apikey: cfg.serviceKey,
@@ -37,7 +47,29 @@ async function sb(cfg, table, { method = "GET", query = "", body = null, prefer 
   return { data };
 }
 
-async function firebaseLogin(cfg, email, password) {
+/** Un solo limitador global de ritmo (igual que el scraper local / portal QA). */
+function makePacer(cfg) {
+  let nextAt = 0;
+  return async function pace() {
+    const now = Date.now();
+    const target = Math.max(now, nextAt);
+    nextAt = target + cfg.minIntervalMs + Math.random() * cfg.jitterMs;
+    if (target > now) await sleep(target - now);
+  };
+}
+
+async function workerFetch(cfg, url, options, reserve = 0) {
+  if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
+    const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
+    error.code = "SUBREQUEST_BUDGET_EXCEEDED";
+    throw error;
+  }
+  cfg.subrequestsUsed++;
+  return fetch(url, options);
+}
+
+async function firebaseLogin(cfg, email, password, pace) {
+  await pace();
   const res = await fetch(IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -49,25 +81,44 @@ async function firebaseLogin(cfg, email, password) {
   return { ok: false, error: (j && j.error && j.error.message) || ("HTTP " + res.status) };
 }
 
-async function minuteGet(cfg, token, pathname, query = {}) {
+async function minuteGet(cfg, token, pathname, query = {}, pace, reserve = 0) {
   const qs = Object.entries(query)
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
     .map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(String(v)))
     .join("&");
   const url = API_HOST + pathname + (qs ? "?" + qs : "");
-  const res = await fetch(url, {
-    headers: {
-      Authorization: "Bearer " + token,
-      Accept: "application/json",
-      "X-App-Version": APP_VERSION,
-      "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
-    },
-    signal: AbortSignal.timeout(30000),
-  });
-  const text = await res.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  return { ok: res.ok, status: res.status, data };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let res;
+    try {
+      res = await workerFetch(cfg, url, {
+        headers: {
+          Authorization: "Bearer " + token,
+          Accept: "application/json",
+          "X-App-Version": APP_VERSION,
+          "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
+        },
+        signal: AbortSignal.timeout(30000),
+      }, reserve);
+    } catch (e) {
+      if (e && e.code === "SUBREQUEST_BUDGET_EXCEEDED") {
+        return { ok: false, status: 0, data: null, error: e.message, budgetExceeded: true };
+      }
+      throw e;
+    }
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (res.ok) return { ok: true, status: res.status, data };
+    if (res.status === 429) {
+      const ra = Number(res.headers.get("retry-after") || 0) * 1000;
+      await sleep(ra || Math.min(30000, 2000 * Math.pow(2, attempt)));
+      if (pace) await pace();
+      continue;
+    }
+    if (res.status >= 500) { await sleep(600 * Math.pow(2, attempt)); continue; }
+    return { ok: false, status: res.status, data, error: "HTTP " + res.status + ": " + (data && data.detail ? data.detail : "") };
+  }
+  return { ok: false, status: 0, data: null, error: "timeout" };
 }
 
 // Semana de Venezuela: domingo 8:01pm hasta domingo 8:00pm
@@ -149,11 +200,6 @@ export async function onRequest(context) {
       }
 
       // 4. Estadísticas del día de hoy
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const todayStr = today.toISOString().split("T")[0];
-      const todayLocal = today.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
-
       let minutosGrabados = 0;
       let videosSubidos = 0;
       let sesionesGrabadas = 0;

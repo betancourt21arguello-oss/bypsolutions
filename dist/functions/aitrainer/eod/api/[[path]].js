@@ -148,12 +148,7 @@ export async function onRequest(context) {
         supervisor = eq.supervisor;
       }
 
-      // 4. Estadísticas del día de hoy (zona horaria Venezuela)
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const todayStr = today.toISOString().split("T")[0];
-      const todayLocal = today.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
-
+      // 4. Estadísticas del día de hoy
       let minutosGrabados = 0;
       let videosSubidos = 0;
       let sesionesGrabadas = 0;
@@ -161,6 +156,12 @@ export async function onRequest(context) {
       let marcadosRechazados = 0;
       let estadoAprobadoHoy = "pendiente";
       const datosQA = { sessions: [], organizations: [], debug: [] };
+
+      // Fecha de hoy en zona horaria Venezuela (America/Caracas, UTC-4, sin horario de verano)
+      const now = new Date();
+      const todayLocal = now.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
+      const veParts = todayLocal.split("/"); // dd/mm/yyyy
+      const todayStr = veParts[2] + "-" + veParts[1] + "-" + veParts[0]; // YYYY-MM-DD para Supabase
 
       for (const org of orgs) {
         const key = org.resourceKey;
@@ -171,7 +172,7 @@ export async function onRequest(context) {
           continue;
         }
         const allSessions = list.data.sessions || [];
-        datosQA.debug.push({ org: key, totalSessions: allSessions.length, firstListItem: allSessions[0] ? { keys: Object.keys(allSessions[0]), sample: { totalDurationMs: allSessions[0].totalDurationMs, fileCount: allSessions[0].fileCount, taskName: allSessions[0].taskName, recordedAt: allSessions[0].recordedAt } } : null });
+        datosQA.debug.push({ org: key, totalSessions: allSessions.length, firstListItem: allSessions[0] ? { keys: Object.keys(allSessions[0]), sample: { sessionId: allSessions[0].sessionId, taskName: allSessions[0].taskName, recordedAt: allSessions[0].recordedAt, files: allSessions[0].files, filesLength: allSessions[0].files?.length, flag: allSessions[0].flag, unprocessedFiles: allSessions[0].unprocessedFiles } } : null });
         for (const s of allSessions) {
           const dateStr = s.recordedAt || s.uploadedAt || s.createdAt;
           if (!dateStr) continue;
@@ -181,7 +182,7 @@ export async function onRequest(context) {
           if (sessionLocal !== todayLocal) continue;
 
           sesionesGrabadas++;
-          // totalDurationMs viene en milisegundos en el listado
+          // Usar totalDurationMs del listado (el detalle no devuelve duracion)
           const durationMs = s.totalDurationMs || 0;
           minutosGrabados += Math.floor(durationMs / 1000 / 60);
           if (s.fileCount && s.fileCount > 0) videosSubidos++;
@@ -249,7 +250,6 @@ export async function onRequest(context) {
       return json({
         ok: true,
         email,
-        debug: datosQA.debug,
         daily: {
           minutes: minutosGrabados,
           hours: dailyHours,

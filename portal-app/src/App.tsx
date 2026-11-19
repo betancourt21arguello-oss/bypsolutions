@@ -3459,8 +3459,8 @@ function PendientesAprobar() {
     if (!confirm(`¿Eliminar el registro de ${row.nombre || row.email || 'este candidato'}?`)) return;
     setBusy((prev) => ({ ...prev, [row.id]: 'eliminar' }));
     try {
-      const ok = await rechazarTier2(row.id);
-      if (!ok) alert('No se pudo eliminar.');
+      const res = await rechazarTier2(row.id);
+      if (!res.ok) alert(`No se pudo eliminar: ${res.reason || 'error desconocido'}`);
       await reload(true);
     } finally {
       setBusy((prev) => {
