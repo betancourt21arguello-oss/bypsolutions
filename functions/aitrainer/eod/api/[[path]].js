@@ -73,12 +73,12 @@ async function minuteGet(cfg, token, pathname, query = {}) {
 // Semana de Venezuela: domingo 8:01pm hasta domingo 8:00pm
 function weekBounds(now = new Date()) {
   const end = new Date(now);
-  end.setDate(end.getDate() - end.getDay()); // domingo de esta semana
-  end.setHours(20, 0, 0, 0); // domingo 8:00pm
+  end.setDate(end.getDate() - end.getDay());
+  end.setHours(20, 0, 0, 0);
 
   const start = new Date(end);
-  start.setDate(start.getDate() - 6); // domingo anterior
-  start.setHours(20, 1, 0, 0); // domingo anterior 8:01pm
+  start.setDate(start.getDate() - 6);
+  start.setHours(20, 1, 0, 0);
 
   if (now.getDay() === 0 && now.getHours() >= 20) {
     const s = new Date(now);
@@ -132,7 +132,23 @@ export async function onRequest(context) {
       const profile = me.data || {};
       const orgs = profile.organizations || [];
 
-      // 3. Estadísticas del día de hoy
+      // 3. Buscar datos del agente en equipo_empowerlink por email
+      let agenteNombre = null;
+      let agenteId = null;
+      let participanteId = null;
+      let supervisor = null;
+      const { data: equipoData } = await sb(cfg, "equipo_empowerlink", {
+        query: `?select=nombre,id,participante_id,supervisor&email=eq.${encodeURIComponent(email)}&limit=1`,
+      });
+      if (equipoData && equipoData.length > 0) {
+        const eq = equipoData[0];
+        agenteNombre = eq.nombre;
+        agenteId = eq.id;
+        participanteId = eq.participante_id;
+        supervisor = eq.supervisor;
+      }
+
+      // 4. Estadísticas del día de hoy
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const todayStr = today.toISOString().split("T")[0];
@@ -176,7 +192,7 @@ export async function onRequest(context) {
         if (orgInfo.sessions.length > 0) datosQA.organizations.push(orgInfo);
       }
 
-      // 4. Registros semanales de Supabase
+      // 5. Registros semanales de Supabase
       const { start, end } = weekBounds();
       const { data: weeklyData } = await sb(cfg, "eod_minute_residencial", {
         query: `?select=minutos_grabados&fecha=gte.${start.toISOString().split('T')[0]}&fecha=lte.${end.toISOString().split('T')[0]}&email_minute=eq.${encodeURIComponent(email)}`,
@@ -184,7 +200,7 @@ export async function onRequest(context) {
 
       const weeklyMinutes = (weeklyData || []).reduce((sum, e) => sum + (e.minutos_grabados || 0), 0) + minutosGrabados;
 
-      // 5. Guardar registro en Supabase (upsert)
+      // 6. Guardar registro en eod_minute_residencial (upsert por fecha + email)
       await sb(cfg, "eod_minute_residencial", {
         method: "POST",
         body: {
@@ -197,12 +213,26 @@ export async function onRequest(context) {
           tareas_distintas: tareasDistintas.size,
           marcados_rechazados: marcadosRechazados,
           estado_aprobado_hoy: estadoAprobadoHoy,
+          agente_nombre: agenteNombre,
+          agente_id: agenteId,
+          participante_id: participanteId,
+          supervisor: supervisor,
           datos_qa: datosQA,
         },
         prefer: "resolution=merge-duplicates",
       });
 
-      // 6. Metas
+      // 7. Upsert a rooster_interno (solo columnas existentes: email, nombre)
+      await sb(cfg, "rooster_interno", {
+        method: "POST",
+        body: {
+          email: email,
+          nombre: agenteNombre,
+        },
+        prefer: "resolution=merge-duplicates",
+      });
+
+      // 8. Metas
       const dailyHours = (minutosGrabados / 60).toFixed(1);
       const weeklyHours = (weeklyMinutes / 60).toFixed(1);
       const dailyGoal = 5;
