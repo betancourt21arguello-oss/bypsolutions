@@ -3118,3 +3118,74 @@ html[data-theme="light"] .lead-chips .chip.amber { color: #B45309; background: #
 @media (prefers-reduced-motion: reduce) {
   .comercio-modal { animation: none; }
 }
+
+/* ============ PWA STANDALONE: FORZAR LAYOUT MÓVIL ============
+   Cuando la app se ejecuta como PWA instalada (display-mode: standalone),
+   se fuerza el layout móvil aunque la pantalla sea ancha (tablet, foldable,
+   o celular en modo horizontal que supere los 1024px del breakpoint lg). */
+html {
+  height: 100%;
+}
+
+html[data-pwa-standalone="true"] {
+  height: 100%;
+}
+
+html[data-pwa-standalone="true"] body {
+  height: 100dvh;
+  overflow-x: hidden;
+}
+
+/* Forzar columna única: sin sidebar, sin split de 2 columnas */
+html[data-pwa-standalone="true"] .app-shell {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+/* Ocultar sidebar de escritorio en PWA */
+html[data-pwa-standalone="true"] .sidebar {
+  display: none !important;
+}
+
+/* Mostrar topbar móvil en PWA */
+html[data-pwa-standalone="true"] .topbar {
+  display: flex !important;
+}
+
+/* Mostrar bottom-nav móvil en PWA */
+html[data-pwa-standalone="true"] .bottom-nav {
+  display: flex !important;
+}
+
+/* Ajustar padding inferior del main para no tapar con el bottom-nav */
+html[data-pwa-standalone="true"] main {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+}
+
+/* También forzar móvil en landscape cuando es PWA standalone */
+@media (orientation: landscape) {
+  html[data-pwa-standalone="true"] .app-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  html[data-pwa-standalone="true"] .sidebar {
+    display: none !important;
+  }
+  html[data-pwa-standalone="true"] .topbar {
+    display: flex !important;
+  }
+  html[data-pwa-standalone="true"] .bottom-nav {
+    display: flex !important;
+  }
+}
+
+/* Viewport seguro en PWA standalone: evitar que el zoom del navegador
+   rompa el layout en teléfonos con pantallas grandes. */
+@media (display-mode: standalone) {
+  html {
+    height: 100%;
+    touch-action: manipulation;
+  }
+  body {
+    height: 100dvh;
+    overflow-x: hidden;
+  }
+}

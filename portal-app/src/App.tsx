@@ -835,7 +835,7 @@ export default function App() {
         />
       ) : (role === 'supervisor' || role === 'admin') ? (
         /* ── SUPERVISOR/ADMIN: dashboard completo ── */
-        <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] min-h-screen">
+        <div className="app-shell grid grid-cols-1 lg:grid-cols-[auto_1fr] min-h-screen">
           <header className={`sidebar hidden lg:flex flex-col transition-all duration-200 overflow-x-hidden ${
               sidebarCollapsed ? 'w-20' : 'w-64'
             }`}>

@@ -1,4 +1,4 @@
-const VERSION = '1795115311227';
+const VERSION = '1795116887982';
 const CACHE_NAME = `podio-v${VERSION}`;
 
 const SCOPE_PATH = new URL(self.registration.scope).pathname;

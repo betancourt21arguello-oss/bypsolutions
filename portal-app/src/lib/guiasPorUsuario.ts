@@ -27,6 +27,10 @@ export interface ReclutadorGuias {
 
 export const RECLUTADORES_GUIAS: ReclutadorGuias[] = [
   {
+    id: '62592548-2c53-4f0b-b6d1-604e204ead65',
+    nombres: ['Ana Soto', '62592548-2c53-4f0b-b6d1-604e204ead65'],
+  },
+  {
     id: '83723f7d-4195-4f3a-9cae-775a512b9be6',
     nombres: ['Franciscoe Eloy Campos Medrano', 'Francisco Campos'],
   },

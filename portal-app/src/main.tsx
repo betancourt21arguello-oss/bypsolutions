@@ -4,6 +4,18 @@ import './lib/supabaseClient';
 import './styles.css';
 import ToastHost from './components/ToastHost';
 
+// ============================================================================
+// Forzar layout móvil cuando la app se ejecuta como PWA instalada
+// (display-mode: standalone). Evita que teléfonos grandes o en modo horizontal
+// rendericen el layout de escritorio (sidebar, grid de 2 columnas).
+// ============================================================================
+const isPWAStandalone =
+  window.matchMedia('(display-mode: standalone)').matches ||
+  (navigator as any).standalone === true;
+if (isPWAStandalone) {
+  document.documentElement.setAttribute('data-pwa-standalone', 'true');
+}
+
 const rootElement = document.getElementById('root');
 if (rootElement) {
   const root = createRoot(rootElement);
