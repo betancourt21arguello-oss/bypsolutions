@@ -1,0 +1,9 @@
+// ./aitrainer/eod/favicon.ico will be copied automatically from root favicon.ico
+// Add route to _routes.json
+{
+  "version": 1,
+  "include": [
+    "aitrainer/eod/*"
+  ],
+  "exclude": []
+}

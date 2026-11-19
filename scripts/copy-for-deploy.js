@@ -195,6 +195,13 @@ try {
   console.warn(`copy-for-deploy entrena-la-ia-hoy favicon:`, e.message);
 }
 
+try {
+  mkdirSync("dist/aitrainer/eod", { recursive: true });
+  copyFileSync("favicon.ico", "dist/aitrainer/eod/favicon.ico");
+} catch (e) {
+  console.warn(`copy-for-deploy eod favicon:`, e.message);
+}
+
 // The /firebaseai portal must exist only at the site root (dist/firebaseai).
 // Every Vite entry that keeps the default publicDir copies public/* verbatim
 // into its own outDir, which would publish the portal (and its data snapshot)
@@ -233,6 +240,7 @@ for (const [src, dst] of publicToDist) {
 const qaAssets = [
   ["public/qa", "dist/qa"],
   ["public/qa-form", "dist/qa-form"],
+  ["public/aitrainer", "dist/aitrainer"],
 ];
 for (const [src, dst] of qaAssets) {
   try { cpSync(src, dst, { recursive: true }); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
@@ -242,6 +250,7 @@ for (const [src, dst] of qaAssets) {
 const functionsToDist = [
   ["functions/qa", "dist/functions/qa"],
   ["functions/qa-form", "dist/functions/qa-form"],
+  ["functions/aitrainer", "dist/functions/aitrainer"],
 ];
 for (const [src, dst] of functionsToDist) {
   try { cpSync(src, dst, { recursive: true }); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }

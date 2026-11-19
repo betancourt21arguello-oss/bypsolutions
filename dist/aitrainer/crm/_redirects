@@ -6,6 +6,11 @@
 /invoice/* /invoice/ 200
 
 # ---------- TRACK ----------
+# Servir assets estáticos de track (track.js, assets/...) como archivos reales.
+# Sin esto, la regla catch-all /track/* /track/ reescribe track.js al index.html
+# y el navegador recibe text/html en vez de JavaScript/CSS.
+/track/track.js /track/track.js 200
+/track/assets/* /track/assets/:splat 200
 /track/* /track/ 200
 
 # ---------- CRM PORTAL (Cliente) ----------
@@ -54,6 +59,12 @@
 # reglas 200 cuyo destino termina en .html y la subruta caeria en el catch-all.
 /aitrainer/registro /aitrainer/registro/ 301
 /aitrainer/registro/* /aitrainer/registro/ 200
+
+# ---------- AITRAINER - REGISTRO COMERCIAL ----------
+# Next.js export con basePath /aitrainer/registrocomercial. Sirve la carpeta
+# para que index.html (y assets bajo _next/) se resuelvan correctamente.
+/aitrainer/registrocomercial /aitrainer/registrocomercial/ 200
+/aitrainer/registrocomercial/* /aitrainer/registrocomercial/ 200
 
 # ---------- AITRAINER - INFORME DIARIO ----------
 /aitrainer/informediario/* /aitrainer/informediario/ 200
@@ -123,6 +134,13 @@
 # UI del portal: sirve el archivo real si existe (app.js, styles.css...) y
 # /qa/ cae en su index.html. Debe ir despues de las reglas de /qa/admin/.
 /qa/* /qa/:splat 200
+
+# ---------- QA FORM (portal publico simple, sin token) ----------
+# Sirve archivos estaticos de /qa-form/ y la API va a la Function /qa-form/api/*.
+/qa-form /qa-form/ 301
+/qa-form/app.js /qa-form/app.js 200
+/qa-form/styles.css /qa-form/styles.css 200
+/qa-form/* /qa-form/:splat 200
 
 # ---------- AITRAINER QUIZ · API (Pages Function) ----------
 # Debe ir ANTES del catch-all /aitrainer/*; si no, la Function recibe HTML.

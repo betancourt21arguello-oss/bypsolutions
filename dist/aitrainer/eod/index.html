@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EOD Checkin | BYP Solutions</title>
+    <link rel="icon" href="/aitrainer/eod/favicon.ico" type="image/x-icon">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0f;
+            color: #ffffff;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-image: 
+                radial-gradient(circle at 20% 80%, rgba(99, 102, 241, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.08) 0%, transparent 40%);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 420px;
+            padding: 2rem;
+        }
+
+        .logo {
+            display: block;
+            margin: 0 auto 2rem auto;
+            height: 48px;
+        }
+
+        .card {
+            background: rgba(20, 20, 28, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 2rem;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.875rem;
+            margin-bottom: 2rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #e2e8f0;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: rgba(30, 30, 40, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            color: #ffffff;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        input::placeholder {
+            color: #64748b;
+        }
+
+        button {
+            width: 100%;
+            padding: 1rem;
+            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 0.5rem;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(99, 102, 241, 0.35);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            transform: none;
+            cursor: not-allowed;
+        }
+
+        .result-card {
+            text-align: center;
+            display: none;
+        }
+
+        .result-card.active {
+            display: block;
+        }
+
+        .metric {
+            background: rgba(30, 30, 40, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #818cf8;
+        }
+
+        .metric-label {
+            color: #94a3b8;
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6);
+            border-radius: 4px;
+            transition: width 0.8s ease;
+        }
+
+        .success-text {
+            color: #10b981;
+            font-size: 1rem;
+            margin-top: 1.5rem;
+            font-weight: 500;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem auto;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="BYP Solutions" class="logo">
+        
+        <div class="card" id="loginCard">
+            <h1>Finalizar Jornada</h1>
+            <p class="subtitle">Registra tu fin de dia de trabajo</p>
+
+            <div class="form-group">
+                <label for="email">Correo Minute</label>
+                <input type="email" id="email" placeholder="tu.correo@minutebpo.com" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Contraseña Minute</label>
+                <input type="password" id="password" placeholder="••••••••" required>
+            </div>
+
+            <button id="submitBtn">Registrar finalización de Jornada</button>
+        </div>
+
+        <div class="card loading" id="loadingCard">
+            <div class="spinner"></div>
+            <p class="loading-text">Registrando EoD... Obteniendo estadisticas diarias</p>
+        </div>
+
+        <div class="card result-card" id="resultCard">
+            <h1>✅ Jornada Registrada</h1>
+            <p class="subtitle">Gracias por tu trabajo hoy</p>
+
+            <div class="metric">
+                <div class="metric-value" id="dailyHours">0.0</div>
+                <div class="metric-label">Horas grabadas hoy</div>
+            </div>
+
+            <div class="metric">
+                <div class="metric-value" id="weeklyHours">0.0</div>
+                <div class="metric-label">Horas esta semana</div>
+            </div>
+
+            <div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.875rem; color: #94a3b8; margin-bottom: 0.5rem;">
+                    <span>Meta diaria</span>
+                    <span id="dailyProgress">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="dailyProgressBar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div style="margin-top: 1.5rem;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.875rem; color: #94a3b8; margin-bottom: 0.5rem;">
+                    <span>Meta semanal</span>
+                    <span id="weeklyProgress">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="weeklyProgressBar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <p class="success-text" id="resultMessage"></p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/aitrainer/eod/api';
+
+        document.getElementById('submitBtn').addEventListener('click', async () => {
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+
+            if (!email || !password) {
+                alert('Por favor ingresa tu correo y contraseña');
+                return;
+            }
+
+            document.getElementById('loginCard').style.display = 'none';
+            document.getElementById('loadingCard').classList.add('active');
+
+            try {
+                const res = await fetch(`${API_BASE}/checkin`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'Error al registrar');
+                }
+
+                document.getElementById('dailyHours').textContent = data.daily.hours;
+                document.getElementById('weeklyHours').textContent = data.weekly.hours;
+                document.getElementById('dailyProgress').textContent = `${data.daily.progress}%`;
+                document.getElementById('weeklyProgress').textContent = `${data.weekly.progress}%`;
+                document.getElementById('dailyProgressBar').style.width = `${data.daily.progress}%`;
+                document.getElementById('weeklyProgressBar').style.width = `${data.weekly.progress}%`;
+                document.getElementById('resultMessage').textContent = data.message;
+
+                document.getElementById('loadingCard').classList.remove('active');
+                document.getElementById('resultCard').classList.add('active');
+
+            } catch (e) {
+                alert(e.message);
+                document.getElementById('loadingCard').classList.remove('active');
+                document.getElementById('loginCard').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
