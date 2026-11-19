@@ -60,6 +60,10 @@ export function getHorasMes(
     | (Pick<EquipoMember, "horas_aprobadas" | "prev_month"> & {
         tier?: EquipoMember["tier"];
         tier2_horas_aprobadas?: string | null;
+        /** Horas de Tier 1 (equipo_empowerlink / daily_podio fuente tier_1) del mes corriente. */
+        horasTier1?: number;
+        /** Horas diarias Tier 2 del API (equipo_tier2_daily) sumadas del mes corriente. */
+        horasTier2Api?: number;
         racha?: (RachaInfo & { horasMes?: number; mesConDatos?: boolean }) | null;
       })
     | null
