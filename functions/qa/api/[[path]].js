@@ -246,13 +246,18 @@ const reviewState = (flag) => {
     : [];
   const count = flag && typeof flag.flaggedVideoCount === "number" ? flag.flaggedVideoCount : null;
   const verdict = (flag && flag.verdict) || null;
-  const flagged = !!(count && count > 0) || reasons.length > 0 || !!verdict;
+
+  let approval = "pendiente";
+  if (verdict === "approved") approval = "approved";
+  else if (verdict === "rejected" || (count && count > 0) || reasons.length > 0) approval = "rejected";
+
+  const flagged = approval === "rejected";
   const text = [
     verdict ? "veredicto: " + verdict : null,
     count ? "videos marcados: " + count : null,
     ...reasons.map((r) => (r.title || r.key || "motivo") + (r.description ? " — " + r.description : "")),
   ].filter(Boolean).join(" | ") || null;
-  return { flagged, approval: flagged ? "rejected" : "approved", verdict, count, reasons, text };
+  return { flagged, approval, verdict, count, reasons, text };
 };
 
 const qualityOf = (q) => {

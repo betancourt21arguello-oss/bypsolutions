@@ -162,6 +162,12 @@ export async function onRequest(context) {
       let estadoAprobadoHoy = "pendiente";
       const datosQA = { sessions: [], organizations: [], debug: [] };
 
+      // Fecha de hoy en zona horaria Venezuela (America/Caracas, UTC-4, sin horario de verano)
+      const now = new Date();
+      const todayLocal = now.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
+      const veParts = todayLocal.split("/"); // dd/mm/yyyy
+      const todayStr = veParts[2] + "-" + veParts[1] + "-" + veParts[0]; // YYYY-MM-DD para Supabase
+
       for (const org of orgs) {
         const key = org.resourceKey;
         const orgInfo = { key, name: org.name || org.resourceKey, sessions: [] };
@@ -177,8 +183,6 @@ export async function onRequest(context) {
           if (!dateStr) continue;
           const dte = new Date(dateStr);
           if (isNaN(dte.getTime())) continue;
-          const sessionDate = dte.toISOString().split("T")[0];
-          // Comparar fecha en zona horaria Venezuela (UTC-4)
           const sessionLocal = dte.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
           if (sessionLocal !== todayLocal) continue;
 
