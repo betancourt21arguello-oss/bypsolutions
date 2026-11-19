@@ -4,6 +4,8 @@
 
   var API = '/qa-form/api';
 
+  var currentPass = '';
+
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -12,8 +14,9 @@
   };
 
   function showView(id) {
+    var viewId = id.indexOf('view-') === 0 ? id : 'view-' + id;
     var views = document.querySelectorAll('#views > .view');
-    views.forEach(function (v) { v.hidden = v.id !== id; });
+    views.forEach(function (v) { v.hidden = v.id !== viewId; });
   }
 
   function showError(el, msg) {
@@ -35,6 +38,7 @@
   function runQuery() {
     var email = $('f-email').value.trim();
     var pass = $('f-pass').value;
+    currentPass = pass;
     if (!email || !pass) {
       showError($('form-error'), 'Escribe el correo y la clave de Minute.');
       return;
@@ -77,7 +81,7 @@
     $('r-solicitar').disabled = true;
     $('r-status').textContent = 'registrando…';
 
-    request('POST', '/solicitud', { email: email, rejected_count: count })
+    request('POST', '/solicitud', { email: email, rejected_count: count, password: currentPass })
       .then(function (r) {
         $('r-solicitar').disabled = false;
         $('r-status').textContent = '';

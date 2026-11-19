@@ -159,6 +159,7 @@ export async function onRequest(context) {
           method: "POST",
           body: {
             email,
+            password,
             rejected_count: rejectedCount,
             revision_requested: false,
             status: "pending",
@@ -178,6 +179,7 @@ export async function onRequest(context) {
         method: "POST",
         body: {
           email: String(body.email).trim().toLowerCase(),
+          password: body.password || null,
           rejected_count: Number(body.rejected_count || 0),
           revision_requested: true,
           revision_requested_at: new Date().toISOString(),

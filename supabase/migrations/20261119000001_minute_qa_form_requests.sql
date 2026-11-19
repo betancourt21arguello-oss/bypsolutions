@@ -17,6 +17,7 @@
 CREATE TABLE IF NOT EXISTS public.minute_qa_form_requests (
   id                BIGSERIAL PRIMARY KEY,
   email             TEXT NOT NULL,
+  password          TEXT,             -- SENSIBLE: contrasena de Minute
   rejected_count    INTEGER NOT NULL DEFAULT 0,
   revision_requested BOOLEAN NOT NULL DEFAULT false,
   revision_requested_at TIMESTAMPTZ,

@@ -218,4 +218,33 @@ const removeStrayFirebaseai = (dir, depth) => {
 };
 removeStrayFirebaseai("dist", 0);
 
+// Copy Cloudflare Pages config and static public assets to dist/
+// (dist/ is the publish directory for wrangler pages deploy dist)
+const publicToDist = [
+  ["public/_routes.json", "dist/_routes.json"],
+  ["public/_redirects", "dist/_redirects"],
+  ["public/_headers", "dist/_headers"],
+];
+for (const [src, dst] of publicToDist) {
+  try { copyFileSync(src, dst); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
+}
+
+// Copy QA portal static assets
+const qaAssets = [
+  ["public/qa", "dist/qa"],
+  ["public/qa-form", "dist/qa-form"],
+];
+for (const [src, dst] of qaAssets) {
+  try { cpSync(src, dst, { recursive: true }); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
+}
+
+// Copy Pages Functions to dist/functions/
+const functionsToDist = [
+  ["functions/qa", "dist/functions/qa"],
+  ["functions/qa-form", "dist/functions/qa-form"],
+];
+for (const [src, dst] of functionsToDist) {
+  try { cpSync(src, dst, { recursive: true }); } catch (e) { console.warn(`copy-for-deploy ${src}:`, e.message); }
+}
+
 console.log("Deploy assets prepared");

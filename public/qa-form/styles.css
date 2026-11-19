@@ -70,4 +70,3 @@ label input { display: block; margin-top: 6px; font-weight: 500; }
 .muted { color: var(--muted); }
 .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--indigo); border-radius: 50%; animation: sp .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
 @keyframes sp { to { transform: rotate(360deg); } }
-.view { hidden: display: none; }
