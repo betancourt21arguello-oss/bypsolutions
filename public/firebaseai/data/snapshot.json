@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-15T14:49:55.693Z",
+ "generatedAt": "2026-11-18T19:28:08.823Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-11-15T14:49:55.699Z",
+   "collectedAt": "2026-11-18T19:28:08.871Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -49,8 +49,7 @@
       "cameraSources": [
        "built-in",
        "external"
-      ],
-      "emailReverifySeconds": 1209600
+      ]
      },
      {
       "name": "Perle - Residential LATAM",
@@ -68,8 +67,7 @@
       "cameraSources": [
        "built-in",
        "external"
-      ],
-      "emailReverifySeconds": 1209600
+      ]
      },
      {
       "name": "Awign - Residential - LATAM",
@@ -87,8 +85,7 @@
       "cameraSources": [
        "built-in",
        "external"
-      ],
-      "emailReverifySeconds": 1209600
+      ]
      }
     ]
    },
@@ -452,7 +449,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-15T14:49:58.943Z",
+     "collectedAt": "2026-11-18T19:28:13.268Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2023,7 +2020,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-15T14:50:02.015Z",
+     "collectedAt": "2026-11-18T19:28:16.294Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -3748,7 +3745,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-15T14:50:05.141Z",
+     "collectedAt": "2026-11-18T19:28:19.330Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3858,7 +3855,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-11-15T14:50:09.929Z",
+   "collectedAt": "2026-11-18T19:28:22.750Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -3965,7 +3962,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-15T14:50:12.667Z",
+     "collectedAt": "2026-11-18T19:28:25.987Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,

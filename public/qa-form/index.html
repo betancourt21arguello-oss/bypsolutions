@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA de Minute — Videos Rechazados | ByP Solutions</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/qa-form/styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="/img/logo.png" alt="ByP Solutions" />
+        <div>
+          <h1 class="grad-text">QA de Minute</h1>
+          <div class="sub">Videos rechazados &middot; solicitud de revision</div>
+        </div>
+      </div>
+    </header>
+
+    <div id="views">
+      <div id="view-form" class="view">
+        <div class="card glass">
+          <h2>Consultar tu cuenta de Minute</h2>
+          <p class="note">Introduce tu correo y la clave de Minute para consultar cuántos videos tienes rechazados en los últimos 30 días.</p>
+          <div id="form-error" class="alert err" hidden></div>
+          <div class="form-grid">
+            <label>Correo de Minute<input type="email" id="f-email" placeholder="usuario@organizacion.com" autocomplete="username" /></label>
+            <label>Clave<input type="password" id="f-pass" placeholder="••••••••" autocomplete="current-password" /></label>
+          </div>
+          <div class="toolbar">
+            <button class="btn primary" id="f-go">Consultar</button>
+            <span id="f-status" class="muted"></span>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-result" class="view">
+        <div class="card glass">
+          <h2>Resultado de la consulta</h2>
+          <div class="kpis">
+            <div class="kpi glass">
+              <div class="k">Videos rechazados (30 dias)</div>
+              <div class="v" id="r-count">0</div>
+              <div class="h">en revision</div>
+            </div>
+          </div>
+          <p id="r-message" class="note"></p>
+          <div class="toolbar">
+            <button class="btn primary" id="r-solicitar">Solicitar revision</button>
+            <span id="r-status" class="muted"></span>
+          </div>
+          <div id="r-ok" class="alert ok" hidden>
+            Tu solicitud se ha registrado. Tiempo de espera aproximado: 72 horas.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/qa-form/app.js"></script>
+</body>
+</html>
