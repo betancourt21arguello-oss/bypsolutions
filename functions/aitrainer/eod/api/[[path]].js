@@ -152,6 +152,7 @@ export async function onRequest(context) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const todayStr = today.toISOString().split("T")[0];
+      const todayLocal = today.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
 
       let minutosGrabados = 0;
       let videosSubidos = 0;
@@ -159,34 +160,51 @@ export async function onRequest(context) {
       const tareasDistintas = new Set();
       let marcadosRechazados = 0;
       let estadoAprobadoHoy = "pendiente";
-      const datosQA = { sessions: [], organizations: [] };
+      const datosQA = { sessions: [], organizations: [], debug: [] };
 
       for (const org of orgs) {
         const key = org.resourceKey;
         const orgInfo = { key, name: org.name || org.resourceKey, sessions: [] };
         const list = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions");
-        if (!list.ok) continue;
+        if (!list.ok) {
+          datosQA.debug.push({ org: key, error: "list failed", status: list.status });
+          continue;
+        }
         const allSessions = list.data.sessions || [];
+        datosQA.debug.push({ org: key, totalSessions: allSessions.length });
         for (const s of allSessions) {
           const dateStr = s.recordedAt || s.uploadedAt || s.createdAt;
           if (!dateStr) continue;
           const dte = new Date(dateStr);
           if (isNaN(dte.getTime())) continue;
           const sessionDate = dte.toISOString().split("T")[0];
-          if (sessionDate !== todayStr) continue;
+          // Comparar fecha en zona horaria Venezuela (UTC-4)
+          const sessionLocal = dte.toLocaleDateString("es-VE", { timeZone: "America/Caracas" });
+          if (sessionLocal !== todayLocal) continue;
 
           sesionesGrabadas++;
           const det = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions/" + s.sessionId);
           if (det.ok) {
             const d = det.data || {};
-            const duration = d.durationSeconds || d.duration || 0;
+            // Buscar duracion en múltiples campos posibles
+            let duration = d.durationSeconds || d.duration || d.totalSeconds || d.lengthSeconds || d.total_seconds || d.duration_minutes || d.minutos || 0;
+            // Si viene en minutos, convertir a segundos para el cálculo consistente
+            if (d.duration_minutes || d.minutos) {
+              duration = (d.duration_minutes || d.minutos) * 60;
+            }
             minutosGrabados += Math.floor(duration / 60);
             if (d.uploaded) videosSubidos++;
             if (d.taskId) tareasDistintas.add(d.taskId);
             const flag = d.flag || s.flag;
             if (flag && flag.verdict === "rejected") marcadosRechazados++;
             if (flag && flag.verdict === "approved") estadoAprobadoHoy = "aprobado";
+            // Guardar debug de la primera sesión para ver qué campos tiene
+            if (sesionesGrabadas === 1) {
+              datosQA.debug.push({ firstSessionKeys: Object.keys(d), firstSessionSample: { durationSeconds: d.durationSeconds, durationMinutes: d.duration_minutes, duration: d.duration, totalSeconds: d.totalSeconds, uploaded: d.uploaded, taskId: d.taskId, flag: d.flag } });
+            }
             orgInfo.sessions.push({ id: s.sessionId, date: dateStr, duration, verdict: flag ? flag.verdict : null });
+          } else {
+            datosQA.debug.push({ session: s.sessionId, detailError: det.status });
           }
         }
         if (orgInfo.sessions.length > 0) datosQA.organizations.push(orgInfo);
@@ -194,8 +212,10 @@ export async function onRequest(context) {
 
       // 5. Registros semanales de Supabase
       const { start, end } = weekBounds();
+      const startStr = start.toISOString().split("T")[0];
+      const endStr = end.toISOString().split("T")[0];
       const { data: weeklyData } = await sb(cfg, "eod_minute_residencial", {
-        query: `?select=minutos_grabados&fecha=gte.${start.toISOString().split('T')[0]}&fecha=lte.${end.toISOString().split('T')[0]}&email_minute=eq.${encodeURIComponent(email)}`,
+        query: `?select=minutos_grabados&fecha=gte.${startStr}&fecha=lte.${endStr}&email_minute=eq.${encodeURIComponent(email)}`,
       });
 
       const weeklyMinutes = (weeklyData || []).reduce((sum, e) => sum + (e.minutos_grabados || 0), 0) + minutosGrabados;
@@ -245,6 +265,7 @@ export async function onRequest(context) {
       return json({
         ok: true,
         email,
+        debug: datosQA.debug,
         daily: {
           minutes: minutosGrabados,
           hours: dailyHours,
