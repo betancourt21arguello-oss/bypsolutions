@@ -93,7 +93,6 @@
 # Portal EoD de Minute: dinamico, sin cache.
 /aitrainer/eod/*
   Cache-Control: no-store
-  # Updated 2026-11-19 v7 - totalDurationMs fix
 
 # El /sw.js de la raiz es un stub que se autodesregistra (limpia los SW viejos
 # con scope "/"). Nunca debe quedar cacheado en el borde.

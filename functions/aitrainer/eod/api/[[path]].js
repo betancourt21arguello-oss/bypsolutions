@@ -251,7 +251,6 @@ export async function onRequest(context) {
       return json({
         ok: true,
         email,
-        debug: datosQA.debug,
         daily: {
           minutes: minutosGrabados,
           hours: dailyHours,
