@@ -1,4 +1,4 @@
-import type { EquipoMember, RachaInfo } from "../types";
+import type { AjusteManual, EquipoMember, RachaInfo } from "../types";
 
 /**
  * Parseo de horas: las columnas de horas en Supabase son TEXT ("8.2", "", null).
@@ -64,6 +64,8 @@ export function getHorasMes(
         horasTier1?: number;
         /** Horas diarias Tier 2 del API (equipo_tier2_daily) sumadas del mes corriente. */
         horasTier2Api?: number;
+        /** Ajuste manual del mes en horas (positivo o negativo). */
+        ajusteManual?: AjusteManual | null;
         racha?: (RachaInfo & { horasMes?: number; mesConDatos?: boolean }) | null;
       })
     | null
@@ -85,16 +87,17 @@ export function getHorasMes(
       horasTier1 = horasAprobadasMes;
     }
     const horasApi = member.horasTier2Api ?? 0;
+    const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
     if (horasApi > 0) {
-      return horasTier1 + horasApi;
+      return horasTier1 + horasApi + ajusteHoras;
     }
     if (
       member.tier2_horas_aprobadas != null &&
       member.tier2_horas_aprobadas !== ""
     ) {
-      return parseHoras(member.tier2_horas_aprobadas);
+      return parseHoras(member.tier2_horas_aprobadas) + ajusteHoras;
     }
-    return horasTier1;
+    return horasTier1 + ajusteHoras;
   }
 
   if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
