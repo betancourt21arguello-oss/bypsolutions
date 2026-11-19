@@ -195,9 +195,10 @@ export function getPago(
   // Miembro Tier 2 (fused o puro): TODAS las horas (equipo_empowerlink +
   // API + ajuste manual) se suman y se pagan a la tarifa Tier 2 según el
   // tramo alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
-  // horasTier2 (de getHorasMes) ya incluye horasTier1, por no sumarla de nuevo.
+  // horasTier2 (de getHorasMes) YA INCLUYE horasTier1 y ajusteHoras, por
+  // no sumarlas de nuevo.
   if (tier === 2) {
-    const totalHoras = horasTier2 + ajusteHoras;
+    const totalHoras = horasTier2;
     const pagoResult = calcPago(
       totalHoras,
       member.racha?.enRacha ?? false,
