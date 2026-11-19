@@ -90,6 +90,10 @@
 /qa-form/*
   Cache-Control: no-store
 
+# Portal EoD de Minute: dinamico, sin cache.
+/aitrainer/eod/*
+  Cache-Control: no-store
+
 # El /sw.js de la raiz es un stub que se autodesregistra (limpia los SW viejos
 # con scope "/"). Nunca debe quedar cacheado en el borde.
 /sw.js

@@ -203,6 +203,7 @@ export async function onRequest(context) {
       // 6. Guardar registro en eod_minute_residencial (upsert por fecha + email)
       await sb(cfg, "eod_minute_residencial", {
         method: "POST",
+        query: "?on_conflict=fecha,email_minute",
         body: {
           fecha: todayStr,
           email_minute: email,
@@ -225,6 +226,7 @@ export async function onRequest(context) {
       // 7. Upsert a rooster_interno (solo columnas existentes: email, nombre)
       await sb(cfg, "rooster_interno", {
         method: "POST",
+        query: "?on_conflict=email",
         body: {
           email: email,
           nombre: agenteNombre,
