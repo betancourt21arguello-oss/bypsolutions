@@ -76,11 +76,13 @@ export function getHorasMes(
     // equipo_empowerlink (horasTier1). Se SUMAN para el total del mes:
     // equipo_empowerlink es la fuente principal y el API la complementa.
     let horasTier1 = member.horasTier1 ?? 0;
-    // Si hay fila de get_podio_mes (racha.mesConDatos), sus horas_mes son
-    // la fuente autoritativa del total mensual y pueden superar las filas
-    // diarias de daily_podio (caso Richard: 29.3h diarias vs 52.8h del mes).
-    if (member.racha && member.racha.mesConDatos) {
-      horasTier1 = member.racha.horasMes ?? 0;
+    // equipo_empowerlink.horas_aprobadas - prev_month es el total mensual
+    // autoritativo de horas APROBADAS del roster (caso Richard: 52,8h).
+    // racha.horasMes (de get_podio_mes) son horas PRODUCIDAS, no aprobadas:
+    // no se usa como fuente de horasTier1 para evitar mezclar conceptos.
+    const horasAprobadasMes = getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+    if (horasAprobadasMes > 0) {
+      horasTier1 = horasAprobadasMes;
     }
     const horasApi = member.horasTier2Api ?? 0;
     if (horasApi > 0) {
