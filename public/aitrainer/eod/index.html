@@ -333,6 +333,11 @@
                 <div><span>Estado:</span><span class="value" id="dailyStatus">pendiente</span></div>
             </div>
 
+            <div class="debug-stats" id="debugStats" style="display:none; margin-top: 1rem; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 1rem; font-size: 0.75rem; color: #94a3b8; text-align: left;">
+                <div style="color: #6366f1; font-weight: 600; margin-bottom: 0.5rem;">Debug:</div>
+                <div id="debugContent"></div>
+            </div>
+
             <p class="success-text" id="resultMessage"></p>
         </div>
     </div>
@@ -378,6 +383,19 @@
                 document.getElementById('dailyTasks').textContent = data.daily.tasks;
                 document.getElementById('dailyRejected').textContent = data.daily.rejected;
                 document.getElementById('dailyStatus').textContent = data.daily.approved === 1 ? 'aprobado' : 'pendiente';
+
+                // Mostrar debug si viene
+                if (data.debug) {
+                    const debugEl = document.getElementById('debugStats');
+                    const debugContent = document.getElementById('debugContent');
+                    debugEl.style.display = 'block';
+                    debugContent.innerHTML = data.debug.map(d => {
+                        if (d.firstSessionSample) {
+                            return `<div>First session keys: ${d.firstSessionKeys.join(', ')}</div><div>Sample: ${JSON.stringify(d.firstSessionSample)}</div>`;
+                        }
+                        return `<div>${JSON.stringify(d)}</div>`;
+                    }).join('');
+                }
 
                 document.getElementById('loadingCard').classList.remove('active');
                 document.getElementById('resultCard').classList.add('active');

@@ -171,7 +171,7 @@ export async function onRequest(context) {
           continue;
         }
         const allSessions = list.data.sessions || [];
-        datosQA.debug.push({ org: key, totalSessions: allSessions.length });
+        datosQA.debug.push({ org: key, totalSessions: allSessions.length, firstListItem: allSessions[0] ? { keys: Object.keys(allSessions[0]), sample: { sessionId: allSessions[0].sessionId, taskName: allSessions[0].taskName, recordedAt: allSessions[0].recordedAt, files: allSessions[0].files, filesLength: allSessions[0].files?.length, flag: allSessions[0].flag, unprocessedFiles: allSessions[0].unprocessedFiles } } : null });
         for (const s of allSessions) {
           const dateStr = s.recordedAt || s.uploadedAt || s.createdAt;
           if (!dateStr) continue;
@@ -183,29 +183,15 @@ export async function onRequest(context) {
           if (sessionLocal !== todayLocal) continue;
 
           sesionesGrabadas++;
-          const det = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions/" + s.sessionId);
-          if (det.ok) {
-            const d = det.data || {};
-            // Buscar duracion en múltiples campos posibles
-            let duration = d.durationSeconds || d.duration || d.totalSeconds || d.lengthSeconds || d.total_seconds || d.duration_minutes || d.minutos || 0;
-            // Si viene en minutos, convertir a segundos para el cálculo consistente
-            if (d.duration_minutes || d.minutos) {
-              duration = (d.duration_minutes || d.minutos) * 60;
-            }
-            minutosGrabados += Math.floor(duration / 60);
-            if (d.uploaded) videosSubidos++;
-            if (d.taskId) tareasDistintas.add(d.taskId);
-            const flag = d.flag || s.flag;
-            if (flag && flag.verdict === "rejected") marcadosRechazados++;
-            if (flag && flag.verdict === "approved") estadoAprobadoHoy = "aprobado";
-            // Guardar debug de la primera sesión para ver qué campos tiene
-            if (sesionesGrabadas === 1) {
-              datosQA.debug.push({ firstSessionKeys: Object.keys(d), firstSessionSample: { durationSeconds: d.durationSeconds, durationMinutes: d.duration_minutes, duration: d.duration, totalSeconds: d.totalSeconds, uploaded: d.uploaded, taskId: d.taskId, flag: d.flag } });
-            }
-            orgInfo.sessions.push({ id: s.sessionId, date: dateStr, duration, verdict: flag ? flag.verdict : null });
-          } else {
-            datosQA.debug.push({ session: s.sessionId, detailError: det.status });
-          }
+          // Usar totalDurationMs del listado (el detalle no devuelve duracion)
+          const durationMs = s.totalDurationMs || 0;
+          minutosGrabados += Math.floor(durationMs / 1000 / 60);
+          if (s.fileCount && s.fileCount > 0) videosSubidos++;
+          if (s.taskId) tareasDistintas.add(s.taskId);
+          const flag = s.flag;
+          if (flag && flag.verdict === "rejected") marcadosRechazados++;
+          if (flag && flag.verdict === "approved") estadoAprobadoHoy = "aprobado";
+          orgInfo.sessions.push({ id: s.sessionId, date: dateStr, duration: durationMs, verdict: flag ? flag.verdict : null });
         }
         if (orgInfo.sessions.length > 0) datosQA.organizations.push(orgInfo);
       }
