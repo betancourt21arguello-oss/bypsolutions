@@ -197,6 +197,7 @@ export function getPago(
   // tramo alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
   // horasTier2 (de getHorasMes) YA INCLUYE horasTier1 y ajusteHoras, por
   // no sumarlas de nuevo.
+  // FIX 2026-11-19: Removed double-count of ajusteHoras (already in horasTier2)
   if (tier === 2) {
     const totalHoras = horasTier2;
     const pagoResult = calcPago(
