@@ -75,13 +75,15 @@ export function getHorasMes(
     // Horas Tier 2 (API / equipo_tier2_daily): fuente complementaria a
     // equipo_empowerlink (horasTier1). Se SUMAN para el total del mes:
     // equipo_empowerlink es la fuente principal y el API la complementa.
-    const horasApi = member.horasTier2Api ?? 0;
     let horasTier1 = member.horasTier1 ?? 0;
-    // Si no hay filas en daily_podio del mes corriente, usar horas_aprobadas
-    // del roster (equipo_empowerlink) como fuente de horas Tier 1.
-    if (horasTier1 === 0 && member.horas_aprobadas) {
-      horasTier1 = getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+    // equipo_empowerlink roster (horas_aprobadas − prev_month) es la fuente
+    // autoritativa del total mensual. Si daily_podio (horasTier1) tiene menos
+    // horas que el roster (caso Richard: 29.3h vs 52.8h), usar el roster.
+    const horasAprobadasMes = getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+    if (horasAprobadasMes > horasTier1) {
+      horasTier1 = horasAprobadasMes;
     }
+    const horasApi = member.horasTier2Api ?? 0;
     if (horasApi > 0) {
       return horasTier1 + horasApi;
     }
