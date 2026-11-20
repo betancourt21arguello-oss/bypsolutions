@@ -1,5 +1,6 @@
 import { EquipoMember, Recruit, ReferralStat } from "../types";
 import { getHorasMes } from "./horas";
+import { normalizarNombre } from "./racha";
 
 /** Umbral mensual para que un referido genere comisión. */
 export const UMBRAL_REFERIDO_HORAS = 51;
@@ -20,7 +21,7 @@ export function computeReferralStats(
   // que resuelve horas del MES CORRIENTE, igual que el pago del agente).
   const memberMap = new Map<string, EquipoMember>();
   members.forEach((m) => {
-    memberMap.set(m.nombre.trim().toLowerCase(), m);
+    memberMap.set(normalizarNombre(m.nombre), m);
   });
 
   const idToRecruit = new Map<string, Recruit>();
@@ -38,8 +39,13 @@ export function computeReferralStats(
     if (!referrer) return;
 
     // Horas del mes corriente del miembro vinculado al referido (por nombre).
+    // Se prueba el nombre del reclutado y el campo linked_equipo_nombre (cuando
+    // existe), ambos normalizados (sin acentos / mayusculas), para que el cruce
+    // no falle por diferencias registrales entre la tabla recruits y el roster.
     const miembroVinculado =
-      memberMap.get(recruit.full_name.trim().toLowerCase()) ?? null;
+      memberMap.get(normalizarNombre(recruit.full_name)) ??
+      memberMap.get(normalizarNombre(recruit.linked_equipo_nombre ?? "")) ??
+      null;
     const horasMes = getHorasMes(miembroVinculado);
     const califica = horasMes >= UMBRAL_REFERIDO_HORAS;
 

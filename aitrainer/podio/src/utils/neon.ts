@@ -12,6 +12,7 @@ import {
 } from "./tarifas";
 import { getHorasMes, getHorasMesTier1 } from "./horas";
 import { nombreVisible } from "./nombre";
+import { normalizarNombre } from "./racha";
 
 // getNetHours / getHorasMes viven en utils/horas.ts (los usa también
 // utils/racha.ts, que no puede depender de este archivo sin crear un ciclo).
@@ -225,11 +226,12 @@ export function getReferralBonus(nombre: string, referralStats: ReferralStat[]):
   bonus: number;
   count: number;
 } {
-  const firstName = nombre.split(" ")[0].toLowerCase();
+  const nombreNorm = normalizarNombre(nombre);
   const matched = referralStats.find(
-    (s) =>
-      nombre.toLowerCase().includes(s.referrerName.split(" ")[0].toLowerCase()) ||
-      s.referrerName.toLowerCase().includes(firstName)
+    (s) => {
+      const ref = normalizarNombre(s.referrerName);
+      return ref === nombreNorm || ref.includes(nombreNorm) || nombreNorm.includes(ref);
+    }
   );
   if (!matched) return { bonus: 0, count: 0 };
   return {

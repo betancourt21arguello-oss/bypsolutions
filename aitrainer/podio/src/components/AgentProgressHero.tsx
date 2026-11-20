@@ -4,7 +4,6 @@ import { EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import TierBadge from "./TierBadge";
-import Tier2HoursBar from "./Tier2HoursBar";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
@@ -330,18 +329,6 @@ export default function AgentProgressHero({
                 {" (no aprobadas) del mes en curso"}
               </span>
             </p>
-          )}
-
-          {/* Bar de horas del API de TTAI (solo Tier 2): Accepted / Pending / Rejected. */}
-          {tier === 2 && member.ttapi && (
-            <Tier2HoursBar
-              accepted={member.ttapi.accepted_hours}
-              pending={member.ttapi.pending_hours}
-              rejected={member.ttapi.rejected_hours}
-              total={member.ttapi.total_hours}
-              rejectedClips={member.ttapi.rejected_clips}
-              feedbackRejected={member.ttapi.feedback_rejected}
-            />
           )}
 
           {/* Feedback de calidad (aviso_cliente) de empowerlink_calidad. */}

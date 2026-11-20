@@ -663,11 +663,16 @@ export default function App() {
                       );
                     })()}
                     {(() => {
-                      const firstName = targetAgent.nombre.split(" ")[0].toLowerCase();
+                      const nombreAgentNorm = normalizarNombre(targetAgent.nombre);
                       const myStat = referralStats.find(
-                        (s) =>
-                          s.referrerName.toLowerCase() === targetAgent.nombre.toLowerCase() ||
-                          s.referrerName.toLowerCase().includes(firstName)
+                        (s) => {
+                          const ref = normalizarNombre(s.referrerName);
+                          return (
+                            ref === nombreAgentNorm ||
+                            ref.includes(nombreAgentNorm) ||
+                            nombreAgentNorm.includes(ref)
+                          );
+                        }
                       );
                       if (!myStat || myStat.referidos.length === 0) {
                         return (
