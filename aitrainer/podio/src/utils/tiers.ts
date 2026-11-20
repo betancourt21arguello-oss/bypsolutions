@@ -92,7 +92,11 @@ function esTier2Forzado(nombre: string): boolean {
     n.includes("fihama") ||
     (n.includes("maria") && n.includes("villegas")) ||
     (n.includes("dennych") && n.includes("pino")) ||
-    (n.includes("liliana") && n.includes("castro"))
+    (n.includes("liliana") && n.includes("castro")) ||
+    // Oscar David Flores Henriquez: Tier 2 en TTAI (oscarconfut@hotmail.com),
+    // sus horas aprobadas de la API no se reflejaban porque se le trataba como
+    // Tier 1 y solo se sumaban las de equipo_empowerlink (8.5h en vez de 11.21h).
+    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez"))
   );
 }
 

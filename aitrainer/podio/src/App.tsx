@@ -210,15 +210,40 @@ export default function App() {
         if (email) emailToName.set(email, m.nombre);
       }
 
+      // Índice nombre normalizado → nombre canónico. Fallback por nombre cuando
+      // el email de una fila Tier 2 no coincide con ningún miembro del podio
+      // (ej.: TTAI escribe "Oscar Flores" / oscarconfut@hotmail.com y el podio
+      // tiene "Oscar David Flores Henriquez"). Solo se aplica si no hay match
+      // por email y hay exactamente un candidato, para no atribuir horas ajenas.
       // Mapea las filas diarias Tier 2 al nombre del podio via email, para que
       // el motor de racha las agrupe con el mismo nombre que equipo_empowerlink.
-      // Si el email no coincide con ningun miembro, se conserva el nombre
-      // original (el del roster TTAI), que el normalizador de rachaDaily.ts
-      // puede cruzar igual si es la misma persona con distinta capitalizacion.
       const tier2DailyMapped: PodioDiaRow[] = [];
       for (const r of tier2DailyRows) {
         const emailKey = r.email;
-        const podioName = emailKey ? emailToName.get(emailKey) : undefined;
+        let podioName = emailKey ? emailToName.get(emailKey) : undefined;
+        // Fallback por nombre: solo cuando el email no resuelve y hay un solo
+        // miembro cuyo nombre contiene todas las palabras de la fila TTAI (o
+        // viceversa). Nunca se usa cuando ya hay match por email.
+        if (!podioName) {
+          const tName = normalizarNombre(r.nombre);
+          const tWords = tName.split(" ").filter(Boolean);
+          const matches: EquipoMember[] = [];
+          for (const m of unifiedWithTtapi) {
+            const mName = normalizarNombre(m.nombre);
+            const mWords = mName.split(" ").filter(Boolean);
+            if (
+              tWords.length > 0 &&
+              mWords.length > 0 &&
+              (tWords.every((w) => mName.includes(w)) ||
+                mWords.every((w) => tName.includes(w)))
+            ) {
+              matches.push(m);
+            }
+          }
+          if (matches.length === 1) {
+            podioName = matches[0].nombre;
+          }
+        }
         tier2DailyMapped.push({
           ...r,
           nombre: podioName ?? r.nombre,
