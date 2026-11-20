@@ -343,7 +343,7 @@ AS $fn$
            -- Proyección lineal: horas actuales / días transcurridos * días del mes
            CASE
              WHEN hoy.fecha > hoy.mes_inicio THEN
-               horas_mes / EXTRACT(day FROM (hoy.fecha - hoy.mes_inicio))::numeric * EXTRACT(day FROM hoy.mes_fin)::numeric
+               horas_mes / (hoy.fecha - hoy.mes_inicio)::numeric * EXTRACT(day FROM hoy.mes_fin)::numeric
              ELSE horas_mes
            END AS projection
     FROM horas, hoy
