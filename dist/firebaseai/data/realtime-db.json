@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-18T19:28:08.823Z",
+ "generatedAt": "2026-11-20T13:58:44.010Z",
  "verdict": "Realtime Database NOT PROVISIONED for this project. Every REST endpoint returned 404, so there are no realtime records to mirror.",
  "project": null,
  "data": null,
