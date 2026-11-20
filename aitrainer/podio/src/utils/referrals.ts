@@ -13,6 +13,26 @@ export function redondear(monto: number): number {
   return Math.round((monto + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * Coincidencia entre el nombre de un referidor (de la tabla recruits, a veces
+ * abreviado p. ej. "Dennych Pino") y el nombre del agente del roster
+ * (p. ej. "Dennych Jose Pino Griman). Usa subconjunto de palabras normalizadas
+ * para que un nombre abreviado matchee al completo sin hacer falsos positivos
+ * por substrings sueltos (p. ej. "jose pino" dentro de "dennych jose pino griman"
+ * sí matchea, lo cual es correcto porque son las mismas palabras).
+ */
+export function coincideReferidor(referidor: string | null | undefined, agente: string | null | undefined): boolean {
+  const ref = normalizarNombre(referidor).split(" ").filter(Boolean);
+  const agt = normalizarNombre(agente).split(" ").filter(Boolean);
+  if (ref.length === 0 || agt.length === 0) return false;
+  if (normalizarNombre(referidor) === normalizarNombre(agente)) return true;
+  // Todas las palabras del referidor aparecen en el agente (cubre abreviados).
+  if (ref.every((w) => agt.includes(w))) return true;
+  // Todas las palabras del agente aparecen en el referidor.
+  if (agt.every((w) => ref.includes(w))) return true;
+  return false;
+}
+
 export function computeReferralStats(
   recruits: Recruit[],
   members: EquipoMember[]

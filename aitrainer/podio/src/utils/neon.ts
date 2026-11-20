@@ -13,6 +13,7 @@ import {
 import { getHorasMes, getHorasMesTier1 } from "./horas";
 import { nombreVisible } from "./nombre";
 import { normalizarNombre } from "./racha";
+import { coincideReferidor } from "./referrals";
 
 // getNetHours / getHorasMes viven en utils/horas.ts (los usa también
 // utils/racha.ts, que no puede depender de este archivo sin crear un ciclo).
@@ -227,11 +228,8 @@ export function getReferralBonus(nombre: string, referralStats: ReferralStat[]):
   count: number;
 } {
   const nombreNorm = normalizarNombre(nombre);
-  const matched = referralStats.find(
-    (s) => {
-      const ref = normalizarNombre(s.referrerName);
-      return ref === nombreNorm || ref.includes(nombreNorm) || nombreNorm.includes(ref);
-    }
+  const matched = referralStats.find((s) =>
+    coincideReferidor(s.referrerName, nombreNorm)
   );
   if (!matched) return { bonus: 0, count: 0 };
   return {

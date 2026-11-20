@@ -12,7 +12,7 @@ import {
   fetchAjustesManualesFromSupabase,
   fetchTier2DailyPodio,
 } from "./supabase";
-import { computeReferralStats } from "./utils/referrals";
+import { computeReferralStats, coincideReferidor } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
 import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
@@ -664,15 +664,8 @@ export default function App() {
                     })()}
                     {(() => {
                       const nombreAgentNorm = normalizarNombre(targetAgent.nombre);
-                      const myStat = referralStats.find(
-                        (s) => {
-                          const ref = normalizarNombre(s.referrerName);
-                          return (
-                            ref === nombreAgentNorm ||
-                            ref.includes(nombreAgentNorm) ||
-                            nombreAgentNorm.includes(ref)
-                          );
-                        }
+                      const myStat = referralStats.find((s) =>
+                        coincideReferidor(s.referrerName, nombreAgentNorm)
                       );
                       if (!myStat || myStat.referidos.length === 0) {
                         return (
