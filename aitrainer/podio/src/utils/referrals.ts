@@ -39,13 +39,28 @@ export function computeReferralStats(
     if (!referrer) return;
 
     // Horas del mes corriente del miembro vinculado al referido (por nombre).
-    // Se prueba el nombre del reclutado y el campo linked_equipo_nombre (cuando
-    // existe), ambos normalizados (sin acentos / mayusculas), para que el cruce
-    // no falle por diferencias registrales entre la tabla recruits y el roster.
-    const miembroVinculado =
-      memberMap.get(normalizarNombre(recruit.full_name)) ??
+    // Los reclutas pueden traer el nombre abreviado (ej. "ANASTASIA S") mientras
+    // el roster usa el nombre completo ("Anastasia De La Rosa"), por lo que se
+    // prueban varias estrategias de cruce antes de rendirse.
+    const recruitNameNorm = normalizarNombre(recruit.full_name);
+    let miembroVinculado =
+      memberMap.get(recruitNameNorm) ??
       memberMap.get(normalizarNombre(recruit.linked_equipo_nombre ?? "")) ??
       null;
+
+    // Fallback: match por primer nombre cuando el nombre completo no coincide
+    // (recluta abreviado vs roster completo).
+    if (!miembroVinculado) {
+      const recruitFirstName = recruitNameNorm.split(" ")[0];
+      if (recruitFirstName) {
+        for (const [key, m] of memberMap) {
+          if (key.startsWith(recruitFirstName + " ")) {
+            miembroVinculado = m;
+            break;
+          }
+        }
+      }
+    }
     const horasMes = getHorasMes(miembroVinculado);
     const califica = horasMes >= UMBRAL_REFERIDO_HORAS;
 
