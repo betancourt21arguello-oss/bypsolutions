@@ -18,10 +18,20 @@ function config(env) {
     supabaseUrl: (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
     serviceKey: env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || "",
     firebaseKey: env.MINUTE_API_KEY || env.VITE_MINUTE_FIREBASE_API_KEY || "AIzaSyD1wdhw0mNPRIWA7ZALPnbZu4Lg7Lax5uE",
+    minIntervalMs: Number(env.MINUTE_QA_MIN_INTERVAL_MS || 200),
+    jitterMs: Number(env.MINUTE_QA_JITTER_MS || 200),
+    maxSessions: Math.max(1, Number(env.MINUTE_QA_MAX_SESSIONS || 20) || 20),
+    maxSubrequests: Math.min(40, Math.max(1, Number(env.QA_MAX_SUBREQUESTS) || 40) || 40),
   };
 }
 
-async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "" } = {}) {
+async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "", reserve = cfg.subrequestReserve || 0 } = {}) {
+  if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
+    const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
+    error.code = "SUBREQUEST_BUDGET_EXCEEDED";
+    throw error;
+  }
+  cfg.subrequestsUsed++;
   const url = cfg.supabaseUrl + "/rest/v1/" + table + (query || "");
   const headers = {
     apikey: cfg.serviceKey,
@@ -37,7 +47,29 @@ async function sb(cfg, table, { method = "GET", query = "", body = null, prefer 
   return { data };
 }
 
-async function firebaseLogin(cfg, email, password) {
+/** Un solo limitador global de ritmo (igual que el scraper local / portal QA). */
+function makePacer(cfg) {
+  let nextAt = 0;
+  return async function pace() {
+    const now = Date.now();
+    const target = Math.max(now, nextAt);
+    nextAt = target + cfg.minIntervalMs + Math.random() * cfg.jitterMs;
+    if (target > now) await sleep(target - now);
+  };
+}
+
+async function workerFetch(cfg, url, options, reserve = cfg.subrequestReserve || 0) {
+  if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
+    const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
+    error.code = "SUBREQUEST_BUDGET_EXCEEDED";
+    throw error;
+  }
+  cfg.subrequestsUsed++;
+  return fetch(url, options);
+}
+
+async function firebaseLogin(cfg, email, password, pace) {
+  await pace();
   const res = await fetch(IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -49,25 +81,44 @@ async function firebaseLogin(cfg, email, password) {
   return { ok: false, error: (j && j.error && j.error.message) || ("HTTP " + res.status) };
 }
 
-async function minuteGet(cfg, token, pathname, query = {}) {
+async function minuteGet(cfg, token, pathname, query = {}, pace, reserve = 0) {
   const qs = Object.entries(query)
     .filter(([, v]) => v !== undefined && v !== null && v !== "")
     .map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(String(v)))
     .join("&");
   const url = API_HOST + pathname + (qs ? "?" + qs : "");
-  const res = await fetch(url, {
-    headers: {
-      Authorization: "Bearer " + token,
-      Accept: "application/json",
-      "X-App-Version": APP_VERSION,
-      "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
-    },
-    signal: AbortSignal.timeout(30000),
-  });
-  const text = await res.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-  return { ok: res.ok, status: res.status, data };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let res;
+    try {
+      res = await workerFetch(cfg, url, {
+        headers: {
+          Authorization: "Bearer " + token,
+          Accept: "application/json",
+          "X-App-Version": APP_VERSION,
+          "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
+        },
+        signal: AbortSignal.timeout(30000),
+      }, reserve);
+    } catch (e) {
+      if (e && e.code === "SUBREQUEST_BUDGET_EXCEEDED") {
+        return { ok: false, status: 0, data: null, error: e.message, budgetExceeded: true };
+      }
+      throw e;
+    }
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (res.ok) return { ok: true, status: res.status, data };
+    if (res.status === 429) {
+      const ra = Number(res.headers.get("retry-after") || 0) * 1000;
+      await sleep(ra || Math.min(30000, 2000 * Math.pow(2, attempt)));
+      if (pace) await pace();
+      continue;
+    }
+    if (res.status >= 500) { await sleep(600 * Math.pow(2, attempt)); continue; }
+    return { ok: false, status: res.status, data, error: "HTTP " + res.status + ": " + (data && data.detail ? data.detail : "") };
+  }
+  return { ok: false, status: 0, data: null, error: "timeout" };
 }
 
 // Semana de Venezuela: domingo 8:01pm hasta domingo 8:00pm
@@ -96,6 +147,9 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const cfg = config(env);
   const path = url.pathname.replace(/^\/aitrainer\/eod\/api/, "") || "/";
+  cfg.subrequestsUsed = 0;
+  cfg.subrequestReserve = path === "/checkin" && request.method === "POST" ? 3 : 0;
+  const pace = makePacer(cfg);
 
   if (!cfg.serviceKey || !cfg.supabaseUrl) {
     return json({ error: "faltan los secretos de Supabase en el Worker" }, 500);
@@ -120,13 +174,14 @@ export async function onRequest(context) {
       const email = String(body.email).trim().toLowerCase();
       const password = String(body.password);
 
-      // 1. Login Firebase (Minute usa Firebase Auth)
+      // 1. Login Firebase (Minute usa Firebase Auth) con pacing
       await sleep(1500);
-      const auth = await firebaseLogin(cfg, email, password);
+      const auth = await firebaseLogin(cfg, email, password, pace);
       if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
 
-      // 2. Obtener perfil de Minute
-      const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me");
+      // 2. Obtener perfil de Minute con pacing
+      await pace();
+      const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, pace);
       if (!me.ok) return json({ error: "no se pudo obtener el perfil de Minute", detail: me.error }, 502);
 
       const profile = me.data || {};
@@ -163,17 +218,34 @@ export async function onRequest(context) {
       const veParts = todayLocal.split("/"); // dd/mm/yyyy
       const todayStr = veParts[2] + "-" + veParts[1] + "-" + veParts[0]; // YYYY-MM-DD para Supabase
 
+      let remainingSessions = cfg.maxSessions;
+      let budgetExhausted = false;
+
       for (const org of orgs) {
+        if (budgetExhausted) {
+          datosQA.debug.push({ org: key, warning: "Se omitieron sesiones de otras organizaciones al alcanzar el limite seguro de subrequests." });
+          break;
+        }
+        if (remainingSessions <= 0) {
+          datosQA.debug.push({ org: key, warning: "Se omitieron sesiones de otras organizaciones por alcanzar el limite global de sesiones." });
+          break;
+        }
         const key = org.resourceKey;
         const orgInfo = { key, name: org.name || org.resourceKey, sessions: [] };
-        const list = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions");
+        await pace();
+        const list = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions", {}, pace);
         if (!list.ok) {
           datosQA.debug.push({ org: key, error: "list failed", status: list.status });
+          if (list.budgetExceeded) { budgetExhausted = true; break; }
           continue;
         }
         const allSessions = list.data.sessions || [];
-        datosQA.debug.push({ org: key, totalSessions: allSessions.length, firstListItem: allSessions[0] ? { keys: Object.keys(allSessions[0]), sample: { sessionId: allSessions[0].sessionId, taskName: allSessions[0].taskName, recordedAt: allSessions[0].recordedAt, files: allSessions[0].files, filesLength: allSessions[0].files?.length, flag: allSessions[0].flag, unprocessedFiles: allSessions[0].unprocessedFiles } } : null });
-        for (const s of allSessions) {
+        const items = allSessions.slice(0, remainingSessions);
+        remainingSessions -= items.length;
+        if (allSessions.length > items.length) {
+          datosQA.debug.push({ org: key, warning: "sesiones truncadas a " + items.length + " en esta organizacion (limite global del Worker)." });
+        }
+        for (const s of items) {
           const dateStr = s.recordedAt || s.uploadedAt || s.createdAt;
           if (!dateStr) continue;
           const dte = new Date(dateStr);
@@ -193,6 +265,7 @@ export async function onRequest(context) {
           orgInfo.sessions.push({ id: s.sessionId, date: dateStr, duration: durationMs, verdict: flag ? flag.verdict : null });
         }
         if (orgInfo.sessions.length > 0) datosQA.organizations.push(orgInfo);
+        if (budgetExhausted) break;
       }
 
       // 5. Registros semanales de Supabase

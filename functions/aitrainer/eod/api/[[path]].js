@@ -25,7 +25,7 @@ function config(env) {
   };
 }
 
-async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "", reserve = 0 } = {}) {
+async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "", reserve = cfg.subrequestReserve || 0 } = {}) {
   if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
     const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
     error.code = "SUBREQUEST_BUDGET_EXCEEDED";
@@ -58,7 +58,7 @@ function makePacer(cfg) {
   };
 }
 
-async function workerFetch(cfg, url, options, reserve = 0) {
+async function workerFetch(cfg, url, options, reserve = cfg.subrequestReserve || 0) {
   if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
     const error = new Error("se alcanzo el limite seguro de subrequests de Cloudflare para esta consulta");
     error.code = "SUBREQUEST_BUDGET_EXCEEDED";
@@ -147,6 +147,9 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const cfg = config(env);
   const path = url.pathname.replace(/^\/aitrainer\/eod\/api/, "") || "/";
+  cfg.subrequestsUsed = 0;
+  cfg.subrequestReserve = path === "/checkin" && request.method === "POST" ? 3 : 0;
+  const pace = makePacer(cfg);
 
   if (!cfg.serviceKey || !cfg.supabaseUrl) {
     return json({ error: "faltan los secretos de Supabase en el Worker" }, 500);
@@ -171,13 +174,14 @@ export async function onRequest(context) {
       const email = String(body.email).trim().toLowerCase();
       const password = String(body.password);
 
-      // 1. Login Firebase (Minute usa Firebase Auth)
+      // 1. Login Firebase (Minute usa Firebase Auth) con pacing
       await sleep(1500);
-      const auth = await firebaseLogin(cfg, email, password);
+      const auth = await firebaseLogin(cfg, email, password, pace);
       if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
 
-      // 2. Obtener perfil de Minute
-      const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me");
+      // 2. Obtener perfil de Minute con pacing
+      await pace();
+      const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, pace);
       if (!me.ok) return json({ error: "no se pudo obtener el perfil de Minute", detail: me.error }, 502);
 
       const profile = me.data || {};
@@ -214,17 +218,34 @@ export async function onRequest(context) {
       const veParts = todayLocal.split("/"); // dd/mm/yyyy
       const todayStr = veParts[2] + "-" + veParts[1] + "-" + veParts[0]; // YYYY-MM-DD para Supabase
 
+      let remainingSessions = cfg.maxSessions;
+      let budgetExhausted = false;
+
       for (const org of orgs) {
+        if (budgetExhausted) {
+          datosQA.debug.push({ org: key, warning: "Se omitieron sesiones de otras organizaciones al alcanzar el limite seguro de subrequests." });
+          break;
+        }
+        if (remainingSessions <= 0) {
+          datosQA.debug.push({ org: key, warning: "Se omitieron sesiones de otras organizaciones por alcanzar el limite global de sesiones." });
+          break;
+        }
         const key = org.resourceKey;
         const orgInfo = { key, name: org.name || org.resourceKey, sessions: [] };
-        const list = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions");
+        await pace();
+        const list = await minuteGet(cfg, auth.idToken, "/api/v1/organizations/" + key + "/sessions", {}, pace);
         if (!list.ok) {
           datosQA.debug.push({ org: key, error: "list failed", status: list.status });
+          if (list.budgetExceeded) { budgetExhausted = true; break; }
           continue;
         }
         const allSessions = list.data.sessions || [];
-        datosQA.debug.push({ org: key, totalSessions: allSessions.length, firstListItem: allSessions[0] ? { keys: Object.keys(allSessions[0]), sample: { sessionId: allSessions[0].sessionId, taskName: allSessions[0].taskName, recordedAt: allSessions[0].recordedAt, files: allSessions[0].files, filesLength: allSessions[0].files?.length, flag: allSessions[0].flag, unprocessedFiles: allSessions[0].unprocessedFiles } } : null });
-        for (const s of allSessions) {
+        const items = allSessions.slice(0, remainingSessions);
+        remainingSessions -= items.length;
+        if (allSessions.length > items.length) {
+          datosQA.debug.push({ org: key, warning: "sesiones truncadas a " + items.length + " en esta organizacion (limite global del Worker)." });
+        }
+        for (const s of items) {
           const dateStr = s.recordedAt || s.uploadedAt || s.createdAt;
           if (!dateStr) continue;
           const dte = new Date(dateStr);
@@ -244,6 +265,7 @@ export async function onRequest(context) {
           orgInfo.sessions.push({ id: s.sessionId, date: dateStr, duration: durationMs, verdict: flag ? flag.verdict : null });
         }
         if (orgInfo.sessions.length > 0) datosQA.organizations.push(orgInfo);
+        if (budgetExhausted) break;
       }
 
       // 5. Registros semanales de Supabase
