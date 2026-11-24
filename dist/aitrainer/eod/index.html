@@ -44,6 +44,9 @@
         button { font-family: inherit; }
         .icon { width: 18px; height: 18px; display: block; }
 
+        .brand-mark { display: inline-flex; align-items: center; }
+        .brand-logo { height: 32px; width: auto; display: block; }
+
         /* ============================= LOGIN ============================= */
         .auth-wrap {
             min-height: 100vh;
@@ -390,6 +393,12 @@
         }
         .tier-foot .foot-txt { font-size: .7rem; color: var(--muted2); line-height: 1.5; }
         .tier-foot .foot-txt b { color: var(--muted); font-weight: 600; }
+
+        .tier-riesgo { margin-top: 12px; padding: 11px 13px; border-radius: 10px;
+            background: rgba(245, 181, 68, .12); border: 1px solid rgba(245, 181, 68, .32);
+            color: #eec37c; font-size: .75rem; line-height: 1.5; display: none; }
+        .tier-riesgo.show { display: block; }
+        .tier-riesgo b { color: #f5b544; font-weight: 700; }
         .link-btn {
             display: inline-flex; align-items: center; gap: 5px;
             background: none; border: 0; cursor: pointer;
@@ -622,9 +631,7 @@
     <div class="auth-wrap" id="authView">
         <div class="auth-card">
             <div class="brand-lockup">
-                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="BYP Solutions" class="logo" id="loginLogo"
-                     onerror="this.style.display='none';document.getElementById('loginFallback').style.display='block'">
-                <div class="brand-fallback" id="loginFallback" style="display:none">By<b>P</b></div>
+                <img src="/img/logo.png" alt="ByP" class="logo" id="loginLogo">
             </div>
 
             <h1>Finalizar Jornada</h1>
@@ -651,7 +658,7 @@
     <div class="shell dashboard" id="dashboard">
         <header class="topbar">
             <div class="topbar-left">
-                <span class="brand-mark">By<b>P</b></span>
+                <div class="brand-mark"><img src="/img/logo.png" alt="ByP" class="brand-logo"></div>
                 <span class="brand-divider"></span>
                 <span class="topbar-title">Panel de Fin de Jornada <span>• EoD</span></span>
             </div>
@@ -1110,6 +1117,31 @@
                 $("gapText").innerHTML = "¡Meta del mes alcanzada! <b>" + nextH + "h</b> completadas";
             }
             setText("gapRight", "Siguiente meta: " + nextH + "h");
+
+            /* Advertencias de descenso (plan de carrera) */
+            var riesgoBox = $("tierRiesgo");
+            if (!riesgoBox) {
+                riesgoBox = document.createElement("div");
+                riesgoBox.id = "tierRiesgo";
+                riesgoBox.className = "tier-riesgo";
+                var tfoot = $("tierFoot");
+                tfoot.parentNode.appendChild(riesgoBox);
+            }
+            var riesgoHtml = "";
+            if (c.tier === "PLATA" && monthlyHours < 51) {
+                var need = (51 - monthlyHours).toFixed(1);
+                riesgoHtml = "<b>Riesgo de descenso a Bronce:</b> llevas <b>" + fmt(monthlyHours) +
+                    "h</b> este mes. Para mantener Plata debes cerrar al menos <b>51h</b>; te faltan <b>" +
+                    need + "h</b> al cierre del mes.";
+            } else if (c.tier === "ORO" && monthlyHours < 101) {
+                var need = (101 - monthlyHours).toFixed(1);
+                riesgoHtml = "<b>Riesgo de descenso a Plata:</b> llevas <b>" + fmt(monthlyHours) +
+                    "h</b> este mes. Para mantener Oro y la tarifa de $3.50/h debes cerrar al menos <b>101h</b>; te faltan <b>" +
+                    need + "h</b> al cierre del mes.";
+            }
+            if (riesgoHtml) { riesgoBox.innerHTML = riesgoHtml; riesgoBox.classList.add("show"); }
+            else { riesgoBox.classList.remove("show"); }
+
             setWidth("tierBarFill", pct(d.monthly.hours, nextH));
 
             if (g.usar_meta_personal) {
