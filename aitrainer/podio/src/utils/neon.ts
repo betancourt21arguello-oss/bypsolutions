@@ -182,6 +182,7 @@ export function getPago(
         | "tier"
         | "tier2_horas_aprobadas"
         | "horasTier1"
+        | "pagoOverride"
       >
     | null
     | undefined
@@ -202,6 +203,39 @@ export function getPago(
   // FIX 2026-11-19: Removed double-count of ajusteHoras (already in horasTier2)
   if (tier === 2) {
     const totalHoras = horasTier2;
+    const override = member.pagoOverride;
+    if (
+      override &&
+      Number(override.tramo1_horas) > 0 &&
+      Number(override.tramo1_tarifa) > 0 &&
+      Number(override.tramo2_tarifa) > 0
+    ) {
+      // Excepcion mensual (p. ej. Richard nov-2026): pago MIXTO, no tarifa
+      // unica. Las primeras N horas a una tarifa y el resto a otra.
+      const t1 = Number(override.tramo1_tarifa);
+      const t2 = Number(override.tramo2_tarifa);
+      const horasBase = Math.min(totalHoras, Number(override.tramo1_horas));
+      const horasExcedente = Math.max(0, totalHoras - horasBase);
+      const pagoBase = horasBase * t1;
+      const pagoExcedente = horasExcedente * t2;
+      const pagoTotal = pagoBase + pagoExcedente;
+      return {
+        ...calcPago(totalHoras, member.racha?.enRacha ?? false, 2),
+        horas: totalHoras,
+        metaAlcanzada: totalHoras >= META_T2_HORAS,
+        tarifaBase: t1,
+        horasBase,
+        pagoBase,
+        horasExcedente,
+        tarifaExcedente: t2,
+        pagoExcedente,
+        pagoTotal,
+        tarifaEfectiva: totalHoras > 0 ? pagoTotal / totalHoras : 0,
+        horasTier1,
+        pagoTier1: 0,
+      };
+    }
+
     const pagoResult = calcPago(
       totalHoras,
       member.racha?.enRacha ?? false,

@@ -40,6 +40,13 @@ export interface EquipoMember {
   ajusteManual?: AjusteManual | null;
 
   /**
+   * Excepcion de pago del mes (p. ej. pago mixto 21.6h a $2.50 y resto a
+   * $3.50). Se adjunta en App.tsx desde get_podio_pago_overrides y SOLO existe
+   * para la persona/mes configurados en Supabase. No modifica las horas.
+   */
+  pagoOverride?: PagoOverride | null;
+
+  /**
    * Horas de Tier 1 (equipo_empowerlink / daily_podio fuente tier_1) del mes
    * corriente para miembros fusionados Tier 1 + Tier 2. Se adjunta en App.tsx
    * desde dailyRows filtradas por nombre y mes. Se pagan a TARIFA_BASE ($2.0/h)
@@ -103,6 +110,21 @@ export interface AjusteManual {
   ajuste_manual_concepto: string;
   ajuste_manual_fecha: string; // 'YYYY-MM-DD'
   created_at?: string;
+}
+
+/**
+ * Excepcion de pago mensual por persona (public.pagos_override_mensuales).
+ * Las primeras `tramo1_horas` se pagan a `tramo1_tarifa`; el resto del mes a
+ * `tramo2_tarifa`. Solo aplica al mes indicado.
+ */
+export interface PagoOverride {
+  id: string;
+  nombre: string;
+  mes: string; // 'YYYY-MM'
+  tramo1_horas: number;
+  tramo1_tarifa: number;
+  tramo2_tarifa: number;
+  concepto: string;
 }
 
 export interface SupervisorStat {

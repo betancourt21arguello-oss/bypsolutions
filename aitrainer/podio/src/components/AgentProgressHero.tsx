@@ -33,6 +33,7 @@ export default function AgentProgressHero({
 }: AgentProgressHeroProps) {
   const racha = member.racha ?? null;
   const pago = getPago(member);
+  const pagoOverride = member.pagoOverride ?? null;
   const horas = pago.horas;
   const enRacha = racha?.enRacha ?? false;
   const tier = member.tier ?? 1;
@@ -529,7 +530,9 @@ export default function AgentProgressHero({
               }`}
             >
               {tier === 2
-                ? "1–50 / 51–80 / 81+ h"
+                ? pagoOverride
+                  ? `${pago.horasBase.toFixed(1)}h × $${pago.tarifaBase.toFixed(2)} + resto × $${pago.tarifaExcedente.toFixed(2)}`
+                  : "1–50 / 51–80 / 81+ h"
                 : `${pago.horasExcedente.toFixed(1)}h × $${TARIFA_EXCEDENTE.toFixed(4)}`}
             </span>
           </div>
@@ -575,11 +578,19 @@ export default function AgentProgressHero({
 
         <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
           {tier === 2 ? (
-            <>
-              Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.50/h de 1 a
-              50h · $3.00/h de 51 a 80h · $3.50/h desde 81h. No es progresivo: al cambiar
-              de tramo se recalcula todo el mes.
-            </>
+            pagoOverride ? (
+              <>
+                Pago especial de este mes: {pago.horasBase.toFixed(1)}h a $
+                {pago.tarifaBase.toFixed(2)}/h y {pago.horasExcedente.toFixed(1)}h a $
+                {pago.tarifaExcedente.toFixed(2)}/h. {pagoOverride.concepto}.
+              </>
+            ) : (
+              <>
+                Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.50/h de 1 a
+                50h · $3.00/h de 51 a 80h · $3.50/h desde 81h. No es progresivo: al cambiar
+                de tramo se recalcula todo el mes.
+              </>
+            )
           ) : (
             <>
               Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h hasta las 100h del mes · $

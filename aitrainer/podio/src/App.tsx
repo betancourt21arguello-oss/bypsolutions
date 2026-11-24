@@ -13,6 +13,7 @@ import {
   fetchTier2DailyPodio,
   fetchTtapiContributorsFromSupabase,
   fetchTtapiRejectedFromSupabase,
+  fetchPagoOverridesFromSupabase,
 } from "./supabase";
 import { computeReferralStats, coincideReferidor } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
@@ -177,7 +178,7 @@ export default function App() {
           return [] as Recruit[];
         });
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows, tier2DailyRows, ttaiContributors, ttaiRejected] =
+      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows, tier2DailyRows, ttaiContributors, ttaiRejected, pagoOverrides] =
         await Promise.all([
           fetchMembersFromSupabase(),
           recruitsPromise,
@@ -202,6 +203,10 @@ export default function App() {
           }),
           fetchTtapiRejectedFromSupabase().catch((err) => {
             console.warn("[podio] clips rechazados TTAI no disponibles:", err);
+            return new Map();
+          }),
+          fetchPagoOverridesFromSupabase().catch((err) => {
+            console.warn("[podio] overrides de pago no disponibles:", err);
             return new Map();
           }),
         ]);
@@ -363,6 +368,7 @@ export default function App() {
         ...m,
         racha: rachaMap.get(m.nombre) ?? null,
         ajusteManual: ajustesMap.get(normalizarNombre(m.nombre)) ?? null,
+        pagoOverride: pagoOverrides.get(normalizarNombre(m.nombre)) ?? null,
         horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
         horasTier2Api: horasTier2ApiMap.get(normalizarNombre(m.nombre)) ?? 0,
       }));

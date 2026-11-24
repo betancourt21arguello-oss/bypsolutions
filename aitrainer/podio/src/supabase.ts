@@ -4,6 +4,7 @@ import {
   AjusteManual,
   CalidadFicha,
   EquipoMember,
+  PagoOverride,
   PodioDiaRow,
   PodioMesRow,
   PodioSemanalResumenRow,
@@ -11,6 +12,7 @@ import {
   Recruit,
 } from "./types";
 import { DIAS_HISTORIAL_DAILY } from "./utils/rachaDaily";
+import { normalizarNombre } from "./utils/racha";
 import type {
   TtapiContributorTotals,
   TtapiRejectedEntry,
@@ -419,3 +421,34 @@ export const fetchTtapiRejectedFromSupabase = async (): Promise<
 };
 
 
+
+/**
+ * Excepciones de pago del mes configuradas en Supabase
+ * (public.pagos_override_mensuales via RPC get_podio_pago_overrides).
+ *
+ * Devuelve un mapa nombre-normalizado -> override. La RPC solo trae el mes
+ * calendario actual (America/Caracas): la excepcion deja de aplicar sola al
+ * cambiar de mes. No toca horas ni al resto del equipo.
+ */
+export const fetchPagoOverridesFromSupabase = async (): Promise<
+  Map<string, PagoOverride>
+> => {
+  const map = new Map<string, PagoOverride>();
+  if (!supabase) return map;
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_pago_overrides");
+    if (error) {
+      console.warn("[podio] get_podio_pago_overrides no disponible:", error.message);
+      return map;
+    }
+    const rows = desempaquetarRpc<PagoOverride>(data, "get_podio_pago_overrides");
+    for (const row of rows) {
+      if (!row?.nombre) continue;
+      map.set(normalizarNombre(row.nombre), row);
+    }
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar los overrides de pago:", e);
+  }
+  return map;
+};
