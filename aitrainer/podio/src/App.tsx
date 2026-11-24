@@ -11,6 +11,8 @@ import {
   cleanupReferrals,
   fetchAjustesManualesFromSupabase,
   fetchTier2DailyPodio,
+  fetchTtapiContributorsFromSupabase,
+  fetchTtapiRejectedFromSupabase,
 } from "./supabase";
 import { computeReferralStats, coincideReferidor } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
@@ -35,7 +37,7 @@ import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { normalizarNombre } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
-import { attachTtapiToMembers } from "./utils/ttapi";
+import { attachTtapiFromData } from "./utils/ttapi";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
 import { CalidadFicha } from "./types";
@@ -175,7 +177,7 @@ export default function App() {
           return [] as Recruit[];
         });
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows, tier2DailyRows] =
+      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows, tier2DailyRows, ttaiContributors, ttaiRejected] =
         await Promise.all([
           fetchMembersFromSupabase(),
           recruitsPromise,
@@ -194,6 +196,14 @@ export default function App() {
             console.warn("[podio] Tier 2 daily no disponible:", err);
             return [] as PodioDiaRow[];
           }),
+          fetchTtapiContributorsFromSupabase().catch((err) => {
+            console.warn("[podio] roster TTAI no disponible:", err);
+            return new Map();
+          }),
+          fetchTtapiRejectedFromSupabase().catch((err) => {
+            console.warn("[podio] clips rechazados TTAI no disponibles:", err);
+            return new Map();
+          }),
         ]);
 
       // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
@@ -206,7 +216,14 @@ export default function App() {
         const extra = getEmailsAdicionales(m.nombre);
         return extra.length > 0 ? { ...m, emails: extra } : m;
       });
-      const unifiedWithTtapi = await attachTtapiToMembers(unifiedWithEmails);
+      // TTAI ya viene de Supabase (roster + clips rechazados). El navegador no
+      // llama la API: la Edge Function tier2-partner sincroniza cada hora.
+      const unifiedWithTtapi = attachTtapiFromData(
+        unifiedWithEmails,
+        ttaiContributors,
+        ttaiRejected,
+        tier2DailyRows
+      );
 
       // Indice email → nombre del podio para cruzar las filas diarias Tier 2
       // (que vienen con el nombre del roster TTAI) con el nombre que usa Podio.
@@ -286,14 +303,16 @@ export default function App() {
         horasTier1Map.set(clave, (horasTier1Map.get(clave) ?? 0) + r.horas_del_dia);
       }
 
-      // Horas diarias Tier 2 del API (equipo_tier2_daily) del mes corriente,
-      // sumadas por agente. Es la fuente complementaria a equipo_empowerlink
-      // (horasTier1): se suman para el total, no se sustituyen.
+      // Horas ACEPTADAS del mes en TTAI (roster en Supabase). Es la fuente
+      // complementaria a las aprobadas de EmpowerLink: se SUMAN para el total
+      // del mes del miembro. Se toma del roster (accepted_hours) y no de la
+      // suma diaria, que pierde el primer dia rastreado cuando su delta es null.
       const horasTier2ApiMap = new Map<string, number>();
-      for (const r of tier2DailyMapped) {
-        if (!r.fecha.startsWith(mesCorrente)) continue;
-        const clave = normalizarNombre(r.nombre);
-        horasTier2ApiMap.set(clave, (horasTier2ApiMap.get(clave) ?? 0) + r.horas_del_dia);
+      for (const m of unifiedWithTtapi) {
+        const accepted = m.ttapi?.accepted_hours ?? 0;
+        if (accepted > 0) {
+          horasTier2ApiMap.set(normalizarNombre(m.nombre), accepted);
+        }
       }
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.

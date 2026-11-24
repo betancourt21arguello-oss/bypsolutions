@@ -289,6 +289,117 @@ async function conLimite<T>(items: T[], limite: number, fn: (item: T) => Promise
   await Promise.all(workers);
 }
 
+/** Upsert en lotes de 500: el roster completo puede superar el limite de payload. */
+async function upsertPorLotes(
+  tabla: string,
+  filas: Record<string, unknown>[],
+  onConflict: string
+): Promise<{ ok: number; error: string | null }> {
+  let ok = 0;
+  for (let i = 0; i < filas.length; i += 500) {
+    const lote = filas.slice(i, i + 500);
+    const { error } = await db.from(tabla).upsert(lote, { onConflict });
+    if (error) return { ok, error: `${tabla}: ${error.message}` };
+    ok += lote.length;
+  }
+  return { ok, error: null };
+}
+
+/**
+ * Guarda el roster COMPLETO de TTAI (no solo los registrados por formulario) y
+ * el detalle de clips rechazados. El Podio deja de llamar la API desde el
+ * navegador: lee estas tablas via RPC.
+ *
+ * `syncStartedAt` se usa para podar filas que ya no vinieron en este sync
+ * (corridas concurrentes: la ultima gana, que es el estado actual de la API).
+ */
+async function syncRosterYRechazados(
+  contributors: any[],
+  errors: string[],
+  syncStartedAt: string
+): Promise<{ roster: number; rejected: number }> {
+  const roster = new Map<string, Record<string, unknown>>();
+  for (const c of contributors) {
+    const email = String(c?.email || "").trim().toLowerCase();
+    if (!email) continue;
+    roster.set(email, {
+      email,
+      nombre: String(c?.name || "").trim() || null,
+      status: c?.status ?? null,
+      quality: c?.quality ?? null,
+      accepted_hours: numero(c?.accepted_hours),
+      pending_hours: numero(c?.pending_hours),
+      rejected_hours: numero(c?.rejected_hours),
+      uploaded_hours: numero(c?.uploaded_hours),
+      raw: c ?? null,
+      synced_at: syncStartedAt,
+    });
+  }
+
+  let rosterSynced = 0;
+  if (roster.size > 0) {
+    const res = await upsertPorLotes("ttai_contributors", [...roster.values()], "email");
+    rosterSynced = res.ok;
+    if (res.error) errors.push(res.error);
+    else {
+      const { error } = await db
+        .from("ttai_contributors")
+        .delete()
+        .lt("synced_at", syncStartedAt);
+      if (error) errors.push(`ttai_contributors prune: ${error.message}`);
+    }
+  }
+
+  let rejectedSynced = 0;
+  const rechazados = await ttai(`/api/v1/partner/rejected-recordings`);
+  if (!rechazados.ok) {
+    errors.push(`rejected-recordings HTTP ${rechazados.status}`);
+    return { roster: rosterSynced, rejected: rejectedSynced };
+  }
+
+  const recordings = Array.isArray(rechazados.body?.recordings)
+    ? rechazados.body.recordings
+    : [];
+  const clips = new Map<string, Record<string, unknown>>();
+  for (const r of recordings) {
+    const recordingId = String(r?.recording_id || "").trim();
+    if (!recordingId) continue;
+    const email = String(r?.email || "").trim().toLowerCase() || null;
+    clips.set(recordingId, {
+      recording_id: recordingId,
+      email,
+      file_name: r?.file_name ?? null,
+      duration_seconds:
+        r?.duration_seconds != null ? numero(r.duration_seconds) : null,
+      duration_hours: r?.duration_hours != null ? numero(r.duration_hours) : null,
+      rejection_reason: r?.rejection_reason ?? null,
+      rejection_code: r?.rejection_code ?? null,
+      reviewed_at: r?.reviewed_at ?? null,
+      synced_at: syncStartedAt,
+    });
+  }
+
+  if (clips.size > 0) {
+    const res = await upsertPorLotes(
+      "ttai_rejected_recordings",
+      [...clips.values()],
+      "recording_id"
+    );
+    rejectedSynced = res.ok;
+    if (res.error) errors.push(res.error);
+  }
+
+  if (rejectedSynced > 0 || clips.size === 0) {
+    const { error } = await db
+      .from("ttai_rejected_recordings")
+      .delete()
+      .lt("synced_at", syncStartedAt);
+    if (error) errors.push(`ttai_rejected_recordings prune: ${error.message}`);
+  }
+
+  return { roster: rosterSynced, rejected: rejectedSynced };
+}
+
 async function handleSync(req: Request) {
   if (!TTAI_SYNC_SECRET) {
     return json({ ok: false, error: "TTAI_SYNC_SECRET no configurada" }, 500);
@@ -311,6 +422,10 @@ async function handleSync(req: Request) {
     return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 502);
   }
 
+  const syncStartedAt = new Date().toISOString();
+  const errors: string[] = [];
+  const extra = await syncRosterYRechazados(contributors, errors, syncStartedAt);
+
   // El roster de TTAI es la autoridad de Tier 2. No todo el roster paso por el
   // formulario /registro (hay gente legacy que Podio marca Tier 2 por nombre),
   // asi que se sincronizan los snapshots de TODOS los contribuyentes y solo se
@@ -330,7 +445,6 @@ async function handleSync(req: Request) {
   let updated = 0;
   let skipped = 0;
   let dailySynced = 0;
-  const errors: string[] = [];
   const now = new Date().toISOString();
 
   await conLimite(contributors, 5, async (c: any) => {
@@ -410,7 +524,15 @@ async function handleSync(req: Request) {
     updated++;
   });
 
-  return json({ ok: true, updated, skipped, daily_synced: dailySynced, errors: errors.slice(0, 20) });
+  return json({
+    ok: true,
+    updated,
+    skipped,
+    daily_synced: dailySynced,
+    roster_synced: extra.roster,
+    rejected_synced: extra.rejected,
+    errors: errors.slice(0, 20),
+  });
 }
 
 // ---------------------------------------------------------------------------

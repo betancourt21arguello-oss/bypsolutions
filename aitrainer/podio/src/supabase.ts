@@ -11,6 +11,10 @@ import {
   Recruit,
 } from "./types";
 import { DIAS_HISTORIAL_DAILY } from "./utils/rachaDaily";
+import type {
+  TtapiContributorTotals,
+  TtapiRejectedEntry,
+} from "./utils/ttapi";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
@@ -330,5 +334,88 @@ function numRow(v: unknown): number {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : 0;
 }
+
+/**
+ * Roster de Train Them AI leido desde public.ttai_contributors (RPC
+ * get_podio_ttai_contributors). Lo alimenta la Edge Function `tier2-partner`
+ * cada hora (GitHub Action + cron de Supabase).
+ *
+ * Devuelve un mapa email (lowercase) -> {accepted, pending, rejected}.
+ * Si la RPC o la tabla aun no existen, devuelve un mapa vacio y el Podio
+ * simplemente no muestra la seccion de TTAI (no bloquea la carga).
+ */
+export const fetchTtapiContributorsFromSupabase = async (): Promise<
+  Map<string, TtapiContributorTotals>
+> => {
+  const map = new Map<string, TtapiContributorTotals>();
+  if (!supabase) return map;
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_ttai_contributors");
+    if (error) {
+      console.warn("[podio] get_podio_ttai_contributors no disponible:", error.message);
+      return map;
+    }
+    const rows = desempaquetarRpc<Record<string, unknown>>(
+      data,
+      "get_podio_ttai_contributors"
+    );
+    for (const r of rows) {
+      const email = String(r.email || "").trim().toLowerCase();
+      if (!email) continue;
+      map.set(email, {
+        accepted: numRow(r.accepted_hours),
+        pending: numRow(r.pending_hours),
+        rejected: numRow(r.rejected_hours),
+      });
+    }
+  } catch (e) {
+    console.warn("[podio] no se pudo cargar el roster TTAI:", e);
+  }
+  return map;
+};
+
+/**
+ * Clips rechazados de Train Them AI leidos desde
+ * public.ttai_rejected_recordings (RPC get_podio_ttai_rejected).
+ *
+ * Devuelve un mapa email (lowercase) -> {clips, feedback_rejected}.
+ */
+export const fetchTtapiRejectedFromSupabase = async (): Promise<
+  Map<string, TtapiRejectedEntry>
+> => {
+  const map = new Map<string, TtapiRejectedEntry>();
+  if (!supabase) return map;
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_ttai_rejected");
+    if (error) {
+      console.warn("[podio] get_podio_ttai_rejected no disponible:", error.message);
+      return map;
+    }
+    const rows = desempaquetarRpc<Record<string, unknown>>(data, "get_podio_ttai_rejected");
+    for (const r of rows) {
+      const email = String(r.email || "").trim().toLowerCase();
+      if (!email) continue;
+      const entry = map.get(email) || { clips: [], feedback_rejected: null };
+      entry.clips.push({
+        recording_id: String(r.recording_id || ""),
+        file_name: String(r.file_name || ""),
+        duration_seconds:
+          r.duration_seconds != null ? numRow(r.duration_seconds) : null,
+        duration_hours: r.duration_hours != null ? numRow(r.duration_hours) : null,
+        rejection_reason: (r.rejection_reason as string | null) ?? null,
+        rejection_code: (r.rejection_code as string | null) ?? null,
+        reviewed_at: (r.reviewed_at as string | null) ?? null,
+      });
+      const reason = (r.rejection_reason as string | null) ?? null;
+      if (reason && !entry.feedback_rejected) entry.feedback_rejected = reason;
+      map.set(email, entry);
+    }
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar los clips rechazados TTAI:", e);
+  }
+  return map;
+};
 
 

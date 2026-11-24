@@ -153,7 +153,7 @@ export default function AgentProgressHero({
               </span>
               <span className="text-slate-500">·</span>
               <span className="text-slate-600">
-                Semana pasada: {(member.ttapi.semanaPasada + (member.horasTier1 ?? 0)).toFixed(1)}h aprobadas
+                Semana pasada: {member.ttapi.semanaPasada.toFixed(1)}h aprobadas
                 {member.horasTier1 && member.horasTier1 > 0 && (
                   <>
                     <span className="text-slate-500"> · </span>

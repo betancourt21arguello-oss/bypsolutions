@@ -58,9 +58,10 @@ export interface EquipoMember {
   horasTier2Api?: number;
 
   /**
-   * Datos del API de Train Them AI (solo Tier 2). Se adjunta en App.tsx desde
-   * GET /api/v1/partner/contributors y GET /api/v1/partner/rejected-recordings.
-   * Nunca se rellena para miembros puramente Tier 1.
+   * Datos de Train Them AI (solo Tier 2) LEIDOS DESDE SUPABASE:
+   * `ttai_contributors` (roster) y `ttai_rejected_recordings` (clips).
+   * La Edge Function `tier2-partner` los sincroniza cada hora; el navegador
+   * nunca llama la API de TTAI. Nunca se rellena para miembros Tier 1.
    */
   ttapi?: {
     accepted_hours: number;

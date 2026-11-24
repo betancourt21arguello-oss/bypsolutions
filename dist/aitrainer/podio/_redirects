@@ -1,0 +1,16 @@
+# ---------- AITRAINER - PODIO ----------
+# El build se despliega en la raiz del proyecto Cloudflare Pages (contenido de
+# dist/ al raiz), pero Vite usa base '/aitrainer/podio/', por lo que el HTML
+# referencia assets como /aitrainer/podio/assets/*. Estas reglas reescriben a
+# las rutas reales (/assets/*, /sw.js, etc.) para que Cloudflare Pages los sirva
+# con el Content-Type correcto en vez de caer en el fallback SPA (text/html).
+/aitrainer/podio/assets/* /assets/:splat 200
+/aitrainer/podio/sw.js /sw.js 200
+/aitrainer/podio/version.json /version.json 200
+/aitrainer/podio/favicon.ico /favicon.ico 200
+/aitrainer/podio/logo.webp /logo.webp 200
+
+# SPA: cualquier subruta de podio (leaderboard, duel, etc.) sirve el index.html,
+# que en este despliegue vive en la raiz del proyecto.
+/aitrainer/podio/ / 200
+/aitrainer/podio/* / 200
