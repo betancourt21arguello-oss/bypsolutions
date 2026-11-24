@@ -96,8 +96,32 @@ function esTier2Forzado(nombre: string): boolean {
     // Oscar David Flores Henriquez: Tier 2 en TTAI (oscarconfut@hotmail.com),
     // sus horas aprobadas de la API no se reflejaban porque se le trataba como
     // Tier 1 y solo se sumaban las de equipo_empowerlink (8.5h en vez de 11.21h).
-    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez"))
+    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
+    (n.includes("yoscary") && n.includes("mata")) ||
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata"))
   );
+}
+
+/**
+ * Emails adicionales (además del email del roster en Supabase) que deben
+ * contribuir con datos del API de TTAI a esta misma ficha del podio.
+ * Usado cuando un agente tiene varios correos en TTAI que apuntan a una
+ * sola persona del podio.
+ */
+export function getEmailsAdicionales(nombre: string): string[] {
+  const n = normalizarNombre(nombre);
+  if (
+    n.includes("tayron") &&
+    n.includes("alvarez") &&
+    n.includes("mata")
+  ) {
+    return [
+      "alvareztayron99@gmail.com",
+      "yoscarymata09@gmail.com",
+      "yroscamata9@gmail.com",
+    ];
+  }
+  return [];
 }
 
 /**

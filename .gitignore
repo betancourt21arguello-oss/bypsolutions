@@ -33,7 +33,14 @@ logs/
 scripts/empowerlink/scraper.log
 scripts/empowerlink/last-run.json
 scripts/firebaseai/last-run.json
-
+node_modules/
+dist/
+*.csv
+*.py
+*.mp4
+*.json
+*.cjs
+*.csv
 # Artefactos de herramientas MCP (capturas y snapshots de pagina).
 .playwright-mcp/
 

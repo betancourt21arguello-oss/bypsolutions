@@ -1,4 +1,5 @@
 import type { EquipoMember, TtapiRejectedClip } from "../types";
+import { normalizarNombre } from "./racha";
 
 const BASE_URL = "https://partners.trainthemai.com/api/v1/partner";
 
@@ -249,36 +250,91 @@ export async function attachTtapiToMembers(
     fetchTtapiRejectedMap(),
   ]);
 
-  const tier2Emails = members
-    .filter((m) => m.tier === 2 && m.email)
-    .map((m) => String(m.email).trim().toLowerCase());
+  // Recolectar todos los emails únicos de miembros Tier 2 (email principal +
+  // emails[] adicionales para agregar varios correos TTAI a una misma ficha).
+  const allEmails = new Set<string>();
+  const memberEmails = new Map<string, string[]>(); // email clave -> lista de emails del miembro
+
+  for (const m of members) {
+    if (m.tier !== 2) continue;
+    const emails: string[] = [];
+    const primary = String(m.email || "").trim().toLowerCase();
+    if (primary) {
+      emails.push(primary);
+      allEmails.add(primary);
+    }
+    for (const e of m.emails ?? []) {
+      const ee = String(e).trim().toLowerCase();
+      if (ee && !emails.includes(ee)) {
+        emails.push(ee);
+        allEmails.add(ee);
+      }
+    }
+    if (emails.length > 0) {
+      const clave = primary || normalizarNombre(m.nombre);
+      memberEmails.set(clave, emails);
+    }
+  }
 
   const weeklyMap = new Map<string, TtapiWeekApproved>();
   await Promise.all(
-    tier2Emails.map(async (email) => {
+    [...allEmails].map(async (email) => {
       weeklyMap.set(email, await fetchTtapiWeekApproved(email));
     })
   );
 
   return members.map((m) => {
     if (m.tier !== 2) return m;
-    const email = String(m.email || "").trim().toLowerCase();
-    if (!email) return m;
-    const c = contribMap.get(email);
-    const r = rejectedMap.get(email);
-    const w = weeklyMap.get(email);
-    if (!c && !r && !w) return m;
+    const emails = memberEmails.get(
+      String(m.email || "").trim().toLowerCase() || normalizarNombre(m.nombre)
+    );
+    if (!emails || emails.length === 0) return m;
+
+    // Agregar datos TTAI de todos los emails del miembro
+    let accepted = 0;
+    let pending = 0;
+    let rejected = 0;
+    const rejectedClips: TtapiRejectedClip[] = [];
+    let feedbackRejected: string | null = null;
+    let semanaEnCurso = 0;
+    let semanaPasada = 0;
+
+    for (const email of emails) {
+      const c = contribMap.get(email);
+      const r = rejectedMap.get(email);
+      const w = weeklyMap.get(email);
+      if (c) {
+        accepted += c.accepted;
+        pending += c.pending;
+        rejected += c.rejected;
+      }
+      if (r) {
+        rejectedClips.push(...r.clips);
+        if (r.feedback_rejected && !feedbackRejected) {
+          feedbackRejected = r.feedback_rejected;
+        }
+      }
+      if (w) {
+        semanaEnCurso += w.semanaEnCurso;
+        semanaPasada += w.semanaPasada;
+      }
+    }
+
+    if (accepted === 0 && pending === 0 && rejected === 0 && !rejectedClips.length && semanaEnCurso === 0 && semanaPasada === 0) {
+      return m;
+    }
+
     return {
       ...m,
       ttapi: {
-        accepted_hours: c?.accepted ?? 0,
-        pending_hours: c?.pending ?? 0,
-        rejected_hours: c?.rejected ?? 0,
-        total_hours: (c?.accepted ?? 0) + (c?.pending ?? 0) + (c?.rejected ?? 0),
-        semanaEnCurso: w?.semanaEnCurso ?? 0,
-        semanaPasada: w?.semanaPasada ?? 0,
-        rejected_clips: r?.clips ?? [],
-        feedback_rejected: r?.feedback_rejected ?? null,
+        accepted_hours: accepted,
+        pending_hours: pending,
+        rejected_hours: rejected,
+        total_hours: accepted + pending + rejected,
+        semanaEnCurso,
+        semanaPasada,
+        rejected_clips: rejectedClips,
+        feedback_rejected: feedbackRejected,
       },
     };
   });

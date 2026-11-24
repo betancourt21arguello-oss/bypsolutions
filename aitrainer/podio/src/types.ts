@@ -12,6 +12,8 @@ export interface EquipoMember {
   tier?: MemberTier;
   /** Correo del roster (Tier 2 lo trae; Tier 1 puede venir null). */
   email?: string | null;
+  /** Emails adicionales que deben contribuir con datos TTAI a esta misma ficha (varios correos de TTAI → un mismo agente del podio). */
+  emails?: string[];
   /** Clave estable que arma get_podio_equipo ("t1:<id>" / "t2:<uuid>"). */
   miembro_key?: string | null;
   /** true si el miembro Tier 2 ya tenia su propio headmount al registrarse. */

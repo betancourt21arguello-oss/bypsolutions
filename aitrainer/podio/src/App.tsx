@@ -34,7 +34,7 @@ import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
 import { normalizarNombre } from "./utils/racha";
-import { mergeTierMembers } from "./utils/tiers";
+import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
 import { attachTtapiToMembers } from "./utils/ttapi";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
 import { supabase } from "./supabase";
@@ -200,7 +200,13 @@ export default function App() {
       // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
       // Tier 2 y la paga se calcula con las horas de equipo_tier2.
       const unified = mergeTierMembers(liveMembers);
-      const unifiedWithTtapi = await attachTtapiToMembers(unified);
+      // Poblar emails adicionales para miembros que agrupan varios correos
+      // de TTAI en una misma ficha del podio (ej. Tayron Gabriel Alvarez Mata).
+      const unifiedWithEmails = unified.map((m) => {
+        const extra = getEmailsAdicionales(m.nombre);
+        return extra.length > 0 ? { ...m, emails: extra } : m;
+      });
+      const unifiedWithTtapi = await attachTtapiToMembers(unifiedWithEmails);
 
       // Indice email → nombre del podio para cruzar las filas diarias Tier 2
       // (que vienen con el nombre del roster TTAI) con el nombre que usa Podio.

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-20T13:58:44.010Z",
+ "generatedAt": "2026-11-24T13:30:01.867Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-11-20T13:58:44.096Z",
+   "collectedAt": "2026-11-24T13:30:01.872Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -67,7 +67,8 @@
       "cameraSources": [
        "built-in",
        "external"
-      ]
+      ],
+      "emailReverifySeconds": 1209600
      },
      {
       "name": "Awign - Residential - LATAM",
@@ -449,7 +450,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-20T13:58:47.817Z",
+     "collectedAt": "2026-11-24T13:30:04.660Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -619,6 +620,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": null,
        "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "a4bdeeba-bd78-4e26-9ab4-4f0941a5dbf2",
+       "name": "Cook Thanksgiving Dinner",
+       "description": "Prepare and cook a Thanksgiving dinner, such as roasting a turkey, making side dishes like stuffing, mashed potatoes, or vegetables, baking pies, and setting the table.",
+       "categories": [
+        "Kitchen, Cooking & Dishes"
+       ],
+       "categorySlugs": [
+        "kitchen-dishes"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1907,7 +1930,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 66
+      "count": 67
      },
      "progressStatus": {
       "status": 404,
@@ -2020,7 +2043,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-20T13:58:50.962Z",
+     "collectedAt": "2026-11-24T13:30:08.424Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2212,6 +2235,28 @@
        "instructionsText": null,
        "instructionsVideoUrl": null,
        "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "a4bdeeba-bd78-4e26-9ab4-4f0941a5dbf2",
+       "name": "Cook Thanksgiving Dinner",
+       "description": "Prepare and cook a Thanksgiving dinner, such as roasting a turkey, making side dishes like stuffing, mashed potatoes, or vegetables, baking pies, and setting the table.",
+       "categories": [
+        "Kitchen, Cooking & Dishes"
+       ],
+       "categorySlugs": [
+        "kitchen-dishes"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -3632,7 +3677,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 73
+      "count": 74
      },
      "progressStatus": {
       "status": 404,
@@ -3745,7 +3790,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-20T13:58:53.703Z",
+     "collectedAt": "2026-11-24T13:30:11.410Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3855,7 +3900,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-11-20T13:58:59.573Z",
+   "collectedAt": "2026-11-24T13:30:14.432Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -3962,7 +4007,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-20T13:59:01.557Z",
+     "collectedAt": "2026-11-24T13:30:16.996Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,

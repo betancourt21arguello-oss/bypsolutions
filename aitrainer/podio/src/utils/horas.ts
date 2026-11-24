@@ -57,7 +57,7 @@ export function getNetHours(
  */
 export function getHorasMes(
   member:
-    | (Pick<EquipoMember, "horas_aprobadas" | "prev_month"> & {
+    | (Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "ttapi"> & {
         tier?: EquipoMember["tier"];
         tier2_horas_aprobadas?: string | null;
         /** Horas de Tier 1 (equipo_empowerlink / daily_podio fuente tier_1) del mes corriente. */
@@ -88,8 +88,14 @@ export function getHorasMes(
     }
     const horasApi = member.horasTier2Api ?? 0;
     const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
-    if (horasApi > 0) {
-      return horasTier1 + horasApi + ajusteHoras;
+    // Si el sync de equipo_tier2_daily aún no tiene las horas del mes, usar
+    // los datos del API de TTAI (semana en curso + semana pasada) como respaldo.
+    const horasApiFallback = member.ttapi
+      ? member.ttapi.semanaEnCurso + member.ttapi.semanaPasada
+      : 0;
+    const apiHoras = horasApi > 0 ? horasApi : horasApiFallback;
+    if (apiHoras > 0) {
+      return horasTier1 + apiHoras + ajusteHoras;
     }
     if (
       member.tier2_horas_aprobadas != null &&
