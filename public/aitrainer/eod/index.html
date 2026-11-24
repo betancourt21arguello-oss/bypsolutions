@@ -3,391 +3,1335 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EOD Checkin | BYP Solutions</title>
+    <meta name="color-scheme" content="dark">
+    <title>Panel EoD | BYP Solutions</title>
     <link rel="icon" href="/aitrainer/eod/favicon.ico" type="image/x-icon">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
+        :root {
+            --bg: #070b12;
+            --bg2: #0a1018;
+            --panel: #0f1521;
+            --panel2: #131b29;
+            --panel3: #0c131e;
+            --line: #1d283a;
+            --line2: #27364c;
+            --txt: #e9eef7;
+            --muted: #94a3b8;
+            --muted2: #6b7a90;
+            --green: #34d399;
+            --green-soft: rgba(52, 211, 153, .12);
+            --blue: #4f8cff;
+            --amber: #f5b544;
+            --gold: #f6c445;
+            --silver: #cbd5e1;
+            --danger: #f87171;
         }
 
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
-            background: #ffffff;
-            color: #ffffff;
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--txt);
+            font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(59, 130, 246, .10) 0%, transparent 42%),
+                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, .08) 0%, transparent 46%),
+                radial-gradient(circle at 50% 120%, rgba(99, 102, 241, .10) 0%, transparent 55%);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button { font-family: inherit; }
+        .icon { width: 18px; height: 18px; display: block; }
+
+        /* ============================= LOGIN ============================= */
+        .auth-wrap {
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
-            background-image: 
-                radial-gradient(circle at 20% 80%, rgba(99, 102, 241, 0.05) 0%, transparent 40%),
-                radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.05) 0%, transparent 40%);
+            padding: 24px;
         }
 
-        .container {
+        .auth-card {
             width: 100%;
-            max-width: 420px;
-            padding: 2rem;
-            text-align: center;
-        }
-
-        .logo {
-            display: block;
-            margin: 0 auto 2rem auto;
-            height: 64px;
-            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.1));
-        }
-
-        .card {
-            background: rgba(15, 15, 25, 0.95);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 20px;
-            padding: 2.5rem;
-            backdrop-filter: blur(20px);
-            box-shadow: 0 32px 80px rgba(0, 0, 0, 0.5);
+            max-width: 424px;
+            background: linear-gradient(180deg, #111a29 0%, #0d1521 100%);
+            border: 1px solid var(--line);
+            border-radius: 22px;
+            padding: 34px 30px 30px;
+            box-shadow: 0 40px 90px rgba(0, 0, 0, .55);
             position: relative;
             overflow: hidden;
         }
 
-        .card::before {
+        .auth-card::before {
             content: "";
             position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
+            inset: 0 0 auto 0;
             height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(99, 102, 241, 0.4), transparent);
+            background: linear-gradient(90deg, transparent, rgba(79, 140, 255, .55), transparent);
         }
 
-        h1 {
-            font-size: 1.625rem;
-            font-weight: 700;
+        .brand-lockup { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 22px; }
+        .logo { height: 46px; display: block; }
+        .brand-fallback {
+            font-size: 26px; font-weight: 800; letter-spacing: -.03em;
+            color: #4f8cff;
+        }
+        .brand-fallback b { color: #f6c445; }
+
+        .auth-card h1 {
+            font-size: 1.4rem;
+            font-weight: 750;
             text-align: center;
-            margin-bottom: 0.5rem;
-            letter-spacing: -0.025em;
-            background: linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+            letter-spacing: -.02em;
+            margin-bottom: 6px;
         }
 
-        .subtitle {
+        .auth-card .subtitle {
             text-align: center;
-            color: #94a3b8;
-            font-size: 0.875rem;
-            margin-bottom: 2.5rem;
-            font-weight: 400;
+            color: var(--muted);
+            font-size: .855rem;
+            margin-bottom: 26px;
         }
 
-        .form-group {
-            margin-bottom: 1.5rem;
-            text-align: left;
-        }
-
-        label {
+        .field { margin-bottom: 15px; text-align: left; }
+        .field label {
             display: block;
-            margin-bottom: 0.5rem;
-            color: #e2e8f0;
-            font-size: 0.875rem;
+            margin-bottom: 7px;
+            color: #cbd5e1;
+            font-size: .8rem;
             font-weight: 600;
         }
 
-        input {
+        .field input {
             width: 100%;
-            padding: 1rem 1.25rem;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 13px 15px;
+            background: rgba(255, 255, 255, .035);
+            border: 1px solid var(--line2);
             border-radius: 12px;
-            color: #ffffff;
-            font-size: 1rem;
-            transition: all 0.2s ease;
+            color: var(--txt);
+            font-size: .95rem;
+            transition: border-color .18s, box-shadow .18s;
         }
 
-        input:focus {
+        .field input::placeholder { color: #55647a; }
+        .field input:focus {
             outline: none;
-            border-color: #6366f1;
-            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+            border-color: #4f8cff;
+            box-shadow: 0 0 0 3px rgba(79, 140, 255, .18);
         }
 
-        input::placeholder {
-            color: #64748b;
-        }
-
-        button {
+        .btn-primary {
             width: 100%;
-            padding: 1rem;
-            background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            padding: 14px;
+            margin-top: 6px;
+            background: linear-gradient(135deg, #4f8cff 0%, #6366f1 100%);
             border: none;
             border-radius: 12px;
-            color: white;
-            font-size: 1rem;
+            color: #fff;
+            font-size: .95rem;
             font-weight: 700;
             cursor: pointer;
-            transition: all 0.2s ease;
-            letter-spacing: 0.01em;
+            transition: transform .15s, box-shadow .2s, filter .2s;
         }
 
-        button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 16px 40px rgba(99, 102, 241, 0.4);
-        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 16px 36px rgba(79, 140, 255, .38); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary:disabled { opacity: .65; cursor: progress; transform: none; box-shadow: none; }
 
-        button:active {
-            transform: translateY(0);
-        }
-
-        button:disabled {
-            opacity: 0.6;
-            transform: none;
-            cursor: not-allowed;
-        }
-
-        .result-card {
-            text-align: center;
+        .auth-error {
             display: none;
+            margin-top: 14px;
+            padding: 11px 13px;
+            border-radius: 10px;
+            background: rgba(248, 113, 113, .10);
+            border: 1px solid rgba(248, 113, 113, .3);
+            color: #fca5a5;
+            font-size: .8rem;
+            text-align: left;
         }
+        .auth-error.show { display: block; }
 
-        .result-card.active {
-            display: block;
-        }
+        .auth-note { margin-top: 18px; text-align: center; font-size: .72rem; color: var(--muted2); }
 
-        .metric-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 1rem;
-            margin-bottom: 1.5rem;
-        }
+        /* ============================= SHELL ============================= */
+        .shell { max-width: 1200px; margin: 0 auto; padding: 18px 22px 40px; }
+        .dashboard { display: none; }
+        .dashboard.show { display: block; }
+        .auth-wrap.hide { display: none; }
 
-        .metric {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 14px;
-            padding: 1.5rem;
-            position: relative;
-        }
-
-        .metric-value {
-            font-size: 2.75rem;
-            font-weight: 800;
-            color: #818cf8;
-            letter-spacing: -0.02em;
-            line-height: 1;
-        }
-
-        .metric-label {
-            color: #94a3b8;
-            font-size: 0.8125rem;
-            margin-top: 0.5rem;
-            font-weight: 500;
-        }
-
-        .metric-divider {
-            position: absolute;
-            top: 25%;
-            right: -0.5px;
-            width: 1px;
-            height: 50%;
-            background: rgba(255, 255, 255, 0.08);
-        }
-
-        .goal-row {
-            margin-bottom: 1rem;
-        }
-
-        .goal-label {
+        /* ---------------------------- HEADER ---------------------------- */
+        .topbar {
             display: flex;
+            align-items: center;
             justify-content: space-between;
-            font-size: 0.8125rem;
-            color: #94a3b8;
-            margin-bottom: 0.5rem;
-            font-weight: 500;
+            gap: 16px;
+            padding: 10px 4px 16px;
+            border-bottom: 1px solid var(--line);
+            margin-bottom: 22px;
         }
 
-        .progress-bar {
-            height: 8px;
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 4px;
+        .topbar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        .brand-mark {
+            display: inline-flex;
+            align-items: baseline;
+            font-weight: 800;
+            font-size: 1.32rem;
+            letter-spacing: -.04em;
+            color: #4f8cff;
+            white-space: nowrap;
+        }
+        .brand-mark b { color: #f6c445; }
+        .brand-divider { width: 1px; height: 22px; background: var(--line2); }
+        .topbar-title {
+            font-size: .95rem;
+            font-weight: 600;
+            color: #d4dceb;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .topbar-title span { color: var(--muted2); font-weight: 500; }
+
+        .topbar-right { display: flex; align-items: center; gap: 14px; }
+
+        .user-chip { display: flex; align-items: center; gap: 10px; }
+        .avatar {
+            width: 38px; height: 38px;
+            border-radius: 50%;
+            background: #0b1220;
+            border: 1px solid var(--line2);
+            overflow: hidden;
+            flex-shrink: 0;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, .03);
+        }
+        .avatar svg { width: 100%; height: 100%; display: block; }
+        .user-meta { text-align: right; line-height: 1.25; }
+        .user-meta .name { font-size: .82rem; font-weight: 600; color: #e6ecf6; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .user-meta .user-tier { font-size: .7rem; color: var(--muted); }
+        .chev { color: var(--muted2); display: flex; }
+
+        .btn-ghost {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 13px;
+            border-radius: 11px;
+            background: #121a27;
+            border: 1px solid var(--line2);
+            color: #dbe3ef;
+            font-size: .76rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .16s, border-color .16s;
+            white-space: nowrap;
+        }
+        .btn-ghost:hover { background: #172132; border-color: #35486a; }
+        .btn-ghost .icon { width: 15px; height: 15px; color: var(--muted); }
+
+        /* ---------------------------- GRID ---------------------------- */
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr) 366px; gap: 18px; align-items: stretch; }
+
+        .panel {
+            background: linear-gradient(180deg, #101724 0%, #0c121d 100%);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 22px;
+        }
+
+        /* --------------------------- HERO --------------------------- */
+        .hero { display: flex; align-items: center; gap: 13px; margin-bottom: 22px; }
+        .hero-icon {
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--green-soft);
+            border: 1px solid rgba(52, 211, 153, .32);
+            color: var(--green);
+            flex-shrink: 0;
+        }
+        .hero-icon .icon { width: 22px; height: 22px; }
+        .hero h1 { font-size: 1.42rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.15; }
+        .hero p { font-size: .82rem; color: var(--muted); margin-top: 3px; }
+
+        /* --------------------------- KPIs --------------------------- */
+        .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+        .kpi {
+            background: var(--panel2);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 15px 16px;
+            position: relative;
             overflow: hidden;
         }
+        .kpi.hot {
+            border-color: rgba(52, 211, 153, .42);
+            box-shadow: 0 0 0 1px rgba(52, 211, 153, .12), 0 0 30px rgba(52, 211, 153, .10);
+        }
+        .kpi.hot::after {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(52, 211, 153, .8), transparent);
+        }
+        .kpi-label { font-size: .74rem; color: var(--muted); font-weight: 500; }
+        .kpi-value { font-size: 1.85rem; font-weight: 800; letter-spacing: -.03em; margin-top: 6px; line-height: 1; }
+        .kpi-value em { font-size: .85rem; font-weight: 500; font-style: normal; color: var(--muted); margin-left: 3px; }
+        .mini { height: 6px; background: #0a1120; border-radius: 99px; margin-top: 13px; overflow: hidden; }
+        .mini > i { display: block; height: 100%; width: 0; border-radius: 99px; transition: width .8s ease; }
+        .mini.green > i { background: linear-gradient(90deg, #10b981, #34d399); }
+        .mini.blue > i { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+        .mini.indigo > i { background: linear-gradient(90deg, #6366f1, #818cf8); }
+        .kpi-sub { font-size: .67rem; color: var(--muted2); margin-top: 8px; }
 
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #6366f1, #8b5cf6);
-            border-radius: 4px;
-            transition: width 1s ease;
+        /* --------------------------- TIER CARD --------------------------- */
+        .tier {
+            background: var(--panel2);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 16px 17px;
+            margin-top: 16px;
         }
 
-        .success-text {
-            color: #10b981;
-            font-size: 1rem;
-            margin-top: 1.5rem;
-            font-weight: 600;
-            line-height: 1.4;
+        .tier-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+        .tier-id { display: flex; align-items: center; gap: 12px; }
+        .tier-medal {
+            width: 46px; height: 46px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(203, 213, 225, .08);
+            border: 1px solid rgba(203, 213, 225, .22);
+            color: var(--silver);
+            flex-shrink: 0;
         }
+        .tier-medal .icon { width: 26px; height: 26px; }
+        .tier.t-base .tier-medal { background: rgba(217, 163, 90, .1); border-color: rgba(217, 163, 90, .3); color: #d9a35a; }
+        .tier.t-plata .tier-medal { background: rgba(203, 213, 225, .1); border-color: rgba(203, 213, 225, .3); color: #dbe3ef; }
+        .tier.t-oro .tier-medal { background: rgba(246, 196, 69, .1); border-color: rgba(246, 196, 69, .32); color: var(--gold); }
 
-        .loading {
+        .tier-name { font-size: 1.02rem; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .bonus-pill {
             display: none;
+            font-size: .63rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 99px;
+            background: rgba(245, 181, 68, .16);
+            border: 1px solid rgba(245, 181, 68, .35);
+            color: #f3c976;
+        }
+        .bonus-pill.show { display: inline-block; }
+        .tier-sub { font-size: .74rem; color: var(--muted); margin-top: 4px; }
+        .tier-sub b { color: var(--green); font-weight: 700; }
+        .tier-sub .extra { color: var(--amber); }
+
+        .ladder-wrap { min-width: 212px; }
+        .ladder-labels { display: flex; gap: 4px; }
+        .lseg {
+            flex: 1;
             text-align: center;
-            padding: 2rem;
-        }
-
-        .loading.active {
-            display: block;
-        }
-
-        .spinner {
-            width: 44px;
-            height: 44px;
-            border: 3px solid rgba(255, 255, 255, 0.08);
-            border-top-color: #6366f1;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin: 0 auto 1rem auto;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .loading-text {
-            color: #94a3b8;
-        }
-
-        .detail-stats {
-            margin-top: 1.5rem;
-            text-align: left;
-            font-size: 0.875rem;
-            color: #94a3b8;
-        }
-
-        .detail-stats div {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 0.4rem;
-        }
-
-        .detail-stats .value {
-            color: #e2e8f0;
+            font-size: .66rem;
             font-weight: 600;
+            letter-spacing: .01em;
+            padding: 5px 6px;
+            border-radius: 7px;
+            color: var(--muted2);
+            background: #0b1220;
+            border: 1px solid transparent;
+            transition: color .25s, background .25s;
+        }
+        .lseg.b.on { background: linear-gradient(180deg, #d9a35a, #b57a33); color: #1a1206; }
+        .lseg.p.on { background: linear-gradient(180deg, #eef2f8, #b9c3d4); color: #141a24; }
+        .lseg.o.on { background: linear-gradient(180deg, #fbe291, #e0a92e); color: #1f1503; }
+        .ladder-track {
+            position: relative;
+            height: 7px;
+            margin-top: 8px;
+            background: #08101c;
+            border: 1px solid var(--line);
+            border-radius: 99px;
+        }
+        .ladder-track > i {
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #3b82f6, #34d399);
+            transition: width .8s ease;
+        }
+        .ladder-thumb {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 13px; height: 13px;
+            border-radius: 50%;
+            background: #f8fafc;
+            border: 2px solid #0b1220;
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, .14);
+            transform: translate(-50%, -50%);
+            transition: left .8s ease;
+        }
+
+        .gap-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 15px; flex-wrap: wrap; }
+        .gap-left { font-size: .76rem; color: #dbe3ef; font-weight: 600; }
+        .gap-left b { color: #fff; }
+        .gap-right { font-size: .7rem; color: var(--muted2); }
+        .tier-bar { height: 8px; background: #08101c; border: 1px solid var(--line); border-radius: 99px; margin-top: 9px; overflow: hidden; }
+        .tier-bar > i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #3b82f6, #34d399); transition: width .8s ease; }
+
+        .tier-foot {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            margin-top: 12px; padding-top: 11px; border-top: 1px solid rgba(255, 255, 255, .05);
+            flex-wrap: wrap;
+        }
+        .tier-foot .foot-txt { font-size: .7rem; color: var(--muted2); line-height: 1.5; }
+        .tier-foot .foot-txt b { color: var(--muted); font-weight: 600; }
+        .link-btn {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: none; border: 0; cursor: pointer;
+            color: #6aa6ff; font-size: .7rem; font-weight: 600; padding: 3px;
+            transition: color .15s;
+        }
+        .link-btn:hover { color: #9cc4ff; }
+        .link-btn .icon { width: 13px; height: 13px; }
+
+        /* --------------------------- GOAL BARS --------------------------- */
+        .goals { margin-top: 20px; display: flex; flex-direction: column; gap: 15px; }
+        .goal-head { display: flex; align-items: baseline; justify-content: space-between; font-size: .76rem; margin-bottom: 7px; gap: 10px; }
+        .goal-head .g-label { color: #c7d2e1; font-weight: 500; }
+        .goal-head .g-val { color: var(--muted); font-variant-numeric: tabular-nums; }
+        .goal-head .g-val b { color: #e9eef7; font-weight: 600; }
+        .goal-bar { height: 7px; background: #0a1120; border-radius: 99px; overflow: hidden; }
+        .goal-bar > i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #4f8cff, #818cf8); transition: width .8s ease; }
+
+        .banner {
+            margin-top: 20px;
+            background: rgba(52, 211, 153, .09);
+            border: 1px solid rgba(52, 211, 153, .26);
+            color: #93ecc9;
+            border-radius: 12px;
+            padding: 12px 14px;
+            text-align: center;
+            font-size: .78rem;
+            line-height: 1.45;
+        }
+        .banner b { color: #d6fbec; font-weight: 700; }
+
+        /* --------------------------- SIDEBAR --------------------------- */
+        .side { display: flex; flex-direction: column; }
+        .side h2 { font-size: .95rem; font-weight: 700; letter-spacing: -.01em; margin-bottom: 16px; }
+        .side-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .side-section:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+        .side-section:last-child { margin-top: auto; }
+        .side-label { font-size: .66rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted2); font-weight: 700; margin-bottom: 10px; }
+        .side-label.split { display: flex; align-items: center; justify-content: space-between; text-transform: none; letter-spacing: .02em; font-size: .74rem; }
+
+        .stat {
+            display: flex; align-items: center; justify-content: space-between;
+            background: var(--panel3);
+            border: 1px solid var(--line);
+            border-radius: 11px;
+            padding: 11px 13px;
+            font-size: .76rem;
+            color: #cdd6e4;
+            margin-bottom: 8px;
+        }
+        .stat:last-child { margin-bottom: 0; }
+        .stat .stat-val { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: .95rem; color: #fff; font-variant-numeric: tabular-nums; }
+        .stat .stat-val .icon { width: 15px; height: 15px; }
+        .stat.rej .stat-val { color: var(--amber); }
+        .stat.rej.zero .stat-val { color: #e9eef7; }
+        .stat .warn-ico { width: 14px; height: 14px; color: var(--amber); }
+
+        .review-note { font-size: .7rem; color: var(--muted2); margin: 10px 0 9px; }
+        .amber-note {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(245, 181, 68, .09);
+            border: 1px solid rgba(245, 181, 68, .26);
+            color: #eec37c;
+            border-radius: 9px;
+            padding: 9px 11px;
+            font-size: .67rem;
+            margin-bottom: 10px;
+        }
+        .amber-note .icon { width: 14px; height: 14px; flex-shrink: 0; }
+
+        .career-map {
+            background: var(--panel2);
+            border: 1px solid var(--line);
+            border-radius: 13px;
+            padding: 14px;
+        }
+        .career-map h4 { font-size: .78rem; font-weight: 700; margin-bottom: 3px; }
+        .career-map .cm-sub { font-size: .66rem; color: var(--muted2); margin-bottom: 12px; }
+        .career-map .cm-sub b { color: var(--muted); }
+        .cm-row { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 4px; }
+        .cm-pill { text-align: center; padding: 8px 4px; border-radius: 9px; background: #0a1120; border: 1px solid transparent; }
+        .cm-pill .t { font-size: .68rem; font-weight: 700; }
+        .cm-pill .h { font-size: .6rem; color: var(--muted2); margin-top: 1px; }
+        .cm-pill.base .t { color: #d9a35a; }
+        .cm-pill.plata .t { color: #dbe3ef; }
+        .cm-pill.oro .t { color: var(--gold); }
+        .cm-pill.on { border-color: rgba(255, 255, 255, .18); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .04); }
+        .cm-pill.base.on { background: rgba(217, 163, 90, .12); border-color: rgba(217, 163, 90, .4); }
+        .cm-pill.plata.on { background: rgba(203, 213, 225, .12); border-color: rgba(203, 213, 225, .4); }
+        .cm-pill.oro.on { background: rgba(246, 196, 69, .12); border-color: rgba(246, 196, 69, .42); }
+        .cm-arrow { color: #3b4a61; font-size: .7rem; }
+
+        /* --------------------------- MODAL --------------------------- */
+        .modal {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+            background: rgba(3, 6, 12, .74);
+            backdrop-filter: blur(7px);
+        }
+        .modal.open { display: flex; }
+        .sheet {
+            width: 100%;
+            max-width: 452px;
+            background: linear-gradient(180deg, #131c2c, #0f1622);
+            border: 1px solid var(--line2);
+            border-radius: 18px;
+            padding: 22px;
+            box-shadow: 0 34px 90px rgba(0, 0, 0, .65);
+            max-height: 92vh;
+            overflow: auto;
+        }
+        .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+        .sheet-head h3 { font-size: 1rem; font-weight: 700; }
+        .sheet-head p { font-size: .7rem; color: var(--muted2); margin-top: 3px; }
+        .x-btn { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; }
+        .x-btn:hover { color: #fff; }
+
+        .goal-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .goal-inputs label { display: block; font-size: .66rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+        .goal-inputs input {
+            width: 100%;
+            background: #0a1120;
+            border: 1px solid var(--line2);
+            border-radius: 9px;
+            padding: 9px 10px;
+            color: #fff;
+            font-size: .88rem;
+            font-variant-numeric: tabular-nums;
+            transition: border-color .16s, box-shadow .16s;
+        }
+        .goal-inputs input:focus { outline: none; border-color: #4f8cff; box-shadow: 0 0 0 3px rgba(79, 140, 255, .16); }
+
+        .presets-title { font-size: .66rem; color: var(--muted2); margin-bottom: 7px; }
+        .presets { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+        .preset {
+            font-size: .66rem;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: #17202f;
+            border: 1px solid var(--line2);
+            color: #cbd5e1;
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+        .preset:hover { background: #1e2a3d; border-color: #3a4d6c; }
+
+        .check-row { display: flex; align-items: flex-start; gap: 9px; font-size: .76rem; color: #cbd5e1; cursor: pointer; margin-bottom: 18px; line-height: 1.4; }
+        .check-row input { margin-top: 2px; accent-color: #4f8cff; width: 15px; height: 15px; }
+
+        .sheet-actions { display: flex; justify-content: flex-end; gap: 9px; }
+        .btn-secondary {
+            padding: 10px 16px;
+            border-radius: 10px;
+            background: transparent;
+            border: 1px solid var(--line2);
+            color: #cbd5e1;
+            font-size: .76rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-secondary:hover { background: #17202f; }
+        .btn-save {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 10px 16px;
+            border-radius: 10px;
+            background: #4f8cff;
+            border: 1px solid #4f8cff;
+            color: #fff;
+            font-size: .76rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        .btn-save:hover { background: #6aa0ff; }
+        .btn-save:disabled { opacity: .65; cursor: progress; }
+        .btn-save .icon { width: 15px; height: 15px; }
+
+        /* --------------------------- TOAST --------------------------- */
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translate(-50%, 16px);
+            background: #16202f;
+            border: 1px solid var(--line2);
+            color: #dbe3ef;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: .76rem;
+            box-shadow: 0 14px 40px rgba(0, 0, 0, .5);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity .2s, transform .2s;
+            z-index: 80;
+        }
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        /* --------------------------- RESPONSIVE --------------------------- */
+        @media (max-width: 1024px) {
+            .layout { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 720px) {
+            .shell { padding: 14px 14px 32px; }
+            .topbar-title { display: none; }
+            .brand-divider { display: none; }
+            .user-meta { display: none; }
+            .chev { display: none; }
+            .kpis { grid-template-columns: 1fr; }
+            .panel { padding: 18px; }
+            .hero h1 { font-size: 1.2rem; }
+            .tier-head { flex-direction: column; }
+            .ladder-wrap { width: 100%; min-width: 0; }
+            .goal-inputs { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 460px) {
+            .topbar-right .btn-ghost span { display: none; }
+            .topbar-right .btn-ghost { padding: 9px 10px; }
+            .goal-inputs { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <img src="https://bypsolutionsbpo.com/img/logo.png" alt="BYP Solutions" class="logo">
-        
-        <div class="card" id="loginCard">
+
+    <!-- ======================= LOGIN ======================= -->
+    <div class="auth-wrap" id="authView">
+        <div class="auth-card">
+            <div class="brand-lockup">
+                <img src="https://bypsolutionsbpo.com/img/logo.png" alt="BYP Solutions" class="logo" id="loginLogo"
+                     onerror="this.style.display='none';document.getElementById('loginFallback').style.display='block'">
+                <div class="brand-fallback" id="loginFallback" style="display:none">By<b>P</b></div>
+            </div>
+
             <h1>Finalizar Jornada</h1>
-            <p class="subtitle">Registra tu fin de dia de trabajo</p>
+            <p class="subtitle">Registra tu fin de día de trabajo</p>
 
-            <div class="form-group">
+            <div class="field">
                 <label for="email">Correo Minute</label>
-                <input type="email" id="email" placeholder="tu.correo@minutebpo.com" required>
+                <input type="email" id="email" placeholder="tu.correo@minutebpo.com" autocomplete="username" required>
             </div>
 
-            <div class="form-group">
+            <div class="field">
                 <label for="password">Contraseña Minute</label>
-                <input type="password" id="password" placeholder="••••••••" required>
+                <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" required>
             </div>
 
-            <button id="submitBtn">Registrar finalización de Jornada</button>
-        </div>
+            <button class="btn-primary" id="submitBtn">Registrar finalización de Jornada</button>
+            <div class="auth-error" id="authError"></div>
 
-        <div class="card loading" id="loadingCard">
-            <div class="spinner"></div>
-            <p class="loading-text">Registrando EoD... Obteniendo estadisticas diarias</p>
-        </div>
-
-        <div class="card result-card" id="resultCard">
-            <h1>✅ Jornada Registrada</h1>
-            <p class="subtitle">Gracias por tu trabajo hoy</p>
-
-            <div class="metric-grid">
-                <div class="metric">
-                    <div class="metric-value" id="dailyHours">0.0</div>
-                    <div class="metric-label">Horas grabadas hoy</div>
-                </div>
-                <div class="metric">
-                    <div class="metric-value" id="weeklyHours">0.0</div>
-                    <div class="metric-label">Horas esta semana</div>
-                    <div class="metric-divider"></div>
-                </div>
-            </div>
-
-            <div class="goal-row">
-                <div class="goal-label"><span>Meta diaria (5h)</span><span id="dailyProgress">0%</span></div>
-                <div class="progress-bar"><div class="progress-fill" id="dailyProgressBar" style="width: 0%"></div></div>
-            </div>
-
-            <div class="goal-row">
-                <div class="goal-label"><span>Meta semanal (25h)</span><span id="weeklyProgress">0%</span></div>
-                <div class="progress-bar"><div class="progress-fill" id="weeklyProgressBar" style="width: 0%"></div></div>
-            </div>
-
-            <div class="detail-stats">
-                <div><span>Videos subidos:</span><span class="value" id="dailyVideos">0</span></div>
-                <div><span>Sesiones grabadas:</span><span class="value" id="dailySessions">0</span></div>
-                <div><span>Tareas distintas:</span><span class="value" id="dailyTasks">0</span></div>
-                <div><span>Rechazados hoy:</span><span class="value" id="dailyRejected">0</span></div>
-                <div><span>Estado:</span><span class="value" id="dailyStatus">pendiente</span></div>
-            </div>
-
-            <p class="success-text" id="resultMessage"></p>
+            <p class="auth-note">Tus credenciales se usan solo para consultar tus estadísticas en Minute.</p>
         </div>
     </div>
 
+    <!-- ======================= DASHBOARD ======================= -->
+    <div class="shell dashboard" id="dashboard">
+        <header class="topbar">
+            <div class="topbar-left">
+                <span class="brand-mark">By<b>P</b></span>
+                <span class="brand-divider"></span>
+                <span class="topbar-title">Panel de Fin de Jornada <span>• EoD</span></span>
+            </div>
+            <div class="topbar-right">
+                <div class="user-chip">
+                    <div class="avatar" id="avatarBox" aria-hidden="true"></div>
+                    <div class="user-meta">
+                        <div class="name" id="userName">Operador</div>
+                        <div class="user-tier" id="userTier">Nivel Plata</div>
+                    </div>
+                    <span class="chev" aria-hidden="true">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                </div>
+                <button class="btn-ghost" id="defineMetaBtn" type="button">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span>Definir Meta</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="layout">
+            <!-- ============ COLUMNA IZQUIERDA ============ -->
+            <section class="panel">
+                <div class="hero">
+                    <div class="hero-icon">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    </div>
+                    <div>
+                        <h1>Jornada Registrada</h1>
+                        <p>¡Gracias por tu trabajo hoy!</p>
+                    </div>
+                </div>
+
+                <div class="kpis">
+                    <div class="kpi hot">
+                        <div class="kpi-label">Horas grabadas hoy</div>
+                        <div class="kpi-value"><span id="kpiHoy">0.0</span><em>h</em></div>
+                        <div class="mini green"><i id="barHoy"></i></div>
+                        <div class="kpi-sub" id="subHoy">0% de tu meta diaria</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="kpi-label">Horas esta semana</div>
+                        <div class="kpi-value"><span id="kpiSemana">0.0</span><em>h</em></div>
+                        <div class="mini blue"><i id="barSemana"></i></div>
+                        <div class="kpi-sub" id="subSemana">0% vs meta semanal</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="kpi-label">Horas este mes</div>
+                        <div class="kpi-value"><span id="kpiMes">0.0</span><em>h</em></div>
+                        <div class="mini indigo"><i id="barMes"></i></div>
+                        <div class="kpi-sub" id="subMes">Total horas este mes</div>
+                    </div>
+                </div>
+
+                <!-- TIER CARD -->
+                <div class="tier t-plata" id="tierCard">
+                    <div class="tier-head">
+                        <div class="tier-id">
+                            <div class="tier-medal">
+                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 6v6c0 4.2 3.1 7.6 7.5 9.5 4.4-1.9 7.5-5.3 7.5-9.5V6L12 2.5Z"/><path d="m12 8 1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4L9.4 16l.5-3L7.7 11l3-.4L12 8Z"/></svg>
+                            </div>
+                            <div>
+                                <div class="tier-name">
+                                    <span id="tierTitle">Nivel Plata (Pro)</span>
+                                    <span class="bonus-pill" id="bonusPill"></span>
+                                </div>
+                                <div class="tier-sub" id="tierRate">Nivel actual: Plata · Gana $2.50/h</div>
+                            </div>
+                        </div>
+
+                        <div class="ladder-wrap">
+                            <div class="ladder-labels">
+                                <div class="lseg b" id="segBase">Base</div>
+                                <div class="lseg p on" id="segPlata">Plata</div>
+                                <div class="lseg o" id="segOro">Oro</div>
+                            </div>
+                            <div class="ladder-track">
+                                <i id="ladderFill"></i>
+                                <span class="ladder-thumb" id="ladderThumb"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="gap-row">
+                        <div class="gap-left" id="gapText">Faltan 45.0h para Nivel Oro (Meta: 115h)</div>
+                        <div class="gap-right" id="gapRight">Siguiente meta: 115h</div>
+                    </div>
+                    <div class="tier-bar"><i id="tierBarFill"></i></div>
+
+                    <div class="tier-foot">
+                        <div class="foot-txt" id="tierFoot">Meta del mes: <b>Alcanzar Nivel Oro</b> (101h) · Faltan 45.0 horas</div>
+                        <button class="link-btn" id="adjustMetaBtn" type="button">
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                            Ajustar metas
+                        </button>
+                    </div>
+                </div>
+
+                <!-- BARRAS DE METAS -->
+                <div class="goals">
+                    <div>
+                        <div class="goal-head">
+                            <span class="g-label" id="goalDailyLabel">Meta diaria (5h)</span>
+                            <span class="g-val"><b id="goalDailyVal">0.0h</b> / <span id="goalDailyMax">5h</span></span>
+                        </div>
+                        <div class="goal-bar"><i id="goalDailyBar"></i></div>
+                    </div>
+                    <div>
+                        <div class="goal-head">
+                            <span class="g-label" id="goalWeeklyLabel">Meta semanal (25h)</span>
+                            <span class="g-val"><b id="goalWeeklyVal">0.0h</b> / <span id="goalWeeklyMax">25h</span></span>
+                        </div>
+                        <div class="goal-bar"><i id="goalWeeklyBar"></i></div>
+                    </div>
+                    <div>
+                        <div class="goal-head">
+                            <span class="g-label" id="goalMonthlyLabel">Meta mensual (101h)</span>
+                            <span class="g-val"><b id="goalMonthlyVal">0.0h</b> / <span id="goalMonthlyMax">101h</span></span>
+                        </div>
+                        <div class="goal-bar"><i id="goalMonthlyBar"></i></div>
+                    </div>
+                </div>
+
+                <div class="banner" id="bannerText">Gracias por tu jornada de hoy. Hiciste <b>0.0</b> horas hoy, lo cual es <b>0%</b> de la meta diaria.</div>
+            </section>
+
+            <!-- ============ COLUMNA DERECHA ============ -->
+            <aside class="panel side">
+                <h2>Estadísticas de la Jornada &amp; Calidad</h2>
+
+                <div class="side-section">
+                    <div class="side-label">Actividad de hoy</div>
+                    <div class="stat">
+                        <span>Videos subidos hoy</span>
+                        <span class="stat-val"><span id="statVideos">0</span>
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                        </span>
+                    </div>
+                    <div class="stat">
+                        <span>Tareas distintas hoy</span>
+                        <span class="stat-val"><span id="statTasks">0</span>
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="side-section">
+                    <div class="side-label split"><span>Calidad &amp; Review</span><span style="color:#6b7a90;font-weight:500">Revisión dura ~72 horas</span></div>
+                    <div class="amber-note">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4A2 2 0 0 0 7 17.8V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.2V2"/></svg>
+                        <span>Tiempo de revisión promedio: ~72 horas</span>
+                    </div>
+                    <div class="stat rej" id="rejWeekRow">
+                        <span>Horas rechazadas esta semana</span>
+                        <span class="stat-val"><svg class="icon warn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" id="rejWeekWarn"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span id="rejWeek">0.0 h</span></span>
+                    </div>
+                    <div class="stat rej" id="rejMonthRow" style="margin-top:8px">
+                        <span>Horas rechazadas este mes</span>
+                        <span class="stat-val"><span id="rejMonth">0.0 h</span></span>
+                    </div>
+                </div>
+
+                <div class="side-section">
+                    <div class="career-map">
+                        <h4>Plan de Carrera</h4>
+                        <div class="cm-sub" id="careerCurrent">Nivel actual: <b>PLATA (Pro)</b> · Tarifa: $2.50/h</div>
+                        <div class="cm-row">
+                            <div class="cm-pill base" id="mapBase"><div class="t">Base</div><div class="h">0h</div></div>
+                            <div class="cm-arrow">→</div>
+                            <div class="cm-pill plata on" id="mapPlata"><div class="t">Plata</div><div class="h">60h</div></div>
+                            <div class="cm-arrow">→</div>
+                            <div class="cm-pill oro" id="mapOro"><div class="t">Oro</div><div class="h">101h</div></div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- ======================= MODAL METAS ======================= -->
+    <div class="modal" id="goalsModal" role="dialog" aria-modal="true" aria-labelledby="goalsTitle">
+        <div class="sheet">
+            <div class="sheet-head">
+                <div>
+                    <h3 id="goalsTitle">Configurar Metas Personales</h3>
+                    <p>Ajusta tus objetivos diarios, semanales y mensuales.</p>
+                </div>
+                <button class="x-btn" id="closeModalBtn" type="button" aria-label="Cerrar">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="goalsForm">
+                <div class="goal-inputs">
+                    <div>
+                        <label for="fDiaria">Meta diaria (h)</label>
+                        <input type="number" id="fDiaria" step="0.5" min="0.5" value="5">
+                    </div>
+                    <div>
+                        <label for="fSemanal">Semanal (h)</label>
+                        <input type="number" id="fSemanal" step="1" min="1" value="25">
+                    </div>
+                    <div>
+                        <label for="fMensual">Mensual (h)</label>
+                        <input type="number" id="fMensual" step="1" min="1" value="101">
+                    </div>
+                </div>
+
+                <div class="presets-title">Atajos del Plan de Carrera</div>
+                <div class="presets">
+                    <button type="button" class="preset" data-m="60" data-s="15" data-d="3">Ascenso Plata (60h)</button>
+                    <button type="button" class="preset" data-m="101" data-s="25" data-d="5">Tarifa Oro (101h)</button>
+                    <button type="button" class="preset" data-m="115" data-s="29" data-d="5.5">Bono Racha (115h)</button>
+                </div>
+
+                <label class="check-row">
+                    <input type="checkbox" id="fUsarPersonal">
+                    <span>Priorizar mi meta mensual personalizada en la barra de nivel</span>
+                </label>
+
+                <div class="sheet-actions">
+                    <button type="button" class="btn-secondary" id="cancelModalBtn">Cancelar</button>
+                    <button type="submit" class="btn-save" id="saveGoalsBtn">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                        Guardar Metas
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
     <script>
-        const API_BASE = '/aitrainer/eod/api';
+    (function () {
+        "use strict";
 
-        document.getElementById('submitBtn').addEventListener('click', async () => {
-            const email = document.getElementById('email').value.trim();
-            const password = document.getElementById('password').value;
+        var API_BASE = "/aitrainer/eod/api";
+        var DEFAULT_GOALS = { daily: 5, weekly: 25, monthly: 101, usar_meta_personal: false };
 
-            if (!email || !password) {
-                alert('Por favor ingresa tu correo y contraseña');
+        var STATE = { email: "", password: "", data: null, goals: clone(DEFAULT_GOALS) };
+        var $ = function (id) { return document.getElementById(id); };
+
+        function clone(o) { return JSON.parse(JSON.stringify(o)); }
+        function fmt(n) { return (Number(n) || 0).toFixed(1); }
+        function pct(v, max) {
+            if (!max || max <= 0) return 0;
+            return Math.max(0, Math.min(100, Math.round((Number(v) || 0) / max * 100)));
+        }
+        function setText(id, v) { var el = $(id); if (el) el.textContent = v; }
+        function setWidth(id, value) { var el = $(id); if (el) el.style.width = Math.max(0, Math.min(100, value)) + "%"; }
+
+        /* ---------------- Avatar robot determinista ---------------- */
+        function hashSeed(str) {
+            var h = 2166136261;
+            for (var i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return h >>> 0;
+        }
+
+        function robotAvatar(seed) {
+            var h = hashSeed(seed || "byp");
+            var hues = [196, 168, 262, 150, 28, 320, 215, 186];
+            var hue = hues[h % hues.length];
+            var hue2 = (hue + 30) % 360;
+            var id = "rg" + h.toString(36);
+            var eyeOffset = 1 + (h % 3); /* pequena variacion del tamano de ojos */
+            var er = 3.4 + eyeOffset * 0.25;
+
+            return '' +
+                '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Avatar">' +
+                '<defs>' +
+                '<linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
+                '<stop offset="0" stop-color="hsl(' + hue + ' 90% 60%)"/>' +
+                '<stop offset="1" stop-color="hsl(' + hue2 + ' 85% 52%)"/>' +
+                '</linearGradient>' +
+                '</defs>' +
+                '<rect width="64" height="64" fill="hsl(' + hue + ' 45% 10%)"/>' +
+                '<circle cx="32" cy="32" r="30" fill="none" stroke="hsl(' + hue + ' 80% 60%)" stroke-opacity="0.45" stroke-width="1.5"/>' +
+                '<line x1="32" y1="15" x2="32" y2="9.5" stroke="hsl(' + hue + ' 85% 66%)" stroke-width="2" stroke-linecap="round"/>' +
+                '<circle cx="32" cy="8" r="3" fill="hsl(' + hue + ' 95% 70%)"/>' +
+                '<rect x="14" y="17" width="36" height="30" rx="10" fill="url(#' + id + ')" fill-opacity="0.22" stroke="hsl(' + hue + ' 88% 70%)" stroke-opacity="0.8" stroke-width="1.6"/>' +
+                '<rect x="10" y="27" width="3.4" height="11" rx="1.7" fill="hsl(' + hue + ' 82% 60%)"/>' +
+                '<rect x="50.6" y="27" width="3.4" height="11" rx="1.7" fill="hsl(' + hue + ' 82% 60%)"/>' +
+                '<circle cx="24" cy="31" r="' + er.toFixed(2) + '" fill="hsl(' + hue + ' 98% 78%)"/>' +
+                '<circle cx="40" cy="31" r="' + er.toFixed(2) + '" fill="hsl(' + hue2 + ' 98% 78%)"/>' +
+                '<circle cx="24" cy="31" r="1.5" fill="#08111f"/>' +
+                '<circle cx="40" cy="31" r="1.5" fill="#08111f"/>' +
+                '<rect x="24" y="39.5" width="16" height="3" rx="1.5" fill="hsl(' + hue + ' 90% 74%)" fill-opacity="0.9"/>' +
+                '<rect x="29" y="39.5" width="6" height="3" rx="1.5" fill="hsl(' + hue + ' 98% 84%)"/>' +
+                '</svg>';
+        }
+
+        /* ---------------- Carrera (fallback si el API no la trae) ---------------- */
+        function deriveCareer(tier, horas, racha) {
+            tier = tier === "ORO" ? "ORO" : tier === "BASE" ? "BASE" : "PLATA";
+            var rate = 2.0, extra = null, next = 60, nextLabel = "Nivel Plata", maintain = 0;
+
+            if (tier === "PLATA") {
+                maintain = 51;
+                if (horas >= 101) { rate = 2.5; extra = 3.33; }
+                if (horas < 51) { next = 51; nextLabel = "Asegurar Plata"; }
+                else if (horas < 101) { next = 101; nextLabel = "Tarifa $2.50/h + Extra"; }
+                else { next = 115; nextLabel = "Ascenso a Nivel Oro"; }
+            } else if (tier === "ORO") {
+                maintain = 101;
+                if (horas >= 101) rate = 3.5;
+                else if (horas >= 51) rate = 2.5;
+                if (horas < 101) { next = 101; nextLabel = "Mantener Oro y $3.50/h"; }
+                else { next = 115; nextLabel = "Bono Racha Oro"; }
+            }
+
+            var labels = { BASE: "Nivel Base (Operador)", PLATA: "Nivel Plata (Pro)", ORO: "Nivel Oro (Élite)" };
+            var bonus = 0;
+            if (tier === "ORO" && horas >= 115) bonus = (racha >= 2 ? 25 : racha === 1 ? 15 : 0);
+
+            return {
+                tier: tier,
+                tier_label: labels[tier],
+                rate: rate,
+                rate_extra: extra,
+                next_hours: next,
+                next_label: nextLabel,
+                gap: Math.max(0, Math.round((next - horas) * 100) / 100),
+                maintain_hours: maintain,
+                streak: racha || 0,
+                bonus_usd: bonus
+            };
+        }
+
+        function tierFromNivel(nivel) {
+            if (nivel === "oro") return "ORO";
+            if (nivel === "bronce") return "BASE";
+            return "PLATA";
+        }
+
+        function normalize(payload) {
+            var monthlyHours = Number(payload.monthly && payload.monthly.hours);
+            if (!isFinite(monthlyHours)) monthlyHours = 0;
+            var tier = payload.career && payload.career.tier
+                ? payload.career.tier
+                : tierFromNivel(payload.agent && payload.agent.nivel);
+            var career = payload.career || deriveCareer(tier, monthlyHours, 0);
+
+            var emailName = (STATE.email.split("@")[0] || "Operador")
+                .replace(/[._\-]+/g, " ")
+                .replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+
+            return {
+                agentName: (payload.agent && payload.agent.nombre) || emailName,
+                daily: {
+                    hours: Number(payload.daily && payload.daily.hours) || 0,
+                    videos: Number(payload.daily && payload.daily.videos) || 0,
+                    tasks: Number(payload.daily && payload.daily.tasks) || 0
+                },
+                weekly: { hours: Number(payload.weekly && payload.weekly.hours) || 0 },
+                monthly: { hours: monthlyHours },
+                rejected: {
+                    week: Number(payload.rejected && payload.rejected.week_hours) || 0,
+                    month: Number(payload.rejected && payload.rejected.month_hours) || 0
+                },
+                career: career,
+                message: payload.message || ""
+            };
+        }
+
+        /* ---------------- Metas locales ---------------- */
+        function goalsKey(email) { return "eod_goals:" + email; }
+        function loadGoals(email) {
+            try {
+                var raw = localStorage.getItem(goalsKey(email));
+                if (!raw) return null;
+                var g = JSON.parse(raw);
+                return {
+                    daily: Number(g.daily) || DEFAULT_GOALS.daily,
+                    weekly: Number(g.weekly) || DEFAULT_GOALS.weekly,
+                    monthly: Number(g.monthly) || DEFAULT_GOALS.monthly,
+                    usar_meta_personal: !!g.usar_meta_personal
+                };
+            } catch (e) { return null; }
+        }
+        function saveGoalsLocal() {
+            try { localStorage.setItem(goalsKey(STATE.email), JSON.stringify(STATE.goals)); } catch (e) {}
+        }
+
+        /* ---------------- Render ---------------- */
+        var TIER_SHORT = { BASE: "Base", PLATA: "Plata", ORO: "Oro" };
+        var TIER_PRO = { BASE: "Operador", PLATA: "Pro", ORO: "Élite" };
+
+        function ladderPct(monthly) {
+            var m = Number(monthly) || 0;
+            if (m < 60) return (m / 60) * 33.33;
+            if (m < 101) return 33.33 + ((m - 60) / 41) * 33.33;
+            return 66.66 + Math.min((m - 101) / 14, 1) * 33.34;
+        }
+
+        function render() {
+            var d = STATE.data;
+            if (!d) return;
+            var g = STATE.goals;
+            var c = d.career;
+
+            /* Header */
+            setText("userName", d.agentName);
+            setText("userTier", "Nivel " + (TIER_SHORT[c.tier] || "Plata"));
+            var av = $("avatarBox");
+            if (av) av.innerHTML = robotAvatar(STATE.email);
+
+            /* KPIs */
+            var mGoal = g.usar_meta_personal ? g.monthly : (c.next_hours || 101);
+            var pHoy = pct(d.daily.hours, g.daily);
+            var pSem = pct(d.weekly.hours, g.weekly);
+            var pMes = pct(d.monthly.hours, mGoal);
+
+            setText("kpiHoy", fmt(d.daily.hours));
+            setText("kpiSemana", fmt(d.weekly.hours));
+            setText("kpiMes", fmt(d.monthly.hours));
+            setWidth("barHoy", pHoy);
+            setWidth("barSemana", pSem);
+            setWidth("barMes", pMes);
+            setText("subHoy", pHoy + "% de tu meta diaria");
+            setText("subSemana", pSem + "% vs meta semanal");
+            setText("subMes", pMes + "% de tu meta mensual");
+
+            /* Tier card */
+            var tierCard = $("tierCard");
+            tierCard.className = "tier t-" + (c.tier === "ORO" ? "oro" : c.tier === "BASE" ? "base" : "plata");
+            setText("tierTitle", c.tier_label);
+            var rateTxt = "Nivel actual: " + (TIER_SHORT[c.tier] || "Plata") + " · Gana $" + Number(c.rate).toFixed(2) + "/h";
+            if (c.rate_extra) rateTxt += " · Extra $" + Number(c.rate_extra).toFixed(2) + "/h";
+            var rateEl = $("tierRate");
+            rateEl.innerHTML = rateTxt.replace(/\$[\d.]+/g, function (m) { return '<b>' + m + '</b>'; });
+
+            var bonusPill = $("bonusPill");
+            if (c.bonus_usd > 0) {
+                bonusPill.textContent = "+$" + c.bonus_usd + " Bono Racha";
+                bonusPill.classList.add("show");
+            } else {
+                bonusPill.classList.remove("show");
+            }
+
+            setActiveSeg(c.tier);
+            var lp = ladderPct(d.monthly.hours);
+            setWidth("ladderFill", lp);
+            var thumb = $("ladderThumb");
+            if (thumb) thumb.style.left = Math.max(2, Math.min(98, lp)) + "%";
+
+            var gap = Number(c.gap) || 0;
+            var nextH = Number(c.next_hours) || 101;
+            if (gap > 0) {
+                $("gapText").innerHTML = "Faltan <b>" + fmt(gap) + "h</b> para " + esc(c.next_label) + " (Meta: " + nextH + "h)";
+            } else {
+                $("gapText").innerHTML = "¡Meta del mes alcanzada! <b>" + nextH + "h</b> completadas";
+            }
+            setText("gapRight", "Siguiente meta: " + nextH + "h");
+            setWidth("tierBarFill", pct(d.monthly.hours, nextH));
+
+            if (g.usar_meta_personal) {
+                $("tierFoot").innerHTML = "Meta del mes: <b>tu meta personal</b> (" + g.monthly + "h) · Faltan " +
+                    fmt(Math.max(0, g.monthly - d.monthly.hours)) + " horas";
+            } else if (gap > 0) {
+                $("tierFoot").innerHTML = "Meta del mes: <b>" + esc(c.next_label) + "</b> (" + nextH + "h) · Faltan " + fmt(gap) + " horas";
+            } else {
+                $("tierFoot").innerHTML = "Meta del mes: <b>" + esc(c.next_label) + "</b> (" + nextH + "h) · Completada";
+            }
+
+            /* Goal bars */
+            setText("goalDailyLabel", "Meta diaria (" + g.daily + "h)");
+            setText("goalDailyVal", fmt(d.daily.hours) + "h");
+            setText("goalDailyMax", g.daily + "h");
+            setWidth("goalDailyBar", pHoy);
+
+            setText("goalWeeklyLabel", "Meta semanal (" + g.weekly + "h)");
+            setText("goalWeeklyVal", fmt(d.weekly.hours) + "h");
+            setText("goalWeeklyMax", g.weekly + "h");
+            setWidth("goalWeeklyBar", pSem);
+
+            setText("goalMonthlyLabel", "Meta mensual (" + mGoal + "h)");
+            setText("goalMonthlyVal", fmt(d.monthly.hours) + "h");
+            setText("goalMonthlyMax", mGoal + "h");
+            setWidth("goalMonthlyBar", pMes);
+
+            /* Banner */
+            $("bannerText").innerHTML = d.message
+                ? esc(d.message)
+                : "Gracias por tu jornada de hoy. Hiciste <b>" + fmt(d.daily.hours) +
+                  " horas</b> hoy, lo cual es <b>" + pHoy + "%</b> de la meta diaria.";
+
+            /* Sidebar stats */
+            setText("statVideos", String(d.daily.videos));
+            setText("statTasks", String(d.daily.tasks));
+
+            setText("rejWeek", fmt(d.rejected.week) + " h");
+            setText("rejMonth", fmt(d.rejected.month) + " h");
+            $("rejWeekRow").classList.toggle("zero", !(d.rejected.week > 0));
+            $("rejMonthRow").classList.toggle("zero", !(d.rejected.month > 0));
+            $("rejWeekWarn").style.display = d.rejected.week > 0 ? "block" : "none";
+
+            /* Career map */
+            $("careerCurrent").innerHTML = "Nivel actual: <b>" + (TIER_SHORT[c.tier] || "Plata").toUpperCase() +
+                " (" + (TIER_PRO[c.tier] || "Pro") + ")</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h";
+            ["Base", "Plata", "Oro"].forEach(function (name, i) {
+                var el = $("map" + name);
+                if (!el) return;
+                var active = (i === 0 && c.tier === "BASE") || (i === 1 && c.tier === "PLATA") || (i === 2 && c.tier === "ORO");
+                el.classList.toggle("on", active);
+            });
+        }
+
+        function setActiveSeg(tier) {
+            var map = { Base: "BASE", Plata: "PLATA", Oro: "ORO" };
+            ["Base", "Plata", "Oro"].forEach(function (name) {
+                var el = $("seg" + name);
+                if (el) el.classList.toggle("on", map[name] === tier);
+            });
+        }
+
+        function esc(s) {
+            return String(s == null ? "" : s)
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
+        /* ---------------- Toast ---------------- */
+        var toastTimer = null;
+        function toast(msg) {
+            var t = $("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+        }
+
+        /* ---------------- Modal ---------------- */
+        function openModal() {
+            var g = STATE.goals;
+            $("fDiaria").value = g.daily;
+            $("fSemanal").value = g.weekly;
+            $("fMensual").value = g.monthly;
+            $("fUsarPersonal").checked = !!g.usar_meta_personal;
+            $("goalsModal").classList.add("open");
+            setTimeout(function () { $("fDiaria").focus(); }, 30);
+        }
+        function closeModal() { $("goalsModal").classList.remove("open"); }
+
+        async function onSaveGoals(e) {
+            e.preventDefault();
+            var d = Number($("fDiaria").value);
+            var s = Number($("fSemanal").value);
+            var m = Number($("fMensual").value);
+            if (!(d > 0 && s > 0 && m > 0)) {
+                toast("Ingresa valores mayores a 0");
                 return;
             }
 
-            document.getElementById('loginCard').style.display = 'none';
-            document.getElementById('loadingCard').classList.add('active');
+            STATE.goals = { daily: d, weekly: s, monthly: m, usar_meta_personal: $("fUsarPersonal").checked };
+            saveGoalsLocal();
+            render();
+            closeModal();
+
+            var btn = $("saveGoalsBtn");
+            btn.disabled = true;
+            try {
+                var res = await fetch(API_BASE + "/goals", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        email: STATE.email,
+                        password: STATE.password,
+                        meta_diaria: d,
+                        meta_semanal: s,
+                        meta_mensual: m,
+                        usar_meta_personal: STATE.goals.usar_meta_personal
+                    })
+                });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                toast("Metas guardadas");
+            } catch (err) {
+                console.warn("No se pudo guardar en el servidor:", err);
+                toast("Metas guardadas en este dispositivo");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        /* ---------------- Check-in ---------------- */
+        function showError(msg) {
+            var el = $("authError");
+            el.textContent = msg;
+            el.classList.add("show");
+        }
+        function clearError() {
+            var el = $("authError");
+            el.textContent = "";
+            el.classList.remove("show");
+        }
+
+        async function doCheckin() {
+            var email = $("email").value.trim().toLowerCase();
+            var password = $("password").value;
+            if (!email || !password) {
+                showError("Por favor ingresa tu correo y contraseña.");
+                return;
+            }
+            clearError();
+
+            var btn = $("submitBtn");
+            var original = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Registrando EoD… obteniendo estadísticas";
 
             try {
-                const res = await fetch(`${API_BASE}/checkin`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, password })
+                var res = await fetch(API_BASE + "/checkin", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: email, password: password })
                 });
+                var payload = await res.json().catch(function () { return {}; });
+                if (!res.ok) throw new Error(payload.error || "No se pudo registrar la jornada.");
 
-                const data = await res.json();
+                STATE.email = email;
+                STATE.password = password;
+                STATE.data = normalize(payload);
 
-                if (!res.ok) {
-                    throw new Error(data.error || 'Error al registrar');
-                }
+                var apiGoals = payload.goals ? {
+                    daily: Number(payload.goals.daily) || DEFAULT_GOALS.daily,
+                    weekly: Number(payload.goals.weekly) || DEFAULT_GOALS.weekly,
+                    monthly: Number(payload.goals.monthly) || DEFAULT_GOALS.monthly,
+                    usar_meta_personal: !!payload.goals.usar_meta_personal
+                } : null;
+                var localGoals = loadGoals(email);
+                STATE.goals = apiGoals || localGoals || clone(DEFAULT_GOALS);
+                saveGoalsLocal();
 
-                document.getElementById('dailyHours').textContent = data.daily.hours;
-                document.getElementById('weeklyHours').textContent = data.weekly.hours;
-                document.getElementById('dailyProgress').textContent = `${data.daily.progress}%`;
-                document.getElementById('weeklyProgress').textContent = `${data.weekly.progress}%`;
-                document.getElementById('dailyProgressBar').style.width = `${data.daily.progress}%`;
-                document.getElementById('weeklyProgressBar').style.width = `${data.weekly.progress}%`;
-                document.getElementById('resultMessage').textContent = data.message;
+                try { localStorage.setItem("eod_last_email", email); } catch (e) {}
 
-                document.getElementById('dailyVideos').textContent = data.daily.videos;
-                document.getElementById('dailySessions').textContent = data.daily.sessions;
-                document.getElementById('dailyTasks').textContent = data.daily.tasks;
-                document.getElementById('dailyRejected').textContent = data.daily.rejected;
-                document.getElementById('dailyStatus').textContent = data.daily.approved === 1 ? 'aprobado' : 'pendiente';
-
-                document.getElementById('loadingCard').classList.remove('active');
-                document.getElementById('resultCard').classList.add('active');
-
-            } catch (e) {
-                alert(e.message);
-                document.getElementById('loadingCard').classList.remove('active');
-                document.getElementById('loginCard').style.display = 'block';
+                $("authView").classList.add("hide");
+                $("dashboard").classList.add("show");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                render();
+            } catch (err) {
+                showError(err.message || "Ocurrió un error inesperado.");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = original;
             }
+        }
+
+        /* ---------------- Eventos ---------------- */
+        $("submitBtn").addEventListener("click", doCheckin);
+        $("password").addEventListener("keydown", function (e) { if (e.key === "Enter") doCheckin(); });
+        $("defineMetaBtn").addEventListener("click", openModal);
+        $("adjustMetaBtn").addEventListener("click", openModal);
+        $("closeModalBtn").addEventListener("click", closeModal);
+        $("cancelModalBtn").addEventListener("click", closeModal);
+        $("goalsForm").addEventListener("submit", onSaveGoals);
+        $("goalsModal").addEventListener("click", function (e) {
+            if (e.target === $("goalsModal")) closeModal();
         });
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && $("goalsModal").classList.contains("open")) closeModal();
+        });
+        Array.prototype.forEach.call(document.querySelectorAll(".preset"), function (btn) {
+            btn.addEventListener("click", function () {
+                $("fMensual").value = btn.getAttribute("data-m");
+                $("fSemanal").value = btn.getAttribute("data-s");
+                $("fDiaria").value = btn.getAttribute("data-d");
+                $("fUsarPersonal").checked = true;
+            });
+        });
+
+        /* Prefill último correo */
+        try {
+            var last = localStorage.getItem("eod_last_email");
+            if (last) $("email").value = last;
+        } catch (e) {}
+    })();
     </script>
 </body>
 </html>

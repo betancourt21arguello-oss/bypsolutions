@@ -142,13 +142,93 @@ function weekBounds(now = new Date()) {
   return { start, end };
 }
 
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** Clasifica una fila de video como rechazada segun los campos que guarda el scraper. */
+function isRejectedRow(r) {
+  const fv = String(r.flag_verdict || "").toLowerCase();
+  const ap = String(r.approval || "").toLowerCase();
+  const rr = String(r.rejection_reason || "").trim();
+  return (
+    fv.includes("reject") || fv.includes("rechaz") || fv.includes("flagged") ||
+    ap.includes("reject") || ap.includes("rechaz") || ap.includes("flagged") ||
+    rr.length > 0
+  );
+}
+
+/**
+ * Estado del Plan de Carrera ByP segun el nivel asignado en equipo_empowerlink
+ * (oro / plata / bronce) y las horas del mes en curso.
+ */
+function careerState(tierRaw, horasMes, racha) {
+  const tier = tierRaw === "oro" ? "ORO" : tierRaw === "bronce" ? "BASE" : "PLATA";
+  let rate = 2.0;
+  let rateExtra = null;
+  let next = 60;
+  let nextLabel = "Nivel Plata";
+  let maintain = 0;
+
+  if (tier === "PLATA") {
+    maintain = 51;
+    if (horasMes >= 101) {
+      rate = 2.5;
+      rateExtra = 3.33;
+    }
+    if (horasMes < 51) {
+      next = 51;
+      nextLabel = "Asegurar Plata";
+    } else if (horasMes < 101) {
+      next = 101;
+      nextLabel = "Tarifa $2.50/h + Extra";
+    } else {
+      next = 115;
+      nextLabel = "Ascenso a Nivel Oro";
+    }
+  } else if (tier === "ORO") {
+    maintain = 101;
+    if (horasMes >= 101) rate = 3.5;
+    else if (horasMes >= 51) rate = 2.5;
+    if (horasMes < 101) {
+      next = 101;
+      nextLabel = "Mantener Oro y $3.50/h";
+    } else {
+      next = 115;
+      nextLabel = "Bono Racha Oro";
+    }
+  }
+
+  const tierLabel = {
+    BASE: "Nivel Base (Operador)",
+    PLATA: "Nivel Plata (Pro)",
+    ORO: "Nivel Oro (Élite)",
+  }[tier];
+
+  let bonus = 0;
+  if (tier === "ORO" && horasMes >= 115) {
+    bonus = racha >= 2 ? 25 : racha === 1 ? 15 : 0;
+  }
+
+  return {
+    tier,
+    tier_label: tierLabel,
+    rate,
+    rate_extra: rateExtra,
+    next_hours: next,
+    next_label: nextLabel,
+    gap: Math.max(0, round2(next - horasMes)),
+    maintain_hours: maintain,
+    streak: racha || 0,
+    bonus_usd: bonus,
+  };
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
   const cfg = config(env);
   const path = url.pathname.replace(/^\/aitrainer\/eod\/api/, "") || "/";
   cfg.subrequestsUsed = 0;
-  cfg.subrequestReserve = path === "/checkin" && request.method === "POST" ? 3 : 0;
+  cfg.subrequestReserve = (path === "/checkin" || path === "/goals") && request.method === "POST" ? 3 : 0;
   const pace = makePacer(cfg);
 
   if (!cfg.serviceKey || !cfg.supabaseUrl) {
@@ -192,8 +272,10 @@ export async function onRequest(context) {
       let agenteId = null;
       let participanteId = null;
       let supervisor = null;
+      let agenteNivel = null;
+      let agenteRacha = 0;
       const { data: equipoData } = await sb(cfg, "equipo_empowerlink", {
-        query: `?select=nombre,id,participante_id,supervisor&email=eq.${encodeURIComponent(email)}&limit=1`,
+        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&email=eq.${encodeURIComponent(email)}&limit=1`,
       });
       if (equipoData && equipoData.length > 0) {
         const eq = equipoData[0];
@@ -201,6 +283,8 @@ export async function onRequest(context) {
         agenteId = eq.id;
         participanteId = eq.participante_id;
         supervisor = eq.supervisor;
+        agenteNivel = eq.nivel;
+        agenteRacha = Number(eq.meses_consecutivos_oro) || 0;
       }
 
       // 4. Estadísticas del día de hoy
@@ -312,17 +396,81 @@ export async function onRequest(context) {
         prefer: "resolution=merge-duplicates",
       });
 
-      // 8. Metas
+      // 8. Metas personalizadas del operador (tabla opcional; si falla se usan defaults)
+      let goals = { daily: 5, weekly: 25, monthly: 101, usar_meta_personal: false };
+      try {
+        const { data: metasData } = await sb(cfg, "eod_metas_usuario", {
+          query: `?select=meta_diaria_horas,meta_semanal_horas,meta_mensual_horas,usar_meta_personal&email_minute=eq.${encodeURIComponent(email)}&limit=1`,
+        });
+        if (metasData && metasData[0]) {
+          goals = {
+            daily: Number(metasData[0].meta_diaria_horas) || 5,
+            weekly: Number(metasData[0].meta_semanal_horas) || 25,
+            monthly: Number(metasData[0].meta_mensual_horas) || 101,
+            usar_meta_personal: Boolean(metasData[0].usar_meta_personal),
+          };
+        }
+      } catch (e) {
+        console.warn("eod_metas_usuario no disponible:", (e && e.message) || e);
+      }
+
+      // 9. Horas del mes (registros EoD del mes; ya incluye el de hoy guardado arriba)
+      const monthStartStr = todayStr.slice(0, 7) + "-01";
+      let monthlyMinutes = 0;
+      try {
+        const { data: monthData } = await sb(cfg, "eod_minute_residencial", {
+          query: `?select=minutos_grabados&fecha=gte.${monthStartStr}&fecha=lte.${todayStr}&email_minute=eq.${encodeURIComponent(email)}`,
+        });
+        monthlyMinutes = (monthData || []).reduce((sum, r) => sum + (r.minutos_grabados || 0), 0);
+      } catch (e) {
+        monthlyMinutes = minutosGrabados;
+      }
+      if (monthlyMinutes < minutosGrabados) monthlyMinutes = minutosGrabados;
+      const monthlyHours = round2(monthlyMinutes / 60);
+
+      // 10. Horas rechazadas reales (duracion de videos con veredicto rechazado)
+      let rechWeekMinutes = 0;
+      let rechMonthMinutes = 0;
+      try {
+        const { data: rejData } = await sb(cfg, "minute_scrapper", {
+          query:
+            `?select=video_date,duration_minutes,approval,flag_verdict,rejection_reason` +
+            `&user_email=eq.${encodeURIComponent(email)}&row_type=eq.video` +
+            `&video_date=gte.${monthStartStr}&video_date=lte.${todayStr}`,
+        });
+        for (const r of rejData || []) {
+          if (!isRejectedRow(r)) continue;
+          const mins = Number(r.duration_minutes) || 0;
+          rechMonthMinutes += mins;
+          if (r.video_date >= startStr) rechWeekMinutes += mins;
+        }
+      } catch (e) {
+        console.warn("minute_scrapper rechazos no disponible:", (e && e.message) || e);
+      }
+
+      // 11. Plan de carrera (nivel asignado + horas del mes)
+      const career = careerState(agenteNivel, monthlyHours, agenteRacha);
+      const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
+
       const dailyHours = (minutosGrabados / 60).toFixed(1);
       const weeklyHours = (weeklyMinutes / 60).toFixed(1);
-      const dailyGoal = 5;
-      const weeklyGoal = 25;
+      const dailyGoal = goals.daily;
+      const weeklyGoal = goals.weekly;
       const dailyProgress = Math.min(100, Math.round((minutosGrabados / (dailyGoal * 60)) * 100));
       const weeklyProgress = Math.min(100, Math.round((weeklyMinutes / (weeklyGoal * 60)) * 100));
+      const monthlyProgress = Math.min(100, Math.round((monthlyHours / monthlyGoal) * 100));
+
+      const agentName =
+        agenteNombre ||
+        email
+          .split("@")[0]
+          .replace(/[._-]+/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
 
       return json({
         ok: true,
         email,
+        agent: { nombre: agentName, nivel: agenteNivel || null },
         daily: {
           minutes: minutosGrabados,
           hours: dailyHours,
@@ -340,7 +488,69 @@ export async function onRequest(context) {
           progress: weeklyProgress,
           goal: weeklyGoal,
         },
+        monthly: {
+          minutes: monthlyMinutes,
+          hours: monthlyHours,
+          goal: monthlyGoal,
+          progress: monthlyProgress,
+        },
+        rejected: {
+          week_hours: round2(rechWeekMinutes / 60),
+          month_hours: round2(rechMonthMinutes / 60),
+          week_count: marcadosRechazados,
+        },
+        career,
+        goals: {
+          daily: goals.daily,
+          weekly: goals.weekly,
+          monthly: goals.monthly,
+          usar_meta_personal: goals.usar_meta_personal,
+        },
         message: `Gracias por tu jornada de hoy. Hiciste ${dailyHours} horas hoy, lo cual es ${dailyProgress}% de la meta diaria.`,
+      });
+    }
+
+    if (path === "/goals" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const d = Number(body.meta_diaria);
+      const s = Number(body.meta_semanal);
+      const m = Number(body.meta_mensual);
+      if (!email || !password) return json({ error: "email y password son obligatorios" }, 400);
+
+      // Verificar identidad contra Minute antes de escribir metas de otro agente
+      const auth = await firebaseLogin(cfg, email, password, pace);
+      if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
+
+      if (![d, s, m].every((n) => Number.isFinite(n) && n > 0)) {
+        return json({ error: "las metas deben ser numeros positivos" }, 400);
+      }
+      try {
+        await sb(cfg, "eod_metas_usuario", {
+          method: "POST",
+          query: "?on_conflict=email_minute",
+          body: {
+            email_minute: email,
+            meta_diaria_horas: d,
+            meta_semanal_horas: s,
+            meta_mensual_horas: m,
+            usar_meta_personal: Boolean(body.usar_meta_personal),
+            updated_at: new Date().toISOString(),
+          },
+          prefer: "resolution=merge-duplicates",
+        });
+      } catch (e) {
+        return json({ error: "no se pudieron guardar las metas", detail: (e && e.message) || e }, 502);
+      }
+      return json({
+        ok: true,
+        goals: {
+          daily: d,
+          weekly: s,
+          monthly: m,
+          usar_meta_personal: Boolean(body.usar_meta_personal),
+        },
       });
     }
 
