@@ -142,6 +142,11 @@
 /qa-form/styles.css /qa-form/styles.css 200
 /qa-form/* /qa-form/:splat 200
 
+# ---------- AITRAINER EOD · API (Pages Function) ----------
+# Debe ir ANTES del catch-all /aitrainer/*; si no, el POST al checkin cae en el
+# servidor estatico y devuelve 405 Method Not Allowed.
+/aitrainer/eod/api/* /aitrainer/eod/api/:splat 200
+
 # ---------- AITRAINER QUIZ · API (Pages Function) ----------
 # Debe ir ANTES del catch-all /aitrainer/*; si no, la Function recibe HTML.
 /aitrainer/quiz/api/* /aitrainer/quiz/api/:splat 200
