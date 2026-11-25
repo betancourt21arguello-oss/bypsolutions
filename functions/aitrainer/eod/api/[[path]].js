@@ -247,34 +247,68 @@ function sessionTimestamp(s) {
   return Number.isFinite(t) ? t : null;
 }
 
+/**
+ * Estado de revision de una sesion en Minute.
+ *   reviewStatus "accepted" -> aprobado (se paga)
+ *   reviewStatus "flagged"  -> rechazado (Minute NO lo paga)
+ *   reviewStatus "pending"  -> en revision (aun no aprobado; se conserva como
+ *                              produccion hasta que se resuelva, ~72 h)
+ * Se apoya primero en reviewStatus y cae a flag.verdict / flaggedVideoCount.
+ */
+function sessionReviewState(s) {
+  const rs = String((s && (s.reviewStatus || s.review_status)) || "").toLowerCase();
+  if (rs === "accepted" || rs === "approved") return "approved";
+  if (rs === "rejected" || rs === "flagged" || rs === "declined") return "rejected";
+  const flag = (s && s.flag) || {};
+  const verdict = String(flag.verdict || flag.reviewVerdict || "").toLowerCase();
+  if (verdict === "approved" || verdict === "accepted") return "approved";
+  if (verdict === "rejected" || verdict === "flagged") return "rejected";
+  const cnt = Number(flag.flaggedVideoCount != null ? flag.flaggedVideoCount : flag.flagged_video_count);
+  if (cnt > 0) return "rejected";
+  return "pending";
+}
+
 function summarize(sessions, start, end) {
   const startMs = start.getTime();
   // No contar sesiones con fecha futura (reloj del dispositivo adelantado).
   const endMs = Math.min(end.getTime(), Date.now() + 60000);
-  let ms = 0;
-  let videos = 0;
-  let count = 0;
-  let flagged = 0;
+  let ms = 0, approvedMs = 0, rejectedMs = 0, pendingMs = 0;
+  let videos = 0, approvedVideos = 0, rejectedVideos = 0, pendingVideos = 0;
+  let count = 0, approvedCount = 0, rejectedCount = 0, pendingCount = 0;
   const tasks = new Set();
 
   for (const s of sessions || []) {
     const ts = sessionTimestamp(s);
     if (ts === null || ts < startMs || ts >= endMs) continue;
+    const dur = Number(s.totalDurationMs != null ? s.totalDurationMs : (s.durationMs != null ? s.durationMs : s.duration_ms)) || 0;
+    const files = Number(s.fileCount != null ? s.fileCount : s.file_count) || 0;
     count++;
-    ms += Number(s.totalDurationMs != null ? s.totalDurationMs : (s.durationMs != null ? s.durationMs : s.duration_ms)) || 0;
-    videos += Number(s.fileCount != null ? s.fileCount : s.file_count) || 0;
+    ms += dur;
+    videos += files;
     const taskId = s.taskId || s.task_id;
     if (taskId) tasks.add(taskId);
-    const flagCount = s.flag && (s.flag.flaggedVideoCount != null ? s.flag.flaggedVideoCount : s.flag.flagged_video_count);
-    if (Number(flagCount) > 0) flagged++;
+    const state = sessionReviewState(s);
+    if (state === "approved") { approvedMs += dur; approvedVideos += files; approvedCount++; }
+    else if (state === "rejected") { rejectedMs += dur; rejectedVideos += files; rejectedCount++; }
+    else { pendingMs += dur; pendingVideos += files; pendingCount++; }
   }
 
   return {
     sessions: count,
     videos,
-    minutes: Math.round(ms / 60000),
+    // Minutos sin redondear (float): las horas pagables se calculan sobre estos.
+    minutes: ms / 60000,
+    approvedMinutes: approvedMs / 60000,
+    rejectedMinutes: rejectedMs / 60000,
+    pendingMinutes: pendingMs / 60000,
+    approvedVideos,
+    rejectedVideos,
+    pendingVideos,
+    approvedCount,
+    rejectedCount,
+    pendingCount,
     tasks: tasks.size,
-    flagged,
+    flagged: rejectedCount,
   };
 }
 
@@ -491,9 +525,15 @@ export async function onRequest(context) {
       const weekly = summarize(sessions, week.start, week.end);
       const monthly = summarize(sessions, month.start, month.end);
 
-      const dailyHours = round2(daily.minutes / 60);
-      const weeklyHours = round2(weekly.minutes / 60);
-      const monthlyHours = round2(monthly.minutes / 60);
+      // Horas PAGABLES = minutos grabados - minutos rechazados.
+      // Un video con reviewStatus "flagged" (rechazado) Minute no lo paga, asi
+      // que no debe sumar a la semana ni al mes. Los "pending" se conservan:
+      // Minute los paga como produccion y se resuelven dentro de las ~72 h de
+      // revision; si luego se rechazan, el numero baja solo.
+      const payableMinutes = (w) => Math.max(0, w.minutes - w.rejectedMinutes);
+      const dailyHours = round2(daily.minutes / 60); // "grabadas hoy": produccion real del dia
+      const weeklyHours = round2(payableMinutes(weekly) / 60);
+      const monthlyHours = round2(payableMinutes(monthly) / 60);
 
       // 6. Metas personalizadas (si la tabla aun no existe se usan defaults)
       let goals = { ...DEFAULT_GOALS };
@@ -510,33 +550,10 @@ export async function onRequest(context) {
         };
       }
 
-      // 7. Horas rechazadas reales (duracion de videos con veredicto rechazado)
-      let rechWeekMinutes = 0;
-      let rechMonthMinutes = 0;
-      const rejStart = new Date(Math.min(month.start.getTime(), week.start.getTime()));
-      const rejStartStr = veYmd(rejStart);
-      const todayStr = veYmd(now);
-      const rej = await safeSb(cfg, "minute_scrapper", {
-        query:
-          `?select=video_date,recorded_at,duration_minutes,approval,flag_verdict,rejection_reason` +
-          `&user_email=eq.${encodeURIComponent(email)}&row_type=eq.video` +
-          `&video_date=gte.${rejStartStr}&video_date=lte.${todayStr}`,
-      });
-      for (const r of rej.data || []) {
-        if (!isRejectedRow(r)) continue;
-        const mins = Number(r.duration_minutes) || 0;
-        let ts = r.recorded_at ? Date.parse(r.recorded_at) : NaN;
-        if (!Number.isFinite(ts)) {
-          const d = veDateAtNoon(r.video_date);
-          ts = d ? d.getTime() : NaN;
-        }
-        if (Number.isFinite(ts)) {
-          if (ts >= month.start.getTime() && ts < month.end.getTime()) rechMonthMinutes += mins;
-          if (ts >= week.start.getTime() && ts < week.end.getTime()) rechWeekMinutes += mins;
-        } else {
-          rechMonthMinutes += mins;
-        }
-      }
+      // 7. Rechazos y aprobaciones salen del reviewStatus de Minute (ver
+      //    summarize). Antes se leian de minute_scrapper, que en esta cuenta
+      //    estaba vacia y por eso "Horas rechazadas" mostraba 0.0 h aunque
+      //    hubiera rechazos.
 
       // 8. Plan de carrera
       const career = careerState(agenteNivel, monthlyHours, agenteRacha);
@@ -545,7 +562,7 @@ export async function onRequest(context) {
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
       //    La fecha del registro es el dia en que cierra el turno (8:00 pm).
       const fechaRegistro = veYmd(new Date(day.end.getTime() - 60000));
-      const estadoAprobadoHoy = daily.flagged > 0 ? "rechazado" : (daily.sessions > 0 ? "pendiente" : "sin actividad");
+      const estadoAprobadoHoy = daily.rejectedCount > 0 ? "rechazado" : (daily.sessions > 0 ? "pendiente" : "sin actividad");
       await safeSb(cfg, "eod_minute_residencial", {
         method: "POST",
         query: "?on_conflict=fecha,email_minute",
@@ -558,7 +575,7 @@ export async function onRequest(context) {
           videos_subidos: daily.videos,
           sesiones_grabadas: daily.sessions,
           tareas_distintas: daily.tasks,
-          marcados_rechazados: daily.flagged,
+          marcados_rechazados: daily.rejectedCount,
           estado_aprobado_hoy: estadoAprobadoHoy,
           agente_nombre: agenteNombre,
           agente_id: agenteId,
@@ -596,7 +613,8 @@ export async function onRequest(context) {
           .replace(/\b\w/g, (c) => c.toUpperCase());
 
       const dailyProgress = progress(daily.minutes, goals.daily * 60);
-      const weeklyProgress = progress(weekly.minutes, goals.weekly * 60);
+      const weeklyProgress = progress(payableMinutes(weekly), goals.weekly * 60);
+      // monthlyGoal viene en HORAS: se compara contra las horas pagables.
       const monthlyProgress = progress(monthlyHours, monthlyGoal);
 
       return json({
@@ -610,36 +628,54 @@ export async function onRequest(context) {
         },
         agent: { nombre: agentName, nivel: agenteNivel || null },
         daily: {
-          minutes: daily.minutes,
+          minutes: Math.round(daily.minutes),
           hours: dailyHours,
           progress: dailyProgress,
           goal: goals.daily,
           videos: daily.videos,
-          rejected: daily.flagged,
-          approved: 0,
+          approved_videos: daily.approvedVideos,
+          rejected_videos: daily.rejectedVideos,
+          pending_videos: daily.pendingVideos,
+          rejected: daily.rejectedCount,
+          approved: daily.approvedCount,
           sessions: daily.sessions,
           tasks: daily.tasks,
         },
         weekly: {
-          minutes: weekly.minutes,
+          minutes: Math.round(payableMinutes(weekly)),
+          recorded_minutes: Math.round(weekly.minutes),
           hours: weeklyHours,
+          recorded_hours: round2(weekly.minutes / 60),
+          rejected_hours: round2(weekly.rejectedMinutes / 60),
+          pending_hours: round2(weekly.pendingMinutes / 60),
           progress: weeklyProgress,
           goal: goals.weekly,
           videos: weekly.videos,
+          approved_videos: weekly.approvedVideos,
+          rejected_videos: weekly.rejectedVideos,
+          pending_videos: weekly.pendingVideos,
           sessions: weekly.sessions,
         },
         monthly: {
-          minutes: monthly.minutes,
+          minutes: Math.round(payableMinutes(monthly)),
+          recorded_minutes: Math.round(monthly.minutes),
           hours: monthlyHours,
+          recorded_hours: round2(monthly.minutes / 60),
+          rejected_hours: round2(monthly.rejectedMinutes / 60),
+          pending_hours: round2(monthly.pendingMinutes / 60),
           videos: monthly.videos,
+          approved_videos: monthly.approvedVideos,
+          rejected_videos: monthly.rejectedVideos,
+          pending_videos: monthly.pendingVideos,
           sessions: monthly.sessions,
           goal: monthlyGoal,
           progress: monthlyProgress,
         },
         rejected: {
-          week_hours: round2(rechWeekMinutes / 60),
-          month_hours: round2(rechMonthMinutes / 60),
-          week_count: daily.flagged,
+          week_hours: round2(weekly.rejectedMinutes / 60),
+          month_hours: round2(monthly.rejectedMinutes / 60),
+          week_count: weekly.rejectedCount,
+          month_count: monthly.rejectedCount,
         },
         career,
         goals: {

@@ -1036,16 +1036,23 @@
                 },
                 weekly: {
                     hours: Number(payload.weekly && payload.weekly.hours) || 0,
-                    videos: Number(payload.weekly && payload.weekly.videos) || 0
+                    videos: Number(payload.weekly && payload.weekly.videos) || 0,
+                    approvedVideos: Number(payload.weekly && payload.weekly.approved_videos) || 0,
+                    rejectedVideos: Number(payload.weekly && payload.weekly.rejected_videos) || 0
                 },
                 monthly: {
                     hours: monthlyHours,
                     videos: Number(payload.monthly && payload.monthly.videos) || 0,
+                    approvedVideos: Number(payload.monthly && payload.monthly.approved_videos) || 0,
+                    rejectedVideos: Number(payload.monthly && payload.monthly.rejected_videos) || 0,
+                    pendingVideos: Number(payload.monthly && payload.monthly.pending_videos) || 0,
                     sessions: Number(payload.monthly && payload.monthly.sessions) || 0
                 },
                 rejected: {
                     week: Number(payload.rejected && payload.rejected.week_hours) || 0,
-                    month: Number(payload.rejected && payload.rejected.month_hours) || 0
+                    month: Number(payload.rejected && payload.rejected.month_hours) || 0,
+                    weekCount: Number(payload.rejected && payload.rejected.week_count) || 0,
+                    monthCount: Number(payload.rejected && payload.rejected.month_count) || 0
                 },
                 career: career,
                 message: payload.message || ""
@@ -1109,7 +1116,10 @@
             setWidth("barMes", pMes);
             setText("subHoy", pHoy + "% de tu meta diaria · día 8:01 pm a 8:00 pm");
             setText("subSemana", pSem + "% vs meta semanal · domingo 8:01 pm a domingo 8:00 pm");
-            setText("subMes", pMes + "% de tu meta mensual · " + (d.monthly.videos || 0) + " videos");
+            var videosMes = d.monthly.videos || 0;
+            var rechMes = d.monthly.rejectedVideos || 0;
+            setText("subMes", pMes + "% de tu meta mensual · " + videosMes + " grabados" +
+                (rechMes > 0 ? " · " + rechMes + " rechazados" : ""));
 
             /* Tier card */
             var tierCard = $("tierCard");
