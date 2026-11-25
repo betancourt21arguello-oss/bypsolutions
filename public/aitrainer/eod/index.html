@@ -1098,7 +1098,10 @@
 
             /* Header */
             setText("userName", d.agentName);
-            setText("userTier", "Nivel " + (TIER_SHORT[c.tier] || "Plata"));
+            var tierNum = c.tier_num || 1;
+            var medalLabel = c.medal_label || TIER_SHORT[c.tier] || "Bronce";
+            var levelLabel = c.level_label || ("Tier " + tierNum + " · " + (TIER_SHORT[c.tier] || "Nivel"));
+            setText("userTier", "Tier " + tierNum + " · " + medalLabel);
             var av = $("avatarBox");
             if (av) av.innerHTML = robotAvatar(STATE.email);
 
@@ -1124,9 +1127,10 @@
             /* Tier card */
             var tierCard = $("tierCard");
             tierCard.className = "tier t-" + (c.tier === "ORO" ? "oro" : c.tier === "BASE" ? "base" : "plata");
-            setText("tierTitle", c.tier_label);
-            var rateTxt = "Nivel actual: " + (TIER_SHORT[c.tier] || "Plata") + " · Gana $" + Number(c.rate).toFixed(2) + "/h";
+            setText("tierTitle", c.tier_label || levelLabel);
+            var rateTxt = "Nivel actual: " + levelLabel + " · Gana $" + Number(c.rate).toFixed(2) + "/h";
             if (c.rate_extra) rateTxt += " · Extra $" + Number(c.rate_extra).toFixed(2) + "/h";
+            if (typeof c.horas === "number") rateTxt += " · Podio: " + fmt(c.horas) + "h";
             var rateEl = $("tierRate");
             rateEl.innerHTML = rateTxt.replace(/\$[\d.]+/g, function (m) { return '<b>' + m + '</b>'; });
 
@@ -1139,7 +1143,9 @@
             }
 
             setActiveSeg(c.tier);
-            var lp = ladderPct(d.monthly.hours);
+            /* El nivel viene del Podio: su barra usa las horas de esa misma ficha. */
+            var ladderHours = (typeof c.horas === "number" ? c.horas : d.monthly.hours);
+            var lp = ladderPct(ladderHours);
             setWidth("ladderFill", lp);
             var thumb = $("ladderThumb");
             if (thumb) thumb.style.left = Math.max(2, Math.min(98, lp)) + "%";
@@ -1149,9 +1155,9 @@
             if (gap > 0) {
                 $("gapText").innerHTML = "Faltan <b>" + fmt(gap) + "h</b> para " + esc(c.next_label) + " (Meta: " + nextH + "h)";
             } else {
-                $("gapText").innerHTML = "¡Meta del mes alcanzada! <b>" + nextH + "h</b> completadas";
+                $("gapText").innerHTML = "¡Meta alcanzada! <b>" + fmt(ladderHours) + "h</b> acumuladas este mes";
             }
-            setText("gapRight", "Siguiente meta: " + nextH + "h");
+            setText("gapRight", gap > 0 ? "Siguiente meta: " + nextH + "h" : "Nivel al día");
 
             /* Advertencias de descenso (plan de carrera) */
             var riesgoBox = $("tierRiesgo");
@@ -1163,12 +1169,12 @@
                 tfoot.parentNode.appendChild(riesgoBox);
             }
             var riesgoHtml = "";
-            if (c.tier === "PLATA" && monthH < 51) {
+            if (!c.level && c.tier === "PLATA" && monthH < 51) {
                 var need = (51 - monthH).toFixed(1);
                 riesgoHtml = "<b>Riesgo de descenso a Bronce:</b> llevas <b>" + fmt(monthH) +
                     "h</b> este mes. Para mantener Plata debes cerrar al menos <b>51h</b>; te faltan <b>" +
                     need + "h</b> al cierre del mes.";
-            } else if (c.tier === "ORO" && monthH < 101) {
+            } else if (!c.level && c.tier === "ORO" && monthH < 101) {
                 var need = (101 - monthH).toFixed(1);
                 riesgoHtml = "<b>Riesgo de descenso a Plata:</b> llevas <b>" + fmt(monthH) +
                     "h</b> este mes. Para mantener Oro y la tarifa de $3.50/h debes cerrar al menos <b>101h</b>; te faltan <b>" +
@@ -1177,11 +1183,11 @@
             if (riesgoHtml) { riesgoBox.innerHTML = riesgoHtml; riesgoBox.classList.add("show"); }
             else { riesgoBox.classList.remove("show"); }
 
-            setWidth("tierBarFill", pct(d.monthly.hours, nextH));
+            setWidth("tierBarFill", pct(ladderHours, nextH));
 
             if (g.usar_meta_personal) {
                 $("tierFoot").innerHTML = "Meta del mes: <b>tu meta personal</b> (" + g.monthly + "h) · Faltan " +
-                    fmt(Math.max(0, g.monthly - d.monthly.hours)) + " horas";
+                    fmt(Math.max(0, g.monthly - ladderHours)) + " horas";
             } else if (gap > 0) {
                 $("tierFoot").innerHTML = "Meta del mes: <b>" + esc(c.next_label) + "</b> (" + nextH + "h) · Faltan " + fmt(gap) + " horas";
             } else {
@@ -1223,8 +1229,7 @@
             $("rejWeekWarn").style.display = d.rejected.week > 0 ? "block" : "none";
 
             /* Career map */
-            $("careerCurrent").innerHTML = "Nivel actual: <b>" + (TIER_SHORT[c.tier] || "Plata").toUpperCase() +
-                " (" + (TIER_PRO[c.tier] || "Pro") + ")</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h";
+            $("careerCurrent").innerHTML = "Nivel actual: <b>" + levelLabel + "</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h";
             ["Base", "Plata", "Oro"].forEach(function (name, i) {
                 var el = $("map" + name);
                 if (!el) return;

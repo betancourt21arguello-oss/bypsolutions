@@ -21,6 +21,157 @@ const json = (data, status = 200, headers = {}) =>
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
   });
 
+/* --------------------- Fuente de verdad: Podio --------------------- */
+
+// Tarifas y metas vigentes en aiTrainer/Podio (utils/tarifas.ts, utils/tiers.ts).
+const TARIFA_BASE = 2.0;
+const TARIFA_RACHA = 2.5;
+const TARIFA_EXCEDENTE = 3.3344;
+const META_MENSUAL_HORAS = 100; // Tier 1
+const META_T2_HORAS = 81; // Tier 2 (tarifa maxima)
+const T2_HORAS_NIVEL_2 = 51; // Tier 2 nivel 2 desde 51h
+
+function parseHoras(valor) {
+  const limpio = String(valor ?? "").trim().replace(/\s/g, "").replace(",", ".");
+  const n = parseFloat(limpio || "0");
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Horas netas del mes: horas_acumuladas - prev_month (mismo criterio que Podio). */
+function getNetHours(horas, prevMonth) {
+  const prev = parseFloat(prevMonth || "0") || 0;
+  return prev > 0 ? Math.max(0, horas - prev) : horas;
+}
+
+/** Nombre comparable: sin acentos, sin espacios dobles, minusculas (utils/racha.ts). */
+function normalizarNombre(nombre) {
+  return String(nombre || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function getTarifaTier2(horas) {
+  if (horas <= 0) return 0;
+  if (horas <= 50) return 2.5;
+  if (horas <= 80) return 3.0;
+  return 3.5;
+}
+
+/**
+ * Personas que Podio fuerza a Tier 2 por nombre (utils/tiers.ts
+ * esTier2Forzado) aunque el roster no las marque como tier 2.
+ */
+function esTier2Forzado(nombre) {
+  const n = normalizarNombre(nombre);
+  return (
+    n.includes("florimelda") ||
+    (n.includes("luis") && n.includes("diaz")) ||
+    n.includes("fihama") ||
+    (n.includes("maria") && n.includes("villegas")) ||
+    (n.includes("dennych") && n.includes("pino")) ||
+    (n.includes("liliana") && n.includes("castro")) ||
+    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
+    (n.includes("yoscary") && n.includes("mata")) ||
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata"))
+  );
+}
+
+/**
+ * Roster agregado del Podio (get_podio_equipo): Tier 1 + Tier 2 ya fusionados
+ * por nombre/email vinculado. Es la misma fuente que pinta aiTrainer/Podio.
+ */
+async function fetchPodioRoster(cfg) {
+  if (!cfg.hasSupabase) return [];
+  const res = await safeSb(cfg, "rpc/get_podio_equipo", { method: "POST", body: {} });
+  if (res.error) return [];
+  const data = res.data;
+  if (Array.isArray(data)) {
+    if (data.length > 0 && data[0] && Array.isArray(data[0].get_podio_equipo)) {
+      return data[0].get_podio_equipo;
+    }
+    return data;
+  }
+  if (data && Array.isArray(data.get_podio_equipo)) return data.get_podio_equipo;
+  return [];
+}
+
+/** Cuentas Tier 2 vinculadas: email -> nombre canonico del agente en Podio. */
+async function fetchRosterLinks(cfg) {
+  if (!cfg.hasSupabase) return [];
+  const res = await safeSb(cfg, "podio_roster_links", {
+    query: "?select=podio_agent,tier2_email",
+  });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+/**
+ * Encuentra la ficha de Podio del agente que inicio sesion en Minute.
+ * Orden: email exacto -> nombre normalizado -> email de una cuenta Tier 2
+ * vinculada (podio_roster_links) -> nombre de esa cuenta vinculada.
+ */
+function matchPodioMember(rows, links, email, nombre) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  const nameKey = normalizarNombre(nombre);
+
+  let row = rows.find((r) => String(r.email || "").trim().toLowerCase() === emailKey);
+  if (!row && nameKey) {
+    row = rows.find((r) => normalizarNombre(r.nombre) === nameKey);
+  }
+  if (!row && emailKey) {
+    const link = links.find((l) => String(l.tier2_email || "").trim().toLowerCase() === emailKey);
+    if (link) {
+      const agentKey = normalizarNombre(link.podio_agent);
+      row = rows.find((r) => normalizarNombre(r.nombre) === agentKey);
+    }
+  }
+  if (!row && nameKey) {
+    const link = links.find((l) => normalizarNombre(l.podio_agent) === nameKey);
+    if (link) {
+      const tier2Key = normalizarNombre(link.tier2_email);
+      row = rows.find((r) => normalizarNombre(r.email) === tier2Key);
+    }
+  }
+  return row || null;
+}
+
+/**
+ * Horas del mes que usa Podio para el nivel/pago del miembro.
+ *   Tier 2 vinculado: el RPC ya deja la suma de las cuentas en horas_aprobadas.
+ *   Resto: horas_aprobadas - prev_month (utils/horas.ts getNetHours).
+ */
+function podioMesHoras(row) {
+  return Math.max(0, round2(getNetHours(parseHoras(row.horas_aprobadas), row.prev_month)));
+}
+
+/** Nivel visual Podio por tier + horas del mes (utils/compensation.ts). */
+function podioLevel(tierNum, horas) {
+  if (tierNum === 2) {
+    if (horas >= META_T2_HORAS) {
+      return { level: 3, medal: "ORO", label: "Tier 2 · Nivel 3", short: "Nivel 3" };
+    }
+    if (horas >= T2_HORAS_NIVEL_2) {
+      return { level: 2, medal: "PLATA", label: "Tier 2 · Nivel 2", short: "Nivel 2" };
+    }
+    if (horas > 0) {
+      return { level: 1, medal: "BASE", label: "Tier 2 · Nivel 1", short: "Nivel 1" };
+    }
+    return { level: 0, medal: "BASE", label: "Tier 2 · Sin horas", short: "Sin horas" };
+  }
+  if (horas >= META_MENSUAL_HORAS) {
+    return { level: 3, medal: "ORO", label: "Tier 1 · Meta 100h", short: "Meta 100h" };
+  }
+  return { level: 1, medal: "BASE", label: "Tier 1 · En camino", short: "En camino" };
+}
+
+/** Tarifa base Tier 1 por horas del mes (utils/tarifas.ts). */
+function tarifaTier1(horas) {
+  return horas >= META_MENSUAL_HORAS ? TARIFA_RACHA : TARIFA_BASE;
+}
+
+const MEDAL_NAME = { ORO: "Oro", PLATA: "Plata", BASE: "Bronce" };
+
 function config(env) {
   return {
     supabaseUrl: (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
@@ -406,6 +557,76 @@ function careerState(tierRaw, horasMes, racha) {
   };
 }
 
+/**
+ * Carrera/tier derivados del Podio (fuente de verdad).
+ *
+ * A diferencia de careerState (que usa el `nivel` bronce/plata/oro del roster),
+ * aqui se usa el `tier` real de Podio y su nivel visual:
+ *   Tier 2: 1-50h Nivel 1 · 51-80h Nivel 2 · 81h+ Nivel 3 (Oro).
+ *   Tier 1: 100h+ Meta 100h (Oro).
+ */
+function careerFromPodio(row) {
+  const tierNum = Number(row.tier) === 2 || esTier2Forzado(row.nombre) ? 2 : 1;
+  const horas = podioMesHoras(row);
+  const level = podioLevel(tierNum, horas);
+  const medalName = MEDAL_NAME[level.medal] || "Bronce";
+  const tierLabel = level.label + " (" + medalName + ")";
+
+  if (tierNum === 2) {
+    const rate = getTarifaTier2(horas);
+    const next =
+      level.level === 3 ? null : level.level === 2 ? META_T2_HORAS : T2_HORAS_NIVEL_2;
+    const nextLabel =
+      level.level === 3
+        ? "Nivel máximo Tier 2"
+        : level.level === 2
+        ? "Nivel 3 (Oro) · $3.50/h"
+        : "Nivel 2 (Plata) · $3.00/h";
+    return {
+      tier: level.medal,
+      tier_num: 2,
+      tier_label: tierLabel,
+      level: level.level,
+      level_label: level.label,
+      level_short: level.short,
+      medal: level.medal,
+      medal_label: medalName,
+      horas,
+      rate,
+      rate_extra: null,
+      next_hours: next || META_T2_HORAS,
+      next_label: nextLabel,
+      gap: next ? Math.max(0, round2(next - horas)) : 0,
+      maintain_hours: META_T2_HORAS,
+      streak: 0,
+      bonus_usd: 0,
+    };
+  }
+
+  const rate = tarifaTier1(horas);
+  const next = horas >= META_MENSUAL_HORAS ? null : META_MENSUAL_HORAS;
+  return {
+    tier: level.medal,
+    tier_num: 1,
+    tier_label: tierLabel,
+    level: level.level,
+    level_label: level.label,
+    level_short: level.short,
+    medal: level.medal,
+    medal_label: medalName,
+    horas,
+    rate,
+    rate_extra: horas > META_MENSUAL_HORAS ? TARIFA_EXCEDENTE : null,
+    next_hours: next || META_MENSUAL_HORAS,
+    next_label:
+      horas >= META_MENSUAL_HORAS ? "Meta 100h alcanzada" : "Meta 100h · $2.50/h",
+    gap: next ? Math.max(0, round2(next - horas)) : 0,
+    maintain_hours: META_MENSUAL_HORAS,
+    streak: 0,
+    bonus_usd: 0,
+  };
+}
+
 function progress(part, goal) {
   const g = Number(goal) || 0;
   if (g <= 0) return 0;
@@ -555,8 +776,26 @@ export async function onRequest(context) {
       //    estaba vacia y por eso "Horas rechazadas" mostraba 0.0 h aunque
       //    hubiera rechazos.
 
-      // 8. Plan de carrera
-      const career = careerState(agenteNivel, monthlyHours, agenteRacha);
+      // 8. Plan de carrera — la fuente de verdad es aiTrainer/Podio:
+      //    se busca la ficha del agente en get_podio_equipo() (Tier 1 + Tier 2)
+      //    y se calcula su tier/nivel con las mismas reglas del Podio.
+      let career;
+      try {
+        const podioRows = await fetchPodioRoster(cfg);
+        let podioRow = null;
+        if (podioRows.length) {
+          const links = await fetchRosterLinks(cfg);
+          podioRow = matchPodioMember(podioRows, links, email, agenteNombre);
+        }
+        career = podioRow
+          ? careerFromPodio(podioRow)
+          : careerState(agenteNivel, monthlyHours, agenteRacha);
+        if (!career.tier_num) career.tier_num = 1; // compat: sin match Podio
+      } catch (e) {
+        console.warn("[eod] Podio tier:", (e && e.message) || e);
+        career = careerState(agenteNivel, monthlyHours, agenteRacha);
+        career.tier_num = 1;
+      }
       const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
 
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
@@ -626,7 +865,7 @@ export async function onRequest(context) {
           week: { start: week.start.toISOString(), end: week.end.toISOString() },
           month: { start: month.start.toISOString(), end: month.end.toISOString() },
         },
-        agent: { nombre: agentName, nivel: agenteNivel || null },
+        agent: { nombre: agentName, nivel: agenteNivel || null, tier: career.tier_num || 1 },
         daily: {
           minutes: Math.round(daily.minutes),
           hours: dailyHours,
