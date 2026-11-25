@@ -121,6 +121,17 @@ export function getEmailsAdicionales(nombre: string): string[] {
       "yroscamata9@gmail.com",
     ];
   }
+  // Oscar David Flores Henriquez: su fila de equipo_empowerlink no tiene email
+  // y no paso por el formulario /registro, asi que no existe en equipo_tier2.
+  // Sin este alias, attachTtapiFromData no encuentra su correo de TTAI y sus
+  // 2.71h aceptadas (oscarconfut@hotmail.com) no se suman al total Tier 2.
+  if (
+    n.includes("oscar") &&
+    n.includes("flores") &&
+    n.includes("henriquez")
+  ) {
+    return ["oscarconfut@hotmail.com"];
+  }
   return [];
 }
 
