@@ -1082,11 +1082,13 @@
         var TIER_SHORT = { BASE: "Base", PLATA: "Plata", ORO: "Oro" };
         var TIER_PRO = { BASE: "Operador", PLATA: "Pro", ORO: "Élite" };
 
-        function ladderPct(monthly) {
+        function ladderPct(monthly, tierNum) {
             var m = Number(monthly) || 0;
-            if (m < 60) return (m / 60) * 33.33;
-            if (m < 101) return 33.33 + ((m - 60) / 41) * 33.33;
-            return 66.66 + Math.min((m - 101) / 14, 1) * 33.34;
+            var mid = tierNum === 2 ? 51 : 60;
+            var max = tierNum === 2 ? 81 : 101;
+            if (m < mid) return (m / mid) * 33.33;
+            if (m < max) return 33.33 + ((m - mid) / (max - mid)) * 33.33;
+            return 66.66 + Math.min((m - max) / 14, 1) * 33.34;
         }
 
         function render() {
@@ -1107,9 +1109,13 @@
 
             /* KPIs */
             var mGoal = g.usar_meta_personal ? g.monthly : (c.next_hours || 101);
+            /* Cuando el nivel viene de Podio, sus horas son las que cuentan
+               para la meta mensual (Tier 1 y Tier 2 no usan la misma base). */
+            var podioHours = typeof c.horas === "number";
+            var goalHours = podioHours ? c.horas : monthH;
             var pHoy = pct(d.daily.hours, g.daily);
             var pSem = pct(d.weekly.hours, g.weekly);
-            var pMes = pct(d.monthly.hours, mGoal);
+            var pMes = pct(goalHours, mGoal);
 
             setText("kpiHoy", fmt(d.daily.hours));
             setText("kpiSemana", fmt(d.weekly.hours));
@@ -1145,7 +1151,7 @@
             setActiveSeg(c.tier);
             /* El nivel viene del Podio: su barra usa las horas de esa misma ficha. */
             var ladderHours = (typeof c.horas === "number" ? c.horas : d.monthly.hours);
-            var lp = ladderPct(ladderHours);
+            var lp = ladderPct(ladderHours, tierNum);
             setWidth("ladderFill", lp);
             var thumb = $("ladderThumb");
             if (thumb) thumb.style.left = Math.max(2, Math.min(98, lp)) + "%";
@@ -1205,8 +1211,8 @@
             setText("goalWeeklyMax", g.weekly + "h");
             setWidth("goalWeeklyBar", pSem);
 
-            setText("goalMonthlyLabel", "Meta mensual (" + mGoal + "h)");
-            setText("goalMonthlyVal", fmt(d.monthly.hours) + "h");
+            setText("goalMonthlyLabel", "Meta mensual (" + mGoal + "h)" + (podioHours ? " · Podio" : ""));
+            setText("goalMonthlyVal", fmt(goalHours) + "h");
             setText("goalMonthlyMax", mGoal + "h");
             setWidth("goalMonthlyBar", pMes);
 
@@ -1229,7 +1235,14 @@
             $("rejWeekWarn").style.display = d.rejected.week > 0 ? "block" : "none";
 
             /* Career map */
-            $("careerCurrent").innerHTML = "Nivel actual: <b>" + levelLabel + "</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h";
+            var mapMid = tierNum === 2 ? 51 : 60;
+            var mapMax = tierNum === 2 ? 81 : 101;
+            var mapPlataH = $("mapPlata") && $("mapPlata").querySelector(".h");
+            var mapOroH = $("mapOro") && $("mapOro").querySelector(".h");
+            if (mapPlataH) mapPlataH.textContent = mapMid + "h";
+            if (mapOroH) mapOroH.textContent = mapMax + "h";
+            $("careerCurrent").innerHTML = "Nivel actual: <b>" + levelLabel + "</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h" +
+                (podioHours ? " · " + fmt(c.horas) + "h Podio" : "");
             ["Base", "Plata", "Oro"].forEach(function (name, i) {
                 var el = $("map" + name);
                 if (!el) return;

@@ -21,6 +21,345 @@ const json = (data, status = 200, headers = {}) =>
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
   });
 
+/* --------------------- Fuente de verdad: Podio --------------------- */
+
+// Tarifas y metas vigentes en aiTrainer/Podio (utils/tarifas.ts, utils/tiers.ts).
+const TARIFA_BASE = 2.0;
+const TARIFA_RACHA = 2.5;
+const TARIFA_EXCEDENTE = 3.3344;
+const META_MENSUAL_HORAS = 100; // Tier 1
+const META_T2_HORAS = 81; // Tier 2 (tarifa maxima)
+const T2_HORAS_NIVEL_2 = 51; // Tier 2 nivel 2 desde 51h
+
+function parseHoras(valor) {
+  const limpio = String(valor ?? "").trim().replace(/\s/g, "").replace(",", ".");
+  const n = parseFloat(limpio || "0");
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Horas netas del mes: horas_acumuladas - prev_month (mismo criterio que Podio). */
+function getNetHours(horas, prevMonth) {
+  const prev = parseFloat(prevMonth || "0") || 0;
+  return prev > 0 ? Math.max(0, horas - prev) : horas;
+}
+
+/** Nombre comparable: sin acentos, sin espacios dobles, minusculas (utils/racha.ts). */
+function normalizarNombre(nombre) {
+  return String(nombre || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function getTarifaTier2(horas) {
+  if (horas <= 0) return 0;
+  if (horas <= 50) return 2.5;
+  if (horas <= 80) return 3.0;
+  return 3.5;
+}
+
+/**
+ * Personas que Podio fuerza a Tier 2 por nombre (utils/tiers.ts
+ * esTier2Forzado) aunque el roster no las marque como tier 2.
+ */
+function esTier2Forzado(nombre) {
+  const n = normalizarNombre(nombre);
+  return (
+    n.includes("florimelda") ||
+    (n.includes("luis") && n.includes("diaz")) ||
+    n.includes("fihama") ||
+    (n.includes("maria") && n.includes("villegas")) ||
+    (n.includes("dennych") && n.includes("pino")) ||
+    (n.includes("liliana") && n.includes("castro")) ||
+    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
+    (n.includes("yoscary") && n.includes("mata")) ||
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata"))
+  );
+}
+
+/**
+ * Roster agregado del Podio (get_podio_equipo): Tier 1 + Tier 2 ya fusionados
+ * por nombre/email vinculado. Es la misma fuente que pinta aiTrainer/Podio.
+ */
+async function fetchPodioRoster(cfg) {
+  if (!cfg.hasSupabase) return [];
+  const res = await safeSb(cfg, "rpc/get_podio_equipo", { method: "POST", body: {} });
+  if (res.error) return [];
+  const data = res.data;
+  if (Array.isArray(data)) {
+    if (data.length > 0 && data[0] && Array.isArray(data[0].get_podio_equipo)) {
+      return data[0].get_podio_equipo;
+    }
+    return data;
+  }
+  if (data && Array.isArray(data.get_podio_equipo)) return data.get_podio_equipo;
+  return [];
+}
+
+/** Cuentas Tier 2 vinculadas: email -> nombre canonico del agente en Podio. */
+async function fetchRosterLinks(cfg) {
+  if (!cfg.hasSupabase) return [];
+  const res = await safeSb(cfg, "podio_roster_links", {
+    query: "?select=podio_agent,tier2_email",
+  });
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+/* --------------------- Identidad: email Minute -> nombre --------------------- */
+
+/**
+ * Nombres candidatos del agente que inicio sesion en Minute.
+ *
+ * El correo de Minute casi nunca coincide con `equipo_empowerlink.email`
+ * (esa columna esta vacia en la mayoria de las filas). La RPC
+ * eod_identity_names() cruza el correo contra todas las fuentes que si lo
+ * tienen: alias explicitos, correo institucional, Tier 2, links del roster,
+ * rooster_interno, recruits (postulacion) y el historial del propio EoD.
+ */
+async function fetchIdentityNames(cfg, email) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  const nombres = [];
+  const push = (n) => {
+    const limpio = String(n || "").trim();
+    const key = normalizarNombre(limpio);
+    if (!key) return;
+    if (!nombres.some((x) => normalizarNombre(x) === key)) nombres.push(limpio);
+  };
+
+  if (!emailKey) return nombres;
+
+  const rpc = await safeSb(cfg, "rpc/eod_identity_names", {
+    method: "POST",
+    body: { p_email: emailKey },
+    reserve: 2,
+  });
+  if (rpc.data && !rpc.error) {
+    const rows = Array.isArray(rpc.data) ? rpc.data : [];
+    for (const r of rows) push(typeof r === "string" ? r : r && r.nombre);
+  }
+  if (nombres.length) return nombres;
+
+  // Respaldo si la migracion de la RPC aun no esta aplicada.
+  const recruits = await safeSb(cfg, "recruits", {
+    query: `?select=full_name&email=eq.${encodeURIComponent(emailKey)}&limit=2`,
+    reserve: 1,
+  });
+  if (Array.isArray(recruits.data)) recruits.data.forEach((r) => push(r.full_name));
+
+  const historial = await safeSb(cfg, "eod_minute_residencial", {
+    query: `?select=agente_nombre&email_minute=eq.${encodeURIComponent(emailKey)}&agente_nombre=not.is.null&order=fecha.desc&limit=3`,
+    reserve: 1,
+  });
+  if (Array.isArray(historial.data)) historial.data.forEach((r) => push(r.agente_nombre));
+
+  return nombres;
+}
+
+/* --------------------- Roster Podio: Tier 1 + Tier 2 fusionados --------------------- */
+
+/** Fila Tier 2 pura (miembro_key "t2:..."); las filas base son "t1:...". */
+function esFilaTier2(row) {
+  const key = String((row && row.miembro_key) || "");
+  if (key.startsWith("t2:")) return true;
+  if (key.startsWith("t1:")) return false;
+  return Number(row && row.tier) === 2;
+}
+
+function horasNetas(horas, prevMonth) {
+  return Math.max(0, round2(getNetHours(parseHoras(horas), prevMonth)));
+}
+
+/**
+ * Fusiona Tier 1 + Tier 2 en una sola ficha por persona, igual que
+ * mergeTierMembers() de aiTrainer/Podio: se conserva la fila base (Tier 1) y
+ * se le adjuntan las horas Tier 2. El match es por email exacto y, si no hay,
+ * por nombre normalizado (mayusculas/acentos/espacios no importan).
+ *
+ * Campos que agrega cada ficha:
+ *   tier1_horas / tier1_prev  horas crudas de la fila base (equipo_empowerlink)
+ *   tier2_horas / tier2_prev  horas crudas de la fila Tier 2 (equipo_tier2)
+ *   emails[]                  todos los correos conocidos de la persona
+ */
+function mergePodioRoster(rows) {
+  const bases = [];
+  const tier2 = [];
+
+  for (const row of rows) {
+    if (!row) continue;
+    const esT2 = esFilaTier2(row);
+    // Fila base ya agregada por podio_roster_links: el RPC sumo las cuentas
+    // Tier 2 en horas_aprobadas y dejo prev_month = NULL.
+    const agregadaPorLinks =
+      !esT2 && Number(row.tier) === 2 && row.tier2_horas_aprobadas != null;
+
+    const miembro = {
+      ...row,
+      tier: esT2 ? 2 : Number(row.tier) === 2 ? 2 : 1,
+      emails: row.email ? [row.email] : [],
+      tier1_horas: esT2 ? null : agregadaPorLinks ? null : row.horas_aprobadas ?? null,
+      tier1_prev: esT2 ? null : row.prev_month ?? null,
+      tier2_horas: esT2 ? row.horas_aprobadas ?? null : agregadaPorLinks ? row.tier2_horas_aprobadas : null,
+      tier2_prev: esT2 ? row.prev_month ?? null : null,
+      tier2_horas_aprobadas: esT2 ? row.horas_aprobadas ?? null : agregadaPorLinks ? row.tier2_horas_aprobadas : null,
+    };
+    if (esT2) tier2.push(miembro);
+    else bases.push(miembro);
+  }
+
+  const porEmail = new Map();
+  const porNombre = new Map();
+  for (const m of bases) {
+    for (const e of m.emails) {
+      const key = String(e || "").trim().toLowerCase();
+      if (key) porEmail.set(key, m);
+    }
+    porNombre.set(normalizarNombre(m.nombre), m);
+  }
+
+  for (const t2 of tier2) {
+    const emailKey = String(t2.email || "").trim().toLowerCase();
+    const nombreKey = normalizarNombre(t2.nombre);
+    const base = (emailKey && porEmail.get(emailKey)) || porNombre.get(nombreKey);
+
+    if (!base) {
+      bases.push(t2);
+      if (emailKey) porEmail.set(emailKey, t2);
+      porNombre.set(nombreKey, t2);
+      continue;
+    }
+
+    base.tier = 2;
+    base.tier2_horas = t2.tier2_horas;
+    base.tier2_prev = t2.tier2_prev;
+    base.tier2_horas_aprobadas = t2.tier2_horas_aprobadas;
+    base.headmount_propio = Boolean(t2.headmount_propio);
+    base.email = t2.email ?? base.email ?? null;
+    if (t2.email) base.emails.push(t2.email);
+  }
+
+  for (const m of bases) {
+    if (esTier2Forzado(m.nombre)) m.tier = 2;
+  }
+  return bases;
+}
+
+/** Tokens del nombre normalizado (sin acentos, minusculas). */
+function nombreTokens(nombre) {
+  return normalizarNombre(nombre).split(" ").filter(Boolean);
+}
+
+/**
+ * Puntaje de parecido entre dos nombres completos.
+ * Exige mismo primer nombre y que TODOS los tokens del nombre corto esten en
+ * el largo (p. ej. "Richard Andrade" dentro de "Richard Rafael Andrade Pinto").
+ * Devuelve 0 cuando no hay evidencia suficiente: nunca adivina.
+ */
+function puntajeNombre(a, b) {
+  const ta = nombreTokens(a);
+  const tb = nombreTokens(b);
+  if (ta.length < 2 || tb.length < 2) return 0;
+  if (ta[0] !== tb[0]) return 0;
+  const corto = ta.length <= tb.length ? ta : tb;
+  const largo = new Set(ta.length <= tb.length ? tb : ta);
+  if (corto.length < 2) return 0;
+  if (!corto.every((t) => largo.has(t))) return 0;
+  // Mas tokens coincidentes = mejor; empate se resuelve por ficha Tier 2.
+  return corto.length * 10 + (corto.length / largo.size) * 5;
+}
+
+/**
+ * Encuentra la ficha fusionada de Podio del agente que inicio sesion en Minute.
+ * Orden:
+ *   1. email exacto (incluye correos Tier 2 de la persona)
+ *   2. nombre exacto normalizado (cualquier nombre candidato)
+ *   3. email Tier 2 vinculado en podio_roster_links -> nombre del agente
+ *   4. subconjunto de tokens del nombre, solo si hay UN unico mejor candidato
+ */
+function matchPodioMember(members, links, email, nombres) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  const candidatos = (nombres || []).map(normalizarNombre).filter(Boolean);
+
+  if (emailKey) {
+    const porEmail = members.find((m) =>
+      (m.emails || []).some((e) => String(e || "").trim().toLowerCase() === emailKey),
+    );
+    if (porEmail) return porEmail;
+  }
+
+  for (const key of candidatos) {
+    const exacto = members.find((m) => normalizarNombre(m.nombre) === key);
+    if (exacto) return exacto;
+  }
+
+  if (emailKey) {
+    const link = (links || []).find(
+      (l) => String(l.tier2_email || "").trim().toLowerCase() === emailKey,
+    );
+    if (link) {
+      const agentKey = normalizarNombre(link.podio_agent);
+      const porLink = members.find((m) => normalizarNombre(m.nombre) === agentKey);
+      if (porLink) return porLink;
+    }
+  }
+
+  const puntuados = [];
+  for (const key of candidatos) {
+    for (const m of members) {
+      const score = puntajeNombre(key, m.nombre);
+      if (score > 0) puntuados.push({ m, score, tier2: Number(m.tier) === 2 });
+    }
+  }
+  if (puntuados.length) {
+    puntuados.sort((a, b) => b.score - a.score || Number(b.tier2) - Number(a.tier2));
+    const mejor = puntuados[0];
+    const empate = puntuados[1] && puntuados[1].score === mejor.score;
+    if (!empate) return mejor.m;
+  }
+
+  return null;
+}
+
+/**
+ * Horas del mes de la ficha fusionada, con el criterio de Podio
+ * (utils/horas.ts getHorasMes):
+ *   Tier 1: horas base - prev_month.
+ *   Tier 2: horas base + horas de la cuenta Tier 2.
+ * Si la fila base ya viene agregada por podio_roster_links solo cuenta una vez.
+ */
+function podioMesHoras(miembro) {
+  const t1 = miembro.tier1_horas != null ? horasNetas(miembro.tier1_horas, miembro.tier1_prev) : 0;
+  const t2 = miembro.tier2_horas != null ? horasNetas(miembro.tier2_horas, miembro.tier2_prev) : 0;
+  return Math.max(0, round2(t1 + t2));
+}
+
+/** Nivel visual Podio por tier + horas del mes (utils/compensation.ts). */
+function podioLevel(tierNum, horas) {
+  if (tierNum === 2) {
+    if (horas >= META_T2_HORAS) {
+      return { level: 3, medal: "ORO", label: "Tier 2 · Nivel 3", short: "Nivel 3" };
+    }
+    if (horas >= T2_HORAS_NIVEL_2) {
+      return { level: 2, medal: "PLATA", label: "Tier 2 · Nivel 2", short: "Nivel 2" };
+    }
+    if (horas > 0) {
+      return { level: 1, medal: "BASE", label: "Tier 2 · Nivel 1", short: "Nivel 1" };
+    }
+    return { level: 0, medal: "BASE", label: "Tier 2 · Sin horas", short: "Sin horas" };
+  }
+  if (horas >= META_MENSUAL_HORAS) {
+    return { level: 3, medal: "ORO", label: "Tier 1 · Meta 100h", short: "Meta 100h" };
+  }
+  return { level: 1, medal: "BASE", label: "Tier 1 · En camino", short: "En camino" };
+}
+
+/** Tarifa base Tier 1 por horas del mes (utils/tarifas.ts). */
+function tarifaTier1(horas) {
+  return horas >= META_MENSUAL_HORAS ? TARIFA_RACHA : TARIFA_BASE;
+}
+
+const MEDAL_NAME = { ORO: "Oro", PLATA: "Plata", BASE: "Bronce" };
+
 function config(env) {
   return {
     supabaseUrl: (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
@@ -247,34 +586,68 @@ function sessionTimestamp(s) {
   return Number.isFinite(t) ? t : null;
 }
 
+/**
+ * Estado de revision de una sesion en Minute.
+ *   reviewStatus "accepted" -> aprobado (se paga)
+ *   reviewStatus "flagged"  -> rechazado (Minute NO lo paga)
+ *   reviewStatus "pending"  -> en revision (aun no aprobado; se conserva como
+ *                              produccion hasta que se resuelva, ~72 h)
+ * Se apoya primero en reviewStatus y cae a flag.verdict / flaggedVideoCount.
+ */
+function sessionReviewState(s) {
+  const rs = String((s && (s.reviewStatus || s.review_status)) || "").toLowerCase();
+  if (rs === "accepted" || rs === "approved") return "approved";
+  if (rs === "rejected" || rs === "flagged" || rs === "declined") return "rejected";
+  const flag = (s && s.flag) || {};
+  const verdict = String(flag.verdict || flag.reviewVerdict || "").toLowerCase();
+  if (verdict === "approved" || verdict === "accepted") return "approved";
+  if (verdict === "rejected" || verdict === "flagged") return "rejected";
+  const cnt = Number(flag.flaggedVideoCount != null ? flag.flaggedVideoCount : flag.flagged_video_count);
+  if (cnt > 0) return "rejected";
+  return "pending";
+}
+
 function summarize(sessions, start, end) {
   const startMs = start.getTime();
   // No contar sesiones con fecha futura (reloj del dispositivo adelantado).
   const endMs = Math.min(end.getTime(), Date.now() + 60000);
-  let ms = 0;
-  let videos = 0;
-  let count = 0;
-  let flagged = 0;
+  let ms = 0, approvedMs = 0, rejectedMs = 0, pendingMs = 0;
+  let videos = 0, approvedVideos = 0, rejectedVideos = 0, pendingVideos = 0;
+  let count = 0, approvedCount = 0, rejectedCount = 0, pendingCount = 0;
   const tasks = new Set();
 
   for (const s of sessions || []) {
     const ts = sessionTimestamp(s);
     if (ts === null || ts < startMs || ts >= endMs) continue;
+    const dur = Number(s.totalDurationMs != null ? s.totalDurationMs : (s.durationMs != null ? s.durationMs : s.duration_ms)) || 0;
+    const files = Number(s.fileCount != null ? s.fileCount : s.file_count) || 0;
     count++;
-    ms += Number(s.totalDurationMs != null ? s.totalDurationMs : (s.durationMs != null ? s.durationMs : s.duration_ms)) || 0;
-    videos += Number(s.fileCount != null ? s.fileCount : s.file_count) || 0;
+    ms += dur;
+    videos += files;
     const taskId = s.taskId || s.task_id;
     if (taskId) tasks.add(taskId);
-    const flagCount = s.flag && (s.flag.flaggedVideoCount != null ? s.flag.flaggedVideoCount : s.flag.flagged_video_count);
-    if (Number(flagCount) > 0) flagged++;
+    const state = sessionReviewState(s);
+    if (state === "approved") { approvedMs += dur; approvedVideos += files; approvedCount++; }
+    else if (state === "rejected") { rejectedMs += dur; rejectedVideos += files; rejectedCount++; }
+    else { pendingMs += dur; pendingVideos += files; pendingCount++; }
   }
 
   return {
     sessions: count,
     videos,
-    minutes: Math.round(ms / 60000),
+    // Minutos sin redondear (float): las horas pagables se calculan sobre estos.
+    minutes: ms / 60000,
+    approvedMinutes: approvedMs / 60000,
+    rejectedMinutes: rejectedMs / 60000,
+    pendingMinutes: pendingMs / 60000,
+    approvedVideos,
+    rejectedVideos,
+    pendingVideos,
+    approvedCount,
+    rejectedCount,
+    pendingCount,
     tasks: tasks.size,
-    flagged,
+    flagged: rejectedCount,
   };
 }
 
@@ -372,6 +745,82 @@ function careerState(tierRaw, horasMes, racha) {
   };
 }
 
+/**
+ * Carrera/tier derivados del Podio (fuente de verdad).
+ *
+ * A diferencia de careerState (que usa el `nivel` bronce/plata/oro del roster),
+ * aqui se usa el `tier` real de Podio y su nivel visual:
+ *   Tier 2: 1-50h Nivel 1 · 51-80h Nivel 2 · 81h+ Nivel 3 (Oro).
+ *   Tier 1: 100h+ Meta 100h (Oro).
+ */
+function careerFromPodio(row) {
+  const tierNum = Number(row.tier) === 2 || esTier2Forzado(row.nombre) ? 2 : 1;
+  const horas = podioMesHoras(row);
+  const level = podioLevel(tierNum, horas);
+  const medalName = MEDAL_NAME[level.medal] || "Bronce";
+  const tierLabel = level.label + " (" + medalName + ")";
+
+  if (tierNum === 2) {
+    const rate = getTarifaTier2(horas);
+    const next =
+      level.level === 3 ? null : level.level === 2 ? META_T2_HORAS : T2_HORAS_NIVEL_2;
+    const nextLabel =
+      level.level === 3
+        ? "Nivel máximo Tier 2"
+        : level.level === 2
+        ? "Nivel 3 (Oro) · $3.50/h"
+        : "Nivel 2 (Plata) · $3.00/h";
+    return {
+      tier: level.medal,
+      tier_num: 2,
+      tier_label: tierLabel,
+      level: level.level,
+      level_label: level.label,
+      level_short: level.short,
+      medal: level.medal,
+      medal_label: medalName,
+      horas,
+      podio_name: row.nombre || null,
+      podio_tier1_horas: row.tier1_horas != null ? horasNetas(row.tier1_horas, row.tier1_prev) : null,
+      podio_tier2_horas: row.tier2_horas != null ? horasNetas(row.tier2_horas, row.tier2_prev) : null,
+      rate,
+      rate_extra: null,
+      next_hours: next || META_T2_HORAS,
+      next_label: nextLabel,
+      gap: next ? Math.max(0, round2(next - horas)) : 0,
+      maintain_hours: META_T2_HORAS,
+      streak: 0,
+      bonus_usd: 0,
+    };
+  }
+
+  const rate = tarifaTier1(horas);
+  const next = horas >= META_MENSUAL_HORAS ? null : META_MENSUAL_HORAS;
+  return {
+    tier: level.medal,
+    tier_num: 1,
+    tier_label: tierLabel,
+    level: level.level,
+    level_label: level.label,
+    level_short: level.short,
+    medal: level.medal,
+    medal_label: medalName,
+    horas,
+    podio_name: row.nombre || null,
+    podio_tier1_horas: row.tier1_horas != null ? horasNetas(row.tier1_horas, row.tier1_prev) : null,
+    podio_tier2_horas: row.tier2_horas != null ? horasNetas(row.tier2_horas, row.tier2_prev) : null,
+    rate,
+    rate_extra: horas > META_MENSUAL_HORAS ? TARIFA_EXCEDENTE : null,
+    next_hours: next || META_MENSUAL_HORAS,
+    next_label:
+      horas >= META_MENSUAL_HORAS ? "Meta 100h alcanzada" : "Meta 100h · $2.50/h",
+    gap: next ? Math.max(0, round2(next - horas)) : 0,
+    maintain_hours: META_MENSUAL_HORAS,
+    streak: 0,
+    bonus_usd: 0,
+  };
+}
+
 function progress(part, goal) {
   const g = Number(goal) || 0;
   if (g <= 0) return 0;
@@ -431,8 +880,13 @@ export async function onRequest(context) {
       let agenteRacha = 0;
 
       let equipo = await safeSb(cfg, "equipo_empowerlink", {
-        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&email=eq.${encodeURIComponent(email)}&limit=1`,
+        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
       });
+      if (equipo.error) {
+        equipo = await safeSb(cfg, "equipo_empowerlink", {
+          query: `?select=nombre,id,participante_id,supervisor&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
+        });
+      }
       if (equipo.error) {
         equipo = await safeSb(cfg, "equipo_empowerlink", {
           query: `?select=nombre,id,participante_id,supervisor&email=eq.${encodeURIComponent(email)}&limit=1`,
@@ -491,9 +945,15 @@ export async function onRequest(context) {
       const weekly = summarize(sessions, week.start, week.end);
       const monthly = summarize(sessions, month.start, month.end);
 
-      const dailyHours = round2(daily.minutes / 60);
-      const weeklyHours = round2(weekly.minutes / 60);
-      const monthlyHours = round2(monthly.minutes / 60);
+      // Horas PAGABLES = minutos grabados - minutos rechazados.
+      // Un video con reviewStatus "flagged" (rechazado) Minute no lo paga, asi
+      // que no debe sumar a la semana ni al mes. Los "pending" se conservan:
+      // Minute los paga como produccion y se resuelven dentro de las ~72 h de
+      // revision; si luego se rechazan, el numero baja solo.
+      const payableMinutes = (w) => Math.max(0, w.minutes - w.rejectedMinutes);
+      const dailyHours = round2(daily.minutes / 60); // "grabadas hoy": produccion real del dia
+      const weeklyHours = round2(payableMinutes(weekly) / 60);
+      const monthlyHours = round2(payableMinutes(monthly) / 60);
 
       // 6. Metas personalizadas (si la tabla aun no existe se usan defaults)
       let goals = { ...DEFAULT_GOALS };
@@ -510,42 +970,45 @@ export async function onRequest(context) {
         };
       }
 
-      // 7. Horas rechazadas reales (duracion de videos con veredicto rechazado)
-      let rechWeekMinutes = 0;
-      let rechMonthMinutes = 0;
-      const rejStart = new Date(Math.min(month.start.getTime(), week.start.getTime()));
-      const rejStartStr = veYmd(rejStart);
-      const todayStr = veYmd(now);
-      const rej = await safeSb(cfg, "minute_scrapper", {
-        query:
-          `?select=video_date,recorded_at,duration_minutes,approval,flag_verdict,rejection_reason` +
-          `&user_email=eq.${encodeURIComponent(email)}&row_type=eq.video` +
-          `&video_date=gte.${rejStartStr}&video_date=lte.${todayStr}`,
-      });
-      for (const r of rej.data || []) {
-        if (!isRejectedRow(r)) continue;
-        const mins = Number(r.duration_minutes) || 0;
-        let ts = r.recorded_at ? Date.parse(r.recorded_at) : NaN;
-        if (!Number.isFinite(ts)) {
-          const d = veDateAtNoon(r.video_date);
-          ts = d ? d.getTime() : NaN;
-        }
-        if (Number.isFinite(ts)) {
-          if (ts >= month.start.getTime() && ts < month.end.getTime()) rechMonthMinutes += mins;
-          if (ts >= week.start.getTime() && ts < week.end.getTime()) rechWeekMinutes += mins;
-        } else {
-          rechMonthMinutes += mins;
-        }
-      }
+      // 7. Rechazos y aprobaciones salen del reviewStatus de Minute (ver
+      //    summarize). Antes se leian de minute_scrapper, que en esta cuenta
+      //    estaba vacia y por eso "Horas rechazadas" mostraba 0.0 h aunque
+      //    hubiera rechazos.
 
-      // 8. Plan de carrera
-      const career = careerState(agenteNivel, monthlyHours, agenteRacha);
+      // 8. Plan de carrera — la fuente de verdad es aiTrainer/Podio:
+      //    se busca la ficha del agente en get_podio_equipo() (Tier 1 + Tier 2
+      //    fusionados por persona) y se calcula su tier/nivel con las mismas
+      //    reglas del Podio. La identidad se resuelve por TODAS las fuentes que
+      //    tengan el correo de Minute (RPC eod_identity_names), porque
+      //    equipo_empowerlink.email suele estar vacio.
+      let career;
+      try {
+        const podioRows = await fetchPodioRoster(cfg);
+        let podioRow = null;
+        if (podioRows.length) {
+          const nombres = await fetchIdentityNames(cfg, email);
+          if (agenteNombre) nombres.push(agenteNombre);
+          const links = await fetchRosterLinks(cfg);
+          const members = mergePodioRoster(podioRows);
+          podioRow = matchPodioMember(members, links, email, nombres);
+        }
+        career = podioRow
+          ? careerFromPodio(podioRow)
+          : careerState(agenteNivel, monthlyHours, agenteRacha);
+        if (!career.tier_num) career.tier_num = 1; // compat: sin match Podio
+        career.source = podioRow ? "podio" : "equipo";
+      } catch (e) {
+        console.warn("[eod] Podio tier:", (e && e.message) || e);
+        career = careerState(agenteNivel, monthlyHours, agenteRacha);
+        career.tier_num = 1;
+        career.source = "equipo";
+      }
       const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
 
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
       //    La fecha del registro es el dia en que cierra el turno (8:00 pm).
       const fechaRegistro = veYmd(new Date(day.end.getTime() - 60000));
-      const estadoAprobadoHoy = daily.flagged > 0 ? "rechazado" : (daily.sessions > 0 ? "pendiente" : "sin actividad");
+      const estadoAprobadoHoy = daily.rejectedCount > 0 ? "rechazado" : (daily.sessions > 0 ? "pendiente" : "sin actividad");
       await safeSb(cfg, "eod_minute_residencial", {
         method: "POST",
         query: "?on_conflict=fecha,email_minute",
@@ -558,7 +1021,7 @@ export async function onRequest(context) {
           videos_subidos: daily.videos,
           sesiones_grabadas: daily.sessions,
           tareas_distintas: daily.tasks,
-          marcados_rechazados: daily.flagged,
+          marcados_rechazados: daily.rejectedCount,
           estado_aprobado_hoy: estadoAprobadoHoy,
           agente_nombre: agenteNombre,
           agente_id: agenteId,
@@ -596,7 +1059,8 @@ export async function onRequest(context) {
           .replace(/\b\w/g, (c) => c.toUpperCase());
 
       const dailyProgress = progress(daily.minutes, goals.daily * 60);
-      const weeklyProgress = progress(weekly.minutes, goals.weekly * 60);
+      const weeklyProgress = progress(payableMinutes(weekly), goals.weekly * 60);
+      // monthlyGoal viene en HORAS: se compara contra las horas pagables.
       const monthlyProgress = progress(monthlyHours, monthlyGoal);
 
       return json({
@@ -608,38 +1072,56 @@ export async function onRequest(context) {
           week: { start: week.start.toISOString(), end: week.end.toISOString() },
           month: { start: month.start.toISOString(), end: month.end.toISOString() },
         },
-        agent: { nombre: agentName, nivel: agenteNivel || null },
+        agent: { nombre: agentName, nivel: agenteNivel || null, tier: career.tier_num || 1 },
         daily: {
-          minutes: daily.minutes,
+          minutes: Math.round(daily.minutes),
           hours: dailyHours,
           progress: dailyProgress,
           goal: goals.daily,
           videos: daily.videos,
-          rejected: daily.flagged,
-          approved: 0,
+          approved_videos: daily.approvedVideos,
+          rejected_videos: daily.rejectedVideos,
+          pending_videos: daily.pendingVideos,
+          rejected: daily.rejectedCount,
+          approved: daily.approvedCount,
           sessions: daily.sessions,
           tasks: daily.tasks,
         },
         weekly: {
-          minutes: weekly.minutes,
+          minutes: Math.round(payableMinutes(weekly)),
+          recorded_minutes: Math.round(weekly.minutes),
           hours: weeklyHours,
+          recorded_hours: round2(weekly.minutes / 60),
+          rejected_hours: round2(weekly.rejectedMinutes / 60),
+          pending_hours: round2(weekly.pendingMinutes / 60),
           progress: weeklyProgress,
           goal: goals.weekly,
           videos: weekly.videos,
+          approved_videos: weekly.approvedVideos,
+          rejected_videos: weekly.rejectedVideos,
+          pending_videos: weekly.pendingVideos,
           sessions: weekly.sessions,
         },
         monthly: {
-          minutes: monthly.minutes,
+          minutes: Math.round(payableMinutes(monthly)),
+          recorded_minutes: Math.round(monthly.minutes),
           hours: monthlyHours,
+          recorded_hours: round2(monthly.minutes / 60),
+          rejected_hours: round2(monthly.rejectedMinutes / 60),
+          pending_hours: round2(monthly.pendingMinutes / 60),
           videos: monthly.videos,
+          approved_videos: monthly.approvedVideos,
+          rejected_videos: monthly.rejectedVideos,
+          pending_videos: monthly.pendingVideos,
           sessions: monthly.sessions,
           goal: monthlyGoal,
           progress: monthlyProgress,
         },
         rejected: {
-          week_hours: round2(rechWeekMinutes / 60),
-          month_hours: round2(rechMonthMinutes / 60),
-          week_count: daily.flagged,
+          week_hours: round2(weekly.rejectedMinutes / 60),
+          month_hours: round2(monthly.rejectedMinutes / 60),
+          week_count: weekly.rejectedCount,
+          month_count: monthly.rejectedCount,
         },
         career,
         goals: {

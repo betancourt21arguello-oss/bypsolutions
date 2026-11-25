@@ -106,43 +106,231 @@ async function fetchRosterLinks(cfg) {
   return Array.isArray(res.data) ? res.data : [];
 }
 
-/**
- * Encuentra la ficha de Podio del agente que inicio sesion en Minute.
- * Orden: email exacto -> nombre normalizado -> email de una cuenta Tier 2
- * vinculada (podio_roster_links) -> nombre de esa cuenta vinculada.
- */
-function matchPodioMember(rows, links, email, nombre) {
-  const emailKey = String(email || "").trim().toLowerCase();
-  const nameKey = normalizarNombre(nombre);
+/* --------------------- Identidad: email Minute -> nombre --------------------- */
 
-  let row = rows.find((r) => String(r.email || "").trim().toLowerCase() === emailKey);
-  if (!row && nameKey) {
-    row = rows.find((r) => normalizarNombre(r.nombre) === nameKey);
+/**
+ * Nombres candidatos del agente que inicio sesion en Minute.
+ *
+ * El correo de Minute casi nunca coincide con `equipo_empowerlink.email`
+ * (esa columna esta vacia en la mayoria de las filas). La RPC
+ * eod_identity_names() cruza el correo contra todas las fuentes que si lo
+ * tienen: alias explicitos, correo institucional, Tier 2, links del roster,
+ * rooster_interno, recruits (postulacion) y el historial del propio EoD.
+ */
+async function fetchIdentityNames(cfg, email) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  const nombres = [];
+  const push = (n) => {
+    const limpio = String(n || "").trim();
+    const key = normalizarNombre(limpio);
+    if (!key) return;
+    if (!nombres.some((x) => normalizarNombre(x) === key)) nombres.push(limpio);
+  };
+
+  if (!emailKey) return nombres;
+
+  const rpc = await safeSb(cfg, "rpc/eod_identity_names", {
+    method: "POST",
+    body: { p_email: emailKey },
+    reserve: 2,
+  });
+  if (rpc.data && !rpc.error) {
+    const rows = Array.isArray(rpc.data) ? rpc.data : [];
+    for (const r of rows) push(typeof r === "string" ? r : r && r.nombre);
   }
-  if (!row && emailKey) {
-    const link = links.find((l) => String(l.tier2_email || "").trim().toLowerCase() === emailKey);
-    if (link) {
-      const agentKey = normalizarNombre(link.podio_agent);
-      row = rows.find((r) => normalizarNombre(r.nombre) === agentKey);
-    }
-  }
-  if (!row && nameKey) {
-    const link = links.find((l) => normalizarNombre(l.podio_agent) === nameKey);
-    if (link) {
-      const tier2Key = normalizarNombre(link.tier2_email);
-      row = rows.find((r) => normalizarNombre(r.email) === tier2Key);
-    }
-  }
-  return row || null;
+  if (nombres.length) return nombres;
+
+  // Respaldo si la migracion de la RPC aun no esta aplicada.
+  const recruits = await safeSb(cfg, "recruits", {
+    query: `?select=full_name&email=eq.${encodeURIComponent(emailKey)}&limit=2`,
+    reserve: 1,
+  });
+  if (Array.isArray(recruits.data)) recruits.data.forEach((r) => push(r.full_name));
+
+  const historial = await safeSb(cfg, "eod_minute_residencial", {
+    query: `?select=agente_nombre&email_minute=eq.${encodeURIComponent(emailKey)}&agente_nombre=not.is.null&order=fecha.desc&limit=3`,
+    reserve: 1,
+  });
+  if (Array.isArray(historial.data)) historial.data.forEach((r) => push(r.agente_nombre));
+
+  return nombres;
+}
+
+/* --------------------- Roster Podio: Tier 1 + Tier 2 fusionados --------------------- */
+
+/** Fila Tier 2 pura (miembro_key "t2:..."); las filas base son "t1:...". */
+function esFilaTier2(row) {
+  const key = String((row && row.miembro_key) || "");
+  if (key.startsWith("t2:")) return true;
+  if (key.startsWith("t1:")) return false;
+  return Number(row && row.tier) === 2;
+}
+
+function horasNetas(horas, prevMonth) {
+  return Math.max(0, round2(getNetHours(parseHoras(horas), prevMonth)));
 }
 
 /**
- * Horas del mes que usa Podio para el nivel/pago del miembro.
- *   Tier 2 vinculado: el RPC ya deja la suma de las cuentas en horas_aprobadas.
- *   Resto: horas_aprobadas - prev_month (utils/horas.ts getNetHours).
+ * Fusiona Tier 1 + Tier 2 en una sola ficha por persona, igual que
+ * mergeTierMembers() de aiTrainer/Podio: se conserva la fila base (Tier 1) y
+ * se le adjuntan las horas Tier 2. El match es por email exacto y, si no hay,
+ * por nombre normalizado (mayusculas/acentos/espacios no importan).
+ *
+ * Campos que agrega cada ficha:
+ *   tier1_horas / tier1_prev  horas crudas de la fila base (equipo_empowerlink)
+ *   tier2_horas / tier2_prev  horas crudas de la fila Tier 2 (equipo_tier2)
+ *   emails[]                  todos los correos conocidos de la persona
  */
-function podioMesHoras(row) {
-  return Math.max(0, round2(getNetHours(parseHoras(row.horas_aprobadas), row.prev_month)));
+function mergePodioRoster(rows) {
+  const bases = [];
+  const tier2 = [];
+
+  for (const row of rows) {
+    if (!row) continue;
+    const esT2 = esFilaTier2(row);
+    // Fila base ya agregada por podio_roster_links: el RPC sumo las cuentas
+    // Tier 2 en horas_aprobadas y dejo prev_month = NULL.
+    const agregadaPorLinks =
+      !esT2 && Number(row.tier) === 2 && row.tier2_horas_aprobadas != null;
+
+    const miembro = {
+      ...row,
+      tier: esT2 ? 2 : Number(row.tier) === 2 ? 2 : 1,
+      emails: row.email ? [row.email] : [],
+      tier1_horas: esT2 ? null : agregadaPorLinks ? null : row.horas_aprobadas ?? null,
+      tier1_prev: esT2 ? null : row.prev_month ?? null,
+      tier2_horas: esT2 ? row.horas_aprobadas ?? null : agregadaPorLinks ? row.tier2_horas_aprobadas : null,
+      tier2_prev: esT2 ? row.prev_month ?? null : null,
+      tier2_horas_aprobadas: esT2 ? row.horas_aprobadas ?? null : agregadaPorLinks ? row.tier2_horas_aprobadas : null,
+    };
+    if (esT2) tier2.push(miembro);
+    else bases.push(miembro);
+  }
+
+  const porEmail = new Map();
+  const porNombre = new Map();
+  for (const m of bases) {
+    for (const e of m.emails) {
+      const key = String(e || "").trim().toLowerCase();
+      if (key) porEmail.set(key, m);
+    }
+    porNombre.set(normalizarNombre(m.nombre), m);
+  }
+
+  for (const t2 of tier2) {
+    const emailKey = String(t2.email || "").trim().toLowerCase();
+    const nombreKey = normalizarNombre(t2.nombre);
+    const base = (emailKey && porEmail.get(emailKey)) || porNombre.get(nombreKey);
+
+    if (!base) {
+      bases.push(t2);
+      if (emailKey) porEmail.set(emailKey, t2);
+      porNombre.set(nombreKey, t2);
+      continue;
+    }
+
+    base.tier = 2;
+    base.tier2_horas = t2.tier2_horas;
+    base.tier2_prev = t2.tier2_prev;
+    base.tier2_horas_aprobadas = t2.tier2_horas_aprobadas;
+    base.headmount_propio = Boolean(t2.headmount_propio);
+    base.email = t2.email ?? base.email ?? null;
+    if (t2.email) base.emails.push(t2.email);
+  }
+
+  for (const m of bases) {
+    if (esTier2Forzado(m.nombre)) m.tier = 2;
+  }
+  return bases;
+}
+
+/** Tokens del nombre normalizado (sin acentos, minusculas). */
+function nombreTokens(nombre) {
+  return normalizarNombre(nombre).split(" ").filter(Boolean);
+}
+
+/**
+ * Puntaje de parecido entre dos nombres completos.
+ * Exige mismo primer nombre y que TODOS los tokens del nombre corto esten en
+ * el largo (p. ej. "Richard Andrade" dentro de "Richard Rafael Andrade Pinto").
+ * Devuelve 0 cuando no hay evidencia suficiente: nunca adivina.
+ */
+function puntajeNombre(a, b) {
+  const ta = nombreTokens(a);
+  const tb = nombreTokens(b);
+  if (ta.length < 2 || tb.length < 2) return 0;
+  if (ta[0] !== tb[0]) return 0;
+  const corto = ta.length <= tb.length ? ta : tb;
+  const largo = new Set(ta.length <= tb.length ? tb : ta);
+  if (corto.length < 2) return 0;
+  if (!corto.every((t) => largo.has(t))) return 0;
+  // Mas tokens coincidentes = mejor; empate se resuelve por ficha Tier 2.
+  return corto.length * 10 + (corto.length / largo.size) * 5;
+}
+
+/**
+ * Encuentra la ficha fusionada de Podio del agente que inicio sesion en Minute.
+ * Orden:
+ *   1. email exacto (incluye correos Tier 2 de la persona)
+ *   2. nombre exacto normalizado (cualquier nombre candidato)
+ *   3. email Tier 2 vinculado en podio_roster_links -> nombre del agente
+ *   4. subconjunto de tokens del nombre, solo si hay UN unico mejor candidato
+ */
+function matchPodioMember(members, links, email, nombres) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  const candidatos = (nombres || []).map(normalizarNombre).filter(Boolean);
+
+  if (emailKey) {
+    const porEmail = members.find((m) =>
+      (m.emails || []).some((e) => String(e || "").trim().toLowerCase() === emailKey),
+    );
+    if (porEmail) return porEmail;
+  }
+
+  for (const key of candidatos) {
+    const exacto = members.find((m) => normalizarNombre(m.nombre) === key);
+    if (exacto) return exacto;
+  }
+
+  if (emailKey) {
+    const link = (links || []).find(
+      (l) => String(l.tier2_email || "").trim().toLowerCase() === emailKey,
+    );
+    if (link) {
+      const agentKey = normalizarNombre(link.podio_agent);
+      const porLink = members.find((m) => normalizarNombre(m.nombre) === agentKey);
+      if (porLink) return porLink;
+    }
+  }
+
+  const puntuados = [];
+  for (const key of candidatos) {
+    for (const m of members) {
+      const score = puntajeNombre(key, m.nombre);
+      if (score > 0) puntuados.push({ m, score, tier2: Number(m.tier) === 2 });
+    }
+  }
+  if (puntuados.length) {
+    puntuados.sort((a, b) => b.score - a.score || Number(b.tier2) - Number(a.tier2));
+    const mejor = puntuados[0];
+    const empate = puntuados[1] && puntuados[1].score === mejor.score;
+    if (!empate) return mejor.m;
+  }
+
+  return null;
+}
+
+/**
+ * Horas del mes de la ficha fusionada, con el criterio de Podio
+ * (utils/horas.ts getHorasMes):
+ *   Tier 1: horas base - prev_month.
+ *   Tier 2: horas base + horas de la cuenta Tier 2.
+ * Si la fila base ya viene agregada por podio_roster_links solo cuenta una vez.
+ */
+function podioMesHoras(miembro) {
+  const t1 = miembro.tier1_horas != null ? horasNetas(miembro.tier1_horas, miembro.tier1_prev) : 0;
+  const t2 = miembro.tier2_horas != null ? horasNetas(miembro.tier2_horas, miembro.tier2_prev) : 0;
+  return Math.max(0, round2(t1 + t2));
 }
 
 /** Nivel visual Podio por tier + horas del mes (utils/compensation.ts). */
@@ -592,6 +780,9 @@ function careerFromPodio(row) {
       medal: level.medal,
       medal_label: medalName,
       horas,
+      podio_name: row.nombre || null,
+      podio_tier1_horas: row.tier1_horas != null ? horasNetas(row.tier1_horas, row.tier1_prev) : null,
+      podio_tier2_horas: row.tier2_horas != null ? horasNetas(row.tier2_horas, row.tier2_prev) : null,
       rate,
       rate_extra: null,
       next_hours: next || META_T2_HORAS,
@@ -615,6 +806,9 @@ function careerFromPodio(row) {
     medal: level.medal,
     medal_label: medalName,
     horas,
+    podio_name: row.nombre || null,
+    podio_tier1_horas: row.tier1_horas != null ? horasNetas(row.tier1_horas, row.tier1_prev) : null,
+    podio_tier2_horas: row.tier2_horas != null ? horasNetas(row.tier2_horas, row.tier2_prev) : null,
     rate,
     rate_extra: horas > META_MENSUAL_HORAS ? TARIFA_EXCEDENTE : null,
     next_hours: next || META_MENSUAL_HORAS,
@@ -686,8 +880,13 @@ export async function onRequest(context) {
       let agenteRacha = 0;
 
       let equipo = await safeSb(cfg, "equipo_empowerlink", {
-        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&email=eq.${encodeURIComponent(email)}&limit=1`,
+        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
       });
+      if (equipo.error) {
+        equipo = await safeSb(cfg, "equipo_empowerlink", {
+          query: `?select=nombre,id,participante_id,supervisor&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
+        });
+      }
       if (equipo.error) {
         equipo = await safeSb(cfg, "equipo_empowerlink", {
           query: `?select=nombre,id,participante_id,supervisor&email=eq.${encodeURIComponent(email)}&limit=1`,
@@ -777,24 +976,32 @@ export async function onRequest(context) {
       //    hubiera rechazos.
 
       // 8. Plan de carrera — la fuente de verdad es aiTrainer/Podio:
-      //    se busca la ficha del agente en get_podio_equipo() (Tier 1 + Tier 2)
-      //    y se calcula su tier/nivel con las mismas reglas del Podio.
+      //    se busca la ficha del agente en get_podio_equipo() (Tier 1 + Tier 2
+      //    fusionados por persona) y se calcula su tier/nivel con las mismas
+      //    reglas del Podio. La identidad se resuelve por TODAS las fuentes que
+      //    tengan el correo de Minute (RPC eod_identity_names), porque
+      //    equipo_empowerlink.email suele estar vacio.
       let career;
       try {
         const podioRows = await fetchPodioRoster(cfg);
         let podioRow = null;
         if (podioRows.length) {
+          const nombres = await fetchIdentityNames(cfg, email);
+          if (agenteNombre) nombres.push(agenteNombre);
           const links = await fetchRosterLinks(cfg);
-          podioRow = matchPodioMember(podioRows, links, email, agenteNombre);
+          const members = mergePodioRoster(podioRows);
+          podioRow = matchPodioMember(members, links, email, nombres);
         }
         career = podioRow
           ? careerFromPodio(podioRow)
           : careerState(agenteNivel, monthlyHours, agenteRacha);
         if (!career.tier_num) career.tier_num = 1; // compat: sin match Podio
+        career.source = podioRow ? "podio" : "equipo";
       } catch (e) {
         console.warn("[eod] Podio tier:", (e && e.message) || e);
         career = careerState(agenteNivel, monthlyHours, agenteRacha);
         career.tier_num = 1;
+        career.source = "equipo";
       }
       const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
 
