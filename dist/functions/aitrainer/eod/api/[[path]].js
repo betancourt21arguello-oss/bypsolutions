@@ -1053,6 +1053,7 @@ export async function onRequest(context) {
 
       const agentName =
         agenteNombre ||
+        (career && career.podio_name) ||
         email
           .split("@")[0]
           .replace(/[._-]+/g, " ")
