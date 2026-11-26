@@ -19,7 +19,6 @@ import { computeReferralStats, coincideReferidor } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
 import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
-import EodResumen from "./components/EodResumen";
 import ServiceWorkerUpdate from "./components/ServiceWorkerUpdate";
 const HallOfFame = lazy(() => import("./components/HallOfFame"));
 const CellWar = lazy(() => import("./components/CellWar"));
@@ -649,9 +648,6 @@ export default function App() {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Volver al podio
                 </button>
-                <section>
-                  <EodResumen member={targetAgent} />
-                </section>
                 <section>
                   <AgentProgressHero
                     member={targetAgent}

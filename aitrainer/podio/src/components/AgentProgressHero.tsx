@@ -4,6 +4,7 @@ import { EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import TierBadge from "./TierBadge";
+import EodResumen from "./EodResumen";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
@@ -447,6 +448,11 @@ export default function AgentProgressHero({
             </span>
           </p>
         )}
+
+        {/* ================= EoD RESUMEN ================= */}
+        <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
+          <EodResumen member={member} />
+        </div>
       </div>
 
 
