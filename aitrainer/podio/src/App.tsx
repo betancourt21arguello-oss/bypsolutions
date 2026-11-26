@@ -649,15 +649,15 @@ export default function App() {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Volver al podio
                 </button>
-<section>
+                <section>
+                  <EodResumen member={targetAgent} />
+                </section>
+                <section>
                   <AgentProgressHero
                     member={targetAgent}
                     referralStats={referralStats}
                     onCelebrate={celebrate}
                   />
-                </section>
-                <section>
-                  <EodResumen member={targetAgent} />
                 </section>
                 <section>
                   <NextUnlockModule member={targetAgent} />
