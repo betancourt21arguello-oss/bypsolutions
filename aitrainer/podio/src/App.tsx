@@ -657,10 +657,10 @@ export default function App() {
                   />
                 </section>
                 <section>
-                  <NextUnlockModule member={targetAgent} />
+                  <EodResumen member={targetAgent} />
                 </section>
                 <section>
-                  <EodResumen member={targetAgent} />
+                  <NextUnlockModule member={targetAgent} />
                 </section>
 {/* REFERIDOS DE ESTE AGENTE */}
                 <section>
