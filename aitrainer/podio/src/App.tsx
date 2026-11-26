@@ -657,7 +657,13 @@ export default function App() {
                   />
                 </section>
                 <section>
+                  <RachaResumen members={[targetAgent]} />
+                </section>
+                <section>
                   <EodResumen member={targetAgent} />
+                </section>
+                <section>
+                  <HistorialRachasGrid members={[targetAgent]} />
                 </section>
                 <section>
                   <NextUnlockModule member={targetAgent} />
