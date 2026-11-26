@@ -422,6 +422,60 @@ export interface CalidadFicha {
   tendencia: string | null;
 }
 
+/** Resumen de produccion de una ventana (dia/semana/mes) guardado en datos_qa. */
+export interface EodQaSummary {
+  sessions: number;
+  videos: number;
+  minutes: number;
+  approvedMinutes: number;
+  rejectedMinutes: number;
+  pendingMinutes: number;
+  approvedVideos: number;
+  rejectedVideos: number;
+  pendingVideos: number;
+  approvedCount: number;
+  rejectedCount: number;
+  pendingCount: number;
+  tasks: number;
+  flagged: number;
+}
+
+/** Metas personales del agente en el panel EoD (eod_metas_usuario). */
+export interface EodGoals {
+  daily: number;
+  weekly: number;
+  monthly: number;
+  usar_meta_personal: boolean;
+}
+
+/**
+ * Ultimo snapshot EoD de un agente (RPC get_podio_eod).
+ * `datos_qa` guarda los resumenes diario/semanal/mensual calculados por el
+ * Worker; las columnas planas son el resumen del dia.
+ */
+export interface EodSnapshot {
+  fecha: string;
+  created_at: string;
+  email_minute: string;
+  agente_nombre: string | null;
+  estado_aprobado_hoy: string;
+  minutos_grabados: number;
+  videos_subidos: number;
+  sesiones_grabadas: number;
+  tareas_distintas: number;
+  marcados_rechazados: number;
+  datos_qa: {
+    source?: string;
+    windows?: Record<string, { start: string; end: string }>;
+    daily?: EodQaSummary;
+    weekly?: EodQaSummary;
+    monthly?: EodQaSummary;
+    orgs?: string[];
+    debug?: unknown[];
+  } | null;
+  goals?: EodGoals | null;
+}
+
 export interface RachaInfo {
   /** ¿Cumple la meta semanal HOY? Es visual: NO define la tarifa (ver utils/tarifas.ts). */
   enRacha: boolean;

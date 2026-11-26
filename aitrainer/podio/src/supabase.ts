@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   AjusteManual,
   CalidadFicha,
+  EodSnapshot,
   EquipoMember,
   PagoOverride,
   PodioDiaRow,
@@ -452,3 +453,56 @@ export const fetchPagoOverridesFromSupabase = async (): Promise<
   }
   return map;
 };
+
+/**
+ * Ultimo reporte EoD guardado por el panel EoD (RPC get_podio_eod).
+ *
+ * La RPC resuelve el agente por nombre canonico y/o por los correos conocidos
+ * del roster fusionado (p_emails), porque `agente_nombre` puede venir NULL
+ * cuando el correo de Minute no coincide con equipo_empowerlink.email.
+ * Devuelve null si el agente aun no tiene reportes o si la RPC no existe.
+ */
+export const fetchEodFromSupabase = async (
+  nombre: string,
+  emails: string[] = []
+): Promise<EodSnapshot | null> => {
+  if (!supabase || !nombre) return null;
+
+  try {
+    const limpios = emails
+      .map((e) => String(e || "").trim().toLowerCase())
+      .filter(Boolean);
+    const { data, error } = await supabase.rpc("get_podio_eod", {
+      p_nombre: nombre,
+      p_emails: limpios,
+    });
+    if (error) {
+      console.warn("[podio] get_podio_eod no disponible:", error.message);
+      return null;
+    }
+    return unwrapEodSnapshot(data);
+  } catch (e) {
+    console.warn("[podio] no se pudo cargar el ultimo reporte EoD:", e);
+    return null;
+  }
+};
+
+/** La RPC devuelve un jsonb (objeto), a veces envuelto por PostgREST. */
+function unwrapEodSnapshot(data: unknown): EodSnapshot | null {
+  let value: unknown = data;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null;
+    value = value[0];
+  }
+  if (
+    value &&
+    typeof value === "object" &&
+    "get_podio_eod" in (value as Record<string, unknown>)
+  ) {
+    value = (value as Record<string, unknown>).get_podio_eod;
+    if (Array.isArray(value)) value = value[0];
+  }
+  if (!value || typeof value !== "object") return null;
+  const snap = value as EodSnapshot;
+  return snap.fecha ? snap : null;
+}

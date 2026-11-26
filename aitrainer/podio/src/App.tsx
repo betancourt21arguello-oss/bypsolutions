@@ -19,6 +19,7 @@ import { computeReferralStats, coincideReferidor } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
 import AgentProgressHero from "./components/AgentProgressHero";
 import NextUnlockModule from "./components/NextUnlockModule";
+import EodResumen from "./components/EodResumen";
 import ServiceWorkerUpdate from "./components/ServiceWorkerUpdate";
 const HallOfFame = lazy(() => import("./components/HallOfFame"));
 const CellWar = lazy(() => import("./components/CellWar"));
@@ -657,6 +658,9 @@ export default function App() {
                 </section>
                 <section>
                   <NextUnlockModule member={targetAgent} />
+                </section>
+                <section>
+                  <EodResumen member={targetAgent} />
                 </section>
 {/* REFERIDOS DE ESTE AGENTE */}
                 <section>
