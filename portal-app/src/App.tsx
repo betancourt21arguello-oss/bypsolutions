@@ -368,6 +368,8 @@ function tierNumeroDe(
   return 1;
 }
 
+const STOP_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'un', 'una']);
+
 function tokensSignificativos(nombre: string): string[] {
   return normalizarNombre(nombre)
     .split(/\s+/)
@@ -387,6 +389,7 @@ function parTier2(nombre: string): string | null {
     ['fihama', 'villarroel'],
     ['luis', 'diaz'],
     ['maria', 'villegas'],
+    ['maite', 'chacon'],
   ];
   for (const [a, b] of pares) {
     if (n.includes(a) && n.includes(b)) return `${a}:${b}`;
@@ -395,6 +398,7 @@ function parTier2(nombre: string): string | null {
 }
 
 function esMismaPersona(a: string, b: string): boolean {
+  if (normalizarNombre(a) === normalizarNombre(b)) return true;
   const pa = parTier2(a);
   const pb = parTier2(b);
   if (pa && pa === pb) return true;
