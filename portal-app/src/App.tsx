@@ -80,11 +80,11 @@ import {
   fetchRecruitsSinAprobar,
   aprobarReferido,
   rechazarReferido,
-  fetchPendientesTier2,
-  aprobarTier2,
-  rechazarTier2,
+  fetchPendientesTtai,
+  aprobarTtai,
+  rechazarTtai,
   type RecruitSinAprobar,
-  type PendienteTier2,
+  type PendienteTtai,
 } from './lib/supabaseClient';
 import {
   construirLoginHoy,
@@ -1454,11 +1454,8 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  const ttaiNombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
-  const tier2Nombres = new Set([...tier2ExclusionSet, ...ttaiNombres]);
-  const tier1SinTier2 = sorted.filter(
-    (m) => !tier2EquipoId(m) && !tier2Nombres.has(normalizarNombre(m.nombre)),
-  );
+  // OLD Tier 2 (TTAI) disabled: new tier 2 uses the same unified team as tier 1.
+  const tier1SinTier2 = sorted;
   const collapsedTier1SinTier2 = tier1SinTier2
     .filter((m) => !isSinSupervisor(m))
     .slice(0, PREVIEW_COUNT);
@@ -3226,7 +3223,7 @@ function toneFor(text: string): string {
 }
 
 function PendientesAprobar() {
-  const [rows, setRows] = useState<PendienteTier2[]>([]);
+  const [rows, setRows] = useState<PendienteTtai[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Record<string, 'aprobar' | 'eliminar' | undefined>>({});
   const [queued, setQueued] = useState<Record<string, boolean>>({});
@@ -3236,7 +3233,7 @@ function PendientesAprobar() {
     if (!silent) setLoading(true);
     setError('');
     try {
-      setRows(await fetchPendientesTier2());
+      setRows(await fetchPendientesTtai());
     } catch (e: any) {
       setError(friendlyNetworkMessage(e, 'Error al cargar pendientes'));
     } finally {
@@ -3266,10 +3263,10 @@ function PendientesAprobar() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [reload]);
 
-  const aprobar = async (row: PendienteTier2) => {
+  const aprobar = async (row: PendienteTtai) => {
     setBusy((prev) => ({ ...prev, [row.id]: 'aprobar' }));
     try {
-      const res = await aprobarTier2(row.id);
+      const res = await aprobarTtai(row.id);
       if (!res.ok) {
         alert(`No se pudo reencolar la activación: ${res.reason || res.error || 'error desconocido'}`);
       } else {
@@ -3292,11 +3289,11 @@ function PendientesAprobar() {
     }
   };
 
-  const eliminar = async (row: PendienteTier2) => {
+  const eliminar = async (row: PendienteTtai) => {
     if (!confirm(`¿Eliminar el registro de ${row.nombre || row.email || 'este candidato'}?`)) return;
     setBusy((prev) => ({ ...prev, [row.id]: 'eliminar' }));
     try {
-      const res = await rechazarTier2(row.id);
+      const res = await rechazarTtai(row.id);
       if (!res.ok) alert(`No se pudo eliminar: ${res.reason || 'error desconocido'}`);
       await reload(true);
     } finally {

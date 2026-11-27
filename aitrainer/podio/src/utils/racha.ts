@@ -150,3 +150,77 @@ export function normalizarNombre(nombre: string): string {
     .trim()
     .toLowerCase();
 }
+
+import { EquipoMember } from "../types";
+import { nombreVisible } from "./nombre";
+
+/**
+ * Deduplica miembros por nombre visible (canónico tras alias) o email.
+ * Si hay dos entradas para la misma persona (ej. alias en la BD),
+ * conserva la que tenga el nombre visible canónico (el que coincide con un alias).
+ */
+export function deduplicateMembers(members: EquipoMember[]): EquipoMember[] {
+  const porNombreVisible = new Map<string, EquipoMember>();
+  const porEmail = new Map<string, EquipoMember>();
+
+  for (const m of members) {
+    const visibleNombre = nombreVisible(m.nombre);
+    const normVisible = normalizarNombre(visibleNombre);
+    const email = String(m.email || "").trim().toLowerCase();
+
+    // Si ya existe por nombre visible normalizado, decidir cuál mantener
+    const existenteNombre = porNombreVisible.get(normVisible);
+    if (existenteNombre) {
+      const actualVisible = visibleNombre;
+      const existenteVisible = nombreVisible(existenteNombre.nombre);
+      // Preferir el que tenga nombre visible canónico (distinto del crudo)
+      // o el que tenga email si el otro no
+      const actualEsCanonico = actualVisible !== m.nombre.trim();
+      const existenteEsCanonico = existenteVisible !== existenteNombre.nombre.trim();
+      const actualTieneEmail = !!email;
+      const existenteTieneEmail = !!String(existenteNombre.email || "").trim();
+
+      if (
+        (actualEsCanonico && !existenteEsCanonico) ||
+        (actualTieneEmail && !existenteTieneEmail)
+      ) {
+        porNombreVisible.set(normVisible, m);
+      }
+      // Si ambos son canónicos o ambos no, mantener el primero
+    } else {
+      porNombreVisible.set(normVisible, m);
+    }
+
+    // También indexar por email si existe
+    if (email) {
+      const existenteEmail = porEmail.get(email);
+      if (!existenteEmail) {
+        porEmail.set(email, m);
+      }
+    }
+  }
+
+  // Unir los dos mapas, priorizando coincidencias por email
+  const vistos = new Set<string>();
+  const resultado: EquipoMember[] = [];
+
+  // Primero los que tienen email único
+  for (const m of porEmail.values()) {
+    const norm = normalizarNombre(nombreVisible(m.nombre));
+    if (!vistos.has(norm)) {
+      vistos.add(norm);
+      resultado.push(m);
+    }
+  }
+
+  // Luego los que solo tienen nombre
+  for (const m of porNombreVisible.values()) {
+    const norm = normalizarNombre(nombreVisible(m.nombre));
+    if (!vistos.has(norm)) {
+      vistos.add(norm);
+      resultado.push(m);
+    }
+  }
+
+  return resultado;
+}

@@ -25,6 +25,7 @@ scripts/firebaseai/qa/last-run.json
 scripts/firebaseai/qa/scraper.log
 scripts/firebaseai/qa/portal.log
 aitrainer/podio-empoweras/.env
+D:\crm byp solutions\portal-app\dist
 
 # Logs y estado de ejecucion local (los escribe la maquina que corre el scrape).
 logs/

@@ -368,9 +368,10 @@ export interface EmpowerlinkStatus {
 }
 
 // ============================================================
-// Tier 2: agentes todavía sin aprobar (sección Global)
+// TTAI (old Tier 2): agentes todavía sin aprobar (sección Global)
+// DB RPC/table names (pendientes_tier2_*, equipo_tier2) stay unchanged.
 // ============================================================
-export interface PendienteTier2 {
+export interface PendienteTtai {
   id: string;
   equipo_tier2_id: string;
   nombre: string | null;
@@ -389,16 +390,16 @@ export interface PendienteTier2 {
   aprobado_por: string | null;
 }
 
-export async function fetchPendientesTier2(): Promise<PendienteTier2[]> {
+export async function fetchPendientesTtai(): Promise<PendienteTtai[]> {
   const { data, error } = await supabase.rpc('pendientes_tier2_list');
   if (error) {
-    console.error('Error obteniendo pendientes Tier 2:', error);
+    console.error('Error obteniendo pendientes TTAI:', error);
     return [];
   }
-  return (data || []) as PendienteTier2[];
+  return (data || []) as PendienteTtai[];
 }
 
-export interface AprobarTier2Result {
+export interface AprobarTtaiResult {
   ok: boolean;
   estado?: string;
   already?: boolean;
@@ -406,19 +407,19 @@ export interface AprobarTier2Result {
   error?: string;
 }
 
-export async function aprobarTier2(pendingId: string): Promise<AprobarTier2Result> {
+export async function aprobarTtai(pendingId: string): Promise<AprobarTtaiResult> {
   const { data, error } = await supabase.rpc('tier2_solicitar_aprobacion', { p_id: pendingId });
   if (error) {
-    console.error('Error encolando aprobación Tier 2:', error.message || error);
+    console.error('Error encolando aprobación TTAI:', error.message || error);
     return { ok: false, reason: error.message || 'error_desconocido' };
   }
-  return (data as AprobarTier2Result) ?? { ok: false, reason: 'sin_respuesta' };
+  return (data as AprobarTtaiResult) ?? { ok: false, reason: 'sin_respuesta' };
 }
 
-export async function rechazarTier2(pendingId: string): Promise<{ ok: boolean; reason?: string }> {
+export async function rechazarTtai(pendingId: string): Promise<{ ok: boolean; reason?: string }> {
   const { data, error } = await supabase.rpc('pendientes_tier2_eliminar', { p_id: pendingId });
   if (error) {
-    console.error('Error eliminando Tier 2:', error.message || error);
+    console.error('Error eliminando TTAI:', error.message || error);
     return { ok: false, reason: error.message || 'error_desconocido' };
   }
   const payload = data as { ok?: boolean; error?: string } | null;

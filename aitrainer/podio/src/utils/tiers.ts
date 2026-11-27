@@ -98,7 +98,11 @@ function esTier2Forzado(nombre: string): boolean {
     // Tier 1 y solo se sumaban las de equipo_empowerlink (8.5h en vez de 11.21h).
     (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
     (n.includes("yoscary") && n.includes("mata")) ||
-    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata"))
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata")) ||
+    // Maite Lorena Chacon Macias: Tier 2 en BD (tiene email en equipo_tier2),
+    // el match por nombre falla porque tier 1 = "Maite Lorena Chacon Macias"
+    // y tier 2 = "Maite chacon". Forzar tier 2 para que prevalezca la paga Tier 2.
+    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias")))
   );
 }
 

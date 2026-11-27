@@ -1,11 +1,16 @@
 /**
  * ============================================================================
- * TTAI Partner Data API — Tier 2 colaboradores del supervisor (solo API)
+ * TTAI Partner Data API — OLD Tier 2 (renombrado a TTAI, DESACTIVADO)
  * ============================================================================
- * Lee el roster y las horas de los colaboradores Tier 2 directamente de la
+ * Este módulo corresponde al antiguo "Tier 2" (API de partners.trainthemai.com).
+ * Está DESACTIVADO: el nuevo Tier 2 usa la misma lógica/UI que el Tier 1.
+ * Se conserva para poder reactivarlo en el futuro (rehabilitar el hook
+ * `useTTAIEquipoTier2` en App.tsx).
+ *
+ * Lee el roster y las horas de los colaboradores TTAI directamente de la
  * API de partners.trainthemai.com usando TTAI_API_KEY.
  *
- * Solo se usa para Tier 2: el "estado" se mapea del campo `status` de la API
+ * El "estado" se mapea del campo `status` de la API
  * (Registered, Mixed, Pending, Approved, Held, Rejected, Not matched) y el
  * login de hoy se detecta con `uploads > 0` o `daily[].submitted_hours > 0`
  * de la fecha de hoy (Caracas).

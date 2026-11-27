@@ -21,6 +21,7 @@
  */
 
 import { supabase } from './supabaseClient';
+import { emitToast } from '../components/ToastHost';
 
 export type EmpowerlinkActionResult =
   | { type: 'success'; message: string }
@@ -193,7 +194,7 @@ export function showToast(message: string, type: 'success' | 'error' | 'info' = 
   if (typeof window !== 'undefined' && (window as any).__PORTAL_TOAST__) {
     (window as any).__PORTAL_TOAST__({ type, message });
   } else {
-    import('../components/ToastHost').then(({ emitToast }) => emitToast(message, type));
+    emitToast(message, type);
   }
 }
 

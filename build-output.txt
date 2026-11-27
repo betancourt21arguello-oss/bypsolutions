@@ -1,0 +1,173 @@
+﻿
+> crm-byp-solutions@2.0.0 build
+> vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.registro.config.ts && node scripts/copy-registro.js && vite build --config vite.ingreso.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && npm run build:quiz && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.informediario.config.ts && vite build --config vite.empresas.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js
+
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2263 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-DnFcOsfj.js
+[plugin vite:singlefile] Inlining: style-Dxbd9YWn.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m180.64 kB[22m[1m[22m
+[2mdist/[22m[32mindex.html            [39m[1m[2m957.37 kB[22m[1m[22m[2m │ gzip: 245.65 kB[22m
+[32m✓ built in 56.79s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2217 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: form-D76iVyTI.js
+[plugin vite:singlefile] Inlining: style-W5Yxz7lX.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m  180.64 kB[22m[1m[22m
+[2mdist/[22m[32mform.html             [39m[1m[2m3,395.69 kB[22m[1m[22m[2m │ gzip: 1,010.41 kB[22m
+[32m✓ built in 1m 2s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2048 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: apply-CPrGnDFW.js
+[plugin vite:singlefile] Inlining: style-DM8ii8BC.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+computing gzip size...
+[2mdist/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m  180.64 kB[22m[1m[22m
+[2mdist/[22m[32mapply.html            [39m[1m[2m1,325.84 kB[22m[1m[22m[2m │ gzip: 396.74 kB[22m
+[32m✓ built in 1m 1s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 1814 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: registro-DUBkxegy.js
+[plugin vite:singlefile] Inlining: style-DM8ii8BC.css
+computing gzip size...
+[2mdist/[22m[32mregistro.html  [39m[1m[2m592.59 kB[22m[1m[22m[2m │ gzip: 134.95 kB[22m
+[32m✓ built in 38.21s[39m
+copy-registro: moved dist/registro.html -> dist/aitrainer/registro/index.html
+copy-registro: copied favicon -> dist/aitrainer/registro/favicon.ico
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 76 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: ingreso-BXEPWaEN.js
+[plugin vite:singlefile] Inlining: style-D5H-VXuK.css
+[plugin vite:singlefile] NOTE: asset not inlined: favicon-DbiUoRr3.ico
+
+[fix-ingreso-html-output] dist/ingreso/ingreso.html -> dist/ingreso/index.html
+computing gzip size...
+[2mdist/ingreso/[22m[32mfavicon-DbiUoRr3.ico  [39m[1m[2m180.64 kB[22m[1m[22m
+[2mdist/ingreso/[22m[32mingreso.html          [39m[1m[2m672.08 kB[22m[1m[22m[2m │ gzip: 156.02 kB[22m
+[32m✓ built in 43.93s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 44 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/track/[22m[36mtrack.js                  [39m[1m[2m 22.99 kB[22m[1m[22m[2m │ gzip:  8.21 kB[22m
+[2mdist/track/[22m[36massets/index-5fZAOLQ3.js  [39m[1m[2m216.36 kB[22m[1m[22m[2m │ gzip: 56.71 kB[22m
+[32m✓ built in 10.61s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 475 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-DImYkFrP.js
+[plugin vite:singlefile] Inlining: style-Cy0qvXn3.css
+
+[fix-crm-html-output] moved CRM entry → D:\crm byp solutions\dist\aitrainer\crm\index.html
+computing gzip size...
+[2mdist/aitrainer/crm/[22m[32maitrainer/crm/index.html  [39m[1m[2m797.23 kB[22m[1m[22m[2m │ gzip: 196.03 kB[22m
+[32m✓ built in 58.74s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 2260 modules transformed.
+rendering chunks...
+
+[fix-crm-portal-html-output] moved CRM portal entry to dist/crm/portal/index.html
+computing gzip size...
+[2mdist/crm/portal/[22m[32mcrm-portal/index.html      [39m[1m[2m  0.57 kB[22m[1m[22m[2m │ gzip:   0.35 kB[22m
+[2mdist/crm/portal/[22m[35massets/index-CZboqk3V.css  [39m[1m[2m253.37 kB[22m[1m[22m[2m │ gzip:  32.00 kB[22m
+[2mdist/crm/portal/[22m[36massets/index-Od_PF9kp.js   [39m[1m[33m579.09 kB[39m[22m[2m │ gzip: 170.51 kB[22m
+[32m✓ built in 52.08s[39m
+node.exe : [33m
+At line:1 char:1
++ & "C:\nvm4w\nodejs/node.exe" "C:\nvm4w\nodejs/node_modules/npm/bin/np ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: 
+https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 1672 modules transformed.
+rendering chunks...
+computing gzip size...
+[2m../dist/portal-app/[22m[32mindex.html                 [39m[1m[2m  2.01 kB[22m[1m[22m[2m │ gzip:   0.73 kB[22m
+[2m../dist/portal-app/[22m[35massets/index-CHLIS4EU.css  [39m[1m[2m335.52 kB[22m[1m[22m[2m │ gzip:  49.57 kB[22m
+[2m../dist/portal-app/[22m[36massets/index-CZGxdo1w.js   [39m[1m[33m803.30 kB[39m[22m[2m │ gzip: 225.96 kB[22m
+[33m
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: 
+https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 44.27s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+[32m✓[39m 84 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-D-01u0KF.js
+[plugin vite:singlefile] Inlining: style-NGb3xHOd.css
+
+[fix-recruitment-admin-html-output] moved admin entry to dist/aitrainer/recruitment-admin/index.html
+computing gzip size...
+[2mdist/aitrainer/recruitment-admin/[22m[32maitrainer/recruitment-admin/index.html  [39m[1m[2m689.30 kB[22m[1m[22m[2m │ gzip: 158.04 kB[22m
+[32m✓ built in 31.21s[39m
+[36mvite v7.3.6 [32mbuilding client environment for production...[36m[39m
+[33m
+Unable to parse HTML; parse5 error code disallowed-content-in-noscript-in-head
+ at D:/crm byp solutions/aitrainer/entrena-la-ia-hoy/index.html:48:8
+49 |          height="1"
+50 |          width="1"
+51 |          src="https://www.facebook.com/tr?id=1759633331739589&ev=PageView&noscript=1"
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+52 |      /></noscript>
+   |  ^^^^^^^^^^^^^^^^^
+53 |      <!-- End Facebook Pixel Code -->
+   |  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+54 |    </head>
+   |  ^^^[39m
+transforming...
+[32m✓[39m 83 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-D7D0lTBd.js
+[plugin vite:singlefile] Inlining: style-DI9SMrWo.css
+
+[fix-entrena-la-ia-hoy-html-output] moved entrena-la-ia-hoy entry to dist/aitrainer/entrena-la-ia-hoy/index.html
+computing gzip size...
+[2mdist/aitrainer/entrena-la-ia-hoy/[22m[32maitrainer/entrena-la-ia-hoy/index.html  [39m[1m[2m727.99 kB[22m[1m[22m[2m │ gzip: 170.78 kB[22m
+[32m✓ built in 34.75s[39m
+
+> crm-byp-solutions@2.0.0 build:quiz
+> npm --prefix aitrainer/quiz install && npm --prefix aitrainer/quiz run build
+

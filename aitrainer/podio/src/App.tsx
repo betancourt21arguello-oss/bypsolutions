@@ -36,7 +36,7 @@ import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap } from "./utils/rachaDaily";
-import { normalizarNombre } from "./utils/racha";
+import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
@@ -221,10 +221,13 @@ export default function App() {
         const extra = getEmailsAdicionales(m.nombre);
         return extra.length > 0 ? { ...m, emails: extra } : m;
       });
+      // Deduplicar por nombre normalizado/email para fusionar alias en la BD
+      // (ej. "Maite chacon" + "Maite Lorena Chacon Macias" → una sola ficha).
+      const deduplicated = deduplicateMembers(unifiedWithEmails);
       // TTAI ya viene de Supabase (roster + clips rechazados). El navegador no
       // llama la API: la Edge Function tier2-partner sincroniza cada hora.
       const unifiedWithTtapi = attachTtapiFromData(
-        unifiedWithEmails,
+        deduplicated,
         ttaiContributors,
         ttaiRejected,
         tier2DailyRows
