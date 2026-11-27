@@ -12,67 +12,87 @@ import {
 import type { EmpresaEodRow } from "../types";
 import { META_DIARIA, META_SEMANAL, TARIFA_EMPRESA } from "../types";
 
-interface AgentDay {
+interface DeviceDay {
   validas: number;
   grabadas: number;
   rechazadas: number;
   estado: string | null;
 }
 
-interface Agent {
-  key: string;
+interface Cuenta {
   nombre: string;
-  empresa: string;
+  email: string;
+  modo: string;
+}
+
+interface Device {
+  key: string;
+  telefono: string;
+  empresas: string[];
   modo: string;
   supervisor: string;
-  emails: string[];
-  days: Map<string, AgentDay>;
+  cuentas: Cuenta[];
+  days: Map<string, DeviceDay>;
 }
 
 type EstadoSemana = "cumple" | "riesgo" | "incumple" | "sin_reporte";
 
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
-function buildAgents(rows: EmpresaEodRow[]): Agent[] {
-  const map = new Map<string, Agent>();
+/**
+ * Agrupa las filas por TELEFONO (dispositivo). Varias cuentas que comparten
+ * telefono se fusionan en un solo dispositivo: sus horas se SUMAN y el
+ * telefono debe producir 3 h/dia entre todas. Una cuenta sin telefono es su
+ * propio dispositivo (1 cuenta = 1 telefono).
+ */
+function buildDevices(rows: EmpresaEodRow[]): Device[] {
+  const map = new Map<string, Device>();
 
   for (const row of rows) {
-    const nombre = (row.podio_agent || row.minute_email || "Sin nombre").trim();
-    const key = nombre.toLowerCase();
-    let agent = map.get(key);
-    if (!agent) {
-      agent = {
+    const telefono = (row.telefono || "").trim();
+    const key = telefono
+      ? `tel:${telefono.toLowerCase()}`
+      : `solo:${(row.minute_email || "").toLowerCase()}`;
+    const nombreCuenta = (row.podio_agent || row.minute_email || "Sin nombre").trim();
+
+    let device = map.get(key);
+    if (!device) {
+      device = {
         key,
-        nombre,
-        empresa: "",
+        telefono: telefono || nombreCuenta,
+        empresas: [],
         modo: "",
         supervisor: "",
-        emails: [],
+        cuentas: [],
         days: new Map(),
       };
-      map.set(key, agent);
+      map.set(key, device);
     }
 
-    if (row.empresa && !agent.empresa) agent.empresa = row.empresa;
-    if (row.supervisor_nombre && !agent.supervisor) agent.supervisor = row.supervisor_nombre;
+    if (row.empresa && !device.empresas.includes(row.empresa)) {
+      device.empresas.push(row.empresa);
+    }
+    if (row.supervisor_nombre && !device.supervisor) {
+      device.supervisor = row.supervisor_nombre;
+    }
 
     const modo = (row.empresa_modo || "").toLowerCase();
-    if (modo.includes("comodato")) agent.modo = "empresa-comodato";
-    else if (!agent.modo && modo.includes("propio")) agent.modo = "empresa-propio";
+    if (modo.includes("comodato")) device.modo = "empresa-comodato";
+    else if (!device.modo && modo.includes("propio")) device.modo = "empresa-propio";
 
-    if (row.minute_email && !agent.emails.includes(row.minute_email)) {
-      agent.emails.push(row.minute_email);
+    if (row.minute_email && !device.cuentas.some((c) => c.email === row.minute_email)) {
+      device.cuentas.push({ nombre: nombreCuenta, email: row.minute_email, modo });
     }
 
     if (row.fecha) {
       const validas = num(row.horas_validas);
       const grabadas = num(row.horas_grabadas);
       const rechazadas = num(row.horas_rechazadas);
-      const prev = agent.days.get(row.fecha);
-      agent.days.set(row.fecha, {
-        validas: prev ? Math.max(prev.validas, validas) : validas,
-        grabadas: prev ? Math.max(prev.grabadas, grabadas) : grabadas,
-        rechazadas: prev ? Math.max(prev.rechazadas, rechazadas) : rechazadas,
+      const prev = device.days.get(row.fecha);
+      device.days.set(row.fecha, {
+        validas: prev ? prev.validas + validas : validas,
+        grabadas: prev ? prev.grabadas + grabadas : grabadas,
+        rechazadas: prev ? prev.rechazadas + rechazadas : rechazadas,
         estado: prev?.estado ?? row.estado ?? null,
       });
     }
@@ -81,11 +101,11 @@ function buildAgents(rows: EmpresaEodRow[]): Agent[] {
   return [...map.values()];
 }
 
-function totalSemana(agent: Agent, inicio: string): { total: number; dias: number } {
+function totalSemana(device: Device, inicio: string): { total: number; dias: number } {
   let total = 0;
   let dias = 0;
   for (let i = 0; i < 7; i++) {
-    const day = agent.days.get(addDays(inicio, i));
+    const day = device.days.get(addDays(inicio, i));
     if (day) {
       total += day.validas;
       dias++;
@@ -208,21 +228,22 @@ export default function EodEmpresasPanel() {
     };
   }, [domingoActual]);
 
-  const agentes = useMemo(() => (raw ? buildAgents(raw) : []), [raw]);
+  const devices = useMemo(() => (raw ? buildDevices(raw) : []), [raw]);
   const esSemanaActual = semana === domingoActual;
 
   const resumen = useMemo(() => {
-    const calculados = agentes.map((agent) => {
-      const { total, dias } = totalSemana(agent, semana);
+    const calculados = devices.map((device) => {
+      const { total, dias } = totalSemana(device, semana);
       const estado = estadoSemana(total, dias, esSemanaActual);
-      const hoyHoras = agent.days.get(hoy)?.validas ?? 0;
-      return { agent, total, dias, estado, hoyHoras };
+      const hoyHoras = device.days.get(hoy)?.validas ?? 0;
+      return { device, total, dias, estado, hoyHoras };
     });
 
     const cumplen = calculados.filter((a) => a.estado === "cumple").length;
     const riesgo = calculados.filter((a) => a.estado === "riesgo" || a.estado === "incumple").length;
-    const sinReporteHoy = calculados.filter((a) => !a.agent.days.has(hoy)).length;
+    const sinReporteHoy = calculados.filter((a) => !a.device.days.has(hoy)).length;
     const horasSemana = calculados.reduce((s, a) => s + a.total, 0);
+    const cuentas = devices.reduce((s, d) => s + d.cuentas.length, 0);
 
     const prioridad: Record<EstadoSemana, number> = {
       incumple: 0,
@@ -245,9 +266,38 @@ export default function EodEmpresasPanel() {
       riesgo,
       sinReporteHoy,
       horasSemana,
+      cuentas,
       pagoSemana: horasSemana * TARIFA_EMPRESA,
     };
-  }, [agentes, semana, esSemanaActual, hoy]);
+  }, [devices, semana, esSemanaActual, hoy]);
+
+  /** Resumen por empresa: meta = 3 h x telefono, producido = suma de telefonos. */
+  const empresas = useMemo(() => {
+    const mapa = new Map<string, { nombre: string; telefonos: Set<string>; total: number; hoy: number }>();
+    for (const { device, total, hoyHoras } of resumen.calculados) {
+      for (const nombre of device.empresas.length ? device.empresas : ["Sin empresa"]) {
+        let e = mapa.get(nombre);
+        if (!e) {
+          e = { nombre, telefonos: new Set(), total: 0, hoy: 0 };
+          mapa.set(nombre, e);
+        }
+        e.telefonos.add(device.key);
+        e.total += total;
+        e.hoy += hoyHoras;
+      }
+    }
+    return [...mapa.values()]
+      .map((e) => ({
+        nombre: e.nombre,
+        telefonos: e.telefonos.size,
+        metaDiaria: e.telefonos.size * META_DIARIA,
+        metaSemanal: e.telefonos.size * META_SEMANAL,
+        total: e.total,
+        hoy: e.hoy,
+        cumpleHoy: e.hoy >= e.telefonos.size * META_DIARIA,
+      }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }, [resumen.calculados]);
 
   const alertas = useMemo(
     () =>
@@ -287,10 +337,11 @@ export default function EodEmpresasPanel() {
             Empresas · Seguimiento EoD
           </p>
           <h1 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">
-            Cumplimiento de meta
+            Cumplimiento por teléfono
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Mínimo 3 h/día o 15 h/semana (domingo a domingo) · {formatoUsd(TARIFA_EMPRESA)} por hora válida
+            Mínimo 3 h/día o 15 h/semana por teléfono (domingo a domingo) · {formatoUsd(TARIFA_EMPRESA)} por hora válida.
+            Cuentas que comparten teléfono suman horas.
           </p>
         </div>
 
@@ -314,8 +365,9 @@ export default function EodEmpresasPanel() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Asesores</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">{agentes.length}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Teléfonos</p>
+          <p className="mt-1 text-xl font-bold text-slate-900">{devices.length}</p>
+          <p className="text-[10px] text-slate-400">{resumen.cuentas} cuentas</p>
         </div>
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 shadow-sm">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Cumplen</p>
@@ -339,19 +391,56 @@ export default function EodEmpresasPanel() {
         </div>
       </div>
 
+      {empresas.length > 0 ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {empresas.map((e) => (
+            <div key={e.nombre} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-bold text-slate-900">{e.nombre}</p>
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                  <PhoneIcon />
+                  {e.telefonos} tel.
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Meta {formatoHoras(e.metaDiaria)}/día · {formatoHoras(e.metaSemanal)}/semana
+              </p>
+              <div className="mt-3 flex items-baseline justify-between text-[11px]">
+                <span className="text-slate-500">Hoy</span>
+                <b className={`tabular-nums ${e.cumpleHoy ? "text-emerald-700" : "text-amber-700"}`}>
+                  {formatoHoras(e.hoy)} / {formatoHoras(e.metaDiaria)}
+                </b>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full ${e.cumpleHoy ? "bg-emerald-500" : e.hoy > 0 ? "bg-amber-400" : "bg-slate-300"}`}
+                  style={{ width: `${Math.min(100, (e.hoy / (e.metaDiaria || 1)) * 100)}%` }}
+                />
+              </div>
+              <div className="mt-2 flex items-baseline justify-between text-[11px]">
+                <span className="text-slate-500">Semana</span>
+                <b className="tabular-nums text-slate-800">
+                  {formatoHoras(e.total)} / {formatoHoras(e.metaSemanal)}
+                </b>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {alertas.length > 0 ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-amber-900">
             <AlertIcon />
-            {alertas.length} asesores por debajo de la meta semanal
+            {alertas.length} teléfono{alertas.length === 1 ? "" : "s"} por debajo de la meta semanal
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             {alertas.slice(0, 10).map((a) => (
               <span
-                key={a.agent.key}
+                key={a.device.key}
                 className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-2.5 py-1 text-[11px] text-amber-800"
               >
-                <b className="font-semibold">{a.agent.nombre}</b>
+                <b className="font-semibold">{a.device.telefono}</b>
                 <span className="text-amber-600">faltan {formatoHoras(Math.max(0, META_SEMANAL - a.total))}</span>
               </span>
             ))}
@@ -363,7 +452,7 @@ export default function EodEmpresasPanel() {
       ) : (
         <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800">
           <CheckIcon />
-          Todos los asesores de empresa cumplen la meta semanal.
+          Todos los teléfonos de empresa cumplen la meta semanal.
         </div>
       )}
 
@@ -371,9 +460,9 @@ export default function EodEmpresasPanel() {
         <table className="w-full min-w-[980px] border-collapse text-left">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-              <th className="px-4 py-3 font-semibold">Asesor</th>
+              <th className="px-4 py-3 font-semibold">Teléfono / Cuentas</th>
               <th className="px-3 py-3 font-semibold">Empresa</th>
-              <th className="px-3 py-3 font-semibold">Teléfono</th>
+              <th className="px-3 py-3 font-semibold">Modalidad</th>
               {diasSemana.map((d, i) => (
                 <th key={d} className="px-2 py-3 text-center font-semibold">
                   {DIAS[i]}
@@ -390,34 +479,36 @@ export default function EodEmpresasPanel() {
             {resumen.ordenados.length === 0 ? (
               <tr>
                 <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-500">
-                  No hay asesores de empresa configurados.
+                  No hay teléfonos de empresa configurados.
                 </td>
               </tr>
             ) : (
-              resumen.ordenados.map(({ agent, total, dias, estado, hoyHoras }) => {
+              resumen.ordenados.map(({ device, total, dias, estado, hoyHoras }) => {
                 const ui = ESTADO_UI[estado];
                 return (
-                  <tr key={agent.key} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
+                  <tr key={device.key} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${ui.className}`}>
-                          {agent.nombre.slice(0, 1).toUpperCase()}
+                          <PhoneIcon className="h-4 w-4" />
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">{agent.nombre}</p>
-                          <p className="truncate text-[10px] text-slate-400">{agent.emails.join(" · ")}</p>
+                          <p className="truncate text-sm font-semibold text-slate-900">{device.telefono}</p>
+                          <p className="truncate text-[10px] text-slate-400">
+                            {device.cuentas.map((c) => c.nombre).join(" · ")}
+                          </p>
                         </div>
                       </div>
                     </td>
                     <td className="max-w-[160px] px-3 py-3">
-                      <p className="truncate text-xs font-medium text-slate-700">{agent.empresa || "—"}</p>
-                      <p className="truncate text-[10px] text-slate-400">{agent.supervisor || "Sin supervisor"}</p>
+                      <p className="truncate text-xs font-medium text-slate-700">{device.empresas.join(" · ") || "—"}</p>
+                      <p className="truncate text-[10px] text-slate-400">{device.supervisor || "Sin supervisor"}</p>
                     </td>
                     <td className="px-3 py-3">
-                      <TelefonoBadge modo={agent.modo} />
+                      <TelefonoBadge modo={device.modo} />
                     </td>
                     {diasSemana.map((d) => {
-                      const day = agent.days.get(d);
+                      const day = device.days.get(d);
                       const futuro = d > hoy;
                       const valor = day?.validas;
                       const ok = (valor ?? 0) >= META_DIARIA;
@@ -473,7 +564,8 @@ export default function EodEmpresasPanel() {
       </div>
 
       <p className="text-center text-[11px] text-slate-400">
-        Horas válidas = horas grabadas − horas rechazadas. El pago de la semana se calcula a{" "}
+        Horas válidas = horas grabadas − horas rechazadas. Cada teléfono debe producir {META_DIARIA} h/día
+        (la meta de la empresa es {META_DIARIA} h × sus teléfonos). El pago se calcula a{" "}
         {formatoUsd(TARIFA_EMPRESA)} por hora válida.
       </p>
     </section>

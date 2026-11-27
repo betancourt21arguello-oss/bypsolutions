@@ -97,6 +97,7 @@ export interface EmpresaEodRow {
   podio_agent: string | null;
   empresa: string | null;
   empresa_modo: string | null;
+  telefono: string | null;
   supervisor_nombre: string | null;
   fecha: string | null;
   horas_grabadas: number | null;

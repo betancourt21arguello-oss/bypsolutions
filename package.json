@@ -27,7 +27,7 @@
     "verify:tier2:live": "node scripts/_verify_tier2_live.mjs",
     "test:tier2": "node scripts/_test_tier2_pay.mjs && node scripts/_test_agreement_pdf.mjs && node scripts/_test_migration_tier2.mjs",
     "test:apply": "node scripts/_test_bridge.mjs && node scripts/_test_mark_empowerlink.mjs && node scripts/_test_cne_parser.mjs && node scripts/_test_portal_coach.mjs && node scripts/_test_contract_pdf.mjs && node scripts/_test_device_check.mjs",
-    "test:migration": "node scripts/_test_migration_file.mjs && node scripts/_test_migration_inactivados.mjs && node scripts/_test_migration_empresas_dashboard.mjs && node scripts/_test_migration_aprobar_referido.mjs && node scripts/_test_migration_tier2.mjs",
+    "test:migration": "node scripts/_test_migration_file.mjs && node scripts/_test_migration_inactivados.mjs && node scripts/_test_migration_empresas_dashboard.mjs && node scripts/_test_migration_eod_telefonos.mjs && node scripts/_test_asignar_juan_carlos_francisco.mjs && node scripts/_test_migration_aprobar_referido.mjs && node scripts/_test_migration_tier2.mjs",
     "test:migration:payment": "node scripts/_test_payment_methods.mjs",
     "test:migration:pago_equipo": "node scripts/_test_migration_pago_equipo.mjs",
     "test:portal:pagos": "node scripts/_test_pagos_panel.mjs",
