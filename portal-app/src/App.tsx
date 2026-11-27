@@ -316,6 +316,11 @@ interface EquipoMember {
   motivo_inactivacion: string | null;
   /** true para filas que vienen de equipo_tier2 (solo lectura en Global). */
   es_tier2?: boolean;
+  /**
+   * Nivel mensual asignado por rpc_asignar_niveles_mensual():
+   * oro = Tier 2, plata = Tier 1 (default), bronce = Tier 0.
+   */
+  nivel?: 'oro' | 'plata' | 'bronce' | null;
 }
 
 /**
@@ -327,6 +332,23 @@ function tier2EquipoId(member: Pick<EquipoMember, 'participante_id'>): string | 
   if (!id || !id.startsWith('t2:')) return null;
   const uuid = id.slice(3);
   return uuid || null;
+}
+
+/**
+ * Tier mostrado en "Mi equipo".
+ *   bronce -> Tier 0 · oro -> Tier 2 · plata -> Tier 1.
+ * Las filas vinculadas a equipo_tier2 (participante_id "t2:") tambien cuentan
+ * como Tier 2, igual que el merge Tier 1 + Tier 2 del podio. Sin nivel se
+ * asume plata (Tier 1), el default de la BD.
+ */
+function tierNumeroDe(
+  member: Pick<EquipoMember, 'nivel' | 'participante_id'>,
+): 0 | 1 | 2 {
+  const nivel = String(member.nivel || '').toLowerCase();
+  if (nivel === 'bronce') return 0;
+  if (nivel === 'oro') return 2;
+  if (tier2EquipoId(member)) return 2;
+  return 1;
 }
 
 const STOP_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'un', 'una']);
@@ -1454,17 +1476,50 @@ function EquipoPreview({
     return a.nombre.localeCompare(b.nombre);
   });
 
-  // OLD Tier 2 (TTAI) disabled: new tier 2 uses the same unified team as tier 1.
-  const tier1SinTier2 = sorted;
-  const collapsedTier1SinTier2 = tier1SinTier2
-    .filter((m) => !isSinSupervisor(m))
-    .slice(0, PREVIEW_COUNT);
-  const previewTier1SinTier2 = expanded
-    ? tier1SinTier2
-    : collapsedTier1SinTier2;
-  const hiddenCountSinTier2 = Math.max(
+  // Agrupa el equipo por tier segun el nivel mensual (oro/plata/bronce).
+  // El preview de cada seccion muestra hasta PREVIEW_COUNT miembros con
+  // supervisor; el resto queda detras del boton "Ver más".
+  const tier1Members = sorted.filter((m) => tierNumeroDe(m) === 1);
+  const tier2Members = sorted.filter((m) => tierNumeroDe(m) === 2);
+  const tier0Members = sorted.filter((m) => tierNumeroDe(m) === 0);
+
+  const previewDe = (members: EquipoMember[]) => {
+    if (expanded) return members;
+    const conSupervisor = members.filter((m) => !isSinSupervisor(m));
+    const base = conSupervisor.length > 0 ? conSupervisor : members;
+    return base.slice(0, PREVIEW_COUNT);
+  };
+
+  const tiers = [
+    {
+      key: 'tier1',
+      title: 'Equipo Tier 1',
+      subtitle: 'Nivel plata',
+      color: 'rose',
+      members: tier1Members,
+      preview: previewDe(tier1Members),
+    },
+    {
+      key: 'tier2',
+      title: 'Equipo Tier 2',
+      subtitle: 'Nivel oro',
+      color: 'violet',
+      members: tier2Members,
+      preview: previewDe(tier2Members),
+    },
+    {
+      key: 'tier0',
+      title: 'Equipo Tier 0',
+      subtitle: 'Nivel bronce',
+      color: 'amber',
+      members: tier0Members,
+      preview: previewDe(tier0Members),
+    },
+  ];
+
+  const hiddenCountSinTier2 = tiers.reduce(
+    (total, section) => total + Math.max(0, section.members.length - section.preview.length),
     0,
-    tier1SinTier2.length - collapsedTier1SinTier2.length,
   );
 
   const faltanPago = pagosOk
@@ -1563,23 +1618,21 @@ function EquipoPreview({
         />
       ) : (
         <div>
-          {[
-            { key: 'tier1', title: 'Equipo Tier 1', subtitle: '', members: previewTier1SinTier2, total: tier1SinTier2.length, color: 'rose' },
-          ].map((section) => (
+          {tiers.map((section) => (
             <div key={section.key} className="mb-4 last:mb-0">
               <div className="tier-section-header">
                 <span className={`tier-badge tier-badge-${section.color}`}>
                   {section.title}
                 </span>
                 {section.subtitle && <span className="tier-subtitle">{section.subtitle}</span>}
-                <span className="tier-count">{section.total}</span>
+                <span className="tier-count">{section.members.length}</span>
               </div>
-              {section.members.length === 0 ? (
+              {section.preview.length === 0 ? (
                 <p className="text-xs text-slate-500 px-1 py-2">
                   Sin miembros en {section.title}.
                 </p>
               ) : (
-                section.members.map((member, idx) => {
+                section.preview.map((member, idx) => {
             const hoy = loginMap.get(normalizarNombre(member.nombre));
             const pago = pagosMap.get(normalizarNombre(member.nombre));
             const sby = isStandby(member.nombre);

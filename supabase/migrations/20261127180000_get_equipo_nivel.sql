@@ -1,0 +1,135 @@
+-- ============================================================================
+-- Migration: exponer `nivel` en get_equipo() para separar Tier 0/1/2
+--
+-- La migracion 20261120000000 agrego equipo_empowerlink.nivel (oro = Tier 2,
+-- plata = Tier 1, bronce = Tier 0) pero get_equipo() todavia no lo devolvia,
+-- asi que el portal mostraba a todos bajo "Equipo Tier 1".
+--
+-- Ademas, las filas de equipo_tier2 sin fila Tier 1 se marcan como 'oro'
+-- (Tier 2). Las filas Tier 1 vinculadas a una cuenta Tier 2 conservan su
+-- nivel real.
+--
+-- Idempotente: se puede aplicar varias veces.
+-- ============================================================================
+
+DROP FUNCTION IF EXISTS public.get_equipo(text);
+
+CREATE FUNCTION public.get_equipo(p_supervisor_id text)
+RETURNS TABLE (
+  nombre                  text,
+  horas_aprobadas         text,
+  no_aprobadas            text,
+  supervisor              text,
+  flag                    text,
+  participante_id         text,
+  tiene_headmount         boolean,
+  estado                  text,
+  inactivados             boolean,
+  estado_devolucion_headmount text,
+  guia_devolucion_headmount text,
+  reingreso_recomendado   boolean,
+  comentario_reingreso    text,
+  motivo_inactivacion     text,
+  tiene_minute            boolean,
+  minute_status           text,
+  nivel                   text
+)
+LANGUAGE sql
+SECURITY DEFINER
+STABLE
+SET search_path = public
+AS $$
+  WITH mes_produccion AS (
+    SELECT *
+    FROM public.get_podio_mes()
+  ),
+  links AS (
+    SELECT
+      lower(btrim(l.podio_agent))    AS agent_key,
+      lower(btrim(l.tier2_email))    AS email_key,
+      l.created_at,
+      t.id                           AS tier2_id
+    FROM public.podio_roster_links l
+    LEFT JOIN public.equipo_tier2 t
+      ON lower(btrim(t.email)) = lower(btrim(l.tier2_email))
+     AND t.status = 'complete'
+     AND t.aprobacion_status = 'aprobado'
+  ),
+  links_agg AS (
+    SELECT
+      agent_key,
+      (array_agg(tier2_id ORDER BY created_at))[1] AS tier2_id
+    FROM links
+    GROUP BY agent_key
+  )
+  -- Tier 1: equipo_empowerlink del reclutador.
+  -- horas_aprobadas = produccion del mes corriente desde daily_podio.
+  SELECT
+    e.nombre,
+    coalesce(round(mp.horas_mes, 2), 0)::text AS horas_aprobadas,
+    e.no_aprobadas,
+    e.supervisor::text,
+    e.flag,
+    CASE WHEN la.agent_key IS NOT NULL THEN 't2:' || la.tier2_id ELSE e.participante_id::text END AS participante_id,
+    COALESCE(e.tiene_headmount, false),
+    e.estado,
+    COALESCE(e.inactivados, false),
+    e.estado_devolucion_headmount,
+    e.guia_devolucion_headmount,
+    e.reingreso_recomendado,
+    e.comentario_reingreso,
+    e.motivo_inactivacion,
+    false AS tiene_minute,
+    r.minute_status,
+    COALESCE(e.nivel, 'plata') AS nivel
+  FROM public.equipo_empowerlink e
+  LEFT JOIN public.recruits r
+    ON r.id::text = e.participante_id::text
+  LEFT JOIN mes_produccion mp
+    ON lower(btrim(e.nombre)) = lower(btrim(mp.nombre))
+  LEFT JOIN links_agg la
+    ON lower(btrim(e.nombre)) = la.agent_key
+  WHERE e.suppervisot_id::text = p_supervisor_id
+
+  UNION ALL
+
+  -- Tier 2 aprobado del reclutador NO vinculado a un Tier 1 (standalone).
+  -- Las cuentas vinculadas ya aparecen a traves de su fila Tier 1.
+  SELECT
+    coalesce(t.full_name, t.email) AS nombre,
+    coalesce(round(mp.horas_mes, 2), 0)::text AS horas_aprobadas,
+    t.no_aprobadas,
+    coalesce(r.full_name, NULLIF(t.reclutador_alias, ''), t.supervisor, '')::text AS supervisor,
+    t.flag,
+    't2:' || t.id::text AS participante_id,
+    COALESCE(t.headmount_propio, false) OR COALESCE(t.headmount_contract_signed, false) AS tiene_headmount,
+    NULL::text AS estado,
+    false AS inactivados,
+    NULL::text AS estado_devolucion_headmount,
+    NULL::text AS guia_devolucion_headmount,
+    NULL::boolean AS reingreso_recomendado,
+    NULL::text AS comentario_reingreso,
+    NULL::text AS motivo_inactivacion,
+    (mc.equipo_tier2_id IS NOT NULL) AS tiene_minute,
+    NULL::text AS minute_status,
+    'oro'::text AS nivel
+  FROM public.equipo_tier2 t
+  LEFT JOIN mes_produccion mp
+    ON lower(btrim(coalesce(t.full_name, t.email))) = lower(btrim(mp.nombre))
+  LEFT JOIN public.recruiters r ON r.id = t.recruiter_id
+  LEFT JOIN public.minute_credentials mc ON mc.equipo_tier2_id = t.id
+  WHERE t.status = 'complete'
+    AND t.aprobacion_status = 'aprobado'
+    AND t.recruiter_id::text = p_supervisor_id
+    AND NOT EXISTS (
+      -- Excluir cuentas Tier 2 vinculadas a un Tier 1 de este supervisor
+      SELECT 1
+      FROM public.podio_roster_links l2
+      JOIN public.equipo_empowerlink e2
+        ON lower(btrim(e2.nombre)) = lower(btrim(l2.podio_agent))
+      WHERE lower(btrim(l2.tier2_email)) = lower(btrim(t.email))
+        AND e2.suppervisot_id::text = p_supervisor_id
+    )
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_equipo(text) TO anon, authenticated;

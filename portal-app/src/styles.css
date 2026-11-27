@@ -796,6 +796,12 @@ html[data-theme="light"] .nav button.on { color: #fff; }
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+.tier-badge.tier-badge-amber {
+  background: linear-gradient(135deg, #D97706, #F59E0B);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
 .tier-subtitle {
   font-size: 11px;
   font-weight: 500;
