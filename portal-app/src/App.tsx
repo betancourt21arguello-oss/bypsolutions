@@ -105,7 +105,7 @@ import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
-import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai';
+// import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai'; // OLD Tier 2 API disabled, new tier 2 uses same logic as tier 1
 
 
 const BUILD_VERSION = '2026-11-09-v3.9.1';
@@ -1255,8 +1255,6 @@ function EquipoPreview({
   pagosMap,
   pagosOk,
   estadoMap,
-  ttaiFilas,
-  tier2ExclusionSet,
 }: {
   team: EquipoMember[];
   recruiterId: string;
@@ -1265,8 +1263,6 @@ function EquipoPreview({
   pagosMap: Map<string, EstadoPago>;
   pagosOk: boolean;
   estadoMap: Map<string, EstadoAgente | null>;
-  ttaiFilas: TTAIMember[];
-  tier2ExclusionSet: Set<string>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
@@ -2089,7 +2085,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [showDetail, setShowDetail] = useState<'sin100' | 'con100' | 'enRacha' | 'sinRacha' | 'sinLogin' | 'sinMeta' | null>(null);
-  const [showAllTier2, setShowAllTier2] = useState(false);
   const { leaders } = useLeaderboard();
   const {
     regularTeam,
@@ -2102,55 +2097,13 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     sin100Horas,
     con100Horas,
   } = useEquipoEmpowerlink(user.id);
-  const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
-  const [tier2ExclusionSet, setTier2ExclusionSet] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    const fetchTier2Exclusion = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('equipo_tier2')
-          .select('full_name, email')
-          .eq('status', 'complete')
-          .eq('aprobacion_status', 'aprobado');
-        if (error) throw error;
-        const nombres = new Set<string>();
-        for (const r of (data || [])) {
-          const nm = normalizarNombre(r.full_name);
-          const em = normalizarNombre(r.email);
-          if (nm) nombres.add(nm);
-          if (em) nombres.add(em);
-        }
-        setTier2ExclusionSet(nombres);
-      } catch (e) {
-        // Fallback 1: sin filtro de recruiter_id ni estado (por si RLS bloquea)
-        try {
-          const { data: data2, error: error2 } = await supabase
-            .from('equipo_tier2')
-            .select('full_name, email');
-          if (error2) throw error2;
-          const nombres = new Set<string>();
-          for (const r of (data2 || [])) {
-            const nm = normalizarNombre(r.full_name);
-            const em = normalizarNombre(r.email);
-            if (nm) nombres.add(nm);
-            if (em) nombres.add(em);
-          }
-          setTier2ExclusionSet(nombres);
-        } catch (e2) {
-          console.warn('[tier2] no se pudo cargar lista de exclusión:', e2);
-        }
-      }
-    };
-    void fetchTier2Exclusion();
-  }, []);
-
-  /** "Mi equipo" solo Tier 1: excluye filas Tier 2 (participante_id "t2:<uuid>" o nombre/email en equipo_tier2). */
-  const ttaiNombres = new Set(ttaiFilas.map((m) => normalizarNombre(m.nombre)));
-  const tier2Nombres = new Set([...tier2ExclusionSet, ...ttaiNombres]);
-  const activeTier1Team = activeRegularTeam.filter(
-    (m) => !tier2EquipoId(m) && !tier2Nombres.has(normalizarNombre(m.nombre)),
-  );
+  // OLD Tier 2 API removed, new Tier 2 uses same team logic as Tier 1
+  // const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
+  const ttaiFilas: TTAIMember[] = [];
+  const ttaiLoading = false;
+  const ttaiError = null;
+  const tier2Nombres = new Set<string>();
+  const activeTier1Team = activeRegularTeam;
   // ASESORES COMERCIALES ASIGNADOS: filas de podio_comercios con supervisor
   // asignado en podio_comercios_asignado (solo las que tienen supervisor). No
   // son los placeholders "Asesor Comercial NNN" de get_equipo.
@@ -3084,131 +3037,15 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       )}
 
       <EquipoPreview
-        team={activeTier1Team}
+        team={activeRegularTeam}
         recruiterId={user.id}
         onReloadTeam={reloadTeam}
         loginMap={loginMap}
         pagosMap={pagosMap}
         pagosOk={pagos.ok}
         estadoMap={estadoMap}
-        ttaiFilas={ttaiFilas}
-        tier2ExclusionSet={tier2ExclusionSet}
-      />
-
-      {/* ── Tier 2 (TTAI API + equipo_tier2 de Supabase) ── */}
-      {!ttaiLoading && (ttaiFilas.length > 0 || tier2ExclusionSet.size > 0) && (() => {
-        const tier2Visible = showAllTier2 ? ttaiFilas : ttaiFilas.slice(0, 5);
-        const tier2HiddenCount = Math.max(0, ttaiFilas.length - 5);
-        return (
-          <div className="panel glass" style={{ marginTop: 16 }}>
-            <div className="tier-section-header" style={{ marginBottom: 12 }}>
-              <span className="tier-badge">Tier 2</span>
-              {ttaiFilas.length > 0 && (
-                <span className="tier-count">{ttaiFilas.length}</span>
-              )}
-            </div>
-            {ttaiError && (
-              <p className="text-xs text-rose-600" style={{ marginBottom: 8 }}>{ttaiError}</p>
-            )}
-            <div className="space-y-2">
-              {tier2Visible.map((m: TTAIMember) => {
-                const pago = pagosMapT2.get(normalizarNombre(m.nombre));
-                const faltaPago = Boolean(pago?.falta);
-                return (
-                <div key={m.email} className="lead">
-                  <a
-                    href={podioUrl(m.nombre)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block"
-                    title={`Abrir podio de ${nombreVisible(m.nombre)}`}
-                  >
-                    <div className={`av2 ${'a'}`}>{inicialesNombre(m.nombre)}</div>
-                    <div className="meta">
-                      <b>{nombreVisible(m.nombre)}</b>
-                      <span>{m.email}</span>
-                    </div>
-                    <div className="lead-chips">
-                      <span
-                        className={`chip ${
-                          m.status.toLowerCase() === 'aprobado'
-                            ? 'green'
-                            : m.status.toLowerCase() === 'registrado' ||
-                              m.status.toLowerCase() === 'pendiente'
-                              ? 'slate'
-                              : m.status.toLowerCase() === 'rechazado' ||
-                                m.status.toLowerCase() === 'retenido'
-                                ? 'rose'
-                                : 'blue'
-                        }`}
-                        title={`Status: ${m.status}`}
-                      >
-                        Status: {m.status}
-                      </span>
-                      <span
-                        className={`chip ${
-                          m.tiene_login_hoy ? 'green' : 'rose'
-                        }`}
-                        title={`Login hoy: ${m.horas_hoy.toFixed(1)} h`}
-                      >
-                        {m.tiene_login_hoy ? 'Login hoy' : 'Sin login'}
-                      </span>
-                      <span className="chip blue">
-                        {m.horas_aprobadas.toFixed(2)} h aceptadas
-                      </span>
-                      {m.horas_pendientes > 0 && (
-                        <span className="chip amber">
-                          {m.horas_pendientes.toFixed(2)} h pendientes
-                        </span>
-                      )}
-                      {m.horas_rechazadas > 0 && (
-                        <span className="chip rose">
-                          {m.horas_rechazadas.toFixed(2)} h rechazadas
-                        </span>
-                      )}
-                      <span className="chip slate">
-                        Calidad {m.calidad?.toFixed(1) ?? '—'}
-                      </span>
-                      {faltaPago && pago?.link && (
-                        <a
-                          href={pago.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="chip rose no-underline"
-                          title={`Faltan datos de pago de ${nombreVisible(m.nombre)}`}
-                        >
-                          Faltan datos de pago
-                        </a>
-                      )}
-                    </div>
-                  </a>
-                </div>
-              );
-            })}
-              {ttaiFilas.length === 0 && tier2ExclusionSet.size > 0 && (
-                <div className="text-xs text-slate-500 px-1 py-2">
-                  Sin datos de TTAI disponibles para este reclutador.
-                </div>
-              )}
-              {tier2HiddenCount > 0 && (
-                <div className="flex justify-center mt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllTier2((v) => !v)}
-                    className="text-xs font-semibold px-4 py-2 rounded-lg bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 transition-colors"
-                    aria-expanded={showAllTier2}
-                    aria-label={showAllTier2 ? 'Ver menos agentes Tier 2' : `Ver más agentes Tier 2 (${tier2HiddenCount})`}
-                  >
-                    {showAllTier2 ? 'Ver menos' : 'Ver más'}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-      })()}
-      <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
+       />
+       <CalidadEmpowerlinkPreview recruiterId={user.id} role={role} />
       <TopRecruitersPreview leaders={leaders} currentUserId={user.id} />
 
        {asesoresAsignados.length > 0 && (
