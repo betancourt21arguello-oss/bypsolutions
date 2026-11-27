@@ -38,6 +38,11 @@ const ALIASES: Alias[] = [
     visible: "Maria Del Valle Villegas De Torin",
     coincide: (t) => t.includes("maria") && t.includes("villegas"),
   },
+  {
+    // "Maite chacon" -> URL canonica completa.
+    visible: "Maite Lorena Chacon Macias",
+    coincide: (t) => t.includes("maite") && t.includes("chacon"),
+  },
 ];
 
 function sinAcentos(valor: string): string {
