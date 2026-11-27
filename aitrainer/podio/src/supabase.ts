@@ -61,10 +61,12 @@ export const fetchMembersFromSupabase = async (): Promise<EquipoMember[]> => {
     const { data, error } = await supabase.rpc("get_podio_equipo");
 
     if (error) throw error;
-    return ((data || []) as EquipoMember[]).map((m) => ({
-      ...m,
-      tier: m.tier ?? 1,
-    }));
+    return ((data || []) as EquipoMember[])
+      .filter((m) => !/barbara.*mata.*lanza|carolina.*mata.*lanza/i.test(String(m.nombre || "")))
+      .map((m) => ({
+        ...m,
+        tier: m.tier ?? 1,
+      }));
   } catch (e) {
     console.warn("[podio] get_podio_equipo falló, devolviendo lista vacía:", e);
     return [];

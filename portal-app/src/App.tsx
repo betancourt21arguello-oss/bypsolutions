@@ -410,7 +410,7 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     try {
       const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
       if (error) throw error;
-      setTeam(deduplicarMiembros((data || []) as EquipoMember[]));
+      setTeam(deduplicarMiembros(((data || []) as EquipoMember[]).filter((m) => !/barbara.*mata.*lanza|carolina.*mata.*lanza/i.test(String(m.nombre || "")))));
     } catch (err: any) {
       setError(err.message || 'Error al cargar equipo');
     } finally {
@@ -767,7 +767,7 @@ function useEquipoGlobal() {
     try {
       const { data, error } = await supabase.rpc('get_equipo_global');
       if (error) throw error;
-      setTeam(deduplicarMiembros((data || []) as EquipoMemberGlobal[]));
+      setTeam(deduplicarMiembros(((data || []) as EquipoMemberGlobal[]).filter((m) => !/barbara.*mata.*lanza|carolina.*mata.*lanza/i.test(String(m.nombre || "")))));
     } catch (e: any) {
       setError(friendlyNetworkMessage(e, 'Error al cargar equipo global'));
     } finally {
