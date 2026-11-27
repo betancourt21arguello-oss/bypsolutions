@@ -1303,6 +1303,90 @@ export async function onRequest(context) {
         prefer: "resolution=merge-duplicates",
       });
 
+      // 10. Backfill: snapshot diario para fechas anteriores en el rango de
+      //     sesiones consultadas. Hoy ya se guardo arriba; esto cubre los dias
+      //     previos para que get_empresas_eod / @aitrainer/empresas/ tenga
+      //     historico completo de horas por dia, no solo el dia del checkout.
+      const filasBackfill = [];
+      const startYmd = veYmd(fetchStart);
+      const hoyVe = veYmd(now);
+      const estadoHoy = (w) =>
+        w.rejectedCount > 0
+          ? "rechazado"
+          : w.approvedCount > 0 && w.pendingCount === 0
+          ? "aprobado"
+          : w.sessions > 0
+          ? "pendiente"
+          : "sin actividad";
+      let cursorYmd = startYmd;
+      while (cursorYmd < hoyVe) {
+        const parts = cursorYmd.split("-").map(Number);
+        const dStart = veWallToDate(parts[0], parts[1], parts[2], 0, 0, 0);
+        const dEnd = new Date(dStart.getTime() + 86400000);
+        const wd = summarize(sessions, dStart, dEnd);
+        filasBackfill.push({
+          fecha: cursorYmd,
+          email_minute: email,
+          minutos_grabados: Math.round(wd.minutes),
+          minutos_grabados_exactos: round2(wd.minutes),
+          minutos_rechazados: round2(wd.rejectedMinutes),
+          videos_subidos: wd.videos,
+          sesiones_grabadas: wd.sessions,
+          tareas_distintas: wd.tasks,
+          marcados_rechazados: wd.rejectedCount,
+          estado_aprobado_hoy: estadoHoy(wd),
+          empresa_modo: empresaModo || undefined,
+          empresa: empresaNombre || undefined,
+          horas_grabadas: round2(wd.minutes / 60),
+          horas_pagables_semana: weeklyHours,
+          horas_pagables_mes: monthlyHours,
+          horas_rechazadas_semana: round2(weekly.rejectedMinutes / 60),
+          horas_rechazadas_mes: round2(monthly.rejectedMinutes / 60),
+          metas: {
+            daily: goals.daily,
+            weekly: goals.weekly,
+            monthly: goals.monthly,
+            usar_meta_personal: goals.usar_meta_personal,
+          },
+          carrera: career,
+          fuente: "minute-api",
+          updated_at: new Date().toISOString(),
+          agente_nombre:
+            agenteNombre || (career && career.podio_name) || undefined,
+          agente_id: agenteId || undefined,
+          participante_id: participanteId || undefined,
+          supervisor: supervisor || undefined,
+          datos_qa: {
+            source: "minute-api",
+            windows: {
+              day: { start: dStart.toISOString(), end: dEnd.toISOString() },
+              week: { start: week.start.toISOString(), end: week.end.toISOString() },
+              month: { start: month.start.toISOString(), end: month.end.toISOString() },
+            },
+            daily: wd,
+            weekly,
+            monthly,
+            flags_enriched: flagsEnriched,
+          },
+        });
+        const nextDate = new Date(dEnd.getTime());
+        const pNext = veParts(nextDate);
+        cursorYmd =
+          String(pNext.y).padStart(4, "0") +
+          "-" +
+          String(pNext.m).padStart(2, "0") +
+          "-" +
+          String(pNext.d).padStart(2, "0");
+      }
+      if (filasBackfill.length > 0) {
+        await safeSb(cfg, "eod_minute_residencial", {
+          method: "POST",
+          query: "?on_conflict=fecha,email_minute",
+          body: filasBackfill,
+          prefer: "resolution=merge-duplicates",
+        });
+      }
+
       await safeSb(cfg, "rooster_interno", {
         method: "POST",
         query: "?on_conflict=email",

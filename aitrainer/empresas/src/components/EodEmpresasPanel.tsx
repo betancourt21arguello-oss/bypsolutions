@@ -5,7 +5,6 @@ import {
   fechaVE,
   fetchEmpresasEod,
   formatoHoras,
-  formatoUsd,
   horas,
   num,
 } from "../lib/eod";
@@ -267,7 +266,6 @@ export default function EodEmpresasPanel() {
       sinReporteHoy,
       horasSemana,
       cuentas,
-      pagoSemana: horasSemana * TARIFA_EMPRESA,
     };
   }, [devices, semana, esSemanaActual, hoy]);
 
@@ -384,10 +382,6 @@ export default function EodEmpresasPanel() {
         <div className="rounded-xl border border-indigo-100 bg-white p-3 shadow-sm">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-indigo-700">Horas válidas</p>
           <p className="mt-1 text-xl font-bold tabular-nums text-indigo-800">{formatoHoras(resumen.horasSemana)}</p>
-        </div>
-        <div className="rounded-xl border border-emerald-100 bg-white p-3 shadow-sm">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Pago semana</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-emerald-800">{formatoUsd(resumen.pagoSemana)}</p>
         </div>
       </div>
 
