@@ -341,17 +341,32 @@ function tier2EquipoId(member: Pick<EquipoMember, 'participante_id'>): string | 
  * como Tier 2, igual que el merge Tier 1 + Tier 2 del podio. Sin nivel se
  * asume plata (Tier 1), el default de la BD.
  */
+function esTier2Forzado(nombre: string): boolean {
+  const n = normalizarNombre(nombre);
+  return (
+    n.includes("florimelda") ||
+    (n.includes("luis") && n.includes("diaz")) ||
+    n.includes("fihama") ||
+    (n.includes("maria") && n.includes("villegas")) ||
+    (n.includes("dennych") && n.includes("pino")) ||
+    (n.includes("liliana") && n.includes("castro")) ||
+    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
+    (n.includes("yoscary") && n.includes("mata")) ||
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata")) ||
+    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias")))
+  );
+}
+
 function tierNumeroDe(
-  member: Pick<EquipoMember, 'nivel' | 'participante_id'>,
+  member: Pick<EquipoMember, 'nivel' | 'participante_id' | 'nombre'>,
 ): 0 | 1 | 2 {
   const nivel = String(member.nivel || '').toLowerCase();
   if (nivel === 'bronce') return 0;
   if (nivel === 'oro') return 2;
   if (tier2EquipoId(member)) return 2;
+  if (esTier2Forzado(member.nombre || '')) return 2;
   return 1;
 }
-
-const STOP_WORDS = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'el', 'un', 'una']);
 
 function tokensSignificativos(nombre: string): string[] {
   return normalizarNombre(nombre)
