@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, FileCheck2, Video } from "lucide-react";
+import { FileCheck2, Video } from "lucide-react";
 import { EodSnapshot, EquipoMember } from "../types";
 import { fetchEodFromSupabase } from "../supabase";
 
@@ -15,37 +15,6 @@ function pct(part: number, goal: number): number {
 function num(v: unknown): number {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : 0;
-}
-
-function formatReporte(fecha: string, createdAt?: string): string {
-  if (!fecha) return "Sin reportes";
-  const todayVE = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Caracas",
-  }).format(new Date());
-
-  let fechaLabel = fecha;
-  if (fecha === todayVE) {
-    fechaLabel = "Hoy";
-  } else {
-    const d = new Date(`${fecha}T12:00:00`);
-    if (!Number.isNaN(d.getTime())) {
-      fechaLabel = new Intl.DateTimeFormat("es-VE", {
-        day: "2-digit",
-        month: "short",
-      }).format(d);
-    }
-  }
-
-  if (!createdAt) return fechaLabel;
-  const d = new Date(createdAt);
-  if (Number.isNaN(d.getTime())) return fechaLabel;
-  const time = new Intl.DateTimeFormat("es-VE", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "America/Caracas",
-  }).format(d);
-  return `${fechaLabel} ${time}`;
 }
 
 function Ring({ value }: { value: number }) {
@@ -106,9 +75,6 @@ function PanelHeader() {
       </div>
       <div className="min-w-0">
         <h3 className="text-sm font-black text-slate-900">Reportes diarios (EoD)</h3>
-        <p className="text-[11px] text-slate-500 font-medium leading-snug">
-          Declaración de fin de jornada vs. Minute · Horas aprobadas
-        </p>
       </div>
     </div>
   );
@@ -224,25 +190,10 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
   const hoyPct = pct(hoy, dailyGoal);
   const semanaPct = pct(semanaNeta, weeklyGoal);
   const mesPct = pct(mesNeto, monthlyGoal);
-  const reporte = formatReporte(data.fecha, data.created_at);
 
   return (
     <section className={PANEL_CLASS}>
       <PanelHeader />
-
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <p className="text-[11px] font-semibold text-slate-600 truncate">
-            Último reporte:{" "}
-            <span className="text-slate-900">{reporte}</span>
-            <span className="text-slate-400"> · Checkout EoD</span>
-          </p>
-        </div>
-        <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[9px] font-black text-emerald-700">
-          <CheckCircle2 className="w-3 h-3" /> Enviado
-        </span>
-      </div>
 
       <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
         <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3.5">

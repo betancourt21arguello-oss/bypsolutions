@@ -407,6 +407,11 @@ export default function AgentProgressHero({
           })}
         </div>
 
+        {/* ================= EoD RESUMEN ================= */}
+        <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
+          <EodResumen member={member} />
+        </div>
+
         {/* Rachas pasadas: el historial de semanas cerradas. Antes este dato se
             calculaba pero no se mostraba en ninguna vista. */}
         <HistorialRachas racha={racha} />
@@ -448,11 +453,6 @@ export default function AgentProgressHero({
             </span>
           </p>
         )}
-
-        {/* ================= EoD RESUMEN ================= */}
-        <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
-          <EodResumen member={member} />
-        </div>
       </div>
 
 
