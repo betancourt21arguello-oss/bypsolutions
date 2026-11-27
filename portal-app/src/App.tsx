@@ -374,7 +374,30 @@ function tokensSignificativos(nombre: string): string[] {
     .filter((t) => t.length > 1 && !STOP_WORDS.has(t));
 }
 
+/**
+ * Parejas de tokens que identifican a la misma persona entre el nombre completo
+ * y el nombre corto del roster Tier 2. Mismas parejas que el podio (fuente de
+ * verdad) para no mostrar dos fichas de la misma persona.
+ */
+function parTier2(nombre: string): string | null {
+  const n = normalizarNombre(nombre);
+  const pares: [string, string][] = [
+    ['dennych', 'pino'],
+    ['liliana', 'castro'],
+    ['fihama', 'villarroel'],
+    ['luis', 'diaz'],
+    ['maria', 'villegas'],
+  ];
+  for (const [a, b] of pares) {
+    if (n.includes(a) && n.includes(b)) return `${a}:${b}`;
+  }
+  return null;
+}
+
 function esMismaPersona(a: string, b: string): boolean {
+  const pa = parTier2(a);
+  const pb = parTier2(b);
+  if (pa && pa === pb) return true;
   const ta = tokensSignificativos(a);
   const tb = tokensSignificativos(b);
   if (ta.length < 2 || tb.length < 2) return false;
@@ -382,7 +405,7 @@ function esMismaPersona(a: string, b: string): boolean {
   return comunes >= 3 && comunes >= Math.min(ta.length, tb.length) * 0.5;
 }
 
-function deduplicarMiembros<T extends Pick<EquipoMember, 'nombre' | 'supervisor' | 'participante_id'>>(rows: T[]): T[] {
+function deduplicarMiembros<T extends Pick<EquipoMember, 'nombre' | 'supervisor' | 'participante_id' | 'horas_aprobadas'>>(rows: T[]): T[] {
   const resultado: T[] = [];
 
   for (const row of rows) {
@@ -391,8 +414,15 @@ function deduplicarMiembros<T extends Pick<EquipoMember, 'nombre' | 'supervisor'
       if (esMismaPersona(row.nombre, resultado[i].nombre)) {
         const existenteEsT2 = resultado[i].participante_id?.startsWith('t2:');
         const rowEsT2 = row.participante_id?.startsWith('t2:');
+        const horasExistente = parseHoras(resultado[i].horas_aprobadas);
+        const horasRow = parseHoras(row.horas_aprobadas);
         if (rowEsT2 && !existenteEsT2) {
-          resultado[i] = row;
+          // Conserva las horas ya registradas cuando la ficha Tier 2 viene a 0.
+          resultado[i] = horasRow >= horasExistente ? row : { ...row, horas_aprobadas: resultado[i].horas_aprobadas };
+        } else if (!rowEsT2 && existenteEsT2) {
+          if (horasRow > horasExistente) {
+            resultado[i] = { ...resultado[i], horas_aprobadas: row.horas_aprobadas };
+          }
         } else if (rowEsT2 === existenteEsT2 && !resultado[i].supervisor && row.supervisor) {
           resultado[i] = row;
         }
