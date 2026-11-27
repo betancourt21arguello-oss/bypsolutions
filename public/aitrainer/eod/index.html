@@ -700,6 +700,7 @@
                         <div class="kpi-value"><span id="kpiHoy">0.0</span><em>h</em></div>
                         <div class="mini green"><i id="barHoy"></i></div>
                         <div class="kpi-sub" id="subHoy">0% de tu meta diaria</div>
+                        <div class="kpi-sub" id="subHoyRej" style="color:var(--danger)"></div>
                     </div>
                     <div class="kpi">
                         <div class="kpi-label">Horas esta semana</div>
@@ -1032,7 +1033,8 @@
                 daily: {
                     hours: Number(payload.daily && payload.daily.hours) || 0,
                     videos: Number(payload.daily && payload.daily.videos) || 0,
-                    tasks: Number(payload.daily && payload.daily.tasks) || 0
+                    tasks: Number(payload.daily && payload.daily.tasks) || 0,
+                    rejectedHours: Number(payload.daily && payload.daily.rejected_hours) || 0
                 },
                 weekly: {
                     hours: Number(payload.weekly && payload.weekly.hours) || 0,
@@ -1123,7 +1125,10 @@
             setWidth("barHoy", pHoy);
             setWidth("barSemana", pSem);
             setWidth("barMes", pMes);
-            setText("subHoy", pHoy + "% de tu meta diaria · día 8:01 pm a 8:00 pm");
+            setText("subHoy", pHoy + "% de tu meta diaria · día calendario (America/Caracas)");
+            setText("subHoyRej", d.daily.rejectedHours > 0
+                ? "Rechazadas hoy: " + fmt(d.daily.rejectedHours) + " h"
+                : "Sin rechazos hoy");
             setText("subSemana", pSem + "% vs meta semanal · domingo 8:01 pm a domingo 8:00 pm");
             var videosMes = d.monthly.videos || 0;
             var rechMes = d.monthly.rejectedVideos || 0;

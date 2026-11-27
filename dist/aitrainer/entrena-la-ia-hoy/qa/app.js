@@ -36,7 +36,8 @@
   };
   var statusPill = function (approval) {
     if (approval === 'rejected') return '<span class="pill bad">rechazado</span>';
-    return '<span class="pill ok">aprobado</span>';
+    if (approval === 'approved') return '<span class="pill ok">aprobado</span>';
+    return '<span class="pill warn">pendiente</span>';
   };
 
   function request(method, url, body) {

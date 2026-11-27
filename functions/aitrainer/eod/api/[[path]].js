@@ -1,11 +1,14 @@
 // Portal EoD de Minute — https://bypsolutionsbpo.com/aitrainer/eod/api/checkin
 // Login a Minute con Firebase Auth y calculo de produccion directamente contra la
 // API de Minute (sesiones del usuario), con cortes de Venezuela:
-//   - Diario:   8:01 pm -> 8:00 pm del dia siguiente (dia de 8 pm a 8 pm)
+//   - Diario:   dia calendario 00:00 -> 24:00 (America/Caracas). Es "hoy" tal
+//               como lo entiende el operador: un checkout a las 8:30 pm debe
+//               incluir toda la jornada, no arrancar en cero al pasar el corte.
 //   - Semanal:  domingo 8:01 pm -> domingo 8:00 pm
 //   - Mensual:  1ro del mes 00:00 -> primer dia del mes siguiente 00:00
-// Supabase solo se usa para metas, rechazos y un snapshot diario; si falla, la
-// respuesta se sirve igual con los datos de Minute.
+// Supabase guarda credenciales (minute_credenciales), metas y un snapshot
+// diario (eod_minute_residencial). Si Supabase falla, la respuesta se sirve
+// igual con los datos de Minute.
 
 const IDENTITY_HOST = "https://identitytoolkit.googleapis.com";
 const API_HOST = "https://minute-api-production.nicebush-c949d8c8.eastus2.azurecontainerapps.io";
@@ -367,6 +370,7 @@ function config(env) {
     firebaseKey: env.MINUTE_API_KEY || env.VITE_MINUTE_FIREBASE_API_KEY || "AIzaSyD1wdhw0mNPRIWA7ZALPnbZu4Lg7Lax5uE",
     minIntervalMs: Number(env.MINUTE_QA_MIN_INTERVAL_MS || 200),
     jitterMs: Number(env.MINUTE_QA_JITTER_MS || 200),
+    maxFlagEnrich: Math.max(0, Math.min(15, Number(env.MINUTE_EOD_FLAG_ENRICH || 10) || 10)),
     maxSubrequests: Math.min(40, Math.max(1, Number(env.QA_MAX_SUBREQUESTS) || 40) || 40),
   };
 }
@@ -403,6 +407,38 @@ async function safeSb(cfg, table, opts) {
     console.warn("[eod] Supabase " + table + ":", (e && e.message) || e);
     return { data: null, error: e };
   }
+}
+
+/**
+ * Guarda la credencial de Minute en la tabla unica `minute_credenciales`.
+ * Se llama SOLO despues de un login exitoso contra Firebase: asi una clave
+ * mal tecleada nunca pisa la credencial buena que ya estaba guardada.
+ * Best effort: si Supabase no esta configurado o la tabla no existe, el
+ * checkout sigue funcionando.
+ */
+async function saveCredentials(cfg, email, password, agenteNombre) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  if (!emailKey || !password) return { ok: false, skipped: true };
+  const now = new Date().toISOString();
+  const body = {
+    email_minute: emailKey,
+    clave_minute: String(password),
+    origen: "eod",
+    verificado: true,
+    ultimo_login_ok: now,
+    ultimo_error: null,
+    updated_at: now,
+  };
+  // Solo se envia el nombre cuando se conoce: asi un guardado desde /goals no
+  // borra el nombre que ya tenia la fila (merge-duplicates conserva lo omitido).
+  if (agenteNombre) body.agente_nombre = agenteNombre;
+  const res = await safeSb(cfg, "minute_credenciales", {
+    method: "POST",
+    query: "?on_conflict=email_minute",
+    body,
+    prefer: "resolution=merge-duplicates",
+  });
+  return { ok: !res.error, error: res.error || null };
 }
 
 /** Un solo limitador global de ritmo (igual que el scraper local / portal QA). */
@@ -543,18 +579,23 @@ function veDateAtNoon(ymd) {
   return veWallToDate(parts[0], parts[1], parts[2], 12, 0, 0);
 }
 
-/** Dia operativo: 8:01 pm -> 8:01 pm del dia siguiente (24 h exactas, sin huecos). */
-function dayWindow(now) {
+/**
+ * Dia calendario de Venezuela: 00:00 -> 24:00.
+ *
+ * Es la definicion correcta para "horas grabadas hoy". El corte operativo
+ * anterior (8:01 pm -> 8:01 pm) hacia que un checkout hecho despues de las
+ * 8:01 pm arrancara una ventana nueva y mostrara 0.0 h aunque la persona
+ * hubiera trabajado todo el dia.
+ */
+export function dayWindow(now) {
   const p = veParts(now);
-  const afterCutoff = p.h > 20 || (p.h === 20 && p.mi >= 1);
-  const ymd = afterCutoff ? { y: p.y, m: p.m, d: p.d } : addDaysYmd(p.y, p.m, p.d, -1);
-  const start = veWallToDate(ymd.y, ymd.m, ymd.d, 20, 1, 0);
+  const start = veWallToDate(p.y, p.m, p.d, 0, 0, 0);
   const end = new Date(start.getTime() + 86400000);
   return { start, end };
 }
 
 /** Semana: domingo 8:01 pm -> domingo 8:01 pm (7 dias exactos). */
-function weekWindow(now) {
+export function weekWindow(now) {
   const p = veParts(now);
   const afterCutoff = p.h > 20 || (p.h === 20 && p.mi >= 1);
   let daysBack = p.dow;
@@ -566,7 +607,7 @@ function weekWindow(now) {
 }
 
 /** Mes calendario de Venezuela: 1ro 00:00 -> 1ro del mes siguiente 00:00. */
-function monthWindow(now) {
+export function monthWindow(now) {
   const p = veParts(now);
   const start = veWallToDate(p.y, p.m, 1, 0, 0, 0);
   const next = p.m === 12 ? { y: p.y + 1, m: 1 } : { y: p.y, m: p.m + 1 };
@@ -592,9 +633,11 @@ function sessionTimestamp(s) {
  *   reviewStatus "flagged"  -> rechazado (Minute NO lo paga)
  *   reviewStatus "pending"  -> en revision (aun no aprobado; se conserva como
  *                              produccion hasta que se resuelva, ~72 h)
- * Se apoya primero en reviewStatus y cae a flag.verdict / flaggedVideoCount.
+ * En el listado del dueño Minute entrega `flag.flaggedVideoCount` (sin
+ * verdict), por eso un contador > 0 ES un rechazo. Tambien se aceptan
+ * reasons/verdict por si el detalle trae la forma completa.
  */
-function sessionReviewState(s) {
+export function sessionReviewState(s) {
   const rs = String((s && (s.reviewStatus || s.review_status)) || "").toLowerCase();
   if (rs === "accepted" || rs === "approved") return "approved";
   if (rs === "rejected" || rs === "flagged" || rs === "declined") return "rejected";
@@ -603,11 +646,75 @@ function sessionReviewState(s) {
   if (verdict === "approved" || verdict === "accepted") return "approved";
   if (verdict === "rejected" || verdict === "flagged") return "rejected";
   const cnt = Number(flag.flaggedVideoCount != null ? flag.flaggedVideoCount : flag.flagged_video_count);
-  if (cnt > 0) return "rejected";
+  if (Number.isFinite(cnt) && cnt > 0) return "rejected";
+  if (Array.isArray(flag.reasons) && flag.reasons.length > 0) return "rejected";
+  if (flag.flagged === true) return "rejected";
   return "pending";
 }
 
-function summarize(sessions, start, end) {
+/**
+ * true cuando el listado ya trae informacion de revision para la sesion
+ * (aunque sea "0 marcados"). Asi no gastamos subrequests de mas.
+ */
+function flagKnown(s) {
+  const f = s && s.flag;
+  if (!f || typeof f !== "object") return false;
+  return (
+    f.flaggedVideoCount != null ||
+    f.flagged_video_count != null ||
+    f.verdict != null ||
+    f.reviewVerdict != null ||
+    Array.isArray(f.reasons)
+  );
+}
+
+/**
+ * El listado de sesiones puede no incluir el flag de revision en algunos
+ * tenants/versiones de Minute. Para que "horas rechazadas" no se quede en 0,
+ * se completa el flag con el detalle (/sessions/{id}?includeFlag=true) de las
+ * sesiones recientes (dia/semana) que no lo traen. Se limita a cfg.maxFlagEnrich
+ * llamadas para respetar el presupuesto de subrequests de Cloudflare.
+ */
+async function enrichSessionFlags(cfg, token, sessions, since, pace) {
+  if (!cfg.maxFlagEnrich) return 0;
+  const sinceMs = since.getTime();
+  const targets = sessions
+    .filter((s) => {
+      const ts = sessionTimestamp(s);
+      return (
+        ts !== null &&
+        ts >= sinceMs &&
+        !flagKnown(s) &&
+        Boolean(s && s.__orgKey) &&
+        Boolean(s && (s.sessionId || s.id))
+      );
+    })
+    .sort((a, b) => (sessionTimestamp(b) || 0) - (sessionTimestamp(a) || 0))
+    .slice(0, cfg.maxFlagEnrich);
+
+  let done = 0;
+  for (const s of targets) {
+    // Reserva 4 subrequests para las escrituras de Supabase del final.
+    if (cfg.subrequestsUsed >= cfg.maxSubrequests - 4) break;
+    await pace();
+    const sid = s.sessionId || s.id;
+    const res = await minuteGet(
+      cfg,
+      token,
+      "/api/v1/organizations/" + encodeURIComponent(s.__orgKey) + "/sessions/" + encodeURIComponent(sid),
+      { includeFlag: true },
+      pace,
+      4,
+    );
+    if (res.ok && res.data && res.data.flag) {
+      s.flag = res.data.flag;
+      done++;
+    }
+  }
+  return done;
+}
+
+export function summarize(sessions, start, end) {
   const startMs = start.getTime();
   // No contar sesiones con fecha futura (reloj del dispositivo adelantado).
   const endMs = Math.min(end.getTime(), Date.now() + 60000);
@@ -902,20 +1009,39 @@ export async function onRequest(context) {
         agenteRacha = Number(eq.meses_consecutivos_oro) || 0;
       }
 
-      // 4. Cortes de Venezuela
+      // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
+      //    (login ya validado) y no ante un login fallido, para no pisar una
+      //    clave correcta con una mal tecleada.
+      const creds = await saveCredentials(cfg, email, password, agenteNombre);
+
+      // 5. Cortes de Venezuela
       const now = new Date();
       const day = dayWindow(now);
       const week = weekWindow(now);
       const month = monthWindow(now);
 
-      // 5. Sesiones desde la API de Minute (fuente de verdad).
-      //    Se pide desde el inicio mas antiguo de los tres cortes (el dia
-      //    operativo y la semana pueden empezar en el mes anterior).
-      const fetchStart = new Date(Math.min(month.start.getTime(), week.start.getTime(), day.start.getTime()));
-      const fetchEnd = new Date(now.getTime() + 60000);
+      // 6. Sesiones desde la API de Minute (fuente de verdad).
+      //    Un solo barrido por organizacion cubre dia, semana y mes: se pide
+      //    desde el inicio del mes (con un dia de margen) y se filtra en
+      //    memoria. Sin el parametro `tz` para que el servidor no reinterprete
+      //    los bordes: el corte real se hace aqui, en UTC, contra las ventanas
+      //    de Venezuela.
+      const fetchStart = new Date(month.start.getTime() - 86400000);
+      const fetchEnd = new Date(now.getTime());
       const debug = [];
 
+      if (!orgs.length) {
+        return json(
+          {
+            error: "tu cuenta de Minute no tiene organizaciones activas",
+            detail: { organizations: 0 },
+          },
+          502,
+        );
+      }
+
       const collected = [];
+      let orgsOk = 0;
       for (const org of orgs) {
         const orgKey = org && (org.resourceKey || org.resource_key);
         if (!orgKey) continue;
@@ -927,7 +1053,6 @@ export async function onRequest(context) {
           {
             start_date: fetchStart.toISOString(),
             end_date: fetchEnd.toISOString(),
-            tz: VE_TZ,
           },
           pace,
         );
@@ -936,11 +1061,28 @@ export async function onRequest(context) {
           if (res.budgetExceeded) break;
           continue;
         }
+        orgsOk++;
         const rows = res.data && Array.isArray(res.data.sessions) ? res.data.sessions : [];
-        for (const s of rows) collected.push(s);
+        for (const s of rows) {
+          if (s && typeof s === "object") collected.push({ ...s, __orgKey: orgKey });
+        }
+      }
+
+      // Sin ninguna respuesta valida NO se responde 0.0 h: seria un dato falso
+      // (la persona pudo haber trabajado). Se devuelve error para que el panel
+      // lo muestre en vez de un cero enganoso.
+      if (!orgsOk) {
+        return json(
+          {
+            error: "no se pudo consultar tu produccion en Minute; intenta de nuevo en unos segundos",
+            detail: debug,
+          },
+          502,
+        );
       }
 
       const sessions = mergeSessions(collected);
+      const flagsEnriched = await enrichSessionFlags(cfg, auth.idToken, sessions, week.start, pace);
       const daily = summarize(sessions, day.start, day.end);
       const weekly = summarize(sessions, week.start, week.end);
       const monthly = summarize(sessions, month.start, month.end);
@@ -1006,27 +1148,51 @@ export async function onRequest(context) {
       const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
 
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
-      //    La fecha del registro es el dia en que cierra el turno (8:00 pm).
-      const fechaRegistro = veYmd(new Date(day.end.getTime() - 60000));
-      const estadoAprobadoHoy = daily.rejectedCount > 0 ? "rechazado" : (daily.sessions > 0 ? "pendiente" : "sin actividad");
-      await safeSb(cfg, "eod_minute_residencial", {
+      //    Una fila por fecha calendario de Venezuela + correo. Al reejecutar el
+      //    checkout el mismo dia se actualiza la fila (upsert), no se duplica.
+      const fechaRegistro = veYmd(now);
+      const estadoAprobadoHoy =
+        daily.rejectedCount > 0
+          ? "rechazado"
+          : daily.approvedCount > 0 && daily.pendingCount === 0
+          ? "aprobado"
+          : daily.sessions > 0
+          ? "pendiente"
+          : "sin actividad";
+      const snapshot = await safeSb(cfg, "eod_minute_residencial", {
         method: "POST",
         query: "?on_conflict=fecha,email_minute",
         body: {
           fecha: fechaRegistro,
           email_minute: email,
-          // La contrasena nunca se persiste: la columna es NOT NULL por legado.
-          clave_minute: "",
-          minutos_grabados: daily.minutes,
+          minutos_grabados: Math.round(daily.minutes),
+          minutos_grabados_exactos: round2(daily.minutes),
+          minutos_rechazados: round2(daily.rejectedMinutes),
           videos_subidos: daily.videos,
           sesiones_grabadas: daily.sessions,
           tareas_distintas: daily.tasks,
           marcados_rechazados: daily.rejectedCount,
           estado_aprobado_hoy: estadoAprobadoHoy,
-          agente_nombre: agenteNombre,
-          agente_id: agenteId,
-          participante_id: participanteId,
-          supervisor: supervisor,
+          horas_grabadas: dailyHours,
+          horas_pagables_semana: weeklyHours,
+          horas_pagables_mes: monthlyHours,
+          horas_rechazadas_semana: round2(weekly.rejectedMinutes / 60),
+          horas_rechazadas_mes: round2(monthly.rejectedMinutes / 60),
+          metas: {
+            daily: goals.daily,
+            weekly: goals.weekly,
+            monthly: goals.monthly,
+            usar_meta_personal: goals.usar_meta_personal,
+          },
+          carrera: career,
+          fuente: "minute-api",
+          updated_at: new Date().toISOString(),
+          // undefined = no se envia: en un upsert conserva el valor previo en
+          // vez de borrarlo cuando la busqueda de identidad no resuelve nada.
+          agente_nombre: agenteNombre || (career && career.podio_name) || undefined,
+          agente_id: agenteId || undefined,
+          participante_id: participanteId || undefined,
+          supervisor: supervisor || undefined,
           datos_qa: {
             source: "minute-api",
             windows: {
@@ -1038,6 +1204,7 @@ export async function onRequest(context) {
             weekly,
             monthly,
             orgs: orgs.map((o) => o && (o.resourceKey || o.resource_key)).filter(Boolean),
+            flags_enriched: flagsEnriched,
             debug,
           },
         },
@@ -1083,6 +1250,8 @@ export async function onRequest(context) {
           approved_videos: daily.approvedVideos,
           rejected_videos: daily.rejectedVideos,
           pending_videos: daily.pendingVideos,
+          rejected_hours: round2(daily.rejectedMinutes / 60),
+          pending_hours: round2(daily.pendingMinutes / 60),
           rejected: daily.rejectedCount,
           approved: daily.approvedCount,
           sessions: daily.sessions,
@@ -1131,6 +1300,8 @@ export async function onRequest(context) {
           monthly: goals.monthly,
           usar_meta_personal: goals.usar_meta_personal,
         },
+        persisted: !snapshot.error && !snapshot.skipped,
+        credentials_saved: Boolean(creds.ok),
         debug: debug.length ? debug : undefined,
         message: `Gracias por tu jornada de hoy. Hiciste ${dailyHours.toFixed(1)} horas hoy, lo cual es ${dailyProgress}% de la meta diaria.`,
       });
@@ -1149,6 +1320,9 @@ export async function onRequest(context) {
       // Verificar identidad contra Minute antes de escribir metas de otro agente
       const auth = await firebaseLogin(cfg, email, password, pace);
       if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
+
+      // Login valido = credencial buena: se guarda en la tabla unica.
+      await saveCredentials(cfg, email, password, null);
 
       if (![d, s, m].every((n) => Number.isFinite(n) && n > 0)) {
         return json({ error: "las metas deben ser numeros positivos" }, 400);
