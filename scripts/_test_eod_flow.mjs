@@ -93,7 +93,9 @@ globalThis.fetch = async (input, init = {}) => {
       return jsonRes([]);
     }
     if (method === "POST" && url.includes("/rest/v1/eod_minute_residencial")) {
-      captured.snapshot = body;
+      // El snapshot del dia va como objeto; el backfill de dias previos va
+      // como array. Solo interesa el primero para estas aserciones.
+      if (body && !Array.isArray(body)) captured.snapshot = body;
       return jsonRes([]);
     }
     if (method === "POST" && url.includes("/rest/v1/rooster_interno")) {

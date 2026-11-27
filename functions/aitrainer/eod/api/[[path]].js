@@ -55,6 +55,32 @@ function normalizarNombre(nombre) {
     .toLowerCase();
 }
 
+/* --------------------- Metodo de pago (Binance ID) --------------------- */
+
+/** Mismo normalizado que los RPC: espacios y guiones fuera. */
+function normalizeBinanceId(value) {
+  return String(value || "").replace(/[\s-]+/g, "").trim();
+}
+
+/**
+ * Validacion identica a aitrainer/apply/paymentInfo.tsx. Deliberadamente
+ * permisiva: Binance usa el formato corto numerico y el legacy con @.
+ */
+function validateBinanceId(value) {
+  const id = normalizeBinanceId(value);
+  if (!id) return "Ingresa tu Binance ID.";
+  if (id.length < 6) return "Tu Binance ID es demasiado corto. Verifícalo en la app de Binance.";
+  if (!/^[a-zA-Z0-9@._-]+$/.test(id)) {
+    return "El Binance ID solo puede tener letras, números y el símbolo @.";
+  }
+  return null;
+}
+
+function maskBinanceId(value) {
+  const id = normalizeBinanceId(value);
+  return id ? "******* " + id.slice(-4) : null;
+}
+
 function getTarifaTier2(horas) {
   if (horas <= 0) return 0;
   if (horas <= 50) return 2.5;
@@ -407,6 +433,161 @@ async function safeSb(cfg, table, opts) {
     console.warn("[eod] Supabase " + table + ":", (e && e.message) || e);
     return { data: null, error: e };
   }
+}
+
+/* ------------------------- Metodo de pago: lectura ------------------------- */
+
+const PAY_T1_SELECT =
+  "nombre,id,participante_id,binance_id,status,skipped,locked,updated_at";
+const PAY_T2_SELECT =
+  "id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at";
+
+/**
+ * Fila Tier 1 (equipo_empowerlink) del agente. Es la misma tabla que usa el
+ * formulario de pago; equipo_empowerlink es la fuente de verdad del Tier 1.
+ * Si el id no aparece, cruza por correo / correo institucional como el checkin.
+ */
+async function fetchEquipoRowForPayment(cfg, email, agenteId) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  if (agenteId) {
+    const byId = await safeSb(cfg, "equipo_empowerlink", {
+      query: `?select=${PAY_T1_SELECT}&id=eq.${encodeURIComponent(agenteId)}&limit=1`,
+    });
+    if (Array.isArray(byId.data) && byId.data[0]) return byId.data[0];
+  }
+  if (!emailKey) return null;
+  const byEmail = await safeSb(cfg, "equipo_empowerlink", {
+    query: `?select=${PAY_T1_SELECT}&or=(email.eq.${encodeURIComponent(emailKey)},correo_institucional.eq.${encodeURIComponent(emailKey)})&limit=5`,
+  });
+  const rows = Array.isArray(byEmail.data) ? byEmail.data : [];
+  return rows.find((r) => normalizeBinanceId(r.binance_id)) || rows[0] || null;
+}
+
+/**
+ * Filas Tier 2 (equipo_tier2) de la persona: por correo exacto (las cuentas
+ * Train Them AI guardan el correo real) y, si no hay, por nombre normalizado
+ * usando los nombres candidatos de eod_identity_names.
+ */
+async function fetchTier2RowsForPayment(cfg, email, nombres) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  if (emailKey) {
+    const byEmail = await safeSb(cfg, "equipo_tier2", {
+      query: `?select=${PAY_T2_SELECT}&email=eq.${encodeURIComponent(emailKey)}&limit=5`,
+    });
+    const rows = Array.isArray(byEmail.data) ? byEmail.data : [];
+    if (rows.length) return rows;
+  }
+  const keys = new Set((nombres || []).map(normalizarNombre).filter(Boolean));
+  if (!keys.size) return [];
+  const all = await safeSb(cfg, "equipo_tier2", {
+    query: `?select=${PAY_T2_SELECT}&status=eq.complete&limit=1000`,
+  });
+  const rows = Array.isArray(all.data) ? all.data : [];
+  return rows.filter((r) => keys.has(normalizarNombre(r.full_name)));
+}
+
+/**
+ * Elige la fila de pago que representa al agente. Si alguna de sus filas ya
+ * tiene Binance ID, esa gana (asi "falta" solo es true cuando de verdad no hay
+ * dato en ninguna). Tier 1 manda sobre Tier 2 a igualdad de condiciones.
+ */
+async function resolvePaymentRow(cfg, { email, agenteId, tier1Row, nombres }) {
+  if (tier1Row && normalizeBinanceId(tier1Row.binance_id)) {
+    return { ...tier1Row, __tabla: "equipo_empowerlink" };
+  }
+  const rows = [];
+  if (tier1Row) rows.push({ ...tier1Row, __tabla: "equipo_empowerlink" });
+  const tier2 = await fetchTier2RowsForPayment(cfg, email, nombres);
+  for (const r of tier2) rows.push({ ...r, __tabla: "equipo_tier2" });
+  if (!rows.length) return null;
+  return rows.find((r) => normalizeBinanceId(r.binance_id)) || rows[0];
+}
+
+/** Vista publica (al duenio autenticado) del metodo de pago. */
+function paymentView(row) {
+  if (!row) {
+    return {
+      encontrado: false,
+      metodo: "binance",
+      tiene_dato: false,
+      falta: true,
+      binance_id: null,
+      binance_masked: null,
+      estado: null,
+      locked: false,
+      source: null,
+      updated_at: null,
+    };
+  }
+  const binance = normalizeBinanceId(row.binance_id);
+  return {
+    encontrado: true,
+    metodo: "binance",
+    tiene_dato: Boolean(binance),
+    falta: !binance,
+    binance_id: binance || null,
+    binance_masked: maskBinanceId(binance),
+    estado: row.status || row.pago_status || null,
+    locked: Boolean(row.locked),
+    source: row.__tabla || null,
+    updated_at: row.updated_at || null,
+  };
+}
+
+/**
+ * Escritura del metodo de pago para el duenio autenticado por Minute.
+ *
+ * Se escribe directo sobre la tabla (service_role) a proposito: el candado de
+ * `submit_payment_method` existe para que el link anonimo no pueda editar sin
+ * el reclutador. Aqui la persona ya demostro ser duenia de la cuenta con su
+ * clave de Minute, y el pedido es justamente que pueda ajustarlo desde su panel.
+ * El trigger del candado se dispara igual (deja locked=true), pero no bloquea.
+ */
+async function persistPayment(cfg, row, binanceId) {
+  const table = row.__tabla === "equipo_tier2" ? "equipo_tier2" : "equipo_empowerlink";
+  const isT2 = table === "equipo_tier2";
+  const filtro = row.id
+    ? `id=eq.${encodeURIComponent(row.id)}`
+    : row.participante_id
+    ? `participante_id=eq.${encodeURIComponent(row.participante_id)}`
+    : "";
+  if (!filtro) throw new Error("fila de pago sin identificador");
+
+  const select = isT2
+    ? "id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at"
+    : "nombre,id,participante_id,binance_id,status,skipped,locked,updated_at";
+
+  const base = isT2
+    ? {
+        binance_id: binanceId,
+        pago_status: "submitted",
+        payment_skipped: false,
+        payment_submitted_at: new Date().toISOString(),
+      }
+    : { binance_id: binanceId, status: "submitted", skipped: false };
+
+  let res;
+  try {
+    res = await sb(cfg, table, {
+      method: "PATCH",
+      query: `?${filtro}&select=${select}`,
+      body: base,
+      prefer: "return=representation",
+    });
+  } catch (e) {
+    // Si la columna payment_submitted_at aun no existe, se reintenta sin ella.
+    if (!isT2) throw e;
+    res = await sb(cfg, table, {
+      method: "PATCH",
+      query: `?${filtro}&select=${select}`,
+      body: { binance_id: binanceId, pago_status: "submitted" },
+      prefer: "return=representation",
+    });
+  }
+
+  const updated = Array.isArray(res.data) ? res.data[0] : res.data;
+  if (!updated) throw new Error("Supabase no devolvio la fila actualizada");
+  return { ...updated, __tabla: table };
 }
 
 /**
@@ -1027,13 +1208,16 @@ export async function onRequest(context) {
       let agenteRacha = 0;
       let empresaModo = null;
       let empresaNombre = null;
+      let equipoRow = null;
 
       let equipo = await safeSb(cfg, "equipo_empowerlink", {
-        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
+        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro,binance_id,status,skipped,locked,updated_at&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
       });
       if (equipo.error) {
+        // Respaldo si la migracion de nivel aun no esta aplicada. Se conservan
+        // las columnas de pago: son las que lee el metodo de pago del panel.
         equipo = await safeSb(cfg, "equipo_empowerlink", {
-          query: `?select=nombre,id,participante_id,supervisor&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
+          query: `?select=nombre,id,participante_id,supervisor,binance_id,status,skipped,locked,updated_at&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
         });
       }
       if (equipo.error) {
@@ -1043,6 +1227,7 @@ export async function onRequest(context) {
       }
       if (equipo.data && equipo.data.length > 0) {
         const eq = equipo.data[0];
+        equipoRow = eq;
         agenteNombre = eq.nombre;
         agenteId = eq.id;
         participanteId = eq.participante_id;
@@ -1071,6 +1256,17 @@ export async function onRequest(context) {
           empresaNombre = a.empresa || null;
           if (!agenteNombre && a.podio_agent) agenteNombre = a.podio_agent;
         }
+      }
+
+      // 3c. Identidad por correo, una sola vez: la usan el plan de carrera y
+      //     el metodo de pago (equipo_empowerlink.email casi nunca coincide,
+      //     asi que eod_identity_names es el cruce confiable).
+      const identidadNombres = await fetchIdentityNames(cfg, email);
+      if (
+        agenteNombre &&
+        !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(agenteNombre))
+      ) {
+        identidadNombres.push(agenteNombre);
       }
 
       // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
@@ -1218,8 +1414,7 @@ export async function onRequest(context) {
         const podioRows = await fetchPodioRoster(cfg);
         let podioRow = null;
         if (podioRows.length) {
-          const nombres = await fetchIdentityNames(cfg, email);
-          if (agenteNombre) nombres.push(agenteNombre);
+          const nombres = identidadNombres;
           const links = await fetchRosterLinks(cfg);
           const members = mergePodioRoster(podioRows);
           podioRow = matchPodioMember(members, links, email, nombres);
@@ -1235,6 +1430,24 @@ export async function onRequest(context) {
         career.tier_num = 1;
         career.source = "equipo";
       }
+
+      // 8b. Metodo de pago del agente (Binance ID). Se resuelve despues del
+      //     Podio para sumar su nombre canonico a los candidatos del cruce.
+      if (
+        career &&
+        career.podio_name &&
+        !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(career.podio_name))
+      ) {
+        identidadNombres.push(career.podio_name);
+      }
+      const pagoRow = await resolvePaymentRow(cfg, {
+        email,
+        agenteId,
+        tier1Row: equipoRow,
+        nombres: identidadNombres,
+      });
+      const payment = paymentView(pagoRow);
+
       const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
 
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
@@ -1508,6 +1721,7 @@ export async function onRequest(context) {
           month_count: monthly.rejectedCount,
         },
         career,
+        payment,
         goals: {
           daily: goals.daily,
           weekly: goals.weekly,
@@ -1569,6 +1783,65 @@ export async function onRequest(context) {
           usar_meta_personal: Boolean(body.usar_meta_personal),
         },
       });
+    }
+
+    if (path === "/payment" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      if (!email || !password) return json({ error: "email y password son obligatorios" }, 400);
+      if (!cfg.hasSupabase) return json({ error: "Supabase no configurado en el Worker" }, 503);
+
+      const problema = validateBinanceId(body.binance_id);
+      if (problema) return json({ error: problema }, 400);
+
+      // La clave de Minute es la prueba de que es su propia cuenta. Igual que
+      // /goals: sin login valido no se escribe ni se devuelve el dato.
+      const auth = await firebaseLogin(cfg, email, password, pace);
+      if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
+
+      const identidadNombres = await fetchIdentityNames(cfg, email);
+      const tier1Row = await fetchEquipoRowForPayment(cfg, email, null);
+      if (
+        tier1Row &&
+        tier1Row.nombre &&
+        !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(tier1Row.nombre))
+      ) {
+        identidadNombres.push(tier1Row.nombre);
+      }
+
+      const pagoRow = await resolvePaymentRow(cfg, {
+        email,
+        agenteId: tier1Row && tier1Row.id,
+        tier1Row,
+        nombres: identidadNombres,
+      });
+      if (!pagoRow) {
+        return json(
+          { error: "no encontramos tu ficha de pago. Escríbele a tu reclutador o supervisor." },
+          404,
+        );
+      }
+
+      const binanceId = normalizeBinanceId(body.binance_id);
+      let actualizada;
+      try {
+        actualizada = await persistPayment(cfg, pagoRow, binanceId);
+      } catch (e) {
+        return json(
+          { error: "no se pudo guardar tu metodo de pago", detail: (e && e.message) || e },
+          502,
+        );
+      }
+
+      await saveCredentials(
+        cfg,
+        email,
+        password,
+        pagoRow.nombre || pagoRow.full_name || tier1Row?.nombre || null,
+      );
+
+      return json({ ok: true, email, payment: paymentView(actualizada) });
     }
 
     return json({ error: "ruta no encontrada" }, 404);
