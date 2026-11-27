@@ -871,7 +871,7 @@ sqlLines.push(...valueLines);
 sqlLines.push('');
 sqlLines.push('ON CONFLICT (minute_email) DO UPDATE SET');
 sqlLines.push('  podio_agent = EXCLUDED.podio_agent,');
-sqlLines.push('  note = EXCLUDED.note;');
+sqlLines.push("  note = CASE WHEN public.eod_agent_aliases.note LIKE 'empresa-%' THEN public.eod_agent_aliases.note ELSE EXCLUDED.note END;");
 
 const sql = sqlLines.join('\n');
 

@@ -602,6 +602,61 @@
         }
         .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+        /* --------------------------- EMPRESA --------------------------- */
+        .emp-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: .64rem;
+            font-weight: 700;
+            letter-spacing: .02em;
+            padding: 3px 9px;
+            border-radius: 99px;
+            white-space: nowrap;
+        }
+        .emp-badge.comodato {
+            background: rgba(79, 140, 255, .13);
+            border: 1px solid rgba(79, 140, 255, .38);
+            color: #8fb8ff;
+        }
+        .emp-badge.propio {
+            background: rgba(148, 163, 184, .12);
+            border: 1px solid rgba(148, 163, 184, .32);
+            color: #cbd5e1;
+        }
+        .emp-history { display: flex; flex-direction: column; gap: 7px; }
+        .emp-day {
+            display: grid;
+            grid-template-columns: 44px minmax(0, 1fr) 46px;
+            align-items: center;
+            gap: 9px;
+            font-size: .71rem;
+            color: #c7d2e1;
+        }
+        .emp-day .d { color: var(--muted2); font-weight: 600; text-transform: capitalize; }
+        .emp-day .bar {
+            height: 7px;
+            background: #0a1120;
+            border-radius: 99px;
+            overflow: hidden;
+        }
+        .emp-day .bar > i {
+            display: block;
+            height: 100%;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+            transition: width .7s ease;
+        }
+        .emp-day.ok .bar > i { background: linear-gradient(90deg, #10b981, #34d399); }
+        .emp-day.zero { opacity: .5; }
+        .emp-day .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+        .banner.warn {
+            background: rgba(245, 181, 68, .10);
+            border-color: rgba(245, 181, 68, .30);
+            color: #f0cd8a;
+        }
+        .banner.warn b { color: #fde3b0; }
+
         /* --------------------------- RESPONSIVE --------------------------- */
         @media (max-width: 1024px) {
             .layout { grid-template-columns: 1fr; }
@@ -857,6 +912,107 @@
         </div>
     </div>
 
+    <!-- ======================= DASHBOARD EMPRESA ======================= -->
+    <div class="shell dashboard" id="empresaDashboard">
+        <header class="topbar">
+            <div class="topbar-left">
+                <div class="brand-mark"><div class="logo-wrap" style="padding:5px;border-radius:11px;"><img src="/img/logo.png" alt="ByP" class="brand-logo"></div></div>
+                <span class="brand-divider"></span>
+                <span class="topbar-title">Fin de Jornada <span>• Empresa</span></span>
+            </div>
+            <div class="topbar-right">
+                <div class="user-chip">
+                    <div class="avatar" id="empAvatar" aria-hidden="true"></div>
+                    <div class="user-meta">
+                        <div class="name" id="empUserName">Operador</div>
+                        <div class="user-tier" id="empUserTier">Empresa</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="layout">
+            <section class="panel">
+                <div class="hero">
+                    <div class="hero-icon" style="background:rgba(79,140,255,.12);border-color:rgba(79,140,255,.34);color:#7fb0ff;">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                    </div>
+                    <div>
+                        <h1>Jornada de Empresa</h1>
+                        <p><span id="empEmpresaName">Empresa</span> · <span class="emp-badge comodato" id="empModoBadge">Comodato</span></p>
+                    </div>
+                </div>
+
+                <div class="kpis">
+                    <div class="kpi hot">
+                        <div class="kpi-label">Horas válidas hoy</div>
+                        <div class="kpi-value"><span id="empKpiHoy">0.0</span><em>h</em></div>
+                        <div class="mini green"><i id="empBarHoy"></i></div>
+                        <div class="kpi-sub" id="empSubHoy">Meta mínima: 3.0 h</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="kpi-label">Horas válidas esta semana</div>
+                        <div class="kpi-value"><span id="empKpiSemana">0.0</span><em>h</em></div>
+                        <div class="mini blue"><i id="empBarSemana"></i></div>
+                        <div class="kpi-sub" id="empSubSemana">Meta mínima: 15.0 h</div>
+                    </div>
+                    <div class="kpi">
+                        <div class="kpi-label">Horas válidas del mes</div>
+                        <div class="kpi-value"><span id="empKpiMes">0.0</span><em>h</em></div>
+                        <div class="mini indigo"><i id="empBarMes"></i></div>
+                        <div class="kpi-sub" id="empSubMes">Pago estimado: $0.00 · $3.00/h</div>
+                    </div>
+                </div>
+
+                <div class="goals">
+                    <div>
+                        <div class="goal-head">
+                            <span class="g-label">Meta diaria mínima (3h)</span>
+                            <span class="g-val"><b id="empGoalDailyVal">0.0h</b> / <span>3h</span></span>
+                        </div>
+                        <div class="goal-bar"><i id="empGoalDailyBar"></i></div>
+                    </div>
+                    <div>
+                        <div class="goal-head">
+                            <span class="g-label">Meta semanal mínima (15h · domingo a domingo)</span>
+                            <span class="g-val"><b id="empGoalWeeklyVal">0.0h</b> / <span>15h</span></span>
+                        </div>
+                        <div class="goal-bar"><i id="empGoalWeeklyBar"></i></div>
+                    </div>
+                </div>
+
+                <div class="banner" id="empBanner">Registra tu jornada para ver el cumplimiento.</div>
+                <div class="tier-riesgo" id="empAlerta" style="margin-top:12px;"></div>
+            </section>
+
+            <aside class="panel side">
+                <h2>Resumen semanal</h2>
+
+                <div class="side-section">
+                    <div class="side-label">Últimos 7 días</div>
+                    <div class="emp-history" id="empHistory"></div>
+                </div>
+
+                <div class="side-section">
+                    <div class="side-label">Detalle de horas</div>
+                    <div class="stat"><span>Horas aprobadas</span><span class="stat-val" id="empAprobadas">0.0 h</span></div>
+                    <div class="stat"><span>En revisión</span><span class="stat-val" id="empRevision">0.0 h</span></div>
+                    <div class="stat rej"><span>Horas rechazadas</span><span class="stat-val" id="empRechazadas">0.0 h</span></div>
+                    <div class="stat"><span>Horas válidas del mes</span><span class="stat-val" id="empMes">0.0 h</span></div>
+                </div>
+
+                <div class="side-section">
+                    <div class="career-map">
+                        <h4>Esquema de empresa</h4>
+                        <div class="cm-sub">Tarifa <b>$3.00 / hora válida</b></div>
+                        <div class="cm-sub" style="margin-top:6px">Meta mínima: <b>3 h/día</b> o <b>15 h/semana</b></div>
+                        <div class="cm-sub" style="margin-top:6px">Semana: domingo a domingo (America/Caracas)</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
     <!-- ======================= MODAL METAS ======================= -->
     <div class="modal" id="goalsModal" role="dialog" aria-modal="true" aria-labelledby="goalsTitle">
         <div class="sheet">
@@ -917,8 +1073,9 @@
 
         var API_BASE = "/aitrainer/eod/api";
         var DEFAULT_GOALS = { daily: 5, weekly: 25, monthly: 101, usar_meta_personal: false };
+        var EMPRESA = { tarifa: 3, metaDiaria: 3, metaSemanal: 15 };
 
-        var STATE = { email: "", password: "", data: null, goals: clone(DEFAULT_GOALS) };
+        var STATE = { email: "", password: "", data: null, goals: clone(DEFAULT_GOALS), mode: "personal" };
         var $ = function (id) { return document.getElementById(id); };
 
         function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1030,6 +1187,8 @@
 
             return {
                 agentName: (payload.agent && payload.agent.nombre) || emailName,
+                empresa: payload.empresa || null,
+                history: Array.isArray(payload.history) ? payload.history : [],
                 daily: {
                     hours: Number(payload.daily && payload.daily.hours) || 0,
                     videos: Number(payload.daily && payload.daily.videos) || 0,
@@ -1256,6 +1415,101 @@
             });
         }
 
+        /* ---------------- Empresa ---------------- */
+        var DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+        function dayLabel(ymd) {
+            var parts = String(ymd || "").split("-").map(Number);
+            if (parts.length !== 3 || parts.some(function (n) { return !isFinite(n); })) return "";
+            var d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12));
+            return DIAS[d.getUTCDay()] + " " + parts[2];
+        }
+
+        function renderEmpresa() {
+            var d = STATE.data;
+            var e = d && d.empresa;
+            if (!e) return;
+
+            var modo = String(e.modo || "").toLowerCase();
+            var esComodato = modo.indexOf("comodato") >= 0;
+            var hoy = Number(e.daily && e.daily.hours) || 0;
+            var sem = Number(e.weekly && e.weekly.hours) || 0;
+            var mes = Number(e.monthly && e.monthly.hours) || 0;
+            var pago = Number(e.pago_estimado_mes) || 0;
+
+            setText("empUserName", d.agentName || "Operador");
+            setText("empUserTier", "Empresa · " + (esComodato ? "Comodato" : "Propio"));
+            setText("empEmpresaName", e.nombre || "Empresa");
+            var badge = $("empModoBadge");
+            if (badge) {
+                badge.className = "emp-badge " + (esComodato ? "comodato" : "propio");
+                badge.textContent = esComodato ? "Comodato" : "Propio";
+            }
+            var av = $("empAvatar");
+            if (av) av.innerHTML = robotAvatar(STATE.email);
+
+            setText("empKpiHoy", fmt(hoy));
+            setText("empKpiSemana", fmt(sem));
+            setText("empKpiMes", fmt(mes));
+            setText("empSubHoy", "Meta mínima: " + EMPRESA.metaDiaria + ".0 h · grabadas " + fmt(e.daily && e.daily.recorded_hours) + " h");
+            setText("empSubSemana", "Meta mínima: " + EMPRESA.metaSemanal + ".0 h · domingo a domingo");
+            setText("empSubMes", "Pago estimado: $" + pago.toFixed(2) + " · $" + EMPRESA.tarifa.toFixed(2) + "/h");
+
+            setWidth("empBarHoy", pct(hoy, EMPRESA.metaDiaria));
+            setWidth("empBarSemana", pct(sem, EMPRESA.metaSemanal));
+            setWidth("empBarMes", pct(mes, EMPRESA.metaSemanal * 4));
+
+            setText("empGoalDailyVal", fmt(hoy) + "h");
+            setText("empGoalWeeklyVal", fmt(sem) + "h");
+            setWidth("empGoalDailyBar", pct(hoy, EMPRESA.metaDiaria));
+            setWidth("empGoalWeeklyBar", pct(sem, EMPRESA.metaSemanal));
+
+            var faltanDia = Math.max(0, EMPRESA.metaDiaria - hoy);
+            var faltanSem = Math.max(0, EMPRESA.metaSemanal - sem);
+            var banner = $("empBanner");
+            var alerta = $("empAlerta");
+            if (hoy >= EMPRESA.metaDiaria && sem >= EMPRESA.metaSemanal) {
+                banner.className = "banner";
+                banner.innerHTML = "Cumples la meta diaria y la semanal. Llevas <b>" + fmt(hoy) +
+                    " h</b> hoy y <b>" + fmt(sem) + " h</b> esta semana.";
+                alerta.classList.remove("show");
+                alerta.innerHTML = "";
+            } else {
+                banner.className = "banner warn";
+                banner.innerHTML = sem >= EMPRESA.metaSemanal
+                    ? "Cumples la meta semanal. Hoy llevas <b>" + fmt(hoy) + " h</b> de " + EMPRESA.metaDiaria + " h mínimas."
+                    : "Aún no cumples la meta semanal. Llevas <b>" + fmt(sem) + " h</b> de " + EMPRESA.metaSemanal + " h mínimas.";
+                var partes = [];
+                if (hoy < EMPRESA.metaDiaria) {
+                    partes.push("Hoy te faltan <b>" + fmt(faltanDia) + " h</b> para la meta diaria de " + EMPRESA.metaDiaria + " h.");
+                }
+                if (sem < EMPRESA.metaSemanal) {
+                    partes.push("Esta semana te faltan <b>" + fmt(faltanSem) + " h</b> para la meta semanal de " + EMPRESA.metaSemanal + " h.");
+                }
+                alerta.innerHTML = "<b>Alerta de incumplimiento.</b> " + partes.join(" ");
+                alerta.classList.add("show");
+            }
+
+            /* Historial de 7 dias */
+            var hist = d.history || [];
+            var html = hist.map(function (h) {
+                var hours = Number(h.payable_hours) || 0;
+                var cls = hours >= EMPRESA.metaDiaria ? "ok" : hours > 0 ? "" : "zero";
+                return '<div class="emp-day ' + cls + '">' +
+                    '<span class="d">' + esc(dayLabel(h.fecha)) + '</span>' +
+                    '<span class="bar"><i style="width:' + pct(hours, EMPRESA.metaDiaria) + '%"></i></span>' +
+                    '<span class="v">' + fmt(hours) + ' h</span>' +
+                    '</div>';
+            }).join("");
+            $("empHistory").innerHTML = html || '<div class="review-note">Sin actividad registrada.</div>';
+
+            /* Detalle del mes */
+            setText("empAprobadas", fmt(e.monthly && e.monthly.approved_hours) + " h");
+            setText("empRevision", fmt(e.monthly && e.monthly.pending_hours) + " h");
+            setText("empRechazadas", fmt(e.monthly && e.monthly.rejected_hours) + " h");
+            setText("empMes", fmt(mes) + " h");
+        }
+
         function setActiveSeg(tier) {
             var map = { Base: "BASE", Plata: "PLATA", Oro: "ORO" };
             ["Base", "Plata", "Oro"].forEach(function (name) {
@@ -1383,10 +1637,15 @@
 
                 try { localStorage.setItem("eod_last_email", email); } catch (e) {}
 
+                var esEmpresa = !!(payload.empresa && payload.empresa.modo);
+                STATE.mode = esEmpresa ? "empresa" : "personal";
+
                 $("authView").classList.add("hide");
-                $("dashboard").classList.add("show");
+                $("dashboard").classList.toggle("show", !esEmpresa);
+                $("empresaDashboard").classList.toggle("show", esEmpresa);
                 window.scrollTo({ top: 0, behavior: "smooth" });
-                render();
+                if (esEmpresa) renderEmpresa();
+                else render();
             } catch (err) {
                 showError(err.message || "Ocurrió un error inesperado.");
             } finally {

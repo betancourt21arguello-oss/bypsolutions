@@ -91,3 +91,25 @@ export interface EmpresaDashboard {
   personas: PersonaEmpresa[];
   feedback: FeedbackCalidad[];
 }
+
+export interface EmpresaEodRow {
+  minute_email: string;
+  podio_agent: string | null;
+  empresa: string | null;
+  empresa_modo: string | null;
+  supervisor_nombre: string | null;
+  fecha: string | null;
+  horas_grabadas: number | null;
+  horas_validas: number | null;
+  horas_rechazadas: number | null;
+  videos: number | null;
+  sesiones: number | null;
+  estado: string | null;
+  horas_semana_snapshot: number | null;
+  horas_mes_snapshot: number | null;
+  updated_at: string | null;
+}
+
+export const META_DIARIA = 3;
+export const META_SEMANAL = 15;
+export const TARIFA_EMPRESA = 3;

@@ -606,6 +606,21 @@ export function weekWindow(now) {
   return { start, end };
 }
 
+/**
+ * Semana de empresa: domingo 00:00 -> domingo 00:00 (zona Venezuela).
+ *
+ * El EoD personal usa el corte operativo domingo 8:01 pm. El esquema de
+ * empresas se mide "de domingo a domingo" en dia calendario, asi que esta
+ * ventana es independiente de weekWindow().
+ */
+export function companyWeekWindow(now) {
+  const p = veParts(now);
+  const ymd = addDaysYmd(p.y, p.m, p.d, -p.dow);
+  const start = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
+  const end = new Date(start.getTime() + 7 * 86400000);
+  return { start, end };
+}
+
 /** Mes calendario de Venezuela: 1ro 00:00 -> 1ro del mes siguiente 00:00. */
 export function monthWindow(now) {
   const p = veParts(now);
@@ -934,7 +949,32 @@ function progress(part, goal) {
   return Math.max(0, Math.min(100, Math.round(((Number(part) || 0) / g) * 100)));
 }
 
+/** Resumen de una ventana para el esquema de empresas (horas validas). */
+function windowStats(w, payableMinutes) {
+  return {
+    minutes: Math.round(payableMinutes),
+    hours: round2(payableMinutes / 60),
+    recorded_hours: round2(w.minutes / 60),
+    approved_hours: round2(w.approvedMinutes / 60),
+    payable_hours: round2(payableMinutes / 60),
+    rejected_hours: round2(w.rejectedMinutes / 60),
+    pending_hours: round2(w.pendingMinutes / 60),
+    videos: w.videos,
+    approved_videos: w.approvedVideos,
+    rejected_videos: w.rejectedVideos,
+    pending_videos: w.pendingVideos,
+    sessions: w.sessions,
+    rejected: w.rejectedCount,
+    approved: w.approvedCount,
+  };
+}
+
 const DEFAULT_GOALS = { daily: 5, weekly: 25, monthly: 101, usar_meta_personal: false };
+
+// Esquema de empresas (telefonos asignados / comodato): sin Tier 1/Tier 2.
+const EMPRESA_TARIFA = 3;        // USD por hora valida (grabada - rechazada)
+const EMPRESA_META_DIARIA = 3;   // horas minimas por dia
+const EMPRESA_META_SEMANAL = 15; // horas minimas de domingo a domingo
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -985,6 +1025,8 @@ export async function onRequest(context) {
       let supervisor = null;
       let agenteNivel = null;
       let agenteRacha = 0;
+      let empresaModo = null;
+      let empresaNombre = null;
 
       let equipo = await safeSb(cfg, "equipo_empowerlink", {
         query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
@@ -1009,6 +1051,28 @@ export async function onRequest(context) {
         agenteRacha = Number(eq.meses_consecutivos_oro) || 0;
       }
 
+      // 3b. Modo empresa: el alias del correo Minute puede marcar el telefono
+      //     como comodato o propio. En ese caso el panel muestra el EoD de
+      //     empresas (sin Tier 1/Tier 2) a $3 por hora valida.
+      let alias = await safeSb(cfg, "eod_agent_aliases", {
+        query: `?select=note,podio_agent,empresa&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
+      });
+      if (alias.error) {
+        // Respaldo si la columna empresa aun no esta aplicada.
+        alias = await safeSb(cfg, "eod_agent_aliases", {
+          query: `?select=note,podio_agent&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
+        });
+      }
+      if (Array.isArray(alias.data) && alias.data[0]) {
+        const a = alias.data[0];
+        const modo = String(a.note || "").trim().toLowerCase();
+        if (modo.startsWith("empresa-")) {
+          empresaModo = modo;
+          empresaNombre = a.empresa || null;
+          if (!agenteNombre && a.podio_agent) agenteNombre = a.podio_agent;
+        }
+      }
+
       // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
       //    (login ya validado) y no ante un login fallido, para no pisar una
       //    clave correcta con una mal tecleada.
@@ -1026,7 +1090,8 @@ export async function onRequest(context) {
       //    memoria. Sin el parametro `tz` para que el servidor no reinterprete
       //    los bordes: el corte real se hace aqui, en UTC, contra las ventanas
       //    de Venezuela.
-      const fetchStart = new Date(month.start.getTime() - 86400000);
+      const historyStart = new Date(now.getTime() - 8 * 86400000);
+      const fetchStart = new Date(Math.min(month.start.getTime() - 86400000, historyStart.getTime()));
       const fetchEnd = new Date(now.getTime());
       const debug = [];
 
@@ -1086,6 +1151,26 @@ export async function onRequest(context) {
       const daily = summarize(sessions, day.start, day.end);
       const weekly = summarize(sessions, week.start, week.end);
       const monthly = summarize(sessions, month.start, month.end);
+      const companyWeek = companyWeekWindow(now);
+      const companyWeekly = summarize(sessions, companyWeek.start, companyWeek.end);
+
+      // Ultimos 7 dias (dia calendario VE) para el resumen semanal del panel.
+      const history = [];
+      const pNow = veParts(now);
+      for (let i = 6; i >= 0; i--) {
+        const ymd = addDaysYmd(pNow.y, pNow.m, pNow.d, -i);
+        const hStart = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
+        const hEnd = new Date(hStart.getTime() + 86400000);
+        const w = summarize(sessions, hStart, hEnd);
+        history.push({
+          fecha: ymd.y + "-" + String(ymd.m).padStart(2, "0") + "-" + String(ymd.d).padStart(2, "0"),
+          hours: round2(w.minutes / 60),
+          payable_hours: round2(Math.max(0, w.minutes - w.rejectedMinutes) / 60),
+          rejected_hours: round2(w.rejectedMinutes / 60),
+          sessions: w.sessions,
+          videos: w.videos,
+        });
+      }
 
       // Horas PAGABLES = minutos grabados - minutos rechazados.
       // Un video con reviewStatus "flagged" (rechazado) Minute no lo paga, asi
@@ -1093,9 +1178,14 @@ export async function onRequest(context) {
       // Minute los paga como produccion y se resuelven dentro de las ~72 h de
       // revision; si luego se rechazan, el numero baja solo.
       const payableMinutes = (w) => Math.max(0, w.minutes - w.rejectedMinutes);
+      const dailyPayableMinutes = payableMinutes(daily);
+      const weeklyPayableMinutes = payableMinutes(weekly);
+      const monthlyPayableMinutes = payableMinutes(monthly);
+      const companyWeeklyPayableMinutes = payableMinutes(companyWeekly);
       const dailyHours = round2(daily.minutes / 60); // "grabadas hoy": produccion real del dia
-      const weeklyHours = round2(payableMinutes(weekly) / 60);
-      const monthlyHours = round2(payableMinutes(monthly) / 60);
+      const dailyPayableHours = round2(dailyPayableMinutes / 60);
+      const weeklyHours = round2(weeklyPayableMinutes / 60);
+      const monthlyHours = round2(monthlyPayableMinutes / 60);
 
       // 6. Metas personalizadas (si la tabla aun no existe se usan defaults)
       let goals = { ...DEFAULT_GOALS };
@@ -1173,6 +1263,8 @@ export async function onRequest(context) {
           tareas_distintas: daily.tasks,
           marcados_rechazados: daily.rejectedCount,
           estado_aprobado_hoy: estadoAprobadoHoy,
+          empresa_modo: empresaModo || undefined,
+          empresa: empresaNombre || undefined,
           horas_grabadas: dailyHours,
           horas_pagables_semana: weeklyHours,
           horas_pagables_mes: monthlyHours,
@@ -1231,19 +1323,53 @@ export async function onRequest(context) {
       // monthlyGoal viene en HORAS: se compara contra las horas pagables.
       const monthlyProgress = progress(monthlyHours, monthlyGoal);
 
+      // Esquema de empresas: 3 h/dia y 15 h/semana (domingo a domingo) como
+      // minimo, y $3 por hora valida (grabada - rechazada).
+      const empresa = empresaModo
+        ? {
+            modo: empresaModo,
+            nombre: empresaNombre || null,
+            tarifa: EMPRESA_TARIFA,
+            meta_diaria: EMPRESA_META_DIARIA,
+            meta_semanal: EMPRESA_META_SEMANAL,
+            daily: windowStats(daily, dailyPayableMinutes),
+            weekly: {
+              ...windowStats(companyWeekly, companyWeeklyPayableMinutes),
+              inicio: companyWeek.start.toISOString(),
+              fin: companyWeek.end.toISOString(),
+            },
+            monthly: windowStats(monthly, monthlyPayableMinutes),
+            pago_estimado_dia: round2((dailyPayableMinutes / 60) * EMPRESA_TARIFA),
+            pago_estimado_semana: round2((companyWeeklyPayableMinutes / 60) * EMPRESA_TARIFA),
+            pago_estimado_mes: round2((monthlyPayableMinutes / 60) * EMPRESA_TARIFA),
+            cumple_diaria: round2(dailyPayableMinutes / 60) >= EMPRESA_META_DIARIA,
+            cumple_semanal: round2(companyWeeklyPayableMinutes / 60) >= EMPRESA_META_SEMANAL,
+            faltan_diaria: round2(Math.max(0, EMPRESA_META_DIARIA - dailyPayableMinutes / 60)),
+            faltan_semanal: round2(Math.max(0, EMPRESA_META_SEMANAL - companyWeeklyPayableMinutes / 60)),
+          }
+        : null;
+
       return json({
         ok: true,
         email,
         source: "minute-api",
+        empresa_modo: empresaModo,
+        empresa_nombre: empresaNombre,
+        empresa,
+        history,
         windows: {
           day: { start: day.start.toISOString(), end: day.end.toISOString() },
           week: { start: week.start.toISOString(), end: week.end.toISOString() },
           month: { start: month.start.toISOString(), end: month.end.toISOString() },
+          company_week: { start: companyWeek.start.toISOString(), end: companyWeek.end.toISOString() },
         },
         agent: { nombre: agentName, nivel: agenteNivel || null, tier: career.tier_num || 1 },
         daily: {
           minutes: Math.round(daily.minutes),
           hours: dailyHours,
+          recorded_hours: round2(daily.minutes / 60),
+          approved_hours: round2(daily.approvedMinutes / 60),
+          payable_hours: dailyPayableHours,
           progress: dailyProgress,
           goal: goals.daily,
           videos: daily.videos,
@@ -1258,10 +1384,12 @@ export async function onRequest(context) {
           tasks: daily.tasks,
         },
         weekly: {
-          minutes: Math.round(payableMinutes(weekly)),
+          minutes: Math.round(weeklyPayableMinutes),
           recorded_minutes: Math.round(weekly.minutes),
           hours: weeklyHours,
           recorded_hours: round2(weekly.minutes / 60),
+          approved_hours: round2(weekly.approvedMinutes / 60),
+          payable_hours: round2(weeklyPayableMinutes / 60),
           rejected_hours: round2(weekly.rejectedMinutes / 60),
           pending_hours: round2(weekly.pendingMinutes / 60),
           progress: weeklyProgress,
@@ -1273,10 +1401,12 @@ export async function onRequest(context) {
           sessions: weekly.sessions,
         },
         monthly: {
-          minutes: Math.round(payableMinutes(monthly)),
+          minutes: Math.round(monthlyPayableMinutes),
           recorded_minutes: Math.round(monthly.minutes),
           hours: monthlyHours,
           recorded_hours: round2(monthly.minutes / 60),
+          approved_hours: round2(monthly.approvedMinutes / 60),
+          payable_hours: round2(monthlyPayableMinutes / 60),
           rejected_hours: round2(monthly.rejectedMinutes / 60),
           pending_hours: round2(monthly.pendingMinutes / 60),
           videos: monthly.videos,
@@ -1303,7 +1433,9 @@ export async function onRequest(context) {
         persisted: !snapshot.error && !snapshot.skipped,
         credentials_saved: Boolean(creds.ok),
         debug: debug.length ? debug : undefined,
-        message: `Gracias por tu jornada de hoy. Hiciste ${dailyHours.toFixed(1)} horas hoy, lo cual es ${dailyProgress}% de la meta diaria.`,
+        message: empresa
+          ? `Jornada de empresa registrada. Hoy llevas ${dailyPayableHours.toFixed(1)} horas validas de una meta minima de ${EMPRESA_META_DIARIA} horas.`
+          : `Gracias por tu jornada de hoy. Hiciste ${dailyHours.toFixed(1)} horas hoy, lo cual es ${dailyProgress}% de la meta diaria.`,
       });
     }
 
