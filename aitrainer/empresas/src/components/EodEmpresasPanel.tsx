@@ -5,6 +5,7 @@ import {
   fechaVE,
   fetchEmpresasEod,
   formatoHoras,
+  formatoUsd,
   horas,
   num,
 } from "../lib/eod";
