@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Cpu, Sparkles, Flame, CalendarClock, TrendingUp, CircleDollarSign, FlaskConical, XCircle } from "lucide-react";
+import { Cpu, Sparkles, Flame, CalendarClock, CircleDollarSign, FlaskConical, XCircle } from "lucide-react";
 import { EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
@@ -7,7 +7,7 @@ import TierBadge from "./TierBadge";
 import EodResumen from "./EodResumen";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
-import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, META_MENSUAL_HORAS, calcPago } from "../utils/tarifas";
+import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, calcPago } from "../utils/tarifas";
 import { getTierMeta } from "../utils/tiers";
 import { fechaCorta } from "../utils/racha";
 import { fraseRacha } from "../utils/rachaDaily";
@@ -495,92 +495,7 @@ export default function AgentProgressHero({
           </span>
         </div>
 
-        {/* Desglose del pago */}
-        <div className="grid grid-cols-3 gap-2 mt-3">
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 text-center">
-            <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-slate-400">
-              <CircleDollarSign className="w-3 h-3" /> {tier === 2 ? "Horas del mes" : `Primeras ${META_MENSUAL_HORAS}h`}
-            </span>
-            <span className="block text-sm font-black font-mono text-slate-900 mt-1">
-              {fmt(pago.pagoBase)}
-            </span>
-            <span className="text-[9px] text-slate-500 font-mono">
-              {pago.horasBase.toFixed(1)}h × ${pago.tarifaBase.toFixed(2)}
-            </span>
-          </div>
 
-          <div
-            className={`rounded-2xl border p-2.5 text-center ${
-              tier !== 2 && pago.horasExcedente > 0
-                ? "bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200"
-                : "bg-slate-50 border-slate-200"
-            }`}
-          >
-            <span
-              className={`flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider ${
-                tier !== 2 && pago.horasExcedente > 0 ? "text-amber-700" : "text-slate-400"
-              }`}
-            >
-              <TrendingUp className="w-3 h-3" /> {tier === 2 ? "Tarifa Tier 2" : "Horas extra"}
-            </span>
-            <span
-              className={`block text-sm font-black font-mono mt-1 ${
-                tier !== 2 && pago.horasExcedente > 0 ? "text-amber-800" : "text-slate-800"
-              }`}
-            >
-              {tier === 2 ? `$${pago.tarifaBase.toFixed(2)}/h` : fmt(pago.pagoExcedente)}
-            </span>
-            <span
-              className={`text-[9px] font-mono ${
-                tier !== 2 && pago.horasExcedente > 0 ? "text-amber-600" : "text-slate-400"
-              }`}
-            >
-              {tier === 2
-                ? pagoOverride
-                  ? `${pago.horasBase.toFixed(1)}h × $${pago.tarifaBase.toFixed(2)} + resto × $${pago.tarifaExcedente.toFixed(2)}`
-                  : "1–50 / 51–80 / 81+ h"
-                : `${pago.horasExcedente.toFixed(1)}h × $${TARIFA_EXCEDENTE.toFixed(4)}`}
-            </span>
-          </div>
-
-          <div className="rounded-2xl bg-white border border-blue-200 p-2.5 text-center shadow-xs">
-            <span className="block text-[8.5px] font-black uppercase tracking-wider text-blue-600">
-              Total del mes
-            </span>
-            <span className="block text-sm font-black font-mono text-slate-900 mt-1">
-              {fmt(pago.pagoTotal)}
-            </span>
-            <span className="text-[9px] text-slate-500 font-mono">
-              {horas.toFixed(1)}h del mes
-            </span>
-          </div>
-          {ajusteManual && (
-            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-2.5 text-center shadow-xs">
-              <span className="block text-[8.5px] font-black uppercase tracking-wider text-blue-700">
-                Ajuste manual
-              </span>
-              <span className="block text-sm font-black font-mono text-slate-900 mt-1">
-                {fmt(ajusteDinero)}
-              </span>
-              <span className="text-[9px] text-slate-500 font-mono">
-                +{ajusteHoras.toFixed(1)}h a tarifa vigente
-              </span>
-            </div>
-          )}
-          {pago.horasTier1 > 0 && (
-            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-2.5 text-center shadow-xs">
-              <span className="block text-[8.5px] font-black uppercase tracking-wider text-blue-700">
-                Horas Tier 1
-              </span>
-              <span className="block text-sm font-black font-mono text-slate-900 mt-1">
-                {fmt(pago.pagoTier1)}
-              </span>
-              <span className="text-[9px] text-slate-500 font-mono">
-                {pago.horasTier1.toFixed(1)}h × $2.00
-              </span>
-            </div>
-          )}
-        </div>
 
         <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
           {tier === 2 ? (
