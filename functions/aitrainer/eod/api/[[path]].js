@@ -467,6 +467,38 @@ async function fetchEquipoRowForPayment(cfg, email, agenteId) {
 }
 
 /**
+ * Fila Tier 1 por nombre canonico (los candidatos de eod_identity_names).
+ * equipo_empowerlink.email esta vacio en casi todas las filas, asi que el
+ * cruce por correo del login de Minute falla aunque la persona tenga su
+ * Binance ID registrado. `nombre` es la PK de la tabla, y los alias
+ * (eod_agent_aliases.podio_agent) apuntan a ese mismo nombre.
+ */
+async function fetchEquipoRowByNames(cfg, nombres) {
+  const keys = (nombres || []).map(normalizarNombre).filter(Boolean);
+  if (!keys.length) return null;
+  const lista = (nombres || [])
+    .map((n) => `"${String(n).replace(/"/g, '""')}"`)
+    .join(",");
+  const base = `&nombre=in.(${lista})&limit=10`;
+  let res = await safeSb(cfg, "equipo_empowerlink", {
+    query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro,binance_id,status,skipped,locked,updated_at${base}`,
+  });
+  if (res.error) {
+    // Respaldo si la migracion de nivel aun no esta aplicada.
+    res = await safeSb(cfg, "equipo_empowerlink", {
+      query: `?select=nombre,id,participante_id,supervisor,binance_id,status,skipped,locked,updated_at${base}`,
+    });
+  }
+  const rows = Array.isArray(res.data) ? res.data : [];
+  if (!rows.length) return null;
+  return (
+    rows.find((r) => normalizeBinanceId(r.binance_id)) ||
+    rows.find((r) => keys.includes(normalizarNombre(r.nombre))) ||
+    rows[0]
+  );
+}
+
+/**
  * Filas Tier 2 (equipo_tier2) de la persona: por correo exacto (las cuentas
  * Train Them AI guardan el correo real) y, si no hay, por nombre normalizado
  * usando los nombres candidatos de eod_identity_names.
@@ -495,6 +527,10 @@ async function fetchTier2RowsForPayment(cfg, email, nombres) {
  * dato en ninguna). Tier 1 manda sobre Tier 2 a igualdad de condiciones.
  */
 async function resolvePaymentRow(cfg, { email, agenteId, tier1Row, nombres }) {
+  // Si el lookup por correo no hallo la ficha Tier 1, se cruza por el nombre
+  // canonico: sin esto el panel marca "Faltan datos de pago" a agentes que si
+  // tienen Binance ID (el correo de Minute no coincide con equipo_empowerlink).
+  if (!tier1Row) tier1Row = await fetchEquipoRowByNames(cfg, nombres);
   if (tier1Row && normalizeBinanceId(tier1Row.binance_id)) {
     return { ...tier1Row, __tabla: "equipo_empowerlink" };
   }
@@ -1282,6 +1318,23 @@ export async function onRequest(context) {
         !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(agenteNombre))
       ) {
         identidadNombres.push(agenteNombre);
+      }
+
+      // 3d. Si el correo de Minute no cruzo con equipo_empowerlink (email casi
+      //     siempre vacio), la ficha Tier 1 se resuelve por el nombre canonico
+      //     de eod_identity_names. Sin esto el metodo de pago, el supervisor y
+      //     el nivel salen en blanco aunque la persona tenga Binance ID.
+      if (!equipoRow) {
+        const eqNombre = await fetchEquipoRowByNames(cfg, identidadNombres);
+        if (eqNombre) {
+          equipoRow = eqNombre;
+          agenteNombre = eqNombre.nombre;
+          agenteId = eqNombre.id;
+          participanteId = eqNombre.participante_id;
+          supervisor = eqNombre.supervisor;
+          agenteNivel = eqNombre.nivel || null;
+          agenteRacha = Number(eqNombre.meses_consecutivos_oro) || 0;
+        }
       }
 
       // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
