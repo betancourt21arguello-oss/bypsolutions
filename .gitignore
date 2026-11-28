@@ -75,3 +75,7 @@ scripts/_rpcnames.txt
 scripts/_rpcs.txt
 scripts/_*_textos.txt
 scripts/_orig_*.txt
+
+# Descargas locales de clips QA (efímeras, no versionar)
+google_drive/
+**/__pycache__/
