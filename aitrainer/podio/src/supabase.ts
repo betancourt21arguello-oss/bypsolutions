@@ -511,14 +511,14 @@ function unwrapEodSnapshot(data: unknown): EodSnapshot | null {
 }
 
 /**
- * Horas EoD por dia de la semana en curso (RPC get_podio_eod_semana).
+ * Horas EoD por dia en un rango arbitrario (RPC get_podio_eod_semana).
  *
- * El semanario pinta las horas de EmpowerLink; cuando ese dia aun no tiene
- * captura (sinDatos), esta funcion permite rellenarlo en azul con lo que el
- * agente ya reporto en su cierre de jornada. Devuelve [] si la RPC no existe o
- * falla, y la rejilla se queda como estaba (sin relleno azul).
+ * La RPC ya es genérica: el nombre histórico `_semana` viene de su primer uso
+ * (la rejilla de 8 días), pero acepta cualquier `p_desde`/`p_hasta`. El libro
+ * mayor del mes la reutiliza con el rango mensual para no crear otra fuente de
+ * verdad. Devuelve [] si la RPC no existe o falla.
  */
-export const fetchEodSemanaFromSupabase = async (
+export const fetchEodRangoFromSupabase = async (
   nombre: string,
   emails: string[] = [],
   desde: string,
@@ -544,7 +544,18 @@ export const fetchEodSemanaFromSupabase = async (
       (d) => d && typeof d.fecha === "string"
     );
   } catch (e) {
-    console.warn("[podio] no se pudieron cargar las horas EoD de la semana:", e);
+    console.warn("[podio] no se pudieron cargar las horas EoD del rango:", e);
     return [];
   }
 };
+
+/**
+ * Horas EoD por dia de la semana en curso. Alias de `fetchEodRangoFromSupabase`
+ * con el rango explícito de la rejilla semanal.
+ */
+export const fetchEodSemanaFromSupabase = async (
+  nombre: string,
+  emails: string[] = [],
+  desde: string,
+  hasta: string
+): Promise<EodSemanaDia[]> => fetchEodRangoFromSupabase(nombre, emails, desde, hasta);

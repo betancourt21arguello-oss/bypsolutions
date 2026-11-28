@@ -94,6 +94,15 @@ export default function AgentProgressHero({
   // agente sepa que su racha existe pero espera la aprobacion.
   const pendiente = racha?.rachaPendienteAprobacion ?? false;
 
+  // Horas del EoD de la semana que EmpowerLink todavía no captura. No cuentan
+  // para la meta (no están aprobadas), pero explican la diferencia entre la
+  // rejilla (aprobadas + provisional) y el encabezado (solo aprobadas).
+  const pendienteSemana = (racha?.dias ?? []).reduce((acc, d) => {
+    if (d.esFuturo) return acc;
+    const eod = eodSemana[d.fecha]?.validas ?? 0;
+    return acc + Math.max(0, eod - (d.producidasT1 ?? d.horas));
+  }, 0);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
@@ -224,6 +233,14 @@ export default function AgentProgressHero({
                 ? `${racha.faltanSemana.toFixed(1)}h para 25h`
                 : "25h alcanzadas ✓"}
             </span>
+            {pendienteSemana > 0.05 && (
+              <span
+                className="text-sky-600"
+                title="Horas declaradas en el EoD que EmpowerLink aún no captura. Se pintan en azul en la rejilla; no cuentan para la meta hasta que se aprueben."
+              >
+                +{pendienteSemana.toFixed(1)}h EoD
+              </span>
+            )}
           </div>
           {/* La barra necesita `relative`: el tramo ámbar de QC es `absolute`
               y, sin un ancestro posicionado, se ancla al contenedor de la
@@ -348,15 +365,18 @@ export default function AgentProgressHero({
             jornada, se pinta en AZUL lo que reportó en el EoD sin rechazos. */}
         <div className="grid grid-cols-8 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
-            // Azul cuando el EoD reporta MÁS horas que las que EmpowerLink ya
-            // tiene aprobadas. Cubre los dos casos reales: el día sin fila
-            // (`sinDatos`, horas = 0) y el día que el scraper ya capturó con
-            // 0h porque el QC todavía no publicó. Nunca sobreescribe un dato
-            // real mayor: si EmpowerLink ya trae más horas, manda EmpowerLink.
+            // Cada día se muestra en APROBADAS. El EoD solo aporta la
+            // DIFERENCIA entre lo que declaró el agente y lo que EmpowerLink ya
+            // captura del Tier 1: sumar el EoD completo duplicaría las horas
+            // que ya están aprobadas. Si EmpowerLink va adelante, manda
+            // EmpowerLink y el día no se pinta en azul.
             const eodDia = !d.esFuturo ? eodSemana[d.fecha] : undefined;
             const horasEod = eodDia?.validas ?? 0;
-            const provisional = !d.esFuturo && horasEod > d.horas + 0.05;
-            const horasVisibles = provisional ? horasEod : d.horas;
+            const producidasT1 = d.producidasT1 ?? d.horas;
+            const pendiente = !d.esFuturo ? Math.max(0, horasEod - producidasT1) : 0;
+            const provisional = pendiente > 0.05;
+            const aprobadasTotales = d.aprobadas ?? d.horas;
+            const horasVisibles = aprobadasTotales + pendiente;
             const lleno = horasVisibles >= (racha?.metaDiaria ?? 5);
             const conQc = (d.qc ?? 0) > 0;
             return (
@@ -386,10 +406,10 @@ export default function AgentProgressHero({
                     d.esFuturo
                       ? `${fechaCorta(d.fecha)}: todavía no llega`
                       : provisional
-                      ? `${fechaCorta(d.fecha)}: ${horasEod.toFixed(1)}h reportadas en el EoD (sin rechazos) · EmpowerLink aún no publica el QC de ese día`
+                      ? `${fechaCorta(d.fecha)}: ${aprobadasTotales.toFixed(1)}h aprobadas + ${pendiente.toFixed(1)}h declaradas en el EoD que EmpowerLink aún no captura`
                       : d.sinDatos
                       ? `${fechaCorta(d.fecha)}: el exportador no capturó este día`
-                      : `${fechaCorta(d.fecha)}: ${d.horas.toFixed(1)}h aprobadas${
+                      : `${fechaCorta(d.fecha)}: ${aprobadasTotales.toFixed(1)}h aprobadas${
                           conQc ? ` + ${(d.qc ?? 0).toFixed(1)}h en QC` : ""
                         }`
                   }
@@ -400,7 +420,7 @@ export default function AgentProgressHero({
                     ? horasVisibles.toFixed(1)
                     : d.sinDatos
                     ? "–"
-                    : d.horas.toFixed(1)}
+                    : aprobadasTotales.toFixed(1)}
                   {conQc && (
                     <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-amber-400 border border-amber-600" />
                   )}
@@ -410,10 +430,14 @@ export default function AgentProgressHero({
           })}
         </div>
         {(racha?.dias ?? []).some(
-          (d) => !d.esFuturo && (eodSemana[d.fecha]?.validas ?? 0) > d.horas + 0.05
+          (d) =>
+            !d.esFuturo &&
+            (eodSemana[d.fecha]?.validas ?? 0) > (d.producidasT1 ?? d.horas) + 0.05
         ) && (
           <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium leading-snug">
-            Azul = horas reportadas en el EoD; EmpowerLink aún no capturó ese día.
+            Azul = horas declaradas en el EoD que EmpowerLink (Tier 1) aún no
+            captura. Cuando el QC las publica, el día pasa a verde/ámbar con el
+            dato real.
           </p>
         )}
 

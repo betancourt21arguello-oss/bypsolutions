@@ -65,6 +65,15 @@ export interface EquipoMember {
   horasTier2Api?: number;
 
   /**
+   * Días del mes corriente separados por fuente (Tier 1 vs Tier 2). Es la base
+   * del libro mayor de conciliación (utils/conciliacion.ts): el EoD de Minute
+   * solo refleja el Tier 1, así que las horas Tier 2 nunca se comparan contra
+   * el EoD ni se suman dos veces. Se adjunta en App.tsx con
+   * construirDiasMesMap().
+   */
+  diasMes?: DiaMes[];
+
+  /**
    * Datos de Train Them AI (solo Tier 2) LEIDOS DESDE SUPABASE:
    * `ttai_contributors` (roster) y `ttai_rejected_recordings` (clips).
    * La Edge Function `tier2-partner` los sincroniza cada hora; el navegador
@@ -242,6 +251,35 @@ export interface PodioDiaRow {
 }
 
 /**
+ * Un día del mes ya separado por fuente.
+ *
+ * El EoD de Minute describe SOLO el Tier 1 (videos de Minute). Por eso la
+ * conciliación compara el EoD únicamente contra `t1Producidas` y nunca contra
+ * el total: sumar Tier 2 al total haría creer que un día con horas Tier 2 ya
+ * está capturado cuando EmpowerLink (Minute) todavía no lo reportó.
+ */
+export interface DiaMes {
+  /** 'YYYY-MM-DD' */
+  fecha: string;
+  /** Producidas Tier 1 (equipo_empowerlink / daily_podio fuente tier_1). */
+  t1Producidas: number;
+  /** Aprobadas Tier 1. null cuando la fila no trae desglose verificado. */
+  t1Aprobadas: number | null;
+  /** QC pendiente Tier 1. */
+  t1Qc: number;
+  /** Aprobadas Tier 2 (equipo_tier2_daily; su "producción" ya es aceptada). */
+  t2Aprobadas: number;
+  /** QC pendiente Tier 2. */
+  t2Qc: number;
+  /** Totales (Tier 1 + Tier 2), tal como se paga y se muestra. */
+  producidas: number;
+  aprobadas: number | null;
+  qc: number;
+  tieneT1: boolean;
+  tieneT2: boolean;
+}
+
+/**
  * Totales del mes por agente vía RPC get_podio_mes().
  *
  * `mes_cubierto` es el campo de seguridad: daily_podio arranca cuando el
@@ -378,7 +416,18 @@ export interface SemanaRacha {
 export interface DiaRacha {
   /** 'YYYY-MM-DD' */
   fecha: string;
+  /** Producción del día (Tier 1 + Tier 2). Histórico: la rejilla ya muestra aprobadas. */
   horas: number;
+  /** Aprobadas del día (Tier 1 + Tier 2), con respaldo a producción si no hay desglose. */
+  aprobadas?: number | null;
+  /**
+   * Aprobadas SOLO Tier 1. Es contra esta cifra que se mide lo que el EoD
+   * aporta: Minute no graba el trabajo Tier 2, así que comparar contra el total
+   * escondería horas pendientes de sincronizar.
+   */
+  aprobadasT1?: number | null;
+  /** Producidas SOLO Tier 1, para aislar la diferencia del EoD. */
+  producidasT1?: number;
   esHoy: boolean;
   esFuturo: boolean;
   /** Horas de ese día esperando aprobación de QC. */

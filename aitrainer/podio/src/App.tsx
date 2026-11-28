@@ -34,7 +34,7 @@ import { ArrowLeft, CheckCircle, Clock, Users, Search, X, Download, Filter, Doll
 import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
-import { construirRachaDailyMap } from "./utils/rachaDaily";
+import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
@@ -366,6 +366,10 @@ export default function App() {
         semanalRows,
         calidadMap
       );
+      // Libro mayor del mes por día, con Tier 1 y Tier 2 separados. El panel EoD
+      // lo usa para conciliar EmpowerLink + Tier 2 + ajuste manual + EoD sin
+      // sumar dos veces las mismas horas (ver utils/conciliacion.ts).
+      const diasMesMap = construirDiasMesMap(podioMembers, allDailyRows, mesCorrente);
       const conRacha = podioMembers.map((m) => ({
         ...m,
         racha: rachaMap.get(m.nombre) ?? null,
@@ -373,6 +377,7 @@ export default function App() {
         pagoOverride: pagoOverrides.get(normalizarNombre(m.nombre)) ?? null,
         horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
         horasTier2Api: horasTier2ApiMap.get(normalizarNombre(m.nombre)) ?? 0,
+        diasMes: diasMesMap.get(m.nombre) ?? [],
       }));
 
       const sorted = [...conRacha].sort(

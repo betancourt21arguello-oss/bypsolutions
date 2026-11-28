@@ -1,5 +1,6 @@
 import {
   CalidadFicha,
+  DiaMes,
   DiaRacha,
   EquipoMember,
   MemberTier,
@@ -75,6 +76,25 @@ interface DiaDaily {
    * snapshot y no hay desglose aprobada/producida.
    */
   aprobadas: number | null;
+  /**
+   * Desglose por fuente. El EoD de Minute solo cubre Tier 1, así que la
+   * conciliación diaria necesita saber cuánto de cada día es Tier 1 y cuánto
+   * Tier 2. Sin esto, un día con 3h Tier 2 parecería "ya capturado" aunque
+   * EmpowerLink (Minute) siga en 0h.
+   */
+  t1Horas: number;
+  t1Aprobadas: number;
+  /** Aprobadas solo de filas que SÍ traen desglose verificado. */
+  t1AprobadasVerificadas: number;
+  /** Cuántas filas Tier 1 trajeron `horas_aprobadas_dia`. */
+  t1FilasVerificadas: number;
+  t1Qc: number;
+  /** Filas Tier 1 del día. Un día con fila en 0h es un 0 real, no un hueco. */
+  t1Filas: number;
+  t2Horas: number;
+  t2Aprobadas: number;
+  t2Qc: number;
+  t2Filas: number;
 }
 
 /** Serie de un agente: días con dato + índice fecha→día. */
@@ -121,31 +141,62 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
       porAgente.set(nombre, serie);
     }
     const existente = serie.get(fecha);
+    const esT2 = fila.fuente === "tier_2";
+    const horasNuevas = num(fila.horas_del_dia);
+    const aprobadasNueva =
+      fila.horas_aprobadas_dia != null ? num(fila.horas_aprobadas_dia) : horasNuevas;
+    const qcNueva = num(fila.qc_efectivo);
+    const tieneDesglose = !esT2 && fila.horas_aprobadas_dia != null;
     if (existente) {
       // Múltiples fuentes pueden tener filas para el mismo día (ej. Tier 1
       // de equipo_empowerlink + Tier 2 de la API TTAI). Se SUMAN en vez de
       // sobrescribir, porque el usuario espera que ambas fuentes contribuyan
-      // al total del agente.
-      const horasNuevas = num(fila.horas_del_dia);
+      // al total del agente. El desglose t1/t2 se acumula por separado para la
+      // conciliación con el EoD (que solo cubre Tier 1).
       const aprobadasExistente = existente.aprobadas ?? existente.horas;
-      const aprobadasNueva =
-        fila.horas_aprobadas_dia != null ? num(fila.horas_aprobadas_dia) : horasNuevas;
       serie.set(fecha, {
         fecha,
         horas: existente.horas + horasNuevas,
-        qc: Math.max(existente.qc, num(fila.qc_efectivo)),
+        qc: Math.max(existente.qc, qcNueva),
         esProvisional: existente.esProvisional || !!fila.es_provisional,
         fuente: existente.fuente || fila.fuente,
         aprobadas: aprobadasExistente + aprobadasNueva,
+        t1Horas: existente.t1Horas + (esT2 ? 0 : horasNuevas),
+        t1Aprobadas: existente.t1Aprobadas + (esT2 ? 0 : aprobadasNueva),
+        t1AprobadasVerificadas:
+          existente.t1AprobadasVerificadas +
+          (tieneDesglose ? num(fila.horas_aprobadas_dia) : 0),
+        t1FilasVerificadas: existente.t1FilasVerificadas + (tieneDesglose ? 1 : 0),
+        // El QC es un saldo del día, no una suma de deltas: se queda el mayor.
+        t1Qc: esT2 ? existente.t1Qc : Math.max(existente.t1Qc, qcNueva),
+        t1Filas: existente.t1Filas + (esT2 ? 0 : 1),
+        t2Horas: existente.t2Horas + (esT2 ? horasNuevas : 0),
+        t2Aprobadas: existente.t2Aprobadas + (esT2 ? aprobadasNueva : 0),
+        // En Tier 2 `pending_hours` es un SALDO acumulado por contribuyente,
+        // no un delta diario. Se suma entre correos del mismo día (cada uno es
+        // su propio saldo), pero NUNCA se suma entre fechas: el mes usa el
+        // último saldo vigente (ver construirDiasMesMap / conciliacion.ts).
+        t2Qc: existente.t2Qc + (esT2 ? qcNueva : 0),
+        t2Filas: existente.t2Filas + (esT2 ? 1 : 0),
       });
     } else {
       serie.set(fecha, {
         fecha,
-        horas: num(fila.horas_del_dia),
-        qc: num(fila.qc_efectivo),
+        horas: horasNuevas,
+        qc: qcNueva,
         esProvisional: !!fila.es_provisional,
         fuente: fila.fuente,
         aprobadas: fila.horas_aprobadas_dia == null ? null : num(fila.horas_aprobadas_dia),
+        t1Horas: esT2 ? 0 : horasNuevas,
+        t1Aprobadas: esT2 ? 0 : aprobadasNueva,
+        t1AprobadasVerificadas: tieneDesglose ? num(fila.horas_aprobadas_dia) : 0,
+        t1FilasVerificadas: tieneDesglose ? 1 : 0,
+        t1Qc: esT2 ? 0 : qcNueva,
+        t1Filas: esT2 ? 0 : 1,
+        t2Horas: esT2 ? horasNuevas : 0,
+        t2Aprobadas: esT2 ? aprobadasNueva : 0,
+        t2Qc: esT2 ? qcNueva : 0,
+        t2Filas: esT2 ? 1 : 0,
       });
     }
   }
@@ -298,7 +349,8 @@ export function indexarMes(filas: PodioMesRow[]): Map<string, PodioMesRow> {
 function sumarVentana(
   serie: SerieDaily | undefined,
   desde: string,
-  hasta: string
+  hasta: string,
+  incluirT2 = false
 ): { horas: number; aprobadas: number; qc: number } | null {
   if (!serie) return null;
   let horas = 0;
@@ -313,7 +365,14 @@ function sumarVentana(
     // el usuario sigue viendo qué días tienen dato y cuáles no.
     if (!dia) continue;
     horas += dia.horas;
-    aprobadas += dia.aprobadas ?? dia.horas;
+    // Aprobadas EFECTIVAS: con desglose verificado se usa el dato; sin él se
+    // deriva producción − QC (no se asume que todo lo producido está aprobado).
+    // Así la rejilla, el encabezado de la semana y el libro del mes cuadran.
+    const t1 =
+      dia.t1FilasVerificadas > 0
+        ? dia.t1AprobadasVerificadas
+        : Math.max(0, dia.t1Horas - dia.t1Qc);
+    aprobadas += t1 + (incluirT2 && dia.t2Filas > 0 ? dia.t2Aprobadas : 0);
     if (dia.qc > 0) qc = dia.qc; // último saldo, no suma
   }
   return { horas, aprobadas, qc };
@@ -334,16 +393,17 @@ function medirSemana(
   serie: SerieDaily | undefined,
   inicio: string,
   fin: string,
-  hoy: string
+  hoy: string,
+  incluirT2 = false
 ): { horas: number; aprobadas: number; qc: number; evaluable: boolean; esDelMes: boolean } {
   const esDelMes = mesDe(fin) === mesDe(hoy);
-  const completa = sumarVentana(serie, inicio, fin);
+  const completa = sumarVentana(serie, inicio, fin, incluirT2);
   if (completa) return { ...completa, evaluable: true, esDelMes };
 
   // La semana en curso tiene días futuros que todavía no existen. Se mide solo
   // hasta hoy; si tampoco hay datos de los días que YA pasaron, no es evaluable.
   if (fin > hoy) {
-    const hastaHoy = sumarVentana(serie, inicio, hoy);
+    const hastaHoy = sumarVentana(serie, inicio, hoy, incluirT2);
     if (hastaHoy) return { ...hastaHoy, evaluable: true, esDelMes };
   }
   return { horas: 0, aprobadas: 0, qc: 0, evaluable: false, esDelMes };
@@ -403,7 +463,7 @@ function rachaDiaria(serie: SerieDaily | undefined, hoy: string): number {
  * @param ahora    instante de referencia (inyectable para tests)
  */
 export function computeRachaDaily(
-  member: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month" | "no_aprobadas"> | null | undefined,
+  member: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month" | "no_aprobadas" | "tier"> | null | undefined,
   serie: SerieDaily | undefined,
   semanal: SerieSemanal | undefined,
   mes: PodioMesRow | undefined,
@@ -428,8 +488,11 @@ export function computeRachaDaily(
   // de 2. Como la tarifa depende del verde, eso era dinero.
   const semanaInicio = semana.inicio;
   const semanaFin = semana.fin;
+  // Los miembros Tier 2 suman también sus horas aprobadas Tier 2; los Tier 1
+  // solo cuentan Tier 1 (aunque un homónimo tenga filas Tier 2).
+  const incluirT2 = member?.tier === 2;
 
-  const actual = medirSemana(serie, semanaInicio, semanaFin, hoy);
+  const actual = medirSemana(serie, semanaInicio, semanaFin, hoy, incluirT2);
 
   // LA META DE 25h SE MIDE SOBRE HORAS APROBADAS.
   //
@@ -475,7 +538,7 @@ export function computeRachaDaily(
       // incompleto). Así una semana con ≥25h en daily_podio cuenta como verde
       // aunque horas_producidas en podio_semanal venga baja o a cero.
       if (producidas < META_SEMANAL_HORAS) {
-        const m = medirSemana(serie, inicio, fin, hoy);
+        const m = medirSemana(serie, inicio, fin, hoy, incluirT2);
         if (m.evaluable && m.horas > producidas) {
           producidas = m.horas;
         }
@@ -500,7 +563,7 @@ export function computeRachaDaily(
       continue;
     }
 
-    const m = medirSemana(serie, inicio, fin, hoy);
+    const m = medirSemana(serie, inicio, fin, hoy, incluirT2);
     semanasCerradas.push({
       inicio,
       fin,
@@ -538,11 +601,23 @@ export function computeRachaDaily(
       continue;
     }
     const dia = serie?.porFecha.get(fecha);
+    const t1Efectivas = dia
+      ? dia.t1FilasVerificadas > 0
+        ? dia.t1AprobadasVerificadas
+        : Math.max(0, dia.t1Horas - dia.t1Qc)
+      : 0;
+    const t2Efectivas =
+      dia && incluirT2 && dia.t2Filas > 0 ? dia.t2Aprobadas : 0;
     dias.push({
       fecha,
       // Sin fila = el exportador no corrió ese día. Se marca sinDatos para que
       // la UI no lo pinte como un 0 que parece "no produjo nada".
       horas: dia ? dia.horas : 0,
+      aprobadas: t1Efectivas + t2Efectivas,
+      // La rejilla muestra APROBADAS, no producidas. El EoD solo se compara
+      // contra Tier 1 (`producidasT1`) para no esconder horas sin capturar.
+      aprobadasT1: t1Efectivas,
+      producidasT1: dia ? dia.t1Horas : 0,
       qc: dia ? dia.qc : 0,
       esHoy: fecha === hoy,
       esFuturo: false,
@@ -845,6 +920,74 @@ export function construirRachaDailyMap(
     );
   }
   return mapa;
+}
+
+/**
+ * Días del mes corriente por agente, con el desglose Tier 1 / Tier 2.
+ *
+ * Es la entrada del libro mayor de conciliación (`utils/conciliacion.ts`). La
+ * clave es el nombre EXACTO del roster (el mismo que usa la ficha del podio).
+ *
+ * Regla de fuentes:
+ *  - Tier 1 puro: solo componentes Tier 1.
+ *  - Tier 2 (o fusionado): Tier 1 + Tier 2, pero SIEMPRE separados, porque el
+ *    EoD de Minute solo describe el trabajo Tier 1.
+ */
+export function construirDiasMesMap(
+  members: EquipoMember[],
+  filas: PodioDiaRow[],
+  mes: string = mesCorrenteDeFilas(filas)
+): Map<string, DiaMes[]> {
+  const series = indexarDaily(filas);
+  const salida = new Map<string, DiaMes[]>();
+
+  for (const m of members || []) {
+    const clave = normalizarNombre(m.nombre);
+    const serie = series.get(clave);
+    const dias: DiaMes[] = [];
+    const usarT2 = m.tier === 2;
+
+    for (const d of serie?.dias ?? []) {
+      if (mesDe(d.fecha) !== mes) continue;
+      const tieneT1 = d.t1Filas > 0;
+      const tieneT2 = usarT2 && d.t2Filas > 0;
+
+      // Un miembro Tier 1 no debe heredar horas Tier 2 de un homónimo.
+      const t1Producidas = tieneT1 ? d.t1Horas : 0;
+      const t1Qc = tieneT1 ? d.t1Qc : 0;
+      // Aprobadas Tier 1: si la fila trae desglose verificado se usa ese dato;
+      // si el scraper no lo trae (ranking), se deriva producción − QC. Antes se
+      // asumía que todo lo producido estaba aprobado, lo que inflaba el mes y
+      // contradecía el "en QC" del propio EmpowerLink.
+      const t1Aprobadas = !tieneT1
+        ? 0
+        : d.t1FilasVerificadas > 0
+        ? d.t1AprobadasVerificadas
+        : Math.max(0, t1Producidas - t1Qc);
+      const t2Aprobadas = tieneT2 ? d.t2Aprobadas : 0;
+      const t2Qc = tieneT2 ? d.t2Qc : 0;
+      const t2Producidas = tieneT2 ? d.t2Horas : 0;
+
+      dias.push({
+        fecha: d.fecha,
+        t1Producidas,
+        t1Aprobadas: tieneT1 ? t1Aprobadas : null,
+        t1Qc,
+        t2Aprobadas,
+        t2Qc,
+        producidas: t1Producidas + t2Producidas,
+        aprobadas: t1Aprobadas + t2Aprobadas,
+        qc: t1Qc + t2Qc,
+        tieneT1,
+        tieneT2,
+      });
+    }
+
+    dias.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    salida.set(m.nombre, dias);
+  }
+
+  return salida;
 }
 
 /** Frase corta y accionable, ahora con el desglose de QC. */
