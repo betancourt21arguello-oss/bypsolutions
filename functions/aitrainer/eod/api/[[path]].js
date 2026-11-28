@@ -103,7 +103,10 @@ function esTier2Forzado(nombre) {
     (n.includes("liliana") && n.includes("castro")) ||
     (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
     (n.includes("yoscary") && n.includes("mata")) ||
-    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata"))
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata")) ||
+    // Maite Lorena Chacon Macias: Tier 2 en BD, match por nombre falla entre
+    // tier 1 ("Maite Lorena Chacon Macias") y tier 2 ("Maite chacon").
+    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias")))
   );
 }
 
@@ -358,7 +361,7 @@ function matchPodioMember(members, links, email, nombres) {
  */
 function podioMesHoras(miembro) {
   const t1 = miembro.tier1_horas != null ? horasNetas(miembro.tier1_horas, miembro.tier1_prev) : 0;
-  const t2 = miembro.tier2_horas != null ? horasNetas(miembro.tier2_horas, miembro.tier2_prev) : 0;
+  const t2 = miembro.tier2_horas != null ? round2(parseHoras(miembro.tier2_horas) || 0) : 0;
   return Math.max(0, round2(t1 + t2));
 }
 

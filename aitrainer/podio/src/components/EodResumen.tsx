@@ -247,14 +247,11 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
   const week = splitHours(qa?.weekly);
   const month = splitHours(qa?.monthly);
 
-  const dayRejectedVideos = num(qa?.daily?.rejectedVideos);
   const dayVideoChips = {
     approved: num(qa?.daily?.approvedVideos),
     pending: num(qa?.daily?.pendingVideos),
-    rejected: dayRejectedVideos,
   };
-  const hayVideosHoy =
-    dayVideoChips.approved + dayVideoChips.pending + dayVideoChips.rejected > 0;
+  const hayVideosHoy = dayVideoChips.approved + dayVideoChips.pending > 0;
 
   const goals = data.goals;
   const dailyGoal = num(goals?.daily) || 5;
@@ -307,11 +304,6 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
                   color="bg-amber-400"
                   label="Pendientes"
                   value={dayVideoChips.pending}
-                />
-                <VideoChip
-                  color="bg-rose-400"
-                  label="Rechazados"
-                  value={dayVideoChips.rejected}
                 />
               </div>
             )}

@@ -246,10 +246,11 @@ const reviewState = (flag) => {
     : [];
   const count = flag && typeof flag.flaggedVideoCount === "number" ? flag.flaggedVideoCount : null;
   const verdict = (flag && flag.verdict) || null;
+  const v = String(verdict || "").toLowerCase();
 
   let approval = "pendiente";
-  if (verdict === "approved") approval = "approved";
-  else if (verdict === "rejected" || (count && count > 0) || reasons.length > 0) approval = "rejected";
+  if (v === "approved" || v === "accepted") approval = "approved";
+  else if (v === "rejected" || v === "flagged" || v === "declined" || (count && count > 0) || reasons.length > 0) approval = "rejected";
 
   const flagged = approval === "rejected";
   const text = [
