@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileCheck2, Video } from "lucide-react";
+import { FileCheck2 } from "lucide-react";
 import { EodSnapshot, EquipoMember } from "../types";
 import { fetchEodFromSupabase } from "../supabase";
 
@@ -118,8 +118,8 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
       <section className={`${PANEL_CLASS} animate-pulse`}>
         <PanelHeader />
         <div className="h-9 rounded-2xl bg-slate-100" />
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
-          {[0, 1, 2].map((i) => (
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+          {[0, 1].map((i) => (
             <div key={i} className="h-28 rounded-2xl bg-slate-100" />
           ))}
         </div>
@@ -159,43 +159,27 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
 
   const dailyMinutes = qa?.daily ? num(qa.daily.minutes) : num(data.minutos_grabados);
   const weeklyMinutes = num(qa?.weekly?.minutes);
-  const monthlyMinutes = num(qa?.monthly?.minutes);
   const dailyRejected = num(qa?.daily?.rejectedMinutes);
   const weeklyRejected = num(qa?.weekly?.rejectedMinutes);
-  const monthlyRejected = num(qa?.monthly?.rejectedMinutes);
 
   const hoy = dailyMinutes / 60;
   const semana = weeklyMinutes / 60;
-  const mes = monthlyMinutes / 60;
   const semanaNeta = Math.max(0, weeklyMinutes - weeklyRejected) / 60;
-  const mesNeto = Math.max(0, monthlyMinutes - monthlyRejected) / 60;
   const hoyRej = dailyRejected / 60;
   const semanaRej = weeklyRejected / 60;
-  const mesRej = monthlyRejected / 60;
-
-  const monthlyVideos = qa?.monthly ? num(qa.monthly.videos) : num(data.videos_subidos);
-  const monthlySessions = qa?.monthly
-    ? num(qa.monthly.sessions)
-    : num(data.sesiones_grabadas);
 
   const goals = data.goals;
   const dailyGoal = num(goals?.daily) || 5;
   const weeklyGoal = num(goals?.weekly) || 25;
-  const monthlyGoal = goals?.usar_meta_personal
-    ? num(goals?.monthly) || 101
-    : (member.tier ?? 1) === 2
-      ? 81
-      : 100;
 
   const hoyPct = pct(hoy, dailyGoal);
   const semanaPct = pct(semanaNeta, weeklyGoal);
-  const mesPct = pct(mesNeto, monthlyGoal);
 
   return (
     <section className={PANEL_CLASS}>
       <PanelHeader />
 
-      <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
         <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3.5">
           <CardLabel label="Hoy" color="bg-emerald-400" />
           <div className="mt-2 flex items-end justify-between gap-2">
@@ -250,36 +234,6 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3.5">
-          <CardLabel label="Este mes" color="bg-violet-400" />
-          <div className="mt-2">
-            <div className="text-[26px] leading-none font-black font-mono text-slate-900">
-              {fmt1(mes)}
-              <span className="text-xs font-bold text-slate-400 ml-0.5">h</span>
-            </div>
-            <div className="text-[10px] font-semibold text-slate-500 mt-1 flex items-center gap-1 flex-wrap">
-              <span>Reportadas</span>
-              <span className="text-slate-300">·</span>
-              <Video className="w-3 h-3 text-blue-400" />
-              <span>{monthlyVideos} videos</span>
-              <span className="text-slate-300">·</span>
-              <span>{monthlySessions} sesiones</span>
-            </div>
-          </div>
-          <div className="mt-3 space-y-1.5">
-            <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
-              <span>Meta: {monthlyGoal.toFixed(0)}h</span>
-              <span>{Math.round(mesPct)}%</span>
-            </div>
-            <MiniBar value={mesPct} gradient="from-violet-400 to-indigo-500" />
-            <p className="text-[10px] font-semibold text-rose-500">
-              Rechazadas: {fmt1(mesRej)}h{" "}
-              <span className="text-slate-400 font-bold">
-                (Neto: {fmt1(mesNeto)}h)
-              </span>
-            </p>
-          </div>
-        </div>
       </div>
     </section>
   );

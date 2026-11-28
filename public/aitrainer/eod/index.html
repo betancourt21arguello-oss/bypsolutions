@@ -844,85 +844,8 @@
                         <div class="mini blue"><i id="barSemana"></i></div>
                         <div class="kpi-sub" id="subSemana">0% vs meta semanal</div>
                     </div>
-                    <div class="kpi">
-                        <div class="kpi-label">Horas este mes</div>
-                        <div class="kpi-value"><span id="kpiMes">0.0</span><em>h</em></div>
-                        <div class="mini indigo"><i id="barMes"></i></div>
-                        <div class="kpi-sub" id="subMes">Total horas este mes</div>
-                    </div>
                 </div>
 
-                <!-- TIER CARD -->
-                <div class="tier t-plata" id="tierCard">
-                    <div class="tier-head">
-                        <div class="tier-id">
-                            <div class="tier-medal">
-                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 6v6c0 4.2 3.1 7.6 7.5 9.5 4.4-1.9 7.5-5.3 7.5-9.5V6L12 2.5Z"/><path d="m12 8 1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4L9.4 16l.5-3L7.7 11l3-.4L12 8Z"/></svg>
-                            </div>
-                            <div>
-                                <div class="tier-name">
-                                    <span id="tierTitle">Nivel Plata (Pro)</span>
-                                    <span class="bonus-pill" id="bonusPill"></span>
-                                </div>
-                                <div class="tier-sub" id="tierRate">Nivel actual: Plata · Gana $2.50/h</div>
-                            </div>
-                        </div>
-
-                        <div class="ladder-wrap">
-                            <div class="ladder-labels">
-                                <div class="lseg b" id="segBase">Base</div>
-                                <div class="lseg p on" id="segPlata">Plata</div>
-                                <div class="lseg o" id="segOro">Oro</div>
-                            </div>
-                            <div class="ladder-track">
-                                <i id="ladderFill"></i>
-                                <span class="ladder-thumb" id="ladderThumb"></span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="gap-row">
-                        <div class="gap-left" id="gapText">Faltan 45.0h para Nivel Oro (Meta: 115h)</div>
-                        <div class="gap-right" id="gapRight">Siguiente meta: 115h</div>
-                    </div>
-                    <div class="tier-bar"><i id="tierBarFill"></i></div>
-
-                    <div class="tier-foot">
-                        <div class="foot-txt" id="tierFoot">Meta del mes: <b>Alcanzar Nivel Oro</b> (101h) · Faltan 45.0 horas</div>
-                        <button class="link-btn" id="adjustMetaBtn" type="button">
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                            Ajustar metas
-                        </button>
-                    </div>
-                </div>
-
-                <!-- BARRAS DE METAS -->
-                <div class="goals">
-                    <div>
-                        <div class="goal-head">
-                            <span class="g-label" id="goalDailyLabel">Meta diaria (5h)</span>
-                            <span class="g-val"><b id="goalDailyVal">0.0h</b> / <span id="goalDailyMax">5h</span></span>
-                        </div>
-                        <div class="goal-bar"><i id="goalDailyBar"></i></div>
-                    </div>
-                    <div>
-                        <div class="goal-head">
-                            <span class="g-label" id="goalWeeklyLabel">Meta semanal (25h)</span>
-                            <span class="g-val"><b id="goalWeeklyVal">0.0h</b> / <span id="goalWeeklyMax">25h</span></span>
-                        </div>
-                        <div class="goal-bar"><i id="goalWeeklyBar"></i></div>
-                    </div>
-                    <div>
-                        <div class="goal-head">
-                            <span class="g-label" id="goalMonthlyLabel">Meta mensual (101h)</span>
-                            <span class="g-val"><b id="goalMonthlyVal">0.0h</b> / <span id="goalMonthlyMax">101h</span></span>
-                        </div>
-                        <div class="goal-bar"><i id="goalMonthlyBar"></i></div>
-                    </div>
-                </div>
-
-                <div class="banner" id="bannerText">Gracias por tu jornada de hoy. Hiciste <b>0.0</b> horas hoy, lo cual es <b>0%</b> de la meta diaria.</div>
-            </section>
 
             <!-- ============ COLUMNA DERECHA ============ -->
             <aside class="panel side">
@@ -945,22 +868,6 @@
                 </div>
 
                 <div class="side-section">
-                    <div class="side-label">Actividad del mes</div>
-                    <div class="stat">
-                        <span>Videos grabados este mes</span>
-                        <span class="stat-val"><span id="statVideosMes">0</span>
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-                        </span>
-                    </div>
-                    <div class="stat">
-                        <span>Sesiones este mes</span>
-                        <span class="stat-val"><span id="statSesionesMes">0</span>
-                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                        </span>
-                    </div>
-                </div>
-
-                <div class="side-section">
                     <div class="side-label split"><span>Calidad &amp; Review</span><span style="color:#6b7a90;font-weight:500">Revisión dura ~72 horas</span></div>
                     <div class="amber-note">
                         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4A2 2 0 0 0 7 17.8V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4A2 2 0 0 0 17 6.2V2"/></svg>
@@ -969,10 +876,6 @@
                     <div class="stat rej" id="rejWeekRow">
                         <span>Horas rechazadas esta semana</span>
                         <span class="stat-val"><svg class="icon warn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none" id="rejWeekWarn"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span id="rejWeek">0.0 h</span></span>
-                    </div>
-                    <div class="stat rej" id="rejMonthRow" style="margin-top:8px">
-                        <span>Horas rechazadas este mes</span>
-                        <span class="stat-val"><span id="rejMonth">0.0 h</span></span>
                     </div>
                 </div>
 
@@ -983,11 +886,11 @@
                         <h4>Plan de Carrera</h4>
                         <div class="cm-sub" id="careerCurrent">Nivel actual: <b>PLATA (Pro)</b> · Tarifa: $2.50/h</div>
                         <div class="cm-row">
-                            <div class="cm-pill base" id="mapBase"><div class="t">Base</div><div class="h">0h</div></div>
+                            <div class="cm-pill base" id="mapBase"><div class="t">Base</div></div>
                             <div class="cm-arrow">→</div>
-                            <div class="cm-pill plata on" id="mapPlata"><div class="t">Plata</div><div class="h">60h</div></div>
+                            <div class="cm-pill plata on" id="mapPlata"><div class="t">Plata</div></div>
                             <div class="cm-arrow">→</div>
-                            <div class="cm-pill oro" id="mapOro"><div class="t">Oro</div><div class="h">101h</div></div>
+                            <div class="cm-pill oro" id="mapOro"><div class="t">Oro</div></div>
                         </div>
                     </div>
                 </div>
@@ -1584,115 +1487,18 @@
             setText("subHoy", pHoy + "% de tu meta diaria · día calendario (America/Caracas)");
             setText("subHoyRej", d.daily.rejectedHours > 0
                 ? "Rechazadas hoy: " + fmt(d.daily.rejectedHours) + " h"
-                : "Sin rechazos hoy");
+                : "");
             setText("subSemana", pSem + "% vs meta semanal · domingo 8:01 pm a domingo 8:00 pm");
             var videosMes = d.monthly.videos || 0;
             var rechMes = d.monthly.rejectedVideos || 0;
             setText("subMes", pMes + "% de tu meta mensual · " + videosMes + " grabados" +
                 (rechMes > 0 ? " · " + rechMes + " rechazados" : ""));
 
-            /* Tier card */
-            var tierCard = $("tierCard");
-            tierCard.className = "tier t-" + (c.tier === "ORO" ? "oro" : c.tier === "BASE" ? "base" : "plata");
-            setText("tierTitle", c.tier_label || levelLabel);
-            var rateTxt = "Nivel actual: " + levelLabel + " · Gana $" + Number(c.rate).toFixed(2) + "/h";
-            if (c.rate_extra) rateTxt += " · Extra $" + Number(c.rate_extra).toFixed(2) + "/h";
-            if (typeof c.horas === "number") rateTxt += " · Podio: " + fmt(c.horas) + "h";
-            var rateEl = $("tierRate");
-            rateEl.innerHTML = rateTxt.replace(/\$[\d.]+/g, function (m) { return '<b>' + m + '</b>'; });
-
-            var bonusPill = $("bonusPill");
-            if (c.bonus_usd > 0) {
-                bonusPill.textContent = "+$" + c.bonus_usd + " Bono Racha";
-                bonusPill.classList.add("show");
-            } else {
-                bonusPill.classList.remove("show");
-            }
-
-            setActiveSeg(c.tier);
-            /* El nivel viene del Podio: su barra usa las horas de esa misma ficha. */
-            var ladderHours = (typeof c.horas === "number" ? c.horas : d.monthly.hours);
-            var lp = ladderPct(ladderHours, tierNum);
-            setWidth("ladderFill", lp);
-            var thumb = $("ladderThumb");
-            if (thumb) thumb.style.left = Math.max(2, Math.min(98, lp)) + "%";
-
-            var gap = Number(c.gap) || 0;
-            var nextH = Number(c.next_hours) || 101;
-            if (gap > 0) {
-                $("gapText").innerHTML = "Faltan <b>" + fmt(gap) + "h</b> para " + esc(c.next_label) + " (Meta: " + nextH + "h)";
-            } else {
-                $("gapText").innerHTML = "¡Meta alcanzada! <b>" + fmt(ladderHours) + "h</b> acumuladas este mes";
-            }
-            setText("gapRight", gap > 0 ? "Siguiente meta: " + nextH + "h" : "Nivel al día");
-
-            /* Advertencias de descenso (plan de carrera) */
-            var riesgoBox = $("tierRiesgo");
-            if (!riesgoBox) {
-                riesgoBox = document.createElement("div");
-                riesgoBox.id = "tierRiesgo";
-                riesgoBox.className = "tier-riesgo";
-                var tfoot = $("tierFoot");
-                tfoot.parentNode.appendChild(riesgoBox);
-            }
-            var riesgoHtml = "";
-            if (!c.level && c.tier === "PLATA" && monthH < 51) {
-                var need = (51 - monthH).toFixed(1);
-                riesgoHtml = "<b>Riesgo de descenso a Bronce:</b> llevas <b>" + fmt(monthH) +
-                    "h</b> este mes. Para mantener Plata debes cerrar al menos <b>51h</b>; te faltan <b>" +
-                    need + "h</b> al cierre del mes.";
-            } else if (!c.level && c.tier === "ORO" && monthH < 101) {
-                var need = (101 - monthH).toFixed(1);
-                riesgoHtml = "<b>Riesgo de descenso a Plata:</b> llevas <b>" + fmt(monthH) +
-                    "h</b> este mes. Para mantener Oro y la tarifa de $3.50/h debes cerrar al menos <b>101h</b>; te faltan <b>" +
-                    need + "h</b> al cierre del mes.";
-            }
-            if (riesgoHtml) { riesgoBox.innerHTML = riesgoHtml; riesgoBox.classList.add("show"); }
-            else { riesgoBox.classList.remove("show"); }
-
-            setWidth("tierBarFill", pct(ladderHours, nextH));
-
-            if (g.usar_meta_personal) {
-                $("tierFoot").innerHTML = "Meta del mes: <b>tu meta personal</b> (" + g.monthly + "h) · Faltan " +
-                    fmt(Math.max(0, g.monthly - ladderHours)) + " horas";
-            } else if (gap > 0) {
-                $("tierFoot").innerHTML = "Meta del mes: <b>" + esc(c.next_label) + "</b> (" + nextH + "h) · Faltan " + fmt(gap) + " horas";
-            } else {
-                $("tierFoot").innerHTML = "Meta del mes: <b>" + esc(c.next_label) + "</b> (" + nextH + "h) · Completada";
-            }
-
-            /* Goal bars */
-            setText("goalDailyLabel", "Meta diaria (" + g.daily + "h)");
-            setText("goalDailyVal", fmt(d.daily.hours) + "h");
-            setText("goalDailyMax", g.daily + "h");
-            setWidth("goalDailyBar", pHoy);
-
-            setText("goalWeeklyLabel", "Meta semanal (" + g.weekly + "h)");
-            setText("goalWeeklyVal", fmt(d.weekly.hours) + "h");
-            setText("goalWeeklyMax", g.weekly + "h");
-            setWidth("goalWeeklyBar", pSem);
-
-            setText("goalMonthlyLabel", "Meta mensual (" + mGoal + "h)" + (podioHours ? " · Podio" : ""));
-            setText("goalMonthlyVal", fmt(goalHours) + "h");
-            setText("goalMonthlyMax", mGoal + "h");
-            setWidth("goalMonthlyBar", pMes);
-
-            /* Banner */
-            $("bannerText").innerHTML = d.message
-                ? esc(d.message)
-                : "Gracias por tu jornada de hoy. Hiciste <b>" + fmt(d.daily.hours) +
-                  " horas</b> hoy, lo cual es <b>" + pHoy + "%</b> de la meta diaria.";
-
             /* Sidebar stats */
             setText("statVideos", String(d.daily.videos));
             setText("statTasks", String(d.daily.tasks));
-            setText("statVideosMes", String(d.monthly.videos || 0));
-            setText("statSesionesMes", String(d.monthly.sessions || 0));
-
             setText("rejWeek", fmt(d.rejected.week) + " h");
-            setText("rejMonth", fmt(d.rejected.month) + " h");
             $("rejWeekRow").classList.toggle("zero", !(d.rejected.week > 0));
-            $("rejMonthRow").classList.toggle("zero", !(d.rejected.month > 0));
             $("rejWeekWarn").style.display = d.rejected.week > 0 ? "block" : "none";
 
             /* Career map */
@@ -1702,8 +1508,7 @@
             var mapOroH = $("mapOro") && $("mapOro").querySelector(".h");
             if (mapPlataH) mapPlataH.textContent = mapMid + "h";
             if (mapOroH) mapOroH.textContent = mapMax + "h";
-            $("careerCurrent").innerHTML = "Nivel actual: <b>" + levelLabel + "</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h" +
-                (podioHours ? " · " + fmt(c.horas) + "h Podio" : "");
+            $("careerCurrent").innerHTML = "Nivel actual: <b>" + levelLabel + "</b> · Tarifa: $" + Number(c.rate).toFixed(2) + "/h";
             ["Base", "Plata", "Oro"].forEach(function (name, i) {
                 var el = $("map" + name);
                 if (!el) return;

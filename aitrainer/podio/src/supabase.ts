@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   AjusteManual,
   CalidadFicha,
+  EodSemanaDia,
   EodSnapshot,
   EquipoMember,
   PagoOverride,
@@ -508,3 +509,42 @@ function unwrapEodSnapshot(data: unknown): EodSnapshot | null {
   const snap = value as EodSnapshot;
   return snap.fecha ? snap : null;
 }
+
+/**
+ * Horas EoD por dia de la semana en curso (RPC get_podio_eod_semana).
+ *
+ * El semanario pinta las horas de EmpowerLink; cuando ese dia aun no tiene
+ * captura (sinDatos), esta funcion permite rellenarlo en azul con lo que el
+ * agente ya reporto en su cierre de jornada. Devuelve [] si la RPC no existe o
+ * falla, y la rejilla se queda como estaba (sin relleno azul).
+ */
+export const fetchEodSemanaFromSupabase = async (
+  nombre: string,
+  emails: string[] = [],
+  desde: string,
+  hasta: string
+): Promise<EodSemanaDia[]> => {
+  if (!supabase || !nombre) return [];
+
+  try {
+    const limpios = emails
+      .map((e) => String(e || "").trim().toLowerCase())
+      .filter(Boolean);
+    const { data, error } = await supabase.rpc("get_podio_eod_semana", {
+      p_nombre: nombre,
+      p_emails: limpios,
+      p_desde: desde,
+      p_hasta: hasta,
+    });
+    if (error) {
+      console.warn("[podio] get_podio_eod_semana no disponible:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<EodSemanaDia>(data, "get_podio_eod_semana").filter(
+      (d) => d && typeof d.fecha === "string"
+    );
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar las horas EoD de la semana:", e);
+    return [];
+  }
+};
