@@ -6,18 +6,17 @@ import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import TierBadge from "./TierBadge";
 import EodResumen from "./EodResumen";
+import IngresoBreakdown from "./IngresoBreakdown";
 import { fetchEodSemanaFromSupabase } from "../supabase";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, calcPago } from "../utils/tarifas";
 import { getTierMeta } from "../utils/tiers";
 import { fechaCorta } from "../utils/racha";
-import { fraseRacha } from "../utils/rachaDaily";
 
 interface AgentProgressHeroProps {
   member: EquipoMember;
   referralStats: ReferralStat[];
-  onCelebrate: () => void;
 }
 
 /**
@@ -32,7 +31,6 @@ interface AgentProgressHeroProps {
 export default function AgentProgressHero({
   member,
   referralStats,
-  onCelebrate,
 }: AgentProgressHeroProps) {
   const racha = member.racha ?? null;
   const pago = getPago(member);
@@ -48,10 +46,6 @@ export default function AgentProgressHero({
   // parte del ajuste para mostrarla como desglose propio.
   const ajusteManual: AjusteManual | null = member.ajusteManual ?? null;
   const ajusteHoras = ajusteManual?.ajuste_manual_monto ?? 0;
-  const ajusteDinero =
-    ajusteManual && ajusteHoras > 0
-      ? ajusteHoras * pago.tarifaBase
-      : 0;
   const lvl = getNeonLevel(horas, enRacha, tier);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
@@ -71,6 +65,7 @@ export default function AgentProgressHero({
   const semanaDesde = racha?.dias?.[0]?.fecha ?? null;
   const semanaHasta = racha?.dias?.[racha.dias.length - 1]?.fecha ?? null;
   const [eodSemana, setEodSemana] = useState<Record<string, EodSemanaDia>>({});
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   useEffect(() => {
     if (!semanaDesde || !semanaHasta) {
@@ -98,32 +93,6 @@ export default function AgentProgressHero({
   // aprobadas todavia no llegan. Se pinta ambar en vez de verde para que el
   // agente sepa que su racha existe pero espera la aprobacion.
   const pendiente = racha?.rachaPendienteAprobacion ?? false;
-  // `enRacha` sola es la semana anterior consolidada; el estadoSemana ya
-  // incluye la proyeccion con QC, asi que se usa ese para el badge.
-  const rachaVisible = enRacha || racha?.estadoSemana === "racha";
-
-  const estadoBadge =
-    tier === 2
-      ? lvl.badge
-      : rachaVisible
-      ? pendiente
-        ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-white"
-        : "bg-gradient-to-r from-emerald-500 to-teal-500 text-white"
-      : racha?.estadoSemana === "sin-datos"
-      ? "bg-slate-200 text-slate-600"
-      : "bg-rose-100 text-rose-700 border border-rose-200";
-
-  const tarifaReal = pago.tarifaBase;
-  const estadoTexto =
-    tier === 2
-      ? `${lvl.name} · $${tarifaReal.toFixed(2)}/h`
-      : rachaVisible
-      ? pendiente
-        ? `RACHA PENDIENTE DE QC · $${tarifaReal.toFixed(2)}/h`
-        : `RACHA ACTIVA · $${tarifaReal.toFixed(2)}/h`
-      : racha?.estadoSemana === "sin-datos"
-      ? "RACHA EN EVALUACIÓN"
-      : `SIN RACHA · $${tarifaReal.toFixed(2)}/h`;
 
   return (
     <motion.div
@@ -141,9 +110,9 @@ export default function AgentProgressHero({
       {/* Top: Ingreso Total */}
       <div className="relative z-10 flex items-center justify-end gap-3 mb-3">
         <button
-          onClick={onCelebrate}
+          onClick={() => setShowBreakdown(true)}
           className="flex items-center gap-1.5 rounded-full bg-slate-900 text-white px-3.5 py-2 text-xs font-black transition-transform hover:scale-105 active:scale-95 shadow-sm"
-          title="Toca para celebrar"
+          title="Ver el desglose del ingreso"
         >
           <Sparkles className="w-3.5 h-3.5 text-amber-400" />
           <span>{fmt(ingresoTotal)}</span>
@@ -184,27 +153,6 @@ export default function AgentProgressHero({
               </span>
             )}
           </div>
-          {/* Horas aprobadas de la API (semana en curso / semana pasada) — solo Tier 2. */}
-          {tier === 2 && member.ttapi && (
-            <div className="flex items-center gap-3 mt-1.5 text-[10px] font-mono font-bold">
-              <span className="text-emerald-700">
-                Esta semana: {member.ttapi.semanaEnCurso.toFixed(1)}h aprobadas
-              </span>
-              <span className="text-slate-500">·</span>
-              <span className="text-slate-600">
-                Semana pasada: {member.ttapi.semanaPasada.toFixed(1)}h aprobadas
-                {member.horasTier1 && member.horasTier1 > 0 && (
-                  <>
-                    <span className="text-slate-500"> · </span>
-                    <span className="text-blue-600">
-                      {member.horasTier1.toFixed(1)}h Tier 1 ($2/h)
-                    </span>
-                  </>
-                )}
-              </span>
-            </div>
-          )}
-          <p className={`text-[11px] mt-1.5 font-bold ${lvl.text}`}>{lvl.tag}</p>
         </div>
       </div>
 
@@ -221,9 +169,6 @@ export default function AgentProgressHero({
               Racha semanal
             </span>
           </div>
-          <span className={`text-[9.5px] font-black px-2.5 py-1 rounded-full uppercase ${estadoBadge}`}>
-            {estadoTexto}
-          </span>
         </div>
 
         {/* Verdes del mes (4 = meta del mes) */}
@@ -481,9 +426,8 @@ export default function AgentProgressHero({
             calculaba pero no se mostraba en ninguna vista. */}
         <HistorialRachas racha={racha} />
 
-        {/* Frase + ritmo */}
+        {/* Ritmo de la semana */}
         <div className="mt-3 space-y-1.5">
-          <p className="text-[11px] font-bold text-slate-700 leading-snug">{fraseRacha(racha, member.tier)}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-mono font-bold text-slate-500">
             <span className="inline-flex items-center gap-1">
               <CalendarClock className="w-3 h-3" />
@@ -588,6 +532,19 @@ export default function AgentProgressHero({
           )}
         </p>
       </div>
+
+      {showBreakdown && (
+        <IngresoBreakdown
+          open={showBreakdown}
+          onClose={() => setShowBreakdown(false)}
+          pago={pago}
+          ingresoTotal={ingresoTotal}
+          refInfo={refInfo}
+          ajusteManual={ajusteManual}
+          tier={tier}
+          nombre={member.nombre}
+        />
+      )}
     </motion.div>
   );
 }

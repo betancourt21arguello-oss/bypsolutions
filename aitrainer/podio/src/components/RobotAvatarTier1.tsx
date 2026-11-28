@@ -27,7 +27,6 @@ export default function RobotAvatar({
   horas,
   enRacha = false,
   size = 130,
-  semanasEnRacha = 0,
   tier = 1,
 }: RobotAvatarProps) {
   const lvl = getNeonLevel(horas, enRacha, tier);
@@ -305,15 +304,6 @@ export default function RobotAvatar({
           className="absolute -bottom-1 z-20 whitespace-nowrap text-[8.5px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-[0_0_14px_rgba(255,183,3,0.5)]"
         >
           ⚡ Meta {metaHoras}h alcanzada
-        </motion.span>
-      )}
-      {racha && (
-        <motion.span
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="absolute -bottom-1 z-20 whitespace-nowrap text-[8.5px] font-black tracking-wider uppercase px-2.5 py-1 rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-emerald-500 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.55)]"
-        >
-          🔥 Racha activa{semanasEnRacha > 1 ? ` · ${semanasEnRacha} verdes` : ""}
         </motion.span>
       )}
     </div>

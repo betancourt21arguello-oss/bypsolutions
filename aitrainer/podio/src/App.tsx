@@ -1,5 +1,4 @@
 ﻿import { useState, useEffect, Suspense, lazy } from "react";
-import confetti from "canvas-confetti";
 import { EquipoMember, Recruit, AjusteManual, PodioDiaRow } from "./types";
 import {
   fetchMembersFromSupabase,
@@ -393,15 +392,6 @@ export default function App() {
     }
   };
 
-  const celebrate = () => {
-    confetti({
-      particleCount: 75,
-      spread: 75,
-      origin: { y: 0.58 },
-      colors: ["#F59E0B", "#0284C7", "#8B5CF6", "#10B981"],
-    });
-  };
-
   const referralStats = computeReferralStats(recruits, members);
 
   // Horas aprobadas totales del equipo que se muestra en el podio: la misma
@@ -655,7 +645,6 @@ export default function App() {
                   <AgentProgressHero
                     member={targetAgent}
                     referralStats={referralStats}
-                    onCelebrate={celebrate}
                   />
                 </section>
                 <section>

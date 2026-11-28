@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { FileCheck2 } from "lucide-react";
-import { EodSnapshot, EquipoMember } from "../types";
+import { FileCheck2, CalendarDays, Info } from "lucide-react";
+import { EodQaSummary, EodSnapshot, EquipoMember } from "../types";
 import { fetchEodFromSupabase } from "../supabase";
 
 function fmt1(n: number): string {
@@ -15,6 +15,45 @@ function pct(part: number, goal: number): number {
 function num(v: unknown): number {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Horas de una ventana separadas por estado de Minute (aprobado/pendiente/rechazado). */
+interface SplitHours {
+  approved: number;
+  pending: number;
+  rejected: number;
+  produced: number;
+}
+
+/**
+ * La ventana que guarda el EoD trae minutos grabados y, desde la API de Minute,
+ * el desglose por estado (`approvedMinutes`, `pendingMinutes`, `rejectedMinutes`).
+ * `produced` = aprobadas + pendientes, que es lo mismo que grabadas - rechazadas.
+ * Para snapshots viejos sin desglose se cae a grabadas - rechazadas.
+ */
+function splitHours(summary: EodQaSummary | undefined, fallbackMinutes = 0): SplitHours {
+  const rawMin = summary ? num(summary.minutes) : fallbackMinutes;
+  const rejMin = num(summary?.rejectedMinutes);
+  const hasApproved = !!summary && Number.isFinite(Number(summary.approvedMinutes));
+  const hasPending = !!summary && Number.isFinite(Number(summary.pendingMinutes));
+
+  const approvedMin = hasApproved
+    ? num(summary?.approvedMinutes)
+    : Math.max(0, rawMin - rejMin);
+  const pendingMin = hasPending
+    ? num(summary?.pendingMinutes)
+    : Math.max(0, rawMin - rejMin - approvedMin);
+
+  const approved = approvedMin / 60;
+  const pending = pendingMin / 60;
+  const rejected = rejMin / 60;
+
+  return {
+    approved,
+    pending,
+    rejected,
+    produced: Math.max(0, approved + pending),
+  };
 }
 
 function Ring({ value }: { value: number }) {
@@ -64,6 +103,50 @@ function CardLabel({ label, color }: { label: string; color: string }) {
   );
 }
 
+function StateRow({
+  color,
+  label,
+  hours,
+  videos,
+}: {
+  color: string;
+  label: string;
+  hours: number;
+  videos: number;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
+      <span className="inline-flex items-center gap-1.5 text-slate-500">
+        <span className={`w-1.5 h-1.5 rounded-full ${color}`} />
+        {label}
+      </span>
+      <span className="font-mono text-slate-700 tabular-nums">
+        {fmt1(hours)}h
+        {videos > 0 && (
+          <span className="text-slate-400 font-semibold"> · {videos} vid</span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function VideoChip({
+  color,
+  label,
+  value,
+}: {
+  color: string;
+  label: string;
+  value: number;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 text-[9px] font-bold text-slate-500">
+      <span className={`w-1.5 h-1.5 rounded-full ${color}`} />
+      {label} <span className="font-mono font-black text-slate-700">{value}</span>
+    </span>
+  );
+}
+
 const PANEL_CLASS =
   "rounded-3xl bg-white border border-blue-100 p-5 shadow-[0_4px_24px_-10px_rgba(2,132,199,0.1)] space-y-4";
 
@@ -75,6 +158,9 @@ function PanelHeader() {
       </div>
       <div className="min-w-0">
         <h3 className="text-sm font-black text-slate-900">Reportes diarios (EoD)</h3>
+        <p className="text-[10px] text-slate-400 font-semibold">
+          Aprobado · pendiente · rechazado (API de Minute)
+        </p>
       </div>
     </div>
   );
@@ -120,7 +206,7 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
         <div className="h-9 rounded-2xl bg-slate-100" />
         <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
           {[0, 1].map((i) => (
-            <div key={i} className="h-28 rounded-2xl bg-slate-100" />
+            <div key={i} className="h-32 rounded-2xl bg-slate-100" />
           ))}
         </div>
       </section>
@@ -155,37 +241,42 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
     );
   }
 
-  const qa = data.datos_qa;
+  const qa = data.datos_qa ?? null;
 
-  const dailyMinutes = qa?.daily ? num(qa.daily.minutes) : num(data.minutos_grabados);
-  const weeklyMinutes = num(qa?.weekly?.minutes);
-  const dailyRejected = num(qa?.daily?.rejectedMinutes);
-  const weeklyRejected = num(qa?.weekly?.rejectedMinutes);
+  const day = splitHours(qa?.daily, num(data.minutos_grabados));
+  const week = splitHours(qa?.weekly);
+  const month = splitHours(qa?.monthly);
 
-  const hoy = dailyMinutes / 60;
-  const semana = weeklyMinutes / 60;
-  const semanaNeta = Math.max(0, weeklyMinutes - weeklyRejected) / 60;
-  const hoyRej = dailyRejected / 60;
-  const semanaRej = weeklyRejected / 60;
+  const dayRejectedVideos = num(qa?.daily?.rejectedVideos);
+  const dayVideoChips = {
+    approved: num(qa?.daily?.approvedVideos),
+    pending: num(qa?.daily?.pendingVideos),
+    rejected: dayRejectedVideos,
+  };
+  const hayVideosHoy =
+    dayVideoChips.approved + dayVideoChips.pending + dayVideoChips.rejected > 0;
 
   const goals = data.goals;
   const dailyGoal = num(goals?.daily) || 5;
   const weeklyGoal = num(goals?.weekly) || 25;
+  const monthlyGoal = num(goals?.monthly) || weeklyGoal * 4;
 
-  const hoyPct = pct(hoy, dailyGoal);
-  const semanaPct = pct(semanaNeta, weeklyGoal);
+  const hoyPct = pct(day.produced, dailyGoal);
+  const semanaPct = pct(week.produced, weeklyGoal);
+  const mesPct = pct(month.produced, monthlyGoal);
 
   return (
     <section className={PANEL_CLASS}>
       <PanelHeader />
 
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
+        {/* HOY */}
         <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3.5">
           <CardLabel label="Hoy" color="bg-emerald-400" />
           <div className="mt-2 flex items-end justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[26px] leading-none font-black font-mono text-slate-900">
-                {fmt1(hoy)}
+                {fmt1(day.produced)}
                 <span className="text-xs font-bold text-slate-400 ml-0.5">h</span>
               </div>
               <div className="text-[10px] font-semibold text-slate-500 mt-1">
@@ -205,21 +296,38 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
               <span>{Math.round(hoyPct)}%</span>
             </div>
             <MiniBar value={hoyPct} gradient="from-emerald-400 to-emerald-500" />
-            <p className="text-[10px] font-semibold text-rose-500">
-              Horas rechazadas: {fmt1(hoyRej)}h
-            </p>
+            {hayVideosHoy && (
+              <div className="flex flex-wrap gap-1 pt-1">
+                <VideoChip
+                  color="bg-emerald-400"
+                  label="Aprobados"
+                  value={dayVideoChips.approved}
+                />
+                <VideoChip
+                  color="bg-amber-400"
+                  label="Pendientes"
+                  value={dayVideoChips.pending}
+                />
+                <VideoChip
+                  color="bg-rose-400"
+                  label="Rechazados"
+                  value={dayVideoChips.rejected}
+                />
+              </div>
+            )}
           </div>
         </div>
 
+        {/* ESTA SEMANA */}
         <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3.5">
           <CardLabel label="Esta semana" color="bg-blue-400" />
           <div className="mt-2">
             <div className="text-[26px] leading-none font-black font-mono text-slate-900">
-              {fmt1(semana)}
+              {fmt1(week.produced)}
               <span className="text-xs font-bold text-slate-400 ml-0.5">h</span>
             </div>
             <div className="text-[10px] font-semibold text-slate-500 mt-1">
-              Reportadas
+              Producidas
             </div>
           </div>
           <div className="mt-3 space-y-1.5">
@@ -228,12 +336,88 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
               <span>{Math.round(semanaPct)}%</span>
             </div>
             <MiniBar value={semanaPct} gradient="from-blue-400 to-sky-500" />
-            <p className="text-[10px] font-semibold text-rose-500">
-              Horas rechazadas: {fmt1(semanaRej)}h
+            <div className="space-y-1 pt-1.5 border-t border-slate-100">
+              <StateRow
+                color="bg-emerald-400"
+                label="Aprobadas"
+                hours={week.approved}
+                videos={num(qa?.weekly?.approvedVideos)}
+              />
+              <StateRow
+                color="bg-rose-400"
+                label="Rechazadas"
+                hours={week.rejected}
+                videos={num(qa?.weekly?.rejectedVideos)}
+              />
+              <StateRow
+                color="bg-amber-400"
+                label="Pendientes"
+                hours={week.pending}
+                videos={num(qa?.weekly?.pendingVideos)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ESTE MES · estrategia EmpowerLink + Minute */}
+      <div className="rounded-2xl border border-sky-100 bg-gradient-to-b from-sky-50/70 to-white p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-sky-600">
+            <CalendarDays className="w-3 h-3" /> Este mes
+          </span>
+          <span className="text-[9px] font-bold text-slate-400">
+            {Math.round(mesPct)}% de 4 semanas
+          </span>
+        </div>
+
+        <div className="mt-2.5 grid grid-cols-3 gap-1.5 items-stretch">
+          <div className="rounded-xl bg-white border border-emerald-100 px-2 py-2 text-center">
+            <p className="text-[8px] font-black uppercase tracking-wide text-emerald-600">
+              Aprobadas
+            </p>
+            <p className="text-[15px] font-black font-mono text-slate-900 mt-0.5">
+              {fmt1(month.approved)}
+              <span className="text-[9px] text-slate-400 ml-0.5">h</span>
+            </p>
+          </div>
+          <div className="rounded-xl bg-amber-50/80 border border-amber-200 px-2 py-2 text-center">
+            <p className="text-[8px] font-black uppercase tracking-wide text-amber-600">
+              + Pendientes
+            </p>
+            <p className="text-[15px] font-black font-mono text-amber-800 mt-0.5">
+              {fmt1(month.pending)}
+              <span className="text-[9px] text-amber-500 ml-0.5">h</span>
+            </p>
+          </div>
+          <div className="rounded-xl bg-white border border-sky-200 px-2 py-2 text-center">
+            <p className="text-[8px] font-black uppercase tracking-wide text-sky-600">
+              = Total
+            </p>
+            <p className="text-[15px] font-black font-mono text-slate-900 mt-0.5">
+              {fmt1(month.produced)}
+              <span className="text-[9px] text-slate-400 ml-0.5">h</span>
             </p>
           </div>
         </div>
 
+        <div className="mt-2 flex items-center justify-between text-[9.5px] font-bold">
+          <span className="text-slate-400">
+            Rechazadas del mes: <span className="font-mono text-rose-500">{fmt1(month.rejected)}h</span>
+          </span>
+          <span className="text-slate-400">
+            Meta mensual: <span className="font-mono text-slate-600">{fmt1(monthlyGoal)}h</span>
+          </span>
+        </div>
+
+        <div className="mt-2 flex items-start gap-1.5 text-[9px] leading-snug text-slate-400 font-medium">
+          <Info className="w-3 h-3 shrink-0 mt-px" />
+          <span>
+            El semanario marca en <span className="font-bold text-sky-500">azul</span> los días
+            que Minute ya reportó y EmpowerLink aún no captura. Esas horas se suman solas al
+            publicarse el QC; las pendientes pasan a aprobadas al revisarse.
+          </span>
+        </div>
       </div>
     </section>
   );

@@ -74,7 +74,6 @@ export default function RobotAvatarTier2({
   horas,
   enRacha = false,
   size = 200,
-  semanasEnRacha = 0,
   tier = 1,
   bailando = true,
 }: RobotAvatarProps) {
@@ -678,20 +677,7 @@ export default function RobotAvatarTier2({
             className="whitespace-nowrap text-[10px] font-black tracking-[0.12em] uppercase px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 text-amber-950 shadow-[0_0_20px_rgba(251,191,36,0.6)] border border-amber-200 flex items-center gap-1.5"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-amber-950 animate-ping" />
-            Meta {metaHoras}h · $2.50 + extra
-          </motion.span>
-        )}
-        {racha && (
-          <motion.span
-            initial={{ opacity: 0, y: 8, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            className="whitespace-nowrap text-[10px] font-black tracking-[0.12em] uppercase px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-300 via-teal-300 to-emerald-400 text-emerald-950 shadow-[0_0_20px_rgba(52,211,153,0.6)] border border-emerald-200 flex items-center gap-1.5"
-          >
-            <span className="relative flex w-1.5 h-1.5">
-              <span className="absolute inline-flex w-full h-full rounded-full bg-emerald-900 opacity-60 animate-ping" />
-              <span className="relative inline-flex w-1.5 h-1.5 rounded-full bg-emerald-950" />
-            </span>
-            Racha activa{semanasEnRacha > 1 ? ` · ${semanasEnRacha} verdes` : ""} · $2.00/h
+            Meta {metaHoras}h alcanzada
           </motion.span>
         )}
       </div>
