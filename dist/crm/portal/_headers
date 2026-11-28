@@ -68,6 +68,24 @@
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Content-Type: application/json; charset=utf-8
 
+# ---------------------------------------------------------------------------
+# Panel Empresas / Asesores comerciales (aitrainer/empresas)
+# ---------------------------------------------------------------------------
+# Igual que el apply: es un unico index.html con todo el bundle inline, asi
+# que si el navegador guarda el HTML se queda clavado en una version vieja
+# (p.ej. un bundle que llamaba a formatoUsd sin importarlo). No se cachea.
+/aitrainer/empresas
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/empresas/
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/empresas/*
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/aitrainer/empresas/index.html
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
 # Service worker - must not be cached (allows updates)
 /portal-app/sw.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
