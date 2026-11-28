@@ -594,8 +594,9 @@ async function persistPayment(cfg, row, binanceId) {
  * Guarda la credencial de Minute en la tabla unica `minute_credenciales`.
  * Se llama SOLO despues de un login exitoso contra Firebase: asi una clave
  * mal tecleada nunca pisa la credencial buena que ya estaba guardada.
- * Best effort: si Supabase no esta configurado o la tabla no existe, el
- * checkout sigue funcionando.
+ * Reintenta una vez si falla, pero nunca bloquea el flujo del checkout:
+ * si Supabase no esta configurado o la tabla no existe, el checkout sigue
+ * funcionando y se reporta en `credentials_saved`.
  */
 async function saveCredentials(cfg, email, password, agenteNombre) {
   const emailKey = String(email || "").trim().toLowerCase();
@@ -613,13 +614,24 @@ async function saveCredentials(cfg, email, password, agenteNombre) {
   // Solo se envia el nombre cuando se conoce: asi un guardado desde /goals no
   // borra el nombre que ya tenia la fila (merge-duplicates conserva lo omitido).
   if (agenteNombre) body.agente_nombre = agenteNombre;
-  const res = await safeSb(cfg, "minute_credenciales", {
-    method: "POST",
-    query: "?on_conflict=email_minute",
-    body,
-    prefer: "resolution=merge-duplicates",
-  });
-  return { ok: !res.error, error: res.error || null };
+
+  let ultimoError = null;
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      const res = await sb(cfg, "minute_credenciales", {
+        method: "POST",
+        query: "?on_conflict=email_minute",
+        body,
+        prefer: "resolution=merge-duplicates",
+      });
+      return { ok: true, error: null };
+    } catch (e) {
+      ultimoError = (e && e.message) || String(e);
+      console.warn("[eod] saveCredentials intento " + (intento + 1) + " fallo:", ultimoError);
+      if (intento === 0) await sleep(300);
+    }
+  }
+  return { ok: false, error: ultimoError };
 }
 
 /** Un solo limitador global de ritmo (igual que el scraper local / portal QA). */
@@ -1730,6 +1742,7 @@ export async function onRequest(context) {
         },
         persisted: !snapshot.error && !snapshot.skipped,
         credentials_saved: Boolean(creds.ok),
+        credentials_error: creds.error || null,
         debug: debug.length ? debug : undefined,
         message: empresa
           ? `Jornada de empresa registrada. Hoy llevas ${dailyPayableHours.toFixed(1)} horas validas de una meta minima de ${EMPRESA_META_DIARIA} horas.`
