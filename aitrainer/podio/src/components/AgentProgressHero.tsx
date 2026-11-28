@@ -403,9 +403,14 @@ export default function AgentProgressHero({
             jornada, se pinta en AZUL lo que reportó en el EoD sin rechazos. */}
         <div className="grid grid-cols-8 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
-            const eodDia = !d.esFuturo && d.sinDatos ? eodSemana[d.fecha] : undefined;
+            // Azul cuando el EoD reporta MÁS horas que las que EmpowerLink ya
+            // tiene aprobadas. Cubre los dos casos reales: el día sin fila
+            // (`sinDatos`, horas = 0) y el día que el scraper ya capturó con
+            // 0h porque el QC todavía no publicó. Nunca sobreescribe un dato
+            // real mayor: si EmpowerLink ya trae más horas, manda EmpowerLink.
+            const eodDia = !d.esFuturo ? eodSemana[d.fecha] : undefined;
             const horasEod = eodDia?.validas ?? 0;
-            const provisional = horasEod > 0;
+            const provisional = !d.esFuturo && horasEod > d.horas + 0.05;
             const horasVisibles = provisional ? horasEod : d.horas;
             const lleno = horasVisibles >= (racha?.metaDiaria ?? 5);
             const conQc = (d.qc ?? 0) > 0;
@@ -436,7 +441,7 @@ export default function AgentProgressHero({
                     d.esFuturo
                       ? `${fechaCorta(d.fecha)}: todavía no llega`
                       : provisional
-                      ? `${fechaCorta(d.fecha)}: ${horasEod.toFixed(1)}h reportadas en el EoD (sin rechazos) · EmpowerLink aún no capturó el día`
+                      ? `${fechaCorta(d.fecha)}: ${horasEod.toFixed(1)}h reportadas en el EoD (sin rechazos) · EmpowerLink aún no publica el QC de ese día`
                       : d.sinDatos
                       ? `${fechaCorta(d.fecha)}: el exportador no capturó este día`
                       : `${fechaCorta(d.fecha)}: ${d.horas.toFixed(1)}h aprobadas${
@@ -460,7 +465,7 @@ export default function AgentProgressHero({
           })}
         </div>
         {(racha?.dias ?? []).some(
-          (d) => !d.esFuturo && d.sinDatos && (eodSemana[d.fecha]?.validas ?? 0) > 0
+          (d) => !d.esFuturo && (eodSemana[d.fecha]?.validas ?? 0) > d.horas + 0.05
         ) && (
           <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium leading-snug">
             Azul = horas reportadas en el EoD; EmpowerLink aún no capturó ese día.

@@ -55,6 +55,32 @@ function normalizarNombre(nombre) {
     .toLowerCase();
 }
 
+/* --------------------- Metodo de pago (Binance ID) --------------------- */
+
+/** Mismo normalizado que los RPC: espacios y guiones fuera. */
+function normalizeBinanceId(value) {
+  return String(value || "").replace(/[\s-]+/g, "").trim();
+}
+
+/**
+ * Validacion identica a aitrainer/apply/paymentInfo.tsx. Deliberadamente
+ * permisiva: Binance usa el formato corto numerico y el legacy con @.
+ */
+function validateBinanceId(value) {
+  const id = normalizeBinanceId(value);
+  if (!id) return "Ingresa tu Binance ID.";
+  if (id.length < 6) return "Tu Binance ID es demasiado corto. Verifícalo en la app de Binance.";
+  if (!/^[a-zA-Z0-9@._-]+$/.test(id)) {
+    return "El Binance ID solo puede tener letras, números y el símbolo @.";
+  }
+  return null;
+}
+
+function maskBinanceId(value) {
+  const id = normalizeBinanceId(value);
+  return id ? "******* " + id.slice(-4) : null;
+}
+
 function getTarifaTier2(horas) {
   if (horas <= 0) return 0;
   if (horas <= 50) return 2.5;
@@ -409,12 +435,168 @@ async function safeSb(cfg, table, opts) {
   }
 }
 
+/* ------------------------- Metodo de pago: lectura ------------------------- */
+
+const PAY_T1_SELECT =
+  "nombre,id,participante_id,binance_id,status,skipped,locked,updated_at";
+const PAY_T2_SELECT =
+  "id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at";
+
+/**
+ * Fila Tier 1 (equipo_empowerlink) del agente. Es la misma tabla que usa el
+ * formulario de pago; equipo_empowerlink es la fuente de verdad del Tier 1.
+ * Si el id no aparece, cruza por correo / correo institucional como el checkin.
+ */
+async function fetchEquipoRowForPayment(cfg, email, agenteId) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  if (agenteId) {
+    const byId = await safeSb(cfg, "equipo_empowerlink", {
+      query: `?select=${PAY_T1_SELECT}&id=eq.${encodeURIComponent(agenteId)}&limit=1`,
+    });
+    if (Array.isArray(byId.data) && byId.data[0]) return byId.data[0];
+  }
+  if (!emailKey) return null;
+  const byEmail = await safeSb(cfg, "equipo_empowerlink", {
+    query: `?select=${PAY_T1_SELECT}&or=(email.eq.${encodeURIComponent(emailKey)},correo_institucional.eq.${encodeURIComponent(emailKey)})&limit=5`,
+  });
+  const rows = Array.isArray(byEmail.data) ? byEmail.data : [];
+  return rows.find((r) => normalizeBinanceId(r.binance_id)) || rows[0] || null;
+}
+
+/**
+ * Filas Tier 2 (equipo_tier2) de la persona: por correo exacto (las cuentas
+ * Train Them AI guardan el correo real) y, si no hay, por nombre normalizado
+ * usando los nombres candidatos de eod_identity_names.
+ */
+async function fetchTier2RowsForPayment(cfg, email, nombres) {
+  const emailKey = String(email || "").trim().toLowerCase();
+  if (emailKey) {
+    const byEmail = await safeSb(cfg, "equipo_tier2", {
+      query: `?select=${PAY_T2_SELECT}&email=eq.${encodeURIComponent(emailKey)}&limit=5`,
+    });
+    const rows = Array.isArray(byEmail.data) ? byEmail.data : [];
+    if (rows.length) return rows;
+  }
+  const keys = new Set((nombres || []).map(normalizarNombre).filter(Boolean));
+  if (!keys.size) return [];
+  const all = await safeSb(cfg, "equipo_tier2", {
+    query: `?select=${PAY_T2_SELECT}&status=eq.complete&limit=1000`,
+  });
+  const rows = Array.isArray(all.data) ? all.data : [];
+  return rows.filter((r) => keys.has(normalizarNombre(r.full_name)));
+}
+
+/**
+ * Elige la fila de pago que representa al agente. Si alguna de sus filas ya
+ * tiene Binance ID, esa gana (asi "falta" solo es true cuando de verdad no hay
+ * dato en ninguna). Tier 1 manda sobre Tier 2 a igualdad de condiciones.
+ */
+async function resolvePaymentRow(cfg, { email, agenteId, tier1Row, nombres }) {
+  if (tier1Row && normalizeBinanceId(tier1Row.binance_id)) {
+    return { ...tier1Row, __tabla: "equipo_empowerlink" };
+  }
+  const rows = [];
+  if (tier1Row) rows.push({ ...tier1Row, __tabla: "equipo_empowerlink" });
+  const tier2 = await fetchTier2RowsForPayment(cfg, email, nombres);
+  for (const r of tier2) rows.push({ ...r, __tabla: "equipo_tier2" });
+  if (!rows.length) return null;
+  return rows.find((r) => normalizeBinanceId(r.binance_id)) || rows[0];
+}
+
+/** Vista publica (al duenio autenticado) del metodo de pago. */
+function paymentView(row) {
+  if (!row) {
+    return {
+      encontrado: false,
+      metodo: "binance",
+      tiene_dato: false,
+      falta: true,
+      binance_id: null,
+      binance_masked: null,
+      estado: null,
+      locked: false,
+      source: null,
+      updated_at: null,
+    };
+  }
+  const binance = normalizeBinanceId(row.binance_id);
+  return {
+    encontrado: true,
+    metodo: "binance",
+    tiene_dato: Boolean(binance),
+    falta: !binance,
+    binance_id: binance || null,
+    binance_masked: maskBinanceId(binance),
+    estado: row.status || row.pago_status || null,
+    locked: Boolean(row.locked),
+    source: row.__tabla || null,
+    updated_at: row.updated_at || null,
+  };
+}
+
+/**
+ * Escritura del metodo de pago para el duenio autenticado por Minute.
+ *
+ * Se escribe directo sobre la tabla (service_role) a proposito: el candado de
+ * `submit_payment_method` existe para que el link anonimo no pueda editar sin
+ * el reclutador. Aqui la persona ya demostro ser duenia de la cuenta con su
+ * clave de Minute, y el pedido es justamente que pueda ajustarlo desde su panel.
+ * El trigger del candado se dispara igual (deja locked=true), pero no bloquea.
+ */
+async function persistPayment(cfg, row, binanceId) {
+  const table = row.__tabla === "equipo_tier2" ? "equipo_tier2" : "equipo_empowerlink";
+  const isT2 = table === "equipo_tier2";
+  const filtro = row.id
+    ? `id=eq.${encodeURIComponent(row.id)}`
+    : row.participante_id
+    ? `participante_id=eq.${encodeURIComponent(row.participante_id)}`
+    : "";
+  if (!filtro) throw new Error("fila de pago sin identificador");
+
+  const select = isT2
+    ? "id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at"
+    : "nombre,id,participante_id,binance_id,status,skipped,locked,updated_at";
+
+  const base = isT2
+    ? {
+        binance_id: binanceId,
+        pago_status: "submitted",
+        payment_skipped: false,
+        payment_submitted_at: new Date().toISOString(),
+      }
+    : { binance_id: binanceId, status: "submitted", skipped: false };
+
+  let res;
+  try {
+    res = await sb(cfg, table, {
+      method: "PATCH",
+      query: `?${filtro}&select=${select}`,
+      body: base,
+      prefer: "return=representation",
+    });
+  } catch (e) {
+    // Si la columna payment_submitted_at aun no existe, se reintenta sin ella.
+    if (!isT2) throw e;
+    res = await sb(cfg, table, {
+      method: "PATCH",
+      query: `?${filtro}&select=${select}`,
+      body: { binance_id: binanceId, pago_status: "submitted" },
+      prefer: "return=representation",
+    });
+  }
+
+  const updated = Array.isArray(res.data) ? res.data[0] : res.data;
+  if (!updated) throw new Error("Supabase no devolvio la fila actualizada");
+  return { ...updated, __tabla: table };
+}
+
 /**
  * Guarda la credencial de Minute en la tabla unica `minute_credenciales`.
  * Se llama SOLO despues de un login exitoso contra Firebase: asi una clave
  * mal tecleada nunca pisa la credencial buena que ya estaba guardada.
- * Best effort: si Supabase no esta configurado o la tabla no existe, el
- * checkout sigue funcionando.
+ * Reintenta una vez si falla, pero nunca bloquea el flujo del checkout:
+ * si Supabase no esta configurado o la tabla no existe, el checkout sigue
+ * funcionando y se reporta en `credentials_saved`.
  */
 async function saveCredentials(cfg, email, password, agenteNombre) {
   const emailKey = String(email || "").trim().toLowerCase();
@@ -432,13 +614,24 @@ async function saveCredentials(cfg, email, password, agenteNombre) {
   // Solo se envia el nombre cuando se conoce: asi un guardado desde /goals no
   // borra el nombre que ya tenia la fila (merge-duplicates conserva lo omitido).
   if (agenteNombre) body.agente_nombre = agenteNombre;
-  const res = await safeSb(cfg, "minute_credenciales", {
-    method: "POST",
-    query: "?on_conflict=email_minute",
-    body,
-    prefer: "resolution=merge-duplicates",
-  });
-  return { ok: !res.error, error: res.error || null };
+
+  let ultimoError = null;
+  for (let intento = 0; intento < 2; intento++) {
+    try {
+      const res = await sb(cfg, "minute_credenciales", {
+        method: "POST",
+        query: "?on_conflict=email_minute",
+        body,
+        prefer: "resolution=merge-duplicates",
+      });
+      return { ok: true, error: null };
+    } catch (e) {
+      ultimoError = (e && e.message) || String(e);
+      console.warn("[eod] saveCredentials intento " + (intento + 1) + " fallo:", ultimoError);
+      if (intento === 0) await sleep(300);
+    }
+  }
+  return { ok: false, error: ultimoError };
 }
 
 /** Un solo limitador global de ritmo (igual que el scraper local / portal QA). */
@@ -602,6 +795,21 @@ export function weekWindow(now) {
   if (p.dow === 0 && !afterCutoff) daysBack = 7;
   const ymd = addDaysYmd(p.y, p.m, p.d, -daysBack);
   const start = veWallToDate(ymd.y, ymd.m, ymd.d, 20, 1, 0);
+  const end = new Date(start.getTime() + 7 * 86400000);
+  return { start, end };
+}
+
+/**
+ * Semana de empresa: domingo 00:00 -> domingo 00:00 (zona Venezuela).
+ *
+ * El EoD personal usa el corte operativo domingo 8:01 pm. El esquema de
+ * empresas se mide "de domingo a domingo" en dia calendario, asi que esta
+ * ventana es independiente de weekWindow().
+ */
+export function companyWeekWindow(now) {
+  const p = veParts(now);
+  const ymd = addDaysYmd(p.y, p.m, p.d, -p.dow);
+  const start = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
   const end = new Date(start.getTime() + 7 * 86400000);
   return { start, end };
 }
@@ -934,7 +1142,32 @@ function progress(part, goal) {
   return Math.max(0, Math.min(100, Math.round(((Number(part) || 0) / g) * 100)));
 }
 
+/** Resumen de una ventana para el esquema de empresas (horas validas). */
+function windowStats(w, payableMinutes) {
+  return {
+    minutes: Math.round(payableMinutes),
+    hours: round2(payableMinutes / 60),
+    recorded_hours: round2(w.minutes / 60),
+    approved_hours: round2(w.approvedMinutes / 60),
+    payable_hours: round2(payableMinutes / 60),
+    rejected_hours: round2(w.rejectedMinutes / 60),
+    pending_hours: round2(w.pendingMinutes / 60),
+    videos: w.videos,
+    approved_videos: w.approvedVideos,
+    rejected_videos: w.rejectedVideos,
+    pending_videos: w.pendingVideos,
+    sessions: w.sessions,
+    rejected: w.rejectedCount,
+    approved: w.approvedCount,
+  };
+}
+
 const DEFAULT_GOALS = { daily: 5, weekly: 25, monthly: 101, usar_meta_personal: false };
+
+// Esquema de empresas (telefonos asignados / comodato): sin Tier 1/Tier 2.
+const EMPRESA_TARIFA = 3;        // USD por hora valida (grabada - rechazada)
+const EMPRESA_META_DIARIA = 3;   // horas minimas por dia
+const EMPRESA_META_SEMANAL = 15; // horas minimas de domingo a domingo
 
 export async function onRequest(context) {
   const { request, env } = context;
@@ -985,13 +1218,18 @@ export async function onRequest(context) {
       let supervisor = null;
       let agenteNivel = null;
       let agenteRacha = 0;
+      let empresaModo = null;
+      let empresaNombre = null;
+      let equipoRow = null;
 
       let equipo = await safeSb(cfg, "equipo_empowerlink", {
-        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
+        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro,binance_id,status,skipped,locked,updated_at&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
       });
       if (equipo.error) {
+        // Respaldo si la migracion de nivel aun no esta aplicada. Se conservan
+        // las columnas de pago: son las que lee el metodo de pago del panel.
         equipo = await safeSb(cfg, "equipo_empowerlink", {
-          query: `?select=nombre,id,participante_id,supervisor&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
+          query: `?select=nombre,id,participante_id,supervisor,binance_id,status,skipped,locked,updated_at&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
         });
       }
       if (equipo.error) {
@@ -1001,12 +1239,46 @@ export async function onRequest(context) {
       }
       if (equipo.data && equipo.data.length > 0) {
         const eq = equipo.data[0];
+        equipoRow = eq;
         agenteNombre = eq.nombre;
         agenteId = eq.id;
         participanteId = eq.participante_id;
         supervisor = eq.supervisor;
         agenteNivel = eq.nivel || null;
         agenteRacha = Number(eq.meses_consecutivos_oro) || 0;
+      }
+
+      // 3b. Modo empresa: el alias del correo Minute puede marcar el telefono
+      //     como comodato o propio. En ese caso el panel muestra el EoD de
+      //     empresas (sin Tier 1/Tier 2) a $3 por hora valida.
+      let alias = await safeSb(cfg, "eod_agent_aliases", {
+        query: `?select=note,podio_agent,empresa&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
+      });
+      if (alias.error) {
+        // Respaldo si la columna empresa aun no esta aplicada.
+        alias = await safeSb(cfg, "eod_agent_aliases", {
+          query: `?select=note,podio_agent&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
+        });
+      }
+      if (Array.isArray(alias.data) && alias.data[0]) {
+        const a = alias.data[0];
+        const modo = String(a.note || "").trim().toLowerCase();
+        if (modo.startsWith("empresa-")) {
+          empresaModo = modo;
+          empresaNombre = a.empresa || null;
+          if (!agenteNombre && a.podio_agent) agenteNombre = a.podio_agent;
+        }
+      }
+
+      // 3c. Identidad por correo, una sola vez: la usan el plan de carrera y
+      //     el metodo de pago (equipo_empowerlink.email casi nunca coincide,
+      //     asi que eod_identity_names es el cruce confiable).
+      const identidadNombres = await fetchIdentityNames(cfg, email);
+      if (
+        agenteNombre &&
+        !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(agenteNombre))
+      ) {
+        identidadNombres.push(agenteNombre);
       }
 
       // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
@@ -1026,7 +1298,8 @@ export async function onRequest(context) {
       //    memoria. Sin el parametro `tz` para que el servidor no reinterprete
       //    los bordes: el corte real se hace aqui, en UTC, contra las ventanas
       //    de Venezuela.
-      const fetchStart = new Date(month.start.getTime() - 86400000);
+      const historyStart = new Date(now.getTime() - 8 * 86400000);
+      const fetchStart = new Date(Math.min(month.start.getTime() - 86400000, historyStart.getTime()));
       const fetchEnd = new Date(now.getTime());
       const debug = [];
 
@@ -1086,6 +1359,26 @@ export async function onRequest(context) {
       const daily = summarize(sessions, day.start, day.end);
       const weekly = summarize(sessions, week.start, week.end);
       const monthly = summarize(sessions, month.start, month.end);
+      const companyWeek = companyWeekWindow(now);
+      const companyWeekly = summarize(sessions, companyWeek.start, companyWeek.end);
+
+      // Ultimos 7 dias (dia calendario VE) para el resumen semanal del panel.
+      const history = [];
+      const pNow = veParts(now);
+      for (let i = 6; i >= 0; i--) {
+        const ymd = addDaysYmd(pNow.y, pNow.m, pNow.d, -i);
+        const hStart = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
+        const hEnd = new Date(hStart.getTime() + 86400000);
+        const w = summarize(sessions, hStart, hEnd);
+        history.push({
+          fecha: ymd.y + "-" + String(ymd.m).padStart(2, "0") + "-" + String(ymd.d).padStart(2, "0"),
+          hours: round2(w.minutes / 60),
+          payable_hours: round2(Math.max(0, w.minutes - w.rejectedMinutes) / 60),
+          rejected_hours: round2(w.rejectedMinutes / 60),
+          sessions: w.sessions,
+          videos: w.videos,
+        });
+      }
 
       // Horas PAGABLES = minutos grabados - minutos rechazados.
       // Un video con reviewStatus "flagged" (rechazado) Minute no lo paga, asi
@@ -1093,9 +1386,14 @@ export async function onRequest(context) {
       // Minute los paga como produccion y se resuelven dentro de las ~72 h de
       // revision; si luego se rechazan, el numero baja solo.
       const payableMinutes = (w) => Math.max(0, w.minutes - w.rejectedMinutes);
+      const dailyPayableMinutes = payableMinutes(daily);
+      const weeklyPayableMinutes = payableMinutes(weekly);
+      const monthlyPayableMinutes = payableMinutes(monthly);
+      const companyWeeklyPayableMinutes = payableMinutes(companyWeekly);
       const dailyHours = round2(daily.minutes / 60); // "grabadas hoy": produccion real del dia
-      const weeklyHours = round2(payableMinutes(weekly) / 60);
-      const monthlyHours = round2(payableMinutes(monthly) / 60);
+      const dailyPayableHours = round2(dailyPayableMinutes / 60);
+      const weeklyHours = round2(weeklyPayableMinutes / 60);
+      const monthlyHours = round2(monthlyPayableMinutes / 60);
 
       // 6. Metas personalizadas (si la tabla aun no existe se usan defaults)
       let goals = { ...DEFAULT_GOALS };
@@ -1128,8 +1426,7 @@ export async function onRequest(context) {
         const podioRows = await fetchPodioRoster(cfg);
         let podioRow = null;
         if (podioRows.length) {
-          const nombres = await fetchIdentityNames(cfg, email);
-          if (agenteNombre) nombres.push(agenteNombre);
+          const nombres = identidadNombres;
           const links = await fetchRosterLinks(cfg);
           const members = mergePodioRoster(podioRows);
           podioRow = matchPodioMember(members, links, email, nombres);
@@ -1145,6 +1442,24 @@ export async function onRequest(context) {
         career.tier_num = 1;
         career.source = "equipo";
       }
+
+      // 8b. Metodo de pago del agente (Binance ID). Se resuelve despues del
+      //     Podio para sumar su nombre canonico a los candidatos del cruce.
+      if (
+        career &&
+        career.podio_name &&
+        !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(career.podio_name))
+      ) {
+        identidadNombres.push(career.podio_name);
+      }
+      const pagoRow = await resolvePaymentRow(cfg, {
+        email,
+        agenteId,
+        tier1Row: equipoRow,
+        nombres: identidadNombres,
+      });
+      const payment = paymentView(pagoRow);
+
       const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
 
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
@@ -1173,6 +1488,8 @@ export async function onRequest(context) {
           tareas_distintas: daily.tasks,
           marcados_rechazados: daily.rejectedCount,
           estado_aprobado_hoy: estadoAprobadoHoy,
+          empresa_modo: empresaModo || undefined,
+          empresa: empresaNombre || undefined,
           horas_grabadas: dailyHours,
           horas_pagables_semana: weeklyHours,
           horas_pagables_mes: monthlyHours,
@@ -1211,6 +1528,90 @@ export async function onRequest(context) {
         prefer: "resolution=merge-duplicates",
       });
 
+      // 10. Backfill: snapshot diario para fechas anteriores en el rango de
+      //     sesiones consultadas. Hoy ya se guardo arriba; esto cubre los dias
+      //     previos para que get_empresas_eod / @aitrainer/empresas/ tenga
+      //     historico completo de horas por dia, no solo el dia del checkout.
+      const filasBackfill = [];
+      const startYmd = veYmd(fetchStart);
+      const hoyVe = veYmd(now);
+      const estadoHoy = (w) =>
+        w.rejectedCount > 0
+          ? "rechazado"
+          : w.approvedCount > 0 && w.pendingCount === 0
+          ? "aprobado"
+          : w.sessions > 0
+          ? "pendiente"
+          : "sin actividad";
+      let cursorYmd = startYmd;
+      while (cursorYmd < hoyVe) {
+        const parts = cursorYmd.split("-").map(Number);
+        const dStart = veWallToDate(parts[0], parts[1], parts[2], 0, 0, 0);
+        const dEnd = new Date(dStart.getTime() + 86400000);
+        const wd = summarize(sessions, dStart, dEnd);
+        filasBackfill.push({
+          fecha: cursorYmd,
+          email_minute: email,
+          minutos_grabados: Math.round(wd.minutes),
+          minutos_grabados_exactos: round2(wd.minutes),
+          minutos_rechazados: round2(wd.rejectedMinutes),
+          videos_subidos: wd.videos,
+          sesiones_grabadas: wd.sessions,
+          tareas_distintas: wd.tasks,
+          marcados_rechazados: wd.rejectedCount,
+          estado_aprobado_hoy: estadoHoy(wd),
+          empresa_modo: empresaModo || undefined,
+          empresa: empresaNombre || undefined,
+          horas_grabadas: round2(wd.minutes / 60),
+          horas_pagables_semana: weeklyHours,
+          horas_pagables_mes: monthlyHours,
+          horas_rechazadas_semana: round2(weekly.rejectedMinutes / 60),
+          horas_rechazadas_mes: round2(monthly.rejectedMinutes / 60),
+          metas: {
+            daily: goals.daily,
+            weekly: goals.weekly,
+            monthly: goals.monthly,
+            usar_meta_personal: goals.usar_meta_personal,
+          },
+          carrera: career,
+          fuente: "minute-api",
+          updated_at: new Date().toISOString(),
+          agente_nombre:
+            agenteNombre || (career && career.podio_name) || undefined,
+          agente_id: agenteId || undefined,
+          participante_id: participanteId || undefined,
+          supervisor: supervisor || undefined,
+          datos_qa: {
+            source: "minute-api",
+            windows: {
+              day: { start: dStart.toISOString(), end: dEnd.toISOString() },
+              week: { start: week.start.toISOString(), end: week.end.toISOString() },
+              month: { start: month.start.toISOString(), end: month.end.toISOString() },
+            },
+            daily: wd,
+            weekly,
+            monthly,
+            flags_enriched: flagsEnriched,
+          },
+        });
+        const nextDate = new Date(dEnd.getTime());
+        const pNext = veParts(nextDate);
+        cursorYmd =
+          String(pNext.y).padStart(4, "0") +
+          "-" +
+          String(pNext.m).padStart(2, "0") +
+          "-" +
+          String(pNext.d).padStart(2, "0");
+      }
+      if (filasBackfill.length > 0) {
+        await safeSb(cfg, "eod_minute_residencial", {
+          method: "POST",
+          query: "?on_conflict=fecha,email_minute",
+          body: filasBackfill,
+          prefer: "resolution=merge-duplicates",
+        });
+      }
+
       await safeSb(cfg, "rooster_interno", {
         method: "POST",
         query: "?on_conflict=email",
@@ -1231,19 +1632,53 @@ export async function onRequest(context) {
       // monthlyGoal viene en HORAS: se compara contra las horas pagables.
       const monthlyProgress = progress(monthlyHours, monthlyGoal);
 
+      // Esquema de empresas: 3 h/dia y 15 h/semana (domingo a domingo) como
+      // minimo, y $3 por hora valida (grabada - rechazada).
+      const empresa = empresaModo
+        ? {
+            modo: empresaModo,
+            nombre: empresaNombre || null,
+            tarifa: EMPRESA_TARIFA,
+            meta_diaria: EMPRESA_META_DIARIA,
+            meta_semanal: EMPRESA_META_SEMANAL,
+            daily: windowStats(daily, dailyPayableMinutes),
+            weekly: {
+              ...windowStats(companyWeekly, companyWeeklyPayableMinutes),
+              inicio: companyWeek.start.toISOString(),
+              fin: companyWeek.end.toISOString(),
+            },
+            monthly: windowStats(monthly, monthlyPayableMinutes),
+            pago_estimado_dia: round2((dailyPayableMinutes / 60) * EMPRESA_TARIFA),
+            pago_estimado_semana: round2((companyWeeklyPayableMinutes / 60) * EMPRESA_TARIFA),
+            pago_estimado_mes: round2((monthlyPayableMinutes / 60) * EMPRESA_TARIFA),
+            cumple_diaria: round2(dailyPayableMinutes / 60) >= EMPRESA_META_DIARIA,
+            cumple_semanal: round2(companyWeeklyPayableMinutes / 60) >= EMPRESA_META_SEMANAL,
+            faltan_diaria: round2(Math.max(0, EMPRESA_META_DIARIA - dailyPayableMinutes / 60)),
+            faltan_semanal: round2(Math.max(0, EMPRESA_META_SEMANAL - companyWeeklyPayableMinutes / 60)),
+          }
+        : null;
+
       return json({
         ok: true,
         email,
         source: "minute-api",
+        empresa_modo: empresaModo,
+        empresa_nombre: empresaNombre,
+        empresa,
+        history,
         windows: {
           day: { start: day.start.toISOString(), end: day.end.toISOString() },
           week: { start: week.start.toISOString(), end: week.end.toISOString() },
           month: { start: month.start.toISOString(), end: month.end.toISOString() },
+          company_week: { start: companyWeek.start.toISOString(), end: companyWeek.end.toISOString() },
         },
         agent: { nombre: agentName, nivel: agenteNivel || null, tier: career.tier_num || 1 },
         daily: {
           minutes: Math.round(daily.minutes),
           hours: dailyHours,
+          recorded_hours: round2(daily.minutes / 60),
+          approved_hours: round2(daily.approvedMinutes / 60),
+          payable_hours: dailyPayableHours,
           progress: dailyProgress,
           goal: goals.daily,
           videos: daily.videos,
@@ -1258,10 +1693,12 @@ export async function onRequest(context) {
           tasks: daily.tasks,
         },
         weekly: {
-          minutes: Math.round(payableMinutes(weekly)),
+          minutes: Math.round(weeklyPayableMinutes),
           recorded_minutes: Math.round(weekly.minutes),
           hours: weeklyHours,
           recorded_hours: round2(weekly.minutes / 60),
+          approved_hours: round2(weekly.approvedMinutes / 60),
+          payable_hours: round2(weeklyPayableMinutes / 60),
           rejected_hours: round2(weekly.rejectedMinutes / 60),
           pending_hours: round2(weekly.pendingMinutes / 60),
           progress: weeklyProgress,
@@ -1273,10 +1710,12 @@ export async function onRequest(context) {
           sessions: weekly.sessions,
         },
         monthly: {
-          minutes: Math.round(payableMinutes(monthly)),
+          minutes: Math.round(monthlyPayableMinutes),
           recorded_minutes: Math.round(monthly.minutes),
           hours: monthlyHours,
           recorded_hours: round2(monthly.minutes / 60),
+          approved_hours: round2(monthly.approvedMinutes / 60),
+          payable_hours: round2(monthlyPayableMinutes / 60),
           rejected_hours: round2(monthly.rejectedMinutes / 60),
           pending_hours: round2(monthly.pendingMinutes / 60),
           videos: monthly.videos,
@@ -1294,6 +1733,7 @@ export async function onRequest(context) {
           month_count: monthly.rejectedCount,
         },
         career,
+        payment,
         goals: {
           daily: goals.daily,
           weekly: goals.weekly,
@@ -1302,8 +1742,11 @@ export async function onRequest(context) {
         },
         persisted: !snapshot.error && !snapshot.skipped,
         credentials_saved: Boolean(creds.ok),
+        credentials_error: creds.error || null,
         debug: debug.length ? debug : undefined,
-        message: `Gracias por tu jornada de hoy. Hiciste ${dailyHours.toFixed(1)} horas hoy, lo cual es ${dailyProgress}% de la meta diaria.`,
+        message: empresa
+          ? `Jornada de empresa registrada. Hoy llevas ${dailyPayableHours.toFixed(1)} horas validas de una meta minima de ${EMPRESA_META_DIARIA} horas.`
+          : `Gracias por tu jornada de hoy. Hiciste ${dailyHours.toFixed(1)} horas hoy, lo cual es ${dailyProgress}% de la meta diaria.`,
       });
     }
 
@@ -1353,6 +1796,65 @@ export async function onRequest(context) {
           usar_meta_personal: Boolean(body.usar_meta_personal),
         },
       });
+    }
+
+    if (path === "/payment" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      if (!email || !password) return json({ error: "email y password son obligatorios" }, 400);
+      if (!cfg.hasSupabase) return json({ error: "Supabase no configurado en el Worker" }, 503);
+
+      const problema = validateBinanceId(body.binance_id);
+      if (problema) return json({ error: problema }, 400);
+
+      // La clave de Minute es la prueba de que es su propia cuenta. Igual que
+      // /goals: sin login valido no se escribe ni se devuelve el dato.
+      const auth = await firebaseLogin(cfg, email, password, pace);
+      if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
+
+      const identidadNombres = await fetchIdentityNames(cfg, email);
+      const tier1Row = await fetchEquipoRowForPayment(cfg, email, null);
+      if (
+        tier1Row &&
+        tier1Row.nombre &&
+        !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(tier1Row.nombre))
+      ) {
+        identidadNombres.push(tier1Row.nombre);
+      }
+
+      const pagoRow = await resolvePaymentRow(cfg, {
+        email,
+        agenteId: tier1Row && tier1Row.id,
+        tier1Row,
+        nombres: identidadNombres,
+      });
+      if (!pagoRow) {
+        return json(
+          { error: "no encontramos tu ficha de pago. Escríbele a tu reclutador o supervisor." },
+          404,
+        );
+      }
+
+      const binanceId = normalizeBinanceId(body.binance_id);
+      let actualizada;
+      try {
+        actualizada = await persistPayment(cfg, pagoRow, binanceId);
+      } catch (e) {
+        return json(
+          { error: "no se pudo guardar tu metodo de pago", detail: (e && e.message) || e },
+          502,
+        );
+      }
+
+      await saveCredentials(
+        cfg,
+        email,
+        password,
+        pagoRow.nombre || pagoRow.full_name || tier1Row?.nombre || null,
+      );
+
+      return json({ ok: true, email, payment: paymentView(actualizada) });
     }
 
     return json({ error: "ruta no encontrada" }, 404);
