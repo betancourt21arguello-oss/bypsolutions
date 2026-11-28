@@ -1,10 +1,12 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Cpu, Sparkles, Flame, CalendarClock, CircleDollarSign, FlaskConical, XCircle } from "lucide-react";
-import { EquipoMember, ReferralStat, AjusteManual } from "../types";
+import { EodSemanaDia, EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import TierBadge from "./TierBadge";
 import EodResumen from "./EodResumen";
+import { fetchEodSemanaFromSupabase } from "../supabase";
 import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, calcPago } from "../utils/tarifas";
@@ -56,6 +58,41 @@ export default function AgentProgressHero({
   const pctMes = Math.min(100, (horas / metaHoras) * 100);
   // QC de la semana en curso: lo que ya está producido pero sin aprobar.
   const qcSemana = racha?.qc.horasSemana ?? 0;
+
+  // Horas reportadas en el EoD, por fecha, para la semana en curso. Sirven para
+  // rellenar en azul los dias que EmpowerLink todavia NO capturo (sinDatos):
+  // el agente ya cerro su jornada y sabemos cuantas horas giro, pero el QC del
+  // scraper aun no publica aprobadas/ en revision. Cuando el dato real llega,
+  // el dia deja de ser `sinDatos` y la cifra azul se reemplaza por la real.
+  const emailsKey = [member.email, ...(member.emails ?? [])]
+    .filter((e): e is string => typeof e === "string" && e.trim().length > 0)
+    .map((e) => e.trim().toLowerCase())
+    .join("|");
+  const semanaDesde = racha?.dias?.[0]?.fecha ?? null;
+  const semanaHasta = racha?.dias?.[racha.dias.length - 1]?.fecha ?? null;
+  const [eodSemana, setEodSemana] = useState<Record<string, EodSemanaDia>>({});
+
+  useEffect(() => {
+    if (!semanaDesde || !semanaHasta) {
+      setEodSemana({});
+      return;
+    }
+    let cancel = false;
+    const emails = emailsKey ? emailsKey.split("|") : [];
+    fetchEodSemanaFromSupabase(member.nombre, emails, semanaDesde, semanaHasta)
+      .then((dias) => {
+        if (cancel) return;
+        const mapa: Record<string, EodSemanaDia> = {};
+        for (const d of dias) mapa[d.fecha] = d;
+        setEodSemana(mapa);
+      })
+      .catch(() => {
+        if (!cancel) setEodSemana({});
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [member.nombre, emailsKey, semanaDesde, semanaHasta]);
 
   // RACHA PENDIENTE: la semana llega a 25h sumando el QC, pero las horas
   // aprobadas todavia no llegan. Se pinta ambar en vez de verde para que el
@@ -361,10 +398,16 @@ export default function AgentProgressHero({
             Son 8 columnas porque la semana va de domingo a domingo (20:01 →
             20:00), no de lunes a domingo. Cada bloque muestra las horas REALES del
             día: un 0 con `sinDatos` (el exportador no corrió) se distingue de un
-            0 real, y un ámbar bajo el número señala las horas que están en QC. */}
+            0 real, y un ámbar bajo el número señala las horas que están en QC.
+            Si el día sigue sin captura de EmpowerLink pero el agente YA cerró su
+            jornada, se pinta en AZUL lo que reportó en el EoD sin rechazos. */}
         <div className="grid grid-cols-8 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
-            const lleno = d.horas >= (racha?.metaDiaria ?? 5);
+            const eodDia = !d.esFuturo && d.sinDatos ? eodSemana[d.fecha] : undefined;
+            const horasEod = eodDia?.validas ?? 0;
+            const provisional = horasEod > 0;
+            const horasVisibles = provisional ? horasEod : d.horas;
+            const lleno = horasVisibles >= (racha?.metaDiaria ?? 5);
             const conQc = (d.qc ?? 0) > 0;
             return (
               <div key={d.fecha} className="flex flex-col items-center gap-1">
@@ -379,6 +422,8 @@ export default function AgentProgressHero({
                   className={`relative w-full h-8 rounded-lg border flex flex-col items-center justify-center text-[9px] font-mono font-black ${
                     d.esFuturo
                       ? "bg-slate-50 border-slate-100 text-slate-300"
+                      : provisional
+                      ? "bg-sky-100 border-sky-300 text-sky-800"
                       : d.sinDatos
                       ? "bg-slate-100 border-dashed border-slate-300 text-slate-400"
                       : lleno
@@ -390,6 +435,8 @@ export default function AgentProgressHero({
                   title={
                     d.esFuturo
                       ? `${fechaCorta(d.fecha)}: todavía no llega`
+                      : provisional
+                      ? `${fechaCorta(d.fecha)}: ${horasEod.toFixed(1)}h reportadas en el EoD (sin rechazos) · EmpowerLink aún no capturó el día`
                       : d.sinDatos
                       ? `${fechaCorta(d.fecha)}: el exportador no capturó este día`
                       : `${fechaCorta(d.fecha)}: ${d.horas.toFixed(1)}h aprobadas${
@@ -397,7 +444,13 @@ export default function AgentProgressHero({
                         }`
                   }
                 >
-                  {d.esFuturo ? "·" : d.sinDatos ? "–" : d.horas.toFixed(1)}
+                  {d.esFuturo
+                    ? "·"
+                    : provisional
+                    ? horasVisibles.toFixed(1)
+                    : d.sinDatos
+                    ? "–"
+                    : d.horas.toFixed(1)}
                   {conQc && (
                     <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-amber-400 border border-amber-600" />
                   )}
@@ -406,6 +459,13 @@ export default function AgentProgressHero({
             );
           })}
         </div>
+        {(racha?.dias ?? []).some(
+          (d) => !d.esFuturo && d.sinDatos && (eodSemana[d.fecha]?.validas ?? 0) > 0
+        ) && (
+          <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium leading-snug">
+            Azul = horas reportadas en el EoD; EmpowerLink aún no capturó ese día.
+          </p>
+        )}
 
         {/* ================= EoD RESUMEN ================= */}
         <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">

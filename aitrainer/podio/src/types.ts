@@ -476,6 +476,24 @@ export interface EodSnapshot {
   goals?: EodGoals | null;
 }
 
+/**
+ * Dia de EoD dentro de la semana en curso (RPC get_podio_eod_semana).
+ *
+ * Sirve para rellenar el semanario del Podio cuando EmpowerLink todavia no
+ * capturo ese dia: el EoD ya sabe cuantas horas se reportaron y cuantas se
+ * rechazaron, y se pinta `validas` en azul hasta que llegue el dato real.
+ */
+export interface EodSemanaDia {
+  /** 'YYYY-MM-DD' (fecha calendario de Venezuela del snapshot). */
+  fecha: string;
+  /** Horas grabadas reportadas en el EoD ese dia. */
+  grabadas: number;
+  /** Horas rechazadas reportadas en el EoD ese dia. */
+  rechazadas: number;
+  /** grabadas - rechazadas: lo que se pinta en azul. */
+  validas: number;
+}
+
 export interface RachaInfo {
   /** ¿Cumple la meta semanal HOY? Es visual: NO define la tarifa (ver utils/tarifas.ts). */
   enRacha: boolean;
