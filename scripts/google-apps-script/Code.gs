@@ -217,6 +217,96 @@ function syncRecruits() {
   }
 }
 
+// ============================================================================
+// Track page — Guardar registros de actividad en Google Sheets
+// Endpoint web app: doPost recibe { token, record } y escribe una fila.
+// ============================================================================
+
+var TRACK_SHEET_ID = '1hJY9gQPYGihwvOr5V-pU56gP2TjTJTfU1DOb1EK1emI';
+var TRACK_SHEET_NAME = 'Registros';
+var TRACK_TOKEN_PROPERTY = 'TRACK_APPS_SCRIPT_TOKEN';
+
+function trackToken_() {
+  return PropertiesService.getScriptProperties().getProperty(TRACK_TOKEN_PROPERTY) || '';
+}
+
+function trackTokenValido_(candidato) {
+  var t = trackToken_();
+  if (!t) return false;
+  if (!candidato) return false;
+  return String(candidato) === t;
+}
+
+function trackJson_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Configura el token. EJECUTAR UNA SOLA VEZ desde el editor y después borrar.
+ * El token debe coincidir con VITE_GOOGLE_APPS_SCRIPT_TOKEN del .env.
+ */
+function setTrackTokenOnce() {
+  PropertiesService.getScriptProperties().setProperty(TRACK_TOKEN_PROPERTY, 'betancourt-y-paez_token_2026');
+  Logger.log('✓ Token de track guardado. Borra o vacía setTrackTokenOnce() ahora.');
+}
+
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  if (!trackTokenValido_(params.token)) {
+    return trackJson_({ ok: false, error: 'token invalido' });
+  }
+  return trackJson_({ ok: true, message: 'track endpoint activo' });
+}
+
+function doPost(e) {
+  var params = (e && e.parameter) || {};
+  var cuerpo = {};
+  if (params.payload) {
+    try {
+      cuerpo = JSON.parse(params.payload);
+    } catch (err) {
+      return trackJson_({ ok: false, error: 'json invalido' });
+    }
+  }
+
+  if (!trackTokenValido_(cuerpo.token)) {
+    return trackJson_({ ok: false, error: 'token invalido' });
+  }
+
+  var record = cuerpo.record;
+  if (!record) {
+    return trackJson_({ ok: false, error: 'record requerido' });
+  }
+
+  try {
+    var ss = SpreadsheetApp.openById(TRACK_SHEET_ID);
+    var sheet = ss.getSheetByName(TRACK_SHEET_NAME);
+    if (!sheet) {
+      sheet = ss.insertSheet(TRACK_SHEET_NAME);
+      sheet.appendRow([
+        'Timestamp', 'Fecha', 'Agente ID', 'Agente Nombre', 'Campaña',
+        'Descripción', 'Bloques', 'Horas', 'Reporte'
+      ]);
+    }
+
+    sheet.appendRow([
+      record.timestamp || '',
+      record.fecha || '',
+      record.agenteId || '',
+      record.agenteNombre || '',
+      record.campana || '',
+      record.descripcion || '',
+      record.bloquesTexto || '',
+      record.horas || '',
+      record.reporte || ''
+    ]);
+
+    return trackJson_({ ok: true });
+  } catch (err) {
+    return trackJson_({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
 // ------------------------------------------------------------------
 // Menú en la hoja
 // ------------------------------------------------------------------
