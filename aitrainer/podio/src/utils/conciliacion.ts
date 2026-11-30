@@ -337,7 +337,7 @@ export function conciliarMes(entrada: EntradaConciliacion): ConciliacionMes {
   // Último saldo Tier 2 vigente del mes (no la suma de los días).
   const qcT2Vigente = redondear2(
     [...(entrada.dias || [])]
-      .filter((d) => d?.tieneT2 && String(d.fecha).slice(0, 10) <= hoy)
+      .filter((d) => d?.tieneT2 && String(d.fecha).startsWith(mes) && String(d.fecha).slice(0, 10) <= hoy)
       .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
       .slice(-1)[0]?.t2Qc ?? 0
   );
