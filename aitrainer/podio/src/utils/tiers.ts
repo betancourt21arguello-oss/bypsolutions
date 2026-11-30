@@ -111,6 +111,10 @@ function esTier2Forzado(nombre: string): boolean {
  * contribuir con datos del API de TTAI a esta misma ficha del podio.
  * Usado cuando un agente tiene varios correos en TTAI que apuntan a una
  * sola persona del podio.
+ *
+ * IMPORTANTE: App.tsx descarta cualquier correo de esta lista que ya sea el
+ * email principal de otra ficha (o que otro alias haya reclamado). Un correo
+ * solo puede alimentar a UN miembro; si no, sus horas se pagarían dos veces.
  */
 export function getEmailsAdicionales(nombre: string): string[] {
   const n = normalizarNombre(nombre);

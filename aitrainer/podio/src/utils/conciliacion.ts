@@ -215,6 +215,13 @@ export interface EntradaConciliacion {
    */
   desdeProvisional?: string;
   manual?: AjusteManual | null;
+  /**
+   * Total aprobado Tier 1 del mes según get_podio_mes(). Si viene, SUSTITUYE
+   * la suma diaria de Tier 1 (no se suma aparte): así la conciliación usa el
+   * mismo total mensual que el pago y no pierde correcciones retroactivas
+   * (días con horas aprobadas sin producción, p. ej. Nov 5 de Luis).
+   */
+  t1AprobadoMes?: number | null;
   meta: number;
 }
 
@@ -317,8 +324,14 @@ export function conciliarMes(entrada: EntradaConciliacion): ConciliacionMes {
   const suma = (fn: (f: DiaConciliacion) => number) =>
     pasadas.reduce((acc, f) => acc + fn(f), 0);
 
-  const aprobadoT1 = redondear2(suma((f) => f.t1Aprobadas));
   const aprobadoT2 = redondear2(suma((f) => f.t2Aprobadas));
+  // El total mensual de get_podio_mes() manda sobre la suma diaria: incluye
+  // correcciones retroactivas que el detalle por día no puede reconstruir.
+  // Se usa como SUSTITUTO, nunca como suma adicional.
+  const aprobadoT1 =
+    entrada.t1AprobadoMes != null && Number.isFinite(Number(entrada.t1AprobadoMes))
+      ? redondear2(Math.max(0, num(entrada.t1AprobadoMes)))
+      : redondear2(suma((f) => f.t1Aprobadas));
   const aprobadoEl = redondear2(aprobadoT1 + aprobadoT2);
   const enQcT1 = redondear2(suma((f) => f.t1Qc));
   // Último saldo Tier 2 vigente del mes (no la suma de los días).

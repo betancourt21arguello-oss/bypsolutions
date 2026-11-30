@@ -119,7 +119,19 @@ export const fetchDailyPodio = async (
     // La RPC devuelve jsonb: puede venir como array (scalar jsonb) o envuelto
     // en { get_podio_daily: [...] } según la versión de PostgREST.
     const raw = desempaquetarRpc<PodioDiaRow>(data, "get_podio_daily");
-    return raw.map((r) => ({ ...r, fuente: (r.fuente as PodioDiaRow["fuente"] ?? "tier_1") }));
+    // Blindaje anti-duplicados: la llave real es (persona, fecha). Aunque dos
+    // fuentes reporten el mismo día, se cuenta UNA sola vez. Sumar la misma
+    // jornada dos veces inflaría horas, QC y conciliación.
+    const vistos = new Set<string>();
+    return raw
+      .filter((r) => {
+        const fecha = String(r.fecha || "").slice(0, 10);
+        const clave = `${normalizarNombre(r.nombre)}|${fecha}`;
+        if (vistos.has(clave)) return false;
+        vistos.add(clave);
+        return true;
+      })
+      .map((r) => ({ ...r, fuente: (r.fuente as PodioDiaRow["fuente"] ?? "tier_1") }));
   } catch (e) {
     console.warn("[podio] no se pudieron cargar las horas diarias:", e);
     return [];
@@ -308,13 +320,23 @@ export const fetchTier2DailyPodio = async (
       return [];
     }
     const raw = desempaquetarRpc<Record<string, unknown>>(data, "get_podio_tier2_daily");
-    return raw.map((r: Record<string, unknown>) => {
+    // Blindaje anti-duplicados: la llave real de una fila Tier 2 es
+    // (correo, fecha). Se procesa una sola vez aunque la RPC repita la fila.
+    const vistos = new Set<string>();
+    const salida: PodioDiaRow[] = [];
+    for (const r of raw) {
       const fecha = String(r.fecha || "").slice(0, 10);
+      const email = String(r.email || "").trim().toLowerCase();
+      if (email && fecha) {
+        const clave = `${email}|${fecha}`;
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+      }
       const approved = numRow(r.approved_hours);
       const pending = numRow(r.pending_hours);
-      return {
+      salida.push({
         nombre: String(r.nombre || ""),
-        email: String(r.email || "").trim().toLowerCase() || null,
+        email: email || null,
         fecha,
         horas_del_dia: approved,
         qc_efectivo: pending,
@@ -328,8 +350,9 @@ export const fetchTier2DailyPodio = async (
         rank_dia: null,
         es_provisional: false,
         fuente: "tier_2" as PodioDiaRow["fuente"],
-      } satisfies PodioDiaRow;
-    });
+      });
+    }
+    return salida;
   } catch (e) {
     console.warn("[podio] no se pudieron cargar las horas diarias Tier 2:", e);
     return [];

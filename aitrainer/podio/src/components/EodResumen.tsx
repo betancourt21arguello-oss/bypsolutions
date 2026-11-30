@@ -275,9 +275,22 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
         // que EmpowerLink aún no captura. En días cerrados manda EmpowerLink.
         desdeProvisional: member.racha?.semana?.inicio,
         manual: member.ajusteManual ?? null,
+        t1AprobadoMes:
+          member.racha?.mesConDatos && member.racha.horasMesAprobadas != null
+            ? member.racha.horasMesAprobadas
+            : null,
         meta: metaMes,
       }),
-    [member.diasMes, member.ajusteManual, member.racha?.semana?.inicio, eodMes, rangoMes, metaMes]
+    [
+      member.diasMes,
+      member.ajusteManual,
+      member.racha?.semana?.inicio,
+      member.racha?.mesConDatos,
+      member.racha?.horasMesAprobadas,
+      eodMes,
+      rangoMes,
+      metaMes,
+    ]
   );
 
   if (loading) {

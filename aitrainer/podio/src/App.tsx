@@ -214,70 +214,96 @@ export default function App() {
       // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
       // Tier 2 y la paga se calcula con las horas de equipo_tier2.
       const unified = mergeTierMembers(liveMembers);
-      // Poblar emails adicionales para miembros que agrupan varios correos
-      // de TTAI en una misma ficha del podio (ej. Tayron Gabriel Alvarez Mata).
-      const unifiedWithEmails = unified.map((m) => {
-        const extra = getEmailsAdicionales(m.nombre);
-        return extra.length > 0 ? { ...m, emails: extra } : m;
-      });
       // Deduplicar por nombre normalizado/email para fusionar alias en la BD
       // (ej. "Maite chacon" + "Maite Lorena Chacon Macias" → una sola ficha).
-      const deduplicated = deduplicateMembers(unifiedWithEmails);
+      const deduplicated = deduplicateMembers(unified);
+
+      // INVARIANTE ANTI-DOBLE-CONTEO: un correo Tier 2 pertenece a UN solo
+      // miembro. Los alias de getEmailsAdicionales solo se agregan si ese
+      // correo no es el principal de otra ficha ni fue reclamado ya por otro
+      // alias. Antes, correos de otras personas (p. ej. las cuentas TTAI de
+      // Tayron) se sumaban en dos fichas distintas: la suya y la del dueño real.
+      const correoPrincipalDe = new Map<string, string>();
+      for (const m of deduplicated) {
+        const email = String(m.email || "").trim().toLowerCase();
+        if (email) correoPrincipalDe.set(email, m.nombre);
+      }
+      const correosReclamados = new Set<string>(correoPrincipalDe.keys());
+      const unifiedWithEmails = deduplicated.map((m) => {
+        const propios = new Set<string>();
+        const principal = String(m.email || "").trim().toLowerCase();
+        if (principal) propios.add(principal);
+        const extra: string[] = [];
+        for (const raw of getEmailsAdicionales(m.nombre)) {
+          const email = String(raw || "").trim().toLowerCase();
+          if (!email || propios.has(email)) continue;
+          const dueno = correoPrincipalDe.get(email);
+          // El correo es el principal de otra ficha: sumarlo aquí duplicaría
+          // las mismas horas para dos usuarios.
+          if (dueno && dueno !== m.nombre) continue;
+          if (correosReclamados.has(email)) continue;
+          propios.add(email);
+          correosReclamados.add(email);
+          extra.push(email);
+        }
+        return extra.length > 0 ? { ...m, emails: extra } : m;
+      });
       // TTAI ya viene de Supabase (roster + clips rechazados). El navegador no
       // llama la API: la Edge Function tier2-partner sincroniza cada hora.
       const unifiedWithTtapi = attachTtapiFromData(
-        deduplicated,
+        unifiedWithEmails,
         ttaiContributors,
         ttaiRejected,
         tier2DailyRows
       );
 
-      // Indice email → nombre del podio para cruzar las filas diarias Tier 2
-      // (que vienen con el nombre del roster TTAI) con el nombre que usa Podio.
+      // Indice email → nombre del podio para cruzar las filas diarias Tier 2.
+      // Se incluyen TODOS los correos del miembro (principal + emails[]), no
+      // solo el principal: las horas Tier 2 entran por identidad de correo.
       const emailToName = new Map<string, string>();
       for (const m of unifiedWithTtapi) {
-        const email = String(m.email || "").trim().toLowerCase();
-        if (email) emailToName.set(email, m.nombre);
+        const emails = new Set<string>();
+        if (m.email) emails.add(String(m.email).trim().toLowerCase());
+        for (const e of m.emails ?? []) {
+          const limpio = String(e || "").trim().toLowerCase();
+          if (limpio) emails.add(limpio);
+        }
+        for (const email of emails) {
+          emailToName.set(email, m.nombre);
+        }
       }
 
-      // Índice nombre normalizado → nombre canónico. Fallback por nombre cuando
-      // el email de una fila Tier 2 no coincide con ningún miembro del podio
-      // (ej.: TTAI escribe "Oscar Flores" / oscarconfut@hotmail.com y el podio
-      // tiene "Oscar David Flores Henriquez"). Solo se aplica si no hay match
-      // por email y hay exactamente un candidato, para no atribuir horas ajenas.
-      // Mapea las filas diarias Tier 2 al nombre del podio via email, para que
-      // el motor de racha las agrupe con el mismo nombre que equipo_empowerlink.
+      // Las filas Tier 2 SOLO se atribuyen por correo conocido del roster del
+      // miembro. NO se hace fallback por nombre: un correo huérfano (identidad
+      // duplicada o legacy de Train Them AI) terminaría aportando las mismas
+      // horas a la misma persona y se sumarían dos veces en el mes.
+      //
+      // Regla: un (correo, fecha) se procesa UNA sola vez. Los correos que no
+      // pertenecen al miembro no se suman a nadie; si son una cuenta legítima,
+      // se agregan explícitamente en getEmailsAdicionales (utils/tiers.ts).
       const tier2DailyMapped: PodioDiaRow[] = [];
+      const t2DiaVistos = new Set<string>();
+      const t2SinRoster = new Set<string>();
       for (const r of tier2DailyRows) {
-        const emailKey = r.email;
-        let podioName = emailKey ? emailToName.get(emailKey) : undefined;
-        // Fallback por nombre: solo cuando el email no resuelve y hay un solo
-        // miembro cuyo nombre contiene todas las palabras de la fila TTAI (o
-        // viceversa). Nunca se usa cuando ya hay match por email.
+        const emailKey = String(r.email || "").trim().toLowerCase();
+        if (!emailKey) continue;
+        const podioName = emailToName.get(emailKey);
         if (!podioName) {
-          const tName = normalizarNombre(r.nombre);
-          const tWords = tName.split(" ").filter(Boolean);
-          const matches: EquipoMember[] = [];
-          for (const m of unifiedWithTtapi) {
-            const mName = normalizarNombre(m.nombre);
-            const mWords = mName.split(" ").filter(Boolean);
-            if (
-              tWords.length > 0 &&
-              mWords.length > 0 &&
-              (tWords.every((w) => mName.includes(w)) ||
-                mWords.every((w) => tName.includes(w)))
-            ) {
-              matches.push(m);
-            }
+          // Correo sin roster: no se atribuye a nadie. Si trae horas, se avisa
+          // para que se agregue como alias explícito solo si es una cuenta
+          // legítima (nunca por coincidencia de nombre).
+          if (r.horas_del_dia > 0 && !t2SinRoster.has(emailKey)) {
+            t2SinRoster.add(emailKey);
+            console.warn(
+              `[podio] Tier 2 sin roster: ${emailKey} (${r.nombre}). Horas no atribuidas para evitar duplicados.`
+            );
           }
-          if (matches.length === 1) {
-            podioName = matches[0].nombre;
-          }
+          continue;
         }
-        tier2DailyMapped.push({
-          ...r,
-          nombre: podioName ?? r.nombre,
-        });
+        const claveDia = `${emailKey}|${r.fecha}`;
+        if (t2DiaVistos.has(claveDia)) continue;
+        t2DiaVistos.add(claveDia);
+        tier2DailyMapped.push({ ...r, nombre: podioName });
       }
 
       // Mezcla Tier 1 + Tier 2 diario. Las filas Tier 2 SOLO existen para

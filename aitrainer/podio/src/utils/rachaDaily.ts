@@ -128,6 +128,7 @@ export { normalizarNombre };
  */
 export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
   const porAgente = new Map<string, Map<string, DiaDaily>>();
+  const filasVistas = new Set<string>();
 
   for (const fila of filas || []) {
     if (!fila || !fila.nombre || !fila.fecha) continue;
@@ -135,13 +136,22 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
     // Postgres devuelve 'YYYY-MM-DD' para date; algunos clientes lo pasan como
     // 'YYYY-MM-DDTHH:mm:ss'. Nos quedamos con la parte de la fecha.
     const fecha = String(fila.fecha).slice(0, 10);
+    const esT2 = fila.fuente === "tier_2";
+    // Blindaje anti-duplicados de última línea: la misma fila no puede
+    // aportar dos veces al mismo día. Tier 2 se identifica por correo+fecha;
+    // Tier 1 por nombre+fecha (una jornada por persona, sin importar la
+    // fuente). Si la fuente repite el día, se ignora la segunda fila.
+    const claveFila = esT2
+      ? `t2|${String(fila.email || "").trim().toLowerCase() || nombre}|${fecha}`
+      : `t1|${nombre}|${fecha}`;
+    if (filasVistas.has(claveFila)) continue;
+    filasVistas.add(claveFila);
     let serie = porAgente.get(nombre);
     if (!serie) {
       serie = new Map<string, DiaDaily>();
       porAgente.set(nombre, serie);
     }
     const existente = serie.get(fecha);
-    const esT2 = fila.fuente === "tier_2";
     const horasNuevas = num(fila.horas_del_dia);
     const aprobadasNueva =
       fila.horas_aprobadas_dia != null ? num(fila.horas_aprobadas_dia) : horasNuevas;

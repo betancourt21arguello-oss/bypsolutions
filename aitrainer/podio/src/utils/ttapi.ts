@@ -63,14 +63,21 @@ export function summarizeWeeksFromDaily(
   const prevKey = isoWeekKey(new Date(now.getTime() - 7 * 86400000));
   let semanaEnCurso = 0;
   let semanaPasada = 0;
+  // Un miembro puede agrupar varios correos. Si dos correos reportan las
+  // mismas horas el mismo día, es una identidad espejo: se cuenta una vez.
+  const diasVistos = new Set<string>();
 
   for (const r of rows) {
     const email = String(r.email || "").trim().toLowerCase();
     if (!email || !emails.has(email) || !r.fecha) continue;
-    const d = new Date(r.fecha.slice(0, 10) + "T00:00:00Z");
+    const fecha = r.fecha.slice(0, 10);
+    const d = new Date(fecha + "T00:00:00Z");
     if (Number.isNaN(d.getTime())) continue;
-    const key = isoWeekKey(d);
     const horas = Number(r.horas_del_dia) || 0;
+    const firmaDia = `${fecha}|${horas}`;
+    if (diasVistos.has(firmaDia)) continue;
+    diasVistos.add(firmaDia);
+    const key = isoWeekKey(d);
     if (key === currentKey) semanaEnCurso += horas;
     else if (key === prevKey) semanaPasada += horas;
   }
@@ -91,23 +98,21 @@ export function attachTtapiFromData(
 ): EquipoMember[] {
   // Recolectar todos los emails unicos de miembros Tier 2 (email principal +
   // emails[] adicionales para agregar varios correos TTAI a una misma ficha).
+  // `emailsAsignados` garantiza que un correo aporte a UN solo miembro: si dos
+  // fichas comparten un correo (fila duplicada o alias mal configurado), solo
+  // la primera lo cuenta. Así una identidad Tier 2 nunca se suma dos veces.
   const memberEmails = new Map<string, string[]>();
-  const allEmails = new Set<string>();
+  const emailsAsignados = new Set<string>();
 
   for (const m of members) {
     if (m.tier !== 2) continue;
     const emails: string[] = [];
     const primary = String(m.email || "").trim().toLowerCase();
-    if (primary) {
-      emails.push(primary);
-      allEmails.add(primary);
-    }
-    for (const e of m.emails ?? []) {
-      const ee = String(e).trim().toLowerCase();
-      if (ee && !emails.includes(ee)) {
-        emails.push(ee);
-        allEmails.add(ee);
-      }
+    const candidatos = [primary, ...(m.emails ?? []).map((e) => String(e || "").trim().toLowerCase())];
+    for (const ee of candidatos) {
+      if (!ee || emails.includes(ee) || emailsAsignados.has(ee)) continue;
+      emails.push(ee);
+      emailsAsignados.add(ee);
     }
     if (emails.length > 0) {
       const clave = primary || normalizarNombre(m.nombre);
@@ -127,14 +132,23 @@ export function attachTtapiFromData(
     let rejectedTotal = 0;
     const rejectedClips: TtapiRejectedClip[] = [];
     let feedbackRejected: string | null = null;
+    // Un miembro puede agrupar varios correos, pero si dos correos reportan
+    // EXACTAMENTE el mismo trío accepted/pending/rejected son una identidad
+    // espejo (mismo sync duplicado). Contarla dos veces inflaría el pago.
+    const firmasVistas = new Set<string>();
 
     for (const email of emails) {
       const c = contributors.get(email);
       const r = rejected.get(email);
       if (c) {
-        accepted += c.accepted;
-        pending += c.pending;
-        rejectedTotal += c.rejected;
+        const firma = `${c.accepted}|${c.pending}|${c.rejected}`;
+        const tieneHoras = c.accepted > 0 || c.pending > 0 || c.rejected > 0;
+        if (!tieneHoras || !firmasVistas.has(firma)) {
+          if (tieneHoras) firmasVistas.add(firma);
+          accepted += c.accepted;
+          pending += c.pending;
+          rejectedTotal += c.rejected;
+        }
       }
       if (r) {
         rejectedClips.push(...r.clips);
