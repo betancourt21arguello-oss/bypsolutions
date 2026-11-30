@@ -234,7 +234,11 @@ export default function App() {
         const principal = String(m.email || "").trim().toLowerCase();
         if (principal) propios.add(principal);
         const extra: string[] = [];
-        for (const raw of getEmailsAdicionales(m.nombre)) {
+        const candidatosEmails = [
+          ...getEmailsAdicionales(m.nombre),
+          ...(Array.isArray(m.emails) ? m.emails : []),
+        ];
+        for (const raw of candidatosEmails) {
           const email = String(raw || "").trim().toLowerCase();
           if (!email || propios.has(email)) continue;
           const dueno = correoPrincipalDe.get(email);
