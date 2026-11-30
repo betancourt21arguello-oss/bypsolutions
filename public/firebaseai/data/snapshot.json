@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-28T13:32:33.864Z",
+ "generatedAt": "2026-11-30T12:15:12.842Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-11-28T13:32:33.869Z",
+   "collectedAt": "2026-11-30T12:15:12.898Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -451,7 +451,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-28T13:32:37.050Z",
+     "collectedAt": "2026-11-30T12:15:17.918Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -621,28 +621,6 @@
        "instructionsText": null,
        "instructionsVideoUrl": null,
        "priority": 95,
-       "isUserRestricted": false,
-       "isBonusRate": false,
-       "limitMs": null,
-       "limitHours": null,
-       "recordedMs": 0,
-       "recordedMinutes": 0,
-       "percentage": null
-      },
-      {
-       "id": "a4bdeeba-bd78-4e26-9ab4-4f0941a5dbf2",
-       "name": "Cook Thanksgiving Dinner",
-       "description": "Prepare and cook a Thanksgiving dinner, such as roasting a turkey, making side dishes like stuffing, mashed potatoes, or vegetables, baking pies, and setting the table.",
-       "categories": [
-        "Kitchen, Cooking & Dishes"
-       ],
-       "categorySlugs": [
-        "kitchen-dishes"
-       ],
-       "titleImage": null,
-       "instructionsText": null,
-       "instructionsVideoUrl": null,
-       "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -1931,7 +1909,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 67
+      "count": 66
      },
      "progressStatus": {
       "status": 404,
@@ -2044,7 +2022,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-28T13:32:39.969Z",
+     "collectedAt": "2026-11-30T12:15:20.872Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2236,28 +2214,6 @@
        "instructionsText": null,
        "instructionsVideoUrl": null,
        "priority": 95,
-       "isUserRestricted": false,
-       "isBonusRate": false,
-       "limitMs": null,
-       "limitHours": null,
-       "recordedMs": 0,
-       "recordedMinutes": 0,
-       "percentage": null
-      },
-      {
-       "id": "a4bdeeba-bd78-4e26-9ab4-4f0941a5dbf2",
-       "name": "Cook Thanksgiving Dinner",
-       "description": "Prepare and cook a Thanksgiving dinner, such as roasting a turkey, making side dishes like stuffing, mashed potatoes, or vegetables, baking pies, and setting the table.",
-       "categories": [
-        "Kitchen, Cooking & Dishes"
-       ],
-       "categorySlugs": [
-        "kitchen-dishes"
-       ],
-       "titleImage": null,
-       "instructionsText": null,
-       "instructionsVideoUrl": null,
-       "priority": 50,
        "isUserRestricted": false,
        "isBonusRate": false,
        "limitMs": null,
@@ -3678,7 +3634,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 74
+      "count": 73
      },
      "progressStatus": {
       "status": 404,
@@ -3791,7 +3747,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-28T13:32:42.847Z",
+     "collectedAt": "2026-11-30T12:15:24.060Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3901,7 +3857,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-11-28T13:32:45.541Z",
+   "collectedAt": "2026-11-30T12:15:26.363Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -4008,7 +3964,7 @@
       "built-in",
       "external"
      ],
-     "collectedAt": "2026-11-28T13:32:47.844Z",
+     "collectedAt": "2026-11-30T12:15:28.465Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,

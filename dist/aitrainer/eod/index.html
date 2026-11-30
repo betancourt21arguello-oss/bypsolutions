@@ -662,6 +662,7 @@
                         <div class="kpi-value"><span id="kpiSemana">0.0</span><em>h</em></div>
                         <div class="mini blue"><i id="barSemana"></i></div>
                         <div class="kpi-sub" id="subSemana">0% vs meta semanal</div>
+                        <div class="kpi-breakdown" id="breakSemana" style="margin-top:6px;font-size:.7rem;line-height:1.5"></div>
                     </div>
                 </div>
             </section>
@@ -1052,7 +1053,11 @@
                     hours: Number(payload.weekly && payload.weekly.hours) || 0,
                     videos: Number(payload.weekly && payload.weekly.videos) || 0,
                     approvedVideos: Number(payload.weekly && payload.weekly.approved_videos) || 0,
-                    rejectedVideos: Number(payload.weekly && payload.weekly.rejected_videos) || 0
+                    rejectedVideos: Number(payload.weekly && payload.weekly.rejected_videos) || 0,
+                    pendingVideos: Number(payload.weekly && payload.weekly.pending_videos) || 0,
+                    approvedHours: Number(payload.weekly && payload.weekly.approved_hours) || 0,
+                    rejectedHours: Number(payload.weekly && payload.weekly.rejected_hours) || 0,
+                    pendingHours: Number(payload.weekly && payload.weekly.pending_hours) || 0
                 },
                 monthly: {
                     hours: monthlyHours,
@@ -1267,6 +1272,14 @@
                 ? "Rechazadas hoy: " + fmt(d.daily.rejectedHours) + " h"
                 : "");
             setText("subSemana", pSem + "% vs meta semanal · domingo 8:01 pm a domingo 8:00 pm");
+
+            var breakEl = $("breakSemana");
+            if (breakEl) {
+                breakEl.innerHTML =
+                    '<span style="color:#10b981">Aprobadas: ' + fmt(d.weekly.approvedHours) + ' h</span><br>' +
+                    '<span style="color:#ef4444">Rechazadas: ' + fmt(d.weekly.rejectedHours) + ' h</span><br>' +
+                    '<span style="color:#f59e0b">Pendientes: ' + fmt(d.weekly.pendingHours) + ' h</span>';
+            }
 
             /* Sidebar stats */
             setText("statVideos", String(d.daily.videos));
