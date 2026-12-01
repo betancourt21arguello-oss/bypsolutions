@@ -35,6 +35,7 @@ import { getIngresoTotal, getHorasMes } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
+import { mesActivo, mesOverride } from "./utils/periodo";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
@@ -181,8 +182,8 @@ export default function App() {
         await Promise.all([
           fetchMembersFromSupabase(),
           recruitsPromise,
-          fetchDailyPodio(),
-          fetchPodioMes(),
+          fetchDailyPodio(mesOverride() ? 180 : undefined),
+          fetchPodioMes(mesActivo().mes),
           fetchPodioSemanal(),
           fetchCalidadFromSupabase().catch((err) => {
             setSupabaseDown(true);
@@ -192,7 +193,7 @@ export default function App() {
             setSupabaseDown(true);
             return [] as AjusteManual[];
           }),
-          fetchTier2DailyPodio().catch((err) => {
+          fetchTier2DailyPodio(mesOverride() ? 180 : undefined).catch((err) => {
             console.warn("[podio] Tier 2 daily no disponible:", err);
             return [] as PodioDiaRow[];
           }),
@@ -318,16 +319,9 @@ export default function App() {
       // de fetchDailyPodio = equipo_empowerlink). Se usan para pagar a
       // TARIFA_BASE ($2.0/h) en un desglose separado para miembros fusionados
       // Tier 1 + Tier 2.
-      const mesCorrente = ((): string => {
-        if (dailyRows.length === 0) {
-          const ahora = new Date();
-          return `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}`;
-        }
-        const ordenado = [...dailyRows].sort((a, b) =>
-          b.fecha.localeCompare(a.fecha),
-        );
-        return ordenado[0].fecha.slice(0, 7); // "2026-11"
-      })();
+      // Mes activo (Caracas). Por defecto el corriente; el enlace oculto
+      // `?noviembre2026` (u otro mes) lo sobreescribe para ver el archivo.
+      const mesCorrente = mesActivo().mes;
 
       const horasTier1Map = new Map<string, number>();
       for (const r of dailyRows) {
@@ -340,16 +334,17 @@ export default function App() {
         horasTier1Map.set(clave, (horasTier1Map.get(clave) ?? 0) + r.horas_del_dia);
       }
 
-      // Horas ACEPTADAS del mes en TTAI (roster en Supabase). Es la fuente
-      // complementaria a las aprobadas de EmpowerLink: se SUMAN para el total
-      // del mes del miembro. Se toma del roster (accepted_hours) y no de la
-      // suma diaria, que pierde el primer dia rastreado cuando su delta es null.
+      // Horas APROBADAS de Tier 2 DENTRO del mes (suma de los deltas diarios de
+      // equipo_tier2_daily). Antes se usaba `ttapi.accepted_hours`, un acumulado
+      // histórico que NO se reinicia al cambiar de mes: al empezar diciembre
+      // mostraba las ~46h de noviembre de Richard. Con los deltas diarios el mes
+      // arranca en 0 y crece solo con lo aprobado dentro del mes.
       const horasTier2ApiMap = new Map<string, number>();
-      for (const m of unifiedWithTtapi) {
-        const accepted = m.ttapi?.accepted_hours ?? 0;
-        if (accepted > 0) {
-          horasTier2ApiMap.set(normalizarNombre(m.nombre), accepted);
-        }
+      for (const r of tier2DailyMapped) {
+        if (!String(r.fecha).startsWith(mesCorrente)) continue;
+        const aprobadas = Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+        const clave = normalizarNombre(r.nombre);
+        horasTier2ApiMap.set(clave, (horasTier2ApiMap.get(clave) ?? 0) + aprobadas);
       }
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.

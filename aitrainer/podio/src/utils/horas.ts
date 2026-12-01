@@ -81,38 +81,30 @@ export function getHorasMes(
 
   if (member.tier === 2) {
     // APROBADAS DEL MES (EmpowerLink) desde get_podio_mes.horas_aprobadas_mes.
-    // Es la cifra que el cliente reconoce como aprobada; se muestra y se paga.
-    // Si no hay fila de mes, se cae al acumulado vivo de equipo_empowerlink
-    // (horas_aprobadas - prev_month), que es el unico respaldo disponible.
+    // Solo lo aprobado DENTRO del mes. Sin fila del mes = 0: no se arrastra el
+    // acumulado vivo porque al cambiar de mes debe reiniciarse.
     const horasAprobadasMes =
       member.racha?.mesConDatos && member.racha.horasMesAprobadas != null
         ? member.racha.horasMesAprobadas
-        : getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+        : 0;
 
-    // Horas ACEPTADAS del mes en TTAI (roster en Supabase, ya sincronizado).
-    // Se SUMAN a las aprobadas de EmpowerLink: son clientes/workstreams
-    // distintos. El respaldo (semanas del API) solo aplica si el roster no trae
-    // el dato, para no perder el numero cuando el sync aun no corrio.
-    const apiHoras = member.horasTier2Api ?? 0;
-    const horasApiFallback = member.ttapi
-      ? member.ttapi.semanaEnCurso + member.ttapi.semanaPasada
-      : 0;
-    const ttaiHoras = apiHoras > 0 ? apiHoras : horasApiFallback;
+    // TTAI (Tier 2) del MES: SOLO lo aprobado dentro del mes corriente, es decir
+    // la suma de los deltas diarios de equipo_tier2_daily (lo calcula App.tsx en
+    // horasTier2Api). Antes aquí se usaba `ttapi.accepted_hours`, que es un
+    // acumulado histórico que NO se reinicia al cambiar de mes: al empezar
+    // diciembre mostraba las ~46h de noviembre de Richard.
+    const ttaiHoras = member.horasTier2Api ?? 0;
     const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
 
-    if (ttaiHoras > 0) {
-      return horasAprobadasMes + ttaiHoras + ajusteHoras;
-    }
-    if (
-      member.tier2_horas_aprobadas != null &&
-      member.tier2_horas_aprobadas !== ""
-    ) {
-      return parseHoras(member.tier2_horas_aprobadas) + ajusteHoras;
-    }
-    return horasAprobadasMes + ajusteHoras;
+    return horasAprobadasMes + ttaiHoras + ajusteHoras;
   }
 
-  if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
+  // TIER 1: el podio cuenta HORAS APROBADAS del mes (no producción). Si la RPC
+  // del mes no trae el desglose aprobado, se usa 0: así el contador arranca en
+  // 0 cada mes y crece solo cuando EmpowerLink aprueba horas.
+  if (member.racha && member.racha.mesConDatos) {
+    return member.racha.horasMesAprobadas ?? 0;
+  }
   return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
 }
 
@@ -126,13 +118,23 @@ export function getHorasMesTier1(
   member:
     | (Pick<EquipoMember, "horas_aprobadas" | "prev_month"> & {
         tier?: EquipoMember["tier"];
-        racha?: (RachaInfo & { horasMes?: number; mesConDatos?: boolean }) | null;
+        racha?:
+          | (RachaInfo & {
+              horasMes?: number;
+              mesConDatos?: boolean;
+              horasMesAprobadas?: number | null;
+            })
+          | null;
       })
     | null
     | undefined
 ): number {
   if (!member) return 0;
-  // Si hay fila en get_podio_mes, sus horas mandan INCLUSO cuando son 0.
-  if (member.racha && member.racha.mesConDatos) return member.racha.horasMes ?? 0;
+  // Si hay fila en get_podio_mes, mandan las horas APROBADAS del mes (no la
+  // producción). Es el mismo criterio que getHorasMes: el contador se reinicia
+  // cada mes y solo suma lo aprobado.
+  if (member.racha && member.racha.mesConDatos) {
+    return member.racha.horasMesAprobadas ?? 0;
+  }
   return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
 }

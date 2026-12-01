@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { FileCheck2, CalendarDays, Info, CheckCircle2, RefreshCw } from "lucide-react";
 import { EodQaSummary, EodSemanaDia, EodSnapshot, EquipoMember } from "../types";
 import { fetchEodFromSupabase, fetchEodRangoFromSupabase } from "../supabase";
-import { conciliarMes, mesCaracas } from "../utils/conciliacion";
+import { conciliarMes } from "../utils/conciliacion";
+import { mesActivo } from "../utils/periodo";
 import { getTierMeta } from "../utils/tiers";
 import { fechaCorta } from "../utils/racha";
 
@@ -234,7 +235,7 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
 
   // Días del mes del EoD (la misma RPC del semanario, con rango mensual). Es la
   // otra mitad del libro mayor: sin esto el mes solo podría mostrar EmpowerLink.
-  const rangoMes = useMemo(() => mesCaracas(), []);
+  const rangoMes = useMemo(() => mesActivo(), []);
   const [eodMes, setEodMes] = useState<EodSemanaDia[]>([]);
   useEffect(() => {
     let cancel = false;

@@ -227,11 +227,19 @@ function desempaquetarRpc<T>(data: unknown, nombreRpc: string): T[] {
   }
   return [];
 }
-export const fetchPodioMes = async (): Promise<PodioMesRow[]> => {
+/**
+ * Totales del mes por agente (RPC get_podio_mes).
+ *
+ * `mes` es 'YYYY-MM'. Si se omite, la RPC usa el mes corriente (Caracas). Se
+ * pasa explícito para el archivo de un mes pasado (`?noviembre2026`), que debe
+ * leer los totales de ESE mes y no los del corriente.
+ */
+export const fetchPodioMes = async (mes?: string | null): Promise<PodioMesRow[]> => {
   if (!supabase) return [];
 
   try {
-    const { data, error } = await supabase.rpc("get_podio_mes");
+    const args = mes ? { p_mes: `${mes}-01` } : {};
+    const { data, error } = await supabase.rpc("get_podio_mes", args);
     if (error) {
       console.warn("[podio] get_podio_mes no disponible:", error.message);
       return [];
