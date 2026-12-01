@@ -1436,12 +1436,17 @@ export async function onRequest(context) {
         });
       }
 
-      // Horas PAGABLES = minutos grabados - minutos rechazados.
-      // Un video con reviewStatus "flagged" (rechazado) Minute no lo paga, asi
-      // que no debe sumar a la semana ni al mes. Los "pending" se conservan:
-      // Minute los paga como produccion y se resuelven dentro de las ~72 h de
-      // revision; si luego se rechazan, el numero baja solo.
-      const payableMinutes = (w) => Math.max(0, w.minutes - w.rejectedMinutes);
+       // Horas PAGABLES = minutos aprobados + minutos pendientes por sincronizar.
+       // "Aprobadas" son las de empowerlink oficial + aprobadas de Minute API que
+       // no esten incluidas en las de empowerlink.
+       // "En QC" son las que en empowerlink aun aparecen en QA, mas los minutos
+       // de Minute que aun no se han agregado / cargado a empowerlink y que aun
+       // estan en estado pendiente.
+       // "Por sincronizar" aparecen esos minutos de Minute que aun no se han
+       // cargado en Minute. Si hubo algun valor de Minute agregado en "Aprobadas"
+       // por encima de lo oficial de empowerlink, o en "En QC" debe eso aparecer
+       // reflejado en "Por sincronizar".
+       const payableMinutes = (w) => Math.max(0, w.approvedMinutes);
       const dailyPayableMinutes = payableMinutes(daily);
       const weeklyPayableMinutes = payableMinutes(weekly);
       const monthlyPayableMinutes = payableMinutes(monthly);

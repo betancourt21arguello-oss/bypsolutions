@@ -103,7 +103,10 @@ function esTier2Forzado(nombre) {
     (n.includes("liliana") && n.includes("castro")) ||
     (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
     (n.includes("yoscary") && n.includes("mata")) ||
-    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata"))
+    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata")) ||
+    // Maite Lorena Chacon Macias: Tier 2 en BD, match por nombre falla entre
+    // tier 1 ("Maite Lorena Chacon Macias") y tier 2 ("Maite chacon").
+    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias")))
   );
 }
 
@@ -358,7 +361,7 @@ function matchPodioMember(members, links, email, nombres) {
  */
 function podioMesHoras(miembro) {
   const t1 = miembro.tier1_horas != null ? horasNetas(miembro.tier1_horas, miembro.tier1_prev) : 0;
-  const t2 = miembro.tier2_horas != null ? horasNetas(miembro.tier2_horas, miembro.tier2_prev) : 0;
+  const t2 = miembro.tier2_horas != null ? round2(parseHoras(miembro.tier2_horas) || 0) : 0;
   return Math.max(0, round2(t1 + t2));
 }
 
@@ -464,6 +467,38 @@ async function fetchEquipoRowForPayment(cfg, email, agenteId) {
 }
 
 /**
+ * Fila Tier 1 por nombre canonico (los candidatos de eod_identity_names).
+ * equipo_empowerlink.email esta vacio en casi todas las filas, asi que el
+ * cruce por correo del login de Minute falla aunque la persona tenga su
+ * Binance ID registrado. `nombre` es la PK de la tabla, y los alias
+ * (eod_agent_aliases.podio_agent) apuntan a ese mismo nombre.
+ */
+async function fetchEquipoRowByNames(cfg, nombres) {
+  const keys = (nombres || []).map(normalizarNombre).filter(Boolean);
+  if (!keys.length) return null;
+  const lista = (nombres || [])
+    .map((n) => `"${String(n).replace(/"/g, '""')}"`)
+    .join(",");
+  const base = `&nombre=in.(${lista})&limit=10`;
+  let res = await safeSb(cfg, "equipo_empowerlink", {
+    query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro,binance_id,status,skipped,locked,updated_at${base}`,
+  });
+  if (res.error) {
+    // Respaldo si la migracion de nivel aun no esta aplicada.
+    res = await safeSb(cfg, "equipo_empowerlink", {
+      query: `?select=nombre,id,participante_id,supervisor,binance_id,status,skipped,locked,updated_at${base}`,
+    });
+  }
+  const rows = Array.isArray(res.data) ? res.data : [];
+  if (!rows.length) return null;
+  return (
+    rows.find((r) => normalizeBinanceId(r.binance_id)) ||
+    rows.find((r) => keys.includes(normalizarNombre(r.nombre))) ||
+    rows[0]
+  );
+}
+
+/**
  * Filas Tier 2 (equipo_tier2) de la persona: por correo exacto (las cuentas
  * Train Them AI guardan el correo real) y, si no hay, por nombre normalizado
  * usando los nombres candidatos de eod_identity_names.
@@ -492,6 +527,10 @@ async function fetchTier2RowsForPayment(cfg, email, nombres) {
  * dato en ninguna). Tier 1 manda sobre Tier 2 a igualdad de condiciones.
  */
 async function resolvePaymentRow(cfg, { email, agenteId, tier1Row, nombres }) {
+  // Si el lookup por correo no hallo la ficha Tier 1, se cruza por el nombre
+  // canonico: sin esto el panel marca "Faltan datos de pago" a agentes que si
+  // tienen Binance ID (el correo de Minute no coincide con equipo_empowerlink).
+  if (!tier1Row) tier1Row = await fetchEquipoRowByNames(cfg, nombres);
   if (tier1Row && normalizeBinanceId(tier1Row.binance_id)) {
     return { ...tier1Row, __tabla: "equipo_empowerlink" };
   }
@@ -1281,6 +1320,23 @@ export async function onRequest(context) {
         identidadNombres.push(agenteNombre);
       }
 
+      // 3d. Si el correo de Minute no cruzo con equipo_empowerlink (email casi
+      //     siempre vacio), la ficha Tier 1 se resuelve por el nombre canonico
+      //     de eod_identity_names. Sin esto el metodo de pago, el supervisor y
+      //     el nivel salen en blanco aunque la persona tenga Binance ID.
+      if (!equipoRow) {
+        const eqNombre = await fetchEquipoRowByNames(cfg, identidadNombres);
+        if (eqNombre) {
+          equipoRow = eqNombre;
+          agenteNombre = eqNombre.nombre;
+          agenteId = eqNombre.id;
+          participanteId = eqNombre.participante_id;
+          supervisor = eqNombre.supervisor;
+          agenteNivel = eqNombre.nivel || null;
+          agenteRacha = Number(eqNombre.meses_consecutivos_oro) || 0;
+        }
+      }
+
       // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
       //    (login ya validado) y no ante un login fallido, para no pisar una
       //    clave correcta con una mal tecleada.
@@ -1380,12 +1436,17 @@ export async function onRequest(context) {
         });
       }
 
-      // Horas PAGABLES = minutos grabados - minutos rechazados.
-      // Un video con reviewStatus "flagged" (rechazado) Minute no lo paga, asi
-      // que no debe sumar a la semana ni al mes. Los "pending" se conservan:
-      // Minute los paga como produccion y se resuelven dentro de las ~72 h de
-      // revision; si luego se rechazan, el numero baja solo.
-      const payableMinutes = (w) => Math.max(0, w.minutes - w.rejectedMinutes);
+       // Horas PAGABLES = minutos aprobados + minutos pendientes por sincronizar.
+       // "Aprobadas" son las de empowerlink oficial + aprobadas de Minute API que
+       // no esten incluidas en las de empowerlink.
+       // "En QC" son las que en empowerlink aun aparecen en QA, mas los minutos
+       // de Minute que aun no se han agregado / cargado a empowerlink y que aun
+       // estan en estado pendiente.
+       // "Por sincronizar" aparecen esos minutos de Minute que aun no se han
+       // cargado en Minute. Si hubo algun valor de Minute agregado en "Aprobadas"
+       // por encima de lo oficial de empowerlink, o en "En QC" debe eso aparecer
+       // reflejado en "Por sincronizar".
+       const payableMinutes = (w) => Math.max(0, w.approvedMinutes);
       const dailyPayableMinutes = payableMinutes(daily);
       const weeklyPayableMinutes = payableMinutes(weekly);
       const monthlyPayableMinutes = payableMinutes(monthly);
