@@ -161,7 +161,7 @@ c.drawString(M, H - 76 * mm, "está midiendo mal")
 
 c.setFont("D", 11.2)
 c.setFillColor(LIME)
-c.drawString(M, H - 88 * mm, "12 clips medidos · 9 rechazados · 1 sola causa real")
+c.drawString(M, H - 88 * mm, "12 clips · 12 rechazados · 9 con la misma causa medible")
 
 c.setFillColor(colors.HexColor("#232323"))
 c.roundRect(M, H - 122 * mm, CW, 26 * mm, 4, fill=1, stroke=0)
@@ -170,7 +170,7 @@ d.text(M + 8 * mm, H - 111 * mm, "Sí es un problema de ángulo, pero no el que 
 d.text(M + 8 * mm, H - 117 * mm, "No es una cámara de pecho: es la inclinación del soporte de cabeza.",
        "D", 7.8, colors.HexColor("#B5B5B5"))
 
-kpi = [("9", "rechazos, todos entre\nlas 21:54 y las 01:46"),
+kpi = [("9", "con la misma causa,\nentre las 21:54 y las 01:46"),
        ("42", "aprobados con el\nmismo soporte y cuenta"),
        ("62 %", "borde de la cama:\nmitad de pantalla en pared"),
        ("83 %", "de cuadros con las\nmanos cortadas por abajo")]
