@@ -105,7 +105,12 @@ function InvoicePortalSkeleton() {
 function readAgentFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
-  return params.get("agente") ? decodeURIComponent(params.get("agente")!) : null;
+  const raw = params.get("agente");
+  if (!raw) return null;
+  // Tolera el enlace de archivo pegado con un segundo `?`, p. ej.
+  // `?agente=Richard+...?noviembre2026`: el token del mes se separa del nombre
+  // para que el agente se resuelva igual.
+  return decodeURIComponent(raw.split("?")[0]);
 }
 
 function readViewFromUrl(): string | null {
