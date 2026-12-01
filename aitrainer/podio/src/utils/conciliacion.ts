@@ -333,15 +333,12 @@ export function conciliarMes(entrada: EntradaConciliacion): ConciliacionMes {
       ? redondear2(Math.max(0, num(entrada.t1AprobadoMes)))
       : redondear2(suma((f) => f.t1Aprobadas));
   const aprobadoEl = redondear2(aprobadoT1 + aprobadoT2);
-  const enQcT1 = redondear2(suma((f) => f.t1Qc));
-  // Último saldo Tier 2 vigente del mes (no la suma de los días).
-  const qcT2Vigente = redondear2(
-    [...(entrada.dias || [])]
-      .filter((d) => d?.tieneT2 && String(d.fecha).startsWith(mes) && String(d.fecha).slice(0, 10) <= hoy)
-      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
-      .slice(-1)[0]?.t2Qc ?? 0
-  );
-  const enQcT2 = Math.max(0, qcT2Vigente);
+  // QC de EmpowerLink (qc_efectivo / pending_hours = producción − aprobadas)
+  // incluye horas ya rechazadas, no solo pendientes de revisión. Ningún tier
+  // tiene un saldo acumulado de QC realmente pendiente (solo aceptado /
+  // rechazado), así que no se suma como "en QC".
+  const enQcT1 = 0;
+  const enQcT2 = 0;
   const enQc = redondear2(enQcT1 + enQcT2);
   const porSincronizar = redondear2(suma((f) => f.porSincronizar));
   const diferenciasHistoricas = redondear2(suma((f) => f.diferenciaHistorica));
