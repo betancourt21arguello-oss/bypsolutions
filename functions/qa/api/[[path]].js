@@ -249,8 +249,8 @@ const reviewState = (flag) => {
   const v = String(verdict || "").toLowerCase();
 
   let approval = "pendiente";
-  if (v === "approved" || v === "accepted") approval = "approved";
-  else if (v === "rejected" || v === "flagged" || v === "declined" || (count && count > 0) || reasons.length > 0) approval = "rejected";
+  if (v === "approved" || v === "accepted" || v === "aprobado" || v === "aceptado") approval = "approved";
+  else if (v === "rejected" || v === "flagged" || v === "declined" || v === "rechazado" || (count && count > 0) || reasons.length > 0) approval = "rejected";
 
   const flagged = approval === "rejected";
   const text = [
