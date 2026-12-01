@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileCheck2, CalendarDays, Info, CheckCircle2, RefreshCw } from "lucide-react";
 import { EodQaSummary, EodSemanaDia, EodSnapshot, EquipoMember } from "../types";
 import { fetchEodFromSupabase, fetchEodRangoFromSupabase } from "../supabase";
-import { conciliarMes } from "../utils/conciliacion";
+import { conciliarMes, fechaCaracas } from "../utils/conciliacion";
 import { mesActivo } from "../utils/periodo";
 import { getTierMeta } from "../utils/tiers";
 import { fechaCorta } from "../utils/racha";
@@ -339,6 +339,7 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
   const qa = data.datos_qa ?? null;
 
   const day = splitHours(qa?.daily, num(data.minutos_grabados));
+  const hayEodHoy = data ? data.fecha === fechaCaracas() : false;
   const week = splitHours(qa?.weekly);
   // El "mes" de Minute se conserva solo para las rechazadas, que la
   // conciliación no reconstruye. El total del mes ya NO sale de aquí.
@@ -373,42 +374,63 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
           <CardLabel label="Hoy" color="bg-emerald-400" />
           <div className="mt-2 flex items-end justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[26px] leading-none font-black font-mono text-slate-900">
-                {fmt1(day.produced)}
-                <span className="text-xs font-bold text-slate-400 ml-0.5">h</span>
-              </div>
+              {!hayEodHoy ? (
+                <div className="text-[26px] leading-none font-black font-mono text-slate-400">
+                  —
+                </div>
+              ) : (
+                <div className="text-[26px] leading-none font-black font-mono text-slate-900">
+                  {fmt1(day.produced)}
+                  <span className="text-xs font-bold text-slate-400 ml-0.5">h</span>
+                </div>
+              )}
               <div className="text-[10px] font-semibold text-slate-500 mt-1">
                 Declaradas hoy
               </div>
+              {!hayEodHoy && (
+                <div className="text-[9px] font-bold text-rose-600 mt-1">
+                  aun no haz marcado finalizacion de jornada de hoy
+                </div>
+              )}
             </div>
             <div className="flex flex-col items-center shrink-0">
-              <Ring value={hoyPct} />
-              <span className="text-[8px] font-bold text-slate-400 mt-0.5">
-                de meta
-              </span>
+              {!hayEodHoy ? (
+                <span className="text-[8px] font-bold text-slate-400 mt-0.5">
+                  sin datos
+                </span>
+              ) : (
+                <>
+                  <Ring value={hoyPct} />
+                  <span className="text-[8px] font-bold text-slate-400 mt-0.5">
+                    de meta
+                  </span>
+                </>
+              )}
             </div>
           </div>
-          <div className="mt-3 space-y-1.5">
-            <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
-              <span>Meta: {dailyGoal.toFixed(1)}h</span>
-              <span>{Math.round(hoyPct)}%</span>
-            </div>
-            <MiniBar value={hoyPct} gradient="from-emerald-400 to-emerald-500" />
-            {hayVideosHoy && (
-              <div className="flex flex-wrap gap-1 pt-1">
-                <VideoChip
-                  color="bg-emerald-400"
-                  label="Aprobados"
-                  value={dayVideoChips.approved}
-                />
-                <VideoChip
-                  color="bg-amber-400"
-                  label="Pendientes"
-                  value={dayVideoChips.pending}
-                />
+          {!hayEodHoy ? null : (
+            <div className="mt-3 space-y-1.5">
+              <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
+                <span>Meta: {dailyGoal.toFixed(1)}h</span>
+                <span>{Math.round(hoyPct)}%</span>
               </div>
-            )}
-          </div>
+              <MiniBar value={hoyPct} gradient="from-emerald-400 to-emerald-500" />
+              {hayVideosHoy && (
+                <div className="flex flex-wrap gap-1 pt-1">
+                  <VideoChip
+                    color="bg-emerald-400"
+                    label="Aprobados"
+                    value={dayVideoChips.approved}
+                  />
+                  <VideoChip
+                    color="bg-amber-400"
+                    label="Pendientes"
+                    value={dayVideoChips.pending}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ESTA SEMANA */}
