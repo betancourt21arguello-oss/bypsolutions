@@ -4,6 +4,7 @@ import type {
   AgenteRoster,
   InformeDiaRow,
   MinuteDiaRow,
+  MinuteLoginRow,
   PodioDiaRow,
   PodioHoyRow,
 } from "./types";
@@ -118,6 +119,33 @@ export const fetchMinuteDia = async (
     return { ok: true, filas };
   } catch (e) {
     console.warn("[informe] no se pudo leer la actividad de Minute:", e);
+    return { ok: false, filas: [] };
+  }
+};
+
+/**
+ * Segunda fuente: login automático contra la API de Minute. Es independiente
+ * del scraper horario; si no está disponible (migración sin aplicar), el
+ * informe sigue funcionando con el scraper + check-in.
+ */
+export const fetchMinuteLoginDia = async (
+  fecha: string
+): Promise<{ ok: boolean; filas: MinuteLoginRow[] }> => {
+  if (!supabase) return { ok: false, filas: [] };
+  try {
+    const { data, error } = await supabase.rpc("get_minute_login_dia", {
+      p_fecha: fecha,
+    });
+    if (error) {
+      console.warn("[informe] get_minute_login_dia no disponible:", error.message);
+      return { ok: false, filas: [] };
+    }
+    return {
+      ok: true,
+      filas: desempaquetarRpc<MinuteLoginRow>(data, "get_minute_login_dia"),
+    };
+  } catch (e) {
+    console.warn("[informe] no se pudo leer el login automático de Minute:", e);
     return { ok: false, filas: [] };
   }
 };

@@ -89,6 +89,7 @@ import {
 import {
   construirLoginHoy,
   cruzarHeadmount,
+  tieneLoginHoy,
   sinLogin as filtrarSinLogin,
   sinMeta as filtrarSinMeta,
   noEncontrados,
@@ -1689,6 +1690,7 @@ function EquipoPreview({
             const esTier2 = !!tier2EquipoId(member);
             const memberCanAct = !esTier2 && getEstado(member) !== 'inactivo' && !isSinSupervisor(member);
             const canDeactivate = !esTier2 && !member.inactivados && !isSinSupervisor(member);
+            const conLoginHoy = hoy ? tieneLoginHoy(hoy) : false;
             return (
               <div key={member.participante_id || member.nombre} className={`lead ${sby ? 'lead-standby' : ''} ${esperandoHeadmount ? 'lead-headmount-pending' : ''}`}>
                 <div className={`av2 ${String.fromCharCode(97 + (idx % 4))}`}>
@@ -1711,10 +1713,18 @@ function EquipoPreview({
                 <div className="lead-chips">
                   {hoy && (
                     <span
-                      className={`chip ${hoy.tieneCheckin || hoy.horasHoy > 0 ? 'green' : 'rose'}`}
-                      title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}`}
+                      className={`chip ${conLoginHoy ? 'green' : 'rose'}`}
+                      title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}${hoy.tieneLoginMinute ? ' · login Minute' : ''}`}
                     >
-                      {hoy.tieneCheckin || hoy.horasHoy > 0 ? 'Con login' : 'Sin login'}
+                      {conLoginHoy ? 'Con login' : 'Sin login'}
+                    </span>
+                  )}
+                  {hoy?.tieneLoginMinute && (
+                    <span
+                      className="chip green"
+                      title="Login confirmado automáticamente contra la API de Minute"
+                    >
+                      Minute
                     </span>
                   )}
                   {hoy && (
@@ -2272,6 +2282,9 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         tieneHeadmount: headmount.get(k) ?? false,
         horasHoy: loginHoy.horasPorNombre.get(k) ?? 0,
         tieneCheckin: loginHoy.checkinPorNombre.get(k) ?? false,
+        // Segunda fuente: login confirmado contra la API de Minute. Solo se
+        // pinta verde si la lectura fue confiable (ver useLoginHoy).
+        tieneLoginMinute: loginHoy.loginAutoPorNombre.get(k) ?? false,
       });
     }
     return out;
@@ -2771,6 +2784,9 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         <p className="login-foot">
           {resumenLogin.evaluados} evaluados · {resumenLogin.sinHeadmount} sin headmount (fuera del conteo)
           {!loginHoy.hayCheckins && ' · sin check-in: solo producción'}
+          {loginHoy.autoOk
+            ? ` · Minute auto: ${loginHoy.autoConLogin} con actividad`
+            : ' · Minute auto no disponible'}
         </p>
       )}
 
@@ -2930,7 +2946,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                   <a href={podioUrl(m.nombre)} target="_blank" rel="noopener noreferrer" className="hover:text-rose-400 transition-colors" title={nombreVisible(m.nombre)}>
                     <b>{nombreVisible(m.nombre)}</b>
                   </a>
-                  <span>Sin check-in y sin producción registrada hoy</span>
+                  <span>Sin check-in, sin producción en el podio y sin login automático en Minute</span>
                 </div>
                 <span className="chip rose">Sin login</span>
               </div>
@@ -2961,6 +2977,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
                     {m.horasHoy.toFixed(1)} h hoy · faltan{' '}
                     {(META_DIARIA_HORAS - m.horasHoy).toFixed(1)} h
                     {m.tieneCheckin ? ' · con check-in' : ''}
+                    {m.tieneLoginMinute ? ' · Minute' : ''}
                   </span>
                 </div>
                 <span className="chip amber">

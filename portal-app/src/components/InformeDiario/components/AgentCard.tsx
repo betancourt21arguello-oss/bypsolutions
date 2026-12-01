@@ -109,6 +109,14 @@ export default function AgentCard({
         >
           {fila.tieneHoras ? "✓ Produjo" : "✕ Sin horas"}
         </span>
+        {fila.tieneLoginMinute && (
+          <span
+            className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-700"
+            title="Login confirmado automáticamente contra la API de Minute (ventana 8:01 pm - 8:00 pm)"
+          >
+            ✓ Minute login
+          </span>
+        )}
         {fila.horaInicio && (
           <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
             Entró {fila.horaInicio}

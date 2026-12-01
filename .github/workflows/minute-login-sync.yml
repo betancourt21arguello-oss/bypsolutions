@@ -1,0 +1,106 @@
+name: Minute login automatico (9:00 am / 2:00 pm VE)
+
+# Segunda fuente de verdad del "login de hoy".
+#
+# Llama en lotes a POST /aitrainer/login/api/sync. El endpoint consulta la API
+# de Minute con las credenciales de public.minute_credenciales y guarda en
+# public.minute_login_dia si el agente inicio una sesion o produjo >= 1 minuto
+# dentro de la ventana operativa de Venezuela (dia anterior 20:01 -> hoy 20:01).
+#
+# Secretos requeridos en el repositorio:
+#   MINUTE_LOGIN_TOKEN  token compartido con el Worker (MINUTE_LOGIN_TOKEN)
+#   MINUTE_LOGIN_URL    opcional; por defecto
+#                       https://bypsolutionsbpo.com/aitrainer/login/api/sync
+#
+# Horarios (UTC): 13:00 = 9:00 am VE y 18:00 = 2:00 pm VE (Venezuela = UTC-4).
+
+on:
+  schedule:
+    - cron: "0 13 * * *"
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+    inputs:
+      offset:
+        description: "Credencial inicial (default 0)"
+        required: false
+        default: "0"
+      limit:
+        description: "Credenciales por lote (1-6)"
+        required: false
+        default: "3"
+      force:
+        description: "Re-chequear aunque ya se hizo hace < 90 min (1/0)"
+        required: false
+        default: "0"
+
+concurrency:
+  group: minute-login-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Chequear logins en Minute
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+
+    steps:
+      - name: Validar secretos
+        env:
+          LOGIN_TOKEN: ${{ secrets.MINUTE_LOGIN_TOKEN }}
+        run: |
+          if [ -z "$LOGIN_TOKEN" ]; then
+            echo "::error::Falta el secreto MINUTE_LOGIN_TOKEN en el repositorio."
+            exit 1
+          fi
+
+      - name: Consultar por lotes
+        env:
+          LOGIN_URL: ${{ secrets.MINUTE_LOGIN_URL }}
+          LOGIN_TOKEN: ${{ secrets.MINUTE_LOGIN_TOKEN }}
+          START_OFFSET: ${{ github.event.inputs.offset }}
+          LIMIT: ${{ github.event.inputs.limit }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: |
+          set -euo pipefail
+
+          URL="${LOGIN_URL:-https://bypsolutionsbpo.com/aitrainer/login/api/sync}"
+          OFFSET="${START_OFFSET:-0}"
+          LIMIT="${LIMIT:-3}"
+          FORCE="${FORCE:-0}"
+
+          echo "Endpoint: $URL"
+          echo "Offset inicial: $OFFSET · lote: $LIMIT · force: $FORCE"
+
+          for i in $(seq 1 400); do
+            FORCE_QS=""
+            if [ "$FORCE" = "1" ]; then FORCE_QS="&force=1"; fi
+
+            RESP="$(curl -fsS --max-time 180 \
+              -X POST "$URL?offset=$OFFSET&limit=$LIMIT$FORCE_QS" \
+              -H "x-login-token: $LOGIN_TOKEN" \
+              -H "Content-Type: application/json")"
+
+            echo "$RESP" | jq -c '{fecha, ventana, batch, resumen, stop, next_offset}' 2>/dev/null || echo "$RESP"
+
+            STOP="$(printf '%s' "$RESP" | jq -r '.stop // false' 2>/dev/null || echo false)"
+            NEXT="$(printf '%s' "$RESP" | jq -r '.next_offset // empty' 2>/dev/null || true)"
+
+            if [ "$STOP" = "true" ]; then
+              echo "El servidor pidio detenerse (rate limit o presupuesto). Se reintenta en la proxima corrida."
+              exit 0
+            fi
+
+            if [ -z "$NEXT" ]; then
+              echo "Chequeo completo."
+              exit 0
+            fi
+
+            OFFSET="$NEXT"
+            # Pausa aleatoria entre lotes: el patron no es una rafaga continua.
+            SLEEP=$((6 + RANDOM % 8))
+            echo "Siguiente offset: $OFFSET · esperando ${SLEEP}s"
+            sleep "$SLEEP"
+          done
+
+          echo "::error::Se alcanzo el limite de iteraciones sin terminar. Revisar el endpoint."
+          exit 1

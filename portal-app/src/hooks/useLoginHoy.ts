@@ -15,7 +15,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './useSupabaseAuth';
-import { claveCaracas, normalizarNombre, parseHoras } from '../lib/racha';
+import { normalizarNombre, parseHoras } from '../lib/racha';
+import { claveDiaOperativo } from '../lib/loginHoy';
 
 interface PodioHoyRow {
   nombre: string;
@@ -27,16 +28,36 @@ interface InformeDiaRow {
   checkin_at?: string | null;
 }
 
+/**
+ * Fila de public.get_minute_login_dia(p_fecha): el login automático contra la
+ * API de Minute (segunda fuente). `confiable=false` significa que Minute no
+ * respondió o la lectura fue parcial: esa fila NO se usa para pintar rojo.
+ */
+interface MinuteLoginRow {
+  agente_nombre: string | null;
+  logged_in: boolean;
+  confiable: boolean;
+  minutos: number | string | null;
+  sesiones: number | string | null;
+  checked_at?: string | null;
+}
+
 export interface LoginHoyData {
-  /** 'YYYY-MM-DD' (Caracas) del día que se leyó. */
+  /** 'YYYY-MM-DD' (día operativo de Caracas) del día que se leyó. */
   fecha: string;
   /** horas del día por nombre normalizado. */
   horasPorNombre: Map<string, number>;
   /** check-in de hoy por nombre normalizado. */
   checkinPorNombre: Map<string, boolean>;
+  /** login automático confirmado por Minute, por nombre normalizado. */
+  loginAutoPorNombre: Map<string, boolean>;
   /** false si get_informe_rango no respondió: entonces solo hay producción. */
   hayCheckins: boolean;
-  /** Nombres normalizados presentes en al menos una de las dos fuentes. */
+  /** false si get_minute_login_dia no respondió: no hay respaldo de Minute. */
+  autoOk: boolean;
+  /** Cuántas cuentas el chequeo automático confirmó con actividad hoy. */
+  autoConLogin: number;
+  /** Nombres normalizados presentes en al menos una de las tres fuentes. */
   vistos: Set<string>;
 }
 
@@ -60,7 +81,10 @@ function vacio(fecha: string, hayCheckins: boolean): LoginHoyData {
     fecha,
     horasPorNombre: new Map(),
     checkinPorNombre: new Map(),
+    loginAutoPorNombre: new Map(),
     hayCheckins,
+    autoOk: false,
+    autoConLogin: 0,
     vistos: new Set(),
   };
 }
@@ -110,26 +134,60 @@ async function fetchCheckins(fecha: string): Promise<{ filas: InformeDiaRow[]; o
 }
 
 /**
+ * Segunda fuente: el chequeo automático que corre 2 veces al día contra la API
+ * de Minute (functions/aitrainer/login/api). Va por RPC SECURITY DEFINER porque
+ * minute_login_dia no tiene policies para anon/authenticated.
+ */
+async function fetchLoginMinute(
+  fecha: string
+): Promise<{ filas: MinuteLoginRow[]; ok: boolean }> {
+  try {
+    const { data, error } = await supabase.rpc('get_minute_login_dia', {
+      p_fecha: fecha,
+    });
+    if (error) {
+      console.warn('[login-hoy] get_minute_login_dia no disponible:', error.message);
+      return { filas: [], ok: false };
+    }
+    return {
+      filas: desempaquetarRpc<MinuteLoginRow>(data, 'get_minute_login_dia'),
+      ok: true,
+    };
+  } catch (e) {
+    console.warn('[login-hoy] no se pudo leer el login automático de Minute:', e);
+    return { filas: [], ok: false };
+  }
+}
+
+/**
  * La fecha se calcula en CADA reload, no en useState al montar:
  * informedediario/src/App.tsx:33 congela la fecha y deja la pantalla obsoleta al
  * día siguiente, que es exactamente el fallo a no copiar en un panel que se
  * consulta durante el turno.
  *
- * Además refresca solo (sin cambiar de día ni recargar) si la sesión queda
- * abierta más allá de la medianoche de Caracas: si no, alguien que abre el
- * panel a las 11pm y lo mira a las 8am sigue viendo el resumen de ayer.
+ * La fecha es el DÍA OPERATIVO de Venezuela (8:01 pm -> 8:00 pm), no el día
+ * calendario: a las 8:30 pm los check-ins y el login automático ya pertenecen
+ * al día siguiente, y el panel tiene que reflejarlo.
+ *
+ * Además refresca solo (sin cambiar de día ni recargar) cuando se cruza el
+ * corte de las 8:01 pm o la medianoche: si no, alguien que abre el panel a las
+ * 7pm y lo mira a las 9pm sigue viendo el resumen del día anterior.
  */
 export function useLoginHoy() {
-  const [data, setData] = useState<LoginHoyData>(() => vacio(claveCaracas(new Date()), false));
+  const [data, setData] = useState<LoginHoyData>(() => vacio(claveDiaOperativo(new Date()), false));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const timerRef = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
-    const fecha = claveCaracas(new Date());
+    const fecha = claveDiaOperativo(new Date());
     setLoading(true);
     try {
-      const [podio, checkins] = await Promise.all([fetchPodioHoy(), fetchCheckins(fecha)]);
+      const [podio, checkins, loginMinute] = await Promise.all([
+        fetchPodioHoy(),
+        fetchCheckins(fecha),
+        fetchLoginMinute(fecha),
+      ]);
 
       const horasPorNombre = new Map<string, number>();
       for (const r of podio) {
@@ -147,8 +205,37 @@ export function useLoginHoy() {
         checkinPorNombre.set(k, Boolean(r.checkin_at));
       }
 
-      const vistos = new Set<string>([...horasPorNombre.keys(), ...checkinPorNombre.keys()]);
-      setData({ fecha, horasPorNombre, checkinPorNombre, hayCheckins: checkins.ok, vistos });
+      // Solo las filas confiables aportan evidencia. Una fila con
+      // confiable=false es un fallo de Minute, no un "no hizo login".
+      const loginAutoPorNombre = new Map<string, boolean>();
+      let autoConLogin = 0;
+      for (const r of loginMinute.filas) {
+        const k = normalizarNombre(r.agente_nombre ?? '');
+        if (!k) continue;
+        const confirmado = r.confiable !== false && r.logged_in === true;
+        if (confirmado) {
+          if (!loginAutoPorNombre.get(k)) autoConLogin++;
+          loginAutoPorNombre.set(k, true);
+        } else if (!loginAutoPorNombre.has(k)) {
+          loginAutoPorNombre.set(k, false);
+        }
+      }
+
+      const vistos = new Set<string>([
+        ...horasPorNombre.keys(),
+        ...checkinPorNombre.keys(),
+        ...loginAutoPorNombre.keys(),
+      ]);
+      setData({
+        fecha,
+        horasPorNombre,
+        checkinPorNombre,
+        loginAutoPorNombre,
+        hayCheckins: checkins.ok,
+        autoOk: loginMinute.ok,
+        autoConLogin,
+        vistos,
+      });
       setError('');
     } finally {
       setLoading(false);
@@ -159,11 +246,11 @@ export function useLoginHoy() {
     reload();
   }, [reload]);
 
-  // Vigilancia del cambio de día (no del de reloj): solo al pasar la medianoche
-  // de Caracas se vuelve a pedir el resumen.
+  // Vigilancia del cambio de día operativo (8:01 pm) y de la medianoche. No se
+  // recarga cada minuto: solo cuando la etiqueta cambia.
   useEffect(() => {
     const check = () => {
-      if (claveCaracas(new Date()) !== data.fecha) reload();
+      if (claveDiaOperativo(new Date()) !== data.fecha) reload();
     };
     const INTERVALO_MS = 60_000;
     timerRef.current = window.setInterval(check, INTERVALO_MS) as unknown as number;

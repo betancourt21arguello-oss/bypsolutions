@@ -24,6 +24,7 @@ import type {
   InformeDiaRow,
   Kpis,
   MinuteDiaRow,
+  MinuteLoginRow,
   PodioDiaRow,
   PodioHoyRow,
 } from "../types";
@@ -50,6 +51,12 @@ export interface EntradaInforme {
   daily: PodioDiaRow[];
   minute?: MinuteDiaRow[];
   minuteOk?: boolean;
+  /**
+   * Segunda fuente de login: chequeo automático contra la API de Minute.
+   * Solo las filas `confiable` aportan evidencia.
+   */
+  minuteLogin?: MinuteLoginRow[];
+  minuteLoginOk?: boolean;
   informe7d: InformeDiaRow[];
   ahora?: Date;
 }
@@ -90,6 +97,17 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
 
   const idxInforme = new Map<string, InformeDiaRow>();
   for (const i of informeHoy) idxInforme.set(normalizarNombre(i.agente), i);
+
+  // Login automático de Minute: solo las filas confiables. Una fila con
+  // confiable=false es un fallo de la API, no un "no entró".
+  const idxLoginAuto = new Map<string, MinuteLoginRow>();
+  for (const l of entrada.minuteLogin ?? []) {
+    if (l.confiable === false) continue;
+    if (l.logged_in !== true) continue;
+    const k = normalizarNombre(l.agente_nombre ?? "");
+    if (!k) continue;
+    idxLoginAuto.set(k, l);
+  }
 
   const semana = ventanaSemana(ahora);
   const hoyCalendario = claveCaracas(ahora);
@@ -136,6 +154,8 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     const horasHoy = p ? numeroSeguro(p.horas_del_dia) : 0;
     const tieneCheckin = Boolean(inf?.checkin_at) && !esFilaSalida(inf);
     const tieneHoras = horasHoy > 0;
+    const loginAuto = idxLoginAuto.get(k);
+    const tieneLoginMinute = Boolean(loginAuto?.logged_in);
     const s = idxSemana.get(k) ?? { horas: 0, dias: 0 };
     const pos = posicionDeNombre(a.nombre);
     const mt = pos != null ? minuteIdx.get(pos) : undefined;
@@ -144,9 +164,12 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
       nombre: a.nombre,
       supervisor: a.supervisor?.trim() || "Sin supervisor",
       estado: a.estado?.trim() || "activo",
-      semaforo: tieneCheckin || tieneHoras ? "verde" : "rojo",
+      semaforo:
+        tieneCheckin || tieneHoras || tieneLoginMinute ? "verde" : "rojo",
       tieneCheckin,
       tieneHoras,
+      tieneLoginMinute,
+      minuteLoginAt: loginAuto?.checked_at ?? null,
       horasHoy,
       horasProyectadas:
         inf && inf.horas_proyectadas !== null
@@ -167,7 +190,8 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
       rankHoy: p?.rank_dia ?? null,
       qcHoy: idxQcHoy.get(k) ?? null,
       provisional: p?.es_provisional ?? false,
-      sinConfirmar: !tieneHoras && !tieneCheckin && !capturaHoy.hay,
+      sinConfirmar:
+        !tieneHoras && !tieneCheckin && !tieneLoginMinute && !capturaHoy.hay,
       whatsapp: a.whatsapp?.trim() || null,
       minuteMinutos: mt ? mt.minutos : null,
       minuteVideos: mt ? mt.videos : null,
@@ -200,6 +224,12 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     0
   );
   const minuteFlaggedTotales = [...minuteIdx.values()].reduce((s, m) => s + m.flagged, 0);
+
+  // "Entró solo por Minute": el respaldo evitó una incidencia falsa.
+  const conLoginAuto = filas.filter(
+    (f) => f.tieneLoginMinute && !f.tieneCheckin && !f.tieneHoras
+  ).length;
+  const minuteLoginConActividad = idxLoginAuto.size;
 
   const diasRestantes = Math.max(1, diasEntre(fecha, semana.fin) + 1);
 
@@ -246,6 +276,9 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     minuteConActividad: minuteConActividad,
     minuteMinutos: r2(minuteMinutosTotales),
     minuteFlagged: minuteFlaggedTotales,
+    minuteLoginOk: Boolean(entrada.minuteLoginOk),
+    conLoginAuto,
+    minuteLoginConActividad,
   };
 
   const porSup = new Map<string, FilaAgente[]>();
@@ -326,8 +359,9 @@ export function describirCorte(clave: ClaveCorte, ctx: ContextoCorte): Descripci
         clave,
         titulo: "Con login",
         regla:
-          "Mandaron check-in en el grupo o el portal les registró horas > 0 hoy. Las " +
-          "dos señales cuentan: quien produjo pero no avisó sí entró a trabajar.",
+          "Mandaron check-in en el grupo, el portal les registró horas > 0 o el " +
+          "chequeo automático de Minute confirmó actividad hoy. Las tres señales " +
+          "cuentan: quien produjo pero no avisó sí entró a trabajar.",
         orden: "horasHoyDesc",
         coincide: (f) => f.semaforo === "verde",
         contraparte: { clave: "sinLogin", etiqueta: "Ver los que no registraron" },
@@ -336,7 +370,9 @@ export function describirCorte(clave: ClaveCorte, ctx: ContextoCorte): Descripci
       return {
         clave,
         titulo: "Sin login",
-        regla: "No hay ningún registro de entrada hoy. Son las incidencias del día.",
+        regla:
+          "No hay check-in, no hay horas en el podio y el chequeo de Minute " +
+          "tampoco encontró actividad. Son las incidencias del día.",
         orden: "horasHoyAsc",
         coincide: (f) => f.semaforo === "rojo",
         contraparte: { clave: "sinJustificar", etiqueta: "Ver los que faltan por justificar" },

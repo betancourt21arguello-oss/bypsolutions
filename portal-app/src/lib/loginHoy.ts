@@ -8,11 +8,13 @@
  * Regla de negocio (idéntica a aitrainer/informediario/src/lib/metricas.ts:135-139
  * y a su comentario, que se copia aquí para que el criterio se pueda defender):
  *
- *   tieneLogin = tieneCheckin || horasHoy > 0
+ *   tieneLogin = tieneCheckin || horasHoy > 0 || tieneLoginMinute
  *
- * Las DOS señales cuentan: el check-in (aviso explícito en el grupo) y las horas
- * del portal (producción real). Un agente que produjo sin avisar SÍ entró a
- * trabajar; pintarlo de rojo generaría una incidencia falsa.
+ * Las TRES señales cuentan: el check-in (aviso explícito en el grupo), las horas
+ * del portal (producción real) y el login automático contra la API de Minute
+ * (public.minute_login_dia, la segunda fuente de verdad cuando el scraper
+ * horario no ha pasado o viene retrasado). Un agente que entró a trabajar SÍ
+ * entró; pintarlo de rojo generaría una incidencia falsa.
  *
  * Denominador: los miembros CON headmount. Los placeholders
  * "Asesor Comercial 001..015" no son personas, y los que todavía no recibieron
@@ -45,7 +47,34 @@
  * tiene head_mount='entregado' pero tiene_headmount=false no entra a la tarjeta.
  */
 
-import { META_DIARIA_HORAS, normalizarNombre } from './racha';
+import { META_DIARIA_HORAS, OFFSET_CARACAS_MIN, normalizarNombre } from './racha';
+
+/**
+ * Día operativo de Venezuela: día anterior 8:01 pm -> día en curso 8:00 pm.
+ *
+ * Es la misma regla que `claveDiaInforme()` de
+ * components/InformeDiario/lib/fechas.ts y la que usa el chequeo automático de
+ * Minute. Se replica aquí (en vez de importar el módulo del informe) porque
+ * este archivo es puro y lo consume también el hook del Panel.
+ *
+ * Después de las 8:01 pm la etiqueta ya es el día siguiente. Antes de esa hora,
+ * es el día calendario.
+ */
+export function claveDiaOperativo(ahora: Date = new Date()): string {
+  const v = new Date(ahora.getTime() + OFFSET_CARACAS_MIN * 60_000);
+  const hh = v.getUTCHours();
+  const mm = v.getUTCMinutes();
+  const despuesCorte = hh > 20 || (hh === 20 && mm >= 1);
+  const d = new Date(
+    Date.UTC(
+      v.getUTCFullYear(),
+      v.getUTCMonth(),
+      v.getUTCDate() + (despuesCorte ? 1 : 0)
+    )
+  );
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
 
 export interface LoginHoyMiembro {
   nombre: string;
@@ -53,6 +82,12 @@ export interface LoginHoyMiembro {
   tieneHeadmount: boolean;
   horasHoy: number;
   tieneCheckin: boolean;
+  /**
+   * Fallback: public.minute_login_dia dice que el agente inició una sesión o
+   * produjo >= 1 minuto en la ventana operativa de Venezuela. Solo cuenta si la
+   * fila es confiable (no se toma un error de Minute como "no entró").
+   */
+  tieneLoginMinute?: boolean;
 }
 
 export interface ResumenLoginHoy {
@@ -68,8 +103,10 @@ export interface ResumenLoginHoy {
 }
 
 /** Criterio único de "entró hoy". Ver la cabecera del módulo. */
-export function tieneLoginHoy(m: Pick<LoginHoyMiembro, 'tieneCheckin' | 'horasHoy'>): boolean {
-  return m.tieneCheckin || m.horasHoy > 0;
+export function tieneLoginHoy(
+  m: Pick<LoginHoyMiembro, 'tieneCheckin' | 'horasHoy' | 'tieneLoginMinute'>
+): boolean {
+  return m.tieneCheckin || m.horasHoy > 0 || m.tieneLoginMinute === true;
 }
 
 /** ¿Alcanzó la meta de horas del día? */

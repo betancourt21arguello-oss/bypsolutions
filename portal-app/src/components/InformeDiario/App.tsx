@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchInformeRango,
   fetchMinuteDia,
+  fetchMinuteLoginDia,
   fetchPodioDaily,
   fetchPodioHoy,
   fetchRoster,
@@ -40,6 +41,7 @@ import type {
   FilaAgente,
   InformeDiaRow,
   MinuteDiaRow,
+  MinuteLoginRow,
   PodioDiaRow,
   PodioHoyRow,
 } from "./types";
@@ -64,6 +66,8 @@ export default function App() {
   const [informe7d, setInforme7d] = useState<InformeDiaRow[]>([]);
   const [minute, setMinute] = useState<MinuteDiaRow[]>([]);
   const [minuteOk, setMinuteOk] = useState(false);
+  const [minuteLogin, setMinuteLogin] = useState<MinuteLoginRow[]>([]);
+  const [minuteLoginOk, setMinuteLoginOk] = useState(false);
 
   const [cargando, setCargando] = useState(true);
   const [errorFatal, setErrorFatal] = useState<string | null>(null);
@@ -94,13 +98,14 @@ export default function App() {
     setCargando(true);
     setErrorFatal(null);
     try {
-      const [r, ph, ih, dl, i7, mn] = await Promise.all([
+      const [r, ph, ih, dl, i7, mn, ml] = await Promise.all([
         fetchRoster(),
         fetchPodioHoy(),
         fetchInformeRango(fecha, fecha),
         fetchPodioDaily(DIAS_HORAS),
         fetchInformeRango(sumarDias(fecha, -DIAS_REINCIDENCIA), fecha),
         fetchMinuteDia(fecha),
+        fetchMinuteLoginDia(fecha),
       ]);
       setRoster(r);
       setPodioHoy(ph);
@@ -109,6 +114,8 @@ export default function App() {
       setInforme7d(i7);
       setMinute(mn.filas);
       setMinuteOk(mn.ok);
+      setMinuteLogin(ml.filas);
+      setMinuteLoginOk(ml.ok);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setErrorFatal(
@@ -160,23 +167,38 @@ export default function App() {
   }, [fecha]);
 
   const recargarParte = useCallback(async () => {
-    const [ih, i7, mn] = await Promise.all([
+    const [ih, i7, mn, ml] = await Promise.all([
       fetchInformeRango(fecha, fecha),
       fetchInformeRango(sumarDias(fecha, -DIAS_REINCIDENCIA), fecha),
       fetchMinuteDia(fecha),
+      fetchMinuteLoginDia(fecha),
     ]);
     setInformeHoy(ih);
     setInforme7d(i7);
     setMinute(mn.filas);
     setMinuteOk(mn.ok);
+    setMinuteLogin(ml.filas);
+    setMinuteLoginOk(ml.ok);
   }, [fecha]);
 
   const informe = useMemo(
     () => {
       const fechaCalendario = claveCaracas(new Date());
-      return construirInforme({ fecha, fechaCalendario, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk });
+      return construirInforme({
+        fecha,
+        fechaCalendario,
+        roster,
+        podioHoy,
+        informeHoy,
+        daily,
+        informe7d,
+        minute,
+        minuteOk,
+        minuteLogin,
+        minuteLoginOk,
+      });
     },
-    [fecha, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk]
+    [fecha, roster, podioHoy, informeHoy, daily, informe7d, minute, minuteOk, minuteLogin, minuteLoginOk]
   );
 
   const supervisores = useMemo(

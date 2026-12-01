@@ -57,6 +57,22 @@ export interface PodioDiaRow {
 
 export type MinuteDiaRow = MinuteDia;
 
+/**
+ * Fila de public.get_minute_login_dia(p_fecha): login automático contra la API
+ * de Minute (segunda fuente de verdad cuando el scraper horario no pasó).
+ * `confiable=false` = lectura fallida/parcial, no se usa para pintar rojo.
+ */
+export interface MinuteLoginRow {
+  agente_nombre: string | null;
+  fecha?: string;
+  logged_in: boolean;
+  confiable: boolean;
+  minutos: number | string | null;
+  sesiones: number | string | null;
+  videos: number | string | null;
+  checked_at?: string | null;
+}
+
 export interface InformeDiaRow {
   fecha: string;
   agente: string;
@@ -111,6 +127,9 @@ export interface FilaAgente {
   semaforo: Semaforo;
   tieneCheckin: boolean;
   tieneHoras: boolean;
+  /** Login automático confirmado por la API de Minute (fuente de respaldo). */
+  tieneLoginMinute: boolean;
+  minuteLoginAt: string | null;
   horasHoy: number;
   horasProyectadas: number | null;
   tareasProyectadas: number | null;
@@ -163,6 +182,12 @@ export interface Kpis {
   minuteCuentas: number;
   minuteMinutos: number;
   minuteFlagged: number;
+  /** Lectura del login automático de Minute disponible. */
+  minuteLoginOk: boolean;
+  /** Agentes que entraron solo por el login automático (sin check-in ni horas). */
+  conLoginAuto: number;
+  /** Cuentas con actividad en Minute en la ventana operativa. */
+  minuteLoginConActividad: number;
 }
 
 export interface FilaSupervisor {

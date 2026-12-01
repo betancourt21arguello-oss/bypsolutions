@@ -154,6 +154,13 @@ export function reporteWhatsApp(datos: DatosReporte): string {
     );
   }
   L.push("");
+  if (kpis.minuteLoginOk && kpis.conLoginAuto > 0) {
+    L.push(
+      `🔐 *${kpis.conLoginAuto}* entraron solo por el chequeo automático de Minute ` +
+        "(sin check-in ni horas en el podio todavía)."
+    );
+    L.push("");
+  }
   if (kpis.minuteOk) {
     L.push("\u{1F3AC} *MINUTE \u2014 PRODUCCI\u00D3N DE VIDEO*");
     L.push(

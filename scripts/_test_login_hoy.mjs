@@ -28,7 +28,7 @@ const mod = await import(
   "data:text/javascript;base64," + Buffer.from(salida).toString("base64")
 );
 
-const { tieneLoginHoy, cumpleMetaHoy, cruzarHeadmount, construirLoginHoy, sinLogin, sinMeta, noEncontrados } = mod;
+const { tieneLoginHoy, cumpleMetaHoy, cruzarHeadmount, construirLoginHoy, sinLogin, sinMeta, noEncontrados, claveDiaOperativo } = mod;
 
 let fallos = 0;
 const ok = (nombre, cond, extra = "") => {
@@ -38,7 +38,7 @@ const ok = (nombre, cond, extra = "") => {
 const eq = (nombre, a, b) =>
   ok(nombre, JSON.stringify(a) === JSON.stringify(b), `esperado ${JSON.stringify(b)}, obtenido ${JSON.stringify(a)}`);
 
-const m = (nombre, tieneHeadmount, horasHoy, tieneCheckin) => ({ nombre, tieneHeadmount, horasHoy, tieneCheckin });
+const m = (nombre, tieneHeadmount, horasHoy, tieneCheckin, tieneLoginMinute = false) => ({ nombre, tieneHeadmount, horasHoy, tieneCheckin, tieneLoginMinute });
 
 // ---------------------------------------------------------------------------
 // 1. El criterio: las DOS señales cuentan. Produjo sin avisar = entró.
@@ -47,6 +47,8 @@ ok("check-in solo cuenta como login", tieneLoginHoy({ tieneCheckin: true, horasH
 ok("horas > 0 sin check-in cuenta como login", tieneLoginHoy({ tieneCheckin: false, horasHoy: 0.1 }));
 ok("cero y sin check-in NO cuenta como login", !tieneLoginHoy({ tieneCheckin: false, horasHoy: 0 }));
 ok("0.00 horas no es login (parseo deja 0 exacto)", !tieneLoginHoy({ tieneCheckin: false, horasHoy: 0.0 }));
+ok("login automático de Minute cuenta como login", tieneLoginHoy({ tieneCheckin: false, horasHoy: 0, tieneLoginMinute: true }));
+ok("sin login automático NO cuenta", !tieneLoginHoy({ tieneCheckin: false, horasHoy: 0, tieneLoginMinute: false }));
 
 // ---------------------------------------------------------------------------
 // 2. La meta diaria: 5 h, borde INCLUSIVE (>=), no >.
@@ -137,6 +139,27 @@ const vistos = new Set(["daymir gabriela rojas ceballos", "brandy yuleixy cudris
 const perdidos = noEncontrados(EQUIPO, vistos);
 ok("los no encontrados se listan para diagnosticar", perdidos.includes("Liliana Vanessa Castro Pereira"));
 ok("los que si tienen fila no se listan", !perdidos.includes("Daymir Gabriela Rojas Ceballos"));
+
+// ---------------------------------------------------------------------------
+// 8. Login automático (segunda fuente): cuenta igual y saca de "sin login".
+// ---------------------------------------------------------------------------
+const CON_AUTO = [...EQUIPO, m("Auto Solo", true, 0, false, true)];
+const resumenAuto = construirLoginHoy(CON_AUTO);
+eq("login automático sube conLogin", resumenAuto.conLogin, 5);
+eq("login automático saca de sinLogin", resumenAuto.sinLogin, 1);
+eq("login automático no altera la meta", resumenAuto.conMeta, 2);
+eq("login automático suma un evaluado", resumenAuto.evaluados, 6);
+
+// ---------------------------------------------------------------------------
+// 9. Día operativo: 8:01 pm -> 8:00 pm de Venezuela (UTC-4).
+//    El chequeo automático, los check-ins y el panel tienen que usar la MISMA
+//    etiqueta; si se desalinean, a las 8:05 pm el panel diría "sin login" con
+//    el equipo entero trabajando.
+// ---------------------------------------------------------------------------
+eq("9:00 am VE es el día calendario", claveDiaOperativo(new Date("2026-12-01T13:00:00Z")), "2026-12-01");
+eq("7:59 pm VE sigue siendo el mismo día", claveDiaOperativo(new Date("2026-12-01T23:59:00Z")), "2026-12-01");
+eq("8:00 pm VE todavía es el mismo día", claveDiaOperativo(new Date("2026-12-02T00:00:00Z")), "2026-12-01");
+eq("8:01 pm VE ya es el día siguiente", claveDiaOperativo(new Date("2026-12-02T00:01:00Z")), "2026-12-02");
 
 console.log(fallos === 0 ? "\nTodo OK" : `\n${fallos} fallo(s)`);
 process.exit(fallos === 0 ? 0 : 1);

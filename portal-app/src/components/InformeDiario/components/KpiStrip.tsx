@@ -131,7 +131,12 @@ export default function KpiStrip({
       <Tile
         etiqueta="Con login"
         valor={String(kpis.verdes)}
-        detalle={`${pct(kpis.verdes, kpis.total)}% del equipo`}
+        detalle={
+          `${pct(kpis.verdes, kpis.total)}% del equipo` +
+          (kpis.minuteLoginOk && kpis.conLoginAuto > 0
+            ? ` · ${kpis.conLoginAuto} por Minute`
+            : "")
+        }
         tono="verde"
         barra={pct(kpis.verdes, kpis.total)}
         corte="conLogin"
