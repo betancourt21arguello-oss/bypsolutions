@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { EquipoMember, PagoInfo } from "../types";
+import { useState, useMemo, useEffect } from "react";
+import { EquipoMember } from "../types";
 import {
   fetchMembersFromSupabase,
   fetchPodioMes,
@@ -26,7 +26,7 @@ import {
 
 type TierFilter = "all" | "1" | "2";
 type ContractFilter = "all" | "comercial" | "residencial";
-type SortField = "nombre" | "horas" | "pago" | "tier" | "supervisor";
+type SortField = "nombreCompleto" | "horasMes" | "amountToBePaid" | "tier" | "supervisor";
 type SortDirection = "asc" | "desc";
 
 interface InvoiceRow {
@@ -66,7 +66,7 @@ export default function InvoicePortal() {
   const [showMissingOnly, setShowMissingOnly] = useState(false);
 
   // Sort
-  const [sortField, setSortField] = useState<SortField>("nombre");
+  const [sortField, setSortField] = useState<SortField>("nombreCompleto");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   // UI state
@@ -99,11 +99,7 @@ export default function InvoicePortal() {
 
   // Cargar al montar
   if (typeof window !== "undefined") {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const [mounted, setMounted] = useState(false);
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useState(() => {
-      setMounted(true);
+    useEffect(() => {
       loadData();
     }, []);
   }
@@ -143,7 +139,7 @@ export default function InvoicePortal() {
     return members.map((member) => {
       const nombre = member.nombre;
       const tier = member.tier || 1;
-      const horasMes = getHorasMes(member, monthlyHoursMap, tier2HorasMap);
+      const horasMes = getHorasMes(member);
       const enRacha = false; // Simplificado
 
       let pago = calcPago(horasMes, enRacha, tier);
@@ -435,7 +431,7 @@ export default function InvoicePortal() {
               <FilterSelect
                 label="Tier"
                 value={tierFilter}
-                onChange={setTierFilter}
+                onChange={(v) => setTierFilter(v as TierFilter)}
                 options={[
                   { value: "all", label: "Todos" },
                   { value: "1", label: "Solo Tier 1" },
@@ -447,7 +443,7 @@ export default function InvoicePortal() {
               <FilterSelect
                 label="Contrato"
                 value={contractFilter}
-                onChange={setContractFilter}
+                onChange={(v) => setContractFilter(v as ContractFilter)}
                 options={[
                   { value: "all", label: "Todos" },
                   { value: "comercial", label: "Solo Comercial" },

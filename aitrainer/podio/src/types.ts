@@ -91,6 +91,34 @@ export interface EquipoMember {
     rejected_clips: TtapiRejectedClip[];
     feedback_rejected: string | null;
   } | null;
+
+  /** Binance ID del agente (para pagos/facturación). */
+  binance_id?: string | null;
+  /** Alias camelCase para binance_id. */
+  binanceId?: string | null;
+  /** Binance ID del agente en Tier 2 (para pagos/facturación). */
+  tier2_binance_id?: string | null;
+  /** Alias camelCase para tier2_binance_id. */
+  tier2_binanceId?: string | null;
+
+  /** WhatsApp del agente (Tier 1). */
+  whatsapp?: string | null;
+  /** Teléfono del agente (Tier 1). */
+  telefono?: string | null;
+  /** Teléfono alternativo del agente (Tier 1). */
+  phone?: string | null;
+  /** WhatsApp del agente en Tier 2. */
+  tier2_whatsapp?: string | null;
+  /** Teléfono del agente en Tier 2. */
+  tier2_telefono?: string | null;
+  /** Tipo de contrato del agente (Tier 1). */
+  tipo_contrato?: string | null;
+  /** Tipo de contrato alternativo del agente (Tier 1). */
+  contract_type?: string | null;
+  /** Tipo de contrato del agente en Tier 2. */
+  tier2_tipo_contrato?: string | null;
+  /** Tipo de contrato alternativo del agente en Tier 2. */
+  tier2_contract_type?: string | null;
 }
 
 /**

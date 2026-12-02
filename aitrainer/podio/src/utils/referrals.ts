@@ -21,7 +21,7 @@ export function redondear(monto: number): number {
  * por substrings sueltos (p. ej. "jose pino" dentro de "dennych jose pino griman"
  * sí matchea, lo cual es correcto porque son las mismas palabras).
  */
-export function coincideReferidor(referidor: string | null | undefined, agente: string | null | undefined): boolean {
+export function coincideReferidor(referidor: string, agente: string): boolean {
   const ref = normalizarNombre(referidor).split(" ").filter(Boolean);
   const agt = normalizarNombre(agente).split(" ").filter(Boolean);
   if (ref.length === 0 || agt.length === 0) return false;

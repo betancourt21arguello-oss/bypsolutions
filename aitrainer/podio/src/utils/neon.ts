@@ -1,4 +1,4 @@
-import { EquipoMember, MemberTier, PagoInfo, ReferralStat } from "../types";
+import { EquipoMember, MemberTier, PagoInfo, ReferralStat, SupervisorStat } from "../types";
 import {
   calcPago,
   META_MENSUAL_HORAS,
@@ -373,5 +373,41 @@ export function nombreCorto(nombre: string): string {
   const parts = nombreVisible(nombre).split(/\s+/).filter(Boolean);
   if (parts.length <= 1) return parts[0] ?? "";
   return `${parts[0]} ${parts[1].charAt(0)}`;
+}
+
+export function getSupervisorStats(members: EquipoMember[]): SupervisorStat[] {
+  const parseHours = (val: string | null) => parseFloat(val || "0") || 0;
+  const groups: { [key: string]: EquipoMember[] } = {};
+  members.forEach((m) => {
+    const supName = (m.supervisor || "Sin Supervisor").trim();
+    if (!groups[supName]) groups[supName] = [];
+    groups[supName].push(m);
+  });
+
+  const stats: SupervisorStat[] = Object.keys(groups).map((name) => {
+    const teamMembers = groups[name];
+    let totalApproved = 0;
+    let totalApprovedRaw = 0;
+    let totalNoApproved = 0;
+    teamMembers.forEach((m) => {
+      totalApproved += getHorasMes(m);
+      totalApprovedRaw += parseHours(m.horas_aprobadas);
+      totalNoApproved += parseHours(m.no_aprobadas);
+    });
+    const avgApproved = teamMembers.length > 0 ? totalApproved / teamMembers.length : 0;
+    const total = totalApprovedRaw + totalNoApproved;
+    const ratio = total > 0 ? (totalApprovedRaw / total) * 100 : 100;
+    const sortedTeam = [...teamMembers].sort((a, b) => getHorasMes(b) - getHorasMes(a));
+    return {
+      nombre: name,
+      total_aprobadas: totalApproved,
+      total_no_aprobadas: totalNoApproved,
+      avg_aprobadas: avgApproved,
+      total_miembros: teamMembers.length,
+      ratio_aprobacion: Math.round(ratio),
+      miembros: sortedTeam
+    };
+  });
+  return stats.sort((a, b) => b.total_aprobadas - a.total_aprobadas);
 }
 

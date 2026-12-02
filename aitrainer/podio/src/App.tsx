@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, Suspense, lazy } from "react";
+﻿import { useState, useEffect, Suspense, lazy, useMemo } from "react";
 import { EquipoMember, Recruit, AjusteManual, PodioDiaRow } from "./types";
 import {
   fetchMembersFromSupabase,
@@ -30,8 +30,8 @@ const ReferralMiniCards = lazy(() => import("./components/ReferralMiniCards"));
 const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderboard"));
 const DuelArena = lazy(() => import("./components/DuelArena"));
 const InvoicePortal = lazy(() => import("./components/InvoicePortal"));
-import { ArrowLeft, CheckCircle, Clock, Users, Search, X, Download, Filter, DollarSign, Building2, UserCog, AlertTriangle, ChevronDown } from "lucide-react";
-import { getIngresoTotal, getHorasMes } from "./utils/neon";
+import { ArrowLeft, CheckCircle, Clock, Users, Search, X } from "lucide-react";
+import { getIngresoTotal, getHorasMes, getSupervisorStats } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
@@ -138,6 +138,7 @@ function isAsesorComercial(nombre: string | null | undefined): boolean {
 
 export default function App() {
   const [members, setMembers] = useState<EquipoMember[]>([]);
+  const supervisors = useMemo(() => getSupervisorStats(members), [members]);
   const [recruits, setRecruits] = useState<Recruit[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorEnv, setErrorEnv] = useState<string | null>(null);
@@ -190,28 +191,28 @@ export default function App() {
           fetchDailyPodio(mesOverride() ? 180 : undefined),
           fetchPodioMes(mesActivo().mes),
           fetchPodioSemanal(),
-          fetchCalidadFromSupabase().catch((err) => {
+          fetchCalidadFromSupabase().catch((_err) => {
             setSupabaseDown(true);
             return [] as CalidadFicha[];
           }),
-          fetchAjustesManualesFromSupabase().catch((err) => {
+          fetchAjustesManualesFromSupabase().catch((_err) => {
             setSupabaseDown(true);
             return [] as AjusteManual[];
           }),
-          fetchTier2DailyPodio(mesOverride() ? 180 : undefined).catch((err) => {
-            console.warn("[podio] Tier 2 daily no disponible:", err);
+          fetchTier2DailyPodio(mesOverride() ? 180 : undefined).catch((_err) => {
+            console.warn("[podio] Tier 2 daily no disponible:", _err);
             return [] as PodioDiaRow[];
           }),
-          fetchTtapiContributorsFromSupabase().catch((err) => {
-            console.warn("[podio] roster TTAI no disponible:", err);
+          fetchTtapiContributorsFromSupabase().catch((_err) => {
+            console.warn("[podio] roster TTAI no disponible:", _err);
             return new Map();
           }),
-          fetchTtapiRejectedFromSupabase().catch((err) => {
-            console.warn("[podio] clips rechazados TTAI no disponibles:", err);
+          fetchTtapiRejectedFromSupabase().catch((_err) => {
+            console.warn("[podio] clips rechazados TTAI no disponibles:", _err);
             return new Map();
           }),
-          fetchPagoOverridesFromSupabase().catch((err) => {
-            console.warn("[podio] overrides de pago no disponibles:", err);
+          fetchPagoOverridesFromSupabase().catch((_err) => {
+            console.warn("[podio] overrides de pago no disponibles:", _err);
             return new Map();
           }),
         ]);
@@ -1029,7 +1030,10 @@ export default function App() {
                     </div>
                   }
                 >
-                  <AchievementGrid />
+                  <AchievementGrid
+                    members={members}
+                    supervisors={supervisors}
+                  />
                 </Suspense>
               </section>
             )}

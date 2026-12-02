@@ -8,10 +8,10 @@ import TierBadge from "./TierBadge";
 import EodResumen from "./EodResumen";
 import IngresoBreakdown from "./IngresoBreakdown";
 import { fetchEodSemanaFromSupabase } from "../supabase";
-import { getNeonLevel, getPago, getReferralBonus, fmt, getHorasMes } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
-import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA, calcPago } from "../utils/tarifas";
 import { getTierMeta } from "../utils/tiers";
+import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
 import { fechaCorta } from "../utils/racha";
 
 interface AgentProgressHeroProps {

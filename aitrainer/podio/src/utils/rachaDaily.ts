@@ -299,7 +299,7 @@ export function indexarSemanal(
  * reconstruyó con las horas diarias (porque el rollup todavía no la escribió)
  * y conviene saberlo al auditar.
  */
-function filaDesdeTabla(
+export function _filaDesdeTabla(
   fila: SemanaCerrada,
   hoy: string
 ): SemanaRacha {
