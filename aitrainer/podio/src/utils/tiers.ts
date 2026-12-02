@@ -102,7 +102,11 @@ function esTier2Forzado(nombre: string): boolean {
     // Maite Lorena Chacon Macias: Tier 2 en BD (tiene email en equipo_tier2),
     // el match por nombre falla porque tier 1 = "Maite Lorena Chacon Macias"
     // y tier 2 = "Maite chacon". Forzar tier 2 para que prevalezca la paga Tier 2.
-    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias")))
+    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias"))) ||
+    // Wendy Samantha Lovera Hernandez: Tier 2 asignado en BD.
+    (n.includes("wendy") && n.includes("lovera") && n.includes("hernandez")) ||
+    // Miranda Maria Camacho Ochoa: Tier 2 asignado en BD.
+    (n.includes("miranda") && n.includes("camacho") && n.includes("ochoa"))
   );
 }
 
