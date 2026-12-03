@@ -131,18 +131,57 @@ export function getEmailsAdicionales(nombre: string): string[] {
       "alvareztayron99@gmail.com",
       "yoscarymata09@gmail.com",
       "yroscamata9@gmail.com",
+      "yroalayos42@gmail.com",
+      "matamata1313y@gmail.com",
+      "matayoscary9@gmail.com",
+      "alanysalvarez2106@gmail.com",
+      "bmata0642@gmail.com",
+      "tayrongaboalvarez@gmail.com",
     ];
   }
   // Oscar David Flores Henriquez: su fila de equipo_empowerlink no tiene email
   // y no paso por el formulario /registro, asi que no existe en equipo_tier2.
   // Sin este alias, attachTtapiFromData no encuentra su correo de TTAI y sus
   // 2.71h aceptadas (oscarconfut@hotmail.com) no se suman al total Tier 2.
+  if (n.includes("florimelda")) {
+    return [
+      "florisanchz+sanchez@gmail.com",
+      "florisanchz@gmail.com",
+    ];
+  }
+  if (
+    n.includes("oliver") &&
+    n.includes("rojas") &&
+    n.includes("perez")
+  ) {
+    return [
+      "oliverrojas1395+javier@gmail.com",
+      "tamboressoncaribedecagua@gmail.com",
+      "oliverrojas1395@gmail.com",
+    ];
+  }
   if (
     n.includes("oscar") &&
     n.includes("flores") &&
     n.includes("henriquez")
   ) {
-    return ["oscarconfut@hotmail.com"];
+    return [
+      "oscarconfut@hotmail.com",
+      "oscarfloreshenriquez9@gmail.com",
+      "oscardavidhenriquez@gmail.com",
+    ];
+  }
+  if (n.includes("nicole") && n.includes("rodriguez")) {
+    return [
+      "nicole.aroba.2008@gmail.com",
+      "nicole.elisa2125@gmail.com",
+    ];
+  }
+  if (n.includes("yannelys") && n.includes("yamali") && n.includes("montilla")) {
+    return [
+      "montillayannelys57+yamali@gmail.com",
+      "montillayannelys57@gmail.com",
+    ];
   }
   return [];
 }
