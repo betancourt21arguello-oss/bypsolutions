@@ -103,6 +103,14 @@
 # El panel lee ?asesor=<prefijo> de la URL, p.ej. /aitrainer/empresas/?asesor=frank
 /aitrainer/empresas/* /aitrainer/empresas/ 200
 
+# ---------- AITRAINER - PATROCINA ----------
+# Sirve archivos estaticos propios (favicon, logo) como archivos reales.
+/aitrainer/patrocina/favicon.ico /aitrainer/patrocina/favicon.ico 200
+/aitrainer/patrocina/img/* /aitrainer/patrocina/img/:splat 200
+# SPA de un solo archivo: toda subruta sirve el index.html del programa.
+/aitrainer/patrocina /aitrainer/patrocina/ 200
+/aitrainer/patrocina/* /aitrainer/patrocina/ 200
+
 # ---------- AITRAINER - FORM ----------
 /form/* /form/ 200
 

@@ -141,6 +141,20 @@ if (!quizSrc) {
   console.log(`copy-for-deploy quiz: copied from ${quizSrc}`);
 }
 
+const patrocinaDst = "dist/aitrainer/patrocina";
+const patrocinaSrc = "aitrainer/patrocina/dist";
+if (!existsSync(patrocinaSrc)) {
+  console.warn(
+    `copy-for-deploy patrocina: no build output found at ${patrocinaSrc}. ` +
+      `Skipping copy (build:patrocina must run first).`
+  );
+} else {
+  rmSync(patrocinaDst, { force: true, recursive: true });
+  mkdirSync(dirname(patrocinaDst), { recursive: true });
+  cpSync(patrocinaSrc, patrocinaDst, { recursive: true });
+  console.log(`copy-for-deploy patrocina: copied from ${patrocinaSrc}`);
+}
+
 const formSrc = "dist/form.html";
 const formDst = "dist/form/index.html";
 try {

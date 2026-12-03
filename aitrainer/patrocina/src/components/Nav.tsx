@@ -14,24 +14,8 @@ const LINKS = [
 
 export function Brand() {
   return (
-    <a href="#inicio" className="flex items-center gap-2.5" aria-label="ByP Hardware Fleet, ir al inicio">
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-        <rect width="28" height="28" rx="8" fill="var(--color-ink-950)" />
-        <rect
-          x="9.25"
-          y="5.25"
-          width="9.5"
-          height="17.5"
-          rx="2.75"
-          fill="none"
-          stroke="var(--color-ice-300)"
-          strokeWidth="1.5"
-        />
-        <path d="M11.5 16.5h5M11.5 13.5h3" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-      <span className="font-display text-[1.05rem] font-semibold tracking-tight text-ink-950">
-        ByP <span className="font-normal text-ink-600">Hardware Fleet</span>
-      </span>
+    <a href="#inicio" className="flex items-center gap-2.5" aria-label="ByP Solutions, ir al inicio">
+      <img src="img/logo.png" alt="ByP Solutions" width="28" height="28" loading="eager" />
     </a>
   );
 }

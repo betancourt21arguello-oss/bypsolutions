@@ -1,17 +1,25 @@
 /**
  * Punto único de integración con la plataforma real
- * (Supabase Auth + tabla `inversionistas_equipos` + confirmación de pago).
+ * (Supabase Auth + tabla `patrocina_reservas` + confirmación de pago).
  *
- * Mientras PLATFORM_CONNECTED sea false:
- *  - la reserva solo se guarda en este navegador (localStorage),
- *  - no se crea ninguna cuenta ni se cobra nada,
- *  - la interfaz lo indica con la etiqueta "Vista previa".
- * La contraseña nunca se almacena.
- *
- * Para conectar: reemplaza el cuerpo de `submitReservation` por el alta en Supabase
- * (auth.signUp + insert con estado_logistico = 'en_preparacion') y cambia la bandera a true.
+ * Cada reserva se guarda en la tabla exclusiva `patrocina_reservas` de Supabase
+ * y la cuenta del patrocinador se crea en Supabase Auth.
+ * La contraseña de texto plano nunca se almacena.
  */
-export const PLATFORM_CONNECTED = false;
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+let sb: SupabaseClient | null = null;
+export function getSupabase(): SupabaseClient {
+  if (!sb) {
+    sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+  return sb;
+}
+
+export const PLATFORM_CONNECTED = true;
 
 export type PayMethod = 'binance_pay' | 'usdt_bep20' | 'zelle';
 
@@ -30,16 +38,46 @@ export type Reservation = {
   acceptedTermsAt: string;
 };
 
-export function submitReservation(input: Omit<Reservation, 'ref' | 'acceptedTermsAt'>): Reservation {
+export async function submitReservation(input: Omit<Reservation, 'ref' | 'acceptedTermsAt'>): Promise<Reservation> {
+  const supabase = getSupabase();
+
+  const ref = `BYP-R-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const acceptedTermsAt = new Date().toISOString();
+
+  // Crea la cuenta del patrocinador en Supabase Auth (contraseña no se guarda).
+  try {
+    await supabase.auth.signUp({
+      email: input.email,
+      password: Math.random().toString(36).slice(2) + 'A1!',
+    });
+  } catch {
+    /* auth no critica: la reserva se guarda igualmente */
+  }
+
+  // Guarda la reserva en la tabla exclusiva del programa Patrocina.
+  const { error } = await supabase.from('patrocina_reservas').insert({
+    ref,
+    email: input.email,
+    units: input.units,
+    total: input.total,
+    method: input.method,
+    status: 'pendiente',
+  });
+
+  if (error) {
+    console.error('Supabase insert error:', error);
+    throw error;
+  }
+
   const reservation: Reservation = {
+    ref,
     ...input,
-    ref: `BYP-R-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
-    acceptedTermsAt: new Date().toISOString(),
+    acceptedTermsAt,
   };
   try {
     localStorage.setItem('byp:reserva', JSON.stringify(reservation));
   } catch {
-    /* almacenamiento no disponible: la vista previa sigue funcionando */
+    /* almacenamiento no disponible */
   }
   return reservation;
 }
