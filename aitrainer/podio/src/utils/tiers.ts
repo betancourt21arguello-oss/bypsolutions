@@ -107,11 +107,14 @@ function esTier2Forzado(nombre: string): boolean {
     (n.includes("wendy") && n.includes("lovera") && n.includes("hernandez")) ||
     // Miranda Maria Camacho Ochoa: Tier 2 asignado en BD.
     (n.includes("miranda") && n.includes("camacho") && n.includes("ochoa")) ||
-    // Yannelys Yamali Montilla: Tier 2 asignado en BD. Unificada bajo
-    // montillayannelys57@gmail.com y montillayannelys57+yamali@gmail.com.
-    (n.includes("yannelys") && n.includes("yamali") && n.includes("montilla"))
-  );
-}
+     // Yannelys Yamali Montilla: Tier 2 asignado en BD. Unificada bajo
+     // montillayannelys57@gmail.com y montillayannelys57+yamali@gmail.com.
+     (n.includes("yannelys") && n.includes("yamali") && n.includes("montilla")) ||
+     // Francis Esther Leo Rodríguez: Tier 2, 17.4h aprobadas en TTAI, correos
+     // francisleor@gmail.com, francisleor@hotmail.com y stefanycontrerasal@gmail.com
+     (n.includes("francis") && n.includes("leo") && n.includes("rodriguez"))
+   );
+ }
 
 /**
  * Emails adicionales (además del email del roster en Supabase) que deben
@@ -184,6 +187,13 @@ export function getEmailsAdicionales(nombre: string): string[] {
     return [
       "montillayannelys57+yamali@gmail.com",
       "montillayannelys57@gmail.com",
+    ];
+  }
+  if (n.includes("francis") && n.includes("leo") && n.includes("rodriguez")) {
+    return [
+      "stefanycontrerasal@gmail.com",
+      "francisleor@gmail.com",
+      "francisleor@hotmail.com",
     ];
   }
   return [];
