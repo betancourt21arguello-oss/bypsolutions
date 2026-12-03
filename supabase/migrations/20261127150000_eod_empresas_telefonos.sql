@@ -129,7 +129,7 @@ AS $$
            s.updated_at
       FROM base b
       LEFT JOIN rango r ON true
-      LEFT JOIN public.eod_minute_residencial s
+      INNER JOIN public.eod_minute_residencial s
         ON lower(btrim(s.email_minute)) = lower(btrim(b.email))
        AND s.fecha >= r.desde
        AND s.fecha <= r.hasta
@@ -161,7 +161,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.get_empresas_eod(date, date) IS
-  'Filas diarias EoD de los correos marcados como empresa (note LIKE empresa-%). Incluye telefono para agrupar cuentas que comparten dispositivo y agentes sin reportes (fecha NULL) para alertas.';
+  'Filas diarias EoD de los correos marcados como empresa (note LIKE empresa-%). Incluye telefono para agrupar cuentas que comparten dispositivo. Solo devuelve filas con fechas existentes en eod_minute_residencial.';
 
 GRANT EXECUTE ON FUNCTION public.get_empresas_eod(date, date) TO anon, authenticated;
 

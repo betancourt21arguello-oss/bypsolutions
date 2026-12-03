@@ -106,7 +106,10 @@ function esTier2Forzado(nombre: string): boolean {
     // Wendy Samantha Lovera Hernandez: Tier 2 asignado en BD.
     (n.includes("wendy") && n.includes("lovera") && n.includes("hernandez")) ||
     // Miranda Maria Camacho Ochoa: Tier 2 asignado en BD.
-    (n.includes("miranda") && n.includes("camacho") && n.includes("ochoa"))
+    (n.includes("miranda") && n.includes("camacho") && n.includes("ochoa")) ||
+    // Yannelys Yamali Montilla: Tier 2 asignado en BD. Unificada bajo
+    // montillayannelys57@gmail.com y montillayannelys57+yamali@gmail.com.
+    (n.includes("yannelys") && n.includes("yamali") && n.includes("montilla"))
   );
 }
 
