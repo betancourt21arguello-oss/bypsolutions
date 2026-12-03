@@ -186,6 +186,8 @@ export default function IngresoBreakdown({
             <span>
               {esT2
                 ? "El pago se calcula con una tarifa única según el total de horas del mes."
+                : tier === 0
+                ? "Tier 0: todas las horas se pagan a la tarifa plana base."
                 : "La racha semanal no cambia la tarifa. El ajuste manual suma horas, no un pago aparte."}
             </span>
           </div>

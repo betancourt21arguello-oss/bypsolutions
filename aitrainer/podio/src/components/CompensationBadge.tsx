@@ -1,6 +1,6 @@
 import { CompensationInfo, EquipoMember } from "../types";
 import { getCompensationInfo, formatCurrency } from "../utils/compensation";
-import { getTarifaTier2 } from "../utils/tarifas";
+import { getTarifaTier2, TARIFA_RACHA } from "../utils/tarifas";
 import { getTierMeta } from "../utils/tiers";
 
 type MiembroSalario = Pick<
@@ -18,8 +18,9 @@ interface Props {
 
 /**
  * Badge de compensación tier-aware:
- *   Tier 1: base $2.00/h · meta 100h $2.50/h + $3.3344/h extra.
- *   Tier 2: $2.50/h (1-50h) · $3.00/h (51-80h) · $3.50/h (81+h).
+ *   Tier 0: $2.00/h plano.
+ *   Tier 1: base $2.00/h · meta 100h $2.50/h + $3.33/h extra.
+ *   Tier 2: $2.00/h (1-50h) · $2.50/h (51-80h) · $3.00/h (81-100h) · $3.50/h (101+h).
  */
 export default function CompensationBadge({
   member,
@@ -75,10 +76,14 @@ export default function CompensationBadge({
 
       {showProgress && (
         <div className="mt-2.5">
-          {info.level === 3 ? (
+          {info.nextLevelAt === null ? (
             <div className="flex items-center gap-1.5 mt-1">
               <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
-                {tier === 2 ? `NIVEL MÁXIMO · ${meta.metaHoras}h` : `META ${meta.metaHoras}h ALCANZADA`}
+                {tier === 2
+                  ? `NIVEL MÁXIMO · ${meta.metaHoras}h`
+                  : tier === 0
+                  ? `TARIFA FIJA · $${info.rate.toFixed(2)}/h`
+                  : `META ${meta.metaHoras}h ALCANZADA`}
               </span>
               <span className="text-[9px] text-slate-500">
                 {info.horas.toFixed(1)}h • {info.subLabel}
@@ -90,22 +95,22 @@ export default function CompensationBadge({
                 <span>
                   {info.horas.toFixed(1)}h / {info.nextLevelAt ?? meta.metaHoras}h
                 </span>
-                <span className={info.level === 2 ? "text-emerald-600 font-bold" : "text-blue-600 font-bold"}>
+                <span className={info.level >= 2 ? "text-emerald-600 font-bold" : "text-blue-600 font-bold"}>
                   {info.hoursToNext.toFixed(1)}h → $
                   {tier === 2
                     ? getTarifaTier2(info.nextLevelAt ?? meta.metaHoras).toFixed(2)
-                    : "2.50"}
+                    : TARIFA_RACHA.toFixed(2)}
                   /h
                 </span>
               </div>
               <div
                 className={`h-1.5 bg-white rounded-full overflow-hidden border ${
-                  info.level === 2 ? "border-emerald-100" : "border-blue-100"
+                  info.level >= 2 ? "border-emerald-100" : "border-blue-100"
                 }`}
               >
                 <div
                   className={`h-full rounded-full transition-all duration-700 ${
-                    info.level === 2
+                    info.level >= 2
                       ? "bg-gradient-to-r from-emerald-400 to-teal-500"
                       : "bg-gradient-to-r from-blue-400 to-sky-400"
                   }`}

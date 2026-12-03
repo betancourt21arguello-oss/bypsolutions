@@ -1,12 +1,20 @@
-import { CompensationInfo, EquipoMember, MemberTier, RachaInfo } from "../types";
+import {
+  CompensationInfo,
+  CompensationLevel,
+  EquipoMember,
+  MemberTier,
+  RachaInfo,
+} from "../types";
 import { getHorasMes } from "./horas";
 import {
   calcPago,
+  getMetaT2Horas,
+  getT2Cortes,
+  getT2Nivel,
+  getTarifaExcedente,
   getTarifaTier2,
   META_MENSUAL_HORAS,
-  META_T2_HORAS,
   TARIFA_BASE,
-  TARIFA_EXCEDENTE,
   TARIFA_RACHA,
 } from "./tarifas";
 
@@ -18,13 +26,16 @@ type MiembroSalario = Pick<
 /**
  * Colores del nivel alcanzado por horas del MES CORRIENTE.
  *
+ * Tier 0: tarifa plana base.
+ *
  * Tier 1:
  *   100h+    → Meta alcanzada (dorado, robot iluminado)
  *   en racha → Racha activa (esmeralda; la racha NO cambia la tarifa)
  *   resto    → En camino (gris, $2.00/h)
  *
  * Tier 2:
- *   81h+     → Nivel 3 (dorado)
+ *   101h+    → Nivel 4 (dorado)
+ *   81-100h  → Nivel 3 (violeta)
  *   51-80h   → Nivel 2 (esmeralda)
  *   1-50h    → Nivel 1 (azul)
  *   0h       → Sin horas (gris)
@@ -32,12 +43,14 @@ type MiembroSalario = Pick<
 export function getVisualLevelColor(
   horas: number,
   enRacha = false,
-  tier: MemberTier = 1
+  tier: MemberTier = 1,
+  periodo?: string | null
 ) {
   if (tier === 2) {
-    if (horas >= META_T2_HORAS) {
+    const nivel = getT2Nivel(horas, periodo);
+    if (nivel >= 4) {
       return {
-        tier: "Tier 2 · Nivel 3",
+        tier: "Tier 2 · Nivel 4",
         ringColor: "#F59E0B",
         gradient: "from-amber-400 via-orange-400 to-amber-500",
         bgLight: "bg-amber-50",
@@ -47,7 +60,19 @@ export function getVisualLevelColor(
         iconColor: "text-amber-500",
       };
     }
-    if (horas >= 51) {
+    if (nivel === 3) {
+      return {
+        tier: "Tier 2 · Nivel 3",
+        ringColor: "#8B5CF6",
+        gradient: "from-violet-400 to-purple-500",
+        bgLight: "bg-violet-50",
+        textAccent: "text-violet-600",
+        badgeClass:
+          "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-sm shadow-violet-200",
+        iconColor: "text-violet-500",
+      };
+    }
+    if (nivel === 2) {
       return {
         tier: "Tier 2 · Nivel 2",
         ringColor: "#10B981",
@@ -58,7 +83,7 @@ export function getVisualLevelColor(
         iconColor: "text-emerald-500",
       };
     }
-    if (horas > 0) {
+    if (nivel === 1) {
       return {
         tier: "Tier 2 · Nivel 1",
         ringColor: "#0284C7",
@@ -77,6 +102,18 @@ export function getVisualLevelColor(
       textAccent: "text-slate-500",
       badgeClass: "bg-slate-200 text-slate-600",
       iconColor: "text-slate-400",
+    };
+  }
+
+  if (tier === 0) {
+    return {
+      tier: "Tier 0 · Base",
+      ringColor: "#0284C7",
+      gradient: "from-sky-400 to-blue-500",
+      bgLight: "bg-sky-50",
+      textAccent: "text-sky-600",
+      badgeClass: "bg-gradient-to-r from-sky-500 to-blue-500 text-white shadow-sm shadow-sky-200",
+      iconColor: "text-sky-500",
     };
   }
 
@@ -118,46 +155,124 @@ export function getVisualLevelColor(
 export function getMotivationalCopy(
   horasAprobadas: number,
   racha: RachaInfo | null | undefined = null,
-  tier: MemberTier = 1
+  tier: MemberTier = 1,
+  periodo?: string | null
 ): string {
   if (tier === 2) {
-    if (horasAprobadas >= META_T2_HORAS) {
+    const meta = getMetaT2Horas(periodo);
+    const cortes = getT2Cortes(periodo);
+    if (horasAprobadas >= meta) {
       return "¡Nivel máximo Tier 2 alcanzado! Cada hora del mes se paga a $3.50/h 👑";
     }
-    if (horasAprobadas >= 51) {
-      return `Te faltan ${(META_T2_HORAS - horasAprobadas).toFixed(1)}h para el nivel máximo ($3.50/h). Ahora cobras $3.00/h.`;
-    }
-    return `Con 51h del mes subes a $3.00/h y con 81h a $3.50/h. Llevas ${horasAprobadas.toFixed(1)}h.`;
+    const nextAt = cortes.find((c) => c > horasAprobadas) ?? meta;
+    const nextRate = getTarifaTier2(nextAt, periodo);
+    return `Te faltan ${(nextAt - horasAprobadas).toFixed(1)}h para subir a $${nextRate.toFixed(
+      2
+    )}/h. Llevas ${horasAprobadas.toFixed(1)}h del mes.`;
+  }
+
+  if (tier === 0) {
+    return `Tarifa plana Tier 0: cada hora del mes se paga a $${TARIFA_BASE.toFixed(2)}/h.`;
   }
 
   const enRacha = racha?.enRacha ?? false;
+  const excedente = getTarifaExcedente(periodo);
   if (horasAprobadas >= META_MENSUAL_HORAS) {
-    return "¡Meta de 100h alcanzada! Robot iluminado: $2.50/h y cada hora extra a $3.3344/h 👑";
+    return `¡Meta de 100h alcanzada! Robot iluminado: $${TARIFA_RACHA.toFixed(
+      2
+    )}/h y cada hora extra a $${excedente.toFixed(2)}/h 👑`;
   }
   if (enRacha) {
     const faltan = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
-    return `¡Racha activa! Semana en verde 🔥 Faltan ${faltan}h para llegar a las 100h del mes, que es lo que sube la tarifa a $2.50/h.`;
+    return `¡Racha activa! Semana en verde 🔥 Faltan ${faltan}h para llegar a las 100h del mes, que es lo que sube la tarifa a $${TARIFA_RACHA.toFixed(2)}/h.`;
   }
   const faltanRacha = racha ? racha.faltanSemana : 0;
   const faltanMes = (META_MENSUAL_HORAS - horasAprobadas).toFixed(1);
   if (faltanRacha > 0) {
-    return `Te faltan ${faltanRacha.toFixed(1)}h esta semana para cerrar en verde 🔥 La racha no cambia la tarifa ($2.00/h): el $2.50/h llega con las 100h del mes.`;
+    return `Te faltan ${faltanRacha.toFixed(1)}h esta semana para cerrar en verde 🔥 La racha no cambia la tarifa ($${TARIFA_BASE.toFixed(2)}/h): el $${TARIFA_RACHA.toFixed(2)}/h llega con las 100h del mes.`;
   }
-  return `Asegura 25h esta semana: faltan ${faltanMes}h para encender la meta de 100h y cobrar $2.50/h ⚡`;
+  return `Asegura 25h esta semana: faltan ${faltanMes}h para encender la meta de 100h y cobrar $${TARIFA_RACHA.toFixed(2)}/h ⚡`;
+}
+
+function paletaTier2(nivel: number, gradient: string) {
+  if (nivel >= 4) {
+    return {
+      bg: "bg-amber-50",
+      border: "border-amber-200",
+      text: "text-amber-600",
+      badgeBg: "bg-gradient-to-r from-amber-400 to-orange-500",
+      glow: "",
+      gradient,
+    };
+  }
+  if (nivel === 3) {
+    return {
+      bg: "bg-violet-50",
+      border: "border-violet-200",
+      text: "text-violet-600",
+      badgeBg: "bg-violet-500",
+      glow: "",
+      gradient,
+    };
+  }
+  if (nivel === 2) {
+    return {
+      bg: "bg-emerald-50",
+      border: "border-emerald-200",
+      text: "text-emerald-600",
+      badgeBg: "bg-emerald-500",
+      glow: "",
+      gradient,
+    };
+  }
+  return {
+    bg: "bg-sky-50",
+    border: "border-sky-200",
+    text: "text-sky-600",
+    badgeBg: "bg-sky-500",
+    glow: "",
+    gradient,
+  };
 }
 
 function compensacionTier2(
   horas: number,
-  enRacha: boolean
+  enRacha: boolean,
+  periodo?: string | null
 ): CompensationInfo {
-  const pago = calcPago(horas, enRacha, 2);
-  const visual = getVisualLevelColor(horas, enRacha, 2);
-  const tarifa = getTarifaTier2(horas);
+  const pago = calcPago(horas, enRacha, 2, periodo);
+  const visual = getVisualLevelColor(horas, enRacha, 2, periodo);
+  const tarifa = getTarifaTier2(horas, periodo);
+  const meta = getMetaT2Horas(periodo);
+  const cortes = getT2Cortes(periodo);
 
-  if (horas >= META_T2_HORAS) {
+  if (horas <= 0) {
     return {
-      level: 3,
-      label: "Tier 2 · Nivel 3",
+      level: 0,
+      label: "Tier 2 · Sin horas",
+      subLabel: "$0/h · el mes no registra horas aprobadas",
+      rate: 0,
+      payment: 0,
+      horas: 0,
+      nextLevelAt: cortes[0] ?? 51,
+      progressPercent: 0,
+      hoursToNext: cortes[0] ?? 51,
+      emoji: "🌱",
+      color: {
+        bg: "bg-slate-50",
+        border: "border-slate-200",
+        text: "text-slate-500",
+        badgeBg: "bg-slate-400",
+        glow: "",
+        gradient: visual.gradient,
+      },
+    };
+  }
+
+  if (horas >= meta) {
+    return {
+      level: 4,
+      label: "Tier 2 · Nivel 4",
       subLabel: `$${tarifa.toFixed(2)}/h · tarifa máxima`,
       rate: tarifa,
       payment: pago.pagoTotal,
@@ -166,79 +281,49 @@ function compensacionTier2(
       progressPercent: 100,
       hoursToNext: 0,
       emoji: "👑",
-      color: {
-        bg: "bg-amber-50",
-        border: "border-amber-200",
-        text: "text-amber-600",
-        badgeBg: "bg-gradient-to-r from-amber-400 to-orange-500",
-        glow: "",
-        gradient: visual.gradient,
-      },
+      color: paletaTier2(4, visual.gradient),
     };
   }
 
-  if (horas >= 51) {
-    return {
-      level: 2,
-      label: "Tier 2 · Nivel 2",
-      subLabel: `$${tarifa.toFixed(2)}/h · sube a $3.50/h con 81h`,
-      rate: tarifa,
-      payment: pago.pagoTotal,
-      horas,
-      nextLevelAt: META_T2_HORAS,
-      progressPercent: Math.min(100, ((horas - 51) / (META_T2_HORAS - 51)) * 100),
-      hoursToNext: Math.max(0, META_T2_HORAS - horas),
-      emoji: "🔥",
-      color: {
-        bg: "bg-emerald-50",
-        border: "border-emerald-200",
-        text: "text-emerald-600",
-        badgeBg: "bg-emerald-500",
-        glow: "",
-        gradient: visual.gradient,
-      },
-    };
-  }
-
-  if (horas > 0) {
-    return {
-      level: 1,
-      label: "Tier 2 · Nivel 1",
-      subLabel: `$${tarifa.toFixed(2)}/h · sube a $3.00/h con 51h`,
-      rate: tarifa,
-      payment: pago.pagoTotal,
-      horas,
-      nextLevelAt: 51,
-      progressPercent: Math.min(100, (horas / 51) * 100),
-      hoursToNext: Math.max(0, 51 - horas),
-      emoji: "⚡",
-      color: {
-        bg: "bg-sky-50",
-        border: "border-sky-200",
-        text: "text-sky-600",
-        badgeBg: "bg-sky-500",
-        glow: "",
-        gradient: visual.gradient,
-      },
-    };
-  }
+  const nivel = getT2Nivel(horas, periodo) as CompensationLevel;
+  const nextAt = cortes.find((c) => c > horas) ?? meta;
+  const prevAt = nivel >= 2 ? cortes[nivel - 2] : 0;
+  const nextRate = getTarifaTier2(nextAt, periodo);
+  const emoji = nivel === 3 ? "💎" : nivel === 2 ? "🔥" : "⚡";
 
   return {
-    level: 0,
-    label: "Tier 2 · Sin horas",
-    subLabel: "$0/h · el mes no registra horas aprobadas",
-    rate: 0,
-    payment: 0,
-    horas: 0,
-    nextLevelAt: 51,
-    progressPercent: 0,
-    hoursToNext: 51,
-    emoji: "🌱",
+    level: nivel,
+    label: `Tier 2 · Nivel ${nivel}`,
+    subLabel: `$${tarifa.toFixed(2)}/h · sube a $${nextRate.toFixed(2)}/h con ${nextAt}h`,
+    rate: tarifa,
+    payment: pago.pagoTotal,
+    horas,
+    nextLevelAt: nextAt,
+    progressPercent: Math.min(100, ((horas - prevAt) / (nextAt - prevAt)) * 100),
+    hoursToNext: Math.max(0, nextAt - horas),
+    emoji,
+    color: paletaTier2(nivel, visual.gradient),
+  };
+}
+
+function compensacionTier0(horas: number): CompensationInfo {
+  const visual = getVisualLevelColor(horas, false, 0);
+  return {
+    level: 1,
+    label: "Tier 0 · Base",
+    subLabel: `$${TARIFA_BASE.toFixed(2)}/h · tarifa plana`,
+    rate: TARIFA_BASE,
+    payment: horas * TARIFA_BASE,
+    horas,
+    nextLevelAt: null,
+    progressPercent: 100,
+    hoursToNext: 0,
+    emoji: "🤖",
     color: {
-      bg: "bg-slate-50",
-      border: "border-slate-200",
-      text: "text-slate-500",
-      badgeBg: "bg-slate-400",
+      bg: "bg-sky-50",
+      border: "border-sky-200",
+      text: "text-sky-600",
+      badgeBg: "bg-sky-500",
       glow: "",
       gradient: visual.gradient,
     },
@@ -248,18 +333,24 @@ function compensacionTier2(
 /**
  * Detalle de compensación del mes de un miembro.
  *
+ * Tier 0: tarifa plana base.
  * Tier 1: tarifa base (100h), tramo extra por encima de 100h y progreso.
- * Tier 2: tarifa plana del tramo alcanzado y progreso al siguiente umbral.
+ * Tier 2: tarifa única del tramo alcanzado y progreso al siguiente umbral.
  */
-export function getCompensationInfo(member: MiembroSalario | null | undefined): CompensationInfo {
+export function getCompensationInfo(
+  member: MiembroSalario | null | undefined,
+  periodo?: string | null
+): CompensationInfo {
   const horas = getHorasMes(member ?? { horas_aprobadas: null, prev_month: null });
   const enRacha = member?.racha?.enRacha ?? false;
   const tier: MemberTier = member?.tier ?? 1;
 
-  if (tier === 2) return compensacionTier2(horas, enRacha);
+  if (tier === 2) return compensacionTier2(horas, enRacha, periodo);
+  if (tier === 0) return compensacionTier0(horas);
 
-  const pago = calcPago(horas, enRacha, 1);
-  const visual = getVisualLevelColor(horas, enRacha, 1);
+  const pago = calcPago(horas, enRacha, 1, periodo);
+  const visual = getVisualLevelColor(horas, enRacha, 1, periodo);
+  const excedente = getTarifaExcedente(periodo);
 
   const metaAlcanzada = pago.metaAlcanzada;
   const nivel = metaAlcanzada ? 3 : enRacha ? 2 : 1;
@@ -268,9 +359,7 @@ export function getCompensationInfo(member: MiembroSalario | null | undefined): 
     return {
       level: 3,
       label: "Meta alcanzada",
-      // El "$2.50/h desde 100h" va dicho porque este subLabel se lee suelto: sin
-      // el 100h al lado parece la tarifa de la racha, y la racha no la da.
-      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h desde 100h + $${TARIFA_EXCEDENTE.toFixed(4)}/h extra`,
+      subLabel: `$${TARIFA_RACHA.toFixed(2)}/h desde 100h + $${excedente.toFixed(2)}/h extra`,
       rate: pago.tarifaEfectiva,
       payment: pago.pagoTotal,
       horas,
@@ -293,8 +382,6 @@ export function getCompensationInfo(member: MiembroSalario | null | undefined): 
     return {
       level: 2,
       label: "En racha",
-      // La racha no cambia la tarifa: el nivel distingue a quién va bien, pero
-      // el dinero depende solo de las horas del mes (ver utils/tarifas.ts).
       subLabel: `$${TARIFA_BASE.toFixed(2)}/h · sube al llegar a 100h`,
       rate: TARIFA_BASE,
       payment: pago.pagoTotal,

@@ -5,6 +5,11 @@ const TIER_META: Record<
   MemberTier,
   { label: string; className: string; title: string }
 > = {
+  0: {
+    label: "Tier 0",
+    className: "bg-sky-50 text-sky-700 border-sky-200",
+    title: "Miembro Tier 0 (tarifa plana)",
+  },
   1: {
     label: "Tier 1",
     className: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -36,7 +41,7 @@ export default function TierBadge({
   className = "",
   headmountPropio = false,
 }: TierBadgeProps) {
-  const meta = TIER_META[tier === 2 ? 2 : 1];
+  const meta = TIER_META[tier === 2 ? 2 : tier === 0 ? 0 : 1];
   const iconSize = size === "md" ? 12 : 10;
 
   return (

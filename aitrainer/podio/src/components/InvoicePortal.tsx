@@ -33,7 +33,7 @@ interface InvoiceRow {
   binanceId: string;
   amountToBePaid: number;
   horasMes: number;
-  tier: "Tier 1" | "Tier 2";
+  tier: "Tier 0" | "Tier 1" | "Tier 2";
   nombreCompleto: string;
   email: string;
   whatsapp: string;
@@ -138,7 +138,7 @@ export default function InvoicePortal() {
   const invoiceRows = useMemo((): InvoiceRow[] => {
     return members.map((member) => {
       const nombre = member.nombre;
-      const tier = member.tier || 1;
+      const tier = member.tier ?? 1;
       const horasMes = getHorasMes(member);
       const enRacha = false; // Simplificado
 
@@ -175,7 +175,7 @@ export default function InvoicePortal() {
         binanceId: binanceId || `⚠️ FALTA: Agregar binance_id a ${tier === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
         amountToBePaid: Number(pago.pagoTotal.toFixed(2)),
         horasMes: Number(horasMes.toFixed(2)),
-        tier: tier === 2 ? "Tier 2" : "Tier 1",
+        tier: tier === 2 ? "Tier 2" : tier === 0 ? "Tier 0" : "Tier 1",
         nombreCompleto: nombre,
         email: member.email || "",
         whatsapp: whatsapp || `⚠️ FALTA: Agregar whatsapp/telefono a ${tier === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,

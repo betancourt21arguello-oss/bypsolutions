@@ -9,7 +9,7 @@ interface RobotAvatarProps {
   size?: number;
   /** Semanas verdes consecutivas, para el badge motivador. */
   semanasEnRacha?: number;
-  /** Tier del miembro: cambia el umbral de "meta" (100h T1 / 81h T2). */
+  /** Tier del miembro: cambia el umbral de "meta" (100h T1 / 101h T2). */
   tier?: MemberTier;
   /** Baila feliz al ritmo de la música (solo Tier 2). */
   bailando?: boolean;

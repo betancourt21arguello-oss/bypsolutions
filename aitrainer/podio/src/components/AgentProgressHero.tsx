@@ -26,7 +26,7 @@ interface AgentProgressHeroProps {
  *  - Racha semanal: 25h desde el domingo 8:01 pm hasta el domingo 8:00 pm.
  *  - Racha diaria: 5h/día de referencia, promedio y ritmo necesario.
  *  - Verdes: 4 semanas verdes del mes = meta del mes cumplida.
- *  - Desglose del pago: primeras 100h del mes y tramo extra a $3.3344/h.
+ *  - Desglose del pago: primeras 100h del mes y tramo extra a $3.33/h.
  */
 export default function AgentProgressHero({
   member,
@@ -524,7 +524,7 @@ export default function AgentProgressHero({
           <span className={pago.metaAlcanzada ? "text-amber-600" : "text-slate-400"}>
             {tier === 2
               ? `$${pago.tarifaBase.toFixed(2)}/h`
-              : `+$${TARIFA_EXCEDENTE.toFixed(4)}/h extra`}
+              : `+$${TARIFA_EXCEDENTE.toFixed(2)}/h extra`}
           </span>
         </div>
 
@@ -540,16 +540,16 @@ export default function AgentProgressHero({
               </>
             ) : (
               <>
-                Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.50/h de 1 a
-                50h · $3.00/h de 51 a 80h · $3.50/h desde 81h. No es progresivo: al cambiar
-                de tramo se recalcula todo el mes.
+                Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.00/h de 1 a
+                50h · $2.50/h de 51 a 80h · $3.00/h de 81 a 100h · $3.50/h desde 101h. No es
+                progresivo: al cambiar de tramo se recalcula todo el mes.
               </>
             )
           ) : (
             <>
               Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h hasta las 100h del mes · $
               {TARIFA_RACHA.toFixed(2)}/h al alcanzar las 100h · $
-              {TARIFA_EXCEDENTE.toFixed(4)}/h por cada hora por encima de 100h. La
+              {TARIFA_EXCEDENTE.toFixed(2)}/h por cada hora por encima de 100h. La
               racha semanal de 25h es reconocimiento: mantiene la semana en verde y
               el robot encendido, pero no cambia la tarifa.
             </>

@@ -1,14 +1,14 @@
 import { EquipoMember, MemberTier, PagoInfo, ReferralStat, SupervisorStat } from "../types";
 import {
   calcPago,
+  getMetaT2Horas,
+  getT2Cortes,
+  getT2Nivel,
+  getTarifaExcedente,
+  getTarifaTier2,
   META_MENSUAL_HORAS,
-  META_T2_HORAS,
   TARIFA_BASE,
-  TARIFA_EXCEDENTE,
   TARIFA_RACHA,
-  TARIFA_T2_1,
-  TARIFA_T2_2,
-  TARIFA_T2_3,
 } from "./tarifas";
 import { getHorasMes, getHorasMesTier1 } from "./horas";
 import { nombreVisible } from "./nombre";
@@ -21,7 +21,7 @@ import { coincideReferidor } from "./referrals";
 export { getHorasMes, getNetHours, parseHoras } from "./horas";
 
 export interface LightLevel {
-  key: "off" | "racha" | "meta" | "t2_1" | "t2_2" | "t2_3";
+  key: "off" | "racha" | "meta" | "t2_1" | "t2_2" | "t2_3" | "t2_4";
   name: string;
   tag: string;
   rate: number;
@@ -40,13 +40,22 @@ export interface LightLevel {
  * No decide cuánto se cobra: eso lo calcula `calcPago` y depende SOLO de las
  * horas del mes (ver utils/tarifas.ts). Aquí la racha solo cambia el color y
  * la animación.
- *   100h+ del mes  → META ALCANZADA: robot iluminado. $2.50/h + $3.3344/h extra.
+ *   Tier 2: 4 niveles de $2.00/2.50/3.00/3.50 por hora.
+ *   Tier 0: tarifa plana $2.00/h.
+ *   100h+ del mes  → META ALCANZADA: robot iluminado. $2.50/h + $3.33/h extra.
  *   con racha      → RACHA: robot motivadísimo (nunca en reposo), verde.
  *   sin racha      → EN CARGA: bot en reposo. $2.00/h hasta llegar a 100h.
  */
-export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 1): LightLevel {
+export function getNeonLevel(
+  horas: number,
+  enRacha = false,
+  tier: MemberTier = 1,
+  periodo?: string | null
+): LightLevel {
   if (tier === 2) {
-    if (horas <= 0) {
+    const nivel = getT2Nivel(horas, periodo);
+    const tarifa = getTarifaTier2(horas, periodo);
+    if (nivel <= 0) {
       return {
         key: "off",
         name: "SIN HORAS",
@@ -62,28 +71,44 @@ export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 
         badge: "bg-slate-200 text-slate-700",
       };
     }
-    if (horas <= 50) {
+    if (nivel === 4) {
       return {
-        key: "t2_1",
-        name: "TIER 2 · NIVEL 1",
-        tag: `$ ${TARIFA_T2_1.toFixed(2)}/h`,
-        rate: TARIFA_T2_1,
-        hex: "#0284C7",
-        hexSoft: "rgba(2,132,199,0.14)",
-        text: "text-sky-700",
-        border: "border-sky-200",
-        bgSoft: "bg-sky-50",
-        cardBg: "bg-gradient-to-b from-sky-50/80 to-white",
-        barGradient: "from-sky-400 via-blue-400 to-cyan-500",
-        badge: "bg-gradient-to-r from-sky-500 to-blue-500 text-white shadow-sm shadow-sky-200",
+        key: "t2_4",
+        name: "TIER 2 · NIVEL 4",
+        tag: `$ ${tarifa.toFixed(2)}/h · tarifa máxima`,
+        rate: tarifa,
+        hex: "#F59E0B",
+        hexSoft: "rgba(245,158,11,0.18)",
+        text: "text-amber-700",
+        border: "border-amber-200",
+        bgSoft: "bg-amber-50",
+        cardBg: "bg-gradient-to-b from-amber-50/80 to-white",
+        barGradient: "from-amber-400 via-yellow-400 to-orange-400",
+        badge: "bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-200",
       };
     }
-    if (horas <= 80) {
+    if (nivel === 3) {
+      return {
+        key: "t2_3",
+        name: "TIER 2 · NIVEL 3",
+        tag: `$ ${tarifa.toFixed(2)}/h`,
+        rate: tarifa,
+        hex: "#8B5CF6",
+        hexSoft: "rgba(139,92,246,0.16)",
+        text: "text-violet-700",
+        border: "border-violet-200",
+        bgSoft: "bg-violet-50",
+        cardBg: "bg-gradient-to-b from-violet-50/80 to-white",
+        barGradient: "from-violet-400 via-purple-400 to-fuchsia-500",
+        badge: "bg-gradient-to-r from-violet-500 to-purple-500 text-white shadow-sm shadow-violet-200",
+      };
+    }
+    if (nivel === 2) {
       return {
         key: "t2_2",
         name: "TIER 2 · NIVEL 2",
-        tag: `$ ${TARIFA_T2_2.toFixed(2)}/h`,
-        rate: TARIFA_T2_2,
+        tag: `$ ${tarifa.toFixed(2)}/h`,
+        rate: tarifa,
         hex: "#10B981",
         hexSoft: "rgba(16,185,129,0.16)",
         text: "text-emerald-700",
@@ -95,18 +120,35 @@ export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 
       };
     }
     return {
-      key: "t2_3",
-      name: "TIER 2 · NIVEL 3",
-      tag: `$ ${TARIFA_T2_3.toFixed(2)}/h · tarifa máxima`,
-      rate: TARIFA_T2_3,
-      hex: "#F59E0B",
-      hexSoft: "rgba(245,158,11,0.18)",
-      text: "text-amber-700",
-      border: "border-amber-200",
-      bgSoft: "bg-amber-50",
-      cardBg: "bg-gradient-to-b from-amber-50/80 to-white",
-      barGradient: "from-amber-400 via-yellow-400 to-orange-400",
-      badge: "bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-200",
+      key: "t2_1",
+      name: "TIER 2 · NIVEL 1",
+      tag: `$ ${tarifa.toFixed(2)}/h`,
+      rate: tarifa,
+      hex: "#0284C7",
+      hexSoft: "rgba(2,132,199,0.14)",
+      text: "text-sky-700",
+      border: "border-sky-200",
+      bgSoft: "bg-sky-50",
+      cardBg: "bg-gradient-to-b from-sky-50/80 to-white",
+      barGradient: "from-sky-400 via-blue-400 to-cyan-500",
+      badge: "bg-gradient-to-r from-sky-500 to-blue-500 text-white shadow-sm shadow-sky-200",
+    };
+  }
+
+  if (tier === 0) {
+    return {
+      key: "off",
+      name: "TIER 0 · BASE",
+      tag: `Tarifa plana $${TARIFA_BASE.toFixed(2)}/h`,
+      rate: TARIFA_BASE,
+      hex: "#0284C7",
+      hexSoft: "rgba(2,132,199,0.14)",
+      text: "text-sky-700",
+      border: "border-sky-200",
+      bgSoft: "bg-sky-50",
+      cardBg: "bg-gradient-to-b from-sky-50/80 to-white",
+      barGradient: "from-sky-400 via-blue-400 to-cyan-500",
+      badge: "bg-gradient-to-r from-sky-500 to-blue-500 text-white shadow-sm shadow-sky-200",
     };
   }
 
@@ -114,7 +156,7 @@ export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 
     return {
       key: "meta",
       name: "META ALCANZADA",
-      tag: "Matriz iluminada · $2.50/h + $3.3344/h por hora extra",
+      tag: `Matriz iluminada · $${TARIFA_RACHA.toFixed(2)}/h + $${getTarifaExcedente(periodo).toFixed(2)}/h por hora extra`,
       rate: TARIFA_RACHA,
       hex: "#F59E0B",
       hexSoft: "rgba(245,158,11,0.18)",
@@ -164,10 +206,15 @@ export function getNeonLevel(horas: number, enRacha = false, tier: MemberTier = 
 /**
  * Tarifa de las primeras 100h del mes (lo que se muestra como "$X/h"):
  *   $2.50/h al alcanzar la meta de 100h; $2.00/h por debajo, tenga o no racha.
- * Nunca devuelve $2.80: ese tramo quedó eliminado junto con 140h/160h.
+ * En Tier 2 devuelve la tarifa única del tramo alcanzado.
  */
-export function getRate(horas: number, enRacha = false, tier: MemberTier = 1): number {
-  return calcPago(horas, enRacha, tier).tarifaBase;
+export function getRate(
+  horas: number,
+  enRacha = false,
+  tier: MemberTier = 1,
+  periodo?: string | null
+): number {
+  return calcPago(horas, enRacha, tier, periodo).tarifaBase;
 }
 
 /** Pago del mes de un miembro (horas del mes corriente, ya sin prev_month). */
@@ -185,7 +232,8 @@ export function getPago(
         | "pagoOverride"
       >
     | null
-    | undefined
+    | undefined,
+  periodo?: string | null
 ): PagoInfo {
   if (!member) return calcPago(0, false, 1);
   const tier = member.tier ?? 1;
@@ -220,9 +268,9 @@ export function getPago(
       const pagoExcedente = horasExcedente * t2;
       const pagoTotal = pagoBase + pagoExcedente;
       return {
-        ...calcPago(totalHoras, member.racha?.enRacha ?? false, 2),
+        ...calcPago(totalHoras, member.racha?.enRacha ?? false, 2, periodo),
         horas: totalHoras,
-        metaAlcanzada: totalHoras >= META_T2_HORAS,
+        metaAlcanzada: totalHoras >= getMetaT2Horas(periodo),
         tarifaBase: t1,
         horasBase,
         pagoBase,
@@ -239,7 +287,8 @@ export function getPago(
     const pagoResult = calcPago(
       totalHoras,
       member.racha?.enRacha ?? false,
-      2
+      2,
+      periodo
     );
     return {
       ...pagoResult,
@@ -250,7 +299,7 @@ export function getPago(
     };
   }
 
-  return calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier);
+  return calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier, periodo);
 }
 
 /**
@@ -294,20 +343,15 @@ export function getIngresoTotal(
 /**
  * Próximo hito de ingresos a partir de las horas del MES CORRIENTE.
  *
- * Tier 1:
- *   menos de 100h → faltan N horas para encender la meta ($2.50/h); la ganancia
- *                   incluye además la primera hora del tramo extra ($3.3344).
- *   100h o más    → meta alcanzada: sólo queda el tramo extra de $3.3344/h.
- *
- * Tier 2 (tarifa plana por tramo):
- *   <51h  → próximo umbral 51h ($3.00/h).
- *   51-80 → próximo umbral 81h ($3.50/h).
- *   81+   → sin siguiente tramo; la ganancia extra es 0.
+ * Tier 0: tarifa plana, sin siguiente tramo.
+ * Tier 1: meta 100h ($2.50/h) y luego el tramo extra ($3.33/h).
+ * Tier 2: umbrales 51 / 81 / 101 h; cada tramo recalcula el mes completo.
  */
 export function getNextUnlock(
   horasMes: number,
   enRacha = false,
-  tier: MemberTier = 1
+  tier: MemberTier = 1,
+  periodo?: string | null
 ): {
   nextAt: number | null;
   nextRate: number | null;
@@ -316,32 +360,28 @@ export function getNextUnlock(
 } {
   if (tier === 2) {
     const horas = Math.max(0, horasMes);
-    const pagoHoy = calcPago(horas, enRacha, 2);
-    if (horas < 51) {
-      const objetivo = calcPago(51, enRacha, 2);
-      return {
-        nextAt: 51,
-        nextRate: TARIFA_T2_2,
-        faltan: 51 - horas,
-        extraGain: Math.max(0, objetivo.pagoTotal - pagoHoy.pagoTotal),
-      };
+    const pagoHoy = calcPago(horas, enRacha, 2, periodo);
+    const nextAt = getT2Cortes(periodo).find((c) => c > horas) ?? null;
+    if (nextAt == null) {
+      return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
     }
-    if (horas < META_T2_HORAS) {
-      const objetivo = calcPago(META_T2_HORAS, enRacha, 2);
-      return {
-        nextAt: META_T2_HORAS,
-        nextRate: TARIFA_T2_3,
-        faltan: META_T2_HORAS - horas,
-        extraGain: Math.max(0, objetivo.pagoTotal - pagoHoy.pagoTotal),
-      };
-    }
+    const objetivo = calcPago(nextAt, enRacha, 2, periodo);
+    return {
+      nextAt,
+      nextRate: getTarifaTier2(nextAt, periodo),
+      faltan: nextAt - horas,
+      extraGain: Math.max(0, objetivo.pagoTotal - pagoHoy.pagoTotal),
+    };
+  }
+
+  if (tier === 0) {
     return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
   }
 
-  const hoy = calcPago(horasMes, enRacha, 1);
+  const hoy = calcPago(horasMes, enRacha, 1, periodo);
   if (hoy.horas < META_MENSUAL_HORAS) {
     const faltan = META_MENSUAL_HORAS - hoy.horas;
-    const objetivo = calcPago(META_MENSUAL_HORAS + 1, enRacha, 1);
+    const objetivo = calcPago(META_MENSUAL_HORAS + 1, enRacha, 1, periodo);
     return {
       nextAt: META_MENSUAL_HORAS,
       nextRate: TARIFA_RACHA,
@@ -351,7 +391,7 @@ export function getNextUnlock(
   }
   return {
     nextAt: null,
-    nextRate: TARIFA_EXCEDENTE,
+    nextRate: getTarifaExcedente(periodo),
     faltan: 0,
     extraGain: 0,
   };

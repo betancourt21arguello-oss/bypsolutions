@@ -39,7 +39,15 @@ import { mesActivo, mesOverride } from "./utils/periodo";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
-import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "./utils/tarifas";
+import {
+  TARIFA_BASE,
+  TARIFA_EXCEDENTE,
+  TARIFA_RACHA,
+  TARIFA_T2_1,
+  TARIFA_T2_2,
+  TARIFA_T2_3,
+  TARIFA_T2_4,
+} from "./utils/tarifas";
 import { supabase } from "./supabase";
 import { CalidadFicha } from "./types";
 
@@ -1061,13 +1069,17 @@ export default function App() {
             Comunidad ByP • Robot Androide Gamificado • Conectado a Supabase
           </p>
           <p className="text-[10px] font-black text-slate-500">
+            Tier 0 · ${TARIFA_BASE.toFixed(2)}/h plano.
+          </p>
+          <p className="text-[10px] font-black text-slate-500">
             Tier 1 · racha semanal de 25h (cierra domingo 8:00 pm) · $
             {TARIFA_BASE.toFixed(2)}/h hasta 100h del mes · $
             {TARIFA_RACHA.toFixed(2)}/h al alcanzar 100h · $
-            {TARIFA_EXCEDENTE.toFixed(4)}/h por hora extra.
+            {TARIFA_EXCEDENTE.toFixed(2)}/h por hora extra.
           </p>
           <p className="text-[10px] font-black text-slate-500">
-            Tier 2 · $2.50/h de 1 a 50h · $3.00/h de 51 a 80h · $3.50/h desde 81h
+            Tier 2 · ${TARIFA_T2_1.toFixed(2)}/h de 1 a 50h · ${TARIFA_T2_2.toFixed(2)}/h de 51 a 80h · $
+            {TARIFA_T2_3.toFixed(2)}/h de 81 a 100h · ${TARIFA_T2_4.toFixed(2)}/h desde 101h
             (tarifa única sobre el total del mes).
           </p>
           <p className="text-[11px] font-black text-slate-500 mt-1">

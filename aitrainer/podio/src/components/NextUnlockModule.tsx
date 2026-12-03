@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { Unlock, TrendingUp, Rocket } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getNeonLevel, getNextUnlock, getPago, fmt } from "../utils/neon";
-import { calcPago, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+import { calcPago, TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
 import { getTierMeta } from "../utils/tiers";
 
 interface NextUnlockModuleProps {
@@ -16,10 +16,10 @@ const HORIZONTE_HORAS = 140;
  * Próximo desbloqueo.
  *
  * Tier 1: menos de 100h faltan N para la meta ($2.50/h) y luego el tramo extra
- *   de $3.3344/h; con 100h o más solo queda el tramo extra.
- * Tier 2: tramos planos 51h ($3.00/h) y 81h ($3.50/h); al cambiar de tramo se
- *   recalcula TODO el mes, así que la ganancia extra no es "una hora" sino la
- *   diferencia de valorizar el mes completo a la tarifa nueva.
+ *   de $3.33/h; con 100h o más solo queda el tramo extra.
+ * Tier 2: tramos planos 51h ($2.50/h), 81h ($3.00/h) y 101h ($3.50/h); al
+ *   cambiar de tramo se recalcula TODO el mes, así que la ganancia extra no es
+ *   "una hora" sino la diferencia de valorizar el mes completo a la tarifa nueva.
  */
 export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
   const tier = member.tier ?? 1;
@@ -48,7 +48,9 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
             <h3 className="text-sm font-black text-slate-900">Mi Próximo Desbloqueo</h3>
             <p className="text-[11px] text-slate-500 font-medium">
               {tier === 2
-                ? "Tramos Tier 2: 51h y 81h del mes"
+                ? "Tramos Tier 2: 51h, 81h y 101h del mes"
+                : tier === 0
+                ? "Tier 0: tarifa plana, sin tramos"
                 : "Meta del mes de 100h y tramo de horas extra"}
             </p>
           </div>
@@ -92,7 +94,7 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
               <>
                 {" "}y ganas{" "}
                 <span className="text-emerald-600 font-extrabold">+{fmt(unlock.extraGain)}</span>{" "}
-                entre la subida y la primera hora extra a ${TARIFA_EXCEDENTE.toFixed(4)}/h!
+                entre la subida y la primera hora extra a ${TARIFA_EXCEDENTE.toFixed(2)}/h!
               </>
             )}
           </p>
@@ -105,12 +107,19 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
             {pago.tarifaBase.toFixed(2)}/h.
           </p>
         </div>
+      ) : tier === 0 ? (
+        <div className="rounded-2xl border border-sky-300 bg-sky-50 px-4 py-3 flex items-center gap-3">
+          <span className="text-lg">🤖</span>
+          <p className="text-xs font-bold text-sky-900">
+            Tier 0: todas las horas del mes se pagan a ${TARIFA_BASE.toFixed(2)}/h.
+          </p>
+        </div>
       ) : (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-center gap-3">
           <span className="text-lg">👑</span>
           <p className="text-xs font-bold text-amber-900">
             Meta de 100h alcanzada: ${TARIFA_RACHA.toFixed(2)}/h y cada hora por encima de 100h a $
-            {TARIFA_EXCEDENTE.toFixed(4)}/h.
+            {TARIFA_EXCEDENTE.toFixed(2)}/h.
           </p>
         </div>
       )}

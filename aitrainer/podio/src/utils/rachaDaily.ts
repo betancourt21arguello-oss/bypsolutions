@@ -1052,10 +1052,10 @@ export function fraseRacha(
   if (racha.enRacha) {
     const semanas = `${racha.semanasEnRacha} semana${racha.semanasEnRacha === 1 ? "" : "s"}`;
     // La racha NO sube la tarifa: es reconocimiento visual. El premium depende
-    // del tramo del mes, que es distinto en Tier 1 (100h) y Tier 2 (51h/81h).
+    // del tramo del mes, que es distinto en Tier 1 (100h) y Tier 2 (51h/81h/101h).
     const tarifa =
       tier === 2
-        ? "la tarifa Tier 2 se recalcula por tramos (51h y 81h)"
+        ? "la tarifa Tier 2 se recalcula por tramos (51h, 81h y 101h)"
         : "la tarifa sube a $2.50/h al llegar a 100h";
     return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales; la racha pinta la semana en verde y suma al mes, y ${tarifa}.${sufijoQc}`;
   }

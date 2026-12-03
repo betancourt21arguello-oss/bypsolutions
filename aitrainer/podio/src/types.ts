@@ -1,4 +1,4 @@
-export type MemberTier = 1 | 2;
+export type MemberTier = 0 | 1 | 2;
 
 export interface EquipoMember {
   nombre: string;
@@ -191,7 +191,7 @@ export interface SupabaseConfig {
 }
 
 // --- NEW COMPENSATION SYSTEM ---
-export type CompensationLevel = 0 | 1 | 2 | 3;
+export type CompensationLevel = 0 | 1 | 2 | 3 | 4;
 
 export interface CompensationInfo {
   level: CompensationLevel;
@@ -705,7 +705,7 @@ export interface PagoInfo {
   /** Tier con el que se calculo el pago (1 por defecto). */
   tier: MemberTier;
   metaAlcanzada: boolean;
-  /** $/h de las primeras 100h del mes. */
+  /** $/h de las primeras 100h del mes (o tarifa única Tier 2). */
   tarifaBase: number;
   horasBase: number;
   pagoBase: number;

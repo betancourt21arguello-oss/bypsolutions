@@ -10,14 +10,14 @@ interface RobotAvatarProps {
   size?: number;
   /** Semanas verdes consecutivas, para el badge motivador. */
   semanasEnRacha?: number;
-  /** Tier del miembro: cambia el umbral de "meta" (100h T1 / 81h T2). */
+  /** Tier del miembro: cambia el umbral de "meta" (100h T1 / 101h T2). */
   tier?: MemberTier;
 }
 
 /**
  * Robot doméstico SVG con tres estados:
  *  - META 100h+  : androide iluminado, aura dorada, anillo giratorio,
- *                  "⚡ Meta 100h alcanzada" ($2.50/h + $3.3344/h extra).
+ *                  "⚡ Meta 100h alcanzada" ($2.50/h + $3.33/h extra).
  *  - RACHA       : robot motivado (nunca en reposo): aura esmeralda, brasas
  *                  subiendo, rayos, anillo de energía y ojos de racha.
  *                  Reconocimiento visual: aquí la tarifa sigue en $2.00/h.

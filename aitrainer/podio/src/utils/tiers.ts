@@ -1,17 +1,27 @@
 import { EquipoMember, MemberTier } from "../types";
 import { normalizarNombre } from "./racha";
+import { getMetaT2Horas, getT2Cortes } from "./tarifas";
 
 /**
  * Metadatos de cada tier.
  *
- * Tier 1 conserva la meta de 100 h y el tramo extra historico. Tier 2 tiene
- * tres niveles de tarifa plana (1-50 / 51-80 / 81+) y su "meta" es 81 h,
- * porque a partir de ahi ya cobra la tarifa maxima.
+ * Tier 0 no tiene meta (tarifa plana). Tier 1 conserva la meta de 100 h y el
+ * tramo extra. Tier 2 tiene cuatro niveles de tarifa plana (1-50 / 51-80 /
+ * 81-100 / 101+) y su "meta" es 101 h, porque a partir de ahi ya cobra la
+ * tarifa maxima.
  */
-export function getTierMeta(tier: MemberTier = 1) {
-  return tier === 2
-    ? { metaHoras: 81, label: "Tier 2", thresholds: [51, 81] }
-    : { metaHoras: 100, label: "Tier 1", thresholds: [100] };
+export function getTierMeta(tier: MemberTier = 1, periodo?: string | null) {
+  if (tier === 2) {
+    return {
+      metaHoras: getMetaT2Horas(periodo),
+      label: "Tier 2",
+      thresholds: getT2Cortes(periodo),
+    };
+  }
+  if (tier === 0) {
+    return { metaHoras: 100, label: "Tier 0", thresholds: [] as number[] };
+  }
+  return { metaHoras: 100, label: "Tier 1", thresholds: [100] };
 }
 
 /**
@@ -28,9 +38,11 @@ export function getTierMeta(tier: MemberTier = 1) {
  *     misma persona.
  */
 export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
-  const tierDe = (m: EquipoMember): MemberTier => (m.tier === 2 ? 2 : 1);
+  const tierDe = (m: EquipoMember): MemberTier =>
+    m.tier === 2 ? 2 : m.tier === 0 ? 0 : 1;
   const tier1 = members.filter((m) => tierDe(m) === 1);
   const tier2 = members.filter((m) => tierDe(m) === 2);
+  const tier0 = members.filter((m) => tierDe(m) === 0);
 
   const porEmail = new Map<string, EquipoMember>();
   const porNombre = new Map<string, EquipoMember>();
@@ -40,7 +52,7 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
     porNombre.set(normalizarNombre(m.nombre), m);
   }
 
-  const salida: EquipoMember[] = [...tier1];
+  const salida: EquipoMember[] = [...tier1, ...tier0];
   const fusionadas = new Set<EquipoMember>();
 
   for (const t2 of tier2) {
