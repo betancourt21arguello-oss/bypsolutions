@@ -136,14 +136,16 @@ export interface TtapiRejectedClip {
 }
 
 /**
- * Ajuste manual de horas para un agente en un mes determinado.
- * `ajuste_manual_monto` va en HORAS (p. ej. 24), el dinero se calcula por
- * tarifa x horas en el cliente.
+ * Ajuste manual de un agente en un mes determinado.
+ * `ajuste_manual_monto` va en HORAS (p. ej. 24); `ajuste_manual_dolares` va en
+ * DINERO (USD) y se suma directo al pago del mes sin tocar las horas.
+ * Al menos uno de los dos va rellenado (el otro en 0).
  */
 export interface AjusteManual {
   id: string;
   nombre: string;
   ajuste_manual_monto: number; // horas
+  ajuste_manual_dolares: number; // dolares (USD)
   ajuste_manual_concepto: string;
   ajuste_manual_fecha: string; // 'YYYY-MM-DD'
   created_at?: string;

@@ -44,6 +44,7 @@ interface InvoiceRow {
   pagoBase: number;
   pagoExcedente: number;
   ajusteHoras: number;
+  ajusteDolares: number;
   ajusteConcepto: string;
   ajusteMonto: number;
   missingFields: string;
@@ -147,6 +148,7 @@ export default function InvoicePortal() {
       // Ajustes manuales
       const ajuste = ajustesMap.get(normalizarNombre(nombre));
       let ajusteHoras = 0;
+      let ajusteDolares = 0;
       let ajusteConcepto = "";
       let ajusteMonto = 0;
 
@@ -157,9 +159,15 @@ export default function InvoicePortal() {
           return isFinite(n) ? n : 0;
         };
         ajusteHoras = parseHoras(ajuste.ajuste_manual_monto);
+        ajusteDolares = Number(ajuste.ajuste_manual_dolares) || 0;
         ajusteConcepto = ajuste.ajuste_manual_concepto || "";
-        const horasConAjuste = horasMes + ajusteHoras;
-        const pagoAjustado = calcPago(horasConAjuste, enRacha, tier);
+        let pagoAjustado = calcPago(horasMes + ajusteHoras, enRacha, tier);
+        if (ajusteDolares > 0) {
+          pagoAjustado = {
+            ...pagoAjustado,
+            pagoTotal: pagoAjustado.pagoTotal + ajusteDolares,
+          };
+        }
         ajusteMonto = pagoAjustado.pagoTotal - pago.pagoTotal;
         pago = pagoAjustado;
       }
@@ -186,6 +194,7 @@ export default function InvoicePortal() {
         pagoBase: Number(pago.pagoBase.toFixed(2)),
         pagoExcedente: Number(pago.pagoExcedente.toFixed(2)),
         ajusteHoras: Number(ajusteHoras.toFixed(2)),
+        ajusteDolares: Number(ajusteDolares.toFixed(2)),
         ajusteConcepto,
         ajusteMonto: Number(ajusteMonto.toFixed(2)),
         missingFields: [
@@ -315,6 +324,7 @@ export default function InvoicePortal() {
       r.pagoBase,
       r.pagoExcedente,
       r.ajusteHoras,
+      r.ajusteDolares,
       r.ajusteConcepto,
       r.ajusteMonto,
       r.missingFields,

@@ -94,7 +94,12 @@ export function getHorasMes(
     // acumulado histórico que NO se reinicia al cambiar de mes: al empezar
     // diciembre mostraba las ~46h de noviembre de Richard.
     const ttaiHoras = member.horasTier2Api ?? 0;
-    const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
+    const ajuste = member.ajusteManual;
+    // Si el ajuste esta expresado en dolares (ajuste_manual_dolares > 0) no se
+    // suma a las horas: se paga tal cual en getPago(). Solo las ajustes en
+    // horas (ajuste_manual_monto, dolares = 0) aumentan las horas a pagar.
+    const ajusteEsDolares = ajuste?.ajuste_manual_dolares != null && ajuste.ajuste_manual_dolares > 0;
+    const ajusteHoras = ajusteEsDolares ? 0 : (ajuste?.ajuste_manual_monto ?? 0);
 
     return horasAprobadasMes + ttaiHoras + ajusteHoras;
   }

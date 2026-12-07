@@ -217,6 +217,24 @@ export function getRate(
   return calcPago(horas, enRacha, tier, periodo).tarifaBase;
 }
 
+/**
+ * Suma un ajuste manual expresado en dolares al pago ya calculado, sin tocar
+ * las horas ni las tarifas. Solo afecta a pagoTotal y tarifaEfectiva.
+ */
+function aplicarAjusteDolares(
+  pago: PagoInfo,
+  dolares: number,
+  horas: number
+): PagoInfo {
+  if (!dolares || dolares <= 0) return pago;
+  const total = pago.pagoTotal + dolares;
+  return {
+    ...pago,
+    pagoTotal: total,
+    tarifaEfectiva: horas > 0 ? total / horas : 0,
+  };
+}
+
 /** Pago del mes de un miembro (horas del mes corriente, ya sin prev_month). */
 export function getPago(
   member:
@@ -242,6 +260,7 @@ export function getPago(
   const horasTier1 = member.horasTier1 ?? getHorasMesTier1(member);
   const horasTier2 = getHorasMes(member);
   const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
+  const ajusteDolares = member.ajusteManual?.ajuste_manual_dolares ?? 0;
 
   // Miembro Tier 2 (fused o puro): TODAS las horas (equipo_empowerlink +
   // API + ajuste manual) se suman y se pagan a la tarifa Tier 2 según el
@@ -266,7 +285,7 @@ export function getPago(
       const horasExcedente = Math.max(0, totalHoras - horasBase);
       const pagoBase = horasBase * t1;
       const pagoExcedente = horasExcedente * t2;
-      const pagoTotal = pagoBase + pagoExcedente;
+      const pagoTotal = pagoBase + pagoExcedente + ajusteDolares;
       return {
         ...calcPago(totalHoras, member.racha?.enRacha ?? false, 2, periodo),
         horas: totalHoras,
@@ -290,16 +309,23 @@ export function getPago(
       2,
       periodo
     );
-    return {
-      ...pagoResult,
-      horas: totalHoras,
-      horasTier1,
-      pagoTier1: 0,
-      pagoTotal: pagoResult.pagoTotal,
-    };
+    return aplicarAjusteDolares(
+      {
+        ...pagoResult,
+        horas: totalHoras,
+        horasTier1,
+        pagoTier1: 0,
+      },
+      ajusteDolares,
+      totalHoras
+    );
   }
 
-  return calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier, periodo);
+  return aplicarAjusteDolares(
+    calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier, periodo),
+    ajusteDolares,
+    horasTier2 + ajusteHoras
+  );
 }
 
 /**

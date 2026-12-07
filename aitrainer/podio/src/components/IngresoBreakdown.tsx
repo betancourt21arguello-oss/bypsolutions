@@ -78,6 +78,8 @@ export default function IngresoBreakdown({
 
   const esT2 = tier === 2;
   const ajusteHoras = ajusteManual?.ajuste_manual_monto ?? 0;
+  const ajusteDolares = ajusteManual?.ajuste_manual_dolares ?? 0;
+  const ajusteEsDolares = ajusteDolares > 0;
   const ajusteDinero = ajusteHoras > 0 ? ajusteHoras * pago.tarifaBase : 0;
   const tieneExcedente = pago.horasExcedente > 0;
   const primerNombre = nombre.split(" ")[0] || nombre;
@@ -143,14 +145,30 @@ export default function IngresoBreakdown({
             />
           )}
 
-          {ajusteManual && ajusteHoras > 0 && (
-            <Row
-              icon={<Wrench className="w-3.5 h-3.5" />}
-              label={`Ajuste manual · +${ajusteHoras.toFixed(1)} h`}
-              sub={`${ajusteManual.ajuste_manual_concepto || "Ajuste"} · ya incluido en las horas del mes (${fmt(ajusteDinero)} aprox.)`}
-              value="incluido"
-              tone="muted"
-            />
+          {ajusteManual && (ajusteHoras > 0 || ajusteDolares > 0) && (
+            <>
+              {ajusteEsDolares && (
+                <Row
+                  icon={<Wrench className="w-3.5 h-3.5" />}
+                  label={`Ajuste manual · ${fmt(ajusteDolares)}`}
+                  sub={
+                    ajusteManual.ajuste_manual_concepto ||
+                    "Ajuste manual (se suma al pago del mes)"
+                  }
+                  value={`+${fmt(ajusteDolares)}`}
+                  tone="bonus"
+                />
+              )}
+              {ajusteHoras > 0 && !ajusteEsDolares && (
+                <Row
+                  icon={<Wrench className="w-3.5 h-3.5" />}
+                  label={`Ajuste manual · +${ajusteHoras.toFixed(1)} h`}
+                  sub={`${ajusteManual.ajuste_manual_concepto || "Ajuste"} · ya incluido en las horas del mes (${fmt(ajusteDinero)} aprox.)`}
+                  value="incluido"
+                  tone="muted"
+                />
+              )}
+            </>
           )}
 
           {refInfo.count > 0 && (
@@ -188,7 +206,7 @@ export default function IngresoBreakdown({
                 ? "El pago se calcula con una tarifa única según el total de horas del mes."
                 : tier === 0
                 ? "Tier 0: todas las horas se pagan a la tarifa plana base."
-                : "La racha semanal no cambia la tarifa. El ajuste manual suma horas, no un pago aparte."}
+                : "La racha semanal no cambia la tarifa. El ajuste manual se suma al pago del mes (en horas o en dolares segun lo configurado)."}
             </span>
           </div>
         </div>

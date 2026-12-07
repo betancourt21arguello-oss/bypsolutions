@@ -46,6 +46,7 @@ export default function AgentProgressHero({
   // parte del ajuste para mostrarla como desglose propio.
   const ajusteManual: AjusteManual | null = member.ajusteManual ?? null;
   const ajusteHoras = ajusteManual?.ajuste_manual_monto ?? 0;
+  const ajusteDolares = ajusteManual?.ajuste_manual_dolares ?? 0;
   const lvl = getNeonLevel(horas, enRacha, tier);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
@@ -477,11 +478,15 @@ export default function AgentProgressHero({
           )}
         </div>
 
-        {ajusteManual && (
+        {ajusteManual && (ajusteHoras > 0 || ajusteDolares > 0) && (
           <p className="mt-1.5 text-[9.5px] font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
             <CircleDollarSign className="w-3 h-3 shrink-0 mt-px" />
             <span>
-              Ajuste manual: <span className="font-mono font-black">+{ajusteHoras.toFixed(1)}h</span> ·{" "}
+              Ajuste manual:{ajusteDolares > 0 ? (
+                <span className="font-mono font-black"> +{fmt(ajusteDolares)}</span>
+              ) : (
+                <span className="font-mono font-black"> +{ajusteHoras.toFixed(1)}h</span>
+              )} ·{" "}
               <span className="font-mono font-black italic">{ajusteManual.ajuste_manual_concepto}</span>
             </span>
           </p>
