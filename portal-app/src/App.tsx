@@ -102,6 +102,7 @@ import {
   type EstadoPago,
 } from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
+import OnboardingSection from './components/Onboarding/OnboardingSection';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
@@ -115,7 +116,7 @@ const APP_VERSION = '3.9';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'admin';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'onboarding' | 'admin';
 
 interface NavItem {
   id: Section;
@@ -131,7 +132,13 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
-function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
+// Onboarding solo tiene sentido para quien aprueba: supervisor y admin.
+const ONBOARDING_ITEM: NavItem = { id: 'onboarding', label: 'Onboarding', icon: ClipboardList };
+
+function getNavItems(role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
+  if (role === 'supervisor' || role === 'admin') {
+    return [...NAV_ITEMS, ONBOARDING_ITEM];
+  }
   return [...NAV_ITEMS];
 }
 
@@ -852,6 +859,9 @@ export default function App() {
     if (path === '/portal-app/admin' || path === '/portal-app/admin/') {
       setSection('admin');
     }
+    if (path === '/portal-app/onboarding' || path === '/portal-app/onboarding/') {
+      setSection('onboarding');
+    }
   }, []);
 
   const toggleTheme = () => {
@@ -1000,6 +1010,9 @@ export default function App() {
               {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection user={user} />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
+              {section === 'onboarding' && (role === 'supervisor' || role === 'admin') && (
+                <OnboardingSection supervisorId={user.id} />
+              )}
               {section === 'admin' && (role === 'supervisor' || role === 'admin') && <AdminDashboard onBack={() => setSection('dashboard')} />}
             </div>
           </main>
