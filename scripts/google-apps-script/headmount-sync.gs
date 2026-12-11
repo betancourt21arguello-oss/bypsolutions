@@ -1,43 +1,47 @@
 /**
- * Sincronizacion de headmount -> Google Sheets.
+ * Sincronizacion de headmount -> Google Sheets
+ * ============================================================================
  *
- * Lee la vista public.v_headmount_envios de Supabase y escribe:
- *   - hoja 'datos'  : decision = 'enviar' (headmount en comodato)
- *   - hoja 'ventas' : decision = 'vender' (headmount vendido)
+ * Lee public.v_headmount_envios de Supabase y refleja la decision del
+ * supervisor (portal-app > Onboarding > Aprobar) en dos hojas:
  *
- * La decision la marca el supervisor desde el portal (portal-app > Onboarding >
- * Aprobar). Este script solo la refleja: al marcar "Enviar headmount" la
- * persona aparece en 'datos'; al marcar "Vender headmount", en 'ventas';
- * "Ya tiene headmount" no escribe en ninguna hoja.
+ *   - 'datos'  : decision = 'enviar'  (headmount en comodato)
+ *                Incluye la columna "Modo de envio":
+ *                  - Cobro a destino (se paga al recibir)
+ *                  - Envio con gasto pagado (se paga al enviar)
+ *   - 'ventas' : decision = 'vender'  (headmount vendido)
+ *   - 'propio' (ya tiene headmount): NO escribe en ninguna hoja.
  *
- * Configuracion (una sola vez): editar y ejecutar setSecretsOnce().
- * Auto-sync: menu "Sincronizar ahora" > Activar auto-sync (cada 10 min).
+ * La sincronizacion es AUTORITATIVA e idempotente: en cada corrida compara la
+ * hoja contra Supabase y
+ *   - agrega a quien falte,
+ *   - actualiza los datos de quien ya esta (incluye cambio de modo de envio),
+ *   - mueve de hoja si la decision cambio (vender <-> enviar),
+ *   - quita de la hoja a quien ya no corresponde (p. ej. decision Cambiada a
+ *     "propio"), pero SOLO si la fila no tiene datos manuales (guia, estatus,
+ *     tracking...) para no borrar trabajo del equipo.
+ *
+ * Configuracion (una sola vez):
+ *   1. Editar setSecretsOnce() con la URL y la SERVICE_ROLE key y ejecutarlo.
+ *   2. Menu "Sync headmount" > "Activar auto-sync (cada 5 min)".
+ *
+ * Con el auto-sync activado la hoja se actualiza sola; no hay que pulsar nada
+ * despues de aprobar en el portal.
  */
 
 var SHEET_DATOS = 'datos';
 var SHEET_VENTAS = 'ventas';
 
-// Columnas que se llenan desde Supabase (mapeadas por nombre de columna).
-var SUPABASE_COLUMNS = [
-  'full_name',    // Nombre y Apellido
-  'id_number',    // Cedula
-  'whatsapp',     // Telefono
-  'address',      // Direccion General
-  'estado',       // Estado
-  'municipio',    // Municipio
-  'parroquia',    // Parroquia
-  'zoom_office'   // Oficina de retiro ZOOM
-];
+var SHIPPING_LABEL = {
+  cobro_destino: 'Cobro a destino (se paga al recibir)',
+  envio_pagado: 'Envio con gasto pagado (se paga al enviar)'
+};
 
-// 'datos' conserva las columnas manuales de seguimiento del envio.
-var DATOS_HEADERS = [
-  'Nombre y Apellido', 'Cedula', 'Telefono', 'Guia', 'Estatus de pago',
-  'Estatus de entrega', 'Direccion General', 'Estado', 'Municipio',
-  'Parroquia', 'Oficina de retiro ZOOM', 'Link de tracking',
-  'Fecha de Envio', 'Guia PDF'
-];
-
-// Indices (0-based) de cada columna de Supabase dentro de la fila de 'datos'.
+/**
+ * Layout de la hoja 'datos'. `col` = columna de la vista v_headmount_envios.
+ * `col: null` = columna manual (el script NUNCA la sobrescribe ni la borra).
+ * '__shipping' = etiqueta legible de shipping_mode.
+ */
 var DATOS_LAYOUT = [
   { header: 'Nombre y Apellido', col: 'full_name' },
   { header: 'Cedula', col: 'id_number' },
@@ -52,12 +56,8 @@ var DATOS_LAYOUT = [
   { header: 'Oficina de retiro ZOOM', col: 'zoom_office' },
   { header: 'Link de tracking', col: null },
   { header: 'Fecha de Envio', col: null },
-  { header: 'Guia PDF', col: null }
-];
-
-var VENTAS_HEADERS = [
-  'Nombre y Apellido', 'Cedula', 'Telefono', 'Direccion General', 'Estado',
-  'Municipio', 'Parroquia', 'Oficina de retiro ZOOM'
+  { header: 'Guia PDF', col: null },
+  { header: 'Modo de envio', col: '__shipping' }
 ];
 
 var VENTAS_LAYOUT = [
@@ -87,8 +87,8 @@ function notify_(msg) {
   }
 }
 
-/** Lee de la vista las decisiones nuevas de un tipo ('enviar' | 'vender'). */
-function fetchDecisiones_(decision, fromDecidedAt) {
+/** Lee TODAS las decisiones de la vista (paginado). */
+function fetchDecisiones_() {
   var cfg = getProps_();
   if (!cfg.url || !cfg.key) {
     throw new Error(
@@ -96,7 +96,21 @@ function fetchDecisiones_(decision, fromDecidedAt) {
     );
   }
 
-  var select = SUPABASE_COLUMNS.concat(['decided_at']).join(',');
+  var select = [
+    'recruit_id',
+    'decision',
+    'shipping_mode',
+    'decided_at',
+    'full_name',
+    'id_number',
+    'whatsapp',
+    'address',
+    'estado',
+    'municipio',
+    'parroquia',
+    'zoom_office'
+  ].join(',');
+
   var pageSize = 1000;
   var offset = 0;
   var all = [];
@@ -104,16 +118,9 @@ function fetchDecisiones_(decision, fromDecidedAt) {
   while (true) {
     var params =
       '?select=' + encodeURIComponent(select) +
-      '&decision=eq.' + encodeURIComponent(decision) +
       '&order=decided_at.asc' +
       '&limit=' + pageSize +
       '&offset=' + offset;
-
-    if (fromDecidedAt) {
-      // gte (no gt): decided_at se repite si dos personas se aprueban en el
-      // mismo instante; el dedupe por cedula+telefono evita duplicados.
-      params += '&decided_at=gte.' + encodeURIComponent(fromDecidedAt);
-    }
 
     var resp = UrlFetchApp.fetch(cfg.url + '/rest/v1/v_headmount_envios' + params, {
       method: 'get',
@@ -129,7 +136,7 @@ function fetchDecisiones_(decision, fromDecidedAt) {
 
     if (code === 400 && /relation|does not exist|column/i.test(text)) {
       throw new Error(
-        'Falta ejecutar la migración en Supabase ' +
+        'Falta ejecutar la migracion en Supabase ' +
         '(20261212000001_onboarding_headmount.sql). Detalle: ' +
         text.slice(0, 300)
       );
@@ -156,120 +163,140 @@ function normalizeKey_(cedula, telefono) {
   return c + '|' + t;
 }
 
-function ensureSheet_(sheetName, headers) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(sheetName);
-
-  if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
+/** Valor de una celda segun el layout, a partir de una fila de la vista. */
+function valueFor_(item, row) {
+  if (!item.col) return null; // manual: lo conserva el llamante
+  if (item.col === '__shipping') {
+    return SHIPPING_LABEL[row.shipping_mode] || '';
   }
-
-  var headerValues = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
-  if (headerValues[0] !== headers[0]) {
-    sheet
-      .getRange(1, 1, 1, headers.length)
-      .setValues([headers])
-      .setFontWeight('bold');
-    sheet.setFrozenRows(1);
-  }
-
-  return sheet;
-}
-
-/** Sincroniza una hoja con las decisiones de un tipo. */
-function syncSheet_(sheetName, decision, headers, layout, watermarkProperty) {
-  var p = PropertiesService.getScriptProperties();
-  var sheet = ensureSheet_(sheetName, headers);
-  var width = layout.length;
-
-  // 1. Claves ya presentes (cedula + telefono).
-  var lastRow = Math.max(sheet.getLastRow(), 1);
-  var existing = [];
-  if (lastRow > 1) {
-    existing = sheet.getRange(2, 1, lastRow - 1, width).getValues();
-  }
-
-  var seen = {};
-  existing.forEach(function (r) {
-    var k = normalizeKey_(r[1], r[2]);
-    if (k) seen[k] = true;
-  });
-
-  // 2. Fetch de lo nuevo.
-  var watermark = p.getProperty(watermarkProperty) || '';
-  var rows = fetchDecisiones_(decision, watermark || null);
-  if (rows.length === 0) return 0;
-
-  // 3. Mapear y filtrar duplicados.
-  var newRows = [];
-  var maxDecidedAt = watermark;
-
-  rows.forEach(function (r) {
-    if (
-      r.decided_at &&
-      (!maxDecidedAt || String(r.decided_at) > String(maxDecidedAt))
-    ) {
-      maxDecidedAt = String(r.decided_at);
-    }
-
-    var k = normalizeKey_(r.id_number, r.whatsapp);
-    if (k && seen[k]) return; // ya está en la hoja
-    if (k) seen[k] = true;    // evita duplicados dentro del lote
-
-    newRows.push(
-      layout.map(function (item) {
-        if (!item.col) return '';
-        var v = r[item.col];
-        return v === null || v === undefined ? '' : v;
-      })
-    );
-  });
-
-  // 4. Escribir en bloque al final.
-  if (newRows.length > 0) {
-    sheet.getRange(lastRow + 1, 1, newRows.length, width).setValues(newRows);
-  }
-  if (maxDecidedAt) {
-    p.setProperty(watermarkProperty, maxDecidedAt);
-  }
-
-  return newRows.length;
+  var v = row[item.col];
+  return v === null || v === undefined ? '' : v;
 }
 
 function syncRecruits() {
   try {
-    var agregadosDatos = syncSheet_(
-      SHEET_DATOS,
-      'enviar',
-      DATOS_HEADERS,
-      DATOS_LAYOUT,
-      'LAST_SYNC_DATOS_DECIDED_AT'
-    );
-    var agregadosVentas = syncSheet_(
-      SHEET_VENTAS,
-      'vender',
-      VENTAS_HEADERS,
-      VENTAS_LAYOUT,
-      'LAST_SYNC_VENTAS_DECIDED_AT'
-    );
+    var rows = fetchDecisiones_();
+
+    var enviar = rows.filter(function (r) {
+      return r.decision === 'enviar';
+    });
+    var vender = rows.filter(function (r) {
+      return r.decision === 'vender';
+    });
+
+    var datos = syncHoja_(SHEET_DATOS, DATOS_LAYOUT, enviar);
+    var ventas = syncHoja_(SHEET_VENTAS, VENTAS_LAYOUT, vender);
 
     notify_(
-      'Sincronización completada ✅\n' +
-      'Hoja datos: ' + agregadosDatos + ' nuevos.\n' +
-      'Hoja ventas: ' + agregadosVentas + ' nuevos.'
-    );
-    Logger.log(
-      'datos: ' + agregadosDatos + ' nuevos. ventas: ' + agregadosVentas + ' nuevos.'
+      'Sincronizacion completada ✅\n' +
+      'Hoja datos: ' + datos + ' filas.\n' +
+      'Hoja ventas: ' + ventas + ' filas.'
     );
   } catch (err) {
     Logger.log('ERROR: ' + err.message);
-    notify_('Error en la sincronización ❌\n' + err.message);
+    notify_('Error en la sincronizacion ❌\n' + err.message);
     throw err;
   }
 }
 
+/** Wrapper con el ancho real de la hoja para limpiar/reescribir. */
+function syncHoja_(sheetName, layout, expected) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+
+  var width = layout.length;
+  var headerRow = sheet.getRange(1, 1, 1, width).getValues()[0];
+  var headersOk = headerRow.every(function (h, i) {
+    return String(h) === layout[i].header;
+  });
+  if (!headersOk) {
+    sheet.getRange(1, 1, 1, width).setValues([
+      layout.map(function (item) {
+        return item.header;
+      })
+    ]);
+    sheet.getRange(1, 1, 1, width).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+
+  var lastRow = sheet.getLastRow();
+  var lastCol = Math.max(sheet.getLastColumn(), width);
+  var actuales = lastRow > 1
+    ? sheet.getRange(2, 1, lastRow - 1, lastCol).getValues()
+    : [];
+
+  var porClave = {};
+  actuales.forEach(function (row, idx) {
+    var k = normalizeKey_(row[1], row[2]);
+    if (k && porClave[k] === undefined) porClave[k] = idx;
+  });
+
+  var salida = [];
+  var consumidas = {};
+
+  expected.forEach(function (r) {
+    var k = normalizeKey_(r.id_number, r.whatsapp);
+    var previa = null;
+    if (k && porClave[k] !== undefined && !consumidas[k]) {
+      previa = actuales[porClave[k]];
+      consumidas[k] = true;
+    }
+
+    var values = new Array(lastCol);
+    for (var i = 0; i < lastCol; i++) {
+      var item = layout[i];
+      if (item) {
+        if (item.col) {
+          values[i] = valueFor_(item, r);
+        } else {
+          values[i] = previa ? previa[i] : '';
+        }
+      } else {
+        values[i] = previa ? previa[i] : '';
+      }
+    }
+    salida.push(values);
+  });
+
+  actuales.forEach(function (row) {
+    var k = normalizeKey_(row[1], row[2]);
+    if (k && consumidas[k]) return;
+    var tieneManual = false;
+    for (var i = 0; i < lastCol; i++) {
+      var item = layout[i];
+      if (item && item.col) continue; // columna de datos: no cuenta
+      if (String(row[i] || '').trim() !== '') {
+        tieneManual = true;
+        break;
+      }
+    }
+    if (tieneManual) salida.push(row);
+  });
+
+  if (actuales.length > 0) {
+    sheet.getRange(2, 1, actuales.length, lastCol).clearContent();
+  }
+  if (salida.length > 0) {
+    sheet.getRange(2, 1, salida.length, lastCol).setValues(salida);
+  }
+  // Si quedaron filas fisicas vacias al final, se eliminan para que la hoja
+  // quede limpia (los datos ya se reescribieron arriba).
+  if (salida.length < actuales.length && typeof sheet.deleteRows === 'function') {
+    try {
+      sheet.deleteRows(salida.length + 2, actuales.length - salida.length);
+    } catch (e) {
+      Logger.log('No se pudieron borrar filas vacias: ' + e.message);
+    }
+  }
+
+  return salida.length;
+}
+
 /**
- * Ejecutar UNA sola vez con las credenciales reales y despues vaciar.
+ * Ejecutar UNA sola vez con tus credenciales reales.
+ *
+ * IMPORTANTE: usa la service_role key (no la anon). No la compartas ni la
+ * dejes escrita en el repositorio.
  */
 function setSecretsOnce() {
   var p = PropertiesService.getScriptProperties();
@@ -283,36 +310,28 @@ function setSecretsOnce() {
   });
 
   try {
-    SpreadsheetApp.getUi().alert('✅ Credenciales guardadas correctamente. Ya puedes sincronizar.');
+    SpreadsheetApp.getUi().alert(
+      '✅ Credenciales guardadas. Ya puedes usar "Sync headmount" > "Sincronizar ahora".'
+    );
   } catch (e) {
-    Logger.log('✅ Credenciales guardadas correctamente. Ya puedes sincronizar.');
+    Logger.log('✅ Credenciales guardadas.');
   }
-}
-
-/** Limpia los watermarks para volver a sincronizar desde cero (no borra filas). */
-function resetWatermarks() {
-  var p = PropertiesService.getScriptProperties();
-  p.deleteProperty('LAST_SYNC_DATOS_DECIDED_AT');
-  p.deleteProperty('LAST_SYNC_VENTAS_DECIDED_AT');
-  notify_('Watermarks reiniciados. La próxima sincronización relee todo.');
 }
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('🔁 Sincronizar ahora')
+    .createMenu('Sync headmount')
     .addItem('Sincronizar ahora', 'syncRecruits')
     .addSeparator()
-    .addItem('Activar auto-sync (cada 10 min)', 'installTrigger')
+    .addItem('Activar auto-sync (cada 5 min)', 'installTrigger')
     .addItem('Desactivar auto-sync', 'uninstallTrigger')
-    .addSeparator()
-    .addItem('Reiniciar watermarks', 'resetWatermarks')
     .addToUi();
 }
 
 function installTrigger() {
   uninstallTrigger();
-  ScriptApp.newTrigger('syncRecruits').timeBased().everyMinutes(10).create();
-  notify_('Auto-sync activado: se sincronizará cada 10 minutos. 🔁');
+  ScriptApp.newTrigger('syncRecruits').timeBased().everyMinutes(5).create();
+  notify_('Auto-sync activado: la hoja se actualizara sola cada 5 minutos. 🔁');
 }
 
 function uninstallTrigger() {
@@ -322,4 +341,23 @@ function uninstallTrigger() {
     }
   });
   Logger.log('Triggers de syncRecruits eliminados.');
+}
+
+/**
+ * (Opcional) Endpoint para que Supabase avise al instante al marcar una
+ * decision. Si mas adelante se configura un webhook de base de datos que haga
+ * POST a la URL de este script publicado como aplicacion web, la hoja se
+ * actualiza en segundos en vez de esperar el ciclo de 5 minutos.
+ */
+function doPost(e) {
+  try {
+    syncRecruits();
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: String(err && err.message || err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }
