@@ -38,6 +38,7 @@ export default function AgentProgressHero({
   const horas = pago.horas;
   const enRacha = racha?.enRacha ?? false;
   const tier = member.tier ?? 1;
+  const rango = member.tierRango ?? "base";
   const meta = getTierMeta(tier);
   const metaHoras = meta.metaHoras;
 
@@ -156,7 +157,7 @@ export default function AgentProgressHero({
             >
               <Cpu className="w-3 h-3" /> {lvl.name}
             </span>
-            <TierBadge tier={member.tier} size="md" headmountPropio={member.headmount_propio} />
+            <TierBadge tier={member.tier} rango={member.tierRango} size="md" headmountPropio={member.headmount_propio} />
             {refInfo.count > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
                 +{refInfo.count} ref (${refInfo.bonus})
@@ -498,7 +499,13 @@ export default function AgentProgressHero({
       <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-            {tier === 2 ? `Nivel máximo Tier 2 · ${metaHoras}h` : `Meta del mes · ${metaHoras}h`}
+            {tier === 2
+              ? rango === "elite"
+                ? `Tier 2 Elite · conserva con ${metaHoras}h`
+                : rango === "pro"
+                ? `Tier 2 Pro · conserva con ${metaHoras}h`
+                : `Nivel máximo Tier 2 · ${metaHoras}h`
+              : `Meta del mes · ${metaHoras}h`}
           </span>
           <span className={`text-[11px] font-mono font-black ${lvl.text}`}>
             {horas.toFixed(1)}/{metaHoras}h ⚡
@@ -548,6 +555,10 @@ export default function AgentProgressHero({
                 Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.00/h de 1 a
                 50h · $2.50/h de 51 a 80h · $3.00/h de 81 a 100h · $3.50/h desde 101h. No es
                 progresivo: al cambiar de tramo se recalcula todo el mes.
+                {rango === "pro" &&
+                  " Tier 2 Pro: conserva el rango cerrando el mes con 101h; con 115h asciendes a Tier 2 Elite."}
+                {rango === "elite" &&
+                  " Tier 2 Elite: conserva el rango cerrando el mes con 101h o más."}
               </>
             )
           ) : (

@@ -116,7 +116,7 @@ export default function PodiumSpotlight({
             {shortName}
           </span>
           <div className="flex min-w-0 items-center justify-center gap-1">
-            <TierBadge tier={member.tier} headmountPropio={member.headmount_propio} />
+            <TierBadge tier={member.tier} rango={member.tierRango} headmountPropio={member.headmount_propio} />
             <span className="truncate text-[10px] text-slate-400">
               {member.supervisor || "Comunidad ByP"}
             </span>

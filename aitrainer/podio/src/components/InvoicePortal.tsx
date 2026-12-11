@@ -33,7 +33,7 @@ interface InvoiceRow {
   binanceId: string;
   amountToBePaid: number;
   horasMes: number;
-  tier: "Tier 0" | "Tier 1" | "Tier 2";
+  tier: "Tier 0" | "Tier 1" | "Tier 2" | "Tier 2 Pro" | "Tier 2 Elite";
   nombreCompleto: string;
   email: string;
   whatsapp: string;
@@ -114,7 +114,9 @@ export default function InvoicePortal() {
 
   const tier2HorasMap = useMemo(() => {
     const map = new Map<string, string>();
-    members.filter((m) => m.tier === 2).forEach((m) => {
+    // Miembros con registro en equipo_tier2 (tierBase), incluso si el mes
+    // cerraron en Tier 1: sus horas tier2_horas_aprobadas siguen siendo suyas.
+    members.filter((m) => (m.tierBase ?? m.tier) === 2).forEach((m) => {
       if (m.tier2_horas_aprobadas) map.set(m.nombre, m.tier2_horas_aprobadas);
     });
     return map;
@@ -173,21 +175,35 @@ export default function InvoicePortal() {
       }
 
       // Campos derivados
-      const binanceId = member.binance_id || member.binanceId || (member.tier === 2 ? member.tier2_binance_id || member.tier2_binanceId : "") || "";
-      const whatsapp = member.whatsapp || member.telefono || member.phone || (member.tier === 2 ? member.tier2_whatsapp || member.tier2_telefono : "") || "";
-      const tipoContrato = member.tipo_contrato || member.contract_type || (member.flag === "comercial" ? "Comercial" : member.flag === "residencial" ? "Residencial" : "") || (member.tier === 2 ? member.tier2_tipo_contrato || member.tier2_contract_type : "") || "";
+      // Contactos/contrato: se resuelven desde el registro del roster al que
+      // pertenece la persona (tierBase), no desde el tier efectivo del mes —
+      // un Tier 2 Pro/Elite o un Tier 2 degradado conserva sus datos tier2.
+      const tierBase = member.tierBase ?? tier;
+      const binanceId = member.binance_id || member.binanceId || (tierBase === 2 ? member.tier2_binance_id || member.tier2_binanceId : "") || "";
+      const whatsapp = member.whatsapp || member.telefono || member.phone || (tierBase === 2 ? member.tier2_whatsapp || member.tier2_telefono : "") || "";
+      const tipoContrato = member.tipo_contrato || member.contract_type || (member.flag === "comercial" ? "Comercial" : member.flag === "residencial" ? "Residencial" : "") || (tierBase === 2 ? member.tier2_tipo_contrato || member.tier2_contract_type : "") || "";
 
       const hasMissing = !binanceId || !whatsapp || !tipoContrato;
 
+      const rango = member.tierRango ?? "base";
       return {
-        binanceId: binanceId || `⚠️ FALTA: Agregar binance_id a ${tier === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
+        binanceId: binanceId || `⚠️ FALTA: Agregar binance_id a ${tierBase === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
         amountToBePaid: Number(pago.pagoTotal.toFixed(2)),
         horasMes: Number(horasMes.toFixed(2)),
-        tier: tier === 2 ? "Tier 2" : tier === 0 ? "Tier 0" : "Tier 1",
+        tier:
+          tier === 2
+            ? rango === "elite"
+              ? "Tier 2 Elite"
+              : rango === "pro"
+              ? "Tier 2 Pro"
+              : "Tier 2"
+            : tier === 0
+            ? "Tier 0"
+            : "Tier 1",
         nombreCompleto: nombre,
         email: member.email || "",
-        whatsapp: whatsapp || `⚠️ FALTA: Agregar whatsapp/telefono a ${tier === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
-        tipoContrato: tipoContrato || `⚠️ FALTA: Agregar tipo_contrato a ${tier === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
+        whatsapp: whatsapp || `⚠️ FALTA: Agregar whatsapp/telefono a ${tierBase === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
+        tipoContrato: tipoContrato || `⚠️ FALTA: Agregar tipo_contrato a ${tierBase === 2 ? "equipo_tier2" : "equipo_empowerlink"} para "${nombre}"`,
         supervisor: member.supervisor || "—",
         metaAlcanzada: pago.metaAlcanzada,
         tarifaEfectiva: Number(pago.tarifaEfectiva.toFixed(4)),

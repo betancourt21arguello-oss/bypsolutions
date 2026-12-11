@@ -1,4 +1,11 @@
 export type MemberTier = 0 | 1 | 2;
+/**
+ * Rango dentro de la familia Tier 2 para un mes dado (ver utils/tierEstado.ts).
+ *  - "base"  : Tier 2 normal ($2.00/2.50/3.00/3.50 por tramo).
+ *  - "pro"   : ascendió cerrando ≥ 115h estando en Tier 2 (misma tarifa).
+ *  - "elite" : era Pro y cerró ≥ 115h (misma tarifa).
+ */
+export type RangoTier = "base" | "pro" | "elite";
 
 export interface EquipoMember {
   nombre: string;
@@ -9,7 +16,23 @@ export interface EquipoMember {
   updated_at?: string;
   suppervisot_id?: string | null;
   prev_month?: string | null;
+  /**
+   * Tier EFECTIVO del mes activo: el que define la tarifa y el badge. Se
+   * recalcula automáticamente con las horas del mes cerrado (utils/tierEstado.ts)
+   * a partir del roster (`tierBase`) y, cuando existe, de la fila de
+   * podio_tier_mes del mes. Es el campo que leen calcPago/getPago/badges.
+   */
   tier?: MemberTier;
+  /**
+   * Tier del ROSTER en Supabase (get_podio_equipo). Es la fuente de las HORAS
+   * y de los datos de contacto: un agente degradado a Tier 1 sigue contando
+   * sus horas Tier 2 (ya las trabajó), y un ascendido a Tier 2 sigue
+   * contando solo sus horas Tier 1 hasta que tenga datos TTAI.
+   * Igual a `tier` cuando no hubo cambio de mes.
+   */
+  tierBase?: MemberTier;
+  /** Rango Tier 2 del mes activo ("base" | "pro" | "elite"). Solo con tier=2. */
+  tierRango?: RangoTier;
   /** Correo del roster (Tier 2 lo trae; Tier 1 puede venir null). */
   email?: string | null;
   /** Emails adicionales que deben contribuir con datos TTAI a esta misma ficha (varios correos de TTAI → un mismo agente del podio). */
@@ -331,6 +354,23 @@ export interface PodioMesRow {
   mes_cubierto: boolean;
   /** true si alguna fila del mes viene de la RPC de EmpowerLink. */
   verificado?: boolean;
+}
+
+/**
+ * Fila de public.podio_tier_mes vía RPC get_podio_tier_mes(p_desde, p_hasta):
+ * el tier efectivo calculado en la BD para cada mes (cron del día 1).
+ * `nombre` viene tal cual de get_podio_equipo para que el frontend lo
+ * cruce con normalizarNombre() igual que al resto de las fichas.
+ */
+export interface PodioTierMesRow {
+  mes: string; // 'YYYY-MM'
+  nombre: string;
+  tier: MemberTier;
+  rango: RangoTier;
+  /** Horas del mes cerrado con las que se decidió el tier (null si sin datos). */
+  horas_cierre: number | null;
+  con_datos: boolean;
+  calculado_en?: string;
 }
 
 /**
