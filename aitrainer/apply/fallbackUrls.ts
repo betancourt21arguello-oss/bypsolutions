@@ -70,6 +70,37 @@ export const FALLBACK_RECRUITER_URLS: FallbackRecruiterUrl[] = [
 export const DEFAULT_RECRUITER_URL =
   "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA";
 
+/**
+ * Orgs validos para redirigir: los orgs extraidos de tier1Url de esta tabla.
+ * Cualquier org que no este aqui se reemplaza por el default. Nunca se
+ * redirige a un org fuera de esta lista.
+ */
+export const VALID_RECRUITER_ORGS = new Set<string>(
+  FALLBACK_RECRUITER_URLS.map((r) => extractOrg(r.tier1Url)).filter((o): o is string => Boolean(o))
+);
+
+/**
+ * Devuelve la URL de redirect valida para un org: su tier1Url si el org esta
+ * permitido, o DEFAULT_RECRUITER_URL en cualquier otro caso. Nunca lanza.
+ */
+export function getValidRecruiterUrl(org: string | null | undefined): string {
+  if (!org || !VALID_RECRUITER_ORGS.has(org)) return DEFAULT_RECRUITER_URL;
+  const found = FALLBACK_RECRUITER_URLS.find((r) => extractOrg(r.tier1Url) === org);
+  return found ? found.tier1Url : DEFAULT_RECRUITER_URL;
+}
+
+/**
+ * Devuelve true solo si la URL completa es una de las URL de redirect
+ * permitidas (tier1Url, tier2Url o el default).
+ */
+export function isValidRecruiterUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return (
+    url === DEFAULT_RECRUITER_URL ||
+    FALLBACK_RECRUITER_URLS.some((r) => r.tier1Url === url || r.tier2Url === url)
+  );
+}
+
 export function getFallbackRecruiterUrl(alias: string): string | null {
   if (!alias) return null;
   const normalized = alias.trim().toLowerCase();

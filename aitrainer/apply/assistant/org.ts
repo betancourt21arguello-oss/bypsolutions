@@ -27,6 +27,7 @@ import {
   getFallbackRecruiterUrl,
   extractOrg,
   aliasFromQuery,
+  VALID_RECRUITER_ORGS,
 } from "../fallbackUrls";
 
 const RECRUITER_URL_STORAGE_KEY = "byp_apply_recruiter_url";
@@ -50,18 +51,21 @@ export interface OrgResolution {
  * Nunca lanza: en el peor caso devuelve el default.
  */
 export function resolveEmpowerlinkOrg(supabaseUrl: string | null | undefined): OrgResolution {
-  // 1. Supabase manda: si el equipo de recruiters actualizo el Sup_URL, aqui
-  //    es donde llega ese cambio.
+  // 1. Supabase: solo si el org esta en la lista permitida de fallbackUrls.ts.
   const fromSupabase = extractOrg(supabaseUrl);
-  if (fromSupabase) return { org: fromSupabase, source: "supabase" };
+  if (fromSupabase && VALID_RECRUITER_ORGS.has(fromSupabase)) {
+    return { org: fromSupabase, source: "supabase" };
+  }
 
   // 2. Fallback local por alias.
   const fromFallback = extractOrg(getFallbackRecruiterUrl(aliasFromQuery()));
   if (fromFallback) return { org: fromFallback, source: "fallback" };
 
-  // 3. URL cacheada de una visita anterior.
+  // 3. URL cacheada de una visita anterior: solo si el org esta permitido.
   const fromCache = extractOrg(readCachedUrl());
-  if (fromCache) return { org: fromCache, source: "cache" };
+  if (fromCache && VALID_RECRUITER_ORGS.has(fromCache)) {
+    return { org: fromCache, source: "cache" };
+  }
 
   // 4. Ultimo recurso.
   return { org: extractOrg(DEFAULT_RECRUITER_URL) || "EQUIPO-DANIELA", source: "default" };

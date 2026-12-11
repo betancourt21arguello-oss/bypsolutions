@@ -52,6 +52,7 @@ import {
 } from "./paymentInfo";
 import EmpowerAssistant from "./assistant/EmpowerAssistant";
 import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
+import { getValidRecruiterUrl } from "./fallbackUrls";
 
 /**
  * Base del portal suelto de metodo de pago.
@@ -68,23 +69,6 @@ import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
  */
 const PAYMENT_PORTAL_BASE =
   "https://bypsolutionsbpo.com/aitrainer/apply/addpaymentmethod/";
-
-/**
- * La aplicacion web de EmpowerLink: donde el postulante entra con su correo y
- * contigua la capacitacion, el examen y la firma.
- *
- * Es el DESTINO de toda postulacion que llego lejos, sin excepcion:
- *
- *   - la que se acaba de registrar y ya creo su cuenta (pantalla "done");
- *   - la que vuelve con una cedula que ya completo el proceso, y esta en la
- *     etapa de examen (pantalla "portal", la nueva);
- *   - la que se salta el metodo de pago (pantalla suelta de pago).
- *
- * Vive en una constante y no en las tres pantallas porque si alguien la cambia
- * en un sitio y no en los otros dos, el postulante sale del embudo por una
- * puerta y los otros dos lo dejan tirado en una pantalla final sin salida.
- */
-const EMPOWERLINK_APP_URL = "https://app.empowerlinkbpo.com/app";
 
 /**
  * Los ocho pasos que ve el candidato, en orden.
@@ -2650,7 +2634,7 @@ export default function App() {
             */}
             <a
               className="btn btn-primary w-full justify-center"
-              href={EMPOWERLINK_APP_URL}
+              href={getValidRecruiterUrl(org.org)}
               target="_blank"
               rel="noreferrer"
               style={{ textDecoration: "none" }}
@@ -2682,7 +2666,7 @@ export default function App() {
 
             <a
               className="btn btn-primary w-full justify-center"
-              href={EMPOWERLINK_APP_URL}
+              href={getValidRecruiterUrl(org.org)}
               target="_blank"
               rel="noreferrer"
               style={{ textDecoration: "none" }}

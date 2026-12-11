@@ -25,6 +25,7 @@ import { buildPrefillSummary, buildPrefillValues } from "./prefill";
 import { EJEMPLO_CONTRASENA, RESUMEN_REGLAS, explicarErrorPortal, textosDe } from "./portalCoach";
 import { useEmpowerBridge } from "./useEmpowerBridge";
 import { proxyUrlFor, type OrgResolution } from "./org";
+import { getValidRecruiterUrl } from "../fallbackUrls";
 
 /**
  * Pantallas donde el portal esta pidiendo la cuenta: la clave, la politica y el
@@ -302,15 +303,15 @@ export default function EmpowerAssistant({ form, applicationId, org, onDone }: P
           <span className="text-[11px] font-semibold" style={{ color: "var(--text)" }}>
             Formulario de registro
           </span>
-          <a
-            href={`https://app.empowerlinkbpo.com/validacion.html?org=${encodeURIComponent(org.org)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[11px] inline-flex items-center gap-1"
-            style={{ color: "var(--muted)" }}
-          >
-            Abrir aparte <ExternalLink size={11} />
-          </a>
+            <a
+              href={getValidRecruiterUrl(org.org)}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[11px] inline-flex items-center gap-1"
+              style={{ color: "var(--muted)" }}
+            >
+              Abrir aparte <ExternalLink size={11} />
+            </a>
         </div>
         <iframe
           ref={frameRef}
