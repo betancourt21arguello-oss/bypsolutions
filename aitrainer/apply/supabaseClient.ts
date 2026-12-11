@@ -49,7 +49,7 @@ export async function uploadFileToSupabase(
       (error as any).message ||
       (error as any).error_description ||
       JSON.stringify(error);
-    throw new Error(`Upload a bucket "${bucket}" falló (${error.status ?? "?"}): ${detail}`);
+    throw new Error(`Upload a bucket "${bucket}" fallÃ³ (${error.status ?? "?"}): ${detail}`);
   }
   const { data: pub } = supabase.storage.from(bucket).getPublicUrl(path);
   return pub.publicUrl;
@@ -95,20 +95,20 @@ export async function registerAndLogin(
     }
     return { error: error.message };
   }
-  // Cuando la confirmación de email está desactivada, signUp ya inicia la
-  // sesión y devuelve data.session. En ese caso NO hace falta volver a loguear.
+  // Cuando la confirmaciÃ³n de email estÃ¡ desactivada, signUp ya inicia la
+  // sesiÃ³n y devuelve data.session. En ese caso NO hace falta volver a loguear.
   if (data.session) {
     return { userId: data.user?.id };
   }
-  // Fallback: login explícito si signUp no inició sesión automáticamente.
+  // Fallback: login explÃ­cito si signUp no iniciÃ³ sesiÃ³n automÃ¡ticamente.
   const { error: signInError } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
   if (signInError) {
-    // La cuenta existe pero no pudimos iniciar sesión (ej: confirmación de
-    // email requerida o inicio por contraseña desactivado en Supabase).
-    // Devolvemos el error real en lugar de continuar como si fuera anónimo.
+    // La cuenta existe pero no pudimos iniciar sesiÃ³n (ej: confirmaciÃ³n de
+    // email requerida o inicio por contraseÃ±a desactivado en Supabase).
+    // Devolvemos el error real en lugar de continuar como si fuera anÃ³nimo.
     return { error: signInError.message };
   }
   return { userId: data.user?.id };
@@ -149,7 +149,7 @@ export async function saveApplication(
   };
 
   // Usamos el RPC SECURITY DEFINER `submit_application` en lugar de un INSERT
-  // directo: el formulario navega como rol "anon" y RLS bloquearía el INSERT
+  // directo: el formulario navega como rol "anon" y RLS bloquearÃ­a el INSERT
   // en recruits. El RPC se ejecuta como owner de la tabla y no pasa por RLS.
   const { data, error } = await supabase.rpc("submit_application", {
     p_data: record,
@@ -157,7 +157,7 @@ export async function saveApplication(
 
   if (error) throw error;
   if (!data) {
-    throw new Error("El RPC submit_application no devolvió un id de registro.");
+    throw new Error("El RPC submit_application no devolviÃ³ un id de registro.");
   }
   return data as string;
 }
@@ -166,7 +166,7 @@ export async function saveApplication(
  * Crea el recluta inicial en `recruits_sinaprobar` (pool privado del supervisor)
  * cuando hay `referido`, o en `recruits` (pool general) cuando no lo hay.
  *
- * Es el mismo RPC que usa `portal-app/` (migración 00068). Cuando `p_referido`
+ * Es el mismo RPC que usa `portal-app/` (migraciÃ³n 00068). Cuando `p_referido`
  * no es NULL, la fila cae en `recruits_sinaprobar` con estado 'pending' y el
  * reclutador vinculado, para que solo ese supervisor la apruebe o rechace.
  */
@@ -194,7 +194,7 @@ export async function createRecruitInitial(payload: {
 /**
  * Actualiza los datos personales de un recluta. Si el id esta en `recruits`
  * lo actualiza alla; si esta en `recruits_sinaprobar` (pendiente de aprobacion)
- * lo actualiza alla. Es el mismo RPC que usa `portal-app/` (migración 00069).
+ * lo actualiza alla. Es el mismo RPC que usa `portal-app/` (migraciÃ³n 00069).
  */
 export async function updateRecruitPersonalData(
   recruitId: string,
@@ -256,103 +256,6 @@ export async function updateRecruitPersonalData(
   return true;
 }
 
-export interface RegistrationStatus {
-  status: string;
-  accountCreatedAt: string | null;
-  emailSentAt: string | null;
-}
-
-/**
- * Marca la cuenta de EmpowerLink como creada.
- *
- * A diferencia de antes, NO hay worker que lo haga por nosotros: lo llama el
- * navegador cuando el bridge del proxy confirma que registro.html cerro con
- * exito. El RPC es idempotente, asi que recargar la pagina y reenviar el
- * evento no duplica nada.
- *
- * @param id  id de la solicitud (el que devolvio submit_application)
- * @param emailSent  si el portal aviso que se envio el correo de confirmacion
- */
-export async function markEmpowerlinkAccountCreated(
-  id: string,
-  emailSent: boolean
-): Promise<{ accountCreatedAt: string | null; emailSentAt: string | null }> {
-  if (!supabase) throw new Error("Supabase not configured");
-
-  // Mismo motivo que el metodo de pago: si el proxy del candidato se cae justo
-  // aqui, el panel se queda sin saber que la cuenta se creo, y el usuario ya
-  // esta en la pantalla final. Es un update idempotente, asi que reintentar es
-  // seguro.
-  const data = await rpcIdempotente<any>("mark_empowerlink_account_created", {
-    p_id: id,
-    p_email_sent: emailSent,
-  });
-
-  const row = Array.isArray(data) ? data[0] : data;
-  return {
-    accountCreatedAt: row?.account_created_at ?? null,
-    emailSentAt: row?.email_sent_at ?? null,
-  };
-}
-
-/**
- * Actualiza los campos de seguimiento del registro de EmpowerLink en `recruits`.
- *
- * Es un update directo (no RPC) porque las columnas de tracking no las toca
- * ningun RPC existente. Si RLS lo bloquea, la excepcion se propaga y quien llama
- * decide si es fatal o no. `mark_empowerlink_account_created` (el RPC) ya
- * escribe `empowerlink_account_created_at` y `empowerlink_email_sent_at`, así
- * que esta funcion solo rellena los campos de auditoria que el RPC no toca.
- *
- * Todos los parametros son opcionales: solo se envian los que se pasan.
- */
-export async function updateEmpowerlinkRegistration(
-  id: string,
-  payload: {
-    status?: string | null;
-    org?: string | null;
-    error?: string | null;
-    attempts?: number | null;
-    startedAt?: string | null;
-    emailSentAt?: string | null;
-    accountCreatedAt?: string | null;
-  }
-): Promise<boolean> {
-  if (!supabase) return false;
-  const updates: Record<string, any> = {};
-  if (payload.status !== undefined) updates.empowerlink_registration_status = payload.status;
-  if (payload.org !== undefined) updates.empowerlink_registration_org = payload.org;
-  if (payload.error !== undefined) updates.empowerlink_registration_error = payload.error;
-  if (payload.attempts !== undefined) updates.empowerlink_registration_attempts = payload.attempts;
-  if (payload.startedAt !== undefined) updates.empowerlink_registration_started_at = payload.startedAt;
-  if (payload.emailSentAt !== undefined) updates.empowerlink_email_sent_at = payload.emailSentAt;
-  if (payload.accountCreatedAt !== undefined) updates.empowerlink_account_created_at = payload.accountCreatedAt;
-  if (Object.keys(updates).length === 0) return true;
-  const { error } = await supabase.from("recruits").update(updates).eq("id", id);
-  if (error) throw error;
-  return true;
-}
-
-/**
- * @deprecated El registro ya no lo crea un worker en segundo plano, asi que
- * no hay nada que sondear. Se mantiene porque el panel de recruiters puede
- * seguir leyendo el estado; el formulario de apply ya no lo usa.
- */
-export async function getRegistrationStatus(id: string): Promise<RegistrationStatus | null> {
-  if (!supabase) throw new Error("Supabase not configured");
-  const { data, error } = await supabase.rpc("get_empowerlink_registration_status", {
-    p_id: id,
-  });
-  if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) return null;
-  return {
-    status: String(row.registration_status || "pending"),
-    accountCreatedAt: row.account_created_at || null,
-    emailSentAt: row.email_sent_at || null,
-  };
-}
-
 export function validateDeviceModel(model: string): "valid" | "invalid" | "unknown" {
   if (!model) return "unknown";
   const allowed = [
@@ -387,7 +290,7 @@ export function validateDeviceModel(model: string): "valid" | "invalid" | "unkno
 export function checkConnectionType(type: string): boolean {
   if (!type) return false;
   const normalized = type.toLowerCase();
-  return normalized.includes("fibra") && normalized.includes("óptica");
+  return normalized.includes("fibra") && normalized.includes("Ã³ptica");
 }
 
 export async function saveDigitalSignature(blob: Blob): Promise<string> {
@@ -736,19 +639,6 @@ export async function signHeadmountContract(
   return data ?? { ok: false, reason: "unknown" };
 }
 
-export async function updateApplicationStatus(
-  id: string,
-  status: string,
-  reason?: string
-) {
-  if (!supabase) throw new Error("Supabase not configured");
-  const { error } = await supabase
-    .from("recruits")
-    .update({ status, rejection_reason: reason || null })
-    .eq("id", id);
-  if (error) throw error;
-}
-
 // ============================================================================
 // Minute Tier 1 (apply): creacion de cuenta en segundo plano
 // ============================================================================
@@ -836,7 +726,7 @@ export async function invokeTier1Minute(
 }
 
 /**
- * Asocia las credenciales de Minute pendientes (token) con el recruit recién
+ * Asocia las credenciales de Minute pendientes (token) con el recruit reciÃ©n
  * creado. Se llama despues de submit_application.
  */
 export async function associateMinute(
@@ -887,4 +777,57 @@ export async function getMinuteCredentials(
   }
 
   return (data as MinuteCredentials) ?? { ok: false, reason: "sin_respuesta" };
+}
+
+// ============================================================
+// Registro de EmpowerLink via backend (Edge Function)
+// ------------------------------------------------------------
+// El navegador NUNCA habla con el portal ni crea la cuenta: manda el
+// recruit_id y la contrasena a la Edge Function `empowerlink-register`,
+// que llama a /auth/v1/signUp del proyecto de EmpowerLink, guarda la
+// contrasena cifrada en recruit_credentials y marca la fila.
+// ============================================================
+
+export interface RegisterEmpowerlinkResult {
+  ok: boolean;
+  alreadyCreated?: boolean;
+  emailConfirmationRequired?: boolean | null;
+  code?: string;
+  message?: string;
+}
+
+export async function registerEmpowerlinkAccount(payload: {
+  recruitId: string;
+  password: string;
+  org: string;
+}): Promise<RegisterEmpowerlinkResult> {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { ok: false, code: "not_configured", message: "Supabase no está configurado." };
+  }
+  try {
+    const res = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/empowerlink-register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+      },
+      body: JSON.stringify({
+        recruit_id: payload.recruitId,
+        password: payload.password,
+        org: payload.org,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as RegisterEmpowerlinkResult | null;
+    if (!data) {
+      return { ok: false, code: "bad_response", message: "Respuesta inesperada del servidor." };
+    }
+    return data;
+  } catch {
+    return {
+      ok: false,
+      code: "network",
+      message: "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+    };
+  }
 }
