@@ -5,7 +5,7 @@ import { getTierMeta } from "../utils/tiers";
 
 type MiembroSalario = Pick<
   EquipoMember,
-  "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tier2_horas_aprobadas"
+  "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tierRango" | "tier2_horas_aprobadas"
 >;
 
 interface Props {
@@ -30,6 +30,7 @@ export default function CompensationBadge({
 }: Props) {
   const info: CompensationInfo = getCompensationInfo(member);
   const tier = member.tier ?? 1;
+  const rango = member.tierRango ?? "base";
   const meta = getTierMeta(tier);
 
   const sizeClasses = {
@@ -80,7 +81,11 @@ export default function CompensationBadge({
             <div className="flex items-center gap-1.5 mt-1">
               <span className="text-[9px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
                 {tier === 2
-                  ? `NIVEL MÁXIMO · ${meta.metaHoras}h`
+                  ? rango === "elite"
+                    ? `TIER 2 ELITE · META ${meta.metaHoras}h`
+                    : rango === "pro"
+                    ? `TIER 2 PRO · META ${meta.metaHoras}h`
+                    : `NIVEL MÁXIMO · ${meta.metaHoras}h`
                   : tier === 0
                   ? `TARIFA FIJA · $${info.rate.toFixed(2)}/h`
                   : `META ${meta.metaHoras}h ALCANZADA`}

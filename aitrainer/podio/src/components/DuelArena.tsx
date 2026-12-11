@@ -123,7 +123,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-zinc-200">{nombreCorto(memberA.nombre)}</span>
-                    <TierBadge tier={memberA.tier} />
+                    <TierBadge tier={memberA.tier} rango={memberA.tierRango} />
                     {hoursA >= hoursB && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                   </div>
                   <span className="text-[10px] text-zinc-500 font-mono block">Supervisor: {memberA.supervisor || "N/A"}</span>
@@ -192,7 +192,7 @@ export default function DuelArena({ members }: DuelArenaProps) {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-bold text-zinc-200">{nombreCorto(memberB.nombre)}</span>
-                    <TierBadge tier={memberB.tier} />
+                    <TierBadge tier={memberB.tier} rango={memberB.tierRango} />
                     {hoursB >= hoursA && <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                   </div>
                   <span className="text-[10px] text-zinc-500 font-mono block">Supervisor: {memberB.supervisor || "N/A"}</span>

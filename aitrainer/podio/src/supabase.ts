@@ -11,6 +11,7 @@ import {
   PodioMesRow,
   PodioSemanalResumenRow,
   PodioSemanalRow,
+  PodioTierMesRow,
   Recruit,
 } from "./types";
 import { DIAS_HISTORIAL_DAILY } from "./utils/rachaDaily";
@@ -295,6 +296,64 @@ export const fetchAjustesManualesFromSupabase = async (): Promise<AjusteManual[]
     return (data || []) as AjusteManual[];
   } catch (e) {
     console.warn("[podio] no se pudieron cargar los ajustes manuales:", e);
+    return [];
+  }
+};
+
+/**
+ * Ajustes manuales de un mes específico ('YYYY-MM') para el cálculo del tier
+ * efectivo (utils/tierEstado.ts): un ajuste en horas del mes cerrado cuenta
+ * para las 101h de cierre.
+ *
+ * La migración que agrega el parámetro p_mes (supabase/migrations/
+ * 20261211000000_podio_tier_mes.sql) puede no estar aplicada: en ese caso
+ * PostgREST responde error y devolvemos [] (se ignora el ajuste histórico,
+ * que es raro). Sin p_mes la RPC sigue devolviendo el mes corriente.
+ */
+export const fetchAjustesManualesMes = async (mes: string): Promise<AjusteManual[]> => {
+  if (!supabase || !mes) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_ajustes_manuales", {
+      p_mes: mes,
+    });
+    if (error) {
+      // Sin p_mes (migración pendiente) o RPC ausente: no bloquear la carga.
+      return [];
+    }
+    return (data || []) as AjusteManual[];
+  } catch (e) {
+    console.warn("[podio] ajustes manuales del mes", mes, "no disponibles:", e);
+    return [];
+  }
+};
+
+/**
+ * Tier efectivo calculado en la BD para un rango de meses ('YYYY-MM' a
+ * 'YYYY-MM'), fila por mes y persona (public.podio_tier_mes, migración
+ * 20261211000000_podio_tier_mes.sql + cron del día 1).
+ *
+ * Devuelve [] si la migración aún no se aplicó: el podio entonces resuelve el
+ * tier localmente con resolverEstadoMes() y el resultado es el mismo.
+ */
+export const fetchPodioTierMes = async (
+  desde: string,
+  hasta: string
+): Promise<PodioTierMesRow[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_tier_mes", {
+      p_desde: desde,
+      p_hasta: hasta,
+    });
+    if (error) {
+      console.warn("[podio] get_podio_tier_mes no disponible:", error.message);
+      return [];
+    }
+    return (data || []) as PodioTierMesRow[];
+  } catch (e) {
+    console.warn("[podio] no se pudo cargar podio_tier_mes:", e);
     return [];
   }
 };

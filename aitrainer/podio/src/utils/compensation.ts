@@ -4,6 +4,7 @@ import {
   EquipoMember,
   MemberTier,
   RachaInfo,
+  RangoTier,
 } from "../types";
 import { getHorasMes } from "./horas";
 import {
@@ -16,11 +17,12 @@ import {
   META_MENSUAL_HORAS,
   TARIFA_BASE,
   TARIFA_RACHA,
+  UMBRAL_T2_PRO,
 } from "./tarifas";
 
 type MiembroSalario = Pick<
   EquipoMember,
-  "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tier2_horas_aprobadas"
+  "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tierRango" | "tier2_horas_aprobadas"
 >;
 
 /**
@@ -44,8 +46,34 @@ export function getVisualLevelColor(
   horas: number,
   enRacha = false,
   tier: MemberTier = 1,
-  periodo?: string | null
-) {
+  periodo?: string | null,
+  rango: RangoTier = "base"
+): {
+  tier: string;
+  ringColor: string;
+  gradient: string;
+  bgLight: string;
+  textAccent: string;
+  badgeClass: string;
+  iconColor: string;
+} {
+  // Tier 2 Pro / Elite: mismo nivel visual por horas, pero el badge y los
+  // colores identifican el rango alcanzado al cerrar el mes anterior.
+  if (tier === 2 && rango !== "base") {
+    const base = getVisualLevelColor(horas, enRacha, 2, periodo);
+    const elite = rango === "elite";
+    return {
+      ...base,
+      tier: elite ? "Tier 2 Elite" : "Tier 2 Pro",
+      ringColor: elite ? "#F59E0B" : "#D946EF",
+      bgLight: elite ? "bg-amber-50" : "bg-fuchsia-50",
+      textAccent: elite ? "text-amber-700" : "text-fuchsia-600",
+      badgeClass: elite
+        ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-white shadow-sm shadow-amber-200"
+        : "bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white shadow-sm shadow-fuchsia-200",
+      iconColor: elite ? "text-amber-500" : "text-fuchsia-500",
+    };
+  }
   if (tier === 2) {
     const nivel = getT2Nivel(horas, periodo);
     if (nivel >= 4) {
@@ -156,13 +184,32 @@ export function getMotivationalCopy(
   horasAprobadas: number,
   racha: RachaInfo | null | undefined = null,
   tier: MemberTier = 1,
-  periodo?: string | null
+  periodo?: string | null,
+  rango: RangoTier = "base"
 ): string {
   if (tier === 2) {
     const meta = getMetaT2Horas(periodo);
     const cortes = getT2Cortes(periodo);
+    const tarifaMax = getTarifaTier2(meta, periodo);
+    // Rangos Pro / Elite: la meta sigue siendo 101h para conservar el tier;
+    // 115h es el escalón de ascenso a Elite (ver utils/tierEstado.ts).
+    if (rango === "elite") {
+      if (horasAprobadas >= meta) {
+        return `¡Tier 2 Elite! Cierra el mes con ${meta}h o más para conservar el rango 👑 ($${tarifaMax}/h).`;
+      }
+      return `Tier 2 Elite: te faltan ${(meta - horasAprobadas).toFixed(1)}h para conservar el rango (meta ${meta}h). Llevas ${horasAprobadas.toFixed(1)}h del mes.`;
+    }
+    if (rango === "pro") {
+      if (horasAprobadas >= UMBRAL_T2_PRO) {
+        return `¡Tier 2 Pro con ${UMBRAL_T2_PRO}h! Si cierras el mes así, asciendes a Tier 2 Elite 👑 ($${tarifaMax}/h).`;
+      }
+      if (horasAprobadas >= meta) {
+        return `Tier 2 Pro: conservas el rango con ${meta}h; con ${UMBRAL_T2_PRO}h cierras el mes y asciendes a Tier 2 Elite 👑. Llevas ${horasAprobadas.toFixed(1)}h.`;
+      }
+      return `Tier 2 Pro: te faltan ${(meta - horasAprobadas).toFixed(1)}h para conservar el rango (meta ${meta}h). Llevas ${horasAprobadas.toFixed(1)}h del mes.`;
+    }
     if (horasAprobadas >= meta) {
-      return "¡Nivel máximo Tier 2 alcanzado! Cada hora del mes se paga a $3.50/h 👑";
+      return `¡Nivel máximo Tier 2 alcanzado! Cada hora del mes se paga a $${tarifaMax}/h 👑 Con ${UMBRAL_T2_PRO}h cierras el mes como Tier 2 Pro.`;
     }
     const nextAt = cortes.find((c) => c > horasAprobadas) ?? meta;
     const nextRate = getTarifaTier2(nextAt, periodo);
@@ -238,18 +285,21 @@ function paletaTier2(nivel: number, gradient: string) {
 function compensacionTier2(
   horas: number,
   enRacha: boolean,
-  periodo?: string | null
+  periodo?: string | null,
+  rango: RangoTier = "base"
 ): CompensationInfo {
   const pago = calcPago(horas, enRacha, 2, periodo);
-  const visual = getVisualLevelColor(horas, enRacha, 2, periodo);
+  const visual = getVisualLevelColor(horas, enRacha, 2, periodo, rango);
   const tarifa = getTarifaTier2(horas, periodo);
   const meta = getMetaT2Horas(periodo);
   const cortes = getT2Cortes(periodo);
+  const nombreRango =
+    rango === "elite" ? "Tier 2 Elite" : rango === "pro" ? "Tier 2 Pro" : null;
 
   if (horas <= 0) {
     return {
       level: 0,
-      label: "Tier 2 · Sin horas",
+      label: nombreRango ?? "Tier 2 · Sin horas",
       subLabel: "$0/h · el mes no registra horas aprobadas",
       rate: 0,
       payment: 0,
@@ -272,15 +322,20 @@ function compensacionTier2(
   if (horas >= meta) {
     return {
       level: 4,
-      label: "Tier 2 · Nivel 4",
-      subLabel: `$${tarifa.toFixed(2)}/h · tarifa máxima`,
+      label: nombreRango ?? "Tier 2 · Nivel 4",
+      subLabel:
+        rango === "elite"
+          ? `$${tarifa.toFixed(2)}/h · tarifa máxima · conserva con ${meta}h`
+          : rango === "pro"
+          ? `$${tarifa.toFixed(2)}/h · tarifa máxima · ${UMBRAL_T2_PRO}h → Elite`
+          : `$${tarifa.toFixed(2)}/h · tarifa máxima`,
       rate: tarifa,
       payment: pago.pagoTotal,
       horas,
       nextLevelAt: null,
       progressPercent: 100,
       hoursToNext: 0,
-      emoji: "👑",
+      emoji: rango === "elite" ? "👑" : rango === "pro" ? "🏆" : "👑",
       color: paletaTier2(4, visual.gradient),
     };
   }
@@ -293,7 +348,7 @@ function compensacionTier2(
 
   return {
     level: nivel,
-    label: `Tier 2 · Nivel ${nivel}`,
+    label: nombreRango ?? `Tier 2 · Nivel ${nivel}`,
     subLabel: `$${tarifa.toFixed(2)}/h · sube a $${nextRate.toFixed(2)}/h con ${nextAt}h`,
     rate: tarifa,
     payment: pago.pagoTotal,
@@ -344,8 +399,12 @@ export function getCompensationInfo(
   const horas = getHorasMes(member ?? { horas_aprobadas: null, prev_month: null });
   const enRacha = member?.racha?.enRacha ?? false;
   const tier: MemberTier = member?.tier ?? 1;
+  const rango: RangoTier =
+    member?.tierRango === "pro" || member?.tierRango === "elite"
+      ? member.tierRango
+      : "base";
 
-  if (tier === 2) return compensacionTier2(horas, enRacha, periodo);
+  if (tier === 2) return compensacionTier2(horas, enRacha, periodo, rango);
   if (tier === 0) return compensacionTier0(horas);
 
   const pago = calcPago(horas, enRacha, 1, periodo);

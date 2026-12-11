@@ -4,7 +4,8 @@
 //   - La racha semanal de 25h es VISUAL: pinta la semana en verde y el robot en
 //     estado RACHA, pero NO sube la tarifa.
 //   - El único premium es la meta de 100h del mes: $2.50/h.
-//   - Por encima de 100h, $3.3344/h.
+//   - Por encima de 100h, $3.33/h (antes $3.3344; alineado a la spec
+//     2026-12 en utils/tarifas.ts).
 //
 // Estos tests fijan esa frontera porque es donde se gana y se pierde dinero:
 // si alguien reintroduce `enRacha ||` en el cálculo, falla acá y no en un

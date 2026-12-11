@@ -20,16 +20,19 @@ function getConfig() {
 }
 
 // ==================== TARIFAS Y CONSTANTES ====================
-const TARIFA_BASE = 2.0;        // Tier 1: < 100h
-const TARIFA_RACHA = 2.5;       // Tier 1: ≥ 100h (primeras 100h)
-const TARIFA_EXCEDENTE = 3.3344; // Tier 1: > 100h
+// Vigentes desde 2026-12 (spec: aitrainer/podio/src/utils/tarifas.ts).
+const TARIFA_BASE = 2.0;        // Tier 1: 1-99h
+const TARIFA_RACHA = 2.5;       // Tier 1: 100h (las 100h completas se pagan a $2.50)
+const TARIFA_EXCEDENTE = 3.33;  // Tier 1: cada hora después de 100h
 
-const TARIFA_T2_1 = 2.5;  // Tier 2: 1-50h
-const TARIFA_T2_2 = 3.0;  // Tier 2: 51-80h
-const TARIFA_T2_3 = 3.5;  // Tier 2: 81h+
+const TARIFA_T2_1 = 2.0;  // Tier 2: 1-50h
+const TARIFA_T2_2 = 2.5;  // Tier 2: 51-80h
+const TARIFA_T2_3 = 3.0;  // Tier 2: 81-100h
+const TARIFA_T2_4 = 3.5;  // Tier 2: 101h+ (Pro/Elite conservan $3.50/h)
 
 const META_MENSUAL_HORAS = 100; // Tier 1
-const META_T2_HORAS = 81;       // Tier 2
+const META_T2_HORAS = 101;      // Tier 2: retención (cerrar el mes con 101h+)
+const UMBRAL_T2_PRO = 115;      // Tier 2 → Pro/Elite al cerrar el mes (badge)
 
 // ==================== FUNCIÓN PRINCIPAL ====================
 function main() {
@@ -52,9 +55,12 @@ function main() {
     // 3. Obtener ajustes manuales
     const ajustes = fetchAjustesManuales(config);
     console.log(`Ajustes manuales: ${ajustes.length}`);
-    
+
+    // 3b. Tier efectivo del mes (podio_tier_mes; vacío si aún no corre el cron)
+    const tierEfectivoMap = fetchTierEfectivoMes(config);
+
     // 4. Procesar y calcular nómina
-    const nomina = calculateNomina(members, monthlyHours, ajustes);
+    const nomina = calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap);
     console.log(`Nómina calculada para ${nomina.length} personas`);
     
     // 5. Exportar a Google Sheets
@@ -115,6 +121,48 @@ function fetchAjustesManuales(config) {
   checkResponse(response, 'get_podio_ajustes_manuales');
   const data = JSON.parse(response.getContentText());
   return unwrapRpcResult(data, 'get_podio_ajustes_manuales');
+}
+
+/**
+ * Tier EFECTIVO del mes corriente por persona, calculado en Supabase
+ * (migración 20261211000000: podio_tier_mes + cron el día 1). Devuelve
+ * Map<nombre_normalizado, {tier, rango, ...}>. Si la RPC no existe aún o
+ * falla, devuelve Map vacío y el caller cae al tier del roster (member.tier).
+ */
+function fetchTierEfectivoMes(config) {
+  try {
+    const d = new Date();
+    const mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const url = `${config.supabaseUrl}/rest/v1/rpc/get_podio_tier_mes`;
+    const response = UrlFetchApp.fetch(url, {
+      method: 'POST',
+      headers: getHeaders(config),
+      payload: JSON.stringify({ p_desde: mes, p_hasta: mes }),
+      muteHttpExceptions: true
+    });
+    if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+      console.warn(`get_podio_tier_mes HTTP ${response.getResponseCode()}: usando tier del roster. ${response.getContentText()}`);
+      return new Map();
+    }
+    const rows = unwrapRpcResult(JSON.parse(response.getContentText()), 'get_podio_tier_mes');
+    const map = new Map();
+    rows.forEach(r => map.set(normalizarNombre(r.nombre), r));
+    console.log(`Tier efectivo del mes: ${map.size} filas de podio_tier_mes`);
+    return map;
+  } catch (e) {
+    console.warn('fetchTierEfectivoMes falló, usando tier del roster:', e);
+    return new Map();
+  }
+}
+
+/** Normalización espejo de aitrainer/podio/src/utils/racha.ts normalizarNombre. */
+function normalizarNombre(n) {
+  return String(n || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // ==================== HELPERS HTTP ====================
@@ -186,7 +234,8 @@ function getTarifaTier2(horas) {
   if (horas <= 0) return 0;
   if (horas <= 50) return TARIFA_T2_1;
   if (horas <= 80) return TARIFA_T2_2;
-  return TARIFA_T2_3;
+  if (horas <= 100) return TARIFA_T2_3;
+  return TARIFA_T2_4;
 }
 
 function calcPago(horasMes, enRacha, tier) {
@@ -237,7 +286,11 @@ function calcPago(horasMes, enRacha, tier) {
 }
 
 // ==================== LÓGICA PRINCIPAL DE NÓMINA ====================
-function calculateNomina(members, monthlyHours, ajustes) {
+function calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap) {
+  // Map<nombre_norm, fila podio_tier_mes> del mes corriente. Vacío si la RPC
+  // no existe aún → se usa el tier del roster como fallback.
+  tierEfectivoMap = tierEfectivoMap || new Map();
+
   // Crear maps para lookup rápido
   const monthlyHoursMap = new Map();
   monthlyHours.forEach(row => monthlyHoursMap.set(row.nombre, row));
@@ -258,11 +311,20 @@ function calculateNomina(members, monthlyHours, ajustes) {
   
   const nomina = members.map(member => {
     const nombre = member.nombre;
-    const tier = member.tier || 1;
+    // tier del ROSTER (get_podio_equipo): decide la FUENTE de horas y los
+    // campos de contacto (equipo_tier2 vs equipo_empowerlink).
+    const tierRoster = member.tier || 1;
+    // tier EFECTIVO del mes (podio_tier_mes, transiciones automáticas el día 1):
+    // decide la TARIFA y el label. Fallback: tier del roster.
+    const filaTier = tierEfectivoMap.get(normalizarNombre(nombre));
+    const tier = filaTier ? (filaTier.tier === 2 ? 2 : filaTier.tier === 0 ? 0 : 1) : tierRoster;
+    const rango = filaTier && (filaTier.rango === 'pro' || filaTier.rango === 'elite')
+      ? filaTier.rango
+      : 'base';
     const horasMes = getHorasMes(member, monthlyHoursMap, tier2HorasMap);
     const enRacha = rachaMap.get(nombre) || false;
-    
-    // Calcular pago base
+
+    // Calcular pago base (tarifa según el tier efectivo)
     let pago = calcPago(horasMes, enRacha, tier);
     
     // Aplicar ajustes manuales (en horas)
@@ -291,7 +353,17 @@ function calculateNomina(members, monthlyHours, ajustes) {
       binanceId,
       amountToBePaid: Number(pago.pagoTotal.toFixed(2)),
       horasMes: Number(horasMes.toFixed(2)),
-      tier: tier === 2 ? 'Tier 2' : 'Tier 1',
+      tier:
+        tier === 2
+          ? rango === 'elite'
+            ? 'Tier 2 Elite'
+            : rango === 'pro'
+            ? 'Tier 2 Pro'
+            : 'Tier 2'
+          : tier === 0
+          ? 'Tier 0'
+          : 'Tier 1',
+      tierRoster: tierRoster === 2 ? 'Tier 2' : tierRoster === 0 ? 'Tier 0' : 'Tier 1',
       nombreCompleto: member.nombre,
       email: member.email || '',
       whatsapp,
@@ -496,7 +568,8 @@ function previewNomina() {
   const members = fetchEquipoMembers(config);
   const monthlyHours = fetchMonthlyHours(config);
   const ajustes = fetchAjustesManuales(config);
-  const nomina = calculateNomina(members, monthlyHours, ajustes);
+  const tierEfectivoMap = fetchTierEfectivoMes(config);
+  const nomina = calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap);
   console.log('Vista previa nómina:', JSON.stringify(nomina.slice(0, 3), null, 2));
   return nomina;
 }

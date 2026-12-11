@@ -1,5 +1,13 @@
-﻿import { useState, useEffect, Suspense, lazy, useMemo } from "react";
-import { EquipoMember, Recruit, AjusteManual, PodioDiaRow } from "./types";
+import { useState, useEffect, Suspense, lazy, useMemo } from "react";
+import {
+  EquipoMember,
+  Recruit,
+  AjusteManual,
+  PodioDiaRow,
+  PodioMesRow,
+  PodioTierMesRow,
+  MemberTier,
+} from "./types";
 import {
   fetchMembersFromSupabase,
   fetchRecruitsFromSupabase,
@@ -9,6 +17,8 @@ import {
   fetchCalidadFromSupabase,
   cleanupReferrals,
   fetchAjustesManualesFromSupabase,
+  fetchAjustesManualesMes,
+  fetchPodioTierMes,
   fetchTier2DailyPodio,
   fetchTtapiContributorsFromSupabase,
   fetchTtapiRejectedFromSupabase,
@@ -39,6 +49,13 @@ import { mesActivo, mesOverride } from "./utils/periodo";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
+import {
+  cierreMes,
+  resolverEstadoMes,
+  ventanaMeses,
+  type CierreMes,
+  type EstadoTier,
+} from "./utils/tierEstado";
 import {
   TARIFA_BASE,
   TARIFA_EXCEDENTE,
@@ -192,38 +209,85 @@ export default function App() {
           return [] as Recruit[];
         });
 
-      const [liveMembers, liveRecruits, dailyRows, mesRows, semanalRows, calidadRows, ajustesRows, tier2DailyRows, ttaiContributors, ttaiRejected, pagoOverrides] =
-        await Promise.all([
-          fetchMembersFromSupabase(),
-          recruitsPromise,
-          fetchDailyPodio(mesOverride() ? 180 : undefined),
-          fetchPodioMes(mesActivo().mes),
-          fetchPodioSemanal(),
-          fetchCalidadFromSupabase().catch((_err) => {
-            setSupabaseDown(true);
-            return [] as CalidadFicha[];
-          }),
-          fetchAjustesManualesFromSupabase().catch((_err) => {
-            setSupabaseDown(true);
-            return [] as AjusteManual[];
-          }),
-          fetchTier2DailyPodio(mesOverride() ? 180 : undefined).catch((_err) => {
-            console.warn("[podio] Tier 2 daily no disponible:", _err);
-            return [] as PodioDiaRow[];
-          }),
-          fetchTtapiContributorsFromSupabase().catch((_err) => {
-            console.warn("[podio] roster TTAI no disponible:", _err);
-            return new Map();
-          }),
-          fetchTtapiRejectedFromSupabase().catch((_err) => {
-            console.warn("[podio] clips rechazados TTAI no disponibles:", _err);
-            return new Map();
-          }),
-          fetchPagoOverridesFromSupabase().catch((_err) => {
-            console.warn("[podio] overrides de pago no disponibles:", _err);
-            return new Map();
-          }),
-        ]);
+      // -------------------------------------------------------------------------
+      // TIER EFECTIVO DEL MES (cambio automático de tarifa)
+      // -------------------------------------------------------------------------
+      // El tier del roster es estático; para saber el tier del mes activo se
+      // necesitan las horas de los meses cerrados. Se carga la ventana
+      // [M-3, M-2, M-1] (ver utils/tierEstado.ts): con ella se reconstruye el
+      // estado aunque la BD todavía no tenga la fila de podio_tier_mes.
+      const mesAct = mesActivo().mes;
+      const ventana = ventanaMeses(mesAct); // ['M-3','M-2','M-1'] ascendente
+      const [mesM3, mesM2, mesM1] = ventana;
+      // Las filas diarias TTAI deben alcanzar hasta el inicio de la ventana:
+      // la RPC acepta cualquier p_dias (mín. 1); se tope a 400 por prudencia.
+      const diasTier2 = Math.min(
+        400,
+        Math.max(
+          90,
+          Math.ceil((Date.now() - Date.parse(`${mesM3}-01T12:00:00Z`)) / 86400000) + 7
+        )
+      );
+
+      const [
+        liveMembers,
+        liveRecruits,
+        dailyRows,
+        mesRows,
+        semanalRows,
+        calidadRows,
+        ajustesRows,
+        tier2DailyRows,
+        ttaiContributors,
+        ttaiRejected,
+        pagoOverrides,
+        mesRowsM1,
+        mesRowsM2,
+        mesRowsM3,
+        ajustesM1,
+        ajustesM2,
+        ajustesM3,
+        tierMesRows,
+      ] = await Promise.all([
+        fetchMembersFromSupabase(),
+        recruitsPromise,
+        fetchDailyPodio(mesOverride() ? 180 : undefined),
+        fetchPodioMes(mesAct),
+        fetchPodioSemanal(),
+        fetchCalidadFromSupabase().catch((_err) => {
+          setSupabaseDown(true);
+          return [] as CalidadFicha[];
+        }),
+        fetchAjustesManualesFromSupabase().catch((_err) => {
+          setSupabaseDown(true);
+          return [] as AjusteManual[];
+        }),
+        fetchTier2DailyPodio(diasTier2).catch((_err) => {
+          console.warn("[podio] Tier 2 daily no disponible:", _err);
+          return [] as PodioDiaRow[];
+        }),
+        fetchTtapiContributorsFromSupabase().catch((_err) => {
+          console.warn("[podio] roster TTAI no disponible:", _err);
+          return new Map();
+        }),
+        fetchTtapiRejectedFromSupabase().catch((_err) => {
+          console.warn("[podio] clips rechazados TTAI no disponibles:", _err);
+          return new Map();
+        }),
+        fetchPagoOverridesFromSupabase().catch((_err) => {
+          console.warn("[podio] overrides de pago no disponibles:", _err);
+          return new Map();
+        }),
+        // Meses cerrados de la ventana del tier efectivo.
+        fetchPodioMes(mesM1).catch(() => [] as PodioMesRow[]),
+        fetchPodioMes(mesM2).catch(() => [] as PodioMesRow[]),
+        fetchPodioMes(mesM3).catch(() => [] as PodioMesRow[]),
+        fetchAjustesManualesMes(mesM1).catch(() => [] as AjusteManual[]),
+        fetchAjustesManualesMes(mesM2).catch(() => [] as AjusteManual[]),
+        fetchAjustesManualesMes(mesM3).catch(() => [] as AjusteManual[]),
+        // Tier efectivo ya calculado en la BD (migración 20261211000000). [] si no existe.
+        fetchPodioTierMes(mesM3, mesAct).catch(() => [] as PodioTierMesRow[]),
+      ]);
 
       // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
       // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
@@ -419,7 +483,137 @@ export default function App() {
         diasMes: diasMesMap.get(m.nombre) ?? [],
       }));
 
-      const sorted = [...conRacha].sort(
+      // -------------------------------------------------------------------------
+      // TIER EFECTIVO DEL MES: cierre de cada mes de la ventana + fila de la BD
+      // -------------------------------------------------------------------------
+      const idxMesPorNombre = (rows: PodioMesRow[]) => {
+        const map = new Map<string, PodioMesRow>();
+        for (const r of rows || []) {
+          if (!r?.nombre) continue;
+          map.set(normalizarNombre(r.nombre), r);
+        }
+        return map;
+      };
+      const idxAjustesPorNombre = (rows: AjusteManual[]) => {
+        const map = new Map<string, AjusteManual>();
+        for (const a of rows || []) {
+          if (!a?.nombre) continue;
+          const clave = normalizarNombre(a.nombre);
+          const existente = map.get(clave);
+          if (!existente || a.ajuste_manual_fecha >= existente.ajuste_manual_fecha) {
+            map.set(clave, a);
+          }
+        }
+        return map;
+      };
+
+      // Aprobadas TTAI por (mes, persona): deltas diarios ya atribuidos a la
+      // ficha del podio (tier2DailyMapped usa la misma identidad que los miembros).
+      const ttaiPorMes = new Map<string, Map<string, { filas: number; horas: number }>>();
+      for (const r of tier2DailyMapped) {
+        const mes = String(r.fecha || "").slice(0, 7);
+        if (!mes) continue;
+        let porNombre = ttaiPorMes.get(mes);
+        if (!porNombre) {
+          porNombre = new Map();
+          ttaiPorMes.set(mes, porNombre);
+        }
+        const clave = normalizarNombre(r.nombre);
+        const previo = porNombre.get(clave) ?? { filas: 0, horas: 0 };
+        previo.filas += 1;
+        previo.horas += Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+        porNombre.set(clave, previo);
+      }
+
+      const filasMesPorMes = new Map<string, Map<string, PodioMesRow>>([
+        [mesM1, idxMesPorNombre(mesRowsM1)],
+        [mesM2, idxMesPorNombre(mesRowsM2)],
+        [mesM3, idxMesPorNombre(mesRowsM3)],
+      ]);
+      const ajustesPorMes = new Map<string, Map<string, AjusteManual>>([
+        [mesM1, idxAjustesPorNombre(ajustesM1)],
+        [mesM2, idxAjustesPorNombre(ajustesM2)],
+        [mesM3, idxAjustesPorNombre(ajustesM3)],
+      ]);
+
+      // Cierre (horas + si hubo datos) de cada mes de la ventana por persona.
+      const cierresPorMes = new Map<string, Map<string, CierreMes>>();
+      for (const mes of ventana) {
+        const porNombre = new Map<string, CierreMes>();
+        const filasMes = filasMesPorMes.get(mes) ?? new Map<string, PodioMesRow>();
+        const ajustesMes = ajustesPorMes.get(mes) ?? new Map<string, AjusteManual>();
+        const ttaiMes =
+          ttaiPorMes.get(mes) ?? new Map<string, { filas: number; horas: number }>();
+        const claves = new Set<string>([
+          ...filasMes.keys(),
+          ...ajustesMes.keys(),
+          ...ttaiMes.keys(),
+        ]);
+        for (const clave of claves) {
+          const fila = filasMes.get(clave);
+          const tt = ttaiMes.get(clave);
+          const aj = ajustesMes.get(clave);
+          const ajusteEnDolares = aj != null && (aj.ajuste_manual_dolares ?? 0) > 0;
+          porNombre.set(
+            clave,
+            cierreMes({
+              hayFilaMes: fila != null,
+              horasAprobadasMes: fila?.horas_aprobadas_mes ?? null,
+              ttaiFilas: tt?.filas ?? 0,
+              ttaiHoras: tt?.horas ?? 0,
+              hayAjuste: aj != null,
+              ajusteHoras:
+                aj != null && !ajusteEnDolares ? (aj.ajuste_manual_monto ?? 0) : 0,
+            })
+          );
+        }
+        cierresPorMes.set(mes, porNombre);
+      }
+
+      // Filas ya calculadas en la BD (public.podio_tier_mes) por (mes, persona).
+      const tierDbPorMes = new Map<string, Map<string, EstadoTier>>();
+      for (const fila of tierMesRows || []) {
+        const mes = String(fila?.mes || "");
+        if (!mes || !fila?.nombre) continue;
+        let porNombre = tierDbPorMes.get(mes);
+        if (!porNombre) {
+          porNombre = new Map();
+          tierDbPorMes.set(mes, porNombre);
+        }
+        porNombre.set(normalizarNombre(fila.nombre), {
+          tier: (fila.tier === 2 ? 2 : fila.tier === 0 ? 0 : 1) as MemberTier,
+          rango: fila.rango === "pro" || fila.rango === "elite" ? fila.rango : "base",
+        });
+      }
+
+      // Se resuelve el tier de cada ficha: la BD manda (es la misma que usa la
+      // nómina); sin fila se camina la ventana local. tierBase conserva el
+      // tier del roster para la fuente de HORAS y los datos de contacto.
+      const conTier = conRacha.map((m) => {
+        const roster = (m.tier ?? 1) as MemberTier;
+        const clave = normalizarNombre(m.nombre);
+        const filasDb = new Map<string, EstadoTier>();
+        const filaActiva = tierDbPorMes.get(mesAct)?.get(clave);
+        if (filaActiva) filasDb.set(mesAct, filaActiva);
+        for (const mes of ventana) {
+          const fila = tierDbPorMes.get(mes)?.get(clave);
+          if (fila) filasDb.set(mes, fila);
+        }
+        const cierres = ventana.map(
+          (mes) =>
+            cierresPorMes.get(mes)?.get(clave) ?? ({ conDatos: false, horas: 0 } as CierreMes)
+        );
+        const estado = resolverEstadoMes({
+          mesActivo: mesAct,
+          rosterTier: roster,
+          filasDb,
+          cierres,
+          ventana,
+        });
+        return { ...m, tierBase: roster, tier: estado.tier, tierRango: estado.rango };
+      });
+
+      const sorted = [...conTier].sort(
         (a, b) => getIngresoTotal(b, refStats) - getIngresoTotal(a, refStats)
       );
 
