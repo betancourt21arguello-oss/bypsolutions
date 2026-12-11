@@ -9,7 +9,7 @@ export interface PagoResult {
 
 const BASE_RATE = 2.00;
 const RACHA_RATE = 2.50;
-const EXTRA_RATE = 3.3344;
+const EXTRA_RATE = 3.33;
 const META_HOURS = 100;
 
 export function calcPago(totalHours: number, _enRacha: boolean): PagoResult {

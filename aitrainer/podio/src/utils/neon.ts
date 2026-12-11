@@ -245,6 +245,7 @@ export function getPago(
         | "racha"
         | "ajusteManual"
         | "tier"
+        | "tierBase"
         | "tier2_horas_aprobadas"
         | "horasTier1"
         | "pagoOverride"
@@ -254,22 +255,29 @@ export function getPago(
   periodo?: string | null
 ): PagoInfo {
   if (!member) return calcPago(0, false, 1);
+  // tier = tier EFECTIVO del mes: define la TARIFA y se recalcula solo al
+  // cambiar de mes con las horas del mes cerrado (utils/tierEstado.ts).
   const tier = member.tier ?? 1;
+  // tierBase = tier del ROSTER: define la FUENTE de horas. Un degradado a
+  // Tier 1 sigue contando sus horas Tier 2 (ya las trabajó) y un ascendido
+  // a Tier 2 sigue contando sus horas Tier 1 hasta tener datos TTAI.
+  const tierBase = member.tierBase ?? tier;
   // Horas de Tier 1: usar valor adjuntado desde App.tsx (calculado desde
   // dailyRows filtradas por fuente tier_1), con respaldo a getHorasMesTier1().
   const horasTier1 = member.horasTier1 ?? getHorasMesTier1(member);
-  const horasTier2 = getHorasMes(member);
+  const horasMes = getHorasMes(member);
   const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
   const ajusteDolares = member.ajusteManual?.ajuste_manual_dolares ?? 0;
+  // getHorasMes YA suma el ajuste en horas cuando tierBase === 2 (esa rama lo
+  // incluye); en la rama Tier 1 no, así que se suma aquí. Así no se duplica
+  // el ajuste cuando el tier efectivo y el del roster no coinciden.
+  const horasPagables = tierBase === 2 ? horasMes : horasMes + ajusteHoras;
 
   // Miembro Tier 2 (fused o puro): TODAS las horas (equipo_empowerlink +
-  // API + ajuste manual) se suman y se pagan a la tarifa Tier 2 según el
-  // tramo alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
-  // horasTier2 (de getHorasMes) YA INCLUYE horasTier1 y ajusteHoras, por
-  // no sumarlas de nuevo.
-  // FIX 2026-11-19: Removed double-count of ajusteHoras (already in horasTier2)
+  // API + ajuste manual) se pagan a la tarifa Tier 2 según el tramo
+  // alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
   if (tier === 2) {
-    const totalHoras = horasTier2;
+    const totalHoras = horasPagables;
     const override = member.pagoOverride;
     if (
       override &&
@@ -322,9 +330,9 @@ export function getPago(
   }
 
   return aplicarAjusteDolares(
-    calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier, periodo),
+    calcPago(horasPagables, member.racha?.enRacha ?? false, tier, periodo),
     ajusteDolares,
-    horasTier2 + ajusteHoras
+    horasPagables
   );
 }
 

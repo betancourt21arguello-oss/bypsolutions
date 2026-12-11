@@ -111,7 +111,7 @@ export default function HallOfFame({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 text-sm font-black text-slate-900">
               <span className="truncate">{nombreCorto(leader.member.nombre)}</span>
-              <TierBadge tier={leader.member.tier} headmountPropio={leader.member.headmount_propio} />
+              <TierBadge tier={leader.member.tier} rango={leader.member.tierRango} headmountPropio={leader.member.headmount_propio} />
             </div>
             <div className="text-xs text-slate-500">
               Célula {leader.member.supervisor || "Comunidad ByP"} · #1 en Ingresos
@@ -215,7 +215,7 @@ export default function HallOfFame({
                     }`}
                   >
                     {nombreCorto(item.member.nombre)}{" "}
-                    <TierBadge tier={item.member.tier} headmountPropio={item.member.headmount_propio} className="ml-0.5" />
+                    <TierBadge tier={item.member.tier} rango={item.member.tierRango} headmountPropio={item.member.headmount_propio} className="ml-0.5" />
                     {isMe && (
                       <span className="text-[9.5px] font-black text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded-full ml-1">
                         TÚ

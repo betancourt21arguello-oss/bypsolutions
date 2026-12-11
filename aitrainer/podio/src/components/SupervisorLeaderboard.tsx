@@ -104,7 +104,7 @@ export default function SupervisorLeaderboard({ members }: SupervisorLeaderboard
                           <div className="flex items-center gap-2.5">
                             <span className="text-[10px] font-mono text-slate-400 font-bold">#{mIdx + 1}</span>
                             <div>
-                              <span className="text-[12px] font-semibold text-slate-800 flex items-center gap-1">{nombreCorto(member.nombre)}<TierBadge tier={member.tier} /></span>
+                              <span className="text-[12px] font-semibold text-slate-800 flex items-center gap-1">{nombreCorto(member.nombre)}<TierBadge tier={member.tier} rango={member.tierRango} /></span>
                               <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border mt-0.5 inline-block ${comp.color.badgeBg} ${comp.color.border} ${comp.color.text}`}>{comp.emoji} {comp.label} • {formatCurrency(comp.payment)}</span>
                             </div>
                           </div>

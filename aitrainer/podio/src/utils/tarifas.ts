@@ -18,6 +18,10 @@ import { mesActivo } from "./periodo";
  *     81–100 h ........................... $3.00/h  (pago = horas × 3.00)
  *     101+ h ............................. $3.50/h  (pago = horas × 3.50)
  *
+ * Los rangos Tier 2 Pro / Tier 2 Elite NO cambian la tarifa: siguen en el
+ * tramo 101+ ($3.50/h). Son reconocimiento y se calculan con las horas del
+ * mes CERRADO en utils/tierEstado.ts (ascensos a UMBRAL_T2_PRO = 115h).
+ *
  * Las tarifas nuevas aplican a los meses 'YYYY-MM' >= 2026-12. El archivo de
  * meses anteriores (p. ej. ?noviembre2026) sigue calculando con la tabla vieja.
  */
@@ -38,6 +42,12 @@ export const TARIFA_T2_4 = 3.5; // 101+ h
 export const META_MENSUAL_HORAS = 100;
 /** Meta Tier 2 vigente: 101 h (ahí se alcanza la tarifa máxima). */
 export const META_T2_HORAS = 101;
+/**
+ * Horas del mes cerrado para ascender dentro de la familia Tier 2:
+ *   Tier 2 → Tier 2 Pro y Tier 2 Pro → Tier 2 Elite al llegar a 115 h.
+ * La tarifa NO cambia: Pro/Elite siguen a $3.50/h (tramo 101+).
+ */
+export const UMBRAL_T2_PRO = 115;
 
 /** Tabla vieja (antes de 2026-12), conservada para el archivo de meses. */
 const TARIFA_EXCEDENTE_LEGACY = 3.3344;

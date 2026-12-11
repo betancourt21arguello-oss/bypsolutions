@@ -2,7 +2,13 @@ import { motion } from "framer-motion";
 import { Unlock, TrendingUp, Rocket } from "lucide-react";
 import { EquipoMember } from "../types";
 import { getNeonLevel, getNextUnlock, getPago, fmt } from "../utils/neon";
-import { calcPago, TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+import {
+  calcPago,
+  TARIFA_BASE,
+  TARIFA_EXCEDENTE,
+  TARIFA_RACHA,
+  UMBRAL_T2_PRO,
+} from "../utils/tarifas";
 import { getTierMeta } from "../utils/tiers";
 
 interface NextUnlockModuleProps {
@@ -23,6 +29,7 @@ const HORIZONTE_HORAS = 140;
  */
 export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
   const tier = member.tier ?? 1;
+  const rango = member.tierRango ?? "base";
   const meta = getTierMeta(tier);
   const pago = getPago(member);
   const enRacha = pago.enRacha;
@@ -103,8 +110,13 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-center gap-3">
           <span className="text-lg">👑</span>
           <p className="text-xs font-bold text-amber-900">
-            Nivel máximo Tier 2 alcanzado: cada hora del mes se paga a $
-            {pago.tarifaBase.toFixed(2)}/h.
+            {rango === "elite"
+              ? `Tier 2 Elite: cierra el mes con ${meta.metaHoras}h o más para conservar el rango. Cada hora se paga a $${pago.tarifaBase.toFixed(2)}/h.`
+              : rango === "pro"
+              ? `Tier 2 Pro: meta de ${meta.metaHoras}h cubierta. Con ${UMBRAL_T2_PRO}h del mes cierras y asciendes a Tier 2 Elite.`
+              : `Nivel máximo Tier 2 alcanzado: cada hora del mes se paga a $${pago.tarifaBase.toFixed(
+                  2
+                )}/h. Con ${UMBRAL_T2_PRO}h del mes cierras como Tier 2 Pro.`}
           </p>
         </div>
       ) : tier === 0 ? (
