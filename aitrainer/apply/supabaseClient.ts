@@ -49,7 +49,7 @@ export async function uploadFileToSupabase(
       (error as any).message ||
       (error as any).error_description ||
       JSON.stringify(error);
-    throw new Error(`Upload a bucket "${bucket}" fallÃ³ (${error.status ?? "?"}): ${detail}`);
+    throw new Error(`Upload a bucket "${bucket}" falló (${error.status ?? "?"}): ${detail}`);
   }
   const { data: pub } = supabase.storage.from(bucket).getPublicUrl(path);
   return pub.publicUrl;
@@ -95,20 +95,20 @@ export async function registerAndLogin(
     }
     return { error: error.message };
   }
-  // Cuando la confirmaciÃ³n de email estÃ¡ desactivada, signUp ya inicia la
-  // sesiÃ³n y devuelve data.session. En ese caso NO hace falta volver a loguear.
+  // Cuando la confirmación de email está desactivada, signUp ya inicia la
+  // sesión y devuelve data.session. En ese caso NO hace falta volver a loguear.
   if (data.session) {
     return { userId: data.user?.id };
   }
-  // Fallback: login explÃ­cito si signUp no iniciÃ³ sesiÃ³n automÃ¡ticamente.
+  // Fallback: login explícito si signUp no inició sesión automáticamente.
   const { error: signInError } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
   if (signInError) {
-    // La cuenta existe pero no pudimos iniciar sesiÃ³n (ej: confirmaciÃ³n de
-    // email requerida o inicio por contraseÃ±a desactivado en Supabase).
-    // Devolvemos el error real en lugar de continuar como si fuera anÃ³nimo.
+    // La cuenta existe pero no pudimos iniciar sesión (ej: confirmación de
+    // email requerida o inicio por contraseña desactivado en Supabase).
+    // Devolvemos el error real en lugar de continuar como si fuera anónimo.
     return { error: signInError.message };
   }
   return { userId: data.user?.id };
@@ -149,7 +149,7 @@ export async function saveApplication(
   };
 
   // Usamos el RPC SECURITY DEFINER `submit_application` en lugar de un INSERT
-  // directo: el formulario navega como rol "anon" y RLS bloquearÃ­a el INSERT
+  // directo: el formulario navega como rol "anon" y RLS bloquearía el INSERT
   // en recruits. El RPC se ejecuta como owner de la tabla y no pasa por RLS.
   const { data, error } = await supabase.rpc("submit_application", {
     p_data: record,
@@ -157,7 +157,7 @@ export async function saveApplication(
 
   if (error) throw error;
   if (!data) {
-    throw new Error("El RPC submit_application no devolviÃ³ un id de registro.");
+    throw new Error("El RPC submit_application no devolvió un id de registro.");
   }
   return data as string;
 }
@@ -166,7 +166,7 @@ export async function saveApplication(
  * Crea el recluta inicial en `recruits_sinaprobar` (pool privado del supervisor)
  * cuando hay `referido`, o en `recruits` (pool general) cuando no lo hay.
  *
- * Es el mismo RPC que usa `portal-app/` (migraciÃ³n 00068). Cuando `p_referido`
+ * Es el mismo RPC que usa `portal-app/` (migración 00068). Cuando `p_referido`
  * no es NULL, la fila cae en `recruits_sinaprobar` con estado 'pending' y el
  * reclutador vinculado, para que solo ese supervisor la apruebe o rechace.
  */
@@ -194,7 +194,7 @@ export async function createRecruitInitial(payload: {
 /**
  * Actualiza los datos personales de un recluta. Si el id esta en `recruits`
  * lo actualiza alla; si esta en `recruits_sinaprobar` (pendiente de aprobacion)
- * lo actualiza alla. Es el mismo RPC que usa `portal-app/` (migraciÃ³n 00069).
+ * lo actualiza alla. Es el mismo RPC que usa `portal-app/` (migración 00069).
  */
 export async function updateRecruitPersonalData(
   recruitId: string,
@@ -290,7 +290,7 @@ export function validateDeviceModel(model: string): "valid" | "invalid" | "unkno
 export function checkConnectionType(type: string): boolean {
   if (!type) return false;
   const normalized = type.toLowerCase();
-  return normalized.includes("fibra") && normalized.includes("Ã³ptica");
+  return normalized.includes("fibra") && normalized.includes("óptica");
 }
 
 export async function saveDigitalSignature(blob: Blob): Promise<string> {
@@ -726,7 +726,7 @@ export async function invokeTier1Minute(
 }
 
 /**
- * Asocia las credenciales de Minute pendientes (token) con el recruit reciÃ©n
+ * Asocia las credenciales de Minute pendientes (token) con el recruit recién
  * creado. Se llama despues de submit_application.
  */
 export async function associateMinute(

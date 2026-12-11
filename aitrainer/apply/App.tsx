@@ -109,53 +109,53 @@ const TOTAL_STEPS = 8;
  *
  * Los pasos 0 y 1 se consultan contra el servidor, y cuando responden hay que
  * darle tiempo a la persona a leer el resultado. Saltar de inmediato hace que
- * el mensaje "ya estÃ¡s registrado" o "esa cÃ©dula ya terminÃ³" no llegue a verse
- * nunca, y en el caso del cruce es peor: el avance automÃ¡tico se pierde y la
+ * el mensaje "ya estás registrado" o "esa cédula ya terminó" no llegue a verse
+ * nunca, y en el caso del cruce es peor: el avance automático se pierde y la
  * persona cree que si pudo pasar.
  *
- * Suficiente para leer una linea, corto para que no se sienta un tirÃ³n.
+ * Suficiente para leer una linea, corto para que no se sienta un tirón.
  */
 const AUTO_ADVANCE_MS = 1400;
 
 const I18N: Record<string, string> = {
   brand: "ByP Solutions",
-  tagline: "PostÃºlate para unirte a nuestra red Ã©lite de talento virtual",
-  welcomeTitle: "Â¡Bienvenid@ a ByP Solutions!",
+  tagline: "Postúlate para unirte a nuestra red élite de talento virtual",
+  welcomeTitle: "¡Bienvenid@ a ByP Solutions!",
   welcomeSubtitle:
-    "Estamos emocionados de que quieras formar parte de nuestra red Ã©lite de talento virtual.",
+    "Estamos emocionados de que quieras formar parte de nuestra red élite de talento virtual.",
   dossierNote: "Ver el dossier completo del programa",
-  cedulaTitle: "CÃ©dula de identidad",
-  cedulaIntro: "Inicia tu registro con tu nÃºmero de cÃ©dula de identidad de Venezuela.",
+  cedulaTitle: "Cédula de identidad",
+  cedulaIntro: "Inicia tu registro con tu número de cédula de identidad de Venezuela.",
   cedulaHello: "Hola",
-  cedulaLabel: "CÃ©dula de identidad",
+  cedulaLabel: "Cédula de identidad",
   cedulaPh: "12345678",
   cedulaNationality: "Nacionalidad",
   cedulaVerify: "Continuar",
-  cedulaVerifying: "Verificandoâ€¦",
-  cedulaTooShort: "La cÃ©dula tiene al menos 6 dÃ­gitos.",
-  cedulaFoundNew: "Ya estÃ¡s registrado. Cargaremos lo que habÃ­as enviado.",
+  cedulaVerifying: "Verificando…",
+  cedulaTooShort: "La cédula tiene al menos 6 dígitos.",
+  cedulaFoundNew: "Ya estás registrado. Cargaremos lo que habías enviado.",
   cedulaFoundDone:
-    "Ya estÃ¡s registrado y tu cuenta de EmpowerLink estÃ¡ creada. Te llevamos directo a la aplicaciÃ³n para que hagas el examen.",
+    "Ya estás registrado y tu cuenta de EmpowerLink está creada. Te llevamos directo a la aplicación para que hagas el examen.",
   cedulaFoundPending:
-    "Ya tienes tu registro, solo falta crear tu cuenta en EmpowerLink. Te llevamos directo ahÃ­.",
+    "Ya tienes tu registro, solo falta crear tu cuenta en EmpowerLink. Te llevamos directo ahí.",
   cedulaFoundError:
     "Tu registro anterior tuvo un problema al crear la cuenta de EmpowerLink. Contacta a tu supervisor para que lo revisen.",
-  emailTitle: "Â¿CuÃ¡l es tu email?",
+  emailTitle: "¿Cuál es tu email?",
   emailIntro: "Para avisarte cada paso de tu registro necesitamos tu correo.",
-  emailLabel: "Correo electrÃ³nico",
+  emailLabel: "Correo electrónico",
   emailPh: "tu@correo.com",
   emailVerify: "Continuar",
-  emailVerifying: "Verificandoâ€¦",
-  emailInvalid: "Escribe un correo vÃ¡lido.",
+  emailVerifying: "Verificando…",
+  emailInvalid: "Escribe un correo válido.",
   emailTakenOtherCedula:
-    "Ese correo ya estÃ¡ registrado con otra cÃ©dula. Contacta a tu supervisor para que lo revisen.",
+    "Ese correo ya está registrado con otra cédula. Contacta a tu supervisor para que lo revisen.",
   emailTakenEmpowerlinkAccount:
     "Este correo ya tiene una cuenta de EmpowerLink creada. Contacta a tu supervisor para que la revisen.",
-  emailTakenSameCedula: "Ya estÃ¡ registrado con tu cÃ©dula. Continuamos.",
+  emailTakenSameCedula: "Ya está registrado con tu cédula. Continuamos.",
   emailFree: "Correo listo. Continuamos con tus datos.",
   deviceDisclaimerTitle: "Aviso de Dispositivo",
   deviceDisclaimerBody:
-    "Este formulario debe ser llenado desde el dispositivo que usarÃ¡s para el trabajo. Â¿EstÃ¡s ingresando desde el dispositivo que usarÃ¡s para el trabajo?",
+    "Este formulario debe ser llenado desde el dispositivo que usarás para el trabajo. ¿Estás ingresando desde el dispositivo que usarás para el trabajo?",
   deviceYesOption:
     "Si, estoy utilizando el dispositivo que planeo utilizar en mi jornada de trabajo.",
   deviceNoOption: "No, no estoy en el dispositivo de trabajo",
@@ -164,14 +164,14 @@ const I18N: Record<string, string> = {
   deviceInvalid: "Este dispositivo no cumple con los requisitos (iPhone 12+, Galaxy S21+, Pixel 6+).",
   personalTitle: "Datos Personales",
   fullName: "Nombre y Apellido",
-  fullNamePh: "ej. MarÃ­a RodrÃ­guez",
-  idNumber: "CÃ©dula de Identidad",
+  fullNamePh: "ej. María Rodríguez",
+  idNumber: "Cédula de Identidad",
   idNumberPh: "Ej: V-12345678",
-  whatsapp: "TelÃ©fono de Contacto",
+  whatsapp: "Teléfono de Contacto",
   whatsappPh: "+58 414 555 1234",
   referredBy: "Referido Por",
-  referredByPh: "QuiÃ©n te refiriÃ³? (opcional)",
-  locationTitle: "UbicaciÃ³n",
+  referredByPh: "Quién te refirió? (opcional)",
+  locationTitle: "Ubicación",
   estado: "Estado",
   estadoPh: "Selecciona tu estado",
   municipio: "Municipio",
@@ -179,12 +179,12 @@ const I18N: Record<string, string> = {
   parroquia: "Parroquia",
   parroquiaPh: "Selecciona tu parroquia",
   environmentType: "Tipo de Entorno",
-  domesticEnv: "Entorno DomÃ©stico (Casa)",
+  domesticEnv: "Entorno Doméstico (Casa)",
   commercialEnv: "Entorno Comercial / Negocio",
   businessName: "Nombre y Rubro del Negocio",
   businessNamePh: "Ej: Tienda el Sol - Retail",
   zoomOfficeTitle: "Oficina de Retiro ZOOM",
-  zoomOfficeInstruction: "Indica la oficina ZOOM donde retirarÃ¡s tu equipo de grabaciÃ³n (head mount). Puedes escribirla o seleccionarla de la lista.",
+  zoomOfficeInstruction: "Indica la oficina ZOOM donde retirarás tu equipo de grabación (head mount). Puedes escribirla o seleccionarla de la lista.",
   zoomOfficeModeWrite: "Escribe la oficina de ZOOM",
   zoomOfficeModeSelect: "Selecciona la oficina de Zoom",
   zoomOfficeLabel: "Escribe la oficina de ZOOM",
@@ -195,36 +195,36 @@ const I18N: Record<string, string> = {
   summarySubtitle: "Revisa tus datos antes de continuar al portal oficial de EmpowerLink.",
   submitting: "Guardando tu solicitud, por favor espera...",
   redirecting: "Te llevamos al portal de EmpowerLink...",
-  submittedTitle: "Â¡Cuenta creada!",
+  submittedTitle: "¡Cuenta creada!",
   submittedMsg:
-    "Tu cuenta de EmpowerLink quedÃ³ creada. Revisa el correo que te enviaron para confirmarla y despuÃ©s completa la capacitaciÃ³n, el examen y la firma.",
-  accountCreatedTitle: "Â¡Todo listo!",
+    "Tu cuenta de EmpowerLink quedó creada. Revisa el correo que te enviaron para confirmarla y después completa la capacitación, el examen y la firma.",
+  accountCreatedTitle: "¡Todo listo!",
   accountCreatedMsg:
-    "Tu solicitud quedÃ³ registrada y tu cuenta de EmpowerLink estÃ¡ creada. Revisa el correo que te enviaron para confirmarla y sigue con la capacitaciÃ³n, el examen y la firma.",
+    "Tu solicitud quedó registrada y tu cuenta de EmpowerLink está creada. Revisa el correo que te enviaron para confirmarla y sigue con la capacitación, el examen y la firma.",
   emailPendingMsg:
-    "Tu solicitud quedÃ³ registrada. Te enviamos un correo para que confirmes tu cuenta y poder seguir con la capacitaciÃ³n.",
+    "Tu solicitud quedó registrada. Te enviamos un correo para que confirmes tu cuenta y poder seguir con la capacitación.",
   backHome: "Regresar al Inicio",
   // Pantalla "portal": la salida de quien vuelve con una cedula que ya tiene
   // cuenta creada. El titulo y el cuerpo van dirigidos a la persona, no a la
   // base de datos: lo que le interesa es saber que solo le falta el examen y
   // que la direccion para entrar ya esta lista.
-  portalTitle: "Â¡Ya estÃ¡s registrado!",
+  portalTitle: "¡Ya estás registrado!",
   portalMsg:
-    "Tu cuenta de EmpowerLink ya estÃ¡ creada y tu registro estÃ¡ completo. Solo te falta hacer el examen y la firma.",
-  portalEnter: "Ir a la aplicaciÃ³n de EmpowerLink",
+    "Tu cuenta de EmpowerLink ya está creada y tu registro está completo. Solo te falta hacer el examen y la firma.",
+  portalEnter: "Ir a la aplicación de EmpowerLink",
   portalHint:
-    "Entra con el correo que registraste. AhÃ­ te aparece el examen, la capacitaciÃ³n y la firma.",
+    "Entra con el correo que registraste. Ahí te aparece el examen, la capacitación y la firma.",
   portalHelp:
-    "Â¿No te deja entrar? EscrÃ­bele a tu reclutador para que revise tu cuenta.",
+    "¿No te deja entrar? Escríbele a tu reclutador para que revise tu cuenta.",
   closedTitle: "Formulario Cerrado",
-  closedMsg: "Tu solicitud no cumple con los requisitos tÃ©cnicos mÃ­nimos para este rol.",
+  closedMsg: "Tu solicitud no cumple con los requisitos técnicos mínimos para este rol.",
   fieldRequired: "Este campo es obligatorio",
-  invalidEmail: "Ingresa un correo vÃ¡lido",
-  invalidWhatsapp: "Debe comenzar con +58 seguido con el nÃºmero de telÃ©fono (ej: +58 414 555 1234)",
+  invalidEmail: "Ingresa un correo válido",
+  invalidWhatsapp: "Debe comenzar con +58 seguido con el número de teléfono (ej: +58 414 555 1234)",
   step: "Paso",
   of: "de",
   next: "Continuar",
-  back: "AtrÃ¡s",
+  back: "Atrás",
   optional: "Opcional",
   saveAndContinue: "Continuar",
 };
@@ -341,7 +341,7 @@ export default function App() {
   // El texto del contrato se arma UNA vez con `contractVars` y se usa tanto
   // para la pantalla como para el PDF. Si se calculara dos veces y el
   // candidato volviera atras y cambiara un dato, la pantalla y el PDF
-  // acabarÃ­an mostrando textos distintos, que es justo lo que no puede pasar
+  // acabarían mostrando textos distintos, que es justo lo que no puede pasar
   // en un documento firmado.
   const [contractRead, setContractRead] = useState(false);
   const [contractAccepted, setContractAccepted] = useState(false);
@@ -590,7 +590,7 @@ export default function App() {
   }, [form.step0_cedula, form.step0_cedula_nacionalidad, form.step2_id_number, update]);
 
   // ------------------------------------------------------------------
-  // Paso 0 Â· Cedula
+  // Paso 0 · Cedula
   // ------------------------------------------------------------------
 
   /**
@@ -768,7 +768,7 @@ export default function App() {
   }, [form.step0_cedula, form.step0_cedula_nacionalidad, precargarDesde, supabase, update]);
 
   // ------------------------------------------------------------------
-  // Paso 1 Â· Correo
+  // Paso 1 · Correo
   // ------------------------------------------------------------------
 
   /**
@@ -776,7 +776,7 @@ export default function App() {
    *
    * La unica razon para frenar es un cruce: el correo ya pertenece a OTRA
    * cedula. Eso significa que hay dos personas claiming el mismo correo, y
-   * dejarlo pasar mezclarÃ­a los datos de una con los de la otra. Cuando el
+   * dejarlo pasar mezclaría los datos de una con los de la otra. Cuando el
    * correo es de la misma cedula no hay conflicto, solo se confirma.
    *
    * Si la consulta falla se deja pasar. Un falso negativo aqui es un annoyance
@@ -949,7 +949,7 @@ export default function App() {
       return false;
     }
     if (!form.step0_device_brand) {
-      setError("Selecciona el tipo de dispositivo que usarÃ¡s para trabajar.");
+      setError("Selecciona el tipo de dispositivo que usarás para trabajar.");
       return false;
     }
     if (form.step0_device_verification === "bloqueado") {
@@ -957,7 +957,7 @@ export default function App() {
       return false;
     }
     if (!form.step0_device_platform) {
-      setError("No pudimos verificar el dispositivo. Recarga la pÃ¡gina desde tu celular.");
+      setError("No pudimos verificar el dispositivo. Recarga la página desde tu celular.");
       return false;
     }
     return true;
@@ -997,11 +997,11 @@ export default function App() {
       return false;
     }
     if (!form.step2_adult_confirmed) {
-      setError("Debes confirmar que tienes 18 aÃ±os o mÃ¡s.");
+      setError("Debes confirmar que tienes 18 años o más.");
       return false;
     }
     if (!form.step2_address.trim()) {
-      setError("Ingresa la direcciÃ³n donde se enviarÃ¡ tu equipo.");
+      setError("Ingresa la dirección donde se enviará tu equipo.");
       return false;
     }
     return true;
@@ -1021,7 +1021,7 @@ export default function App() {
       return false;
     }
     if (form.step2_environment_type !== "domestic") {
-      setError("Este registro es para grabaciÃ³n en entorno residencial.");
+      setError("Este registro es para grabación en entorno residencial.");
       return false;
     }
     return true;
@@ -1033,15 +1033,15 @@ export default function App() {
       return false;
     }
     if (!form.step2_commitment_accepted) {
-      setError("Confirma que puedes cumplir el compromiso de grabaciÃ³n.");
+      setError("Confirma que puedes cumplir el compromiso de grabación.");
       return false;
     }
     if (!form.step2_consent_accepted) {
-      setError("Acepta la polÃ­tica de tratamiento de datos y el contacto por WhatsApp.");
+      setError("Acepta la política de tratamiento de datos y el contacto por WhatsApp.");
       return false;
     }
     if (!form.step2_checkin_accepted) {
-      setError("Confirma que reportarÃ¡s a diario tus check-ins y check-outs a tu supervisor.");
+      setError("Confirma que reportarás a diario tus check-ins y check-outs a tu supervisor.");
       return false;
     }
     return true;
@@ -1232,7 +1232,7 @@ export default function App() {
 
       const savedId = await saveApplication(payload);
       if (!savedId) {
-        throw new Error("La solicitud se enviÃ³ pero no se recibiÃ³ confirmaciÃ³n de guardado.");
+        throw new Error("La solicitud se envió pero no se recibió confirmación de guardado.");
       }
       localStorage.setItem(applicationStorageKey, savedId);
       applicationIdRef.current = savedId;
@@ -1244,7 +1244,7 @@ export default function App() {
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
       console.error("saveApplication failed:", e);
-      setError("No pudimos guardar tu solicitud. Verifica tu conexiÃ³n a internet y vuelve a intentarlo. Detalle: " + detail);
+      setError("No pudimos guardar tu solicitud. Verifica tu conexión a internet y vuelve a intentarlo. Detalle: " + detail);
       return false;
     } finally {
       setSubmitting(false);
@@ -1289,7 +1289,7 @@ export default function App() {
    *   1. validar (las tres cosas),
    *   2. generar el PDF con la firma dentro,
    *   3. subirlo y registrar la fila,   -> el reclutador lo tiene
-   *   4. reciÃ©n ahi avanzar al paso de pago.
+   *   4. recién ahi avanzar al paso de pago.
    *
    * YA NO SE DESCARGA NADA (cambio del 2026-10-01, pedido explicito):
    * antes el paso 3 era `descargarPdf()`, y el paso 4 era "subirlo". Ahora el PDF
@@ -1337,7 +1337,7 @@ export default function App() {
     const recruitId = applicationIdRef.current;
     if (!recruitId) {
       setContractSigning(false);
-      setError("No pudimos guardar tu solicitud. Recarga la pÃ¡gina e intÃ©ntalo de nuevo.");
+      setError("No pudimos guardar tu solicitud. Recarga la página e inténtalo de nuevo.");
       return false;
     }
 
@@ -1379,8 +1379,8 @@ export default function App() {
         console.warn("sign_headmount_contract no acepto la firma:", res.reason);
         setContractWarning(
           res.reason === "id_mismatch"
-            ? "Tu contrato quedÃ³ descargado, pero no pudimos asociarlo a tu registro. EscrÃ­bele a tu reclutador para avisarle."
-            : "Tu contrato quedÃ³ descargado, pero no pudimos guardarlo en nuestro sistema. EscrÃ­bele a tu reclutador para avisarle."
+            ? "Tu contrato quedó descargado, pero no pudimos asociarlo a tu registro. Escríbele a tu reclutador para avisarle."
+            : "Tu contrato quedó descargado, pero no pudimos guardarlo en nuestro sistema. Escríbele a tu reclutador para avisarle."
         );
       } else {
         setContractDone(true);
@@ -1394,7 +1394,7 @@ export default function App() {
       // se avisa y se reintenta.
       console.error("firmarContrato failed:", e);
       setError(
-        "No pudimos preparar tu contrato firmado. Revisa tu conexiÃ³n a internet y vuelve a intentarlo."
+        "No pudimos preparar tu contrato firmado. Revisa tu conexión a internet y vuelve a intentarlo."
       );
       return false;
     } finally {
@@ -1452,13 +1452,13 @@ export default function App() {
 
     const savedId = applicationIdRef.current;
     if (!savedId) {
-      setError("No pudimos guardar tu solicitud. Recarga la pÃ¡gina y vuelve a intentarlo.");
+      setError("No pudimos guardar tu solicitud. Recarga la página y vuelve a intentarlo.");
       return;
     }
 
     // ---------------------------------------------------------- metodo de pago
     // Su fallo NO invalida nada: la postulacion ya esta en `recruits` y el
-    // contrato ya esta firmado. Si esto falla (red caÃ­da, Supabase
+    // contrato ya esta firmado. Si esto falla (red caída, Supabase
     // intermitente) el candidato ya se postulo igual, y bloquearlo aqui solo
     // lo haria perder el trabajo por un dato que se puede mandar despues. Asi
     // que se avisa y se sigue con la creacion de la cuenta en el backend: el
@@ -1480,8 +1480,8 @@ export default function App() {
       setPaymentSkipped(form.step4_skip);
       setPaymentWarning(
         form.step4_skip
-          ? "No pudimos registrar que falta tu mÃ©todo de pago, pero tu solicitud quedÃ³ guardada. Tu reclutador te enviarÃ¡ el enlace."
-          : "No pudimos guardar tu Binance ID, pero tu solicitud quedÃ³ guardada. Tu reclutador te enviarÃ¡ un enlace para agregarlo."
+          ? "No pudimos registrar que falta tu método de pago, pero tu solicitud quedó guardada. Tu reclutador te enviará el enlace."
+          : "No pudimos guardar tu Binance ID, pero tu solicitud quedó guardada. Tu reclutador te enviará un enlace para agregarlo."
       );
     }
 
@@ -1606,7 +1606,7 @@ export default function App() {
     "Miranda|Guaicaipuro": ["Distrito Capital"],
     "Vargas|La Guaira": ["Distrito Capital"],
     "Vargas|Catia La Mar": ["Distrito Capital"],
-    "Vargas|MaiquetÃ­a": ["Distrito Capital"],
+    "Vargas|Maiquetía": ["Distrito Capital"],
     "Vargas|Caraballeda": ["Distrito Capital"],
     "Vargas|Carayaca": ["Distrito Capital"],
   };
@@ -1673,7 +1673,7 @@ export default function App() {
         {step === 0 && (
           <div className="glass rounded-2xl p-5 fade-in">
             <div className="text-center mb-5">
-              <div className="text-4xl mb-2">ðŸ‘‹</div>
+              <div className="text-4xl mb-2">👋</div>
               <h2 className="text-xl font-bold grad-text">
                 {I18N.welcomeTitle}
               </h2>
@@ -1692,7 +1692,7 @@ export default function App() {
                   textDecoration: "none",
                 }}
               >
-                ðŸ“² {I18N.dossierNote}
+                📲 {I18N.dossierNote}
               </a>
             </div>
 
@@ -1766,7 +1766,7 @@ export default function App() {
               >
                 {cedulaBusy ? (
                   <>
-                    <span className="animate-spin">â—Œ</span> {I18N.cedulaVerifying}
+                    <span className="animate-spin">◌</span> {I18N.cedulaVerifying}
                   </>
                 ) : (
                   <>
@@ -1777,7 +1777,7 @@ export default function App() {
             </form>
 
             {/*
-              El saludo de cÃ©dula nueva ("Hola, Maria") se muestra como
+              El saludo de cédula nueva ("Hola, Maria") se muestra como
               saludo: sin caja de color y centrado. En una caja verde de
               "confirmado" se leeria como una notificacion del sistema, que es
               justo lo que se quiere evitar. Los casos que SI son un
@@ -1857,7 +1857,7 @@ export default function App() {
               className="mono text-sm mb-4 inline-block px-3 py-1.5 rounded-lg"
               style={{ background: "rgba(255,255,255,0.7)", border: "1px solid var(--line)" }}
             >
-              {cedulaCanonical || "â€”"}
+              {cedulaCanonical || "—"}
             </p>
 
             <form
@@ -1892,7 +1892,7 @@ export default function App() {
               >
                 {emailBusy ? (
                   <>
-                    <span className="animate-spin">â—Œ</span> {I18N.emailVerifying}
+                    <span className="animate-spin">◌</span> {I18N.emailVerifying}
                   </>
                 ) : (
                   <>
@@ -1962,7 +1962,7 @@ export default function App() {
                     checked={form.step0_accepted === accepted}
                     onChange={() => {
                       update({ step0_accepted: accepted });
-                      if (!accepted) setError("Debes completar este formulario desde el dispositivo que usarÃ¡s para trabajar.");
+                      if (!accepted) setError("Debes completar este formulario desde el dispositivo que usarás para trabajar.");
                     }}
                     className="mt-1 h-5 w-5 accent-[#7257c7]"
                   />
@@ -1981,9 +1981,9 @@ export default function App() {
                 {!form.step0_device_brand && (
                   <div className="grid gap-3 sm:grid-cols-3">
                     {([
-                      ["iphone", "iPhone 12+", "ðŸŽ"],
-                      ["samsung", "Galaxy S21+", "ðŸ“±"],
-                      ["pixel", "Google Pixel 6+", "ðŸ¤–"],
+                      ["iphone", "iPhone 12+", "🍎"],
+                      ["samsung", "Galaxy S21+", "📱"],
+                      ["pixel", "Google Pixel 6+", "🤖"],
                     ] as const).map(([choice, label, icon]) => (
                       <button
                         key={choice}
@@ -1999,7 +1999,7 @@ export default function App() {
                   </div>
                 )}
                 {deviceChecking && (
-                  <p className="text-center text-sm" style={{ color: "var(--muted)" }}>Verificando tu equipoâ€¦</p>
+                  <p className="text-center text-sm" style={{ color: "var(--muted)" }}>Verificando tu equipo…</p>
                 )}
                 {form.step0_device_brand && (
                   <p className="text-center text-sm font-semibold" style={{ color: "var(--good)" }}>
@@ -2032,7 +2032,7 @@ export default function App() {
                 />
                 {nombreBloqueado && (
                   <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-                    Lo tomamos de tu cÃ©dula.
+                    Lo tomamos de tu cédula.
                   </p>
                 )}
               </div>
@@ -2050,7 +2050,7 @@ export default function App() {
                   style={{ opacity: 0.75 }}
                 />
                 <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-                  La confirmamos con tu cÃ©dula en el paso 1.
+                  La confirmamos con tu cédula en el paso 1.
                 </p>
               </div>
               <div>
@@ -2063,7 +2063,7 @@ export default function App() {
                 />
               </div>
               <div>
-                <label className="label block mb-1">Correo electrÃ³nico</label>
+                <label className="label block mb-1">Correo electrónico</label>
                 <input
                   className="field"
                   type="email"
@@ -2123,10 +2123,10 @@ export default function App() {
                 />
               </div>
               <div>
-                <label className="label block mb-1">DirecciÃ³n de entrega</label>
+                <label className="label block mb-1">Dirección de entrega</label>
                 <input
                   className="field"
-                  placeholder="Calle, nÃºmero, apartamento o referencia"
+                  placeholder="Calle, número, apartamento o referencia"
                   value={form.step2_address}
                   onChange={(e) => update({ step2_address: e.target.value })}
                 />
@@ -2138,7 +2138,7 @@ export default function App() {
                   onChange={(e) => update({ step2_adult_confirmed: e.target.checked })}
                   className="mt-1 h-4 w-4 accent-[#7257c7]"
                 />
-                <span>Confirmo que tengo 18 aÃ±os o mÃ¡s.</span>
+                <span>Confirmo que tengo 18 años o más.</span>
               </label>
               <div ref={referrerRef} className="relative">
                 <label className="label block mb-1">
@@ -2250,7 +2250,7 @@ export default function App() {
                 <label className="label block mb-2">{I18N.environmentType}</label>
                 <div className="rounded-xl border p-4 text-sm" style={{ borderColor: "var(--line)", background: "rgba(255,255,255,0.7)" }}>
                   <p className="font-semibold">{I18N.domesticEnv}</p>
-                  <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>La cuenta EmpowerLink de este proceso se registra Ãºnicamente para grabaciÃ³n en casa.</p>
+                  <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>La cuenta EmpowerLink de este proceso se registra únicamente para grabación en casa.</p>
                 </div>
               </div>
             </div>
@@ -2276,7 +2276,7 @@ export default function App() {
                   zoomOfficeMode === "write" && "active"
                 )}
               >
-                âœï¸ {I18N.zoomOfficeModeWrite}
+                ✍️ {I18N.zoomOfficeModeWrite}
               </button>
               <button
                 type="button"
@@ -2289,7 +2289,7 @@ export default function App() {
                   zoomOfficeMode === "select" && "active"
                 )}
               >
-                ðŸ“‹ {I18N.zoomOfficeModeSelect}
+                📋 {I18N.zoomOfficeModeSelect}
               </button>
             </div>
 
@@ -2342,7 +2342,7 @@ export default function App() {
                   <option value="">{I18N.zoomOfficeSelectPh}</option>
                   {filteredZoomOffices.map((o, i) => (
                     <option key={`${o.nombre}-${i}`} value={o.nombre}>
-                      {o.nombre} â€” {o.ciudad}, {o.estado}
+                      {o.nombre} — {o.ciudad}, {o.estado}
                     </option>
                   ))}
                 </select>
@@ -2368,7 +2368,7 @@ export default function App() {
                         <p className="font-semibold">{office.nombre}</p>
                         <p style={{ color: "var(--muted)" }}>{office.direccion}</p>
                         <p style={{ color: "var(--muted)" }}>{office.ciudad}, {office.estado}</p>
-                        <p style={{ color: "var(--muted)" }}>ðŸ“ž {office.telefono}</p>
+                        <p style={{ color: "var(--muted)" }}>📞 {office.telefono}</p>
                       </>
                     );
                   })()}
@@ -2383,7 +2383,7 @@ export default function App() {
                     onChange={(e) => update({ step2_commitment_accepted: e.target.checked })}
                     className="mt-1 h-4 w-4 accent-[#7257c7]"
                   />
-                  <span>Confirmo que puedo cumplir el compromiso mÃ­nimo de 100 horas mensuales de grabaciÃ³n.</span>
+                  <span>Confirmo que puedo cumplir el compromiso mínimo de 100 horas mensuales de grabación.</span>
                 </label>
                 <label className="flex items-start gap-3 text-sm">
                   <input
@@ -2392,7 +2392,7 @@ export default function App() {
                     onChange={(e) => update({ step2_consent_accepted: e.target.checked })}
                     className="mt-1 h-4 w-4 accent-[#7257c7]"
                   />
-                  <span>Acepto la PolÃ­tica de Tratamiento de Datos y autorizo el contacto por WhatsApp para coordinar mi participaciÃ³n.</span>
+                  <span>Acepto la Política de Tratamiento de Datos y autorizo el contacto por WhatsApp para coordinar mi participación.</span>
                 </label>
                 {/* El TERCER consentimiento. Va debajo del de WhatsApp, no junto al
                     de las 100 horas: los dos de arriba ya se leen como "lo que
@@ -2407,10 +2407,10 @@ export default function App() {
                   />
                   <span>
                     Entiendo que debo reportar diariamente a mi supervisor mis
-                    check-ins y check-outs, asÃ­ como cualquier incidencia que no
+                    check-ins y check-outs, así como cualquier incidencia que no
                     me permita cumplir con la meta diaria, y que la ausencia sin
-                    justificaciÃ³n podrÃ­a resultar en la terminaciÃ³n de mi
-                    participaciÃ³n en el programa.
+                    justificación podría resultar en la terminación de mi
+                    participación en el programa.
                   </span>
                 </label>
               </div>
@@ -2421,12 +2421,12 @@ export default function App() {
               </p>
               <div className="space-y-1 text-sm">
                 <p><span className="font-semibold">Nombre:</span> {form.step2_full_name}</p>
-                <p><span className="font-semibold">CÃ©dula:</span> {form.step2_id_number}</p>
-                <p><span className="font-semibold">TelÃ©fono:</span> {form.step2_whatsapp}</p>
-                <p><span className="font-semibold">UbicaciÃ³n:</span> {form.step2_parroquia}, {form.step2_municipio}, {form.step2_estado}</p>
+                <p><span className="font-semibold">Cédula:</span> {form.step2_id_number}</p>
+                <p><span className="font-semibold">Teléfono:</span> {form.step2_whatsapp}</p>
+                <p><span className="font-semibold">Ubicación:</span> {form.step2_parroquia}, {form.step2_municipio}, {form.step2_estado}</p>
                 <p><span className="font-semibold">Correo:</span> {form.step2_email}</p>
                 <p><span className="font-semibold">Fecha de nacimiento:</span> {form.step2_birth_date}</p>
-                <p><span className="font-semibold">DirecciÃ³n:</span> {form.step2_address}</p>
+                <p><span className="font-semibold">Dirección:</span> {form.step2_address}</p>
                 <p><span className="font-semibold">Entorno:</span> Residencial</p>
                 <p><span className="font-semibold">Oficina ZOOM:</span> {form.step2_zoom_office}</p>
               </div>
@@ -2471,8 +2471,8 @@ export default function App() {
           >
             <CheckCircle2 size={14} aria-hidden style={{ color: "var(--good)", flexShrink: 0, marginTop: 2 }} />
             <span>
-              Contrato firmado y registrado con tu postulaciÃ³n. Si necesitas
-              una copia, escrÃ­bele a tu reclutador.
+              Contrato firmado y registrado con tu postulación. Si necesitas
+              una copia, escríbele a tu reclutador.
             </span>
           </div>
         )}
@@ -2490,16 +2490,16 @@ export default function App() {
 
             {/* ------------------------------------------------- informacion antes de postular */}
             <div className="mb-5">
-              <h3 className="text-sm font-bold mb-3">InformaciÃ³n antes de postular</h3>
+              <h3 className="text-sm font-bold mb-3">Información antes de postular</h3>
               <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
-                Si quieres entender cÃ³mo funciona el entrenamiento de IA en ByP
+                Si quieres entender cómo funciona el entrenamiento de IA en ByP
                 Solutions, este es el lugar indicado. No necesarias
-                inscripciÃ³n previa: solo tienes que entrar y ver el material.
+                inscripción previa: solo tienes que entrar y ver el material.
               </p>
 
               <div className="likert-wrap mb-4">
                 <label className="likert-label" htmlFor="like-rating">
-                  Â¿QuÃ© tan interesado estÃ¡s en capacitarte para entrenar IA?
+                  ¿Qué tan interesado estás en capacitarte para entrenar IA?
                 </label>
                 <div className="likert-scale">
                   {Array.from({ length: 10 }, (_, i) => {
@@ -2531,12 +2531,12 @@ export default function App() {
                     role="status"
                   >
                     <span className="feedback-icon">
-                      {likeRating >= 7 ? "ðŸ‘" : "ðŸ¤”"}
+                      {likeRating >= 7 ? "👍" : "🤔"}
                     </span>
                     <span>
                       {likeRating >= 7
-                        ? "Gracias por tu interÃ©s. Siguiente paso: registra tu Binance ID."
-                        : "No te preocupes. TambiÃ©n puedes continuar sin responder esto y tus datos se guardan igual."}
+                        ? "Gracias por tu interés. Siguiente paso: registra tu Binance ID."
+                        : "No te preocupes. También puedes continuar sin responder esto y tus datos se guardan igual."}
                     </span>
                   </div>
                 )}
@@ -2553,13 +2553,13 @@ export default function App() {
                 }}
               >
                 <span className="link-icon" aria-hidden>
-                  ðŸ”—
+                  🔗
                 </span>
                 <span className="link-label">
-                  Â¿Quieres ver cÃ³mo funciona el entrenamiento de IA? Entra aquÃ­
+                  ¿Quieres ver cómo funciona el entrenamiento de IA? Entra aquí
                 </span>
                 <span className="link-chevron" aria-hidden>
-                  â†’
+                  →
                 </span>
               </a>
             </div>
@@ -2574,7 +2574,7 @@ export default function App() {
               >
                 <p className="font-semibold mb-1">Sin problema por ahora</p>
                 <p style={{ color: "var(--muted)" }}>
-                  {PAYMENT_COPY.skipHint} PodrÃ¡s continuar con el registro sin
+                  {PAYMENT_COPY.skipHint} Podrás continuar con el registro sin
                   problema.
                 </p>
                 <button
@@ -2699,7 +2699,7 @@ export default function App() {
 
         {step === "done" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="text-5xl mb-4">{accountCreated ? "âœ…" : "â³"}</div>
+            <div className="text-5xl mb-4">{accountCreated ? "✅" : "⏳"}</div>
             <h2 className="text-xl font-bold mb-2">
               {accountCreated ? I18N.accountCreatedTitle : I18N.submittedTitle}
             </h2>
@@ -2732,10 +2732,10 @@ export default function App() {
                   border: "1px solid rgba(114,87,199,0.22)",
                 }}
               >
-                <p className="font-semibold mb-1">Falta tu mÃ©todo de pago</p>
+                <p className="font-semibold mb-1">Falta tu método de pago</p>
                 <p className="mb-3" style={{ color: "var(--muted)" }}>
                   Tu reclutador te va a enviar un enlace para que registres tu
-                  Binance ID. TambiÃ©n puedes abrirlo ahora mismo:
+                  Binance ID. También puedes abrirlo ahora mismo:
                 </p>
                 <a
                   className="btn btn-ghost text-xs break-all"
@@ -2774,7 +2774,7 @@ export default function App() {
 
         {step === "portal" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="text-5xl mb-4">ðŸŽ“</div>
+            <div className="text-5xl mb-4">🎓</div>
             <h2 className="text-xl font-bold mb-2">
               {portalName ? `${I18N.portalTitle.replace("!", `, ${portalName}!`)}` : I18N.portalTitle}
             </h2>
@@ -2813,7 +2813,7 @@ export default function App() {
 
         {step === "closed" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="text-5xl mb-4">âš ï¸</div>
+            <div className="text-5xl mb-4">⚠️</div>
             <h2 className="text-xl font-bold mb-2">{I18N.closedTitle}</h2>
             <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
               {I18N.closedMsg}
@@ -2855,7 +2855,7 @@ export default function App() {
                 onClick={back}
                 className="btn btn-ghost"
               >
-                â† {I18N.back}
+                ← {I18N.back}
               </button>
               <span className="text-xs mono" style={{ color: "var(--muted)" }}>
                 {I18N.step} {currentStepNum + 1} {I18N.of} {totalSteps}
@@ -2869,7 +2869,7 @@ export default function App() {
                 )}
               >
                 {submitting ? (
-                  <span className="animate-spin">â—Œ</span>
+                  <span className="animate-spin">◌</span>
                 ) : (
                   <>
                     {I18N.saveAndContinue} <ArrowRight size={16} />
