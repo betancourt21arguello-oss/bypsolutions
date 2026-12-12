@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import logoUrl from './assets/logo.png';
 import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
@@ -103,6 +104,7 @@ import {
   type EstadoPago,
 } from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
+import OnboardingSection from './components/Onboarding/OnboardingSection';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
@@ -116,7 +118,7 @@ const APP_VERSION = '3.9';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'admin';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'onboarding' | 'admin';
 
 interface NavItem {
   id: Section;
@@ -132,7 +134,13 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
-function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
+// Onboarding solo tiene sentido para quien aprueba: supervisor y admin.
+const ONBOARDING_ITEM: NavItem = { id: 'onboarding', label: 'Onboarding', icon: ClipboardList };
+
+function getNavItems(role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
+  if (role === 'supervisor' || role === 'admin') {
+    return [...NAV_ITEMS, ONBOARDING_ITEM];
+  }
   return [...NAV_ITEMS];
 }
 
@@ -853,6 +861,9 @@ export default function App() {
     if (path === '/portal-app/admin' || path === '/portal-app/admin/') {
       setSection('admin');
     }
+    if (path === '/portal-app/onboarding' || path === '/portal-app/onboarding/') {
+      setSection('onboarding');
+    }
   }, []);
 
   const toggleTheme = () => {
@@ -916,7 +927,7 @@ export default function App() {
               {!sidebarCollapsed && (
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden">
-                    <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+                    <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
                   </div>
                   <span className="font-bold text-base" style={{ color: 'var(--text)' }}>Recruiters Portal</span>
                 </div>
@@ -972,7 +983,7 @@ export default function App() {
             <header className="topbar lg:hidden">
               <div className="brand">
                 <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-                  <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+                  <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
                 </div>
                 <b>ByP Solutions</b>
               </div>
@@ -1001,6 +1012,9 @@ export default function App() {
               {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection user={user} />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
+              {section === 'onboarding' && (role === 'supervisor' || role === 'admin') && (
+                <OnboardingSection supervisorId={user.id} />
+              )}
               {section === 'admin' && (role === 'supervisor' || role === 'admin') && <AdminDashboard onBack={() => setSection('dashboard')} />}
             </div>
           </main>
@@ -1073,7 +1087,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center mb-4">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden">
-                <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
+                <img src={logoUrl} alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
               </div>
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
@@ -1261,7 +1275,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
         <div className="max-w-md text-center">
           <div className="mb-6">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden mx-auto">
-              <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
+              <img src={logoUrl} alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">ByP Solutions</h2>
@@ -6112,7 +6126,7 @@ const loadReferidos = async () => {
       <header className="topbar lg:hidden">
         <div className="brand">
           <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-            <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+            <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
           </div>
           <b>ByP Solutions</b>
         </div>
@@ -6128,7 +6142,7 @@ const loadReferidos = async () => {
       <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-            <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+            <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
           </div>
           <span className="font-bold text-lg" style={{ color: 'var(--text)' }}>Portal de Afiliados</span>
         </div>

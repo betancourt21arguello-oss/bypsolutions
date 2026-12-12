@@ -256,103 +256,6 @@ export async function updateRecruitPersonalData(
   return true;
 }
 
-export interface RegistrationStatus {
-  status: string;
-  accountCreatedAt: string | null;
-  emailSentAt: string | null;
-}
-
-/**
- * Marca la cuenta de EmpowerLink como creada.
- *
- * A diferencia de antes, NO hay worker que lo haga por nosotros: lo llama el
- * navegador cuando el bridge del proxy confirma que registro.html cerro con
- * exito. El RPC es idempotente, asi que recargar la pagina y reenviar el
- * evento no duplica nada.
- *
- * @param id  id de la solicitud (el que devolvio submit_application)
- * @param emailSent  si el portal aviso que se envio el correo de confirmacion
- */
-export async function markEmpowerlinkAccountCreated(
-  id: string,
-  emailSent: boolean
-): Promise<{ accountCreatedAt: string | null; emailSentAt: string | null }> {
-  if (!supabase) throw new Error("Supabase not configured");
-
-  // Mismo motivo que el metodo de pago: si el proxy del candidato se cae justo
-  // aqui, el panel se queda sin saber que la cuenta se creo, y el usuario ya
-  // esta en la pantalla final. Es un update idempotente, asi que reintentar es
-  // seguro.
-  const data = await rpcIdempotente<any>("mark_empowerlink_account_created", {
-    p_id: id,
-    p_email_sent: emailSent,
-  });
-
-  const row = Array.isArray(data) ? data[0] : data;
-  return {
-    accountCreatedAt: row?.account_created_at ?? null,
-    emailSentAt: row?.email_sent_at ?? null,
-  };
-}
-
-/**
- * Actualiza los campos de seguimiento del registro de EmpowerLink en `recruits`.
- *
- * Es un update directo (no RPC) porque las columnas de tracking no las toca
- * ningun RPC existente. Si RLS lo bloquea, la excepcion se propaga y quien llama
- * decide si es fatal o no. `mark_empowerlink_account_created` (el RPC) ya
- * escribe `empowerlink_account_created_at` y `empowerlink_email_sent_at`, así
- * que esta funcion solo rellena los campos de auditoria que el RPC no toca.
- *
- * Todos los parametros son opcionales: solo se envian los que se pasan.
- */
-export async function updateEmpowerlinkRegistration(
-  id: string,
-  payload: {
-    status?: string | null;
-    org?: string | null;
-    error?: string | null;
-    attempts?: number | null;
-    startedAt?: string | null;
-    emailSentAt?: string | null;
-    accountCreatedAt?: string | null;
-  }
-): Promise<boolean> {
-  if (!supabase) return false;
-  const updates: Record<string, any> = {};
-  if (payload.status !== undefined) updates.empowerlink_registration_status = payload.status;
-  if (payload.org !== undefined) updates.empowerlink_registration_org = payload.org;
-  if (payload.error !== undefined) updates.empowerlink_registration_error = payload.error;
-  if (payload.attempts !== undefined) updates.empowerlink_registration_attempts = payload.attempts;
-  if (payload.startedAt !== undefined) updates.empowerlink_registration_started_at = payload.startedAt;
-  if (payload.emailSentAt !== undefined) updates.empowerlink_email_sent_at = payload.emailSentAt;
-  if (payload.accountCreatedAt !== undefined) updates.empowerlink_account_created_at = payload.accountCreatedAt;
-  if (Object.keys(updates).length === 0) return true;
-  const { error } = await supabase.from("recruits").update(updates).eq("id", id);
-  if (error) throw error;
-  return true;
-}
-
-/**
- * @deprecated El registro ya no lo crea un worker en segundo plano, asi que
- * no hay nada que sondear. Se mantiene porque el panel de recruiters puede
- * seguir leyendo el estado; el formulario de apply ya no lo usa.
- */
-export async function getRegistrationStatus(id: string): Promise<RegistrationStatus | null> {
-  if (!supabase) throw new Error("Supabase not configured");
-  const { data, error } = await supabase.rpc("get_empowerlink_registration_status", {
-    p_id: id,
-  });
-  if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) return null;
-  return {
-    status: String(row.registration_status || "pending"),
-    accountCreatedAt: row.account_created_at || null,
-    emailSentAt: row.email_sent_at || null,
-  };
-}
-
 export function validateDeviceModel(model: string): "valid" | "invalid" | "unknown" {
   if (!model) return "unknown";
   const allowed = [
@@ -736,19 +639,6 @@ export async function signHeadmountContract(
   return data ?? { ok: false, reason: "unknown" };
 }
 
-export async function updateApplicationStatus(
-  id: string,
-  status: string,
-  reason?: string
-) {
-  if (!supabase) throw new Error("Supabase not configured");
-  const { error } = await supabase
-    .from("recruits")
-    .update({ status, rejection_reason: reason || null })
-    .eq("id", id);
-  if (error) throw error;
-}
-
 // ============================================================================
 // Minute Tier 1 (apply): creacion de cuenta en segundo plano
 // ============================================================================
@@ -887,4 +777,57 @@ export async function getMinuteCredentials(
   }
 
   return (data as MinuteCredentials) ?? { ok: false, reason: "sin_respuesta" };
+}
+
+// ============================================================
+// Registro de EmpowerLink via backend (Edge Function)
+// ------------------------------------------------------------
+// El navegador NUNCA habla con el portal ni crea la cuenta: manda el
+// recruit_id y la contrasena a la Edge Function `empowerlink-register`,
+// que llama a /auth/v1/signUp del proyecto de EmpowerLink, guarda la
+// contrasena cifrada en recruit_credentials y marca la fila.
+// ============================================================
+
+export interface RegisterEmpowerlinkResult {
+  ok: boolean;
+  alreadyCreated?: boolean;
+  emailConfirmationRequired?: boolean | null;
+  code?: string;
+  message?: string;
+}
+
+export async function registerEmpowerlinkAccount(payload: {
+  recruitId: string;
+  password: string;
+  org: string;
+}): Promise<RegisterEmpowerlinkResult> {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { ok: false, code: "not_configured", message: "Supabase no está configurado." };
+  }
+  try {
+    const res = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1/empowerlink-register`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+      },
+      body: JSON.stringify({
+        recruit_id: payload.recruitId,
+        password: payload.password,
+        org: payload.org,
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as RegisterEmpowerlinkResult | null;
+    if (!data) {
+      return { ok: false, code: "bad_response", message: "Respuesta inesperada del servidor." };
+    }
+    return data;
+  } catch {
+    return {
+      ok: false,
+      code: "network",
+      message: "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+    };
+  }
 }
