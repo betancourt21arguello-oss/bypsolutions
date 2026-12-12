@@ -6,6 +6,8 @@ import {
   type DiaActivacion,
   type MiembroConHoras,
 } from '../lib/activacionAuto';
+import { computeActividad, type FilaMinuteDia } from '../lib/actividad';
+import { fetchActividad, DIAS_ACTIVIDAD } from './useActividadMinute';
 
 export interface ActivacionAutoData {
   activaciones: ActivacionMiembro[];
@@ -111,12 +113,19 @@ export function useActivacionAuto(miembros: MiembroConHoras[] = []) {
     setError(null);
 
     try {
-      const [filasPodio, filasTTAI] = await Promise.all([
+      const [filasPodio, filasTTAI, filasMinute] = await Promise.all([
         fetchDailyPodio(),
         fetchDailyTTAI(DIAS_HISTORIAL),
+        fetchActividad(DIAS_ACTIVIDAD).catch(() => [] as FilaMinuteDia[]),
       ]);
       const filas = mergeDailyData(filasPodio, filasTTAI);
-      const resultado = computeActivacion(actuales, filas);
+      // Actividad de Minute (7/15 días): si hay cobertura, sus reglas mandan
+      // sobre las de horas; sin cobertura se mantienen las de horas.
+      const actividad = computeActividad(
+        actuales.map((m) => m.nombre),
+        filasMinute,
+      );
+      const resultado = computeActivacion(actuales, filas, new Date(), actividad);
       setActivaciones(resultado);
       setOk(true);
       return resultado;
