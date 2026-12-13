@@ -287,8 +287,15 @@ export function getPago(
     ) {
       // Excepcion mensual (p. ej. Richard nov-2026): pago MIXTO, no tarifa
       // unica. Las primeras N horas a una tarifa y el resto a otra.
-      const t1 = Number(override.tramo1_tarifa);
-      const t2 = Number(override.tramo2_tarifa);
+      //
+      // TOPE INFALIBLE (ley de tarifas): un override JAMAS paga ni muestra una
+      // tarifa superior al tramo que las horas del mes ya ganaron — $3.50/h
+      // exige 101h, $3.00/h exige 81h, $2.50/h exige 51h. Si la fila guardada
+      // dice mas (caso Luis Diaz dic-2026: 3.5 con <101h), se recorta al tope
+      // legal. Ver utils/tarifas.ts getTarifaTier2.
+      const topeTramo = getTarifaTier2(totalHoras, periodo);
+      const t1 = Math.min(Number(override.tramo1_tarifa), topeTramo);
+      const t2 = Math.min(Number(override.tramo2_tarifa), topeTramo);
       const horasBase = Math.min(totalHoras, Number(override.tramo1_horas));
       const horasExcedente = Math.max(0, totalHoras - horasBase);
       const pagoBase = horasBase * t1;

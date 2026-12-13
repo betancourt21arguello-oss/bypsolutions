@@ -5,6 +5,12 @@ const sql = fs.readFileSync(
   new URL("../supabase/migrations/20261212000001_onboarding_headmount.sql", import.meta.url),
   "utf8"
 );
+// La correccion del vinculo (equipo_empowerlink.id = recruits.id) y el
+// vinculo quiz<->apply viven en la migracion posterior: se aplican las dos.
+const sqlVinculo = fs.readFileSync(
+  new URL("../supabase/migrations/20261213000001_onboarding_vinculo_quiz_apply.sql", import.meta.url),
+  "utf8"
+);
 
 const supervisorUid = "11111111-1111-1111-1111-111111111111";
 const adminUid = "22222222-2222-2222-2222-222222222222";
@@ -48,8 +54,18 @@ try {
       minute_error text
     );
 
+    CREATE TABLE public."formulario-aitrainer" (
+      id bigserial PRIMARY KEY,
+      whatsapp text,
+      email text,
+      id_number text,
+      recruit_id uuid,
+      disqualified boolean DEFAULT false
+    );
+
     CREATE TABLE public.equipo_empowerlink (
       nombre text NOT NULL,
+      id uuid,
       flag text,
       participante_id text,
       suppervisot_id uuid,
@@ -73,16 +89,20 @@ try {
       ('${recruitA}', 'Ana Perez', 'a@example.com', 'V-12345678', '04121234567', 'Calle 1', 'Miranda', 'Sucre', 'Leoncio Martinez', 'ZOOM Chacao', 'pending'),
       ('${recruitB}', 'Bruno Gomez', 'b@example.com', 'V-87654321', '04147654321', 'Calle 2', 'Carabobo', 'Valencia', 'Catedral', 'ZOOM Valencia', 'pending');
 
-    INSERT INTO public.equipo_empowerlink (nombre, flag, participante_id, suppervisot_id, origen, inactivados)
+    -- Ana es el caso de produccion: equipo_empowerlink.id = recruits.id y
+    -- participante_id = uuid del participante EN EmpowerLink (que jamas iguala
+    -- al recruits.id). Antes del arreglo, Ana no aparecia (join daba 0 filas).
+    INSERT INTO public.equipo_empowerlink (nombre, id, flag, participante_id, suppervisot_id, origen, inactivados)
     VALUES
-      ('Ana Perez', 'falta firma', '${recruitA}', '${supervisorUid}', 'apply', false),
-      ('Bruno Gomez', 'firma y capacitacion al dia', '${recruitB}', '${supervisorUid}', 'apply', false);
+      ('Ana Perez', '${recruitA}', 'falta firma', '8bb9b772-1111-2222-3333-444444444444', '${supervisorUid}', 'apply', false),
+      ('Bruno Gomez', NULL, 'firma y capacitacion al dia', '${recruitB}', '${supervisorUid}', 'apply', false);
 
     INSERT INTO public.recruit_headmount_contracts (recruit_id, signed_at)
     VALUES ('${recruitB}', now());
   `);
 
   await db.exec(sql);
+  await db.exec(sqlVinculo);
 
   const onboarding = async () =>
     (await db.query("SELECT * FROM public.get_onboarding_equipo($1)", [supervisorUid])).rows;

@@ -42,13 +42,23 @@ interface Credenciales {
 }
 
 /**
- * La seccion es el pipeline de quienes vienen de apply: solo entran las filas
- * con recruit vinculado (las del roster viejo no tienen ese vinculo). Ahi el
- * supervisor ve quien falta por firmar o capacitarse, aprueba el headmount y
- * genera la cuenta de Minute.
+ * La seccion es el pipeline de onboarding: quien falta por firmar o
+ * capacitarse, a quién falta aprobar el headmount y a quién generar la cuenta
+ * de Minute.
+ *
+ * ¿La fila sigue en el pipeline?
+ * - Sin recruit vinculado no hay nada que firmar ni aprobar.
+ * - Con firma o capacitación pendiente entra siempre (cualquier origen).
+ * - El flujo de apply entra hasta que quede la decisión de headmount y la
+ *   cuenta de Minute creada. Los veteranos del roster (origen "equipo")
+ *   sin pendientes NO llenan la sección.
  */
 function enPipeline(row: OnboardingRow): boolean {
-  return row.recruit_id !== null;
+  if (row.recruit_id === null) return false;
+  if (faltaFirma(row.flag) || faltaCapacitacion(row.flag)) return true;
+  if (row.origen !== 'apply') return false;
+  if (!row.decision) return true;
+  return row.minute_status !== 'created';
 }
 
 export default function OnboardingSection({ supervisorId }: Props) {
