@@ -47,7 +47,7 @@ import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
 import { mesActivo, mesOverride } from "./utils/periodo";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
-import { mergeTierMembers, getEmailsAdicionales } from "./utils/tiers";
+import { mergeTierMembers, getEmailsAdicionales, esTier2Forzado } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
 import {
   cierreMes,
@@ -610,7 +610,14 @@ export default function App() {
           cierres,
           ventana,
         });
-        return { ...m, tierBase: roster, tier: estado.tier, tierRango: estado.rango };
+        // Personas forzadas Tier 2 (esTier2Forzado): la asignación de BD manda
+        // y NUNCA degradan a Tier 1 por horas — espejo del parche de
+        // podio_calcular_tier_mes en la migración 20261212000000. Sin este
+        // override la fila de diciembre de Luis Díaz (cierre < 101h) mostraba
+        // Tier 1 pese a estar en parTier2.
+        const tierFinal = esTier2Forzado(m.nombre) && estado.tier === 1 ? 2 : estado.tier;
+        const rangoFinal = tierFinal !== estado.tier ? "base" : estado.rango;
+        return { ...m, tierBase: roster, tier: tierFinal, tierRango: rangoFinal };
       });
 
       const sorted = [...conTier].sort(

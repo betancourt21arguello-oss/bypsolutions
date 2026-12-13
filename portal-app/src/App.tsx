@@ -2250,7 +2250,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   // El roster (regularTeam, de get_equipo) NO trae tiene_headmount: se cruza
   // contra el global. El hook solo lee las dos fuentes de datos de HOY.
   const { data: loginHoy, loading: loginLoading } = useLoginHoy();
-  const { team: equipoGlobal } = useEquipoGlobal();
+  const { team: equipoGlobal, reload: reloadEquipo } = useEquipoGlobal();
   // Actividad de Minute (últimos 15 días): alimenta el badge "Sin login"
   // (cruce por tokens) y los estados derivados (≥1 min/7d → activo;
   // 0 min/15d → inactivo). Ver lib/actividad.ts.
@@ -2299,6 +2299,40 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
     }
     return out;
   }, [equipoGlobal, actividad]);
+
+  // AUTO-ACTIVO: un agente guardado como 'inactivo' que ya produjo >= 1 minuto
+  // hoy en Minute se reactiva solo, sin intervención manual. El trigger de la
+  // migración 20261212000000 hace lo mismo en la BD en el momento del sync;
+  // este efecto cubre el caso en que el trigger aún no esté aplicado o el sync
+  // no haya pasado, y deja el guardado y el chip iguales (recargamos el
+  // equipo). El ref garantiza un solo intento por nombre por sesión.
+  const autoActivados = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!equipoGlobal.length || !actividad.size) return;
+    const equipoPorClave = new Map(
+      equipoGlobal.map((m) => [normalizarNombre(m.nombre), m] as const)
+    );
+    const porActivar: string[] = [];
+    for (const [clave, act] of actividad) {
+      if (!act || act.minutos7 < 1) continue;
+      if (autoActivados.current.has(clave)) continue;
+      const miembro = equipoPorClave.get(clave);
+      if (!miembro || miembro.estado !== 'inactivo') continue;
+      autoActivados.current.add(clave);
+      porActivar.push(miembro.nombre);
+    }
+    if (!porActivar.length) return;
+    (async () => {
+      for (const nombre of porActivar) {
+        const { error } = await supabase.rpc('rpc_set_agente_estado', {
+          p_nombre: nombre,
+          p_estado: 'activo',
+        });
+        if (error) console.warn('[auto-activo] no se pudo activar', nombre, error.message);
+      }
+      await reloadEquipo();
+    })();
+  }, [actividad, equipoGlobal, reloadEquipo]);
 
   // PAGOS: "faltan datos de pago" por miembro. Se cruza por nombre (ver
   // lib/pagos.ts): es la única llave que `get_equipo` y
