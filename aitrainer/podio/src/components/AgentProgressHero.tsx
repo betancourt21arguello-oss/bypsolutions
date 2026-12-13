@@ -8,10 +8,10 @@ import TierBadge from "./TierBadge";
 import EodResumen from "./EodResumen";
 import IngresoBreakdown from "./IngresoBreakdown";
 import { fetchEodSemanaFromSupabase } from "../supabase";
-import { getNeonLevel, getPago, getReferralBonus, fmt } from "../utils/neon";
+import { getNeonLevel, getPago, getReferralBonus, getNextUnlock, fmt } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { getTierMeta } from "../utils/tiers";
-import { TARIFA_BASE, TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
+import { TARIFA_EXCEDENTE, TARIFA_RACHA } from "../utils/tarifas";
 import { fechaCorta } from "../utils/racha";
 
 interface AgentProgressHeroProps {
@@ -51,7 +51,13 @@ export default function AgentProgressHero({
   const lvl = getNeonLevel(horas, enRacha, tier);
   const refInfo = getReferralBonus(member.nombre, referralStats);
   const ingresoTotal = pago.pagoTotal + refInfo.bonus;
-  const pctMes = Math.min(100, (horas / metaHoras) * 100);
+  // Próximo desbloqueo de TARIFA (fuente única: getNextUnlock). La barra de
+  // este bloque avanza hacia el SIGUIENTE tramo (51/81/101 h en Tier 2, las
+  // 100h en Tier 1), no hacia la meta final: el agente ve de un vistazo cuánto
+  // le falta para la tarifa que le toca después.
+  const unlock = getNextUnlock(horas, enRacha, tier, undefined, pagoOverride);
+  const barHoras = unlock.nextAt ?? metaHoras;
+  const pctNext = Math.min(100, (horas / barHoras) * 100);
   // QC de la semana en curso: lo que ya está producido pero sin aprobar.
   const qcSemana = racha?.qc.horasSemana ?? 0;
 
@@ -495,11 +501,17 @@ export default function AgentProgressHero({
       </div>
 
 
-      {/* ================= META DEL MES (100h) ================= */}
+      {/* ================= SIGUIENTE TARIFA (desbloqueo) ================= */}
       <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
-            {tier === 2
+            {tier === 0
+              ? "Tier 0 · tarifa plana"
+              : unlock.nextAt
+              ? `Siguiente tarifa · ${unlock.nextAt}h`
+              : pagoOverride && tier === 2
+              ? "Pago especial del mes"
+              : tier === 2
               ? rango === "elite"
                 ? `Tier 2 Elite · conserva con ${metaHoras}h`
                 : rango === "pro"
@@ -508,14 +520,16 @@ export default function AgentProgressHero({
               : `Meta del mes · ${metaHoras}h`}
           </span>
           <span className={`text-[11px] font-mono font-black ${lvl.text}`}>
-            {horas.toFixed(1)}/{metaHoras}h ⚡
+            {tier === 0
+              ? `${horas.toFixed(1)}h`
+              : `${horas.toFixed(1)}/${barHoras}h ⚡`}
           </span>
         </div>
 
         <div className="relative h-4 rounded-full bg-slate-100 border border-slate-200 overflow-hidden">
           <motion.div
             initial={{ width: 0 }}
-            animate={{ width: `${pctMes}%` }}
+            animate={{ width: `${pctNext}%` }}
             transition={{ duration: 1.4, ease: "easeOut" }}
             className={`relative h-full rounded-full bg-gradient-to-r ${lvl.barGradient}`}
           >
@@ -528,49 +542,60 @@ export default function AgentProgressHero({
 
         <div className="flex flex-wrap justify-between mt-1.5 gap-x-2 text-[9.5px] font-mono font-bold">
           <span className="text-slate-400">0h</span>
-          <span className="text-slate-500">
-            {pago.metaAlcanzada
-              ? "Meta alcanzada: robot iluminado 🔆"
-              : `${(metaHoras - horas).toFixed(1)}h para ${tier === 2 ? "el nivel máximo" : "encender la meta"}`}
+          <span className={unlock.nextAt ? "text-slate-500" : "text-emerald-600"}>
+            {tier === 0
+              ? "Sin tramos"
+              : unlock.nextAt && unlock.nextRate != null
+              ? `Faltan ${unlock.faltan.toFixed(1)}h → $${unlock.nextRate.toFixed(2)}/h`
+              : pagoOverride && tier === 2
+              ? "Sin más tramos ✓"
+              : tier === 2
+              ? "Nivel máximo ✓"
+              : "Meta alcanzada ✓"}
           </span>
-          <span className={pago.metaAlcanzada ? "text-amber-600" : "text-slate-400"}>
-            {tier === 2
-              ? `$${pago.tarifaBase.toFixed(2)}/h`
-              : `+$${TARIFA_EXCEDENTE.toFixed(2)}/h extra`}
+          <span className={unlock.nextAt ? "text-slate-400" : "text-amber-600"}>
+            ${pago.tarifaBase.toFixed(2)}/h
           </span>
         </div>
 
-
-
-        <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
-          {tier === 2 ? (
-            pagoOverride ? (
+        {/* Solo el contexto que aporta: pago especial, cláusulas Pro/Elite, el
+            +$3.33/h de Tier 1 y la leyenda "la racha no cambia la tarifa".
+            La lista completa de tramos ya vive en NextUnlockModule. */}
+        {(tier !== 2 || pagoOverride || unlock.nextAt == null || rango === "pro" || rango === "elite") && (
+          <p className="mt-2 text-[9.5px] text-slate-400 font-medium leading-snug">
+            {tier === 2 ? (
+              pagoOverride ? (
+                <>
+                  Pago especial de este mes: {pago.horasBase.toFixed(1)}h a $
+                  {pago.tarifaBase.toFixed(2)}/h y {pago.horasExcedente.toFixed(1)}h a $
+                  {pago.tarifaExcedente.toFixed(2)}/h. {pagoOverride.concepto}.
+                </>
+              ) : unlock.nextAt == null ? (
+                <>
+                  Nivel máximo: ${pago.tarifaBase.toFixed(2)}/h en todas las horas del mes.
+                  {rango === "pro" && " Con 115h cierras como Tier 2 Elite."}
+                </>
+              ) : rango === "pro" ? (
+                "Tier 2 Pro: cierra el mes con 101h para conservar el rango."
+              ) : (
+                "Tier 2 Elite: conserva cerrando el mes con 101h o más."
+              )
+            ) : tier === 0 ? (
+              <>Todas las horas del mes a ${pago.tarifaBase.toFixed(2)}/h, sin tramos.</>
+            ) : unlock.nextAt != null ? (
               <>
-                Pago especial de este mes: {pago.horasBase.toFixed(1)}h a $
-                {pago.tarifaBase.toFixed(2)}/h y {pago.horasExcedente.toFixed(1)}h a $
-                {pago.tarifaExcedente.toFixed(2)}/h. {pagoOverride.concepto}.
+                A las 100h (meta mínima): ${TARIFA_RACHA.toFixed(2)}/h y $
+                {TARIFA_EXCEDENTE.toFixed(2)}/h por cada hora adicional. La racha
+                semanal no cambia la tarifa.
               </>
             ) : (
               <>
-                Tarifas Tier 2 (tarifa única según el total de horas del mes): $2.00/h de 1 a
-                50h · $2.50/h de 51 a 80h · $3.00/h de 81 a 100h · $3.50/h desde 101h. No es
-                progresivo: al cambiar de tramo se recalcula todo el mes.
-                {rango === "pro" &&
-                  " Tier 2 Pro: conserva el rango cerrando el mes con 101h; con 115h asciendes a Tier 2 Elite."}
-                {rango === "elite" &&
-                  " Tier 2 Elite: conserva el rango cerrando el mes con 101h o más."}
+                Meta alcanzada: ${TARIFA_RACHA.toFixed(2)}/h y $
+                {TARIFA_EXCEDENTE.toFixed(2)}/h por cada hora adicional.
               </>
-            )
-          ) : (
-            <>
-              Tarifas vigentes: ${TARIFA_BASE.toFixed(2)}/h hasta las 100h del mes · $
-              {TARIFA_RACHA.toFixed(2)}/h al alcanzar las 100h · $
-              {TARIFA_EXCEDENTE.toFixed(2)}/h por cada hora por encima de 100h. La
-              racha semanal de 25h es reconocimiento: mantiene la semana en verde y
-              el robot encendido, pero no cambia la tarifa.
-            </>
-          )}
-        </p>
+            )}
+          </p>
+        )}
       </div>
 
       {showBreakdown && (

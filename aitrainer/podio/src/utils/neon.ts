@@ -387,12 +387,21 @@ export function getIngresoTotal(
  * Tier 0: tarifa plana, sin siguiente tramo.
  * Tier 1: meta 100h ($2.50/h) y luego el tramo extra ($3.33/h).
  * Tier 2: umbrales 51 / 81 / 101 h; cada tramo recalcula el mes completo.
+ *
+ * `override` = pago especial del mes (pagos_override_mensuales). La promesa de
+ * la UI nunca puede superar lo que el trato realmente paga:
+ *   - Plano (t1 = t2): el techo corta la escalera — con techo $2.50, 40h
+ *     promete "51h → $2.50" (sube de $2.00), pero con 60h ya no hay subida
+ *     (nextAt = null): el tramo siguiente nunca supera el techo.
+ *   - Mixto (t1 ≠ t2): sin promesa de tramos (el pago sale del desglose
+ *     horasBase × t1 + resto × t2).
  */
 export function getNextUnlock(
   horasMes: number,
   enRacha = false,
   tier: MemberTier = 1,
-  periodo?: string | null
+  periodo?: string | null,
+  override?: { tramo1_tarifa: number; tramo2_tarifa: number } | null
 ): {
   nextAt: number | null;
   nextRate: number | null;
@@ -403,6 +412,26 @@ export function getNextUnlock(
     const horas = Math.max(0, horasMes);
     const pagoHoy = calcPago(horas, enRacha, 2, periodo);
     const nextAt = getT2Cortes(periodo).find((c) => c > horas) ?? null;
+
+    if (override) {
+      const techo = Math.max(override.tramo1_tarifa, override.tramo2_tarifa);
+      const plano = override.tramo1_tarifa === override.tramo2_tarifa;
+      if (!plano || nextAt == null) {
+        return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
+      }
+      const actual = Math.min(getTarifaTier2(horas, periodo), techo);
+      const siguiente = Math.min(getTarifaTier2(nextAt, periodo), techo);
+      if (siguiente <= actual + 1e-9) {
+        return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
+      }
+      return {
+        nextAt,
+        nextRate: siguiente,
+        faltan: nextAt - horas,
+        extraGain: Math.max(0, (siguiente - actual) * horas),
+      };
+    }
+
     if (nextAt == null) {
       return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
     }

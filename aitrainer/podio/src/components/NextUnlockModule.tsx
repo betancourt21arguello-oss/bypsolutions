@@ -4,6 +4,7 @@ import { EquipoMember } from "../types";
 import { getNeonLevel, getNextUnlock, getPago, fmt } from "../utils/neon";
 import {
   calcPago,
+  getTarifaTier2,
   TARIFA_BASE,
   TARIFA_EXCEDENTE,
   TARIFA_RACHA,
@@ -34,8 +35,23 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
   const pago = getPago(member);
   const enRacha = pago.enRacha;
   const lvl = getNeonLevel(pago.horas, enRacha, tier);
-  const unlock = getNextUnlock(pago.horas, enRacha, tier);
-  const potencial = calcPago(HORIZONTE_HORAS, enRacha, tier).pagoTotal;
+  const unlock = getNextUnlock(pago.horas, enRacha, tier, undefined, member.pagoOverride);
+  // Potencial a 140h. Con pago especial el techo manda (misma matemática
+  // clamp que getPago): un techo $2.50 no puede prometer 140 × $3.50.
+  const potencial = member.pagoOverride
+    ? (() => {
+        const o = member.pagoOverride;
+        const tope = getTarifaTier2(HORIZONTE_HORAS);
+        if (o.tramo1_tarifa === o.tramo2_tarifa) {
+          return HORIZONTE_HORAS * Math.min(o.tramo1_tarifa, tope);
+        }
+        const base = Math.min(HORIZONTE_HORAS, o.tramo1_horas);
+        return (
+          base * Math.min(o.tramo1_tarifa, tope) +
+          (HORIZONTE_HORAS - base) * Math.min(o.tramo2_tarifa, tope)
+        );
+      })()
+    : calcPago(HORIZONTE_HORAS, enRacha, tier).pagoTotal;
   const pct = Math.min(100, (pago.horas / meta.metaHoras) * 100);
 
   return (
@@ -106,6 +122,19 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
             )}
           </p>
         </div>
+      ) : tier === 2 && !pago.metaAlcanzada && member.pagoOverride ? (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 flex items-center gap-3">
+          <span className="text-lg">💳</span>
+          <p className="text-xs font-bold text-blue-900">
+            Pago especial: techo de $
+            {Math.max(
+              member.pagoOverride.tramo1_tarifa,
+              member.pagoOverride.tramo2_tarifa
+            ).toFixed(2)}
+            /h este mes — sin más tramos que desbloquear.{" "}
+            {member.pagoOverride.concepto}.
+          </p>
+        </div>
       ) : tier === 2 ? (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 flex items-center gap-3">
           <span className="text-lg">👑</span>
@@ -158,7 +187,9 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
           </span>
           <span className="text-[10px] text-amber-600 font-medium">
             {tier === 2
-              ? `${meta.metaHoras}h a $${pago.tarifaBase.toFixed(2)}/h`
+              ? member.pagoOverride
+                ? `${HORIZONTE_HORAS}h a $${(potencial / HORIZONTE_HORAS).toFixed(2)}/h`
+                : `${meta.metaHoras}h a $${pago.tarifaBase.toFixed(2)}/h`
               : `100h a $${pago.tarifaBase.toFixed(2)}/h + 40h extra`}
           </span>
         </div>
