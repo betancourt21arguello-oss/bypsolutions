@@ -32,6 +32,7 @@
     "test:migration:pago_equipo": "node scripts/_test_migration_pago_equipo.mjs",
     "test:portal:pagos": "node scripts/_test_pagos_panel.mjs",
     "test:portal:actividad": "node scripts/_test_actividad_login.mjs",
+    "test:autoactivo": "node scripts/_test_autoactivo_tier_manual.mjs",
     "test:migration:headmount": "node scripts/_test_migration_headmount.mjs",
     "test:migration:checkin": "node scripts/_test_migration_checkin.mjs",
     "test:migration:step8": "node scripts/_test_migration_step8.mjs",

@@ -96,7 +96,7 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
  * tier 2 desde RPC (o cuyo match por email/nombre falla). Se fuerza el badge y
  * la lógica de tarifa Tier 2 por nombre normalizado.
  */
-function esTier2Forzado(nombre: string): boolean {
+export function esTier2Forzado(nombre: string): boolean {
   const n = normalizarNombre(nombre);
   return (
     n.includes("florimelda") ||
