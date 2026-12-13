@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import logoUrl from './assets/logo.png';
 import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
-import { AdminDashboard } from './components/AdminDashboard';
+import { AdminDashboard, type AdminTab } from './components/AdminDashboard';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
 import { useBonusReferidos } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
@@ -19,7 +20,6 @@ import {
 } from './lib/periodo';
 import { InstallPWA } from './components/InstallPWA';
 import {
-  entregarHeadmount,
   showToast,
   type ActionState,
 } from './lib/empowerlinkActions';
@@ -62,6 +62,8 @@ import {
   UserCheck,
   Loader2,
   Copy,
+  Eye,
+  Wallet,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -76,6 +78,8 @@ import {
   type SnapshotRow,
 } from './lib/racha';
 import { useLoginHoy } from './hooks/useLoginHoy';
+import { useActividadMinute } from './hooks/useActividadMinute';
+import { estadoVisible } from './lib/actividad';
 import {
   fetchRecruitsSinAprobar,
   aprobarReferido,
@@ -102,6 +106,7 @@ import {
   type EstadoPago,
 } from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
+import OnboardingSection from './components/Onboarding/OnboardingSection';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
@@ -115,7 +120,7 @@ const APP_VERSION = '3.9';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'admin';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'onboarding' | 'admin';
 
 interface NavItem {
   id: Section;
@@ -131,9 +136,29 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
+// Onboarding ya NO es una pagina aparte: vive dentro de Panel (arriba de
+// "Mi equipo") para supervisor y admin. La ruta /portal-app/onboarding sigue
+// funcionando por compatibilidad (seccion onboarding mas abajo).
 function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
   return [...NAV_ITEMS];
 }
+
+/**
+ * Menú EXCLUSIVO del panel de administración: cuando section === 'admin' el
+ * sidebar (y el bottom-nav móvil) muestran SOLO estas tres entradas — el menú
+ * lateral pedido en /portal-app/admin. "Volver" sale al NAV normal.
+ */
+interface AdminNavItem {
+  id: AdminTab;
+  label: string;
+  icon: React.ElementType;
+}
+
+const ADMIN_NAV: AdminNavItem[] = [
+  { id: 'agentes', label: 'Agentes', icon: Users },
+  { id: 'vercomo', label: 'Ver como', icon: Eye },
+  { id: 'finanzas', label: 'Finanzas', icon: Wallet },
+];
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
 // "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
@@ -141,6 +166,8 @@ interface FormularioAitrainerLead {
   id: string;
   nombre: string | null;
   whatsapp: string | null;
+  email?: string | null;
+  id_number?: string | null;
   dispositivo: string | null;
   disponibilidad_100h: string | null;
   confirmo_venezuela: boolean | null;
@@ -159,6 +186,12 @@ interface FormularioAitrainerLead {
   disqualified_by: string | null;
   disqualified_by_email: string | null;
   disqualification_reason: string | null;
+  /** Vinculo con el registro de apply (trigger de vinculo quiz<->apply). */
+  recruit_id?: string | null;
+  /** Embed de recruits cuando se trajo con recruit:recruit_id(...). */
+  recruit?: { id: string; full_name: string | null; status: string | null } | null;
+  /** true si la persona ya aplicó (recruit_id o match normalizado con recruits/sinaprobar). */
+  aplicado?: boolean;
 }
 
 /** Redondea un string opcional de horas a 2 decimales, ej: "20,35" -> "20.35" */
@@ -835,6 +868,9 @@ function useEquipoGlobal() {
 export default function App() {
   const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
   const [section, setSection] = useState<Section>('dashboard');
+  // Sub-menú del panel admin (Agentes / Ver como / Finanzas) — vive en el
+  // sidebar izquierdo cuando section === 'admin'.
+  const [adminTab, setAdminTab] = useState<AdminTab>('agentes');
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -851,6 +887,10 @@ export default function App() {
     // La base es /portal-app/, así que /portal-app/admin -> /admin
     if (path === '/portal-app/admin' || path === '/portal-app/admin/') {
       setSection('admin');
+      setAdminTab('agentes');
+    }
+    if (path === '/portal-app/onboarding' || path === '/portal-app/onboarding/') {
+      setSection('onboarding');
     }
   }, []);
 
@@ -915,7 +955,7 @@ export default function App() {
               {!sidebarCollapsed && (
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden">
-                    <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+                    <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
                   </div>
                   <span className="font-bold text-base" style={{ color: 'var(--text)' }}>Recruiters Portal</span>
                 </div>
@@ -929,14 +969,21 @@ export default function App() {
               </button>
             </div>
           <nav className="nav flex-1 overflow-y-auto">
-            {getNavItems(role).map((item) => {
+            {(section === 'admin' ? ADMIN_NAV : getNavItems(role)).map((item) => {
               const Icon = item.icon;
+              // En /admin el menú es SOLO de admin: la pestaña activa es adminTab.
+              const activo =
+                section === 'admin' ? adminTab === item.id : section === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setSection(item.id)}
+                  onClick={() =>
+                    section === 'admin'
+                      ? setAdminTab(item.id as AdminTab)
+                      : setSection(item.id as Section)
+                  }
                   className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
-                    section === item.id ? 'on' : ''
+                    activo ? 'on' : ''
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -971,7 +1018,7 @@ export default function App() {
             <header className="topbar lg:hidden">
               <div className="brand">
                 <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-                  <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+                  <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
                 </div>
                 <b>ByP Solutions</b>
               </div>
@@ -1000,18 +1047,34 @@ export default function App() {
               {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection user={user} />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
-              {section === 'admin' && (role === 'supervisor' || role === 'admin') && <AdminDashboard onBack={() => setSection('dashboard')} />}
+              {section === 'onboarding' && (role === 'supervisor' || role === 'admin') && (
+                <OnboardingSection supervisorId={user.id} />
+              )}
+              {section === 'admin' && (role === 'supervisor' || role === 'admin') && (
+                <AdminDashboard
+                  tab={adminTab}
+                  onBack={() => setSection('dashboard')}
+                  theme={theme}
+                  toggleTheme={toggleTheme}
+                />
+              )}
             </div>
           </main>
 
 <nav className="bottom-nav lg:hidden">
-            {getNavItems(role).map((item) => {
+            {(section === 'admin' ? ADMIN_NAV : getNavItems(role)).map((item) => {
               const Icon = item.icon;
+              const activo =
+                section === 'admin' ? adminTab === item.id : section === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setSection(item.id)}
-                  className={`${section === item.id ? 'on' : ''}`}
+                  onClick={() =>
+                    section === 'admin'
+                      ? setAdminTab(item.id as AdminTab)
+                      : setSection(item.id as Section)
+                  }
+                  className={`${activo ? 'on' : ''}`}
                 >
                   <Icon className="w-5 w-5" />
                   <span className="text-[11px]">{item.label}</span>
@@ -1072,7 +1135,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
           <div className="text-center mb-8">
             <div className="inline-flex items-center justify-center mb-4">
               <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden">
-                <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
+                <img src={logoUrl} alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
               </div>
             </div>
             <h1 className="text-3xl font-bold text-slate-900 mb-2 tracking-tight">Bienvenido</h1>
@@ -1260,7 +1323,7 @@ function LoginSection({ onLogin, error, onResetPassword, resetSent, setResetSent
         <div className="max-w-md text-center">
           <div className="mb-6">
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white flex items-center justify-center overflow-hidden mx-auto">
-              <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
+              <img src={logoUrl} alt="ByP Solutions" className="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
             </div>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">ByP Solutions</h2>
@@ -1338,7 +1401,6 @@ function EquipoPreview({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
-  const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [standby, setStandby] = useState<Set<string>>(new Set());
   const [standbyLoading, setStandbyLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -1402,33 +1464,6 @@ function EquipoPreview({
       console.error('[standby] no se pudo guardar el stand-by:', error);
       setStandby(standby);
       alert('No se pudo guardar el stand-by. Revisa tu conexión e intentá de nuevo.');
-    }
-  };
-
-  const handleEntregarHeadmount = async (member: EquipoMember) => {
-    if (!member.participante_id || actionStates[member.nombre]?.loading) return;
-    setActionStates((prev) => ({
-      ...prev,
-      [member.nombre]: { loading: true, result: { type: 'idle' }, lastError: null },
-    }));
-    try {
-      const res = await entregarHeadmount(member.participante_id);
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: {
-          loading: false,
-          result: { type: res.success ? 'success' : 'error', message: res.message },
-          lastError: res.success ? null : res.message,
-        },
-      }));
-      showToast(res.message, res.success ? 'success' : 'error');
-    } catch (e: any) {
-      const message = e?.message || 'Error de conexión';
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: { loading: false, result: { type: 'error', message }, lastError: message },
-      }));
-      showToast(message, 'error');
     }
   };
 
@@ -2181,7 +2216,6 @@ function getTimeAgo(dateString: string | null): string {
 export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
-  const [supUrlTier2, setSupUrlTier2] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
   const [pendingReferralAction, setPendingReferralAction] = useState<{
     id: string;
@@ -2208,11 +2242,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   } = useEquipoEmpowerlink(user.id);
   // OLD Tier 2 API removed, new Tier 2 uses same team logic as Tier 1
   // const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
-  const ttaiFilas: TTAIMember[] = [];
-  const ttaiLoading = false;
-  const ttaiError = null;
-  const tier2Nombres = new Set<string>();
-  const activeTier1Team = activeRegularTeam;
   // ASESORES COMERCIALES ASIGNADOS: filas de podio_comercios con supervisor
   // asignado en podio_comercios_asignado (solo las que tienen supervisor). No
   // son los placeholders "Asesor Comercial NNN" de get_equipo.
@@ -2244,7 +2273,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   );
 
   // Comisiones estimadas: Tier 1 (daily_podio producción) + Tier 2 (equipo_tier2_daily).
-  const { residencial: comisionRes, comercial: comisionCom, loading: comisionLoading, error: comisionError } = useComisionesRPC(user.id, periodo);
+  const { residencial: comisionRes, loading: comisionLoading, error: comisionError } = useComisionesRPC(user.id, periodo);
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
@@ -2268,7 +2297,15 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   // El roster (regularTeam, de get_equipo) NO trae tiene_headmount: se cruza
   // contra el global. El hook solo lee las dos fuentes de datos de HOY.
   const { data: loginHoy, loading: loginLoading } = useLoginHoy();
-  const { team: equipoGlobal } = useEquipoGlobal();
+  const { team: equipoGlobal, reload: reloadEquipo } = useEquipoGlobal();
+  // Actividad de Minute (últimos 15 días): alimenta el badge "Sin login"
+  // (cruce por tokens) y los estados derivados (≥1 min/7d → activo;
+  // 0 min/15d → inactivo). Ver lib/actividad.ts.
+  const nombresActividad = useMemo(
+    () => activeRegularTeam.map((m) => m.nombre),
+    [activeRegularTeam],
+  );
+  const { actividad } = useActividadMinute(nombresActividad);
   const loginMap = useMemo(() => {
     const headmount = cruzarHeadmount(
       activeRegularTeam.map((m) => m.nombre),
@@ -2282,22 +2319,67 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         tieneHeadmount: headmount.get(k) ?? false,
         horasHoy: loginHoy.horasPorNombre.get(k) ?? 0,
         tieneCheckin: loginHoy.checkinPorNombre.get(k) ?? false,
-        // Segunda fuente: login confirmado contra la API de Minute. Solo se
-        // pinta verde si la lectura fue confiable (ver useLoginHoy).
-        tieneLoginMinute: loginHoy.loginAutoPorNombre.get(k) ?? false,
+        // Segunda fuente: login confirmado contra la API de Minute. Cruce por
+        // tokens (la forma completa del credencial no siempre coincide con la
+        // del roster) con fallback a la coincidencia exacta mientras carga.
+        // Solo se pinta verde si la lectura fue confiable.
+        tieneLoginMinute:
+          actividad.get(k)?.conLoginHoy ||
+          loginHoy.loginAutoPorNombre.get(k) ||
+          false,
       });
     }
     return out;
-  }, [activeRegularTeam, equipoGlobal, loginHoy]);
+  }, [activeRegularTeam, equipoGlobal, loginHoy, actividad]);
 
-  // ESTADO del agente (desde equipo_global) cruzado por nombre normalizado.
+  // ESTADO del agente (desde equipo_global) cruzado por nombre normalizado,
+  // con la regla de actividad de Minute aplicada encima (ver lib/actividad.ts).
   const estadoMap = useMemo(() => {
     const map = new Map<string, EstadoAgente | null>();
     for (const m of equipoGlobal) {
       map.set(normalizarNombre(m.nombre), m.estado);
     }
-    return map;
-  }, [equipoGlobal]);
+    const out = new Map<string, EstadoAgente | null>();
+    for (const [k, guardado] of map) {
+      const derivado = estadoVisible(actividad.get(k), guardado);
+      out.set(k, (derivado as EstadoAgente | null) ?? null);
+    }
+    return out;
+  }, [equipoGlobal, actividad]);
+
+  // AUTO-ACTIVO: un agente guardado como 'inactivo' que ya produjo >= 1 minuto
+  // hoy en Minute se reactiva solo, sin intervención manual. El trigger de la
+  // migración 20261212000000 hace lo mismo en la BD en el momento del sync;
+  // este efecto cubre el caso en que el trigger aún no esté aplicado o el sync
+  // no haya pasado, y deja el guardado y el chip iguales (recargamos el
+  // equipo). El ref garantiza un solo intento por nombre por sesión.
+  const autoActivados = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!equipoGlobal.length || !actividad.size) return;
+    const equipoPorClave = new Map(
+      equipoGlobal.map((m) => [normalizarNombre(m.nombre), m] as const)
+    );
+    const porActivar: string[] = [];
+    for (const [clave, act] of actividad) {
+      if (!act || act.minutos7 < 1) continue;
+      if (autoActivados.current.has(clave)) continue;
+      const miembro = equipoPorClave.get(clave);
+      if (!miembro || miembro.estado !== 'inactivo') continue;
+      autoActivados.current.add(clave);
+      porActivar.push(miembro.nombre);
+    }
+    if (!porActivar.length) return;
+    (async () => {
+      for (const nombre of porActivar) {
+        const { error } = await supabase.rpc('rpc_set_agente_estado', {
+          p_nombre: nombre,
+          p_estado: 'activo',
+        });
+        if (error) console.warn('[auto-activo] no se pudo activar', nombre, error.message);
+      }
+      await reloadEquipo();
+    })();
+  }, [actividad, equipoGlobal, reloadEquipo]);
 
   // PAGOS: "faltan datos de pago" por miembro. Se cruza por nombre (ver
   // lib/pagos.ts): es la única llave que `get_equipo` y
@@ -2310,19 +2392,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagos.filas
       ),
     [activeRegularTeam, pagos.filas]
-  );
-
-  // ── TTAI Tier 2 — datos de la API de partners.trainthemai.com ──
-  // Mapa de "faltan datos de pago" para el equipo Tier 2 (cruce por nombre).
-  const pagosMapT2 = useMemo(
-    () =>
-      ttaiFilas.length
-        ? construirPagosMap(
-            ttaiFilas.map((m) => m.nombre),
-            pagos.filas
-          )
-        : new Map<string, EstadoPago>(),
-    [ttaiFilas, pagos.filas]
   );
 
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
@@ -2387,10 +2456,8 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
           setReclutadorAlias(data.alias ?? null);
           if (data.alias) {
             setSupUrl(`https://bypsolutionsbpo.com/aitrainer/apply/?reclutador=${encodeURIComponent(data.alias)}`);
-            setSupUrlTier2(`https://bypsolutionsbpo.com/aitrainer/registro?reclutador=${encodeURIComponent(data.alias)}`);
           } else {
             setSupUrl('');
-            setSupUrlTier2('');
           }
         } else {
           setError('No encontrado en la tabla de reclutadores');
@@ -2420,14 +2487,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   const copyToClipboard = () => {
     if (!supUrl) return;
     navigator.clipboard.writeText(supUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
-  const copyToClipboardTier2 = () => {
-    if (!supUrlTier2) return;
-    navigator.clipboard.writeText(supUrlTier2).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
@@ -2989,41 +3048,23 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         </div>
       )}
 
-      {(supUrl || supUrlTier2) && (
+      {supUrl && (
         <div className="aff">
           <p className="overline">Tus enlaces de afiliado</p>
-          {supUrl && (
-            <div className="aff-row">
-              <span className="aff-label">Tier 1 (EmpowerLink):</span>
-              <div className="aff-url">
-                <Link2 className="w-4 h-4" />
-                <span>{supUrl}</span>
-              </div>
-              <button
-                onClick={copyToClipboard}
-                className="btn-copy"
-              >
-                <Copy className="w-4 h-4" />
-                {copied ? '¡Copiado!' : 'Copiar enlace'}
-              </button>
+          <div className="aff-row">
+            <span className="aff-label">Tier 1 (EmpowerLink):</span>
+            <div className="aff-url">
+              <Link2 className="w-4 h-4" />
+              <span>{supUrl}</span>
             </div>
-          )}
-          {supUrlTier2 && (
-            <div className="aff-row">
-              <span className="aff-label">Tier 2 (Registro/Minuto):</span>
-              <div className="aff-url">
-                <Link2 className="w-4 h-4" />
-                <span>{supUrlTier2}</span>
-              </div>
-              <button
-                onClick={copyToClipboardTier2}
-                className="btn-copy"
-              >
-                <Copy className="w-4 h-4" />
-                {copied ? '¡Copiado!' : 'Copiar enlace'}
-              </button>
-            </div>
-          )}
+            <button
+              onClick={copyToClipboard}
+              className="btn-copy"
+            >
+              <Copy className="w-4 h-4" />
+              {copied ? '¡Copiado!' : 'Copiar enlace'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -3150,6 +3191,10 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
             })}
           </div>
         </div>
+      )}
+
+      {(role === 'supervisor' || role === 'admin') && (
+        <OnboardingSection supervisorId={user.id} />
       )}
 
       <EquipoPreview
@@ -3534,7 +3579,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     [asesoresAsignadosVivos]
   );
   const [saving, setSaving] = useState<Record<string, boolean>>({});
-  const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [copiedPaymentLink, setCopiedPaymentLink] = useState<string | null>(null);
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
@@ -3544,7 +3588,39 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     () => construirPagosMap(team.map((m) => m.nombre), pagos.filas),
     [team, pagos.filas]
   );
-  const pagosOk = !!pagos.filas;
+  // Actividad de Minute (últimos 15 días): alimenta los estados derivados
+  // (≥1 min/7d → activo; 0 min/15d → inactivo) y la sección de agentes
+  // inactivos. Ver lib/actividad.ts.
+  const nombresActividad = useMemo(() => team.map((m) => m.nombre), [team]);
+  const { actividad } = useActividadMinute(nombresActividad);
+
+  // Estado visible de un miembro: la regla de actividad encima del estado
+  // guardado. Se materializa en `teamVisible` para que filtros, facetas, KPIs,
+  // chips y el buscador muestren SIEMPRE el mismo estado.
+  const estadoVis = useCallback(
+    (m: EquipoMemberGlobal): EstadoAgente | null =>
+      (estadoVisible(actividad.get(normalizarNombre(m.nombre)), m.estado) as EstadoAgente | null) ?? null,
+    [actividad],
+  );
+  const teamVisible = useMemo(
+    () => team.map((m) => (m.inactivados ? m : { ...m, estado: estadoVis(m) })),
+    [team, estadoVis],
+  );
+
+  // Sección exclusiva de supervisores: agentes cuyo estado visible es
+  // "inactivo" (0 minutos en 15 días según Minute, o estado guardado).
+  const agentesInactivos = useMemo(
+    () => teamVisible.filter((m) => !m.inactivados && estadoKeyDe(m) === 'inactivo'),
+    [teamVisible],
+  );
+
+  // "Último login" para la fila de inactivos (null → sin registro).
+  const ultimoLoginDe = useCallback(
+    (m: EquipoMemberGlobal): string | null =>
+      actividad.get(normalizarNombre(m.nombre))?.ultimoLogin ?? null,
+    [actividad],
+  );
+
   // Grupos collapsed (accordion) so the list stays manageable on mobile.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
@@ -3560,7 +3636,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   const miembrosActivacion = useMemo(
     () => team
       .filter((m) => !m.inactivados)
-      .map((m) => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas })),
+      .map((m) => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas, estado: m.estado })),
     [team]
   );
   const { loading: autoLoading, reload: autoReload } = useActivacionAuto(miembrosActivacion);
@@ -3745,10 +3821,10 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
 
   const filteredMembers = useMemo(
     () =>
-      team
+      teamVisible
         .filter((m) => supervisorFilter === SUP_TODOS || supervisorKeyOf(m) === supervisorFilter)
         .filter((m) => passesAll(m)),
-    [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter],
+    [teamVisible, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter],
   );
 
   // Facetas: cuántos elementos habría con cada valor, ignorando esa dimensión.
@@ -3759,7 +3835,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     const aprob: Record<string, number> = { todos: 0, aprobado: 0, pendiente: 0 };
     const horas: Record<string, number> = { todos: 0, cero: 0, sub100: 0, sobre100: 0 };
     let total = 0;
-    for (const m of team) {
+    for (const m of teamVisible) {
       if (supervisorFilter !== SUP_TODOS && supervisorKeyOf(m) !== supervisorFilter) continue;
       if (passesAll(m, { estado: true })) {
         const k = estadoKeyDe(m);
@@ -3778,7 +3854,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       if (passesAll(m)) total++;
     }
     return { estado, headmount, tipo, aprob, horas, total };
-  }, [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter]);
+  }, [teamVisible, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter]);
 
   // Grupos por supervisor (el grupo "Sin supervisor" siempre al final).
   const sortedGroups = useMemo(() => {
@@ -3808,16 +3884,16 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   // KPIs: cuentan sobre el equipo completo, no sobre el resultado filtrado,
   // para que sirvan como preajustes de filtro (y como resumen del equipo).
   const activosCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
-    [team],
+    () => teamVisible.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
+    [teamVisible],
   );
   const debeEntregarCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.estado === 'debe entregar headmount').length,
-    [team],
+    () => teamVisible.filter((m) => !m.inactivados && m.estado === 'debe entregar headmount').length,
+    [teamVisible],
   );
   const enProcesoCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.estado === 'en proceso').length,
-    [team],
+    () => teamVisible.filter((m) => !m.inactivados && m.estado === 'en proceso').length,
+    [teamVisible],
   );
   const sinSupervisorCount = useMemo(() => team.filter((m) => !m.inactivados && isNoSupervisor(m)).length, [team]);
   const desactivadosCount = useMemo(() => team.filter((m) => m.inactivados).length, [team]);
@@ -4115,7 +4191,10 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
               {estadoLabelText}
             </button>
           )}
-          <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
+          <span
+            className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}
+            title={isBlockingFlag(m.flag) ? `Pendiente: ${m.flag}` : 'Sin pendientes'}
+          >
             {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
           </span>
           {showAlert && (
@@ -4527,6 +4606,59 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
         </div>
       )}
 
+      {/* ── Solo supervisores: agentes inactivos con opción de reactivar ── */}
+      {agentesInactivos.length > 0 && (
+        <section className="panel glass g-inactivos" aria-label="Agentes inactivos">
+          <div className="panel-head">
+            <h3>Agentes inactivos</h3>
+            <span className="g-inactivos-badge" aria-label={`${agentesInactivos.length} agentes inactivos`}>
+              {agentesInactivos.length}
+            </span>
+          </div>
+          <p className="g-inactivos-hint">
+            Sin actividad en Minute (0 minutos en los últimos 15 días). Con
+            “Reactivar” vuelven a aparecer como activos.
+          </p>
+          <div className="g-inactivos-list">
+            {agentesInactivos.map((m) => {
+              const ultimo = ultimoLoginDe(m);
+              return (
+                <div key={m.nombre} className="lead agent-row g-inactivo-row">
+                  <div className={`av2 ${toneFor(supervisorKeyOf(m))}`}>
+                    {inicialesNombre(m.nombre)}
+                  </div>
+                  <div className="meta agent-row-meta">
+                    <b>{nombreVisible(m.nombre)}</b>
+                    <span className="agent-sub">
+                      {m.supervisor && m.supervisor.trim()
+                        ? `${nombreVisible(m.supervisor)} · `
+                        : 'Sin supervisor · '}
+                      {m.horas_aprobadas
+                        ? `${formatHours(m.horas_aprobadas)} h aprobadas`
+                        : 'Sin horas aprobadas'}
+                      {ultimo
+                        ? ` · último login ${ultimo}`
+                        : ' · sin login registrado en 15 días'}
+                    </span>
+                  </div>
+                  <div className="agent-actions">
+                    <button
+                      type="button"
+                      className="btn-ghost g-reactivar"
+                      onClick={() => void setEstado(m, 'activo')}
+                      disabled={!!saving[m.nombre]}
+                      title="Marcar como activo"
+                    >
+                      {saving[m.nombre] ? 'Guardando…' : 'Reactivar'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {sortedGroups.length === 0 && !error && (
         <div className="panel glass">
           {team.length === 0 ? (
@@ -4658,7 +4790,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Auto-activación por horas</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
-              Se actualizarán <b>{autoCambios.length}</b> agentes basándose en las horas producidas de los últimos 7 días según el podio.
+              Se actualizarán <b>{autoCambios.length}</b> agentes según su actividad: login en Minute (≥1 min en 7 días → activo; 0 min en 15 días → inactivo) o, sin cobertura de Minute, las horas producidas en los últimos 7 días según el podio.
             </p>
             <div style={{ maxHeight: 320, overflowY: 'auto', marginBottom: 14 }}>
               {autoCambios.map(c => (
@@ -4772,7 +4904,7 @@ function PoolSection() {
   const [disqualifyReason, setDisqualifyReason] = useState('');
   const [disqualifying, setDisqualifying] = useState(false);
   const { user } = useSupabaseAuth();
-  const [recruitsWhatsappSet, setRecruitsWhatsappSet] = useState<Set<string>>(new Set());
+  // (sets normalizados de "ya aplicó" se consultan en cada fetch: ver fetchAppliedSets)
   // --- Leads que me han referido (recruits_sinaprobar vinculados a mi alias) ---
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
   const [pendingReferralsLoading, setPendingReferralsLoading] = useState(true);
@@ -4782,17 +4914,21 @@ function PoolSection() {
 
   const fetchLeads = async () => {
     try {
+      const applied = await fetchAppliedSets();
       const { data: leadsData, error: leadsError } = await supabase
         .from('formulario-aitrainer')
         .select('*')
         .eq('disqualified', false)
         .is('claimed_by', null)
+        // Los leads ya vinculados a un registro de apply no vuelven al Pool:
+        // el trigger de vinculo pone recruit_id en la fila del quiz.
+        .is('recruit_id', null)
         .order('created_at', { ascending: false })
         .limit(50);
 
       if (leadsError) throw leadsError;
 
-      setLeads(filterOutRecruitedLeads((leadsData || []) as FormularioAitrainerLead[]));
+      setLeads(filterOutRecruitedLeads((leadsData || []) as FormularioAitrainerLead[], applied));
     } catch (err: any) {
       setError(err.message || 'Error al cargar leads');
     } finally {
@@ -4806,9 +4942,13 @@ function PoolSection() {
       return;
     }
     try {
+      const applied = await fetchAppliedSets();
+      // A diferencia del Pool general, aquí el lead NO se oculta cuando
+      // aplica: el supervisor lo sigue viendo con el chip "Aplicó" para
+      // llevar el seguimiento desde el quiz hasta el onboarding.
       const { data: claimedData, error: claimedFetchError } = await supabase
         .from('formulario-aitrainer')
-        .select('*')
+        .select('*, recruit:recruit_id(id, full_name, status)')
         .eq('claimed_by', user.id)
         .eq('disqualified', false)
         .order('claimed_at', { ascending: false })
@@ -4816,7 +4956,11 @@ function PoolSection() {
 
       if (claimedFetchError) throw claimedFetchError;
 
-      setClaimedLeads(filterOutRecruitedLeads((claimedData || []) as FormularioAitrainerLead[]));
+      const marcados = ((claimedData || []) as FormularioAitrainerLead[]).map((lead) => ({
+        ...lead,
+        aplicado: leadYaAplico(lead, applied),
+      }));
+      setClaimedLeads(marcados);
     } catch (err: any) {
       setClaimedError(err.message || 'Error al cargar leads reclamados');
     } finally {
@@ -4826,6 +4970,7 @@ function PoolSection() {
 
   const fetchDisqualifiedLeads = async () => {
     try {
+      const applied = await fetchAppliedSets();
       const { data: disqualifiedData, error: disqualifiedFetchError } = await supabase
         .from('formulario-aitrainer')
         .select('*')
@@ -4835,7 +4980,7 @@ function PoolSection() {
 
       if (disqualifiedFetchError) throw disqualifiedFetchError;
 
-      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedData || []) as FormularioAitrainerLead[]));
+      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedData || []) as FormularioAitrainerLead[], applied));
     } catch (err: any) {
       setDisqualifiedError(err.message || 'Error al cargar leads descalificados');
     } finally {
@@ -4843,32 +4988,71 @@ function PoolSection() {
     }
   };
 
-  const fetchRecruitsWhatsapp = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('recruits')
-        .select('whatsapp');
-
-      if (error) {
-        console.warn('Could not fetch recruits whatsapp for filtering:', error);
-        return;
-      }
-
-      const whatsappValues = (data || [])
-        .map((r: any) => r.whatsapp)
-        .filter(Boolean) as string[];
-      setRecruitsWhatsappSet(new Set(whatsappValues));
-    } catch (err) {
-      console.warn('Error fetching recruits whatsapp:', err);
+  /**
+   * Email normalizado igual que el helper SQL _byp_email_norm: minúsculas,
+   * sin tags "+..." y gmail sin puntos (john.doe@ y johndoe@ son lo mismo).
+   */
+  const normalizarEmailClient = (raw: string | null | undefined): string => {
+    let v = (raw || '').trim().toLowerCase();
+    v = v.replace(/\+[^@]*@/, '@');
+    const [local, dominio] = v.split('@');
+    if (local && (dominio === 'gmail.com' || dominio === 'googlemail.com')) {
+      v = `${local.replace(/\./g, '')}@${dominio}`;
     }
+    return v;
   };
 
-  const filterOutRecruitedLeads = <T extends { whatsapp: string | null }>(
-    leads: T[]
-  ): T[] => {
-    if (recruitsWhatsappSet.size === 0) return leads;
-    return leads.filter((lead) => !lead.whatsapp || !recruitsWhatsappSet.has(lead.whatsapp));
+  /**
+   * Personas que ya aplicaron: recruits (aplicó directo o su referido fue
+   * aprobado) + recruits_sinaprobar (pendiente). Whatsapp por últimos 7
+   * dígitos (formato agnóstico: "+58 412-123-4567" y "04121234567" son el
+   * mismo número) y email normalizado — las llaves que quiz y apply
+   * comparten siempre. El match del cliente es el respaldo del vínculo
+   * recruit_id que escribe el trigger en la fila del quiz.
+   */
+  const fetchAppliedSets = async (): Promise<{ wa7: Set<string>; email: Set<string> }> => {
+    const wa7 = new Set<string>();
+    const email = new Set<string>();
+    const add = (rows: { whatsapp?: string | null; email?: string | null }[] | null) => {
+      for (const r of rows || []) {
+        const digits = (r.whatsapp || '').replace(/\D/g, '');
+        if (digits.length >= 7) wa7.add(digits.slice(-7));
+        const mail = normalizarEmailClient(r.email);
+        if (mail) email.add(mail);
+      }
+    };
+    try {
+      const [recruits, sinaprobar] = await Promise.all([
+        supabase.from('recruits').select('whatsapp, email'),
+        supabase.from('recruits_sinaprobar').select('whatsapp, email'),
+      ]);
+      if (recruits.error) console.warn('Could not fetch recruits for filtering:', recruits.error);
+      if (sinaprobar.error) console.warn('Could not fetch recruits_sinaprobar for filtering:', sinaprobar.error);
+      add(recruits.data as { whatsapp?: string | null; email?: string | null }[] | null);
+      add(sinaprobar.data as { whatsapp?: string | null; email?: string | null }[] | null);
+    } catch (err) {
+      console.warn('Error fetching applied sets:', err);
+    }
+    return { wa7, email };
   };
+
+  /** ¿Este lead ya aplicó? recruit_id (vínculo del trigger) o match normalizado. */
+  const leadYaAplico = (
+    lead: FormularioAitrainerLead,
+    applied: { wa7: Set<string>; email: Set<string> },
+  ): boolean => {
+    if (lead.recruit_id) return true;
+    const digits = (lead.whatsapp || '').replace(/\D/g, '');
+    if (digits.length >= 7 && applied.wa7.has(digits.slice(-7))) return true;
+    const mail = normalizarEmailClient(lead.email);
+    return !!mail && applied.email.has(mail);
+  };
+
+  /** Quita del Pool los leads que ya aplicaron (match normalizado). */
+  const filterOutRecruitedLeads = (
+    leads: FormularioAitrainerLead[],
+    applied: { wa7: Set<string>; email: Set<string> },
+  ): FormularioAitrainerLead[] => leads.filter((lead) => !leadYaAplico(lead, applied));
 
   const fetchReclutadorAlias = async () => {
     if (!user?.id) {
@@ -4915,9 +5099,8 @@ function PoolSection() {
         setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
         setPendingReferralsError('');
         // El referido ya esta en recruits: refrescar el pool para que no se
-        // siga mostrando como lead pendiente.
+        // siga mostrando como lead pendiente (cada fetch consulta sus sets).
         await Promise.all([
-          fetchRecruitsWhatsapp(),
           fetchLeads(),
           fetchClaimedLeads(),
           fetchDisqualifiedLeads(),
@@ -4948,10 +5131,6 @@ function PoolSection() {
   };
 
   useEffect(() => {
-    fetchRecruitsWhatsapp();
-  }, []);
-
-  useEffect(() => {
     fetchLeads();
   }, []);
 
@@ -4979,7 +5158,9 @@ function PoolSection() {
         .from('formulario-aitrainer')
         .select('id', { count: 'exact', head: true })
         .eq('claimed_by', user.id)
-        .eq('disqualified', false);
+        .eq('disqualified', false)
+        // Los que ya aplicaron no cuentan como "activos": liberan el cupo de 5.
+        .is('recruit_id', null);
 
       if (countError) {
         console.warn('Could not count claimed leads:', countError);
@@ -5366,8 +5547,15 @@ function PoolSection() {
       <div className="glass panel">
         <div className="panel-head">
           <h3>Mis leads reclamados</h3>
-          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-            {claimedLeads.length}/5 activos
+          <span
+            className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100"
+            title={
+              claimedLeads.some((l) => l.aplicado)
+                ? 'Los que ya aplicaron no cuentan en el cupo de 5'
+                : undefined
+            }
+          >
+            {claimedLeads.filter((l) => !l.aplicado).length}/5 activos
           </span>
         </div>
 
@@ -5423,6 +5611,14 @@ function PoolSection() {
                     {badge && (
                       <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.cls}`}>
                         {badge.emoji} {badge.label}
+                      </span>
+                    )}
+                    {(lead.aplicado || lead.recruit_id || lead.recruit) && (
+                      <span
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100"
+                        title="Ya completó el registro en apply: sigue aquí para su seguimiento hasta el onboarding"
+                      >
+                        ✓ Aplicó{lead.recruit?.full_name ? ` · ${nombreVisible(lead.recruit.full_name)}` : ''}
                       </span>
                     )}
                   </div>
@@ -5975,7 +6171,7 @@ interface RecruitReferido {
   created_at?: string;
 }
 
-function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
+export function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
   user: any;
   onLogout: () => void;
   theme: 'dark' | 'light';
@@ -5988,7 +6184,6 @@ function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
 
   const recruiterAlias = user?.email?.split('@')[0] ?? user?.id?.slice(0, 8) ?? 'ref';
   const affiliateLink = `https://bypsolutionsbpo.com/aitrainer/apply?reclutador=${encodeURIComponent(recruiterAlias)}`;
-  const affiliateLinkTier2 = `https://bypsolutionsbpo.com/aitrainer/registro?reclutador=${encodeURIComponent(recruiterAlias)}`;
 
 const loadReferidos = async () => {
     if (!user?.id) return;
@@ -6028,11 +6223,6 @@ const loadReferidos = async () => {
     setCopied(true);
     setTimeout(() => setCopied(false), 2200);
   };
-  const copyAffiliateTier2 = () => {
-    navigator.clipboard?.writeText(affiliateLinkTier2).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2200);
-  };
   useEffect(() => {
     loadReferidos();
   }, [user?.id]);
@@ -6051,7 +6241,7 @@ const loadReferidos = async () => {
       <header className="topbar lg:hidden">
         <div className="brand">
           <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-            <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+            <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
           </div>
           <b>ByP Solutions</b>
         </div>
@@ -6067,7 +6257,7 @@ const loadReferidos = async () => {
       <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-white flex items-center justify-center overflow-hidden">
-            <img src="/portal-app/logo.png" alt="ByP Solutions" className="w-6 h-6 object-contain" />
+            <img src={logoUrl} alt="ByP Solutions" className="w-6 h-6 object-contain" />
           </div>
           <span className="font-bold text-lg" style={{ color: 'var(--text)' }}>Portal de Afiliados</span>
         </div>
@@ -6094,17 +6284,6 @@ const loadReferidos = async () => {
               <span>{affiliateLink}</span>
             </div>
             <button className="btn-copy" onClick={copyAffiliate}>
-              <Copy className="w-4 h-4" />
-              {copied ? '¡Copiado!' : 'Copiar enlace'}
-            </button>
-          </div>
-          <div className="aff-row">
-            <span className="aff-label">Tier 2 (Registro/Minuto):</span>
-            <div className="aff-url">
-              <Link2 className="w-4 h-4" style={{ stroke: 'var(--text-3)' }} />
-              <span>{affiliateLinkTier2}</span>
-            </div>
-            <button className="btn-copy" onClick={copyAffiliateTier2}>
               <Copy className="w-4 h-4" />
               {copied ? '¡Copiado!' : 'Copiar enlace'}
             </button>
