@@ -1,4 +1,4 @@
-name: Minute login automatico (9:00 am / 2:00 pm VE)
+name: Minute login automatico (7:00 am / 9:00 am / 2:00 pm VE)
 
 # Segunda fuente de verdad del "login de hoy".
 #
@@ -12,10 +12,13 @@ name: Minute login automatico (9:00 am / 2:00 pm VE)
 #   MINUTE_LOGIN_URL    opcional; por defecto
 #                       https://bypsolutionsbpo.com/aitrainer/login/api/sync
 #
-# Horarios (UTC): 13:00 = 9:00 am VE y 18:00 = 2:00 pm VE (Venezuela = UTC-4).
+# Horarios (UTC): 11:00 = 7:00 am VE (primer barrido del día: cubre la
+# ventana nocturna para que el portal no muestre "Sin login" a todo el equipo
+# en la mañana), 13:00 = 9:00 am VE y 18:00 = 2:00 pm VE (Venezuela = UTC-4).
 
 on:
   schedule:
+    - cron: "0 11 * * *"
     - cron: "0 13 * * *"
     - cron: "0 18 * * *"
   workflow_dispatch:

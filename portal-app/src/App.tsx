@@ -20,7 +20,6 @@ import {
 } from './lib/periodo';
 import { InstallPWA } from './components/InstallPWA';
 import {
-  entregarHeadmount,
   showToast,
   type ActionState,
 } from './lib/empowerlinkActions';
@@ -77,6 +76,8 @@ import {
   type SnapshotRow,
 } from './lib/racha';
 import { useLoginHoy } from './hooks/useLoginHoy';
+import { useActividadMinute } from './hooks/useActividadMinute';
+import { estadoVisible } from './lib/actividad';
 import {
   fetchRecruitsSinAprobar,
   aprobarReferido,
@@ -1352,7 +1353,6 @@ function EquipoPreview({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
-  const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [standby, setStandby] = useState<Set<string>>(new Set());
   const [standbyLoading, setStandbyLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -1416,33 +1416,6 @@ function EquipoPreview({
       console.error('[standby] no se pudo guardar el stand-by:', error);
       setStandby(standby);
       alert('No se pudo guardar el stand-by. Revisa tu conexión e intentá de nuevo.');
-    }
-  };
-
-  const handleEntregarHeadmount = async (member: EquipoMember) => {
-    if (!member.participante_id || actionStates[member.nombre]?.loading) return;
-    setActionStates((prev) => ({
-      ...prev,
-      [member.nombre]: { loading: true, result: { type: 'idle' }, lastError: null },
-    }));
-    try {
-      const res = await entregarHeadmount(member.participante_id);
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: {
-          loading: false,
-          result: { type: res.success ? 'success' : 'error', message: res.message },
-          lastError: res.success ? null : res.message,
-        },
-      }));
-      showToast(res.message, res.success ? 'success' : 'error');
-    } catch (e: any) {
-      const message = e?.message || 'Error de conexión';
-      setActionStates((prev) => ({
-        ...prev,
-        [member.nombre]: { loading: false, result: { type: 'error', message }, lastError: message },
-      }));
-      showToast(message, 'error');
     }
   };
 
@@ -2222,11 +2195,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   } = useEquipoEmpowerlink(user.id);
   // OLD Tier 2 API removed, new Tier 2 uses same team logic as Tier 1
   // const { filas: ttaiFilas, loading: ttaiLoading, error: ttaiError } = useTTAIEquipoTier2(user.id);
-  const ttaiFilas: TTAIMember[] = [];
-  const ttaiLoading = false;
-  const ttaiError = null;
-  const tier2Nombres = new Set<string>();
-  const activeTier1Team = activeRegularTeam;
   // ASESORES COMERCIALES ASIGNADOS: filas de podio_comercios con supervisor
   // asignado en podio_comercios_asignado (solo las que tienen supervisor). No
   // son los placeholders "Asesor Comercial NNN" de get_equipo.
@@ -2258,7 +2226,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   );
 
   // Comisiones estimadas: Tier 1 (daily_podio producción) + Tier 2 (equipo_tier2_daily).
-  const { residencial: comisionRes, comercial: comisionCom, loading: comisionLoading, error: comisionError } = useComisionesRPC(user.id, periodo);
+  const { residencial: comisionRes, loading: comisionLoading, error: comisionError } = useComisionesRPC(user.id, periodo);
 
   // RACHA (equipo_snapshot): "en racha" = cumplió la semana anterior con 25h,
   // O ya lleva 25h en la semana actual, O su promedio de la semana es >= 5h/día.
@@ -2283,6 +2251,14 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
   // contra el global. El hook solo lee las dos fuentes de datos de HOY.
   const { data: loginHoy, loading: loginLoading } = useLoginHoy();
   const { team: equipoGlobal } = useEquipoGlobal();
+  // Actividad de Minute (últimos 15 días): alimenta el badge "Sin login"
+  // (cruce por tokens) y los estados derivados (≥1 min/7d → activo;
+  // 0 min/15d → inactivo). Ver lib/actividad.ts.
+  const nombresActividad = useMemo(
+    () => activeRegularTeam.map((m) => m.nombre),
+    [activeRegularTeam],
+  );
+  const { actividad } = useActividadMinute(nombresActividad);
   const loginMap = useMemo(() => {
     const headmount = cruzarHeadmount(
       activeRegularTeam.map((m) => m.nombre),
@@ -2296,22 +2272,33 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         tieneHeadmount: headmount.get(k) ?? false,
         horasHoy: loginHoy.horasPorNombre.get(k) ?? 0,
         tieneCheckin: loginHoy.checkinPorNombre.get(k) ?? false,
-        // Segunda fuente: login confirmado contra la API de Minute. Solo se
-        // pinta verde si la lectura fue confiable (ver useLoginHoy).
-        tieneLoginMinute: loginHoy.loginAutoPorNombre.get(k) ?? false,
+        // Segunda fuente: login confirmado contra la API de Minute. Cruce por
+        // tokens (la forma completa del credencial no siempre coincide con la
+        // del roster) con fallback a la coincidencia exacta mientras carga.
+        // Solo se pinta verde si la lectura fue confiable.
+        tieneLoginMinute:
+          actividad.get(k)?.conLoginHoy ||
+          loginHoy.loginAutoPorNombre.get(k) ||
+          false,
       });
     }
     return out;
-  }, [activeRegularTeam, equipoGlobal, loginHoy]);
+  }, [activeRegularTeam, equipoGlobal, loginHoy, actividad]);
 
-  // ESTADO del agente (desde equipo_global) cruzado por nombre normalizado.
+  // ESTADO del agente (desde equipo_global) cruzado por nombre normalizado,
+  // con la regla de actividad de Minute aplicada encima (ver lib/actividad.ts).
   const estadoMap = useMemo(() => {
     const map = new Map<string, EstadoAgente | null>();
     for (const m of equipoGlobal) {
       map.set(normalizarNombre(m.nombre), m.estado);
     }
-    return map;
-  }, [equipoGlobal]);
+    const out = new Map<string, EstadoAgente | null>();
+    for (const [k, guardado] of map) {
+      const derivado = estadoVisible(actividad.get(k), guardado);
+      out.set(k, (derivado as EstadoAgente | null) ?? null);
+    }
+    return out;
+  }, [equipoGlobal, actividad]);
 
   // PAGOS: "faltan datos de pago" por miembro. Se cruza por nombre (ver
   // lib/pagos.ts): es la única llave que `get_equipo` y
@@ -2324,19 +2311,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         pagos.filas
       ),
     [activeRegularTeam, pagos.filas]
-  );
-
-  // ── TTAI Tier 2 — datos de la API de partners.trainthemai.com ──
-  // Mapa de "faltan datos de pago" para el equipo Tier 2 (cruce por nombre).
-  const pagosMapT2 = useMemo(
-    () =>
-      ttaiFilas.length
-        ? construirPagosMap(
-            ttaiFilas.map((m) => m.nombre),
-            pagos.filas
-          )
-        : new Map<string, EstadoPago>(),
-    [ttaiFilas, pagos.filas]
   );
 
   const miembrosLogin = useMemo(() => [...loginMap.values()], [loginMap]);
@@ -3548,7 +3522,6 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     [asesoresAsignadosVivos]
   );
   const [saving, setSaving] = useState<Record<string, boolean>>({});
-  const [copiedCreds, setCopiedCreds] = useState<string | null>(null);
   const [copiedPaymentLink, setCopiedPaymentLink] = useState<string | null>(null);
   const [justifyTarget, setJustifyTarget] = useState<EquipoMemberGlobal | null>(null);
   const [justifyText, setJustifyText] = useState('');
@@ -3558,7 +3531,39 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     () => construirPagosMap(team.map((m) => m.nombre), pagos.filas),
     [team, pagos.filas]
   );
-  const pagosOk = !!pagos.filas;
+  // Actividad de Minute (últimos 15 días): alimenta los estados derivados
+  // (≥1 min/7d → activo; 0 min/15d → inactivo) y la sección de agentes
+  // inactivos. Ver lib/actividad.ts.
+  const nombresActividad = useMemo(() => team.map((m) => m.nombre), [team]);
+  const { actividad } = useActividadMinute(nombresActividad);
+
+  // Estado visible de un miembro: la regla de actividad encima del estado
+  // guardado. Se materializa en `teamVisible` para que filtros, facetas, KPIs,
+  // chips y el buscador muestren SIEMPRE el mismo estado.
+  const estadoVis = useCallback(
+    (m: EquipoMemberGlobal): EstadoAgente | null =>
+      (estadoVisible(actividad.get(normalizarNombre(m.nombre)), m.estado) as EstadoAgente | null) ?? null,
+    [actividad],
+  );
+  const teamVisible = useMemo(
+    () => team.map((m) => (m.inactivados ? m : { ...m, estado: estadoVis(m) })),
+    [team, estadoVis],
+  );
+
+  // Sección exclusiva de supervisores: agentes cuyo estado visible es
+  // "inactivo" (0 minutos en 15 días según Minute, o estado guardado).
+  const agentesInactivos = useMemo(
+    () => teamVisible.filter((m) => !m.inactivados && estadoKeyDe(m) === 'inactivo'),
+    [teamVisible],
+  );
+
+  // "Último login" para la fila de inactivos (null → sin registro).
+  const ultimoLoginDe = useCallback(
+    (m: EquipoMemberGlobal): string | null =>
+      actividad.get(normalizarNombre(m.nombre))?.ultimoLogin ?? null,
+    [actividad],
+  );
+
   // Grupos collapsed (accordion) so the list stays manageable on mobile.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Miembro al que le estamos cambiando el estado desde el chip clickeable.
@@ -3574,7 +3579,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   const miembrosActivacion = useMemo(
     () => team
       .filter((m) => !m.inactivados)
-      .map((m) => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas })),
+      .map((m) => ({ nombre: m.nombre, horasAprobadas: m.horas_aprobadas, estado: m.estado })),
     [team]
   );
   const { loading: autoLoading, reload: autoReload } = useActivacionAuto(miembrosActivacion);
@@ -3759,10 +3764,10 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
 
   const filteredMembers = useMemo(
     () =>
-      team
+      teamVisible
         .filter((m) => supervisorFilter === SUP_TODOS || supervisorKeyOf(m) === supervisorFilter)
         .filter((m) => passesAll(m)),
-    [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter],
+    [teamVisible, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter],
   );
 
   // Facetas: cuántos elementos habría con cada valor, ignorando esa dimensión.
@@ -3773,7 +3778,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
     const aprob: Record<string, number> = { todos: 0, aprobado: 0, pendiente: 0 };
     const horas: Record<string, number> = { todos: 0, cero: 0, sub100: 0, sobre100: 0 };
     let total = 0;
-    for (const m of team) {
+    for (const m of teamVisible) {
       if (supervisorFilter !== SUP_TODOS && supervisorKeyOf(m) !== supervisorFilter) continue;
       if (passesAll(m, { estado: true })) {
         const k = estadoKeyDe(m);
@@ -3792,7 +3797,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
       if (passesAll(m)) total++;
     }
     return { estado, headmount, tipo, aprob, horas, total };
-  }, [team, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter]);
+  }, [teamVisible, supervisorFilter, search, estadoFilter, headmountFilter, tipoFilter, aprobFilter, horasFilter]);
 
   // Grupos por supervisor (el grupo "Sin supervisor" siempre al final).
   const sortedGroups = useMemo(() => {
@@ -3822,16 +3827,16 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   // KPIs: cuentan sobre el equipo completo, no sobre el resultado filtrado,
   // para que sirvan como preajustes de filtro (y como resumen del equipo).
   const activosCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
-    [team],
+    () => teamVisible.filter((m) => !m.inactivados && m.tiene_headmount && isActivo(m.estado) && !isAsesorComercialEmpresa(m)).length,
+    [teamVisible],
   );
   const debeEntregarCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.estado === 'debe entregar headmount').length,
-    [team],
+    () => teamVisible.filter((m) => !m.inactivados && m.estado === 'debe entregar headmount').length,
+    [teamVisible],
   );
   const enProcesoCount = useMemo(
-    () => team.filter((m) => !m.inactivados && m.estado === 'en proceso').length,
-    [team],
+    () => teamVisible.filter((m) => !m.inactivados && m.estado === 'en proceso').length,
+    [teamVisible],
   );
   const sinSupervisorCount = useMemo(() => team.filter((m) => !m.inactivados && isNoSupervisor(m)).length, [team]);
   const desactivadosCount = useMemo(() => team.filter((m) => m.inactivados).length, [team]);
@@ -4129,7 +4134,10 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
               {estadoLabelText}
             </button>
           )}
-          <span className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}>
+          <span
+            className={`chip ${isBlockingFlag(m.flag) ? 'amber' : 'green'}`}
+            title={isBlockingFlag(m.flag) ? `Pendiente: ${m.flag}` : 'Sin pendientes'}
+          >
             {isBlockingFlag(m.flag) ? 'Pendiente' : 'Aprobado'}
           </span>
           {showAlert && (
@@ -4541,6 +4549,59 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
         </div>
       )}
 
+      {/* ── Solo supervisores: agentes inactivos con opción de reactivar ── */}
+      {agentesInactivos.length > 0 && (
+        <section className="panel glass g-inactivos" aria-label="Agentes inactivos">
+          <div className="panel-head">
+            <h3>Agentes inactivos</h3>
+            <span className="g-inactivos-badge" aria-label={`${agentesInactivos.length} agentes inactivos`}>
+              {agentesInactivos.length}
+            </span>
+          </div>
+          <p className="g-inactivos-hint">
+            Sin actividad en Minute (0 minutos en los últimos 15 días). Con
+            “Reactivar” vuelven a aparecer como activos.
+          </p>
+          <div className="g-inactivos-list">
+            {agentesInactivos.map((m) => {
+              const ultimo = ultimoLoginDe(m);
+              return (
+                <div key={m.nombre} className="lead agent-row g-inactivo-row">
+                  <div className={`av2 ${toneFor(supervisorKeyOf(m))}`}>
+                    {inicialesNombre(m.nombre)}
+                  </div>
+                  <div className="meta agent-row-meta">
+                    <b>{nombreVisible(m.nombre)}</b>
+                    <span className="agent-sub">
+                      {m.supervisor && m.supervisor.trim()
+                        ? `${nombreVisible(m.supervisor)} · `
+                        : 'Sin supervisor · '}
+                      {m.horas_aprobadas
+                        ? `${formatHours(m.horas_aprobadas)} h aprobadas`
+                        : 'Sin horas aprobadas'}
+                      {ultimo
+                        ? ` · último login ${ultimo}`
+                        : ' · sin login registrado en 15 días'}
+                    </span>
+                  </div>
+                  <div className="agent-actions">
+                    <button
+                      type="button"
+                      className="btn-ghost g-reactivar"
+                      onClick={() => void setEstado(m, 'activo')}
+                      disabled={!!saving[m.nombre]}
+                      title="Marcar como activo"
+                    >
+                      {saving[m.nombre] ? 'Guardando…' : 'Reactivar'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {sortedGroups.length === 0 && !error && (
         <div className="panel glass">
           {team.length === 0 ? (
@@ -4672,7 +4733,7 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
           <div className="confirm-dialog" onClick={(e) => e.stopPropagation()}>
             <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Auto-activación por horas</h3>
             <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 14 }}>
-              Se actualizarán <b>{autoCambios.length}</b> agentes basándose en las horas producidas de los últimos 7 días según el podio.
+              Se actualizarán <b>{autoCambios.length}</b> agentes según su actividad: login en Minute (≥1 min en 7 días → activo; 0 min en 15 días → inactivo) o, sin cobertura de Minute, las horas producidas en los últimos 7 días según el podio.
             </p>
             <div style={{ maxHeight: 320, overflowY: 'auto', marginBottom: 14 }}>
               {autoCambios.map(c => (

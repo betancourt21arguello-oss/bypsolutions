@@ -16,6 +16,7 @@ import {
   ventanaSemana,
 } from "./fechas";
 import { mapPorPosicion, posicionDeNombre } from "./minute";
+import { esMismoAgenteMinute } from "../../../lib/actividad";
 import type {
   AgenteRoster,
   CapturaHoy,
@@ -99,11 +100,16 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
   for (const i of informeHoy) idxInforme.set(normalizarNombre(i.agente), i);
 
   // Login automático de Minute: solo las filas confiables. Una fila con
-  // confiable=false es un fallo de la API, no un "no entró".
+  // confiable=false es un fallo de la API, no un "no entró". Se guarda tanto
+  // el índice exacto como la lista cruda: si el nombre del credencial no
+  // coincide textual con el del roster (nombre completo vs. corto), se cruza
+  // después por tokens (esMismoAgenteMinute).
   const idxLoginAuto = new Map<string, MinuteLoginRow>();
+  const filasLoginAuto: MinuteLoginRow[] = [];
   for (const l of entrada.minuteLogin ?? []) {
     if (l.confiable === false) continue;
     if (l.logged_in !== true) continue;
+    filasLoginAuto.push(l);
     const k = normalizarNombre(l.agente_nombre ?? "");
     if (!k) continue;
     idxLoginAuto.set(k, l);
@@ -142,11 +148,11 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
   const minuteIdx = mapPorPosicion(entrada.minute ?? []);
 
   const filas: FilaAgente[] = [];
+  // Agentes que el roster marcó como "inactivo" pero entraron al informe por
+  // tener actividad hoy (no cuentan como excluidos en los KPI).
+  const reinclusosInactivos = new Set<string>();
 
   for (const a of roster) {
-    if (!a.elegible) continue;
-    if (!a.supervisor || a.supervisor.trim() === "" || a.supervisor.trim().toLowerCase() === "sin supervisor") continue;
-    if (a.estado?.toLowerCase() === "inactivo") continue;
     const k = normalizarNombre(a.nombre);
     const p = idxPodio.get(k);
     const inf = idxInforme.get(k);
@@ -154,8 +160,26 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
     const horasHoy = p ? numeroSeguro(p.horas_del_dia) : 0;
     const tieneCheckin = Boolean(inf?.checkin_at) && !esFilaSalida(inf);
     const tieneHoras = horasHoy > 0;
-    const loginAuto = idxLoginAuto.get(k);
+    // Login de Minute: igualdad primero y, si no, cruce por tokens (el
+    // credencial guarda el nombre completo y el roster el corto).
+    const loginAuto =
+      idxLoginAuto.get(k) ??
+      filasLoginAuto.find((l) => esMismoAgenteMinute(a.nombre, l.agente_nombre ?? ""));
     const tieneLoginMinute = Boolean(loginAuto?.logged_in);
+    const activoHoy = tieneCheckin || tieneHoras || tieneLoginMinute;
+
+    // Exclusiones del roster (RPC get_informe_roster): un agente excluido por
+    // "inactivo" vuelve al informe SOLO si hay actividad hoy — la evidencia
+    // manda sobre el estado guardado. El resto de las exclusiones (sin
+    // headmount, debe entregar, sin supervisor) se mantienen.
+    if (!a.elegible) {
+      const motivo = (a.motivo_exclusion ?? "").toLowerCase();
+      if (!motivo.includes("inactivo") || !activoHoy) continue;
+      reinclusosInactivos.add(k);
+    }
+    if (!a.supervisor || a.supervisor.trim() === "" || a.supervisor.trim().toLowerCase() === "sin supervisor") continue;
+    if (a.estado?.toLowerCase() === "inactivo" && !activoHoy) continue;
+
     const s = idxSemana.get(k) ?? { horas: 0, dias: 0 };
     const pos = posicionDeNombre(a.nombre);
     const mt = pos != null ? minuteIdx.get(pos) : undefined;
@@ -261,7 +285,10 @@ export function construirInforme(entrada: EntradaInforme): SalidaInforme {
         ? Math.round((horasHechasDeReportaron / horasProyectadas) * 100)
         : 0,
     excluidosInactivo: roster.filter(
-      (a) => !a.elegible && (a.motivo_exclusion ?? "").includes("inactivo")
+      (a) =>
+        !a.elegible &&
+        (a.motivo_exclusion ?? "").includes("inactivo") &&
+        !reinclusosInactivos.has(normalizarNombre(a.nombre))
     ).length,
     excluidosDebeEntregar: roster.filter(
       (a) =>
