@@ -3,7 +3,7 @@ import logoUrl from './assets/logo.png';
 import CandidateRegistration from './components/CandidateRegistration/CandidateRegistrationFlow';
 import { createPortal } from 'react-dom';
 import { useSupabaseAuth, supabase } from './hooks/useSupabaseAuth';
-import { AdminDashboard } from './components/AdminDashboard';
+import { AdminDashboard, type AdminTab } from './components/AdminDashboard';
 import { useCalidadEmpowerlink } from './hooks/useCalidadEmpowerlink';
 import { useBonusReferidos } from './hooks/useBonusReferidos';
 import ComercioDetallePortal, { type ComercioDetalle } from './components/ComercioDetallePortal';
@@ -62,6 +62,8 @@ import {
   UserCheck,
   Loader2,
   Copy,
+  Eye,
+  Wallet,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -140,6 +142,23 @@ const NAV_ITEMS: NavItem[] = [
 function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
   return [...NAV_ITEMS];
 }
+
+/**
+ * Menú EXCLUSIVO del panel de administración: cuando section === 'admin' el
+ * sidebar (y el bottom-nav móvil) muestran SOLO estas tres entradas — el menú
+ * lateral pedido en /portal-app/admin. "Volver" sale al NAV normal.
+ */
+interface AdminNavItem {
+  id: AdminTab;
+  label: string;
+  icon: React.ElementType;
+}
+
+const ADMIN_NAV: AdminNavItem[] = [
+  { id: 'agentes', label: 'Agentes', icon: Users },
+  { id: 'vercomo', label: 'Ver como', icon: Eye },
+  { id: 'finanzas', label: 'Finanzas', icon: Wallet },
+];
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
 // "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
@@ -849,6 +868,9 @@ function useEquipoGlobal() {
 export default function App() {
   const { isAuthenticated, user, role, loading, login, logout } = useSupabaseAuth();
   const [section, setSection] = useState<Section>('dashboard');
+  // Sub-menú del panel admin (Agentes / Ver como / Finanzas) — vive en el
+  // sidebar izquierdo cuando section === 'admin'.
+  const [adminTab, setAdminTab] = useState<AdminTab>('agentes');
   const [loginError, setLoginError] = useState('');
   const [resetSent, setResetSent] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -865,6 +887,7 @@ export default function App() {
     // La base es /portal-app/, así que /portal-app/admin -> /admin
     if (path === '/portal-app/admin' || path === '/portal-app/admin/') {
       setSection('admin');
+      setAdminTab('agentes');
     }
     if (path === '/portal-app/onboarding' || path === '/portal-app/onboarding/') {
       setSection('onboarding');
@@ -946,14 +969,21 @@ export default function App() {
               </button>
             </div>
           <nav className="nav flex-1 overflow-y-auto">
-            {getNavItems(role).map((item) => {
+            {(section === 'admin' ? ADMIN_NAV : getNavItems(role)).map((item) => {
               const Icon = item.icon;
+              // En /admin el menú es SOLO de admin: la pestaña activa es adminTab.
+              const activo =
+                section === 'admin' ? adminTab === item.id : section === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setSection(item.id)}
+                  onClick={() =>
+                    section === 'admin'
+                      ? setAdminTab(item.id as AdminTab)
+                      : setSection(item.id as Section)
+                  }
                   className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
-                    section === item.id ? 'on' : ''
+                    activo ? 'on' : ''
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -1020,18 +1050,31 @@ export default function App() {
               {section === 'onboarding' && (role === 'supervisor' || role === 'admin') && (
                 <OnboardingSection supervisorId={user.id} />
               )}
-              {section === 'admin' && (role === 'supervisor' || role === 'admin') && <AdminDashboard onBack={() => setSection('dashboard')} />}
+              {section === 'admin' && (role === 'supervisor' || role === 'admin') && (
+                <AdminDashboard
+                  tab={adminTab}
+                  onBack={() => setSection('dashboard')}
+                  theme={theme}
+                  toggleTheme={toggleTheme}
+                />
+              )}
             </div>
           </main>
 
 <nav className="bottom-nav lg:hidden">
-            {getNavItems(role).map((item) => {
+            {(section === 'admin' ? ADMIN_NAV : getNavItems(role)).map((item) => {
               const Icon = item.icon;
+              const activo =
+                section === 'admin' ? adminTab === item.id : section === item.id;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setSection(item.id)}
-                  className={`${section === item.id ? 'on' : ''}`}
+                  onClick={() =>
+                    section === 'admin'
+                      ? setAdminTab(item.id as AdminTab)
+                      : setSection(item.id as Section)
+                  }
+                  className={`${activo ? 'on' : ''}`}
                 >
                   <Icon className="w-5 w-5" />
                   <span className="text-[11px]">{item.label}</span>
@@ -6128,7 +6171,7 @@ interface RecruitReferido {
   created_at?: string;
 }
 
-function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
+export function RecruiterDashboard({ user, onLogout, theme, toggleTheme }: {
   user: any;
   onLogout: () => void;
   theme: 'dark' | 'light';

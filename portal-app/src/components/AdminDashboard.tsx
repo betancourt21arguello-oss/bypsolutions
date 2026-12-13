@@ -11,7 +11,8 @@ import {
   Coins,
   Sparkles,
 } from 'lucide-react';
-import { DashboardSection } from '../App';
+import { DashboardSection, RecruiterDashboard } from '../App';
+import FinanzasPanel from './FinanzasPanel';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { normalizarNombre } from '../lib/racha';
 
@@ -26,15 +27,36 @@ interface Recruiter {
 
 /**
  * Panel de ADMIN (solo existe en /portal-app/admin — no está en el NAV).
- * Dos pestañas:
+ * El menú de estas tres secciones vive en el SIDEBAR izquierdo (App.tsx
+ * muestra solo las entradas de admin cuando section === 'admin'):
  *  · Agentes: todos los agentes con estado 'activo', con selector de tier
  *    (fija podio_tier_mes vía podio_set_tier_manual) y alta/edición del
  *    "ajuste manual" de un bono en dinero (guardar_ajuste_manual_podio_dolares).
- *  · Reclutadores: la gestión existente de recruiters + dashboard.
+ *  · Ver como: lista de reclutadores y supervisores; abrir SU panel tal cual
+ *    ellos lo ven (reclutador → RecruiterDashboard; supervisor/admin →
+ *    DashboardSection con su rol real).
+ *  · Finanzas: nómina del mes — agentes (motor del podio), supervisores
+ *    (idéntico a su portal) y empresas (horas válidas × $3).
  */
-export function AdminDashboard({ onBack }: { onBack: () => void }) {
-  const [tab, setTab] = useState<'agentes' | 'recruiters'>('agentes');
+export type AdminTab = 'agentes' | 'vercomo' | 'finanzas';
 
+const SUBTITULO_TAB: Record<AdminTab, string> = {
+  agentes: 'Agentes activos: tier y bonos en dinero',
+  vercomo: 'Ver el portal como un reclutador o supervisor',
+  finanzas: 'Nómina del mes: agentes, supervisores y empresas',
+};
+
+export function AdminDashboard({
+  tab,
+  onBack,
+  theme,
+  toggleTheme,
+}: {
+  tab: AdminTab;
+  onBack: () => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
+}) {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -49,39 +71,21 @@ export function AdminDashboard({ onBack }: { onBack: () => void }) {
             </button>
             <div>
               <h1 className="text-xl font-bold text-slate-800">Panel de Administración</h1>
-              <p className="text-sm text-slate-500">
-                {tab === 'agentes'
-                  ? 'Agentes activos: tier y bonos en dinero'
-                  : 'Gestión de reclutadores'}
-              </p>
+              <p className="text-sm text-slate-500">{SUBTITULO_TAB[tab]}</p>
             </div>
           </div>
-          <nav className="flex gap-1 rounded-lg bg-slate-100 p-1">
-            <button
-              onClick={() => setTab('agentes')}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                tab === 'agentes'
-                  ? 'bg-white text-slate-800 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Agentes
-            </button>
-            <button
-              onClick={() => setTab('recruiters')}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                tab === 'recruiters'
-                  ? 'bg-white text-slate-800 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Reclutadores
-            </button>
-          </nav>
+          {/* El menú es el sidebar izquierdo: aquí solo queda el tab activo. */}
+          <span className="rounded-full bg-rose-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-rose-700">
+            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : 'Finanzas'}
+          </span>
         </div>
       </header>
 
-      {tab === 'agentes' ? <AgentesPanel /> : <RecruitersPanel onBack={onBack} />}
+      {tab === 'agentes' && <AgentesPanel />}
+      {tab === 'vercomo' && (
+        <VerComoPanel onBack={onBack} theme={theme} toggleTheme={toggleTheme} />
+      )}
+      {tab === 'finanzas' && <FinanzasPanel />}
     </div>
   );
 }
@@ -478,10 +482,33 @@ function AgentesPanel() {
 }
 
 // ---------------------------------------------------------------------------
-// Reclutadores (panel original, sin cambios de comportamiento)
+// VER COMO — lista de reclutadores Y supervisores; abrir SU panel tal cual
+// ellos lo ven: reclutador → RecruiterDashboard; supervisor/admin →
+// DashboardSection con el rol real (nada de role="supervisor" hardcodeado).
 // ---------------------------------------------------------------------------
 
-function RecruitersPanel({ onBack }: { onBack: () => void }) {
+/** Chip de rol con color propio (supervisor azul, admin púrpura, resto gris). */
+function RolChip({ role }: { role: string | null }) {
+  const estilo =
+    role === 'supervisor'
+      ? 'bg-blue-50 text-blue-700'
+      : role === 'admin'
+      ? 'bg-purple-50 text-purple-700'
+      : 'bg-slate-100 text-slate-600';
+  const etiqueta =
+    role === 'supervisor' ? 'Supervisor' : role === 'admin' ? 'Admin' : role || 'sin rol';
+  return <span className={`px-2 py-0.5 rounded text-xs font-semibold ${estilo}`}>{etiqueta}</span>;
+}
+
+function VerComoPanel({
+  onBack,
+  theme,
+  toggleTheme,
+}: {
+  onBack: () => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
+}) {
   const { user: _user } = useSupabaseAuth();
   const [recruiters, setRecruiters] = useState<Recruiter[]>([]);
   const [loading, setLoading] = useState(true);
@@ -540,7 +567,7 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
       <div className="flex items-center justify-center py-24">
         <div className="text-center">
           <Loader2 className="mx-auto h-10 w-10 animate-spin text-rose-600" />
-          <p className="mt-3 text-sm text-slate-500">Cargando reclutadores...</p>
+          <p className="mt-3 text-sm text-slate-500">Cargando equipo...</p>
         </div>
       </div>
     );
@@ -567,6 +594,12 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
   if (!selectedRecruiter) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-6">
+        <div className="mb-5">
+          <h2 className="text-lg font-bold text-slate-800">Ver como</h2>
+          <p className="text-sm text-slate-500">
+            Elige un reclutador o supervisor y verás su panel tal cual ellos lo ven.
+          </p>
+        </div>
         <div className="mb-6">
           <label htmlFor="search" className="sr-only">
             Buscar agente
@@ -587,7 +620,7 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 px-6 py-3">
             <h2 className="text-lg font-semibold text-slate-800">
-              Agentes disponibles ({filteredRecruiters.length} de {recruiters.length})
+              Reclutadores y supervisores ({filteredRecruiters.length} de {recruiters.length})
             </h2>
           </div>
 
@@ -619,11 +652,7 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
                             </span>
                           </>
                         )}
-                        {recruiter.role && (
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-xs">
-                            {recruiter.role}
-                          </span>
-                        )}
+                        {recruiter.role && <RolChip role={recruiter.role} />}
                       </div>
                     </div>
                   </div>
@@ -642,6 +671,20 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
     );
   }
 
+  // El rol REAL de la ficha decide qué panel se renderiza: un reclutador ve
+  // su RecruiterDashboard; supervisor/admin ven DashboardSection con su rol.
+  const rolVista =
+    selectedRecruiter.role === 'reclutador'
+      ? 'reclutador'
+      : selectedRecruiter.role === 'admin'
+      ? 'admin'
+      : 'supervisor';
+  const usuarioVista = {
+    id: selectedRecruiter.id,
+    email: selectedRecruiter.email || '',
+    user_metadata: {},
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -649,9 +692,10 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
           <h2 className="text-lg font-bold text-slate-800">
             Vista de administrador: {selectedRecruiter.full_name}
           </h2>
-          <p className="text-sm text-slate-500">
-            {selectedRecruiter.alias && `Alias: @${selectedRecruiter.alias} · `}
-            {selectedRecruiter.role || 'Sin rol asignado'}
+          <p className="flex items-center gap-2 text-sm text-slate-500">
+            {selectedRecruiter.alias && <span>@{selectedRecruiter.alias}</span>}
+            <RolChip role={selectedRecruiter.role} />
+            <span className="text-slate-400">· panel tal cual lo ve {rolVista}</span>
           </p>
         </div>
         <div className="flex gap-2">
@@ -670,16 +714,22 @@ function RecruitersPanel({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <DashboardSection
-        user={{
-          id: selectedRecruiter.id,
-          email: selectedRecruiter.email || '',
-          user_metadata: {},
-        }}
-        role="supervisor"
-        onOpenLeaderboard={() => {}}
-        onOpenInformeDiario={() => {}}
-      />
+      {rolVista === 'reclutador' ? (
+        <RecruiterDashboard
+          user={usuarioVista}
+          /* "Cerrar sesión" en modo vista sale del modo (nunca cierra al admin). */
+          onLogout={handleClearSelection}
+          theme={theme}
+          toggleTheme={toggleTheme}
+        />
+      ) : (
+        <DashboardSection
+          user={usuarioVista}
+          role={rolVista}
+          onOpenLeaderboard={() => {}}
+          onOpenInformeDiario={() => {}}
+        />
+      )}
     </div>
   );
 }
