@@ -134,13 +134,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
-// Onboarding solo tiene sentido para quien aprueba: supervisor y admin.
-const ONBOARDING_ITEM: NavItem = { id: 'onboarding', label: 'Onboarding', icon: ClipboardList };
-
-function getNavItems(role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
-  if (role === 'supervisor' || role === 'admin') {
-    return [...NAV_ITEMS, ONBOARDING_ITEM];
-  }
+// Onboarding ya NO es una pagina aparte: vive dentro de Panel (arriba de
+// "Mi equipo") para supervisor y admin. La ruta /portal-app/onboarding sigue
+// funcionando por compatibilidad (seccion onboarding mas abajo).
+function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
   return [...NAV_ITEMS];
 }
 
@@ -150,6 +147,8 @@ interface FormularioAitrainerLead {
   id: string;
   nombre: string | null;
   whatsapp: string | null;
+  email?: string | null;
+  id_number?: string | null;
   dispositivo: string | null;
   disponibilidad_100h: string | null;
   confirmo_venezuela: boolean | null;
@@ -168,6 +167,12 @@ interface FormularioAitrainerLead {
   disqualified_by: string | null;
   disqualified_by_email: string | null;
   disqualification_reason: string | null;
+  /** Vinculo con el registro de apply (trigger de vinculo quiz<->apply). */
+  recruit_id?: string | null;
+  /** Embed de recruits cuando se trajo con recruit:recruit_id(...). */
+  recruit?: { id: string; full_name: string | null; status: string | null } | null;
+  /** true si la persona ya aplicó (recruit_id o match normalizado con recruits/sinaprobar). */
+  aplicado?: boolean;
 }
 
 /** Redondea un string opcional de horas a 2 decimales, ej: "20,35" -> "20.35" */
@@ -3174,6 +3179,10 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         </div>
       )}
 
+      {(role === 'supervisor' || role === 'admin') && (
+        <OnboardingSection supervisorId={user.id} />
+      )}
+
       <EquipoPreview
         team={activeRegularTeam}
         recruiterId={user.id}
@@ -4881,7 +4890,7 @@ function PoolSection() {
   const [disqualifyReason, setDisqualifyReason] = useState('');
   const [disqualifying, setDisqualifying] = useState(false);
   const { user } = useSupabaseAuth();
-  const [recruitsWhatsappSet, setRecruitsWhatsappSet] = useState<Set<string>>(new Set());
+  // (sets normalizados de "ya aplicó" se consultan en cada fetch: ver fetchAppliedSets)
   // --- Leads que me han referido (recruits_sinaprobar vinculados a mi alias) ---
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
   const [pendingReferralsLoading, setPendingReferralsLoading] = useState(true);
@@ -4891,17 +4900,21 @@ function PoolSection() {
 
   const fetchLeads = async () => {
     try {
+      const applied = await fetchAppliedSets();
       const { data: leadsData, error: leadsError } = await supabase
         .from('formulario-aitrainer')
         .select('*')
         .eq('disqualified', false)
         .is('claimed_by', null)
+        // Los leads ya vinculados a un registro de apply no vuelven al Pool:
+        // el trigger de vinculo pone recruit_id en la fila del quiz.
+        .is('recruit_id', null)
         .order('created_at', { ascending: false })
         .limit(50);
 
       if (leadsError) throw leadsError;
 
-      setLeads(filterOutRecruitedLeads((leadsData || []) as FormularioAitrainerLead[]));
+      setLeads(filterOutRecruitedLeads((leadsData || []) as FormularioAitrainerLead[], applied));
     } catch (err: any) {
       setError(err.message || 'Error al cargar leads');
     } finally {
@@ -4915,9 +4928,13 @@ function PoolSection() {
       return;
     }
     try {
+      const applied = await fetchAppliedSets();
+      // A diferencia del Pool general, aquí el lead NO se oculta cuando
+      // aplica: el supervisor lo sigue viendo con el chip "Aplicó" para
+      // llevar el seguimiento desde el quiz hasta el onboarding.
       const { data: claimedData, error: claimedFetchError } = await supabase
         .from('formulario-aitrainer')
-        .select('*')
+        .select('*, recruit:recruit_id(id, full_name, status)')
         .eq('claimed_by', user.id)
         .eq('disqualified', false)
         .order('claimed_at', { ascending: false })
@@ -4925,7 +4942,11 @@ function PoolSection() {
 
       if (claimedFetchError) throw claimedFetchError;
 
-      setClaimedLeads(filterOutRecruitedLeads((claimedData || []) as FormularioAitrainerLead[]));
+      const marcados = ((claimedData || []) as FormularioAitrainerLead[]).map((lead) => ({
+        ...lead,
+        aplicado: leadYaAplico(lead, applied),
+      }));
+      setClaimedLeads(marcados);
     } catch (err: any) {
       setClaimedError(err.message || 'Error al cargar leads reclamados');
     } finally {
@@ -4935,6 +4956,7 @@ function PoolSection() {
 
   const fetchDisqualifiedLeads = async () => {
     try {
+      const applied = await fetchAppliedSets();
       const { data: disqualifiedData, error: disqualifiedFetchError } = await supabase
         .from('formulario-aitrainer')
         .select('*')
@@ -4944,7 +4966,7 @@ function PoolSection() {
 
       if (disqualifiedFetchError) throw disqualifiedFetchError;
 
-      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedData || []) as FormularioAitrainerLead[]));
+      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedData || []) as FormularioAitrainerLead[], applied));
     } catch (err: any) {
       setDisqualifiedError(err.message || 'Error al cargar leads descalificados');
     } finally {
@@ -4952,32 +4974,71 @@ function PoolSection() {
     }
   };
 
-  const fetchRecruitsWhatsapp = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('recruits')
-        .select('whatsapp');
-
-      if (error) {
-        console.warn('Could not fetch recruits whatsapp for filtering:', error);
-        return;
-      }
-
-      const whatsappValues = (data || [])
-        .map((r: any) => r.whatsapp)
-        .filter(Boolean) as string[];
-      setRecruitsWhatsappSet(new Set(whatsappValues));
-    } catch (err) {
-      console.warn('Error fetching recruits whatsapp:', err);
+  /**
+   * Email normalizado igual que el helper SQL _byp_email_norm: minúsculas,
+   * sin tags "+..." y gmail sin puntos (john.doe@ y johndoe@ son lo mismo).
+   */
+  const normalizarEmailClient = (raw: string | null | undefined): string => {
+    let v = (raw || '').trim().toLowerCase();
+    v = v.replace(/\+[^@]*@/, '@');
+    const [local, dominio] = v.split('@');
+    if (local && (dominio === 'gmail.com' || dominio === 'googlemail.com')) {
+      v = `${local.replace(/\./g, '')}@${dominio}`;
     }
+    return v;
   };
 
-  const filterOutRecruitedLeads = <T extends { whatsapp: string | null }>(
-    leads: T[]
-  ): T[] => {
-    if (recruitsWhatsappSet.size === 0) return leads;
-    return leads.filter((lead) => !lead.whatsapp || !recruitsWhatsappSet.has(lead.whatsapp));
+  /**
+   * Personas que ya aplicaron: recruits (aplicó directo o su referido fue
+   * aprobado) + recruits_sinaprobar (pendiente). Whatsapp por últimos 7
+   * dígitos (formato agnóstico: "+58 412-123-4567" y "04121234567" son el
+   * mismo número) y email normalizado — las llaves que quiz y apply
+   * comparten siempre. El match del cliente es el respaldo del vínculo
+   * recruit_id que escribe el trigger en la fila del quiz.
+   */
+  const fetchAppliedSets = async (): Promise<{ wa7: Set<string>; email: Set<string> }> => {
+    const wa7 = new Set<string>();
+    const email = new Set<string>();
+    const add = (rows: { whatsapp?: string | null; email?: string | null }[] | null) => {
+      for (const r of rows || []) {
+        const digits = (r.whatsapp || '').replace(/\D/g, '');
+        if (digits.length >= 7) wa7.add(digits.slice(-7));
+        const mail = normalizarEmailClient(r.email);
+        if (mail) email.add(mail);
+      }
+    };
+    try {
+      const [recruits, sinaprobar] = await Promise.all([
+        supabase.from('recruits').select('whatsapp, email'),
+        supabase.from('recruits_sinaprobar').select('whatsapp, email'),
+      ]);
+      if (recruits.error) console.warn('Could not fetch recruits for filtering:', recruits.error);
+      if (sinaprobar.error) console.warn('Could not fetch recruits_sinaprobar for filtering:', sinaprobar.error);
+      add(recruits.data as { whatsapp?: string | null; email?: string | null }[] | null);
+      add(sinaprobar.data as { whatsapp?: string | null; email?: string | null }[] | null);
+    } catch (err) {
+      console.warn('Error fetching applied sets:', err);
+    }
+    return { wa7, email };
   };
+
+  /** ¿Este lead ya aplicó? recruit_id (vínculo del trigger) o match normalizado. */
+  const leadYaAplico = (
+    lead: FormularioAitrainerLead,
+    applied: { wa7: Set<string>; email: Set<string> },
+  ): boolean => {
+    if (lead.recruit_id) return true;
+    const digits = (lead.whatsapp || '').replace(/\D/g, '');
+    if (digits.length >= 7 && applied.wa7.has(digits.slice(-7))) return true;
+    const mail = normalizarEmailClient(lead.email);
+    return !!mail && applied.email.has(mail);
+  };
+
+  /** Quita del Pool los leads que ya aplicaron (match normalizado). */
+  const filterOutRecruitedLeads = (
+    leads: FormularioAitrainerLead[],
+    applied: { wa7: Set<string>; email: Set<string> },
+  ): FormularioAitrainerLead[] => leads.filter((lead) => !leadYaAplico(lead, applied));
 
   const fetchReclutadorAlias = async () => {
     if (!user?.id) {
@@ -5024,9 +5085,8 @@ function PoolSection() {
         setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
         setPendingReferralsError('');
         // El referido ya esta en recruits: refrescar el pool para que no se
-        // siga mostrando como lead pendiente.
+        // siga mostrando como lead pendiente (cada fetch consulta sus sets).
         await Promise.all([
-          fetchRecruitsWhatsapp(),
           fetchLeads(),
           fetchClaimedLeads(),
           fetchDisqualifiedLeads(),
@@ -5057,10 +5117,6 @@ function PoolSection() {
   };
 
   useEffect(() => {
-    fetchRecruitsWhatsapp();
-  }, []);
-
-  useEffect(() => {
     fetchLeads();
   }, []);
 
@@ -5088,7 +5144,9 @@ function PoolSection() {
         .from('formulario-aitrainer')
         .select('id', { count: 'exact', head: true })
         .eq('claimed_by', user.id)
-        .eq('disqualified', false);
+        .eq('disqualified', false)
+        // Los que ya aplicaron no cuentan como "activos": liberan el cupo de 5.
+        .is('recruit_id', null);
 
       if (countError) {
         console.warn('Could not count claimed leads:', countError);
@@ -5475,8 +5533,15 @@ function PoolSection() {
       <div className="glass panel">
         <div className="panel-head">
           <h3>Mis leads reclamados</h3>
-          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100">
-            {claimedLeads.length}/5 activos
+          <span
+            className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100"
+            title={
+              claimedLeads.some((l) => l.aplicado)
+                ? 'Los que ya aplicaron no cuentan en el cupo de 5'
+                : undefined
+            }
+          >
+            {claimedLeads.filter((l) => !l.aplicado).length}/5 activos
           </span>
         </div>
 
@@ -5532,6 +5597,14 @@ function PoolSection() {
                     {badge && (
                       <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.cls}`}>
                         {badge.emoji} {badge.label}
+                      </span>
+                    )}
+                    {(lead.aplicado || lead.recruit_id || lead.recruit) && (
+                      <span
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100"
+                        title="Ya completó el registro en apply: sigue aquí para su seguimiento hasta el onboarding"
+                      >
+                        ✓ Aplicó{lead.recruit?.full_name ? ` · ${nombreVisible(lead.recruit.full_name)}` : ''}
                       </span>
                     )}
                   </div>
