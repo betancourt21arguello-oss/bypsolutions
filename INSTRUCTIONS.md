@@ -1,149 +1,117 @@
 # Registro de cuenta EmpowerLink — como funciona ahora
 
-> **Cambio de arquitectura (2026-09-25).** La cuenta de EmpowerLink **ya no
-> se crea por script**. Antes un trigger de Postgres despertaba a GitHub
-> Actions y un worker de Playwright automatizaba el portal con los datos del
-> formulario. Todo eso se elimino. Este documento describe el flujo actual.
+> **Cambio de arquitectura (2026-12-11).** La cuenta de EmpowerLink **ya no se
+> crea en el navegador** ni mediante el iframe del portal. El postulante escribe
+> su contraseña en el formulario de ByP y la **Edge Function `empowerlink-register`**
+> (Supabase) crea la cuenta hablando directo con el `auth/v1/signUp` del proyecto
+> Supabase de EmpowerLink. El portal embebido (proxy `/empowerlink/*`) queda
+> disponible solo como referencia histórica; el formulario ya no lo usa.
 
 ---
 
 ## 1. El flujo en una linea
 
 ```
-El usuario llena /aitrainer/apply/ (4 pasos, en su celular)
+El usuario llena /aitrainer/apply/ (incluye contrasena en el paso 3)
         |
         v
 submit_application() guarda la solicitud en public.recruits
-   con empowerlink_registration_status = 'awaiting_user_form'
         |
         v
-Paso 5: el asistente embebe el portal de EmpowerLink
-   (proxy /empowerlink/*, mismo origen)
+El usuario firma el contrato y deja su metodo de pago (pasos 6 y 7)
         |
         v
-El usuario elige su contrasena, acepta la politica y envia
+submitForm() llama a la Edge Function `empowerlink-register`
         |
         v
-El bridge detecta que #msg quedo en 'ok'
+La funcion:
+  1. Lee la postulacion (recruits o recruits_sinaprobar)
+  2. POST https://hslkvkczkmewxzipyxdc.supabase.co/auth/v1/signup
+     (la misma API que usa registro.html del portal)
+  3. Guarda la contrasena CIFRADA (AES-256-GCM, clave CREDENTIALS_ENC_KEY)
+     en public.recruit_credentials (solo service_role)
+  4. Marca empowerlink_account_created_at y status='created'
         |
         v
-mark_empowerlink_account_created() escribe
-   empowerlink_account_created_at  <- nuestra fuente de verdad
+Pantalla "done" con el enlace al portal de EmpowerLink.
 ```
 
-## 2. Por que hace falta el proxy
+Si el correo ya tiene cuenta en EmpowerLink, la funcion lo detecta
+(signUp responde `identities: []`), envia un correo de restablecimiento
+(`/auth/v1/recover`) y el formulario muestra el aviso con opcion de
+reintentar o corregir el correo (paso 1).
 
-`app.empowerlinkbpo.com` responde con:
+## 2. La contrasena
 
-```
-X-Frame-Options: SAMEORIGIN
-Content-Security-Policy: ... frame-ancestors 'self' ...
-```
-
-Un `<iframe>` directo desde `bypsolutionsbpo.com` lo bloquea el navegador.
-Y si el alta ocurriera en otra pestana, no habria forma de saber que el
-usuario la termino.
-
-`functions/empowerlink/[[path]].js` sirve el portal bajo el prefijo
-`/empowerlink/*`, que al ser el mismo origen desbloquea el iframe y ademas
-permite que el bridge (inyectado por el proxy) nos avise via `postMessage`.
-
-**No es un relay abierto:** solo `GET`/`HEAD` y solo rutas de una allowlist
-explicita de paginas mas `/assets/**`. Cualquier otra cosa es 404.
+- Se captura en el paso 3 ("Datos personales") y **nunca** se persiste en el
+  navegador: no se guarda en el borrador (localStorage), no viaja por el
+  iframe y no se guarda en texto plano en ninguna tabla.
+- Se manda una sola vez a `/functions/v1/empowerlink-register` por HTTPS.
+- La funcion la cifra con AES-256-GCM (`CREDENTIALS_ENC_KEY`, 32 bytes hex) y
+  la guarda en `recruit_credentials` (RLS sin politicas; solo service_role).
+- El supabase de EmpowerLink solo almacena su hash; ByP nunca puede
+  recuperarla en texto plano (solo descifrar con la clave del servidor).
 
 ## 3. Piezas del repositorio
 
 | Archivo | Rol |
 |---|---|
-| `functions/empowerlink/[[path]].js` | Proxy inverso + inyeccion del bridge |
-| `aitrainer/apply/assistant/bridge.ts` | Script que corre dentro del iframe |
-| `aitrainer/apply/assistant/EmpowerAssistant.tsx` | UI del coach (checklist + iframe) |
-| `aitrainer/apply/assistant/useEmpowerBridge.ts` | postMessage + validacion de origen |
-| `aitrainer/apply/assistant/org.ts` | Resuelve el codigo `org` del recruiter |
-| `aitrainer/apply/assistant/prefill.ts` | Datos de ByP -> campos del portal |
-| `public/_routes.json` | Limita la Function a `/empowerlink/*` |
-| `supabase/migrations/20240101000046_...sql` | Desconecta el flujo viejo, crea el RPC |
+| `supabase/functions/empowerlink-register/index.ts` | Alta de la cuenta (signUp + cifrado + marcado) |
+| `supabase/migrations/20261211000001_empowerlink_backend_registration.sql` | `recruit_credentials` + RPCs con ambas tablas + revocacion de grants anon |
+| `aitrainer/apply/supabaseClient.ts` | `registerEmpowerlinkAccount()` — llama a la funcion |
+| `aitrainer/apply/App.tsx` | Campo de contrasena, borrador persistido, pantalla "submitting" con reintento |
+| `functions/empowerlink/[[path]].js` | Proxy historico del portal (ya no se usa en el flujo) |
 
 ## 4. El `org` y por que importa
 
-El portal atribuye la cuenta a un equipo segun `?org=CODIGO`. Si el `org` es
-incorrecto, la solicitud queda mal atribuida en el CRM del otro lado. La
-resolucion (`resolveEmpowerlinkOrg`) va, de mas fiable a menos:
-
-1. `Sup_URL` del recruiter en Supabase (editable por el equipo, sin deploy)
-2. `fallbackUrls.ts` por el alias de `?reclutador=`
-3. La URL cacheada en `localStorage` (`byp_apply_recruiter_url`)
-4. `DEFAULT_RECRUITER_URL`
-
-Para cambiar la atribucion de un recruiter: edita su `Sup_URL` en Supabase
-(o la tabla de `fallbackUrls.ts` si quieres un cambio sin deploy).
+Igual que antes: `org` viaja en el metadata del alta (`org_codigo`). La
+resolucion sigue siendo `Sup_URL` del recruiter → `fallbackUrls.ts` →
+localStorage → `DEFAULT_RECRUITER_URL`. La Edge Function lo acepta tal cual
+(max 24 chars) con el mismo valor que calcula el frontend.
 
 ## 5. Despliegue
 
 ```powershell
-# 1. Base de datos (desconecta el flujo viejo y crea el RPC nuevo)
-supabase db push
+# 1. Base de datos
+node scripts/apply-migration.mjs supabase/migrations/20261211000001_empowerlink_backend_registration.sql
 
-# 2. Front + Function
-npm run check:apply      # type-check de aitrainer/apply y functions/
-npm run build:apply      # bundle single-file -> dist/aitrainer/apply/index.html
-npm run deploy:pages     # sube dist/ + functions/
+# 2. La funcion (una sola vez y tras cada cambio en ella)
+npx supabase secrets set CREDENTIALS_ENC_KEY=<64 hex>
+npx supabase functions deploy empowerlink-register --no-verify-jwt
+
+# 3. Front + Function
+npm run build:apply
+npm run deploy:apply
 ```
-
-Ojo: el `functions/` debe subirse con `wrangler pages deploy`, no por drag &
-drop. La Function es la que sirve el portal embebido.
 
 ## 6. Seguridad
 
-- El RPC `mark_empowerlink_account_created` es `SECURITY DEFINER` y **no** se
-  le concede `UPDATE` a `anon` sobre `recruits`. El unico camino para escribir
-  esas columnas es ese RPC, que ademas solo toca una fila y solo si esta en
-  `awaiting_user_form`. Es idempotente: recargar y reenviar no duplica nada.
-- El bridge NUNCA pulsa `#btn`, NUNCA marca `#aceptaPolitica` y NUNCA escribe
-  en `#password`. Esas son decisiones del usuario, por diseno.
-- `useEmpowerBridge` valida origen **y** `event.source === iframe.contentWindow`.
-  Sin la segunda comprobacion, otra pestana nuestra podria inyectar un `ok`
-  falso y marcar una cuenta como creada.
-- El proxy no reenvia cookies ni `Authorization` al upstream.
+- `recruit_credentials`: sin politicas RLS, solo `service_role`.
+- `recruits.recruits_update_empowerlink_tracking_anon` (la politica rota) fue
+  eliminada. `anon` ya no tiene SELECT/UPDATE/DELETE sobre `recruits` ni
+  `recruits_sinaprobar`; el formulario solo llama RPCs `SECURITY DEFINER`.
+- `get_recruit_by_cedula` ya no devuelve `minute_password` ni el resto de
+  columnas que el formulario no usa; ademas busca en `recruits` y
+  `recruits_sinaprobar` (antes los referidos no reanudaban).
+- La contrasena viaja solo HTTPS navegador → Edge Function; se almacena cifrada.
 
 ## 7. Service workers y el scope de la raiz
 
-En los despliegues viejos, el service worker del portal-app se publico en la raiz del
-dominio (`/sw.js`) en vez de `/portal-app/sw.js`. Con esa URL el **scope era `/`**, o sea
-que interceptaba el dominio entero: se comia paginas de otras apps del mismo dominio
-(el portal QA de `/qa/` devolvia `The FetchEvent for ".../qa/" resulted in a network
-error response` y sus navegaciones servian el portal-app cacheado en vez de la pagina
-pedida).
-
-Estado actual:
-
-| Path | Que es |
-| --- | --- |
-| `/sw.js` | **Stub** que se autodesregistra al activarse. Los navegadores que tengan el SW viejo con scope `/` lo detectan en la siguiente navegacion, descargan el stub y quedan limpios. |
-| `/portal-app/sw.js` | El SW de verdad, con scope `/portal-app/` y con guarda de rutas (`if (!url.pathname.startsWith(SCOPE_PATH)) return`). Cache `portal-app-v6`. |
-| `/aitrainer/podio/sw.js` | El SW del podio, con su propia guarda de scope. |
-
-Reglas para no repetirlo:
-
-- Un service worker se publica **siempre** bajo el path de su app, nunca en la raiz.
-- El `fetch` handler tiene que filtrar por **ruta**, no solo por origen: un SW con
-  scope `/` se come el dominio completo.
-- Si hay que limpiar un SW viejo, se deja un stub que se desregistra en `activate`
-  (no basta con borrarlo: el navegador lo sigue teniendo instalado y lo intercepta).
+(Sin cambios respecto a la version anterior: los stubs en `/sw.js`,
+`/portal-app/sw.js` y `/aitrainer/podio/sw.js` siguen vigentes.)
 
 ## 8. Si algo falla
 
 | Sintoma | Causa probable |
 |---|---|
-| El iframe sale en blanco | La Function no se desplego, o `_routes.json` no llego a `dist/` |
-| "Revisa este dato: ..." en rojo | Es el mensaje real del portal; el usuario corrige el campo |
-| El checklist no avanza | El bridge no corrio: revisar consola del iframe |
-| `mark_...` devuelve error | La fila no esta en `awaiting_user_form` (migracion 0046 aplicada?) |
+| "No pudimos crear tu cuenta" con boton Reintentar | Fallo de red o de EmpowerLink. Reintentar es idempotente. |
+| "Este correo ya tiene una cuenta..." | El correo ya esta en EmpowerLink; la funcion envio correo de restablecer. |
+| El formulario recarga y pierde datos | Antes pasaba; ahora el borrador se guarda en localStorage (`byp_apply_draft`) y el paso en `byp_apply_step`. |
+| `mark_...` devuelve error | Obsoleto: la marcacion la hace la Edge Function con service_role. |
 
-Para depurar el proxy en local:
+Para depurar la funcion:
 
 ```powershell
-npx wrangler pages dev dist --port 8799
-# Ojo: si tu workerd local es mas viejo que la fecha de hoy, anade
-# --compatibility-date 2026-08-18
+npx supabase functions deploy empowerlink-register --no-verify-jwt
+npx supabase logs empowerlink-register --tail
 ```

@@ -245,6 +245,7 @@ export function getPago(
         | "racha"
         | "ajusteManual"
         | "tier"
+        | "tierBase"
         | "tier2_horas_aprobadas"
         | "horasTier1"
         | "pagoOverride"
@@ -254,22 +255,29 @@ export function getPago(
   periodo?: string | null
 ): PagoInfo {
   if (!member) return calcPago(0, false, 1);
+  // tier = tier EFECTIVO del mes: define la TARIFA y se recalcula solo al
+  // cambiar de mes con las horas del mes cerrado (utils/tierEstado.ts).
   const tier = member.tier ?? 1;
+  // tierBase = tier del ROSTER: define la FUENTE de horas. Un degradado a
+  // Tier 1 sigue contando sus horas Tier 2 (ya las trabajó) y un ascendido
+  // a Tier 2 sigue contando sus horas Tier 1 hasta tener datos TTAI.
+  const tierBase = member.tierBase ?? tier;
   // Horas de Tier 1: usar valor adjuntado desde App.tsx (calculado desde
   // dailyRows filtradas por fuente tier_1), con respaldo a getHorasMesTier1().
   const horasTier1 = member.horasTier1 ?? getHorasMesTier1(member);
-  const horasTier2 = getHorasMes(member);
+  const horasMes = getHorasMes(member);
   const ajusteHoras = member.ajusteManual?.ajuste_manual_monto ?? 0;
   const ajusteDolares = member.ajusteManual?.ajuste_manual_dolares ?? 0;
+  // getHorasMes YA suma el ajuste en horas cuando tierBase === 2 (esa rama lo
+  // incluye); en la rama Tier 1 no, así que se suma aquí. Así no se duplica
+  // el ajuste cuando el tier efectivo y el del roster no coinciden.
+  const horasPagables = tierBase === 2 ? horasMes : horasMes + ajusteHoras;
 
   // Miembro Tier 2 (fused o puro): TODAS las horas (equipo_empowerlink +
-  // API + ajuste manual) se suman y se pagan a la tarifa Tier 2 según el
-  // tramo alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
-  // horasTier2 (de getHorasMes) YA INCLUYE horasTier1 y ajusteHoras, por
-  // no sumarlas de nuevo.
-  // FIX 2026-11-19: Removed double-count of ajusteHoras (already in horasTier2)
+  // API + ajuste manual) se pagan a la tarifa Tier 2 según el tramo
+  // alcanzado. No hay desglose separado ni tarifa base de $2.00/h.
   if (tier === 2) {
-    const totalHoras = horasTier2;
+    const totalHoras = horasPagables;
     const override = member.pagoOverride;
     if (
       override &&
@@ -279,8 +287,15 @@ export function getPago(
     ) {
       // Excepcion mensual (p. ej. Richard nov-2026): pago MIXTO, no tarifa
       // unica. Las primeras N horas a una tarifa y el resto a otra.
-      const t1 = Number(override.tramo1_tarifa);
-      const t2 = Number(override.tramo2_tarifa);
+      //
+      // TOPE INFALIBLE (ley de tarifas): un override JAMAS paga ni muestra una
+      // tarifa superior al tramo que las horas del mes ya ganaron — $3.50/h
+      // exige 101h, $3.00/h exige 81h, $2.50/h exige 51h. Si la fila guardada
+      // dice mas (caso Luis Diaz dic-2026: 3.5 con <101h), se recorta al tope
+      // legal. Ver utils/tarifas.ts getTarifaTier2.
+      const topeTramo = getTarifaTier2(totalHoras, periodo);
+      const t1 = Math.min(Number(override.tramo1_tarifa), topeTramo);
+      const t2 = Math.min(Number(override.tramo2_tarifa), topeTramo);
       const horasBase = Math.min(totalHoras, Number(override.tramo1_horas));
       const horasExcedente = Math.max(0, totalHoras - horasBase);
       const pagoBase = horasBase * t1;
@@ -322,9 +337,9 @@ export function getPago(
   }
 
   return aplicarAjusteDolares(
-    calcPago(horasTier2 + ajusteHoras, member.racha?.enRacha ?? false, tier, periodo),
+    calcPago(horasPagables, member.racha?.enRacha ?? false, tier, periodo),
     ajusteDolares,
-    horasTier2 + ajusteHoras
+    horasPagables
   );
 }
 
@@ -372,12 +387,21 @@ export function getIngresoTotal(
  * Tier 0: tarifa plana, sin siguiente tramo.
  * Tier 1: meta 100h ($2.50/h) y luego el tramo extra ($3.33/h).
  * Tier 2: umbrales 51 / 81 / 101 h; cada tramo recalcula el mes completo.
+ *
+ * `override` = pago especial del mes (pagos_override_mensuales). La promesa de
+ * la UI nunca puede superar lo que el trato realmente paga:
+ *   - Plano (t1 = t2): el techo corta la escalera — con techo $2.50, 40h
+ *     promete "51h → $2.50" (sube de $2.00), pero con 60h ya no hay subida
+ *     (nextAt = null): el tramo siguiente nunca supera el techo.
+ *   - Mixto (t1 ≠ t2): sin promesa de tramos (el pago sale del desglose
+ *     horasBase × t1 + resto × t2).
  */
 export function getNextUnlock(
   horasMes: number,
   enRacha = false,
   tier: MemberTier = 1,
-  periodo?: string | null
+  periodo?: string | null,
+  override?: { tramo1_tarifa: number; tramo2_tarifa: number } | null
 ): {
   nextAt: number | null;
   nextRate: number | null;
@@ -388,6 +412,26 @@ export function getNextUnlock(
     const horas = Math.max(0, horasMes);
     const pagoHoy = calcPago(horas, enRacha, 2, periodo);
     const nextAt = getT2Cortes(periodo).find((c) => c > horas) ?? null;
+
+    if (override) {
+      const techo = Math.max(override.tramo1_tarifa, override.tramo2_tarifa);
+      const plano = override.tramo1_tarifa === override.tramo2_tarifa;
+      if (!plano || nextAt == null) {
+        return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
+      }
+      const actual = Math.min(getTarifaTier2(horas, periodo), techo);
+      const siguiente = Math.min(getTarifaTier2(nextAt, periodo), techo);
+      if (siguiente <= actual + 1e-9) {
+        return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
+      }
+      return {
+        nextAt,
+        nextRate: siguiente,
+        faltan: nextAt - horas,
+        extraGain: Math.max(0, (siguiente - actual) * horas),
+      };
+    }
+
     if (nextAt == null) {
       return { nextAt: null, nextRate: null, faltan: 0, extraGain: 0 };
     }

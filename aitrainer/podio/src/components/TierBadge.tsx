@@ -1,5 +1,5 @@
 import { BadgeCheck } from "lucide-react";
-import { MemberTier } from "../types";
+import { MemberTier, RangoTier } from "../types";
 
 const TIER_META: Record<
   MemberTier,
@@ -22,6 +22,25 @@ const TIER_META: Record<
   },
 };
 
+/** Variantes Tier 2 Pro / Elite (ascenso por cierre de mes, ver tierEstado.ts). */
+const RANGO_META: Record<
+  Exclude<RangoTier, "base">,
+  { label: string; className: string; title: string }
+> = {
+  pro: {
+    label: "Tier 2 Pro",
+    className: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200",
+    title:
+      "Tier 2 Pro: cerró el mes anterior con 115h o más. Misma tarifa que Tier 2 ($3.50/h desde 101h).",
+  },
+  elite: {
+    label: "Tier 2 Elite",
+    className: "bg-amber-50 text-amber-800 border-amber-300",
+    title:
+      "Tier 2 Elite: era Tier 2 Pro y cerró el mes con 115h o más. Misma tarifa que Tier 2 ($3.50/h desde 101h).",
+  },
+};
+
 const TAMANOS = {
   sm: "px-1.5 py-0.5 text-[8.5px]",
   md: "px-2.5 py-1 text-[10px]",
@@ -29,6 +48,8 @@ const TAMANOS = {
 
 interface TierBadgeProps {
   tier?: MemberTier | null;
+  /** Rango Tier 2 del mes ("pro" | "elite" muestra la variante especial). */
+  rango?: RangoTier | null;
   size?: keyof typeof TAMANOS;
   className?: string;
   /** true cuando el miembro Tier 2 ya tenia su propio headmount. */
@@ -37,11 +58,16 @@ interface TierBadgeProps {
 
 export default function TierBadge({
   tier,
+  rango = "base",
   size = "sm",
   className = "",
   headmountPropio = false,
 }: TierBadgeProps) {
-  const meta = TIER_META[tier === 2 ? 2 : tier === 0 ? 0 : 1];
+  const esTier2 = tier === 2;
+  const meta =
+    esTier2 && rango && rango !== "base"
+      ? RANGO_META[rango]
+      : TIER_META[tier === 2 ? 2 : tier === 0 ? 0 : 1];
   const iconSize = size === "md" ? 12 : 10;
 
   return (

@@ -1,4 +1,4 @@
-﻿import type { AjusteManual, EquipoMember, RachaInfo } from "../types";
+import type { AjusteManual, EquipoMember, RachaInfo } from "../types";
 
 /**
  * Parseo de horas: las columnas de horas en Supabase son TEXT ("8.2", "", null).
@@ -59,6 +59,13 @@ export function getHorasMes(
   member:
     | (Pick<EquipoMember, "horas_aprobadas" | "prev_month" | "ttapi"> & {
         tier?: EquipoMember["tier"];
+        /**
+         * Tier del ROSTER: la fuente de horas depende del roster, NO del tier
+         * efectivo del mes. Un agente degradado a Tier 1 sigue cobrando sus
+         * horas Tier 2 (ya las trabajó) y uno ascendido a Tier 2 sigue
+         * contando sus horas Tier 1. Ver utils/tierEstado.ts.
+         */
+        tierBase?: EquipoMember["tier"];
         tier2_horas_aprobadas?: string | null;
         /** Horas de Tier 1 (equipo_empowerlink / daily_podio fuente tier_1) del mes corriente. */
         horasTier1?: number;
@@ -79,7 +86,12 @@ export function getHorasMes(
 ): number {
   if (!member) return 0;
 
-  if (member.tier === 2) {
+  // La rama de HORAS la decide el tier del roster (tierBase); el tier
+  // efectivo (member.tier) solo manda en la tarifa. Si tierBase no viene
+  // (llamadas viejas sin el campo), se asume igual al efectivo.
+  const tierHoras = member.tierBase ?? member.tier;
+
+  if (tierHoras === 2) {
     // APROBADAS DEL MES (EmpowerLink) desde get_podio_mes.horas_aprobadas_mes.
     // Solo lo aprobado DENTRO del mes. Sin fila del mes = 0: no se arrastra el
     // acumulado vivo porque al cambiar de mes debe reiniciarse.

@@ -23,7 +23,13 @@ export default function AgentRankCard({
   // y el número que se muestra deben reflejar solo la producción del mes.
   const horas = getHorasMes(member);
   const enRacha = member.racha?.enRacha ?? false;
-  const visual = getVisualLevelColor(horas, enRacha, member.tier);
+  const visual = getVisualLevelColor(
+    horas,
+    enRacha,
+    member.tier,
+    undefined,
+    member.tierRango
+  );
   const metaHoras = getTierMeta(member.tier ?? 1).metaHoras;
 
   // Short display name (primer nombre + inicial del segundo)
@@ -88,7 +94,7 @@ export default function AgentRankCard({
             >
               {shortName}
             </span>
-            <TierBadge tier={member.tier} headmountPropio={member.headmount_propio} />
+            <TierBadge tier={member.tier} rango={member.tierRango} headmountPropio={member.headmount_propio} />
           </div>
           <div className="text-xs text-gray-400 truncate">
             {member.supervisor || "Comunidad ByP"}

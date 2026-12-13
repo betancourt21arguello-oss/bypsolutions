@@ -36,3 +36,8 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/tier1-metricas-diarias/deno.json"
 entrypoint = "./functions/tier1-metricas-diarias/index.ts"
+[functions.empowerlink-register]
+enabled = true
+verify_jwt = false
+import_map = "./functions/empowerlink-register/deno.json"
+entrypoint = "./functions/empowerlink-register/index.ts"

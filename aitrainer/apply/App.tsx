@@ -11,7 +11,7 @@ import {
   uploadContractFiles,
   createRecruitInitial,
   updateRecruitPersonalData,
-  updateEmpowerlinkRegistration,
+  registerEmpowerlinkAccount,
 } from "./supabaseClient";
 import { type CedulaNacionalidad, type FormState } from "./types";
 import ContractStep from "./ContractStep";
@@ -50,7 +50,6 @@ import {
   normalizeBinanceId,
   validateBinanceId,
 } from "./paymentInfo";
-import EmpowerAssistant from "./assistant/EmpowerAssistant";
 import { resolveEmpowerlinkOrg, type OrgResolution } from "./assistant/org";
 import { getValidRecruiterUrl } from "./fallbackUrls";
 
@@ -75,7 +74,7 @@ const PAYMENT_PORTAL_BASE =
  *
  * 0 cedula -> 1 correo -> 2 dispositivo -> 3 datos -> 4 ubicacion ->
  * 5 oficina ZOOM -> 6 contrato de comodato -> 7 metodo de pago, y despues las
- * pantallas que ya no son captura (`empowerlink`, `submitting`, `done`, `closed`).
+ * pantallas que ya no son captura (`submitting`, `done`, `portal`, `closed`).
  *
  * Los dos primeros son los que se agregaron para que el postulante que ya
  * existe pueda volver a su postulacion en vez de empezar de cero. Antes de ellos
@@ -100,7 +99,7 @@ const PAYMENT_PORTAL_BASE =
  * vuelve: las dos terminan en EmpowerLink, pero la explicacion que se le da es
  * distinta.
  */
-type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | "empowerlink" | "submitting" | "done" | "portal" | "closed";
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | "submitting" | "done" | "portal" | "closed";
 
 /** Cuantos pasos hay que ver en la barra. Coincide con los numeros de arriba. */
 const TOTAL_STEPS = 8;
@@ -359,6 +358,12 @@ export default function App() {
   // crearian dos postulaciones.
   const applicationIdRef = useRef<string | null>(null);
   const applicationStorageKey = "byp_apply_application_id";
+  // Borrador del formulario (NUNCA incluye la contrasena).
+  const DRAFT_STORAGE_KEY = "byp_apply_draft";
+  const [password, setPassword] = useState("");
+  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [registerError, setRegisterError] = useState<string | null>(null);
 
   // ------------------------------------------------------------------
   // Estado del paso 0 (cedula) y del paso 1 (correo)
@@ -377,9 +382,7 @@ export default function App() {
    */
   // La bandera solo se escribe: en el render lo que se mira es `cedulaNotice`.
   // El hueco del destructuring es para no declarar un valor que nadie lee (el
-  // `tsc -p tsconfig.check.json` del repo lo marca como error si se declara).
-  const [, setCedulaPendingEmpowerlink] = useState(false);
-  /** El proceso ya termino (o fallo con error). No hay nada que seguir. */
+  // `tsc -p tsconfig.check.json` del repo lo marca como error si se declara).  /** El proceso ya termino (o fallo con error). No hay nada que seguir. */
   const [cedulaAlreadyDone, setCedulaAlreadyDone] = useState(false);
   /**
    * Nombre de quien ya esta dado de alta, para saludarlo en la pantalla `portal`.
@@ -467,31 +470,75 @@ export default function App() {
     };
   }, []);
 
-  // Resume-on-reopen: si hay un application_id guardado y un paso previo,
-  // restaurar el paso (clamp a pasos validos) y repopular applicationIdRef
-  // para que guardarSolicitud sea idempotente. También se recupera el token
-  // de Minute para poder asociar credenciales al reabrir.
+  // Resume-on-reopen: restaura el PASO y el BORRADOR aunque todavia no
+  // exista fila en Supabase. Antes el paso solo se restauraba si habia un
+  // application_id, asi que quien recargaba antes del paso 6 perdia todo lo
+  // escrito y el paso 0 solo podia adivinar por la cedula.
   useEffect(() => {
-    const savedApplicationId = localStorage.getItem(applicationStorageKey);
+    try {
+      const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (rawDraft) {
+        const parsed = JSON.parse(rawDraft);
+        if (parsed && typeof parsed === "object") {
+          delete parsed.password;
+          delete parsed.passwordConfirm;
+          setForm((f) => ({ ...f, ...parsed }));
+        }
+      }
+    } catch {
+      /* borrador corrupto: se ignora y se empieza limpio */
+    }
+
     const savedStep = localStorage.getItem(STEP_STORAGE_KEY);
-    if (savedApplicationId && savedStep) {
+    if (savedStep) {
       const n = Number(savedStep);
-      let restored: Step = 0;
-      if (n === 0) restored = 0;
-      else if (n === 1) restored = 1;
-      else if (n === 2) restored = 2;
-      else if (n === 3) restored = 3;
-      else if (n === 4) restored = 4;
-      else if (n === 5) restored = 5;
-      else if (n === 6) restored = 6;
-      else if (n === 7) restored = 7;
-      setStepState(restored);
+      if (Number.isFinite(n) && n >= 0 && n <= 7) {
+        setStepState(n as Step);
+      }
+    }
+
+    const savedApplicationId = localStorage.getItem(applicationStorageKey);
+    if (savedApplicationId) {
       applicationIdRef.current = savedApplicationId;
       setApplicationId(savedApplicationId);
       const savedToken = localStorage.getItem("byp_apply_minute_token");
       if (savedToken) setMinuteToken(savedToken);
     }
-  }, [applicationStorageKey, STEP_STORAGE_KEY, setApplicationId, setStepState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Guardar borrador en cada cambio del formulario (sin contrasena).
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
+    } catch {
+      /* storage lleno o no disponible */
+    }
+  }, [form]);
+
+  // Aviso nativo del navegador al cerrar/recargar con el formulario a medias.
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (step === "done" || step === "portal" || step === "closed") return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [step]);
+
+  // En las pantallas terminales se limpia todo el rastro local.
+  useEffect(() => {
+    if (step === "done" || step === "portal" || step === "closed") {
+      try {
+        localStorage.removeItem(STEP_STORAGE_KEY);
+        localStorage.removeItem(applicationStorageKey);
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        /* no disponible */
+      }
+    }
+  }, [step, STEP_STORAGE_KEY, applicationStorageKey]);
 
   // ------------------------------------------------------------------
   // Validaciones
@@ -600,9 +647,7 @@ export default function App() {
     setCedulaBusy(true);
     setCedulaNotice(null);
     setCedulaHit(null);
-    setCedulaAlreadyDone(false);
-    setCedulaPendingEmpowerlink(false);
-    setError(null);
+    setCedulaAlreadyDone(false);    setError(null);
     // Cada consulta decide de nuevo si el nombre queda fijo: si el padron no
     // contesta, el candidato tiene que poder escribirlo.
     setNombreBloqueado(false);
@@ -615,6 +660,13 @@ export default function App() {
 
     if (found) {
       setCedulaHit(found);
+      // B5: fijar el id para que "guardar" sea idempotente y el alta no
+      // cree una segunda solicitud si el usuario recarga o vuelve.
+      if (found.id) {
+        setApplicationId(found.id);
+        applicationIdRef.current = found.id;
+        try { localStorage.setItem(applicationStorageKey, found.id); } catch {}
+      }
       if (found.email) update({ step1_email: found.email });
       precargarDesde(found);
 
@@ -656,14 +708,12 @@ export default function App() {
         found.full_name || found.whatsapp || found.address || found.estado
       );
       if (tieneDatos) {
-        // Ya hizo la parte de datos. Lo que falta es el alta en EmpowerLink, y
-        // el asistente de esa pantalla rellena solo con lo que se le pasa.
-        setCedulaPendingEmpowerlink(true);
+        // Ya hizo la parte de datos. Lo unico que falta es crear la cuenta
+        // de EmpowerLink, que pasa con los datos del paso 3 + la contrasena.
+        // Se le lleva a ese paso (los datos ya vienen precargados del borrador).
         setCedulaNotice(I18N.cedulaFoundPending);
         setCedulaBusy(false);
-        // Ya hizo la parte de datos: lo unico que falta es la cuenta. Se entra
-        // directo a esa pantalla, que le rellena los campos sola.
-        setTimeout(() => setStep("empowerlink"), AUTO_ADVANCE_MS);
+        setTimeout(() => setStep(3), AUTO_ADVANCE_MS);
         return;
       }
 
@@ -769,6 +819,11 @@ export default function App() {
     if (binding.cedulaMatches) {
       setEmailNotice(I18N.emailTakenSameCedula);
       if (binding.recruit) {
+        // B5: fijar el id para que el guardado sea idempotente y el alta
+        // no duplique la solicitud.
+        setApplicationId(binding.recruit.id);
+        applicationIdRef.current = binding.recruit.id;
+        try { localStorage.setItem(applicationStorageKey, binding.recruit.id); } catch {}
         // El correo lo trajo a un registro que la busqueda por cedula no
         // encuentra. Ocurre cuando la cedula esta guardada con otro formato
         // raro, o cuando la postulacion se creo desde otro canal. Mismo
@@ -800,10 +855,9 @@ export default function App() {
             binding.recruit.estado
         );
         if (tieneDatos) {
-          setCedulaPendingEmpowerlink(true);
           setEmailNotice(I18N.cedulaFoundPending);
           setEmailBusy(false);
-          setTimeout(() => setStep("empowerlink"), AUTO_ADVANCE_MS);
+          setTimeout(() => setStep(3), AUTO_ADVANCE_MS);
           return;
         }
       }
@@ -910,6 +964,18 @@ export default function App() {
   }, [form, I18N.deviceInvalid]);
 
   const validateStep1 = useCallback((): boolean => {
+    if (password.length < 8) {
+      setError("La contrasena debe tener al menos 8 caracteres.");
+      return false;
+    }
+    if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+      setError("La contrasena debe incluir letras y al menos un numero.");
+      return false;
+    }
+    if (password !== passwordConfirm) {
+      setError("Las contrasenas no coinciden.");
+      return false;
+    }
     if (form.step2_full_name.trim().split(/\s+/).filter(Boolean).length < 2) {
       setError("Ingresa tu nombre y al menos un apellido.");
       return false;
@@ -939,7 +1005,7 @@ export default function App() {
       return false;
     }
     return true;
-  }, [form]);
+  }, [form, password, passwordConfirm]);
 
   const validateStep2 = useCallback((): boolean => {
     if (!form.step2_estado) {
@@ -1172,23 +1238,8 @@ export default function App() {
       applicationIdRef.current = savedId;
       setApplicationId(savedId);
 
-      // `submit_application` deja el recluta en 'awaiting_user_form' (si los tres
-      // consentimientos son true) o 'needs-review'. `mark_empowerlink_account_created`
-      // exige 'awaiting_user_form', asi que lo ponemos aqui para que el cierre del
-      // alta desde el navegador no falle con "estado actual: not_requested".
-      // Es idempotente: recargar y reenviar no duplica nada.
-      try {
-        await updateEmpowerlinkRegistration(savedId, {
-          status: "awaiting_user_form",
-          org: org.org,
-          error: null,
-          attempts: 1,
-          startedAt: new Date().toISOString(),
-        });
-      } catch (regErr) {
-        console.error("updateEmpowerlinkRegistration (apply) fallo:", regErr);
-      }
-
+      // La fila nace en estado interno; el alta real de la cuenta
+      // la hace la Edge Function empowerlink-register al final del formulario.
       return true;
     } catch (e: any) {
       const detail = e && typeof e.message === "string" ? e.message.slice(0, 180) : "error desconocido";
@@ -1362,6 +1413,33 @@ export default function App() {
     guardarSolicitud,
   ]);
 
+  // Crea la cuenta de EmpowerLink llamando a la Edge Function. La usa tanto
+  // submitForm (camino normal) como el boton "Reintentar" de la pantalla de
+  // espera. Es idempotente del lado del servidor: si la cuenta ya existe,
+  // responde ok con alreadyCreated.
+  const registerEmpowerlink = useCallback(
+    async (recruitId: string): Promise<boolean> => {
+      setRegisterError(null);
+      setStep("submitting");
+      const res = await registerEmpowerlinkAccount({
+        recruitId,
+        password,
+        org: org.org,
+      });
+      if (res.ok) {
+        setAccountCreated(true);
+        setEmailSent(res.emailConfirmationRequired !== false);
+        setStep("done");
+        return true;
+      }
+      setRegisterError(
+        res.message || "No se pudo crear tu cuenta de EmpowerLink. Intentalo de nuevo."
+      );
+      return false;
+    },
+    [password, org.org]
+  );
+
   const submitForm = useCallback(async () => {
     // El alta ya se guardo al entrar al paso del contrato. Este `next` es la
     // red de seguridad del boton: si alguien llega aqui sin `applicationId` (por
@@ -1383,7 +1461,7 @@ export default function App() {
     // contrato ya esta firmado. Si esto falla (red caída, Supabase
     // intermitente) el candidato ya se postulo igual, y bloquearlo aqui solo
     // lo haria perder el trabajo por un dato que se puede mandar despues. Asi
-    // que se avisa y se sigue al asistente de EmpowerLink: el link del portal
+    // que se avisa y se sigue con la creacion de la cuenta en el backend: el
     // queda en la pantalla final y el panel puede pedirlo por WhatsApp.
     setPaymentWarning(null);
     try {
@@ -1407,10 +1485,9 @@ export default function App() {
       );
     }
 
-    // Todo guardado. El usuario crea su propia cuenta en EmpowerLink; no hay
-    // ningun worker detras.
-    setStep("empowerlink");
-  }, [form, applicationId, guardarSolicitud]);
+    // Todo guardado. Crear la cuenta de EmpowerLink en el backend.
+    await registerEmpowerlink(savedId);
+  }, [form, applicationId, guardarSolicitud, registerEmpowerlink]);
 
   const next = useCallback(async () => {
     setError(null);
@@ -1423,7 +1500,7 @@ export default function App() {
       //
       // A `portal`, NO a `empowerlink`. Este `next` es la red de seguridad del
       // auto-avance y tambien lo llama el boton de la pantalla de cedula: si
-      // caia en `empowerlink`, alguien que ya tiene cuenta creada landing en el
+      // caia en el asistente, alguien que ya tiene cuenta creada aterrizaba en el
       // asistente para CREAR una cuenta nueva, que es justo el error que se
       // reporto (la cedula "dejaba pasar" y la persona terminaba en el alta en
       // vez de en el examen). `portal` es la unica salida correcta para quien
@@ -1510,8 +1587,8 @@ export default function App() {
   }, [step]);
 
   // La barra de progreso cubre los 7 pasos de captura. Las pantallas de
-  // assisted ("empowerlink", "done") tienen su propio checklist, asi que no
-  // entran: sin esto Number("empowerlink") seria NaN y los dots no se pintarian.
+  // assisted ("submitting", "done") tienen su propio chequeo, asi que no
+  // entran: sin esto Number("submitting") seria NaN y los dots no se pintarian.
   const totalSteps = TOTAL_STEPS;
   const isWizardStep = typeof step === "number";
   const currentStepNum = isWizardStep ? (step as number) : totalSteps;
@@ -1672,9 +1749,7 @@ export default function App() {
                       // Cualquier cambio invalida lo que se habia buscado antes.
                       setCedulaHit(null);
                       setCedulaNotice(null);
-                      setCedulaAlreadyDone(false);
-                      setCedulaPendingEmpowerlink(false);
-                    }}
+                      setCedulaAlreadyDone(false);                    }}
                   />
                 </div>
               </div>
@@ -1995,6 +2070,47 @@ export default function App() {
                   placeholder="tu@correo.com"
                   value={form.step2_email}
                   onChange={(e) => update({ step2_email: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label block mb-1" htmlFor="apply-password">
+                  Contrasena de tu cuenta de EmpowerLink
+                </label>
+                <div className="relative">
+                  <input
+                    id="apply-password"
+                    className="field pr-12"
+                    type={passwordVisible ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Min. 8 caracteres, con letras y numeros"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); if (error) setError(null); }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPasswordVisible((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold"
+                    style={{ color: "var(--muted)", background: "none", border: "none", cursor: "pointer" }}
+                  >
+                    {passwordVisible ? "Ocultar" : "Ver"}
+                  </button>
+                </div>
+                <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
+                  Con esta contrasena entraras al portal de EmpowerLink. Se guarda cifrada en ByP; solo tu la conoces.
+                </p>
+              </div>
+              <div>
+                <label className="label block mb-1" htmlFor="apply-password-confirm">
+                  Confirmar contrasena
+                </label>
+                <input
+                  id="apply-password-confirm"
+                  className="field"
+                  type={passwordVisible ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder="Repite la contrasena"
+                  value={passwordConfirm}
+                  onChange={(e) => { setPasswordConfirm(e.target.value); if (error) setError(null); }}
                 />
               </div>
               <div>
@@ -2526,46 +2642,58 @@ export default function App() {
           </div>
         )}
 
-        {step === "empowerlink" && (
-          <div className="glass rounded-2xl p-4 fade-in">
-            <EmpowerAssistant
-              form={form}
-              applicationId={applicationId}
-              org={org}
-              onDone={({ emailSent: es }) => {
-                setAccountCreated(true);
-                setEmailSent(es);
-                setStep("done");
-              }}
-            />
-          </div>
-        )}
-
         {step === "submitting" && (
           <div className="glass rounded-2xl p-8 text-center fade-in">
-            <div className="flex flex-col items-center justify-center py-10">
-              <div className="relative w-16 h-16 mb-6">
-                <div
-                  className="absolute inset-0 rounded-full border-4"
-                  style={{ borderColor: "rgba(114,87,199,0.15)" }}
-                />
-                <div
-                  className="absolute inset-0 rounded-full border-4 border-transparent animate-spin"
-                  style={{ borderTopColor: "#7257c7", borderRightColor: "#9ad7e5" }}
-                />
-              </div>
-              <h2 className="text-xl font-bold mb-2 grad-text">
-                {I18N.submitting}
-              </h2>
-              <p className="text-sm" style={{ color: "var(--muted)" }}>
-                {I18N.redirecting}
-              </p>
-              <div className="mt-6 w-full max-w-[240px]">
-                <div className="pbar">
-                  <div className="pbar-fill" style={{ width: "100%" }} />
+            {!registerError ? (
+              <div className="flex flex-col items-center justify-center py-10">
+                <div className="relative w-16 h-16 mb-6">
+                  <div
+                    className="absolute inset-0 rounded-full border-4"
+                    style={{ borderColor: "rgba(114,87,199,0.15)" }}
+                  />
+                  <div
+                    className="absolute inset-0 rounded-full border-4 border-transparent animate-spin"
+                    style={{ borderTopColor: "#7257c7", borderRightColor: "#9ad7e5" }}
+                  />
+                </div>
+                <h2 className="text-xl font-bold mb-2 grad-text">
+                  Creando tu cuenta de EmpowerLink...
+                </h2>
+                <p className="text-sm" style={{ color: "var(--muted)" }}>
+                  No cierres ni recargues esta pagina. Tarda unos segundos.
+                </p>
+                <div className="mt-6 w-full max-w-[240px]">
+                  <div className="pbar">
+                    <div className="pbar-fill" style={{ width: "100%" }} />
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="flex flex-col items-center py-6">
+                <div className="text-5xl mb-4">&#9888;&#65039;</div>
+                <h2 className="text-xl font-bold mb-2">No pudimos crear tu cuenta</h2>
+                <p className="text-sm mb-6" style={{ color: "var(--muted)" }}>
+                  {registerError}
+                </p>
+                <div className="flex flex-col gap-2 w-full max-w-[320px]">
+                  <button
+                    className="btn btn-primary justify-center"
+                    onClick={() => {
+                      const id = applicationIdRef.current;
+                      if (id) void registerEmpowerlink(id);
+                    }}
+                  >
+                    Reintentar
+                  </button>
+                  <button
+                    className="btn btn-ghost justify-center"
+                    onClick={() => setStep(3)}
+                  >
+                    Corregir mis datos
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 

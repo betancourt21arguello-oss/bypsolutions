@@ -9,6 +9,11 @@
 //
 // Las credenciales nunca viajan al navegador: solo el edge function (service
 // role) las escribe y el reclutador las lee via tier1_minute_credentials.
+//
+// Acciones:
+//   - "create": la usa el formulario (anon) con el token de minute_pending_tier1.
+//   - "create_for_recruit": la usa el portal (supervisor/admin autenticado) para
+//     un recluta que ya existe; valida el JWT y escribe directo en recruits.
 // ============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -108,6 +113,131 @@ async function registerMinuteAccount(email: string, password: string) {
   };
 }
 
+/**
+ * Accion "create_for_recruit": la usa el portal (supervisor/admin autenticado)
+ * para crear la cuenta de Minute de un recluta que YA existe, sin pasar por el
+ * token de minute_pending_tier1 (esa tabla solo admite INSERT de anon).
+ *
+ * Valida el JWT del llamante y su rol, comprueba que el recluta sea de su
+ * equipo y escribe las credenciales en public.recruits.
+ */
+async function createForRecruit(req: Request, body: any) {
+  const authHeader = req.headers.get("Authorization") || "";
+  const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
+  if (!jwt) return json({ ok: false, error: "no_autenticado" }, 401);
+
+  const { data: userData, error: userError } = await db.auth.getUser(jwt);
+  if (userError || !userData?.user) {
+    return json({ ok: false, error: "no_autenticado" }, 401);
+  }
+  const uid = userData.user.id;
+
+  const { data: recruiter, error: recruiterError } = await db
+    .from("recruiters")
+    .select("id, role")
+    .eq("id", uid)
+    .maybeSingle();
+
+  if (recruiterError) throw recruiterError;
+  if (!recruiter || !["supervisor", "admin"].includes(String(recruiter.role))) {
+    return json({ ok: false, error: "no_autorizado" }, 403);
+  }
+
+  const recruitId = String(body?.recruit_id || "").trim();
+  if (!recruitId) return json({ ok: false, error: "recruit_id requerido" }, 400);
+
+  const { data: recruit, error: recruitError } = await db
+    .from("recruits")
+    .select("id, email, minute_status, minute_email")
+    .eq("id", recruitId)
+    .maybeSingle();
+
+  if (recruitError) throw recruitError;
+  if (!recruit) return json({ ok: false, error: "recluta_no_encontrado" }, 404);
+
+  // El admin puede con cualquiera; el supervisor solo con su equipo.
+  if (String(recruiter.role) !== "admin") {
+    const { data: equipo, error: equipoError } = await db
+      .from("equipo_empowerlink")
+      .select("participante_id")
+      .eq("participante_id", recruitId)
+      .eq("suppervisot_id", uid)
+      .limit(1);
+
+    if (equipoError) throw equipoError;
+    if (!equipo || equipo.length === 0) {
+      return json({ ok: false, error: "recluta_fuera_de_tu_equipo" }, 403);
+    }
+  }
+
+  if (recruit.minute_status === "created" && recruit.minute_email) {
+    return json({ ok: true, status: "already_created", email: recruit.minute_email });
+  }
+
+  const email = String(recruit.email || "").trim().toLowerCase();
+  if (!email || !email.includes("@")) {
+    return json({ ok: false, error: "el recluta no tiene correo" }, 400);
+  }
+
+  const password = generatePassword();
+  const result = await registerMinuteAccount(email, password);
+
+  if (result.ok) {
+    const { error: updateError } = await db
+      .from("recruits")
+      .update({
+        minute_email: email,
+        minute_password: password,
+        minute_created_at: new Date().toISOString(),
+        minute_status: "created",
+        minute_error: null,
+      })
+      .eq("id", recruitId);
+    if (updateError) throw updateError;
+
+    return json({ ok: true, status: "created", email, password });
+  }
+
+  if (result.alreadyExists) {
+    // La cuenta ya existe en Minute y no tenemos la clave: se deja marcada para
+    // que el roster la cuente, con la nota en minute_error.
+    const { error: updateError } = await db
+      .from("recruits")
+      .update({
+        minute_email: email,
+        minute_password: null,
+        minute_created_at: new Date().toISOString(),
+        minute_status: "created",
+        minute_error: "Cuenta ya existe en Minute sin credenciales guardadas.",
+      })
+      .eq("id", recruitId);
+    if (updateError) throw updateError;
+
+    return json({
+      ok: true,
+      status: "created_no_password",
+      email,
+      note: "Cuenta ya existente; credenciales no disponibles.",
+    });
+  }
+
+  const { error: updateError } = await db
+    .from("recruits")
+    .update({
+      minute_status: "error",
+      minute_error: result.error,
+    })
+    .eq("id", recruitId);
+  if (updateError) throw updateError;
+
+  return json({
+    ok: false,
+    status: "error",
+    error: result.error,
+    retryable: result.status === 0 || result.status === 429 || result.status >= 500,
+  });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "metodo no permitido" }, 405);
@@ -116,6 +246,10 @@ serve(async (req) => {
     const text = await req.text();
     const body = text ? JSON.parse(text) : {};
     const action = String(body?.action || "");
+
+    if (action === "create_for_recruit") {
+      return await createForRecruit(req, body);
+    }
 
     if (action !== "create") {
       return json({ ok: false, error: "accion desconocida" }, 400);
