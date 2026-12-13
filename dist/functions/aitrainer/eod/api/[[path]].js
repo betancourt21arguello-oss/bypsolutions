@@ -29,10 +29,11 @@ const json = (data, status = 200, headers = {}) =>
 // Tarifas y metas vigentes en aiTrainer/Podio (utils/tarifas.ts, utils/tiers.ts).
 const TARIFA_BASE = 2.0;
 const TARIFA_RACHA = 2.5;
-const TARIFA_EXCEDENTE = 3.3344;
+const TARIFA_EXCEDENTE = 3.33; // Tier 1: cada hora después de 100h
 const META_MENSUAL_HORAS = 100; // Tier 1
-const META_T2_HORAS = 81; // Tier 2 (tarifa maxima)
+const META_T2_HORAS = 101; // Tier 2: retención (tarifa máxima desde 101h)
 const T2_HORAS_NIVEL_2 = 51; // Tier 2 nivel 2 desde 51h
+const T2_HORAS_NIVEL_3 = 81; // Tier 2 nivel 3 desde 81h
 
 function parseHoras(valor) {
   const limpio = String(valor ?? "").trim().replace(/\s/g, "").replace(",", ".");
@@ -83,8 +84,9 @@ function maskBinanceId(value) {
 
 function getTarifaTier2(horas) {
   if (horas <= 0) return 0;
-  if (horas <= 50) return 2.5;
-  if (horas <= 80) return 3.0;
+  if (horas <= 50) return 2.0;
+  if (horas <= 80) return 2.5;
+  if (horas <= 100) return 3.0;
   return 3.5;
 }
 
@@ -368,11 +370,15 @@ function podioMesHoras(miembro) {
 /** Nivel visual Podio por tier + horas del mes (utils/compensation.ts). */
 function podioLevel(tierNum, horas) {
   if (tierNum === 2) {
+    // 4 niveles: 1-50 / 51-80 / 81-100 / 101+ (meta de retención 101h).
     if (horas >= META_T2_HORAS) {
-      return { level: 3, medal: "ORO", label: "Tier 2 · Nivel 3", short: "Nivel 3" };
+      return { level: 4, medal: "ORO", label: "Tier 2 · Nivel 4", short: "Nivel 4" };
+    }
+    if (horas >= T2_HORAS_NIVEL_3) {
+      return { level: 3, medal: "PLATA", label: "Tier 2 · Nivel 3", short: "Nivel 3" };
     }
     if (horas >= T2_HORAS_NIVEL_2) {
-      return { level: 2, medal: "PLATA", label: "Tier 2 · Nivel 2", short: "Nivel 2" };
+      return { level: 2, medal: "BASE", label: "Tier 2 · Nivel 2", short: "Nivel 2" };
     }
     if (horas > 0) {
       return { level: 1, medal: "BASE", label: "Tier 2 · Nivel 1", short: "Nivel 1" };
@@ -1104,8 +1110,9 @@ function careerState(tierRaw, horasMes, racha) {
  *
  * A diferencia de careerState (que usa el `nivel` bronce/plata/oro del roster),
  * aqui se usa el `tier` real de Podio y su nivel visual:
- *   Tier 2: 1-50h Nivel 1 · 51-80h Nivel 2 · 81h+ Nivel 3 (Oro).
- *   Tier 1: 100h+ Meta 100h (Oro).
+ *   Tier 2: 1-50h Nivel 1 ($2.00/h) · 51-80h Nivel 2 ($2.50/h) ·
+ *           81-100h Nivel 3 ($3.00/h) · 101h+ Nivel 4 / Oro ($3.50/h).
+ *   Tier 1: 100h+ Meta 100h (Oro); después $3.33/h.
  */
 function careerFromPodio(row) {
   const tierNum = Number(row.tier) === 2 || esTier2Forzado(row.nombre) ? 2 : 1;
@@ -1117,13 +1124,21 @@ function careerFromPodio(row) {
   if (tierNum === 2) {
     const rate = getTarifaTier2(horas);
     const next =
-      level.level === 3 ? null : level.level === 2 ? META_T2_HORAS : T2_HORAS_NIVEL_2;
-    const nextLabel =
-      level.level === 3
-        ? "Nivel máximo Tier 2"
+      level.level >= 4
+        ? null
+        : level.level === 3
+        ? META_T2_HORAS
         : level.level === 2
-        ? "Nivel 3 (Oro) · $3.50/h"
-        : "Nivel 2 (Plata) · $3.00/h";
+        ? T2_HORAS_NIVEL_3
+        : T2_HORAS_NIVEL_2;
+    const nextLabel =
+      level.level >= 4
+        ? "Nivel máximo Tier 2"
+        : level.level === 3
+        ? "Nivel 4 (Oro) · $3.50/h"
+        : level.level === 2
+        ? "Nivel 3 (Plata) · $3.00/h"
+        : "Nivel 2 (Bronce) · $2.50/h";
     return {
       tier: level.medal,
       tier_num: 2,
