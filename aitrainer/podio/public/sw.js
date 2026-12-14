@@ -55,14 +55,24 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Assets con hash en el nombre: cache primero, dentro del cache de esta version.
+  // Solo se cachean respuestas JS/CSS reales. Si Cloudflare Pages devuelve el
+  // index.html de fallback SPA (text/html) para una URL de activo que ya no
+  // existe (build anterior con hash distinto), no se cachea ese HTML como si
+  // fuera un recurso JS, evitando que el error de MIME persista entre recargas.
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
           if (response && response.ok) {
-            const clone = response.clone();
-            event.waitUntil(cache.put(request, clone));
+            const contentType = response.headers.get('content-type') || '';
+            if (
+              contentType.includes('javascript') ||
+              contentType.includes('css')
+            ) {
+              const clone = response.clone();
+              event.waitUntil(cache.put(request, clone));
+            }
           }
           return response;
         });
