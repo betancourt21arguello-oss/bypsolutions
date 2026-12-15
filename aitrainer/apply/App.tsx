@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import clsx from "clsx";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 import {
   supabase,
   HAS_SUPABASE,
@@ -227,6 +227,14 @@ const I18N: Record<string, string> = {
   back: "Atrás",
   optional: "Opcional",
   saveAndContinue: "Continuar",
+  // Boton discreto para empezar de cero (ver restablecerFormulario()).
+  resetForm: "Restablecer formulario",
+  resetFormHint: "Borra lo guardado y vuelve al primer paso",
+  resetConfirmTitle: "¿Empezar de nuevo?",
+  resetConfirmBody:
+    "Se borrarán los datos guardados de este formulario en este dispositivo y volverás al primer paso. Esta acción no se puede deshacer.",
+  resetConfirmCancel: "Cancelar",
+  resetConfirmAction: "Sí, borrar todo",
 };
 
 const emptyForm = (): FormState => ({
@@ -295,6 +303,27 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, setMinuteToken] = useState<string | null>(null);
+  // Confirmacion en dos pasos del boton "Restablecer formulario": el primer
+  // clic solo abre el aviso, el segundo borra de verdad.
+  const [confirmReset, setConfirmReset] = useState(false);
+  /**
+   * Generacion de la sesion de captura. Se incrementa al restablecer para que
+   * las respuestas asincronicas que sigan en vuelo (buscar cedula, verificar
+   * correo, detectar equipo) se descarten y no salten al paso siguiente ni
+   * vuelvan a llenar el formulario limpio.
+   */
+  const resetSessionRef = useRef(0);
+  /** Temporizador unico de auto-avance, cancelable desde el restablecer. */
+  const autoAdvanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Zona del boton de restablecer, para traerla a la vista al confirmar. */
+  const resetZoneRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * Despues de restablecer, el efecto que guarda el borrador recibe el
+   * `setForm(emptyForm())` y volveria a escribir la clave que se acaba de
+   * borrar. Esta bandera le dice que ese primer cambio es el del reset y que
+   * no hay nada que persistir.
+   */
+  const skipNextDraftSaveRef = useRef(false);
   const [zoomOfficeSearch, setZoomOfficeSearch] = useState("");
   const [showZoomOfficeOptions, setShowZoomOfficeOptions] = useState(false);
   const [zoomOfficeMode, setZoomOfficeMode] = useState<"write" | "select">("write");
@@ -317,6 +346,27 @@ export default function App() {
   const [org, setOrg] = useState<OrgResolution>({ org: "EQUIPO-DANIELA", source: "default" });
 
   const STEP_STORAGE_KEY = "byp_apply_step";
+
+  /**
+   * Programa el auto-avance de los pasos 0, 1 y 2.
+   *
+   * Usa un unico temporizador en `autoAdvanceRef` en vez de `setTimeout`
+   * sueltos: si se restablece el formulario a mitad de la espera hay que poder
+   * cancelarlo, o la pantalla saltaria al paso siguiente despues de limpiar.
+   */
+  const programarAvance = useCallback((fn: () => void) => {
+    if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+    autoAdvanceRef.current = setTimeout(() => {
+      autoAdvanceRef.current = null;
+      fn();
+    }, AUTO_ADVANCE_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
+    };
+  }, []);
 
   // Persiste el paso actual en localStorage en cada cambio, para que al
   // reabrir el formulario se retome en el mismo paso (no desde el cero).
@@ -509,6 +559,12 @@ export default function App() {
 
   // Guardar borrador en cada cambio del formulario (sin contrasena).
   useEffect(() => {
+    if (skipNextDraftSaveRef.current) {
+      // Es el formulario recien restablecido: la clave ya se borro y no hay
+      // que volver a escribirla hasta que el candidato empiece a llenarlo.
+      skipNextDraftSaveRef.current = false;
+      return;
+    }
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form));
     } catch {
@@ -539,6 +595,121 @@ export default function App() {
       }
     }
   }, [step, STEP_STORAGE_KEY, applicationStorageKey]);
+
+  // El aviso de confirmacion del restablecer no sobrevive a un cambio de paso:
+  // si la persona sigue avanzando, se entiende que ya no quiere borrar nada.
+  useEffect(() => {
+    setConfirmReset(false);
+  }, [step]);
+
+  useEffect(() => {
+    if (!confirmReset) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setConfirmReset(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmReset]);
+
+  /**
+   * Restablecer formulario: vuelve al paso 0 con todo en blanco.
+   *
+   * Que se borra (es "lo guardado" en este navegador):
+   *   - byp_apply_draft            -> respuestas del formulario
+   *   - byp_apply_step             -> el paso en el que iba
+   *   - byp_apply_application_id   -> el id que hacia idempotente el guardado
+   *   - byp_apply_minute_token     -> token local del proceso
+   *
+   * Que se conserva a proposito, porque no son respuestas del candidato:
+   *   - el reclutador/referido que vienen en la URL (si no, la postulacion
+   *     nueva se guardaria sin atribucion),
+   *   - el user agent y la IP ya detectados,
+   *   - byp_apply_recruiter_url (cache del link del reclutador para resolver
+   *     el `org` de EmpowerLink cuando Supabase falla).
+   *
+   * El registro que ya exista en Supabase NO se toca: esto limpia el
+   * formulario local, no borra una postulacion del servidor.
+   */
+  const restablecerFormulario = useCallback(() => {
+    resetSessionRef.current += 1;
+    if (autoAdvanceRef.current) {
+      clearTimeout(autoAdvanceRef.current);
+      autoAdvanceRef.current = null;
+    }
+
+    skipNextDraftSaveRef.current = true;
+
+    try {
+      localStorage.removeItem(STEP_STORAGE_KEY);
+      localStorage.removeItem(applicationStorageKey);
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+      localStorage.removeItem("byp_apply_minute_token");
+    } catch {
+      /* storage no disponible: solo queda limpiar la memoria */
+    }
+
+    applicationIdRef.current = null;
+    setApplicationId(null);
+    setMinuteToken(null);
+    setForm((prev) => {
+      // Lo unico que sobrevive al borrado es el contexto de la sesion, que no
+      // lo escribio el candidato: el dispositivo/IP detectados y la atribucion
+      // (reclutador o referido) que venia en el link. Si no, la postulacion
+      // nueva se guardaria sin reclutador.
+      const contexto: Partial<FormState> = {};
+      if (prev.user_agent) contexto.user_agent = prev.user_agent;
+      if (prev.ip_address) contexto.ip_address = prev.ip_address;
+      if (prev.step2_recruiter_id) contexto.step2_recruiter_id = prev.step2_recruiter_id;
+      if (prev.step2_refer_id) contexto.step2_refer_id = prev.step2_refer_id;
+      if (prev.step2_referred_by) contexto.step2_referred_by = prev.step2_referred_by;
+      return { ...emptyForm(), ...contexto };
+    });
+    setStepState(0);
+    setSubmitting(false);
+    setError(null);
+    setConfirmReset(false);
+
+    setCedulaBusy(false);
+    setCedulaNotice(null);
+    setCedulaHit(null);
+    setCedulaAlreadyDone(false);
+    setPortalName(null);
+    setNombreBloqueado(false);
+    setEmailBusy(false);
+    setEmailNotice(null);
+    setEmailBlocked(false);
+    setDeviceChecking(false);
+
+    setAccountCreated(false);
+    setEmailSent(false);
+
+    setLikeRating(null);
+    setInfoLinkClicked(false);
+
+    setContractRead(false);
+    setContractAccepted(false);
+    setContractSignature(null);
+    setContractSigning(false);
+    setContractWarning(null);
+    setContractDone(false);
+
+    setPassword("");
+    setPasswordConfirm("");
+    setPasswordVisible(false);
+    setRegisterError(null);
+
+    setPaymentSkipped(false);
+    setPaymentWarning(null);
+
+    setZoomOfficeSearch("");
+    setShowZoomOfficeOptions(false);
+    setZoomOfficeMode("write");
+    setReferrerSearch("");
+    setShowReferrerOptions(false);
+    setReferrerResults([]);
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [STEP_STORAGE_KEY, applicationStorageKey, DRAFT_STORAGE_KEY]);
 
   // ------------------------------------------------------------------
   // Validaciones
@@ -647,16 +818,21 @@ export default function App() {
     setCedulaBusy(true);
     setCedulaNotice(null);
     setCedulaHit(null);
-    setCedulaAlreadyDone(false);    setError(null);
+    setCedulaAlreadyDone(false);
+    setError(null);
     // Cada consulta decide de nuevo si el nombre queda fijo: si el padron no
     // contesta, el candidato tiene que poder escribirlo.
     setNombreBloqueado(false);
 
+    const sesion = resetSessionRef.current;
     const found = await findRecruitByCedula(
       supabase,
       form.step0_cedula_nacionalidad,
       digitos
     );
+    // El formulario se restablecio mientras la consulta viajaba: lo que
+    // respondio ya no pertenece a esta pantalla.
+    if (sesion !== resetSessionRef.current) return;
 
     if (found) {
       setCedulaHit(found);
@@ -693,7 +869,7 @@ export default function App() {
         // Antes se quedaba aqui para siempre con un "contacta a tu supervisor":
         // el postulante ya estaba dado de alta, no tenia nada pendiente aqui y
         // se iba sin hacer el examen, que es justo lo que si le tocaba.
-        setTimeout(() => setStep("portal"), AUTO_ADVANCE_MS);
+        programarAvance(() => setStep("portal"));
         return;
       }
 
@@ -713,13 +889,13 @@ export default function App() {
         // Se le lleva a ese paso (los datos ya vienen precargados del borrador).
         setCedulaNotice(I18N.cedulaFoundPending);
         setCedulaBusy(false);
-        setTimeout(() => setStep(3), AUTO_ADVANCE_MS);
+        programarAvance(() => setStep(3));
         return;
       }
 
       setCedulaNotice(I18N.cedulaFoundNew);
       setCedulaBusy(false);
-      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
+      programarAvance(() => setStep(2));
       return;
     }
 
@@ -731,6 +907,7 @@ export default function App() {
     // caso suena a "ya lo buscamos y no hay nada tuyo aqui". Lo que se muestra
     // es un saludo, que es lo unico que la persona espera ver.
     const ve = await validateCedulaVE(form.step0_cedula_nacionalidad, digitos);
+    if (sesion !== resetSessionRef.current) return;
 
     let nombre = "";
     if (ve.success && ve.data) {
@@ -764,8 +941,8 @@ export default function App() {
 
     setCedulaBusy(false);
     // El paso siguiente es el correo, y se entra solo.
-    setTimeout(() => setStep(1), AUTO_ADVANCE_MS);
-  }, [form.step0_cedula, form.step0_cedula_nacionalidad, precargarDesde, supabase, update]);
+    programarAvance(() => setStep(1));
+  }, [form.step0_cedula, form.step0_cedula_nacionalidad, precargarDesde, programarAvance, supabase, update]);
 
   // ------------------------------------------------------------------
   // Paso 1 · Correo
@@ -795,11 +972,13 @@ export default function App() {
     setEmailBlocked(false);
     setError(null);
 
+    const sesion = resetSessionRef.current;
     const binding = await checkEmailCedulaBinding(
       supabase,
       correo,
       form.step0_cedula.replace(/\D/g, "")
     );
+    if (sesion !== resetSessionRef.current) return;
 
     update({ step1_email: correo, step2_email: correo });
 
@@ -812,7 +991,7 @@ export default function App() {
     if (!binding.emailTaken) {
       setEmailNotice(I18N.emailFree);
       setEmailBusy(false);
-      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
+      programarAvance(() => setStep(2));
       return;
     }
 
@@ -838,7 +1017,7 @@ export default function App() {
           setEmailBusy(false);
           // Mismo criterio que en el paso 0: la cuenta ya existe, asi que lo
           // que le falta es el examen, no volver a llenar el formulario.
-          setTimeout(() => setStep("portal"), AUTO_ADVANCE_MS);
+          programarAvance(() => setStep("portal"));
           return;
         }
         if (binding.recruit.empowerlink_registration_error) {
@@ -857,12 +1036,12 @@ export default function App() {
         if (tieneDatos) {
           setEmailNotice(I18N.cedulaFoundPending);
           setEmailBusy(false);
-          setTimeout(() => setStep(3), AUTO_ADVANCE_MS);
+          programarAvance(() => setStep(3));
           return;
         }
       }
       setEmailBusy(false);
-      setTimeout(() => setStep(2), AUTO_ADVANCE_MS);
+      programarAvance(() => setStep(2));
       return;
     }
 
@@ -876,13 +1055,18 @@ export default function App() {
       setEmailNotice(I18N.emailTakenOtherCedula);
     }
     setEmailBusy(false);
-  }, [form.step1_email, form.step0_cedula, precargarDesde, supabase, update]);
+  }, [form.step1_email, form.step0_cedula, precargarDesde, programarAvance, supabase, update]);
 
 
   const handleDeviceChoice = useCallback(async (choice: PhoneChoice) => {
     setDeviceChecking(true);
     setError(null);
+    const sesion = resetSessionRef.current;
     const detection = await detectEquipo();
+    if (sesion !== resetSessionRef.current) {
+      setDeviceChecking(false);
+      return;
+    }
     const verdict = verificarSeleccion(choice, detection);
     setDeviceDetection(detection);
     if (verdict.veredicto !== "ok") {
@@ -909,8 +1093,8 @@ export default function App() {
     // Antes esto volvia al paso 2, que es la pantalla en la que ya estaba el
     // candidato, asi que no pasaba nada visible y parecia que el boton no
     // funcionaba.
-    setTimeout(() => setStep(3), AUTO_ADVANCE_MS);
-  }, [update]);
+    programarAvance(() => setStep(3));
+  }, [programarAvance, update]);
 
   /** El paso 0 (cedula) solo pide 6 digitos: la validacion real la hace el RPC. */
   const validateCedula = useCallback((): boolean => {
@@ -1639,6 +1823,18 @@ export default function App() {
   const searchedZoomOffices = filteredZoomOffices.filter((o) =>
     o.nombre.toLowerCase().includes(zoomOfficeSearch.toLowerCase())
   );
+
+  // Mientras hay una accion en curso (guardar, firmar o consultar) no se deja
+  // restablecer: borrar el formulario a mitad de un envio dejaria respuestas
+  // en el aire.
+  const resetBusy =
+    submitting || contractSigning || cedulaBusy || emailBusy || deviceChecking;
+  // En las pantallas terminales no hay nada guardado que borrar (sus efectos ya
+  // limpiaron el localStorage) y ofrecer "Restablecer" ahi solo confundiria.
+  // En "submitting" se muestra unicamente cuando el alta fallo, que es cuando
+  // la persona puede querer empezar de cero.
+  const showReset =
+    typeof step === "number" || (step === "submitting" && Boolean(registerError));
 
   return (
     <div className="min-h-screen pb-12">
@@ -2877,6 +3073,86 @@ export default function App() {
                 )}
               </button>
             </div>
+          </div>
+        )}
+
+        {/*
+          Boton discreto para volver a empezar. Va fuera de la tarjeta del paso
+          y debajo del pie del wizard para que no compita con "Continuar": es
+          una salida de emergencia ("me equivoque de cedula", "quiero
+          empezar de cero"), no parte del flujo normal. El primer clic no
+          borra nada: abre la confirmacion, y solo el segundo borra.
+        */}
+        {showReset && (
+          <div className="reset-zone" ref={resetZoneRef}>
+            {!confirmReset ? (
+              <button
+                type="button"
+                className="reset-btn"
+                onClick={() => {
+                  // El aviso vive debajo del boton, al final de la tarjeta: en
+                  // un celular puede quedar fuera de pantalla. Se trae a la
+                  // vista para que la confirmacion no pase inadvertida.
+                  setError(null);
+                  setConfirmReset(true);
+                  setTimeout(() => {
+                    resetZoneRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "nearest",
+                    });
+                  }, 60);
+                }}
+                disabled={resetBusy}
+                title="Borra lo guardado en este dispositivo y vuelve al primer paso"
+                aria-label="Restablecer formulario: borra lo guardado y vuelve al primer paso"
+              >
+                <RotateCcw size={13} aria-hidden />
+                <span>{I18N.resetForm}</span>
+              </button>
+            ) : (
+              <div
+                className="reset-confirm"
+                role="alertdialog"
+                aria-modal="false"
+                aria-labelledby="reset-confirm-title"
+                aria-describedby="reset-confirm-body"
+              >
+                <div className="reset-confirm-head">
+                  <span className="reset-confirm-icon" aria-hidden>
+                    <RotateCcw size={14} />
+                  </span>
+                  <div>
+                    <p id="reset-confirm-title" className="reset-confirm-title">
+                      {I18N.resetConfirmTitle}
+                    </p>
+                    <p id="reset-confirm-body" className="reset-confirm-body">
+                      {I18N.resetConfirmBody}
+                    </p>
+                  </div>
+                </div>
+                <div className="reset-confirm-actions">
+                  <button
+                    type="button"
+                    className="reset-cancel"
+                    onClick={() => setConfirmReset(false)}
+                    autoFocus
+                  >
+                    {I18N.resetConfirmCancel}
+                  </button>
+                  <button
+                    type="button"
+                    className="reset-danger"
+                    onClick={restablecerFormulario}
+                    disabled={resetBusy}
+                  >
+                    {I18N.resetConfirmAction}
+                  </button>
+                </div>
+              </div>
+            )}
+            {!confirmReset && (
+              <p className="reset-hint">{I18N.resetFormHint}</p>
+            )}
           </div>
         )}
       </main>
