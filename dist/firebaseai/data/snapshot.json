@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14T19:58:10.031Z",
+ "generatedAt": "2026-12-15T16:03:02.323Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-12-14T19:58:10.507Z",
+   "collectedAt": "2026-12-15T16:03:02.328Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -469,7 +469,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-14T19:58:14.499Z",
+     "collectedAt": "2026-12-15T16:03:06.709Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2039,7 +2039,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-14T19:58:18.440Z",
+     "collectedAt": "2026-12-15T16:03:09.851Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -3763,7 +3763,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-14T19:58:21.615Z",
+     "collectedAt": "2026-12-15T16:03:13.029Z",
      "tasks": [],
      "tasksStatus": {
       "status": 200,
@@ -3880,7 +3880,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-14T19:58:25.165Z",
+     "collectedAt": "2026-12-15T16:03:15.711Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -5575,7 +5575,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-12-14T19:58:28.041Z",
+   "collectedAt": "2026-12-15T16:03:18.642Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -5681,7 +5681,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-14T19:58:30.164Z",
+     "collectedAt": "2026-12-15T16:03:20.401Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
