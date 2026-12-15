@@ -5,6 +5,18 @@
 // Format: v{major}.{minor}.{patch}-{date}
 // Example: v1.0.0-20260813
 
+// v2.6.1: BOTON DISCRETO PARA RESTABLECER EL FORMULARIO.
+//
+// Debajo del pie del wizard (fuera de la tarjeta del paso) aparece un boton
+// pequeno, con icono de deshacer, texto completo y una linea de ayuda. Primer
+// clic: pide confirmacion; segundo clic: borra `byp_apply_draft`,
+// `byp_apply_step`, `byp_apply_application_id` y `byp_apply_minute_token`,
+// limpia todo el estado de React y vuelve al paso 0. Conserva lo que no
+// escribio el candidato: reclutador/referido del link, user agent, IP y la URL
+// cacheada del reclutador. Cancela el auto-avance pendiente y descarta las
+// respuestas de red que lleguen tarde. No se muestra en las pantallas
+// terminales (`done`, `portal`, `closed`), que ya limpian su rastro solas.
+//
 // v2.6.0: ACTUALIZACION FORZADA EN MOVILES + ARREGLO DE APROBACION DE REFERIDOS.
 //
 // 1. AUTO-UPDATE. El apply se sirve como un unico index.html con todo el bundle
@@ -109,7 +121,7 @@
 //
 // Además, la pantalla `done` ahora ofrece el portal siempre, no solo cuando se
 // logró persistir el marcado de cuenta creada.
-export const APP_VERSION = "v2.6.0-20261103";
+export const APP_VERSION = "v2.6.1-20261215";
 
 
 // Build timestamp (auto-generated, do not modify)

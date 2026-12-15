@@ -106,7 +106,7 @@ npm run deploy:apply
 |---|---|
 | "No pudimos crear tu cuenta" con boton Reintentar | Fallo de red o de EmpowerLink. Reintentar es idempotente. |
 | "Este correo ya tiene una cuenta..." | El correo ya esta en EmpowerLink; la funcion envio correo de restablecer. |
-| El formulario recarga y pierde datos | Antes pasaba; ahora el borrador se guarda en localStorage (`byp_apply_draft`) y el paso en `byp_apply_step`. |
+| El formulario recarga y pierde datos | Antes pasaba; ahora el borrador se guarda en localStorage (`byp_apply_draft`) y el paso en `byp_apply_step`. Para empezar de cero, el boton discreto **Restablecer formulario** (abajo del wizard) pide confirmacion y borra esas claves y el estado. |
 | `mark_...` devuelve error | Obsoleto: la marcacion la hace la Edge Function con service_role. |
 
 Para depurar la funcion:

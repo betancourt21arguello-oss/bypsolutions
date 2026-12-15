@@ -860,3 +860,206 @@ a.dossier-pill:focus-visible {
   font-weight: 500;
   line-height: 1.4;
 }
+
+/* ---------------------------------------------------------------------------
+ * Boton discreto de "Restablecer formulario"
+ * ---------------------------------------------------------------------------
+ * Va debajo del pie del wizard, fuera de la tarjeta del paso, para que su
+ * funcion (empezar de cero) se lea como una salida y no como parte del flujo
+ * normal. Es deliberadamente pequeno y de bajo contraste: no debe competir con
+ * "Continuar", pero si dejar claro que borra. Por eso lleva el icono de
+ * deshacer, el texto completo (no solo un icono suelto) y una linea de ayuda
+ * que dice exactamente lo que hace. La confirmacion usa el mismo lenguaje
+ * visual en tono de alerta (rojo suave) porque la accion es destructiva.
+ */
+.reset-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 28px;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.reset-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: #667085;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.reset-btn svg {
+  flex-shrink: 0;
+  transition: transform 0.35s ease;
+}
+
+.reset-btn:hover:not(:disabled) {
+  color: #7257c7;
+  background: rgba(183, 156, 255, 0.14);
+  border-color: rgba(114, 87, 199, 0.26);
+  box-shadow: 0 10px 22px -18px rgba(71, 85, 105, 0.6);
+}
+
+.reset-btn:hover:not(:disabled) svg {
+  transform: rotate(-90deg);
+}
+
+.reset-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.reset-btn:focus-visible {
+  outline: none;
+  color: #7257c7;
+  border-color: rgba(114, 87, 199, 0.54);
+  box-shadow: 0 0 0 4px rgba(183, 156, 255, 0.28);
+}
+
+.reset-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.reset-hint {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #98a2b3;
+  margin: 0;
+}
+
+.reset-confirm {
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  text-align: left;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 250, 250, 0.88));
+  border: 1px solid rgba(192, 38, 78, 0.28);
+  box-shadow: 0 18px 40px -28px rgba(192, 38, 78, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  animation: resetConfirmIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes resetConfirmIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.reset-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.reset-confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  color: #c0264e;
+  background: rgba(192, 38, 78, 0.1);
+  border: 1px solid rgba(192, 38, 78, 0.2);
+  margin-top: 1px;
+}
+
+.reset-confirm-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #172033;
+  margin: 0 0 2px;
+}
+
+.reset-confirm-body {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #667085;
+  margin: 0;
+}
+
+.reset-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.reset-cancel,
+.reset-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.reset-cancel {
+  color: #344054;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid var(--line);
+}
+
+.reset-cancel:hover {
+  border-color: var(--line-2);
+  background: #fff;
+}
+
+.reset-danger {
+  color: #fff;
+  background: linear-gradient(135deg, #d43a63, #c0264e);
+  border: 1px solid rgba(151, 24, 58, 0.55);
+  box-shadow: 0 12px 24px -16px rgba(192, 38, 78, 0.75);
+}
+
+.reset-danger:hover:not(:disabled) {
+  filter: saturate(1.08) brightness(1.03);
+  transform: translateY(-1px);
+}
+
+.reset-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.reset-cancel:focus-visible,
+.reset-danger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(183, 156, 255, 0.28);
+}
+
+@media (max-width: 480px) {
+  .reset-zone {
+    margin-top: 22px;
+  }
+
+  .reset-confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
