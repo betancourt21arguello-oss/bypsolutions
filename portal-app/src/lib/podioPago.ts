@@ -105,6 +105,10 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     400,
     Math.max(90, Math.ceil((Date.now() - Date.parse(`${mesM3}-01T12:00:00Z`)) / 86400000) + 7)
   );
+  const diasNewCodes = Math.min(
+    400,
+    Math.max(30, Math.ceil((Date.now() - Date.parse(`${mes}-01T12:00:00Z`)) / 86400000) + 7)
+  );
 
   const [
     equipoRaw,
@@ -120,6 +124,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     ajustesM1,
     ajustesM2,
     ajustesM3,
+    newCodesRaw,
   ] = await Promise.all([
     rpc<EquipoMember>('get_podio_equipo'),
     rpc<Recruit>('get_podio_recruits'),
@@ -134,6 +139,12 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     rpc<AjusteManual>('get_podio_ajustes_manuales', { p_mes: ventana[2] }),
     rpc<AjusteManual>('get_podio_ajustes_manuales', { p_mes: ventana[1] }),
     rpc<AjusteManual>('get_podio_ajustes_manuales', { p_mes: mesM3 }),
+    // TTAI New Codes (Tier 0): ventana que cubre desde el día 1 del mes
+    // pedido hasta hoy (la RPC filtra recorded_date >= hoy - p_dias). Si la
+    // RPC no existe todavía, [] y el resto del cálculo sigue igual.
+    rpc<Record<string, unknown>>('get_podio_new_codes_daily', { p_dias: diasNewCodes }).catch(
+      () => [] as Record<string, unknown>[],
+    ),
   ]);
 
   // Mismo filtro de roster que el podio (las dos fichas legacy duplicadas).
@@ -219,6 +230,27 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
       fuente: 'tier_2',
     });
   }
+
+  // TTAI New Codes → horas ACEPTADAS del mes por ficha (solo Tier 0). La RPC
+  // ya trae el nombre de la ficha resuelto por ttai_collector_alias; los
+  // collectors sin alias llegan con su correo y no cruzan con nadie.
+  const newCodes = desempaquetarRpc<Record<string, unknown>>(newCodesRaw, 'get_podio_new_codes_daily');
+  const newCodesPorMes = new Map<string, Map<string, number>>();
+  for (const r of newCodes) {
+    const nombre = String(r.nombre || '').trim();
+    const fecha = String(r.fecha || '').slice(0, 10);
+    if (!nombre || !fecha) continue;
+    const m = fecha.slice(0, 7);
+    let porClave = newCodesPorMes.get(m);
+    if (!porClave) {
+      porClave = new Map();
+      newCodesPorMes.set(m, porClave);
+    }
+    const clave = normalizarNombre(nombre);
+    const aprobadas = Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+    porClave.set(clave, (porClave.get(clave) ?? 0) + aprobadas);
+  }
+  const newCodesAct = newCodesPorMes.get(mes) ?? new Map<string, number>();
 
   const podioMembers = conEmails.filter((m) => !esAsesorComercial(m.nombre));
   const podioRecruits = recruitsRaw.filter((r) => !esAsesorComercial(r.full_name));
@@ -352,7 +384,14 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
       cierres,
       ventana,
     });
-    const tierFinal = esTier2Forzado(m.nombre) && estado.tier === 1 ? 2 : estado.tier;
+    // Tier 0 (New Codes) MANDA: no se le fuerza Tier 2 y su tier_base es 0
+    // (fuente de horas = normales + New Codes aceptadas). Espejo de App.tsx.
+    const esT0 = roster === 0 || estado.tier === 0;
+    const tierFinal = esT0
+      ? 0
+      : esTier2Forzado(m.nombre) && estado.tier === 1
+      ? 2
+      : estado.tier;
     const rangoFinal = tierFinal !== estado.tier ? 'base' : estado.rango;
 
     const filaMes = filasAct.get(clave);
@@ -361,7 +400,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
 
     const member: EquipoMember = {
       ...m,
-      tierBase: roster,
+      tierBase: esT0 ? 0 : roster,
       tier: tierFinal,
       tierRango: rangoFinal,
       // La racha mínima que leen getHorasMes/getPago (los demás campos de
@@ -372,6 +411,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
         enRacha: false,
       } as unknown as EquipoMember['racha'],
       horasTier2Api: ttaiAct.get(clave) ?? 0,
+      horasNewCodes: newCodesAct.get(clave) ?? 0,
       ajusteManual: ajuste,
       pagoOverride: override,
     };

@@ -985,6 +985,31 @@
         }
 
         /* ---------------- Carrera (fallback si el API no la trae) ---------------- */
+        function deriveCareerTier0(horas) {
+            // Tier 0 (TTAI New Codes): tarifa plana $2.00/h sobre las horas
+            // normales + aceptadas de New Codes. Sin meta ni siguiente tramo.
+            return {
+                tier: "BASE",
+                tier_num: 0,
+                tier_label: "Tier 0 · New Codes (Bronce)",
+                level: 1,
+                level_label: "Tier 0 · New Codes",
+                level_short: "Tier 0",
+                medal: "BASE",
+                medal_label: "Bronce",
+                horas: horas || 0,
+                horas_new_codes: 0,
+                rate: 2.0,
+                rate_extra: null,
+                next_hours: null,
+                next_label: "Tarifa plana · $2.00/h",
+                gap: 0,
+                maintain_hours: 0,
+                streak: 0,
+                bonus_usd: 0
+            };
+        }
+
         function deriveCareer(tier, horas, racha) {
             tier = tier === "ORO" ? "ORO" : tier === "BASE" ? "BASE" : "PLATA";
             var rate = 2.0, extra = null, next = 60, nextLabel = "Nivel Plata", maintain = 0;
@@ -1033,7 +1058,12 @@
             var tier = payload.career && payload.career.tier
                 ? payload.career.tier
                 : tierFromNivel(payload.agent && payload.agent.nivel);
-            var career = payload.career || deriveCareer(tier, monthlyHours, 0);
+            var esTier0 = (payload.career && Number(payload.career.tier_num) === 0) ||
+                Number(payload.agent && payload.agent.tier) === 0 ||
+                String((payload.agent && payload.agent.nivel) || "").toLowerCase() === "bronce";
+            var career = payload.career || (esTier0
+                ? deriveCareerTier0(monthlyHours)
+                : deriveCareer(tier, monthlyHours, 0));
 
             var emailName = (STATE.email.split("@")[0] || "Operador")
                 .replace(/[._\-]+/g, " ")
@@ -1243,7 +1273,7 @@
         }
 
         /* ---------------- Render ---------------- */
-        var TIER_SHORT = { BASE: "Base", PLATA: "Plata", ORO: "Oro" };
+        var TIER_SHORT = { 0: "Bronce", BASE: "Base", PLATA: "Plata", ORO: "Oro" };
 
         function render() {
             var d = STATE.data;
@@ -1253,9 +1283,12 @@
 
             /* Header */
             setText("userName", d.agentName);
-            var tierNum = c.tier_num || 1;
+            // El tier 0 es valido: no usar `|| 1` (lo convertiria en Tier 1).
+            var tierNum = c.tier_num != null ? Number(c.tier_num) : 1;
             var medalLabel = c.medal_label || TIER_SHORT[c.tier] || "Bronce";
-            setText("userTier", "Tier " + tierNum + " · " + medalLabel);
+            setText("userTier", tierNum === 0
+                ? "Tier 0 · New Codes"
+                : "Tier " + tierNum + " · " + medalLabel);
             var av = $("avatarBox");
             if (av) av.innerHTML = robotAvatar(STATE.email);
 

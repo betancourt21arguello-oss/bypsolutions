@@ -22,7 +22,15 @@ import {
 
 type MiembroSalario = Pick<
   EquipoMember,
-  "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tierRango" | "tier2_horas_aprobadas"
+  | "horas_aprobadas"
+  | "prev_month"
+  | "racha"
+  | "tier"
+  | "tierRango"
+  | "tierBase"
+  | "tier2_horas_aprobadas"
+  | "horasTier2Api"
+  | "horasNewCodes"
 >;
 
 /**

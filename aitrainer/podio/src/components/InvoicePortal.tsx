@@ -4,6 +4,7 @@ import {
   fetchMembersFromSupabase,
   fetchPodioMes,
   fetchAjustesManualesFromSupabase,
+  fetchNewCodesDaily,
 } from "../supabase";
 import { getHorasMes } from "../utils/horas";
 import { calcPago } from "../utils/tarifas";
@@ -24,7 +25,7 @@ import {
   Search,
 } from "lucide-react";
 
-type TierFilter = "all" | "1" | "2";
+type TierFilter = "all" | "0" | "1" | "2";
 type ContractFilter = "all" | "comercial" | "residencial";
 type SortField = "nombreCompleto" | "horasMes" | "amountToBePaid" | "tier" | "supervisor";
 type SortDirection = "asc" | "desc";
@@ -78,14 +79,36 @@ export default function InvoicePortal() {
     setLoading(true);
     setError(null);
     try {
-      const [liveMembers, mesRows, ajustesRows] = await Promise.all([
+      const [liveMembers, mesRows, ajustesRows, newCodesRows] = await Promise.all([
         fetchMembersFromSupabase(),
         fetchPodioMes(),
         fetchAjustesManualesFromSupabase().catch(() => []),
+        fetchNewCodesDaily(90).catch(() => []),
       ]);
 
+      // Horas aceptadas de TTAI New Codes del mes corriente por ficha (solo
+      // Tier 0). La RPC ya trae el nombre de la ficha (alias).
+      const mesActual = new Date().toISOString().slice(0, 7);
+      const newCodesPorNorm = new Map<string, number>();
+      for (const r of newCodesRows) {
+        const fecha = String(r.fecha || "");
+        // El mes de la sesión es recorded_date; para el corte usamos el mes
+        // calendario local del navegador (mismo criterio laxo que el resto
+        // de InvoicePortal, que no maneja zona Caracas).
+        const f = fecha ? new Date(`${fecha}T12:00:00Z`) : null;
+        const mes = f ? `${f.getUTCFullYear()}-${String(f.getUTCMonth() + 1).padStart(2, "0")}` : "";
+        if (mes !== mesActual) continue;
+        const clave = normalizarNombre(r.nombre || "");
+        newCodesPorNorm.set(
+          clave,
+          (newCodesPorNorm.get(clave) ?? 0) + (Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0)
+        );
+      }
+
       const unified = mergeTierMembers(liveMembers);
-      const podioMembers = unified.filter((m) => !/\bcomercial\b/.test((m.nombre || "").toLowerCase()));
+      const podioMembers = unified
+        .filter((m) => !/\bcomercial\b/.test((m.nombre || "").toLowerCase()))
+        .map((m) => ({ ...m, horasNewCodes: newCodesPorNorm.get(normalizarNombre(m.nombre)) ?? 0 }));
 
       setMembers(podioMembers);
       setMonthlyHours(mesRows);
@@ -240,9 +263,11 @@ export default function InvoicePortal() {
       );
     }
 
-    // Tier filter
+    // Tier filter (familia exacta: un Tier 2 Pro/Elite cuenta como Tier 2 y
+    // un Tier 0 NO entra en "Solo Tier 1").
     if (tierFilter !== "all") {
-      rows = rows.filter((r) => (r.tier === "Tier 2") === (tierFilter === "2"));
+      const familia = tierFilter === "2" ? /^Tier 2\b/ : tierFilter === "0" ? /^Tier 0\b/ : /^Tier 1\b/;
+      rows = rows.filter((r) => familia.test(r.tier));
     }
 
     // Contract filter
@@ -460,6 +485,7 @@ export default function InvoicePortal() {
                 onChange={(v) => setTierFilter(v as TierFilter)}
                 options={[
                   { value: "all", label: "Todos" },
+                  { value: "0", label: "Solo Tier 0" },
                   { value: "1", label: "Solo Tier 1" },
                   { value: "2", label: "Solo Tier 2" },
                 ]}

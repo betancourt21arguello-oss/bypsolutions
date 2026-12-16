@@ -59,8 +59,11 @@ function main() {
     // 3b. Tier efectivo del mes (podio_tier_mes; vacío si aún no corre el cron)
     const tierEfectivoMap = fetchTierEfectivoMes(config);
 
+    // 3c. Horas aceptadas de TTAI New Codes del mes (solo Tier 0)
+    const newCodesMap = fetchNewCodesMes(config);
+
     // 4. Procesar y calcular nómina
-    const nomina = calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap);
+    const nomina = calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap, newCodesMap);
     console.log(`Nómina calculada para ${nomina.length} personas`);
     
     // 5. Exportar a Google Sheets
@@ -155,6 +158,43 @@ function fetchTierEfectivoMes(config) {
   }
 }
 
+/**
+ * Horas ACEPTADAS de TTAI New Codes del mes corriente por persona (solo Tier 0).
+ * Fuente: RPC get_podio_new_codes_mes (migración 20261215120000). Devuelve
+ * Map<nombre_normalizado, horas>. Si la RPC no existe o falla, Map vacío: el
+ * Tier 0 sigue cobrando sus horas normales.
+ */
+function fetchNewCodesMes(config) {
+  const map = new Map();
+  try {
+    const d = new Date();
+    const mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+    const url = `${config.supabaseUrl}/rest/v1/rpc/get_podio_new_codes_mes`;
+    const response = UrlFetchApp.fetch(url, {
+      method: 'POST',
+      headers: getHeaders(config),
+      payload: JSON.stringify({ p_mes: mes }),
+      muteHttpExceptions: true
+    });
+    if (response.getResponseCode() < 200 || response.getResponseCode() >= 300) {
+      console.warn(`get_podio_new_codes_mes HTTP ${response.getResponseCode()}: Tier 0 solo con horas normales. ${response.getContentText()}`);
+      return map;
+    }
+    const rows = JSON.parse(response.getContentText());
+    if (!Array.isArray(rows)) return map;
+    rows.forEach(r => {
+      if (!r || !r.nombre) return;
+      const key = normalizarNombre(r.nombre);
+      const horas = parseHoras(r.horas_aprobadas_mes);
+      if (key) map.set(key, (map.get(key) || 0) + horas);
+    });
+    console.log(`New Codes del mes: ${rows.length} filas (${map.size} personas)`);
+  } catch (e) {
+    console.warn('fetchNewCodesMes falló: Tier 0 solo con horas normales:', e);
+  }
+  return map;
+}
+
 /** Normalización espejo de aitrainer/podio/src/utils/racha.ts normalizarNombre. */
 function normalizarNombre(n) {
   return String(n || '')
@@ -210,9 +250,20 @@ function getNetHours(horasAprobadas, prevMonth) {
   return prev > 0 ? Math.max(0, horas - prev) : horas;
 }
 
-function getHorasMes(member, monthlyHoursMap, tier2HorasMap) {
+function getHorasMes(member, monthlyHoursMap, tier2HorasMap, horasNewCodes) {
   const nombre = member.nombre;
-  
+
+  // Tier 0 (TTAI New Codes): horas = normales (mismo criterio que Tier 1:
+  // aprobadas del mes si hay fila en get_podio_mes; si no, acumulado −
+  // prev_month) + aceptadas de New Codes del mes. Espejo de utils/horas.ts.
+  if (Number(member.tier) === 0) {
+    const row = monthlyHoursMap.get(nombre);
+    const normales = row && (row.mes_cubierto !== false || row.horas_mes !== undefined)
+      ? (row.horas_mes || 0)
+      : getNetHours(member.horas_aprobadas, member.prev_month);
+    return normales + (parseHoras(horasNewCodes) || 0);
+  }
+
   // Prioridad 1: horas Tier 2 si existe
   if (member.tier === 2 && tier2HorasMap.has(nombre)) {
     return parseHoras(tier2HorasMap.get(nombre));
@@ -240,6 +291,26 @@ function getTarifaTier2(horas) {
 
 function calcPago(horasMes, enRacha, tier) {
   const horas = Math.max(0, horasMes);
+
+  // Tier 0 (TTAI New Codes): tarifa plana $2.00/h sobre TODAS las horas del
+  // mes (normales + New Codes aceptadas). Sin meta de racha ni excedente.
+  if (tier === 0) {
+    const pagoTotal = horas * TARIFA_BASE;
+    return {
+      horas,
+      enRacha,
+      tier: 0,
+      metaAlcanzada: false,
+      tarifaBase: TARIFA_BASE,
+      horasBase: horas,
+      pagoBase: pagoTotal,
+      horasExcedente: 0,
+      tarifaExcedente: 0,
+      pagoExcedente: 0,
+      pagoTotal,
+      tarifaEfectiva: TARIFA_BASE
+    };
+  }
   
   if (tier === 2) {
     const tarifa = getTarifaTier2(horas);
@@ -286,10 +357,12 @@ function calcPago(horasMes, enRacha, tier) {
 }
 
 // ==================== LÓGICA PRINCIPAL DE NÓMINA ====================
-function calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap) {
+function calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap, newCodesMap) {
   // Map<nombre_norm, fila podio_tier_mes> del mes corriente. Vacío si la RPC
   // no existe aún → se usa el tier del roster como fallback.
   tierEfectivoMap = tierEfectivoMap || new Map();
+  // Map<nombre_norm, horas> aceptadas de TTAI New Codes del mes (Tier 0).
+  newCodesMap = newCodesMap || new Map();
 
   // Crear maps para lookup rápido
   const monthlyHoursMap = new Map();
@@ -313,7 +386,8 @@ function calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap) {
     const nombre = member.nombre;
     // tier del ROSTER (get_podio_equipo): decide la FUENTE de horas y los
     // campos de contacto (equipo_tier2 vs equipo_empowerlink).
-    const tierRoster = member.tier || 1;
+    // OJO: el Tier 0 es 0 (falsy): no usar `member.tier || 1`.
+    const tierRoster = member.tier != null ? Number(member.tier) : 1;
     // tier EFECTIVO del mes (podio_tier_mes, transiciones automáticas el día 1):
     // decide la TARIFA y el label. Fallback: tier del roster.
     const filaTier = tierEfectivoMap.get(normalizarNombre(nombre));
@@ -321,7 +395,11 @@ function calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap) {
     const rango = filaTier && (filaTier.rango === 'pro' || filaTier.rango === 'elite')
       ? filaTier.rango
       : 'base';
-    const horasMes = getHorasMes(member, monthlyHoursMap, tier2HorasMap);
+    // Horas New Codes aceptadas del mes: solo cuentan para el roster Tier 0.
+    const horasNewCodes = tierRoster === 0
+      ? (newCodesMap.get(normalizarNombre(nombre)) || 0)
+      : 0;
+    const horasMes = getHorasMes(member, monthlyHoursMap, tier2HorasMap, horasNewCodes);
     const enRacha = rachaMap.get(nombre) || false;
 
     // Calcular pago base (tarifa según el tier efectivo)
@@ -569,7 +647,8 @@ function previewNomina() {
   const monthlyHours = fetchMonthlyHours(config);
   const ajustes = fetchAjustesManuales(config);
   const tierEfectivoMap = fetchTierEfectivoMes(config);
-  const nomina = calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap);
+  const newCodesMap = fetchNewCodesMes(config);
+  const nomina = calculateNomina(members, monthlyHours, ajustes, tierEfectivoMap, newCodesMap);
   console.log('Vista previa nómina:', JSON.stringify(nomina.slice(0, 3), null, 2));
   return nomina;
 }
