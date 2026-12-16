@@ -45,6 +45,7 @@ export class FieldMotionManager {
         '--no-sandbox',
         '--disable-dev-shm-usage',
         '--disable-blink-features=AutomationControlled',
+        '--disable-features=EncryptedClientHello',
       ],
     });
     return this.browser;
