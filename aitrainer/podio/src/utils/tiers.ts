@@ -86,9 +86,15 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
     fusionadas.add(match);
   }
 
+  // Tier 0 (New Codes) manda: un forzado Tier 2 que además es Tier 0 se queda
+  // en Tier 0 (su tarifa es plana y sus horas son New Codes + normales).
   return salida
     .filter((m) => !fusionadas.has(m))
-    .map((m) => (esTier2Forzado(m.nombre) ? { ...m, tier: 2 as MemberTier } : m));
+    .map((m) =>
+      esTier2Forzado(m.nombre) && m.tier !== 0
+        ? { ...m, tier: 2 as MemberTier }
+        : m
+    );
 }
 
 /**

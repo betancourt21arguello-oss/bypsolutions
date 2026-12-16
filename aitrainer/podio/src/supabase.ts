@@ -426,6 +426,41 @@ export const fetchTier2DailyPodio = async (
   }
 };
 
+/**
+ * Horas diarias de TTAI "New Codes" por persona (RPC get_podio_new_codes_daily).
+ *
+ * Row: { nombre, collector, fecha, horas_del_dia, horas_aprobadas_dia,
+ *        horas_pendientes_dia }. `nombre` es la ficha del podio resuelta por
+ * ttai_collector_alias; los collectors sin alias llegan con su correo y no
+ * cruzan con ningún miembro (no se atribuyen).
+ *
+ * Solo los miembros Tier 0 usan estas horas (ver App.tsx / utils/horas.ts).
+ * Si la RPC o las tablas aún no existen, devuelve [] y el podio sigue igual.
+ */
+export interface NewCodesDiaRow {
+  nombre: string;
+  collector?: string | null;
+  fecha: string;
+  horas_del_dia: number;
+  horas_aprobadas_dia: number;
+  horas_pendientes_dia: number;
+}
+
+export const fetchNewCodesDaily = async (dias = 90): Promise<NewCodesDiaRow[]> => {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.rpc("get_podio_new_codes_daily", { p_dias: dias });
+    if (error) {
+      console.warn("[podio] get_podio_new_codes_daily no disponible:", error.message);
+      return [];
+    }
+    return desempaquetarRpc<NewCodesDiaRow>(data, "get_podio_new_codes_daily");
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar las horas New Codes:", e);
+    return [];
+  }
+};
+
 function numRow(v: unknown): number {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : 0;

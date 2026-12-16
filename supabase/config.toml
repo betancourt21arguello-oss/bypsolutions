@@ -41,3 +41,11 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/empowerlink-register/deno.json"
 entrypoint = "./functions/empowerlink-register/index.ts"
+
+[functions.ttai-new-codes-sync]
+enabled = true
+# La llama el pg_cron horario (acción sync): exige x-sync-secret =
+# TTAI_SYNC_SECRET. Sin JWT de usuario.
+verify_jwt = false
+import_map = "./functions/ttai-new-codes-sync/deno.json"
+entrypoint = "./functions/ttai-new-codes-sync/index.ts"

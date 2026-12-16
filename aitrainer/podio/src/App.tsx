@@ -7,6 +7,7 @@ import {
   PodioMesRow,
   PodioTierMesRow,
   MemberTier,
+  RangoTier,
 } from "./types";
 import {
   fetchMembersFromSupabase,
@@ -23,6 +24,8 @@ import {
   fetchTtapiContributorsFromSupabase,
   fetchTtapiRejectedFromSupabase,
   fetchPagoOverridesFromSupabase,
+  fetchNewCodesDaily,
+  type NewCodesDiaRow,
 } from "./supabase";
 import { computeReferralStats, coincideReferidor } from "./utils/referrals";
 import PodiumSpotlight from "./components/PodiumSpotlight";
@@ -248,6 +251,7 @@ export default function App() {
         ajustesM2,
         ajustesM3,
         tierMesRows,
+        newCodesRows,
       ] = await Promise.all([
         fetchMembersFromSupabase(),
         recruitsPromise,
@@ -287,6 +291,11 @@ export default function App() {
         fetchAjustesManualesMes(mesM3).catch(() => [] as AjusteManual[]),
         // Tier efectivo ya calculado en la BD (migración 20261211000000). [] si no existe.
         fetchPodioTierMes(mesM3, mesAct).catch(() => [] as PodioTierMesRow[]),
+        // TTAI New Codes (Solo Tier 0). [] si la migración no está aplicada.
+        fetchNewCodesDaily(mesOverride() ? 180 : undefined).catch((_err) => {
+          console.warn("[podio] New Codes daily no disponible:", _err);
+          return [] as NewCodesDiaRow[];
+        }),
       ]);
 
       // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
@@ -389,9 +398,60 @@ export default function App() {
         tier2DailyMapped.push({ ...r, nombre: podioName });
       }
 
-      // Mezcla Tier 1 + Tier 2 diario. Las filas Tier 2 SOLO existen para
-      // miembros con email (el resto no tendra dato en equipo_tier2_daily).
-      const allDailyRows = [...dailyRows, ...tier2DailyMapped];
+      // TTAI New Codes → filas diarias fuente 'tier_0'. La RPC ya resuelve la
+      // identidad por ttai_collector_alias (nombre de la ficha); los
+      // collectors sin alias llegan con su correo y se listan con nombre =
+      // correo. Se cruzan con el roster por nombre normalizado — un alias
+      // debe apuntar a UNA ficha (los alias son por collector → nombre).
+      const nombreCanonicoPorNorm = new Map<string, string>();
+      for (const m of unifiedWithTtapi) {
+        nombreCanonicoPorNorm.set(normalizarNombre(m.nombre), m.nombre);
+      }
+      const podioNamePorCorreoOAlias = (nombre: string): string | undefined => {
+        const clave = normalizarNombre(nombre);
+        const directo = nombreCanonicoPorNorm.get(clave);
+        if (directo) return directo;
+        // El nombre del alias puede ser una forma distinta de la ficha
+        // (p. ej. "Bleymer Jose Amador Perdomo" vs. la ficha del roster):
+        // se busca por subconjunto de tokens, como hace _podio_tokens_subset.
+        const tokens = new Set(clave.split(" ").filter(Boolean));
+        if (tokens.size < 2) return undefined;
+        for (const [k, canon] of nombreCanonicoPorNorm) {
+          const kt = k.split(" ").filter(Boolean);
+          if (kt.length < 2) continue;
+          const contiene = kt.every((t) => tokens.has(t));
+          if (contiene) return canon;
+        }
+        return undefined;
+      };
+      const newCodesMapped: PodioDiaRow[] = [];
+      for (const r of newCodesRows) {
+        const nombre = String(r.nombre || "").trim();
+        const fecha = String(r.fecha || "").slice(0, 10);
+        if (!nombre || !fecha) continue;
+        const nombreFicha = podioNamePorCorreoOAlias(nombre);
+        if (!nombreFicha) continue;
+        newCodesMapped.push({
+          nombre: nombreFicha,
+          fecha,
+          horas_del_dia: Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0,
+          horas_aprobadas_dia: Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0,
+          qc_efectivo: Number(r.horas_pendientes_dia) || 0,
+          qc_ultima_fecha: null,
+          ventana_14d_calculada: null,
+          dias_produccion_14d: null,
+          mediana_activa_dia: null,
+          mediana_equipo_dia: null,
+          total_equipo_dia: null,
+          rank_dia: null,
+          es_provisional: false,
+          fuente: "tier_0",
+        });
+      }
+
+      // Mezcla Tier 1 + Tier 2 + Tier 0 diario. Las filas Tier 2 SOLO existen
+      // para miembros con email (el resto no tendra dato en equipo_tier2_daily).
+      const allDailyRows = [...dailyRows, ...tier2DailyMapped, ...newCodesMapped];
 
       // Horas de Tier 1 del mes corriente por agente (desde dailyRows, filas
       // de fetchDailyPodio = equipo_empowerlink). Se usan para pagar a
@@ -423,6 +483,24 @@ export default function App() {
         const aprobadas = Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
         const clave = normalizarNombre(r.nombre);
         horasTier2ApiMap.set(clave, (horasTier2ApiMap.get(clave) ?? 0) + aprobadas);
+      }
+
+      // Horas ACEPTADAS de TTAI New Codes DENTRO del mes (solo Tier 0), y el
+      // saldo pendiente de ese mes (informativo). El mes de una sesión es su
+      // recorded_date (ya viene en `fecha`).
+      const horasNewCodesMap = new Map<string, number>();
+      const horasNewCodesPendientesMap = new Map<string, number>();
+      for (const r of newCodesMapped) {
+        if (!String(r.fecha).startsWith(mesCorrente)) continue;
+        const clave = normalizarNombre(r.nombre);
+        horasNewCodesMap.set(
+          clave,
+          (horasNewCodesMap.get(clave) ?? 0) + (Number(r.horas_aprobadas_dia) || 0)
+        );
+        horasNewCodesPendientesMap.set(
+          clave,
+          (horasNewCodesPendientesMap.get(clave) ?? 0) + (Number(r.qc_efectivo) || 0)
+        );
       }
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
@@ -480,6 +558,9 @@ export default function App() {
         pagoOverride: pagoOverrides.get(normalizarNombre(m.nombre)) ?? null,
         horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
         horasTier2Api: horasTier2ApiMap.get(normalizarNombre(m.nombre)) ?? 0,
+        horasNewCodes: horasNewCodesMap.get(normalizarNombre(m.nombre)) ?? 0,
+        horasNewCodesPendientes:
+          horasNewCodesPendientesMap.get(normalizarNombre(m.nombre)) ?? 0,
         diasMes: diasMesMap.get(m.nombre) ?? [],
       }));
 
@@ -610,14 +691,27 @@ export default function App() {
           cierres,
           ventana,
         });
+        // Tier 0 (New Codes) MANDA: no se le fuerza Tier 2 y su tier_base es
+        // 0 (fuente de horas = normales + New Codes aceptadas).
+        const esT0 = roster === 0 || estado.tier === 0;
         // Personas forzadas Tier 2 (esTier2Forzado): la asignación de BD manda
         // y NUNCA degradan a Tier 1 por horas — espejo del parche de
         // podio_calcular_tier_mes en la migración 20261212000000. Sin este
         // override la fila de diciembre de Luis Díaz (cierre < 101h) mostraba
         // Tier 1 pese a estar en parTier2.
-        const tierFinal = esTier2Forzado(m.nombre) && estado.tier === 1 ? 2 : estado.tier;
-        const rangoFinal = tierFinal !== estado.tier ? "base" : estado.rango;
-        return { ...m, tierBase: roster, tier: tierFinal, tierRango: rangoFinal };
+        const tierFinal = esT0
+          ? 0
+          : esTier2Forzado(m.nombre) && estado.tier === 1
+          ? 2
+          : estado.tier;
+        const rangoFinal: RangoTier = tierFinal !== estado.tier ? "base" : estado.rango;
+        const tierBaseFinal: MemberTier = esT0 ? 0 : roster;
+        return {
+          ...m,
+          tierBase: tierBaseFinal,
+          tier: tierFinal,
+          tierRango: rangoFinal,
+        };
       });
 
       const sorted = [...conTier].sort(

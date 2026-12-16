@@ -88,6 +88,17 @@ export interface EquipoMember {
   horasTier2Api?: number;
 
   /**
+   * Horas ACEPTADAS de TTAI "New Codes" del mes corriente (recorded_date
+   * dentro del mes), atribuidas a esta ficha por `ttai_collector_alias`.
+   * Se adjunta en App.tsx desde get_podio_new_codes_daily. Solo Tier 0:
+   * las horas del mes de un Tier 0 = normales + new codes aceptadas (ver
+   * getHorasMes en utils/horas.ts).
+   */
+  horasNewCodes?: number;
+  /** Horas de New Codes aún pendientes (no se pagan; informativo). */
+  horasNewCodesPendientes?: number;
+
+  /**
    * Días del mes corriente separados por fuente (Tier 1 vs Tier 2). Es la base
    * del libro mayor de conciliación (utils/conciliacion.ts): el EoD de Minute
    * solo refleja el Tier 1, así que las horas Tier 2 nunca se comparan contra
@@ -271,9 +282,10 @@ export interface PodioDiaRow {
   /** 'YYYY-MM-DD' */
   fecha: string;
   horas_del_dia: number;
-  /** Origen de la fila: 'tier_1' (equipo_empowerlink / daily_podio) o 'tier_2' (equipo_tier2_daily).
-   * Esencial para miembros fusionados: su racha debe medirse solo sobre filas Tier 1. */
-  fuente?: 'tier_1' | 'tier_2';
+  /** Origen de la fila: 'tier_1' (equipo_empowerlink / daily_podio), 'tier_2'
+   * (equipo_tier2_daily) o 'tier_0' (TTAI New Codes aceptadas/pendientes).
+   * Esencial para miembros fusionados: su racha se mide solo sobre sus fuentes. */
+  fuente?: 'tier_1' | 'tier_2' | 'tier_0';
   /** QC de ese día, ya resuelto (derivado de la RPC o del snapshot). */
   qc_efectivo: number;
   /** Último día con QC reportado para este agente (en toda la serie). */
@@ -324,12 +336,18 @@ export interface DiaMes {
   t2Aprobadas: number;
   /** QC pendiente Tier 2. */
   t2Qc: number;
-  /** Totales (Tier 1 + Tier 2), tal como se paga y se muestra. */
+  /** Aprobadas Tier 0 (TTAI New Codes aceptadas del día). */
+  t0Aprobadas?: number;
+  /** Tier 0: horas de New Codes aún pendientes (no se pagan). */
+  t0Pendientes?: number;
+  /** Totales (Tier 1 + Tier 2 + Tier 0 aceptadas), tal como se paga. */
   producidas: number;
   aprobadas: number | null;
   qc: number;
   tieneT1: boolean;
   tieneT2: boolean;
+  /** El día tiene horas aceptadas de TTAI New Codes (solo Tier 0). */
+  tieneT0?: boolean;
 }
 
 /**
@@ -365,12 +383,16 @@ export interface PodioMesRow {
 export interface PodioTierMesRow {
   mes: string; // 'YYYY-MM'
   nombre: string;
+  /** Tier del ROSTER (fuente de horas/contactos): 0 = Tier 0 (New Codes). */
+  tier_base?: MemberTier;
   tier: MemberTier;
   rango: RangoTier;
   /** Horas del mes cerrado con las que se decidió el tier (null si sin datos). */
   horas_cierre: number | null;
   con_datos: boolean;
   calculado_en?: string;
+  /** true = fila fijada por el admin; el cálculo automático no la pisa. */
+  manual?: boolean;
 }
 
 /**

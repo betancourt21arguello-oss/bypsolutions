@@ -71,6 +71,8 @@ export function getHorasMes(
         horasTier1?: number;
         /** Horas diarias Tier 2 del API (equipo_tier2_daily) sumadas del mes corriente. */
         horasTier2Api?: number;
+        /** Horas ACEPTADAS de TTAI New Codes del mes corriente (solo Tier 0). */
+        horasNewCodes?: number;
         /** Ajuste manual del mes en horas (positivo o negativo). */
         ajusteManual?: AjusteManual | null;
         racha?:
@@ -90,6 +92,19 @@ export function getHorasMes(
   // efectivo (member.tier) solo manda en la tarifa. Si tierBase no viene
   // (llamadas viejas sin el campo), se asume igual al efectivo.
   const tierHoras = member.tierBase ?? member.tier;
+
+  if (tierHoras === 0) {
+    // TIER 0: horas del mes = normales (mismo criterio que Tier 1: aprobadas
+    // del mes si hay fila en get_podio_mes; si no, acumulado − prev_month)
+    // + horas ACEPTADAS de TTAI New Codes del mes. El ajuste en horas se
+    // suma en getPago() (como Tier 1), no aquí.
+    const normales =
+      member.racha && member.racha.mesConDatos
+        ? member.racha.horasMesAprobadas ?? 0
+        : getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+    const newCodes = member.horasNewCodes ?? 0;
+    return normales + newCodes;
+  }
 
   if (tierHoras === 2) {
     // APROBADAS DEL MES (EmpowerLink) desde get_podio_mes.horas_aprobadas_mes.
