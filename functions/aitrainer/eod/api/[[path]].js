@@ -140,6 +140,59 @@ async function fetchRosterLinks(cfg) {
   return Array.isArray(res.data) ? res.data : [];
 }
 
+/**
+ * Horas ACEPTADAS de TTAI New Codes del mes corriente por persona (solo Tier 0).
+ * Fuente: RPC get_podio_new_codes_mes (misma que usa el Podio; migracion
+ * 20261215120000). Devuelve Map<nombre_normalizado, horas>. Si la RPC no
+ * existe o falla, Map vacio: el Tier 0 sigue mostrando sus horas normales.
+ */
+async function fetchNewCodesMes(cfg, now) {
+  const map = new Map();
+  if (!cfg.hasSupabase) return map;
+  try {
+    const p = veParts(now || new Date());
+    const mes = p.y + "-" + String(p.m).padStart(2, "0") + "-01";
+    const res = await safeSb(cfg, "rpc/get_podio_new_codes_mes", {
+      method: "POST",
+      body: { p_mes: mes },
+      reserve: 1,
+    });
+    if (res.error) return map;
+    let rows = res.data;
+    if (Array.isArray(rows) && rows.length > 0 && rows[0] && Array.isArray(rows[0].get_podio_new_codes_mes)) {
+      rows = rows[0].get_podio_new_codes_mes;
+    }
+    if (rows && !Array.isArray(rows) && Array.isArray(rows.get_podio_new_codes_mes)) {
+      rows = rows.get_podio_new_codes_mes;
+    }
+    if (!Array.isArray(rows)) return map;
+    for (const r of rows) {
+      if (!r) continue;
+      const key = normalizarNombre(r.nombre);
+      if (!key) continue;
+      const h = round2(parseHoras(r.horas_aprobadas_mes) || 0);
+      map.set(key, round2((map.get(key) || 0) + h));
+    }
+  } catch (e) {
+    console.warn("[eod] New Codes mes:", (e && e.message) || e);
+  }
+  return map;
+}
+
+/** Horas New Codes de una persona por sus nombres candidatos (sin duplicar). */
+function newCodesHorasPara(map, nombres) {
+  if (!(map instanceof Map) || map.size === 0) return 0;
+  let total = 0;
+  const vistos = new Set();
+  for (const n of nombres || []) {
+    const key = normalizarNombre(n);
+    if (!key || vistos.has(key)) continue;
+    vistos.add(key);
+    total += Number(map.get(key)) || 0;
+  }
+  return round2(total);
+}
+
 /* --------------------- Identidad: email Minute -> nombre --------------------- */
 
 /**
@@ -229,7 +282,9 @@ function mergePodioRoster(rows) {
 
     const miembro = {
       ...row,
-      tier: esT2 ? 2 : Number(row.tier) === 2 ? 2 : 1,
+      // Tier 0 (New Codes) se conserva: su tarifa es plana y sus horas son
+      // normales + New Codes aceptadas (get_podio_equipo ya devuelve tier 0).
+      tier: esT2 ? 2 : Number(row.tier) === 2 ? 2 : Number(row.tier) === 0 ? 0 : 1,
       emails: row.email ? [row.email] : [],
       tier1_horas: esT2 ? null : agregadaPorLinks ? null : row.horas_aprobadas ?? null,
       tier1_prev: esT2 ? null : row.prev_month ?? null,
@@ -263,6 +318,10 @@ function mergePodioRoster(rows) {
       continue;
     }
 
+    // Tier 0 (New Codes) manda: una fila Tier 2 suelta de la misma persona
+    // no lo convierte en Tier 2 (get_podio_equipo ya la excluye; defensa).
+    if (base.tier === 0) continue;
+
     base.tier = 2;
     base.tier2_horas = t2.tier2_horas;
     base.tier2_prev = t2.tier2_prev;
@@ -273,7 +332,9 @@ function mergePodioRoster(rows) {
   }
 
   for (const m of bases) {
-    if (esTier2Forzado(m.nombre)) m.tier = 2;
+    // Tier 0 (New Codes) manda sobre el Tier 2 forzado por nombre
+    // (p. ej. Maite Lorena Chacon Macias está en ambos).
+    if (m.tier !== 0 && esTier2Forzado(m.nombre)) m.tier = 2;
   }
   return bases;
 }
@@ -359,16 +420,23 @@ function matchPodioMember(members, links, email, nombres) {
  * (utils/horas.ts getHorasMes):
  *   Tier 1: horas base - prev_month.
  *   Tier 2: horas base + horas de la cuenta Tier 2.
+ *   Tier 0: horas normales (como Tier 1) + aceptadas de TTAI New Codes.
  * Si la fila base ya viene agregada por podio_roster_links solo cuenta una vez.
  */
-function podioMesHoras(miembro) {
+function podioMesHoras(miembro, horasNewCodes = 0) {
   const t1 = miembro.tier1_horas != null ? horasNetas(miembro.tier1_horas, miembro.tier1_prev) : 0;
   const t2 = miembro.tier2_horas != null ? round2(parseHoras(miembro.tier2_horas) || 0) : 0;
-  return Math.max(0, round2(t1 + t2));
+  const t0 = Number(miembro.tier) === 0 ? Math.max(0, round2(Number(horasNewCodes) || 0)) : 0;
+  return Math.max(0, round2(t1 + t2 + t0));
 }
 
 /** Nivel visual Podio por tier + horas del mes (utils/compensation.ts). */
 function podioLevel(tierNum, horas) {
+  if (tierNum === 0) {
+    // Tier 0 (New Codes): tarifa plana, sin niveles ni siguiente tramo.
+    return { level: 1, medal: "BASE", label: "Tier 0 · New Codes", short: "Tier 0" };
+  }
+
   if (tierNum === 2) {
     // 4 niveles: 1-50 / 51-80 / 81-100 / 101+ (meta de retención 101h).
     if (horas >= META_T2_HORAS) {
@@ -1043,8 +1111,35 @@ function isRejectedRow(r) {
  * Estado del Plan de Carrera ByP segun el nivel asignado en equipo_empowerlink
  * (oro / plata / bronce) y las horas del mes en curso.
  */
-function careerState(tierRaw, horasMes, racha) {
-  const tier = tierRaw === "oro" ? "ORO" : tierRaw === "bronce" ? "BASE" : "PLATA";
+function careerState(tierRaw, horasMes, racha, horasNewCodes = 0) {
+  // Tier 0 (New Codes): el roster marca nivel 'bronce' (migracion
+  // 20261215120000 alinea bronce = Tier 0). Tarifa plana $2.00/h sobre las
+  // horas normales + las aceptadas de TTAI New Codes; sin ascensos ni meta.
+  if (String(tierRaw || "").trim().toLowerCase() === "bronce") {
+    const nc = Math.max(0, round2(Number(horasNewCodes) || 0));
+    const horas = round2(Math.max(0, Number(horasMes) || 0) + nc);
+    return {
+      tier: "BASE",
+      tier_num: 0,
+      tier_label: "Tier 0 · New Codes (Bronce)",
+      level: 1,
+      level_label: "Tier 0 · New Codes",
+      level_short: "Tier 0",
+      medal: "BASE",
+      medal_label: "Bronce",
+      horas,
+      horas_new_codes: nc,
+      rate: TARIFA_BASE,
+      rate_extra: null,
+      next_hours: null,
+      next_label: "Tarifa plana · $" + TARIFA_BASE.toFixed(2) + "/h",
+      gap: 0,
+      maintain_hours: 0,
+      streak: racha || 0,
+      bonus_usd: 0,
+    };
+  }
+  const tier = tierRaw === "oro" ? "ORO" : "PLATA";
   let rate = 2.0;
   let rateExtra = null;
   let next = 60;
@@ -1114,12 +1209,43 @@ function careerState(tierRaw, horasMes, racha) {
  *           81-100h Nivel 3 ($3.00/h) · 101h+ Nivel 4 / Oro ($3.50/h).
  *   Tier 1: 100h+ Meta 100h (Oro); después $3.33/h.
  */
-function careerFromPodio(row) {
-  const tierNum = Number(row.tier) === 2 || esTier2Forzado(row.nombre) ? 2 : 1;
-  const horas = podioMesHoras(row);
+function careerFromPodio(row, horasNewCodes = 0) {
+  // Tier 0 MANDA: get_podio_equipo ya devuelve tier 0 para las fichas con
+  // alias New Codes y nunca se les fuerza Tier 2.
+  const tierNum =
+    Number(row.tier) === 0 ? 0 : Number(row.tier) === 2 || esTier2Forzado(row.nombre) ? 2 : 1;
+  const horasNewCodesT0 = tierNum === 0 ? Math.max(0, round2(Number(horasNewCodes) || 0)) : 0;
+  const horas = podioMesHoras(row, horasNewCodesT0);
   const level = podioLevel(tierNum, horas);
   const medalName = MEDAL_NAME[level.medal] || "Bronce";
   const tierLabel = level.label + " (" + medalName + ")";
+
+  if (tierNum === 0) {
+    // Tier 0 (New Codes): tarifa plana $2.00/h, sin siguiente tramo ni racha.
+    return {
+      tier: "BASE",
+      tier_num: 0,
+      tier_label: tierLabel,
+      level: level.level,
+      level_label: level.label,
+      level_short: level.short,
+      medal: level.medal,
+      medal_label: medalName,
+      horas,
+      horas_new_codes: horasNewCodesT0,
+      podio_name: row.nombre || null,
+      podio_tier1_horas: row.tier1_horas != null ? horasNetas(row.tier1_horas, row.tier1_prev) : null,
+      podio_tier2_horas: null,
+      rate: TARIFA_BASE,
+      rate_extra: null,
+      next_hours: null,
+      next_label: "Tarifa plana · $" + TARIFA_BASE.toFixed(2) + "/h",
+      gap: 0,
+      maintain_hours: 0,
+      streak: 0,
+      bonus_usd: 0,
+    };
+  }
 
   if (tierNum === 2) {
     const rate = getTarifaTier2(horas);
@@ -1507,15 +1633,30 @@ export async function onRequest(context) {
           const members = mergePodioRoster(podioRows);
           podioRow = matchPodioMember(members, links, email, nombres);
         }
-        career = podioRow
-          ? careerFromPodio(podioRow)
-          : careerState(agenteNivel, monthlyHours, agenteRacha);
-        if (!career.tier_num) career.tier_num = 1; // compat: sin match Podio
+        if (podioRow && Number(podioRow.tier) === 0) {
+          // Tier 0: horas del mes = normales + aceptadas de TTAI New Codes.
+          const ncMap = await fetchNewCodesMes(cfg, now);
+          const horasNc = newCodesHorasPara(ncMap, [podioRow.nombre, ...identidadNombres]);
+          career = careerFromPodio(podioRow, horasNc);
+        } else if (podioRow) {
+          career = careerFromPodio(podioRow);
+        } else if (String(agenteNivel || "").trim().toLowerCase() === "bronce") {
+          // Sin match Podio pero el roster lo marca bronce (= Tier 0).
+          const ncMap = await fetchNewCodesMes(cfg, now);
+          const horasNc = newCodesHorasPara(ncMap, [agenteNombre, ...identidadNombres]);
+          career = careerState(agenteNivel, monthlyHours, agenteRacha, horasNc);
+        } else {
+          career = careerState(agenteNivel, monthlyHours, agenteRacha);
+        }
+        // El tier 0 es valido: solo se rellena cuando no viene (compat).
+        if (career.tier_num == null || !Number.isFinite(Number(career.tier_num))) {
+          career.tier_num = 1; // compat: sin match Podio
+        }
         career.source = podioRow ? "podio" : "equipo";
       } catch (e) {
         console.warn("[eod] Podio tier:", (e && e.message) || e);
         career = careerState(agenteNivel, monthlyHours, agenteRacha);
-        career.tier_num = 1;
+        if (career.tier_num == null) career.tier_num = 1;
         career.source = "equipo";
       }
 
@@ -1536,7 +1677,11 @@ export async function onRequest(context) {
       });
       const payment = paymentView(pagoRow);
 
-      const monthlyGoal = goals.usar_meta_personal ? goals.monthly : career.next_hours || 101;
+      // Meta mensual de progreso: la del tramo siguiente; Tier 0 no tiene
+      // siguiente tramo (tarifa plana) y usa 100h, igual que getTierMeta(0).
+      const monthlyGoal = goals.usar_meta_personal
+        ? goals.monthly
+        : career.next_hours || (career.tier_num === 0 ? 100 : 101);
 
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
       //    Una fila por fecha calendario de Venezuela + correo. Al reejecutar el
@@ -1748,7 +1893,11 @@ export async function onRequest(context) {
           month: { start: month.start.toISOString(), end: month.end.toISOString() },
           company_week: { start: companyWeek.start.toISOString(), end: companyWeek.end.toISOString() },
         },
-        agent: { nombre: agentName, nivel: agenteNivel || null, tier: career.tier_num || 1 },
+        agent: {
+          nombre: agentName,
+          nivel: agenteNivel || null,
+          tier: career.tier_num != null ? career.tier_num : 1,
+        },
         daily: {
           minutes: Math.round(daily.minutes),
           hours: dailyHours,
