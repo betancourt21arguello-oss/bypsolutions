@@ -1,0 +1,149 @@
+import type { ApiAuthResponse, AppSession } from "./types";
+
+const API_BASE = "/aitrainer/app/api";
+const STORAGE_KEY = "byp_aitrainer_app_session_v1";
+const CACHE_KEY = "byp_aitrainer_app_last_data_v1";
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function loadStoredSession(): { session: AppSession; persist: boolean } | null {
+  try {
+    const rawLocal = localStorage.getItem(STORAGE_KEY);
+    if (rawLocal) {
+      const parsed = JSON.parse(rawLocal) as AppSession;
+      if (parsed && parsed.email && (parsed.idToken || parsed.refreshToken)) {
+        return { session: parsed, persist: true };
+      }
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  try {
+    const rawSess = sessionStorage.getItem(STORAGE_KEY);
+    if (rawSess) {
+      const parsed = JSON.parse(rawSess) as AppSession;
+      if (parsed && parsed.email && (parsed.idToken || parsed.refreshToken)) {
+        return { session: parsed, persist: false };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveStoredSession(session: AppSession, persist: boolean) {
+  try {
+    const serialized = JSON.stringify(session);
+    if (persist) {
+      localStorage.setItem(STORAGE_KEY, serialized);
+      sessionStorage.removeItem(STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(STORAGE_KEY, serialized);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function clearStoredSession() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(CACHE_KEY);
+    sessionStorage.removeItem(CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadCachedDashboard<T>(email: string): T | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY) || sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { email: string; data: T };
+    if (parsed && parsed.email === email && parsed.data) return parsed.data;
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveCachedDashboard<T>(email: string, data: T, persist: boolean) {
+  try {
+    const serialized = JSON.stringify({ email, data });
+    if (persist) localStorage.setItem(CACHE_KEY, serialized);
+    else sessionStorage.setItem(CACHE_KEY, serialized);
+  } catch {
+    // ignore
+  }
+}
+
+async function parseJson(res: Response) {
+  const text = await res.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return { error: "Respuesta inválida del servidor." };
+  }
+}
+
+export async function loginWithMinute(
+  email: string,
+  password: string,
+  month?: string,
+): Promise<ApiAuthResponse> {
+  const res = await fetch(`${API_BASE}/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim(), password, month }),
+  });
+  const body = await parseJson(res);
+  if (!res.ok || !body.ok) {
+    throw new ApiError(
+      body.error || "No pudimos iniciar sesión. Verifica tus datos.",
+      res.status,
+      body.code,
+    );
+  }
+  return body as ApiAuthResponse;
+}
+
+export async function fetchDashboard(
+  session: AppSession,
+  month?: string,
+): Promise<ApiAuthResponse> {
+  const res = await fetch(`${API_BASE}/dashboard`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.idToken}`,
+    },
+    body: JSON.stringify({ refreshToken: session.refreshToken, month }),
+  });
+  const body = await parseJson(res);
+  if (!res.ok || !body.ok) {
+    throw new ApiError(
+      body.error || "No pudimos actualizar tu resumen.",
+      res.status,
+      body.code,
+    );
+  }
+  const mergedSession: AppSession = {
+    email: body.session?.email || session.email,
+    idToken: body.session?.idToken || session.idToken,
+    refreshToken: body.session?.refreshToken ?? session.refreshToken,
+    expiresAt: body.session?.expiresAt ?? session.expiresAt,
+  };
+  return { ok: true, session: mergedSession, data: body.data };
+}

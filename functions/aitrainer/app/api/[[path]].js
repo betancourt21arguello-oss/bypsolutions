@@ -1,0 +1,1319 @@
+// ============================================================================
+// aiTrainer App — API Backend (Cloudflare Pages Function)
+// Ruta: https://bypsolutionsbpo.com/aitrainer/app/api/*
+// ----------------------------------------------------------------------------
+// Endpoints:
+//   GET  /health     -> estado basico del worker
+//   POST /login      -> autentica contra Minute (Firebase Auth) y devuelve
+//                       sesion (idToken/refreshToken, nunca password) + panel
+//   POST /dashboard  -> verifica Bearer idToken (o renueva con refreshToken)
+//                       contra Firebase Auth y devuelve el panel del mes pedido
+//
+// Seguridad:
+//   - Nunca confia en el email enviado en el body: siempre toma el correo
+//     verificado por Firebase Auth.
+//   - Nunca devuelve rate_usd / amount_usd / raw internos del partner de
+//     ttai_new_codes_sessions: calcula y devuelve solo la tarifa del agente.
+//   - Solo lectura respecto a Minute, eod_agent_aliases, ttai_new_codes_sessions,
+//     app_horas_manuales y app_tarifas (no escribe eod_minute_residencial ni
+//     minute_credenciales ni ajustes_manuales).
+// ============================================================================
+
+const IDENTITY_HOST = "https://identitytoolkit.googleapis.com";
+const SECURE_TOKEN_HOST = "https://securetoken.googleapis.com";
+const API_HOST = "https://minute-api-production.nicebush-c949d8c8.eastus2.azurecontainerapps.io";
+const APP_VERSION = "1.29.0";
+const VE_TZ = "America/Caracas";
+const VE_UTC_OFFSET_HOURS = 4; // Venezuela = UTC-4, sin horario de verano
+const DEFAULT_COMMERCIAL_RATE = 4.0;
+const DEFAULT_BASE_RATE = 2.0;
+const VALIDATION_TOLERANCE_HOURS = 0.02; // ~1.2 min por redondeos
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+export const round4 = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
+const pad2 = (n) => String(n).padStart(2, "0");
+export const normEmail = (v) => String(v || "").trim().toLowerCase();
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...CORS_HEADERS,
+      ...headers,
+    },
+  });
+
+function config(env = {}) {
+  return {
+    supabaseUrl: (env.SUPABASE_URL || env.VITE_SUPABASE_URL || "").replace(/\/$/, ""),
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || "",
+    firebaseKey:
+      env.MINUTE_API_KEY ||
+      env.VITE_MINUTE_FIREBASE_API_KEY ||
+      "AIzaSyD1wdhw0mNPRIWA7ZALPnbZu4Lg7Lax5uE",
+    maxOrgs: Math.min(4, Math.max(1, Number(env.APP_MAX_ORGS || 4) || 4)),
+    maxFlagEnrich: Math.max(0, Math.min(10, Number(env.APP_MAX_FLAG_ENRICH || 8) || 8)),
+    maxSubrequests: Math.min(42, Math.max(10, Number(env.APP_MAX_SUBREQUESTS || 42) || 42)),
+  };
+}
+
+async function workerFetch(cfg, url, options, reserve = 0) {
+  if (cfg.subrequestsUsed >= cfg.maxSubrequests - reserve) {
+    const err = new Error("Se alcanzó el límite temporal de consultas; intenta de nuevo.");
+    err.code = "SUBREQUEST_BUDGET_EXCEEDED";
+    throw err;
+  }
+  cfg.subrequestsUsed++;
+  return fetch(url, options);
+}
+
+async function sb(cfg, table, { method = "GET", query = "", body = null, reserve = 0 } = {}) {
+  if (!cfg.hasSupabase) throw new Error("Supabase no configurado");
+  const url = cfg.supabaseUrl + "/rest/v1/" + table + (query || "");
+  const res = await workerFetch(
+    cfg,
+    url,
+    {
+      method,
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: "Bearer " + cfg.serviceKey,
+        "Content-Type": "application/json",
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+    },
+    reserve,
+  );
+  const text = await res.text();
+  if (!res.ok) throw new Error("Supabase " + table + " HTTP " + res.status + ": " + text.slice(0, 300));
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  return { data };
+}
+
+async function safeSb(cfg, table, opts) {
+  if (!cfg.hasSupabase) return { data: null, skipped: true };
+  try {
+    return await sb(cfg, table, opts);
+  } catch (e) {
+    console.warn("[aitrainer-app] Supabase " + table + ":", (e && e.message) || e);
+    return { data: null, error: e };
+  }
+}
+
+function postgrestIn(values) {
+  const clean = values
+    .map((v) => String(v || "").trim())
+    .filter(Boolean)
+    .map((v) => '"' + v.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"');
+  return "in.(" + clean.join(",") + ")";
+}
+
+/* ------------------------- Firebase / Minute Auth ------------------------- */
+
+function friendlyAuthError(code) {
+  const raw = String(code || "").toUpperCase();
+  if (
+    raw.includes("INVALID_LOGIN_CREDENTIALS") ||
+    raw.includes("INVALID_PASSWORD") ||
+    raw.includes("EMAIL_NOT_FOUND") ||
+    raw.includes("INVALID_EMAIL")
+  ) {
+    return "Correo o contraseña de Minute incorrectos.";
+  }
+  if (raw.includes("TOO_MANY_ATTEMPTS")) {
+    return "Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.";
+  }
+  if (raw.includes("USER_DISABLED")) {
+    return "Esta cuenta de Minute se encuentra deshabilitada.";
+  }
+  if (raw.includes("NETWORK")) {
+    return "No pudimos conectar con Minute. Revisa tu conexión e intenta de nuevo.";
+  }
+  return "No pudimos validar tus credenciales de Minute.";
+}
+
+async function firebaseSignIn(cfg, email, password) {
+  let res;
+  try {
+    res = await workerFetch(
+      cfg,
+      IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, returnSecureToken: true }),
+        signal: AbortSignal.timeout(25000),
+      },
+    );
+  } catch (e) {
+    return { ok: false, code: "NETWORK", error: friendlyAuthError("NETWORK: " + e.message) };
+  }
+  const j = await res.json().catch(() => null);
+  if (res.ok && j && j.idToken) {
+    const expiresInSec = Number(j.expiresIn || 3600);
+    return {
+      ok: true,
+      email: normEmail(j.email || email),
+      idToken: j.idToken,
+      refreshToken: j.refreshToken || null,
+      uid: j.localId || null,
+      expiresAt: Date.now() + Math.max(60, expiresInSec - 60) * 1000,
+    };
+  }
+  const code = (j && j.error && j.error.message) || "HTTP_" + res.status;
+  return { ok: false, code, error: friendlyAuthError(code) };
+}
+
+async function firebaseLookup(cfg, idToken) {
+  if (!idToken) return { ok: false, code: "MISSING_TOKEN" };
+  let res;
+  try {
+    res = await workerFetch(
+      cfg,
+      IDENTITY_HOST + "/v1/accounts:lookup?key=" + cfg.firebaseKey,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+  } catch (e) {
+    return { ok: false, code: "NETWORK", detail: e.message };
+  }
+  const j = await res.json().catch(() => null);
+  const user = j && Array.isArray(j.users) ? j.users[0] : null;
+  if (res.ok && user && user.email) {
+    return {
+      ok: true,
+      email: normEmail(user.email),
+      uid: user.localId || null,
+      displayName: user.displayName || null,
+    };
+  }
+  const code = (j && j.error && j.error.message) || "INVALID_TOKEN";
+  return { ok: false, code };
+}
+
+async function firebaseRefresh(cfg, refreshToken) {
+  if (!refreshToken) return { ok: false, code: "MISSING_REFRESH" };
+  let res;
+  try {
+    res = await workerFetch(
+      cfg,
+      SECURE_TOKEN_HOST + "/v1/token?key=" + cfg.firebaseKey,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body:
+          "grant_type=refresh_token&refresh_token=" + encodeURIComponent(String(refreshToken)),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+  } catch (e) {
+    return { ok: false, code: "NETWORK", detail: e.message };
+  }
+  const j = await res.json().catch(() => null);
+  if (res.ok && j && j.id_token) {
+    const expiresInSec = Number(j.expires_in || 3600);
+    return {
+      ok: true,
+      idToken: j.id_token,
+      refreshToken: j.refresh_token || refreshToken,
+      expiresAt: Date.now() + Math.max(60, expiresInSec - 60) * 1000,
+    };
+  }
+  const code = (j && j.error && j.error.message) || "REFRESH_FAILED";
+  return { ok: false, code };
+}
+
+async function verifySession(cfg, request, body) {
+  const authHeader = request.headers.get("Authorization") || "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  let idToken = bearer || String((body && body.idToken) || "").trim();
+  let refreshToken = String((body && body.refreshToken) || "").trim() || null;
+  let expiresAt = null;
+
+  if (idToken) {
+    const check = await firebaseLookup(cfg, idToken);
+    if (check.ok) {
+      return {
+        ok: true,
+        email: check.email,
+        uid: check.uid,
+        displayName: check.displayName,
+        idToken,
+        refreshToken,
+        expiresAt,
+      };
+    }
+  }
+
+  if (refreshToken) {
+    const ref = await firebaseRefresh(cfg, refreshToken);
+    if (ref.ok) {
+      idToken = ref.idToken;
+      refreshToken = ref.refreshToken;
+      expiresAt = ref.expiresAt;
+      const check = await firebaseLookup(cfg, idToken);
+      if (check.ok) {
+        return {
+          ok: true,
+          email: check.email,
+          uid: check.uid,
+          displayName: check.displayName,
+          idToken,
+          refreshToken,
+          expiresAt,
+        };
+      }
+    }
+  }
+
+  return { ok: false, error: "Tu sesión expiró. Inicia sesión de nuevo.", code: "SESSION_EXPIRED" };
+}
+
+/* ------------------------------- Minute API ------------------------------- */
+
+async function minuteGet(cfg, token, pathname, query = {}, reserve = 0) {
+  const qs = Object.entries(query)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(String(v)))
+    .join("&");
+  const url = API_HOST + pathname + (qs ? "?" + qs : "");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res;
+    try {
+      res = await workerFetch(
+        cfg,
+        url,
+        {
+          headers: {
+            Authorization: "Bearer " + token,
+            Accept: "application/json",
+            "X-App-Version": APP_VERSION,
+            "User-Agent": "Minute/" + APP_VERSION + " (Android 13; okhttp/4.9.2)",
+          },
+          signal: AbortSignal.timeout(25000),
+        },
+        reserve,
+      );
+    } catch (e) {
+      if (e && e.code === "SUBREQUEST_BUDGET_EXCEEDED") {
+        return { ok: false, status: 0, data: null, error: e.message, budgetExceeded: true };
+      }
+      if (attempt < 2) {
+        await sleep(350 * Math.pow(2, attempt));
+        continue;
+      }
+      return { ok: false, status: 0, data: null, error: "Error de red con Minute" };
+    }
+    const text = await res.text().catch(() => "");
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (res.ok) return { ok: true, status: res.status, data };
+    if (res.status === 429 && attempt < 2) {
+      await sleep(1500 * (attempt + 1));
+      continue;
+    }
+    if (res.status >= 500 && attempt < 2) {
+      await sleep(500 * (attempt + 1));
+      continue;
+    }
+    return {
+      ok: false,
+      status: res.status,
+      data,
+      error: "Minute HTTP " + res.status + (data && data.detail ? ": " + data.detail : ""),
+    };
+  }
+  return { ok: false, status: 0, data: null, error: "Tiempo de espera agotado con Minute" };
+}
+
+/* ------------------------- Cortes de Venezuela (UTC-4) ------------------------- */
+
+export function veWallToDate(y, m, d, h = 0, mi = 0, s = 0) {
+  return new Date(Date.UTC(y, m - 1, d, h + VE_UTC_OFFSET_HOURS, mi, s, 0));
+}
+
+export function veParts(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: VE_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    weekday: "short",
+  }).formatToParts(d);
+  const get = (t) => (parts.find((p) => p.type === t) || {}).value;
+  const dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return {
+    y: Number(get("year")),
+    m: Number(get("month")),
+    d: Number(get("day")),
+    h: Number(get("hour")) % 24,
+    mi: Number(get("minute")),
+    s: Number(get("second")),
+    dow: dowMap[get("weekday")] != null ? dowMap[get("weekday")] : 0,
+  };
+}
+
+export function addDaysYmd(y, m, d, days) {
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+}
+
+export function veYmd(date) {
+  const p = veParts(date);
+  return p.y + "-" + pad2(p.m) + "-" + pad2(p.d);
+}
+
+export function veMonthKey(date) {
+  const p = veParts(date);
+  return p.y + "-" + pad2(p.m);
+}
+
+export function parseMonthKey(raw, now = new Date()) {
+  const fallback = veMonthKey(now);
+  const clean = String(raw || "").trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(clean)) return fallback;
+  return clean;
+}
+
+export function monthWindowForKey(monthKey) {
+  const [y, m] = monthKey.split("-").map(Number);
+  const start = veWallToDate(y, m, 1, 0, 0, 0);
+  const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  const end = veWallToDate(next.y, next.m, 1, 0, 0, 0);
+  return { y, m, start, end };
+}
+
+export function dayWindow(now) {
+  const p = veParts(now);
+  const start = veWallToDate(p.y, p.m, p.d, 0, 0, 0);
+  return { start, end: new Date(start.getTime() + 86400000), ymd: p.y + "-" + pad2(p.m) + "-" + pad2(p.d) };
+}
+
+/** Semana operativa EoD: domingo 8:01 pm -> domingo 8:01 pm (America/Caracas). */
+export function weekWindow(now) {
+  const p = veParts(now);
+  const afterCutoff = p.h > 20 || (p.h === 20 && p.mi >= 1);
+  let daysBack = p.dow;
+  if (p.dow === 0 && !afterCutoff) daysBack = 7;
+  const ymd = addDaysYmd(p.y, p.m, p.d, -daysBack);
+  const start = veWallToDate(ymd.y, ymd.m, ymd.d, 20, 1, 0);
+  return { start, end: new Date(start.getTime() + 7 * 86400000) };
+}
+
+/* ------------------------- Agregaciones de Minute ------------------------- */
+
+function sessionTimestamp(s) {
+  const raw =
+    s &&
+    (s.recordedAt ||
+      s.recorded_at ||
+      s.createdAt ||
+      s.created_at ||
+      s.uploadedAt ||
+      s.uploaded_at);
+  const t = raw ? Date.parse(raw) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+
+export function sessionReviewState(s) {
+  const rs = String((s && (s.reviewStatus || s.review_status)) || "").toLowerCase();
+  if (rs === "accepted" || rs === "approved") return "approved";
+  if (rs === "rejected" || rs === "flagged" || rs === "declined") return "rejected";
+  const flag = (s && s.flag) || {};
+  const verdict = String(flag.verdict || flag.reviewVerdict || "").toLowerCase();
+  if (verdict === "approved" || verdict === "accepted") return "approved";
+  if (verdict === "rejected" || verdict === "flagged") return "rejected";
+  const cnt = Number(
+    flag.flaggedVideoCount != null ? flag.flaggedVideoCount : flag.flagged_video_count,
+  );
+  if (Number.isFinite(cnt) && cnt > 0) return "rejected";
+  if (Array.isArray(flag.reasons) && flag.reasons.length > 0) return "rejected";
+  if (flag.flagged === true) return "rejected";
+  return "pending";
+}
+
+function flagKnown(s) {
+  const f = s && s.flag;
+  if (!f || typeof f !== "object") return false;
+  return (
+    f.flaggedVideoCount != null ||
+    f.flagged_video_count != null ||
+    f.verdict != null ||
+    f.reviewVerdict != null ||
+    Array.isArray(f.reasons)
+  );
+}
+
+async function enrichSessionFlags(cfg, token, sessions, since) {
+  if (!cfg.maxFlagEnrich) return 0;
+  const sinceMs = since.getTime();
+  const targets = sessions
+    .filter((s) => {
+      const ts = sessionTimestamp(s);
+      return (
+        ts !== null &&
+        ts >= sinceMs &&
+        !flagKnown(s) &&
+        Boolean(s && s.__orgKey) &&
+        Boolean(s && (s.sessionId || s.id))
+      );
+    })
+    .sort((a, b) => (sessionTimestamp(b) || 0) - (sessionTimestamp(a) || 0))
+    .slice(0, cfg.maxFlagEnrich);
+
+  let done = 0;
+  for (const s of targets) {
+    if (cfg.subrequestsUsed >= cfg.maxSubrequests - 6) break;
+    const sid = s.sessionId || s.id;
+    const res = await minuteGet(
+      cfg,
+      token,
+      "/api/v1/organizations/" + encodeURIComponent(s.__orgKey) + "/sessions/" + encodeURIComponent(sid),
+      { includeFlag: true },
+      6,
+    );
+    if (res.ok && res.data && res.data.flag) {
+      s.flag = res.data.flag;
+      done++;
+    }
+  }
+  return done;
+}
+
+function mergeSessions(rows) {
+  const map = new Map();
+  for (const s of rows || []) {
+    if (!s) continue;
+    const id = s.sessionId || s.session_id || s.id;
+    if (id) {
+      if (!map.has(id)) map.set(id, s);
+    } else {
+      map.set(Symbol("session"), s);
+    }
+  }
+  return Array.from(map.values());
+}
+
+export function summarizeMinute(sessions, start, end, nowMs = Date.now()) {
+  const startMs = start.getTime();
+  const endMs = Math.min(end.getTime(), nowMs + 60000);
+  let ms = 0;
+  let approvedMs = 0;
+  let rejectedMs = 0;
+  let pendingMs = 0;
+  let videos = 0;
+  let count = 0;
+  let approvedCount = 0;
+  let rejectedCount = 0;
+  let pendingCount = 0;
+
+  for (const s of sessions || []) {
+    const ts = sessionTimestamp(s);
+    if (ts === null || ts < startMs || ts >= endMs) continue;
+    const dur =
+      Number(
+        s.totalDurationMs != null
+          ? s.totalDurationMs
+          : s.durationMs != null
+          ? s.durationMs
+          : s.duration_ms,
+      ) || 0;
+    const files = Number(s.fileCount != null ? s.fileCount : s.file_count) || 0;
+    count++;
+    ms += dur;
+    videos += files;
+    const state = sessionReviewState(s);
+    if (state === "approved") {
+      approvedMs += dur;
+      approvedCount++;
+    } else if (state === "rejected") {
+      rejectedMs += dur;
+      rejectedCount++;
+    } else {
+      pendingMs += dur;
+      pendingCount++;
+    }
+  }
+
+  return {
+    recorded_hours: round4(ms / 3600000),
+    approved_hours: round4(approvedMs / 3600000),
+    rejected_hours: round4(rejectedMs / 3600000),
+    pending_hours: round4(pendingMs / 3600000),
+    sessions: count,
+    videos,
+    approved_sessions: approvedCount,
+    rejected_sessions: rejectedCount,
+    pending_sessions: pendingCount,
+  };
+}
+
+/* --------------------- Tarifas, TTAI y conciliacion --------------------- */
+
+export function normalizeOrg(org) {
+  const v = String(org || "").trim().toLowerCase();
+  if (v === "commercial" || v === "comercial") return "commercial";
+  if (v === "residential" || v === "residencial") return "residential";
+  return v || "other";
+}
+
+/**
+ * Resuelve la tarifa por hora del agente.
+ * Regla vigente: solo TTAI Comercial cobra $4.00/h (salvo override explicito
+ * por correo en public.app_tarifas).
+ */
+export function resolveAgentRate(email, organization, tarifas = []) {
+  const emailKey = normEmail(email);
+  const org = normalizeOrg(organization);
+  const active = (tarifas || []).filter((t) => t && t.activo !== false);
+
+  const byEmailOrg = active.find(
+    (t) =>
+      t.scope_type === "email" &&
+      normEmail(t.scope_value) === emailKey &&
+      String(t.organization || "*").toLowerCase() === org,
+  );
+  if (byEmailOrg) {
+    return {
+      rate_usd: Number(byEmailOrg.tarifa_usd) || 0,
+      label: byEmailOrg.etiqueta || (org === "commercial" ? "TTAI Comercial" : "TTAI"),
+      source: "email_override",
+    };
+  }
+
+  const byEmailAny = active.find(
+    (t) =>
+      t.scope_type === "email" &&
+      normEmail(t.scope_value) === emailKey &&
+      String(t.organization || "*").toLowerCase() === "*",
+  );
+  if (byEmailAny) {
+    return {
+      rate_usd: Number(byEmailAny.tarifa_usd) || 0,
+      label: byEmailAny.etiqueta || (org === "commercial" ? "TTAI Comercial" : "TTAI"),
+      source: "email_override",
+    };
+  }
+
+  const byOrg = active.find(
+    (t) => t.scope_type === "organization" && String(t.scope_value || "").toLowerCase() === org,
+  );
+  if (byOrg) {
+    return {
+      rate_usd: Number(byOrg.tarifa_usd) || 0,
+      label: byOrg.etiqueta || (org === "commercial" ? "TTAI Comercial" : "TTAI Residencial"),
+      source: "organization",
+    };
+  }
+
+  const byDefault = active.find((t) => t.scope_type === "default");
+  if (byDefault && org !== "commercial") {
+    return {
+      rate_usd: Number(byDefault.tarifa_usd) || 0,
+      label: byDefault.etiqueta || "TTAI Base",
+      source: "default",
+    };
+  }
+
+  if (org === "commercial") {
+    return { rate_usd: DEFAULT_COMMERCIAL_RATE, label: "TTAI Comercial", source: "fallback" };
+  }
+  if (org === "residential") {
+    return { rate_usd: DEFAULT_BASE_RATE, label: "TTAI Residencial", source: "fallback" };
+  }
+  return { rate_usd: DEFAULT_BASE_RATE, label: "TTAI", source: "fallback" };
+}
+
+function ttaiRowDate(row) {
+  if (row && row.recorded_date) return String(row.recorded_date).slice(0, 10);
+  if (row && row.recorded_at) {
+    const t = Date.parse(row.recorded_at);
+    if (Number.isFinite(t)) return veYmd(new Date(t));
+  }
+  return null;
+}
+
+function ttaiRowMonth(row) {
+  const d = ttaiRowDate(row);
+  return d ? d.slice(0, 7) : null;
+}
+
+export function summarizeTtai(rows, email, tarifas = []) {
+  let approvedHours = 0;
+  let pendingHours = 0;
+  let rejectedHours = 0;
+  let approvedCount = 0;
+  let pendingCount = 0;
+  let rejectedCount = 0;
+  let pendingAmount = 0;
+  let lastSyncedAt = null;
+
+  const groups = new Map();
+  const safeSessions = [];
+
+  for (const r of rows || []) {
+    if (!r) continue;
+    const hours = Number(r.hours) || 0;
+    const status = String(r.status || "").toLowerCase();
+    const org = normalizeOrg(r.organization);
+    const rate = resolveAgentRate(r.collector_norm || email, org, tarifas);
+    const date = ttaiRowDate(r);
+    const amountExact = hours * rate.rate_usd;
+
+    if (r.synced_at && (!lastSyncedAt || r.synced_at > lastSyncedAt)) {
+      lastSyncedAt = r.synced_at;
+    }
+
+    if (status === "accepted" || status === "approved") {
+      approvedHours += hours;
+      approvedCount++;
+      const gKey = `${org}:${rate.rate_usd}:${rate.label}`;
+      let g = groups.get(gKey);
+      if (!g) {
+        g = {
+          kind: "ttai",
+          key: `ttai:${gKey}`,
+          organization: org,
+          label: rate.label,
+          rate_usd: rate.rate_usd,
+          hours: 0,
+          sessions_count: 0,
+          invite_codes: new Set(),
+        };
+        groups.set(gKey, g);
+      }
+      g.hours += hours;
+      g.sessions_count++;
+      if (r.invite_code) g.invite_codes.add(String(r.invite_code));
+    } else if (status === "rejected" || status === "flagged") {
+      rejectedHours += hours;
+      rejectedCount++;
+    } else {
+      pendingHours += hours;
+      pendingCount++;
+      pendingAmount += amountExact;
+    }
+
+    // Solo campos seguros para el agente (nunca rate_usd ni amount_usd del partner).
+    safeSessions.push({
+      id: String(r.id || ""),
+      recorded_date: date,
+      recorded_at: r.recorded_at || null,
+      accepted_at: r.accepted_at || null,
+      hours: round4(hours),
+      status: status === "accepted" || status === "approved"
+        ? "accepted"
+        : status === "rejected" || status === "flagged"
+        ? "rejected"
+        : "pending",
+      organization: org,
+      invite_code: r.invite_code || null,
+      workplace: r.workplace || null,
+      task: r.task || null,
+      agent_rate_usd: rate.rate_usd,
+      agent_rate_label: rate.label,
+      agent_amount_usd: round2(amountExact),
+    });
+  }
+
+  safeSessions.sort((a, b) => {
+    const ta = a.recorded_at || (a.recorded_date ? a.recorded_date + "T00:00:00Z" : "");
+    const tb = b.recorded_at || (b.recorded_date ? b.recorded_date + "T00:00:00Z" : "");
+    return tb.localeCompare(ta);
+  });
+
+  const breakdown = Array.from(groups.values())
+    .sort((a, b) => b.hours * b.rate_usd - a.hours * a.rate_usd)
+    .map((g) => {
+      const codes = Array.from(g.invite_codes).slice(0, 3).join(", ");
+      const sesLabel = g.sessions_count === 1 ? "1 sesión aprobada" : `${g.sessions_count} sesiones aprobadas`;
+      return {
+        kind: "ttai",
+        key: g.key,
+        organization: g.organization,
+        label: g.label,
+        sublabel: codes ? `${sesLabel} · ${codes}` : sesLabel,
+        hours: round4(g.hours),
+        rate_usd: round2(g.rate_usd),
+        amount_usd: round2(g.hours * g.rate_usd),
+        sessions_count: g.sessions_count,
+      };
+    });
+
+  return {
+    approved_hours: round4(approvedHours),
+    pending_hours: round4(pendingHours),
+    rejected_hours: round4(rejectedHours),
+    approved_sessions: approvedCount,
+    pending_sessions: pendingCount,
+    rejected_sessions: rejectedCount,
+    total_sessions: safeSessions.length,
+    pending_amount_usd: round2(pendingAmount),
+    last_synced_at: lastSyncedAt,
+    breakdown,
+    sessions: safeSessions,
+  };
+}
+
+export function buildFinanceSummary(ttaiSummary, manualRows = []) {
+  const manualItems = (manualRows || []).map((m) => {
+    const hours = Number(m.horas) || 0;
+    const rate = Number(m.tarifa_usd) || 0;
+    const amount = round2(hours * rate);
+    return {
+      kind: "manual",
+      key: `manual:${m.id || `${m.fecha}:${hours}`}`,
+      id: m.id || null,
+      label: String(m.concepto || "Ajuste manual de horas").trim(),
+      sublabel: m.fecha ? `Registro manual · ${m.fecha}` : "Registro manual",
+      hours: round4(hours),
+      rate_usd: round2(rate),
+      amount_usd: amount,
+      fecha: m.fecha || null,
+      nota: m.nota || null,
+    };
+  });
+
+  const ttaiAmount = round2(
+    (ttaiSummary.breakdown || []).reduce((acc, line) => acc + (Number(line.amount_usd) || 0), 0),
+  );
+  const manualHours = round4(manualItems.reduce((acc, line) => acc + line.hours, 0));
+  const manualAmount = round2(manualItems.reduce((acc, line) => acc + line.amount_usd, 0));
+  const breakdown = [...(ttaiSummary.breakdown || []), ...manualItems];
+  const totalUsd = round2(ttaiAmount + manualAmount);
+
+  return {
+    currency: "USD",
+    ttai_approved_hours: round4(ttaiSummary.approved_hours || 0),
+    ttai_pending_hours: round4(ttaiSummary.pending_hours || 0),
+    ttai_amount_usd: ttaiAmount,
+    ttai_pending_amount_usd: round2(ttaiSummary.pending_amount_usd || 0),
+    manual_hours: manualHours,
+    manual_amount_usd: manualAmount,
+    payable_hours: round4((ttaiSummary.approved_hours || 0) + manualHours),
+    total_usd: totalUsd,
+    breakdown,
+    manual_items: manualItems,
+  };
+}
+
+export function buildValidation(minuteMonth, ttaiMonth, minuteOk, lastSyncedAt) {
+  const mRec = round4((minuteMonth && minuteMonth.recorded_hours) || 0);
+  const mApp = round4((minuteMonth && minuteMonth.approved_hours) || 0);
+  const mPend = round4((minuteMonth && minuteMonth.pending_hours) || 0);
+  const mRej = round4((minuteMonth && minuteMonth.rejected_hours) || 0);
+  const tApp = round4((ttaiMonth && ttaiMonth.approved_hours) || 0);
+  const tPend = round4((ttaiMonth && ttaiMonth.pending_hours) || 0);
+  const diffApproved = round4(mApp - tApp);
+
+  let status = "empty";
+  let title = "Sin horas aprobadas en el mes";
+  let detail = "Cuando tengas sesiones aprobadas en TTAI aparecerán aquí para el cálculo del cobro.";
+
+  if (!minuteOk) {
+    status = "minute_offline";
+    title = "Validando con TTAI (Minute sin respuesta)";
+    detail =
+      "No pudimos consultar Minute en vivo en este instante. Tu monto a cobrar se muestra con las horas aprobadas en Supabase (TTAI).";
+  } else if (mApp === 0 && tApp === 0) {
+    if (mPend > 0 || tPend > 0) {
+      status = "reviewing";
+      title = "Sesiones en revisión";
+      detail = "Tus horas grabadas aún están siendo revisadas antes de pasar a aprobadas.";
+    }
+  } else if (Math.abs(diffApproved) <= VALIDATION_TOLERANCE_HOURS) {
+    status = "matched";
+    title = "Validado · Cuadra con Minute";
+    detail = "Las horas aprobadas en Minute coinciden con las registradas en Supabase (TTAI).";
+  } else if (diffApproved > VALIDATION_TOLERANCE_HOURS) {
+    status = "pending_sync";
+    title = `Minute tiene +${Math.abs(diffApproved).toFixed(2)} h por sincronizar`;
+    detail =
+      "Esas horas ya figuran aprobadas en Minute y se sumarán al cobro en el próximo ciclo de sincronización de TTAI (cada hora).";
+  } else {
+    status = "ttai_ahead";
+    title = `TTAI registra +${Math.abs(diffApproved).toFixed(2)} h sobre Minute`;
+    detail =
+      "El monto a cobrar usa las horas aprobadas oficiales de Supabase (TTAI).";
+  }
+
+  return {
+    status,
+    title,
+    detail,
+    tolerance_hours: VALIDATION_TOLERANCE_HOURS,
+    minute_ok: Boolean(minuteOk),
+    minute_recorded_hours: mRec,
+    minute_approved_hours: mApp,
+    minute_pending_hours: mPend,
+    minute_rejected_hours: mRej,
+    ttai_approved_hours: tApp,
+    ttai_pending_hours: tPend,
+    diff_approved_hours: diffApproved,
+    last_synced_at: lastSyncedAt || null,
+  };
+}
+
+function firstNameFrom(fullName, email) {
+  const clean = String(fullName || "").trim();
+  if (clean) return clean.split(/\s+/)[0];
+  const local = normEmail(email).split("@")[0] || "Operador";
+  const base = local.split("+")[0].split(/[._-]/)[0] || local;
+  return base.charAt(0).toUpperCase() + base.slice(1);
+}
+
+/* --------------------------- Builder del panel --------------------------- */
+
+async function loadDashboard(cfg, auth, requestedMonth) {
+  const now = new Date();
+  const currentMonthKey = veMonthKey(now);
+  const monthKey = parseMonthKey(requestedMonth, now);
+  const isCurrentMonth = monthKey === currentMonthKey;
+  const mWin = monthWindowForKey(monthKey);
+  const dWin = dayWindow(now);
+  const wWin = weekWindow(now);
+
+  const email = normEmail(auth.email);
+
+  // 1. Identidad desde public.eod_agent_aliases (+ respaldos de solo lectura).
+  let alias = null;
+  let aliasRes = await safeSb(cfg, "eod_agent_aliases", {
+    query: `?select=minute_email,podio_agent,note,empresa,telefono,created_at&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
+  });
+  if (!Array.isArray(aliasRes.data) || !aliasRes.data[0]) {
+    const escaped = email.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
+    aliasRes = await safeSb(cfg, "eod_agent_aliases", {
+      query: `?select=minute_email,podio_agent,note,empresa,telefono,created_at&minute_email=ilike.${encodeURIComponent(escaped)}&limit=1`,
+    });
+  }
+  if (Array.isArray(aliasRes.data) && aliasRes.data[0]) {
+    alias = aliasRes.data[0];
+  }
+
+  let fullName = (alias && alias.podio_agent && String(alias.podio_agent).trim()) || null;
+  if (!fullName) {
+    const escaped = email.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
+    const ttAlias = await safeSb(cfg, "ttai_collector_alias", {
+      query: `?select=nombre&collector=ilike.${encodeURIComponent(escaped)}&activo=eq.true&limit=1`,
+    });
+    if (Array.isArray(ttAlias.data) && ttAlias.data[0] && ttAlias.data[0].nombre) {
+      fullName = String(ttAlias.data[0].nombre).trim();
+    }
+  }
+
+  // Correos hermanos del mismo agente en eod_agent_aliases (solo si hay nombre completo).
+  const linkedSet = new Set([email]);
+  if (fullName && fullName.split(/\s+/).length >= 2) {
+    const siblings = await safeSb(cfg, "eod_agent_aliases", {
+      query: `?select=minute_email&podio_agent=eq.${encodeURIComponent(fullName)}&limit=10`,
+    });
+    if (Array.isArray(siblings.data)) {
+      for (const s of siblings.data) {
+        const e = normEmail(s && s.minute_email);
+        if (e) linkedSet.add(e);
+      }
+    }
+  }
+  const linkedEmails = Array.from(linkedSet);
+  const emailInFilter = encodeURIComponent(postgrestIn(linkedEmails));
+
+  // 2. Consultas en paralelo a Supabase (solo columnas seguras).
+  const [ttaiRes, manualRes, tarifasRes] = await Promise.all([
+    safeSb(cfg, "ttai_new_codes_sessions", {
+      query:
+        `?select=id,collector_norm,recorded_at,recorded_date,uploaded_date,accepted_at,hours,status,organization,invite_code,workplace,task,synced_at` +
+        `&collector_norm=${emailInFilter}&order=recorded_at.desc.nullslast&limit=500`,
+    }),
+    safeSb(cfg, "app_horas_manuales", {
+      query:
+        `?select=id,email_norm,mes,fecha,horas,tarifa_usd,concepto,nota` +
+        `&email_norm=${emailInFilter}&activo=eq.true&order=fecha.desc,created_at.desc&limit=200`,
+    }),
+    safeSb(cfg, "app_tarifas", {
+      query: `?select=scope_type,scope_value,organization,tarifa_usd,etiqueta,activo&activo=eq.true&limit=200`,
+    }),
+  ]);
+
+  const allTtaiRows = Array.isArray(ttaiRes.data) ? ttaiRes.data : [];
+  const allManualRows = Array.isArray(manualRes.data) ? manualRes.data : [];
+  const tarifas = Array.isArray(tarifasRes.data) ? tarifasRes.data : [];
+  const supabaseOk = Boolean(cfg.hasSupabase && !ttaiRes.error);
+
+  // Meses disponibles (siempre incluye el mes actual y el seleccionado).
+  const monthSet = new Set([currentMonthKey, monthKey]);
+  for (const r of allTtaiRows) {
+    const mk = ttaiRowMonth(r);
+    if (mk) monthSet.add(mk);
+  }
+  for (const m of allManualRows) {
+    if (m && m.mes) monthSet.add(String(m.mes));
+  }
+  const availableMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+
+  const monthTtaiRows = allTtaiRows.filter((r) => ttaiRowMonth(r) === monthKey);
+  const monthManualRows = allManualRows.filter((m) => String(m.mes || "") === monthKey);
+
+  // 3. Consulta en vivo a Minute API.
+  const emptyBucket = {
+    recorded_hours: 0,
+    approved_hours: 0,
+    rejected_hours: 0,
+    pending_hours: 0,
+    sessions: 0,
+    videos: 0,
+    approved_sessions: 0,
+    rejected_sessions: 0,
+    pending_sessions: 0,
+  };
+
+  let minuteOk = false;
+  let minuteError = null;
+  let minuteOrgs = [];
+  let minuteProfileName = null;
+  let minuteMonth = { ...emptyBucket };
+  let minuteWeek = isCurrentMonth ? { ...emptyBucket } : null;
+  let minuteDay = isCurrentMonth ? { ...emptyBucket } : null;
+  let dailyHistory = [];
+
+  const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, 4);
+  if (me.ok && me.data) {
+    const profile = me.data;
+    minuteProfileName = profile.displayName || profile.name || profile.fullName || null;
+    if (!fullName && minuteProfileName) fullName = String(minuteProfileName).trim();
+
+    const orgs = Array.isArray(profile.organizations) ? profile.organizations.slice(0, cfg.maxOrgs) : [];
+    minuteOrgs = orgs
+      .map((o) => ({
+        key: (o && (o.resourceKey || o.resource_key)) || "",
+        name: (o && (o.name || o.displayName || o.title)) || "",
+      }))
+      .filter((o) => o.key);
+
+    if (!minuteOrgs.length) {
+      minuteError = "Tu cuenta de Minute no tiene organizaciones activas.";
+    } else {
+      const historyStart = new Date(now.getTime() - 8 * 86400000);
+      const fetchStart = new Date(
+        Math.min(
+          mWin.start.getTime() - 86400000,
+          isCurrentMonth ? historyStart.getTime() : mWin.start.getTime() - 86400000,
+        ),
+      );
+      const fetchEnd = new Date(Math.min(now.getTime(), mWin.end.getTime() + 86400000));
+      const collected = [];
+      let orgsOk = 0;
+
+      for (const org of minuteOrgs) {
+        if (cfg.subrequestsUsed >= cfg.maxSubrequests - 2) break;
+        const res = await minuteGet(
+          cfg,
+          auth.idToken,
+          "/api/v1/organizations/" + encodeURIComponent(org.key) + "/sessions",
+          {
+            start_date: fetchStart.toISOString(),
+            end_date: fetchEnd.toISOString(),
+          },
+          2,
+        );
+        if (!res.ok) {
+          if (!minuteError) minuteError = res.error || "Error consultando Minute";
+          if (res.budgetExceeded) break;
+          continue;
+        }
+        orgsOk++;
+        const rows = res.data && Array.isArray(res.data.sessions) ? res.data.sessions : [];
+        for (const s of rows) {
+          if (s && typeof s === "object") {
+            collected.push({ ...s, __orgKey: org.key, __orgName: org.name });
+          }
+        }
+      }
+
+      if (orgsOk > 0) {
+        minuteOk = true;
+        minuteError = null;
+        const sessions = mergeSessions(collected);
+        const enrichSince = isCurrentMonth ? wWin.start : mWin.start;
+        await enrichSessionFlags(cfg, auth.idToken, sessions, enrichSince);
+
+        const nowMs = now.getTime();
+        minuteMonth = summarizeMinute(sessions, mWin.start, mWin.end, nowMs);
+        if (isCurrentMonth) {
+          minuteWeek = summarizeMinute(sessions, wWin.start, wWin.end, nowMs);
+          minuteDay = summarizeMinute(sessions, dWin.start, dWin.end, nowMs);
+
+          const pNow = veParts(now);
+          for (let i = 6; i >= 0; i--) {
+            const ymd = addDaysYmd(pNow.y, pNow.m, pNow.d, -i);
+            const hs = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
+            const he = new Date(hs.getTime() + 86400000);
+            const w = summarizeMinute(sessions, hs, he, nowMs);
+            dailyHistory.push({
+              fecha: ymd.y + "-" + pad2(ymd.m) + "-" + pad2(ymd.d),
+              recorded_hours: round2(w.recorded_hours),
+              approved_hours: round2(w.approved_hours),
+              rejected_hours: round2(w.rejected_hours),
+              pending_hours: round2(w.pending_hours),
+              sessions: w.sessions,
+            });
+          }
+        } else {
+          // Mes historico: ultimos 7 dias del mes seleccionado con actividad (o ultimos 7).
+          const daysInMonth = new Date(Date.UTC(mWin.y, mWin.m, 0)).getUTCDate();
+          const allDays = [];
+          for (let d = 1; d <= daysInMonth; d++) {
+            const hs = veWallToDate(mWin.y, mWin.m, d, 0, 0, 0);
+            const he = new Date(hs.getTime() + 86400000);
+            const w = summarizeMinute(sessions, hs, he, nowMs);
+            allDays.push({
+              fecha: mWin.y + "-" + pad2(mWin.m) + "-" + pad2(d),
+              recorded_hours: round2(w.recorded_hours),
+              approved_hours: round2(w.approved_hours),
+              rejected_hours: round2(w.rejected_hours),
+              pending_hours: round2(w.pending_hours),
+              sessions: w.sessions,
+            });
+          }
+          const activeDays = allDays.filter((d) => d.recorded_hours > 0);
+          dailyHistory = activeDays.length ? activeDays.slice(-10) : allDays.slice(-7);
+        }
+      }
+    }
+  } else {
+    minuteError = (me && me.error) || "No se pudo consultar tu perfil en Minute.";
+  }
+
+  if (!fullName && auth.displayName) fullName = String(auth.displayName).trim();
+
+  // 4. Si Minute no estuvo disponible, rellenar dailyHistory desde TTAI para no dejar grafica vacia.
+  if (!minuteOk) {
+    const byDate = new Map();
+    for (const r of monthTtaiRows) {
+      const dt = ttaiRowDate(r);
+      if (!dt) continue;
+      const cur = byDate.get(dt) || {
+        fecha: dt,
+        recorded_hours: 0,
+        approved_hours: 0,
+        rejected_hours: 0,
+        pending_hours: 0,
+        sessions: 0,
+      };
+      const h = Number(r.hours) || 0;
+      const st = String(r.status || "").toLowerCase();
+      cur.recorded_hours += h;
+      if (st === "accepted" || st === "approved") cur.approved_hours += h;
+      else if (st === "rejected" || st === "flagged") cur.rejected_hours += h;
+      else cur.pending_hours += h;
+      cur.sessions++;
+      byDate.set(dt, cur);
+    }
+    dailyHistory = Array.from(byDate.values())
+      .sort((a, b) => a.fecha.localeCompare(b.fecha))
+      .slice(-10)
+      .map((d) => ({
+        ...d,
+        recorded_hours: round2(d.recorded_hours),
+        approved_hours: round2(d.approved_hours),
+        rejected_hours: round2(d.rejected_hours),
+        pending_hours: round2(d.pending_hours),
+      }));
+  }
+
+  // 5. Resumen TTAI (mes, semana, hoy).
+  const ttaiMonth = summarizeTtai(monthTtaiRows, email, tarifas);
+  let ttaiWeek = null;
+  let ttaiDay = null;
+  if (isCurrentMonth) {
+    const weekStartMs = wWin.start.getTime();
+    const weekEndMs = wWin.end.getTime();
+    const weekRows = allTtaiRows.filter((r) => {
+      if (r.recorded_at) {
+        const t = Date.parse(r.recorded_at);
+        if (Number.isFinite(t)) return t >= weekStartMs && t < weekEndMs;
+      }
+      const d = ttaiRowDate(r);
+      return Boolean(d && d >= veYmd(wWin.start) && d <= dWin.ymd);
+    });
+    const dayRows = allTtaiRows.filter((r) => ttaiRowDate(r) === dWin.ymd);
+    ttaiWeek = summarizeTtai(weekRows, email, tarifas);
+    ttaiDay = summarizeTtai(dayRows, email, tarifas);
+  }
+
+  const finance = buildFinanceSummary(ttaiMonth, monthManualRows);
+  const validation = buildValidation(minuteMonth, ttaiMonth, minuteOk, ttaiMonth.last_synced_at);
+
+  // Tarifa destacada del agente (comercial si tiene sesiones commercial; sino base).
+  const hasCommercial = ttaiMonth.sessions.some((s) => s.organization === "commercial");
+  const primaryRate = resolveAgentRate(email, hasCommercial ? "commercial" : "residential", tarifas);
+
+  return {
+    generated_at: now.toISOString(),
+    month: monthKey,
+    current_month: currentMonthKey,
+    is_current_month: isCurrentMonth,
+    available_months: availableMonths,
+    user: {
+      email,
+      first_name: firstNameFrom(fullName, email),
+      full_name: fullName || firstNameFrom(null, email),
+      has_alias: Boolean(alias && alias.podio_agent),
+      empresa: (alias && alias.empresa) || null,
+      telefono: (alias && alias.telefono) || null,
+      linked_emails: linkedEmails,
+      organizations: minuteOrgs.map((o) => o.name || o.key),
+      primary_rate_usd: primaryRate.rate_usd,
+      primary_rate_label: primaryRate.label,
+    },
+    minute: {
+      ok: minuteOk,
+      error: minuteError,
+      month: minuteMonth,
+      week: minuteWeek,
+      day: minuteDay,
+      daily_history: dailyHistory,
+    },
+    ttai: {
+      ok: supabaseOk,
+      month: {
+        approved_hours: ttaiMonth.approved_hours,
+        pending_hours: ttaiMonth.pending_hours,
+        rejected_hours: ttaiMonth.rejected_hours,
+        approved_sessions: ttaiMonth.approved_sessions,
+        pending_sessions: ttaiMonth.pending_sessions,
+        rejected_sessions: ttaiMonth.rejected_sessions,
+        total_sessions: ttaiMonth.total_sessions,
+        pending_amount_usd: ttaiMonth.pending_amount_usd,
+        last_synced_at: ttaiMonth.last_synced_at,
+      },
+      week: ttaiWeek
+        ? {
+            approved_hours: ttaiWeek.approved_hours,
+            pending_hours: ttaiWeek.pending_hours,
+            rejected_hours: ttaiWeek.rejected_hours,
+            approved_sessions: ttaiWeek.approved_sessions,
+            pending_sessions: ttaiWeek.pending_sessions,
+          }
+        : null,
+      day: ttaiDay
+        ? {
+            approved_hours: ttaiDay.approved_hours,
+            pending_hours: ttaiDay.pending_hours,
+            rejected_hours: ttaiDay.rejected_hours,
+            approved_sessions: ttaiDay.approved_sessions,
+            pending_sessions: ttaiDay.pending_sessions,
+          }
+        : null,
+      sessions: ttaiMonth.sessions,
+    },
+    validation,
+    finance,
+  };
+}
+
+/* -------------------------------- Handler -------------------------------- */
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  if (request.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^\/aitrainer\/app\/api/, "") || "/";
+  const cfg = config(env);
+  cfg.hasSupabase = Boolean(cfg.supabaseUrl && cfg.serviceKey);
+  cfg.subrequestsUsed = 0;
+
+  try {
+    if (path === "/health" && request.method === "GET") {
+      return json({ ok: true, service: "aitrainer-app", supabase: cfg.hasSupabase });
+    }
+
+    if (path === "/login" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      const email = normEmail(body && body.email);
+      const password = String((body && body.password) || "");
+      if (!email || !password) {
+        return json({ error: "Ingresa tu correo y contraseña de Minute." }, 400);
+      }
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+
+      const auth = await firebaseSignIn(cfg, email, password);
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+
+      const data = await loadDashboard(cfg, auth, body && body.month);
+      return json({
+        ok: true,
+        session: {
+          email: auth.email,
+          idToken: auth.idToken,
+          refreshToken: auth.refreshToken,
+          expiresAt: auth.expiresAt,
+        },
+        data,
+      });
+    }
+
+    if (path === "/dashboard" && request.method === "POST") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const body = await request.json().catch(() => ({}));
+      const auth = await verifySession(cfg, request, body);
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+
+      const data = await loadDashboard(cfg, auth, body && body.month);
+      return json({
+        ok: true,
+        session: {
+          email: auth.email,
+          idToken: auth.idToken,
+          refreshToken: auth.refreshToken,
+          expiresAt: auth.expiresAt,
+        },
+        data,
+      });
+    }
+
+    return json({ error: "Ruta no encontrada" }, 404);
+  } catch (e) {
+    console.error("[aitrainer-app] error:", e);
+    return json({ error: (e && e.message) || "Error interno del servidor" }, 500);
+  }
+}
