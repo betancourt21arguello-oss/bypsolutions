@@ -8,6 +8,7 @@ import {
   EquipoMember,
   PagoOverride,
   PodioDiaRow,
+  PodioEquipoFuenteDailyRow,
   PodioMesRow,
   PodioSemanalResumenRow,
   PodioSemanalRow,
@@ -430,6 +431,62 @@ function numRow(v: unknown): number {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
   return Number.isFinite(n) ? n : 0;
 }
+
+async function fetchEquipoFuenteDaily(
+  rpcName: "get_podio_ttai_daily" | "get_podio_fieldmotion_daily",
+  dias = DIAS_HISTORIAL_DAILY
+): Promise<PodioEquipoFuenteDailyRow[]> {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc(rpcName, { p_dias: dias });
+    if (error) {
+      console.warn(`[podio] ${rpcName} no disponible:`, error.message);
+      return [];
+    }
+    const raw = desempaquetarRpc<Record<string, unknown>>(data, rpcName);
+    const vistos = new Set<string>();
+    const salida: PodioEquipoFuenteDailyRow[] = [];
+    for (const r of raw) {
+      const fecha = String(r.fecha || "").slice(0, 10);
+      const email = String(r.email || "").trim().toLowerCase();
+      if (!fecha || !email) continue;
+      const clave = `${email}|${fecha}`;
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      salida.push({
+        nombre: r.nombre != null && String(r.nombre).trim() ? String(r.nombre).trim() : null,
+        email,
+        fecha,
+        approved_seconds: numRow(r.approved_seconds),
+        pending_seconds: numRow(r.pending_seconds),
+        rejected_seconds: numRow(r.rejected_seconds),
+        approved_hours: numRow(r.approved_hours),
+        pending_hours: numRow(r.pending_hours),
+        rejected_hours: numRow(r.rejected_hours),
+        approved_count: Math.round(numRow(r.approved_count)),
+        pending_count: Math.round(numRow(r.pending_count)),
+        rejected_count: Math.round(numRow(r.rejected_count)),
+        total_recordings: Math.round(numRow(r.total_recordings)),
+        amount_usd: numRow(r.amount_usd),
+        invite_code: r.invite_code != null ? String(r.invite_code) : null,
+        organization: r.organization != null ? String(r.organization) : null,
+      });
+    }
+    return salida;
+  } catch (e) {
+    console.warn(`[podio] no se pudieron cargar las horas diarias de ${rpcName}:`, e);
+    return [];
+  }
+}
+
+/** Resumen diario de public.equipo_ttai (API TTAI New Codes, por recorded_date). */
+export const fetchTtaiDailyPodio = (dias = DIAS_HISTORIAL_DAILY) =>
+  fetchEquipoFuenteDaily("get_podio_ttai_daily", dias);
+
+/** Resumen diario de public.equipo_fieldmotion (solo lectura; 0 mientras esté vacío). */
+export const fetchFieldmotionDailyPodio = (dias = DIAS_HISTORIAL_DAILY) =>
+  fetchEquipoFuenteDaily("get_podio_fieldmotion_daily", dias);
 
 /**
  * Roster de Train Them AI leido desde public.ttai_contributors (RPC

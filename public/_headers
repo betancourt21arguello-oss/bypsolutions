@@ -122,6 +122,22 @@
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Content-Type: application/manifest+json; charset=utf-8
 
+# aiTrainer App (PWA finanzas personales)
+/aitrainer/app/sw.js
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/javascript; charset=utf-8
+  Service-Worker-Allowed: /aitrainer/app/
+
+/aitrainer/app/manifest.webmanifest
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/manifest+json; charset=utf-8
+
+/aitrainer/app/api/*
+  Cache-Control: no-store
+
+/aitrainer/app/assets/*
+  Cache-Control: public, max-age=3600, must-revalidate
+
 # Security headers for all routes
 /*
   X-Content-Type-Options: nosniff

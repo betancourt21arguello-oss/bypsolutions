@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X, Clock3, Gift, Wrench, Info, Sparkles } from "lucide-react";
-import { AjusteManual, MemberTier, PagoInfo } from "../types";
+import { X, Clock3, Gift, Wrench, Info, Sparkles, Layers } from "lucide-react";
+import { AjusteManual, HorasFuentesMes, MemberTier, PagoInfo } from "../types";
 import { fmt } from "../utils/neon";
 
 interface IngresoBreakdownProps {
@@ -13,6 +13,7 @@ interface IngresoBreakdownProps {
   ajusteManual: AjusteManual | null;
   tier: MemberTier;
   nombre: string;
+  horasFuentes?: HorasFuentesMes | null;
 }
 
 function Row({
@@ -59,6 +60,7 @@ export default function IngresoBreakdown({
   ajusteManual,
   tier,
   nombre,
+  horasFuentes,
 }: IngresoBreakdownProps) {
   useEffect(() => {
     if (!open) return;
@@ -135,6 +137,36 @@ export default function IngresoBreakdown({
             }
             value={fmt(pago.pagoBase)}
           />
+
+          {horasFuentes && (
+            <Row
+              icon={<Layers className="w-3.5 h-3.5" />}
+              label="Detalle por fuente (aprobadas)"
+              sub={[
+                `EmpowerLink ${horasFuentes.empowerlink.toFixed(1)} h`,
+                `TTAI ${horasFuentes.ttai.aprobadas.toFixed(1)} h${
+                  horasFuentes.ttai.pendientes > 0.0001
+                    ? ` (+${horasFuentes.ttai.pendientes.toFixed(1)} h pend.)`
+                    : ""
+                }`,
+                `FieldMotion ${horasFuentes.fieldmotion.aprobadas.toFixed(1)} h${
+                  horasFuentes.fieldmotion.pendientes > 0.0001
+                    ? ` (+${horasFuentes.fieldmotion.pendientes.toFixed(1)} h pend.)`
+                    : ""
+                }`,
+                ...(Math.abs(horasFuentes.tier2Api) > 0.0001
+                  ? [`TTAI Tier 2 ${horasFuentes.tier2Api.toFixed(1)} h`]
+                  : []),
+              ].join(" · ")}
+              value={`${(
+                horasFuentes.empowerlink +
+                horasFuentes.ttai.aprobadas +
+                horasFuentes.fieldmotion.aprobadas +
+                horasFuentes.tier2Api
+              ).toFixed(1)} h`}
+              tone="muted"
+            />
+          )}
 
           {tieneExcedente && (
             <Row

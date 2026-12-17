@@ -248,6 +248,9 @@ export function getPago(
         | "tierBase"
         | "tier2_horas_aprobadas"
         | "horasTier1"
+        | "horasTier2Api"
+        | "horasTtai"
+        | "horasFieldmotion"
         | "pagoOverride"
       >
     | null
@@ -371,7 +374,7 @@ export function getIngresoTotal(
   member:
     | Pick<
         EquipoMember,
-        "nombre" | "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tier2_horas_aprobadas"
+        "nombre" | "horas_aprobadas" | "prev_month" | "racha" | "tier" | "tierBase" | "tier2_horas_aprobadas" | "horasTier2Api" | "horasTtai" | "horasFieldmotion"
       >
     | null
     | undefined,

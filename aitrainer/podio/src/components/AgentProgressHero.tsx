@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Cpu, Sparkles, Flame, CalendarClock, CircleDollarSign, FlaskConical, XCircle } from "lucide-react";
+import { Cpu, Sparkles, Flame, CalendarClock, CircleDollarSign, FlaskConical, XCircle, Layers } from "lucide-react";
 import { EodSemanaDia, EquipoMember, ReferralStat, AjusteManual } from "../types";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
@@ -172,6 +172,109 @@ export default function AgentProgressHero({
           </div>
         </div>
       </div>
+
+      {/* ================= DETALLE DE HORAS POR FUENTE ================= */}
+      {member.horasFuentes && (() => {
+        const f = member.horasFuentes;
+        const mostrarTier2Api = Math.abs(f.tier2Api) > 0.0001;
+        const totalFuentes =
+          f.empowerlink + f.ttai.aprobadas + f.fieldmotion.aprobadas + f.tier2Api;
+        const hayInfoExtra =
+          f.ttai.pendientes > 0.0001 ||
+          f.ttai.rechazadas > 0.0001 ||
+          f.fieldmotion.pendientes > 0.0001 ||
+          f.fieldmotion.rechazadas > 0.0001;
+        return (
+          <div className="relative z-10 mt-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-slate-600">
+                <Layers className="w-3.5 h-3.5 text-blue-600" />
+                Horas aprobadas del mes
+              </span>
+              <span className="text-[11px] font-mono font-black text-slate-900 tabular-nums">
+                {totalFuentes.toFixed(1)} h
+              </span>
+            </div>
+            <div
+              className={`grid gap-1.5 ${
+                mostrarTier2Api ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+              }`}
+            >
+              <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
+                <p className="text-[8.5px] font-black uppercase tracking-wide text-blue-600">
+                  EmpowerLink
+                </p>
+                <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
+                  {f.empowerlink.toFixed(1)}
+                  <span className="text-[9px] text-slate-400 ml-0.5">h</span>
+                </p>
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
+                <p className="text-[8.5px] font-black uppercase tracking-wide text-violet-600">
+                  TTAI
+                </p>
+                <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
+                  {f.ttai.aprobadas.toFixed(1)}
+                  <span className="text-[9px] text-slate-400 ml-0.5">h</span>
+                </p>
+                {(f.ttai.pendientes > 0.0001 || f.ttai.rechazadas > 0.0001) && (
+                  <p className="text-[8px] font-bold font-mono mt-0.5 leading-tight space-x-1">
+                    {f.ttai.pendientes > 0.0001 && (
+                      <span className="text-amber-600">
+                        +{f.ttai.pendientes.toFixed(1)}h pend.
+                      </span>
+                    )}
+                    {f.ttai.rechazadas > 0.0001 && (
+                      <span className="text-rose-500">
+                        {f.ttai.rechazadas.toFixed(1)}h rech.
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
+                <p className="text-[8.5px] font-black uppercase tracking-wide text-teal-600">
+                  FieldMotion
+                </p>
+                <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
+                  {f.fieldmotion.aprobadas.toFixed(1)}
+                  <span className="text-[9px] text-slate-400 ml-0.5">h</span>
+                </p>
+                {(f.fieldmotion.pendientes > 0.0001 || f.fieldmotion.rechazadas > 0.0001) && (
+                  <p className="text-[8px] font-bold font-mono mt-0.5 leading-tight space-x-1">
+                    {f.fieldmotion.pendientes > 0.0001 && (
+                      <span className="text-amber-600">
+                        +{f.fieldmotion.pendientes.toFixed(1)}h pend.
+                      </span>
+                    )}
+                    {f.fieldmotion.rechazadas > 0.0001 && (
+                      <span className="text-rose-500">
+                        {f.fieldmotion.rechazadas.toFixed(1)}h rech.
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+              {mostrarTier2Api && (
+                <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
+                  <p className="text-[8.5px] font-black uppercase tracking-wide text-indigo-600">
+                    TTAI Tier 2
+                  </p>
+                  <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
+                    {f.tier2Api.toFixed(1)}
+                    <span className="text-[9px] text-slate-400 ml-0.5">h</span>
+                  </p>
+                </div>
+              )}
+            </div>
+            {hayInfoExtra && (
+              <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium text-center leading-snug">
+                Solo suman las horas aprobadas. Pendientes y rechazadas son solo informativas.
+              </p>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ================= RACHA SEMANAL ================= */}
       <div
@@ -608,6 +711,7 @@ export default function AgentProgressHero({
           ajusteManual={ajusteManual}
           tier={tier}
           nombre={member.nombre}
+          horasFuentes={member.horasFuentes ?? null}
         />
       )}
     </motion.div>

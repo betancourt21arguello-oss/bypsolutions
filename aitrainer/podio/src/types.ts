@@ -88,6 +88,25 @@ export interface EquipoMember {
   horasTier2Api?: number;
 
   /**
+   * Horas APROBADAS del mes corriente en public.equipo_ttai (API TTAI New Codes,
+   * agrupadas por recorded_date). Se suman para todos los tiers (0, 1 y 2).
+   */
+  horasTtai?: number;
+
+  /**
+   * Horas APROBADAS del mes corriente en public.equipo_fieldmotion (MCP FieldMotion).
+   * Se suman para todos los tiers (0, 1 y 2).
+   */
+  horasFieldmotion?: number;
+
+  /**
+   * Desglose por fuente del mes corriente (EmpowerLink, equipo_ttai,
+   * equipo_fieldmotion y equipo_tier2_daily). `pendientes` y `rechazadas` son
+   * solo informativas y no suman al total pagable ni a la racha.
+   */
+  horasFuentes?: HorasFuentesMes;
+
+  /**
    * Días del mes corriente separados por fuente (Tier 1 vs Tier 2). Es la base
    * del libro mayor de conciliación (utils/conciliacion.ts): el EoD de Minute
    * solo refleja el Tier 1, así que las horas Tier 2 nunca se comparan contra
@@ -266,14 +285,54 @@ export interface SnapshotRow {
  * A diferencia de SnapshotRow, `horas_del_dia` ya es el dato del día: no hay
  * que restar acumulados ni tolerar el desfase del exportador (~01:13).
  */
+export interface HorasFuenteDetalle {
+  aprobadas: number;
+  pendientes: number;
+  rechazadas: number;
+  registros: number;
+}
+
+export interface HorasFuentesMes {
+  empowerlink: number;
+  ttai: HorasFuenteDetalle;
+  fieldmotion: HorasFuenteDetalle;
+  tier2Api: number;
+}
+
+/**
+ * Fila diaria devuelta por get_podio_ttai_daily() o get_podio_fieldmotion_daily().
+ * Ambas tablas comparten el mismo esquema base (email, nombre, fecha,
+ * approved/pending/rejected hours & counts).
+ */
+export interface PodioEquipoFuenteDailyRow {
+  nombre: string | null;
+  email: string;
+  /** 'YYYY-MM-DD' */
+  fecha: string;
+  approved_seconds?: number;
+  pending_seconds?: number;
+  rejected_seconds?: number;
+  approved_hours: number;
+  pending_hours: number;
+  rejected_hours: number;
+  approved_count?: number;
+  pending_count?: number;
+  rejected_count?: number;
+  total_recordings?: number;
+  amount_usd?: number;
+  invite_code?: string | null;
+  organization?: string | null;
+}
+
 export interface PodioDiaRow {
   nombre: string;
   /** 'YYYY-MM-DD' */
   fecha: string;
   horas_del_dia: number;
-  /** Origen de la fila: 'tier_1' (equipo_empowerlink / daily_podio) o 'tier_2' (equipo_tier2_daily).
-   * Esencial para miembros fusionados: su racha debe medirse solo sobre filas Tier 1. */
-  fuente?: 'tier_1' | 'tier_2';
+  /** Origen de la fila: 'tier_1' / 'empowerlink_ranking' (daily_podio),
+   * 'tier_2' (equipo_tier2_daily), 'equipo_ttai' (TTAI New Codes) o
+   * 'equipo_fieldmotion' (FieldMotion). */
+  fuente?: 'tier_1' | 'tier_2' | 'empowerlink_ranking' | 'equipo_ttai' | 'equipo_fieldmotion' | (string & {});
   /** QC de ese día, ya resuelto (derivado de la RPC o del snapshot). */
   qc_efectivo: number;
   /** Último día con QC reportado para este agente (en toda la serie). */
