@@ -16,6 +16,7 @@ import {
   mergeTierMembers,
   esTier2Forzado,
   getEmailsAdicionales,
+  normalizarEmailAlias,
 } from '../../../aitrainer/podio/src/utils/tiers';
 import { deduplicateMembers, normalizarNombre } from '../../../aitrainer/podio/src/utils/racha';
 import {
@@ -112,6 +113,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     overridesRaw,
     tierMesRaw,
     daily2Raw,
+    fieldmotionRaw,
     mesActRows,
     mesM1Rows,
     mesM2Rows,
@@ -126,6 +128,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     rpc<PagoOverride>('get_podio_pago_overrides'),
     rpc<PodioTierMesRow>('get_podio_tier_mes', { p_desde: mesM3, p_hasta: mes }),
     rpc<Record<string, unknown>>('get_podio_tier2_daily', { p_dias: diasTier2 }),
+    rpc<Record<string, unknown>>('get_podio_fieldmotion_daily', { p_dias: diasTier2 }),
     rpc<PodioMesRow>('get_podio_mes', { p_mes: `${mes}-01` }),
     rpc<PodioMesRow>('get_podio_mes', { p_mes: `${ventana[2]}-01` }),
     rpc<PodioMesRow>('get_podio_mes', { p_mes: `${ventana[1]}-01` }),
@@ -220,6 +223,55 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     });
   }
 
+  // Alias flojo de email (Gmail +alias) para cruzar FieldMotion con el roster.
+  const emailToNameLoose = new Map<string, string>();
+  const emailLooseConflict = new Set<string>();
+  for (const [email, nombre] of emailToName) {
+    const alias = normalizarEmailAlias(email);
+    if (!alias || alias === email) continue;
+    const previo = emailToNameLoose.get(alias);
+    if (previo && previo !== nombre) emailLooseConflict.add(alias);
+    else emailToNameLoose.set(alias, nombre);
+  }
+  for (const alias of emailLooseConflict) emailToNameLoose.delete(alias);
+
+  // Filas FieldMotion (MCP) asignadas por correo (mismo criterio que el podio).
+  const fmRows = desempaquetarRpc<Record<string, unknown>>(
+    fieldmotionRaw,
+    'get_podio_fieldmotion_daily'
+  );
+  const fmMapped: PodioDiaRow[] = [];
+  const fmVistos = new Set<string>();
+  for (const r of fmRows) {
+    const emailKey = String(r.email || '').trim().toLowerCase();
+    const fecha = String(r.fecha || '').slice(0, 10);
+    if (!emailKey || !fecha) continue;
+    const podioName =
+      emailToName.get(emailKey) || emailToNameLoose.get(normalizarEmailAlias(emailKey));
+    if (!podioName) continue;
+    const claveDia = `${emailKey}|${fecha}`;
+    if (fmVistos.has(claveDia)) continue;
+    fmVistos.add(claveDia);
+    const aprobadas = Number(r.approved_hours) || 0;
+    fmMapped.push({
+      nombre: podioName,
+      email: emailKey,
+      fecha,
+      horas_del_dia: aprobadas,
+      horas_aprobadas_dia: aprobadas,
+      qc_efectivo: Number(r.pending_hours) || 0,
+      qc_ultima_fecha: null,
+      ventana_14d_calculada: null,
+      dias_produccion_14d: null,
+      mediana_activa_dia: null,
+      mediana_equipo_dia: null,
+      total_equipo_dia: null,
+      rank_dia: null,
+      es_provisional: false,
+      fuente: 'fieldmotion',
+    });
+  }
+
   const podioMembers = conEmails.filter((m) => !esAsesorComercial(m.nombre));
   const podioRecruits = recruitsRaw.filter((r) => !esAsesorComercial(r.full_name));
   const refStats = computeReferralStats(podioRecruits, podioMembers);
@@ -270,18 +322,41 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     const aprobadas = Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
     porNombreMes.set(clave, (porNombreMes.get(clave) ?? 0) + aprobadas);
   }
+  const fieldmotionPorMes = new Map<string, Map<string, { filas: number; horas: number }>>();
+  for (const r of fmMapped) {
+    const m = String(r.fecha).slice(0, 7);
+    if (!m) continue;
+    let porNombreMes = fieldmotionPorMes.get(m);
+    if (!porNombreMes) {
+      porNombreMes = new Map();
+      fieldmotionPorMes.set(m, porNombreMes);
+    }
+    const clave = normalizarNombre(r.nombre);
+    const prev = porNombreMes.get(clave) ?? { filas: 0, horas: 0 };
+    prev.filas += 1;
+    prev.horas += Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+    porNombreMes.set(clave, prev);
+  }
 
-  // Cierres de la ventana (horas del mes: aprobadas + TTAI + ajuste en horas).
+  // Cierres de la ventana (horas del mes: aprobadas + TTAI + FieldMotion + ajuste en horas).
   const cierresPorMes = new Map<string, Map<string, CierreMes>>();
   for (const m of ventana) {
     const porClave = new Map<string, CierreMes>();
     const filasMes = mesPorMes.get(m) ?? new Map<string, PodioMesRow>();
     const ajustesMes = ajustesPorMes.get(m) ?? new Map<string, AjusteManual>();
     const ttaiMes = ttaiPorMes.get(m) ?? new Map<string, number>();
-    const claves = new Set([...filasMes.keys(), ...ajustesMes.keys(), ...ttaiMes.keys()]);
+    const fmMes =
+      fieldmotionPorMes.get(m) ?? new Map<string, { filas: number; horas: number }>();
+    const claves = new Set([
+      ...filasMes.keys(),
+      ...ajustesMes.keys(),
+      ...ttaiMes.keys(),
+      ...fmMes.keys(),
+    ]);
     for (const clave of claves) {
       const fila = filasMes.get(clave);
       const tt = ttaiMes.get(clave);
+      const fm = fmMes.get(clave);
       const aj = ajustesMes.get(clave);
       const ajusteEnDolares = aj != null && (aj.ajuste_manual_dolares ?? 0) > 0;
       porClave.set(
@@ -291,6 +366,8 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
           horasAprobadasMes: fila?.horas_aprobadas_mes ?? null,
           ttaiFilas: tt != null ? 1 : 0,
           ttaiHoras: tt ?? 0,
+          fieldmotionFilas: fm?.filas ?? 0,
+          fieldmotionHoras: fm?.horas ?? 0,
           hayAjuste: aj != null,
           ajusteHoras: aj != null && !ajusteEnDolares ? (aj.ajuste_manual_monto ?? 0) : 0,
         })
@@ -325,6 +402,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
   const filasAct = mesPorMes.get(mes) ?? new Map<string, PodioMesRow>();
   const ajustesActMap = ajustesPorMes.get(mes) ?? new Map<string, AjusteManual>();
   const ttaiAct = ttaiPorMes.get(mes) ?? new Map<string, number>();
+  const fieldmotionAct = fieldmotionPorMes.get(mes) ?? new Map<string, { filas: number; horas: number }>();
 
   const salidas: PagoAgente[] = [];
   for (const m of conEmails) {
@@ -372,6 +450,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
         enRacha: false,
       } as unknown as EquipoMember['racha'],
       horasTier2Api: ttaiAct.get(clave) ?? 0,
+      horasFieldmotion: fieldmotionAct.get(clave)?.horas ?? 0,
       ajusteManual: ajuste,
       pagoOverride: override,
     };

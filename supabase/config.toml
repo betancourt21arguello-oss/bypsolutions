@@ -41,3 +41,10 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/empowerlink-register/deno.json"
 entrypoint = "./functions/empowerlink-register/index.ts"
+
+[functions.fieldmotion-sync]
+enabled = true
+# Solo cron/script con x-sync-secret; nunca lo llama el navegador.
+verify_jwt = false
+import_map = "./functions/fieldmotion-sync/deno.json"
+entrypoint = "./functions/fieldmotion-sync/index.ts"

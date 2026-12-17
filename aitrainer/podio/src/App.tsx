@@ -20,6 +20,7 @@ import {
   fetchAjustesManualesMes,
   fetchPodioTierMes,
   fetchTier2DailyPodio,
+  fetchFieldmotionDailyPodio,
   fetchTtapiContributorsFromSupabase,
   fetchTtapiRejectedFromSupabase,
   fetchPagoOverridesFromSupabase,
@@ -47,7 +48,7 @@ import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
 import { mesActivo, mesOverride } from "./utils/periodo";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
-import { mergeTierMembers, getEmailsAdicionales, esTier2Forzado } from "./utils/tiers";
+import { mergeTierMembers, getEmailsAdicionales, esTier2Forzado, normalizarEmailAlias } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
 import {
   cierreMes,
@@ -238,6 +239,7 @@ export default function App() {
         calidadRows,
         ajustesRows,
         tier2DailyRows,
+        fieldmotionDailyRows,
         ttaiContributors,
         ttaiRejected,
         pagoOverrides,
@@ -264,6 +266,10 @@ export default function App() {
         }),
         fetchTier2DailyPodio(diasTier2).catch((_err) => {
           console.warn("[podio] Tier 2 daily no disponible:", _err);
+          return [] as PodioDiaRow[];
+        }),
+        fetchFieldmotionDailyPodio(diasTier2).catch((_err) => {
+          console.warn("[podio] FieldMotion daily no disponible:", _err);
           return [] as PodioDiaRow[];
         }),
         fetchTtapiContributorsFromSupabase().catch((_err) => {
@@ -389,8 +395,52 @@ export default function App() {
         tier2DailyMapped.push({ ...r, nombre: podioName });
       }
 
+      // FieldMotion (MCP): misma atribución por correo, con fallback a la
+      // normalización Gmail (+alias): villegas140577+torin@gmail.com cruza
+      // con villegas140577@gmail.com del roster. Solo se usa el alias flojo
+      // cuando no hay match exacto y no es ambiguo entre dos fichas.
+      const emailToNameLoose = new Map<string, string>();
+      const emailLooseConflict = new Set<string>();
+      for (const [email, nombre] of emailToName) {
+        const alias = normalizarEmailAlias(email);
+        if (!alias || alias === email) continue;
+        const previo = emailToNameLoose.get(alias);
+        if (previo && previo !== nombre) {
+          emailLooseConflict.add(alias);
+        } else {
+          emailToNameLoose.set(alias, nombre);
+        }
+      }
+      for (const alias of emailLooseConflict) emailToNameLoose.delete(alias);
+
+      const fieldmotionDailyMapped: PodioDiaRow[] = [];
+      const fmDiaVistos = new Set<string>();
+      const fmSinRoster = new Set<string>();
+      for (const r of fieldmotionDailyRows) {
+        const emailKey = String(r.email || "").trim().toLowerCase();
+        if (!emailKey) continue;
+        const podioName =
+          emailToName.get(emailKey) ||
+          emailToNameLoose.get(normalizarEmailAlias(emailKey));
+        if (!podioName) {
+          if (r.horas_del_dia > 0 && !fmSinRoster.has(emailKey)) {
+            fmSinRoster.add(emailKey);
+            console.warn(
+              `[podio] FieldMotion sin roster: ${emailKey} (${r.nombre}). Horas no atribuidas para evitar duplicados.`
+            );
+          }
+          continue;
+        }
+        const claveDia = `${emailKey}|${r.fecha}`;
+        if (fmDiaVistos.has(claveDia)) continue;
+        fmDiaVistos.add(claveDia);
+        fieldmotionDailyMapped.push({ ...r, nombre: podioName });
+      }
+
       // Mezcla Tier 1 + Tier 2 diario. Las filas Tier 2 SOLO existen para
       // miembros con email (el resto no tendra dato en equipo_tier2_daily).
+      // FieldMotion NO entra aquí: su grilla diaria/racha/EoD sigue siendo la
+      // de EmpowerLink+Tier 2; sus horas aprobadas se suman aparte al mes.
       const allDailyRows = [...dailyRows, ...tier2DailyMapped];
 
       // Horas de Tier 1 del mes corriente por agente (desde dailyRows, filas
@@ -423,6 +473,15 @@ export default function App() {
         const aprobadas = Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
         const clave = normalizarNombre(r.nombre);
         horasTier2ApiMap.set(clave, (horasTier2ApiMap.get(clave) ?? 0) + aprobadas);
+      }
+
+      // Horas APROBADAS FieldMotion (MCP) DENTRO del mes corriente.
+      const horasFieldmotionMap = new Map<string, number>();
+      for (const r of fieldmotionDailyMapped) {
+        if (!String(r.fecha).startsWith(mesCorrente)) continue;
+        const aprobadas = Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+        const clave = normalizarNombre(r.nombre);
+        horasFieldmotionMap.set(clave, (horasFieldmotionMap.get(clave) ?? 0) + aprobadas);
       }
 
       // Los placeholders "Asesor Comercial NNN" no aparecen en el podio.
@@ -480,6 +539,7 @@ export default function App() {
         pagoOverride: pagoOverrides.get(normalizarNombre(m.nombre)) ?? null,
         horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
         horasTier2Api: horasTier2ApiMap.get(normalizarNombre(m.nombre)) ?? 0,
+        horasFieldmotion: horasFieldmotionMap.get(normalizarNombre(m.nombre)) ?? 0,
         diasMes: diasMesMap.get(m.nombre) ?? [],
       }));
 
@@ -525,6 +585,23 @@ export default function App() {
         porNombre.set(clave, previo);
       }
 
+      // Aprobadas FieldMotion (MCP) por (mes, persona) para el cierre de tier.
+      const fieldmotionPorMes = new Map<string, Map<string, { filas: number; horas: number }>>();
+      for (const r of fieldmotionDailyMapped) {
+        const mes = String(r.fecha || "").slice(0, 7);
+        if (!mes) continue;
+        let porNombre = fieldmotionPorMes.get(mes);
+        if (!porNombre) {
+          porNombre = new Map();
+          fieldmotionPorMes.set(mes, porNombre);
+        }
+        const clave = normalizarNombre(r.nombre);
+        const previo = porNombre.get(clave) ?? { filas: 0, horas: 0 };
+        previo.filas += 1;
+        previo.horas += Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+        porNombre.set(clave, previo);
+      }
+
       const filasMesPorMes = new Map<string, Map<string, PodioMesRow>>([
         [mesM1, idxMesPorNombre(mesRowsM1)],
         [mesM2, idxMesPorNombre(mesRowsM2)],
@@ -544,14 +621,18 @@ export default function App() {
         const ajustesMes = ajustesPorMes.get(mes) ?? new Map<string, AjusteManual>();
         const ttaiMes =
           ttaiPorMes.get(mes) ?? new Map<string, { filas: number; horas: number }>();
+        const fmMes =
+          fieldmotionPorMes.get(mes) ?? new Map<string, { filas: number; horas: number }>();
         const claves = new Set<string>([
           ...filasMes.keys(),
           ...ajustesMes.keys(),
           ...ttaiMes.keys(),
+          ...fmMes.keys(),
         ]);
         for (const clave of claves) {
           const fila = filasMes.get(clave);
           const tt = ttaiMes.get(clave);
+          const fm = fmMes.get(clave);
           const aj = ajustesMes.get(clave);
           const ajusteEnDolares = aj != null && (aj.ajuste_manual_dolares ?? 0) > 0;
           porNombre.set(
@@ -561,6 +642,8 @@ export default function App() {
               horasAprobadasMes: fila?.horas_aprobadas_mes ?? null,
               ttaiFilas: tt?.filas ?? 0,
               ttaiHoras: tt?.horas ?? 0,
+              fieldmotionFilas: fm?.filas ?? 0,
+              fieldmotionHoras: fm?.horas ?? 0,
               hayAjuste: aj != null,
               ajusteHoras:
                 aj != null && !ajusteEnDolares ? (aj.ajuste_manual_monto ?? 0) : 0,

@@ -71,6 +71,8 @@ export function getHorasMes(
         horasTier1?: number;
         /** Horas diarias Tier 2 del API (equipo_tier2_daily) sumadas del mes corriente. */
         horasTier2Api?: number;
+        /** Horas aprobadas FieldMotion del mes corriente (equipo_fieldmotion). */
+        horasFieldmotion?: number;
         /** Ajuste manual del mes en horas (positivo o negativo). */
         ajusteManual?: AjusteManual | null;
         racha?:
@@ -91,6 +93,12 @@ export function getHorasMes(
   // (llamadas viejas sin el campo), se asume igual al efectivo.
   const tierHoras = member.tierBase ?? member.tier;
 
+  // Fuentes de horas: cualquier agente puede tener horas en cualquiera de las
+  // tres fuentes (EmpowerLink/Tier 1, TTAI/equipo_tier2_daily y
+  // FieldMotion/equipo_fieldmotion) y se SUMAN.
+  const ttaiHoras = member.horasTier2Api ?? 0;
+  const fieldmotionHoras = member.horasFieldmotion ?? 0;
+
   if (tierHoras === 2) {
     // APROBADAS DEL MES (EmpowerLink) desde get_podio_mes.horas_aprobadas_mes.
     // Solo lo aprobado DENTRO del mes. Sin fila del mes = 0: no se arrastra el
@@ -105,7 +113,6 @@ export function getHorasMes(
     // horasTier2Api). Antes aquí se usaba `ttapi.accepted_hours`, que es un
     // acumulado histórico que NO se reinicia al cambiar de mes: al empezar
     // diciembre mostraba las ~46h de noviembre de Richard.
-    const ttaiHoras = member.horasTier2Api ?? 0;
     const ajuste = member.ajusteManual;
     // Si el ajuste esta expresado en dolares (ajuste_manual_dolares > 0) no se
     // suma a las horas: se paga tal cual en getPago(). Solo las ajustes en
@@ -113,16 +120,19 @@ export function getHorasMes(
     const ajusteEsDolares = ajuste?.ajuste_manual_dolares != null && ajuste.ajuste_manual_dolares > 0;
     const ajusteHoras = ajusteEsDolares ? 0 : (ajuste?.ajuste_manual_monto ?? 0);
 
-    return horasAprobadasMes + ttaiHoras + ajusteHoras;
+    return horasAprobadasMes + ttaiHoras + fieldmotionHoras + ajusteHoras;
   }
 
   // TIER 1: el podio cuenta HORAS APROBADAS del mes (no producción). Si la RPC
   // del mes no trae el desglose aprobado, se usa 0: así el contador arranca en
   // 0 cada mes y crece solo cuando EmpowerLink aprueba horas.
-  if (member.racha && member.racha.mesConDatos) {
-    return member.racha.horasMesAprobadas ?? 0;
-  }
-  return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+  // Se suman TTAI y FieldMotion del mes (cualquier agente puede tener horas en
+  // cualquiera de las tres fuentes). El ajuste manual en horas lo suma getPago.
+  const horasEmpower =
+    member.racha && member.racha.mesConDatos
+      ? (member.racha.horasMesAprobadas ?? 0)
+      : getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+  return horasEmpower + ttaiHoras + fieldmotionHoras;
 }
 
 /**

@@ -13,6 +13,7 @@ interface IngresoBreakdownProps {
   ajusteManual: AjusteManual | null;
   tier: MemberTier;
   nombre: string;
+  horasFieldmotion?: number;
 }
 
 function Row({
@@ -59,6 +60,7 @@ export default function IngresoBreakdown({
   ajusteManual,
   tier,
   nombre,
+  horasFieldmotion = 0,
 }: IngresoBreakdownProps) {
   useEffect(() => {
     if (!open) return;
@@ -142,6 +144,16 @@ export default function IngresoBreakdown({
               label="Horas excedentes"
               sub={`${pago.horasExcedente.toFixed(1)} h a ${fmt(pago.tarifaExcedente)}/h`}
               value={fmt(pago.pagoExcedente)}
+            />
+          )}
+
+          {horasFieldmotion > 0 && (
+            <Row
+              icon={<Clock3 className="w-3.5 h-3.5" />}
+              label="Horas FieldMotion (MCP)"
+              sub={`${horasFieldmotion.toFixed(2)} h aprobadas · ya incluidas en las horas del mes`}
+              value={`+${horasFieldmotion.toFixed(2)} h`}
+              tone="muted"
             />
           )}
 

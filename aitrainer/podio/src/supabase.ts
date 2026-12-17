@@ -432,6 +432,64 @@ function numRow(v: unknown): number {
 }
 
 /**
+ * Snapshots diarios FieldMotion desde public.equipo_fieldmotion (RPC
+ * get_podio_fieldmotion_daily). La Edge Function `fieldmotion-sync` la
+ * alimenta cada hora leyendo el MCP admin de FieldMotion (solo lectura).
+ *
+ * `approved_hours` es la suma de duraciones de grabaciones aprobadas del dia
+ * (zona America/Caracas) y es la que se suma/paga en el Podio junto a
+ * EmpowerLink y TTAI. `pending_hours` se mapea a qc_efectivo.
+ */
+export const fetchFieldmotionDailyPodio = async (
+  dias = 90
+): Promise<PodioDiaRow[]> => {
+  if (!supabase) return [];
+
+  try {
+    const { data, error } = await supabase.rpc("get_podio_fieldmotion_daily", { p_dias: dias });
+    if (error) {
+      console.warn("[podio] get_podio_fieldmotion_daily no disponible:", error.message);
+      return [];
+    }
+    const raw = desempaquetarRpc<Record<string, unknown>>(data, "get_podio_fieldmotion_daily");
+    const vistos = new Set<string>();
+    const salida: PodioDiaRow[] = [];
+    for (const r of raw) {
+      const fecha = String(r.fecha || "").slice(0, 10);
+      const email = String(r.email || "").trim().toLowerCase();
+      if (email && fecha) {
+        const clave = `${email}|${fecha}`;
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+      }
+      const approved = numRow(r.approved_hours);
+      const pending = numRow(r.pending_hours);
+      salida.push({
+        nombre: String(r.nombre || ""),
+        email: email || null,
+        fecha,
+        horas_del_dia: approved,
+        qc_efectivo: pending,
+        qc_ultima_fecha: null,
+        horas_aprobadas_dia: approved,
+        ventana_14d_calculada: null,
+        dias_produccion_14d: null,
+        mediana_activa_dia: null,
+        mediana_equipo_dia: null,
+        total_equipo_dia: null,
+        rank_dia: null,
+        es_provisional: false,
+        fuente: "fieldmotion" as PodioDiaRow["fuente"],
+      });
+    }
+    return salida;
+  } catch (e) {
+    console.warn("[podio] no se pudieron cargar las horas diarias FieldMotion:", e);
+    return [];
+  }
+};
+
+/**
  * Roster de Train Them AI leido desde public.ttai_contributors (RPC
  * get_podio_ttai_contributors). Lo alimenta la Edge Function `tier2-partner`
  * cada hora (GitHub Action + cron de Supabase).

@@ -249,7 +249,10 @@ export function getPago(
         | "tier2_horas_aprobadas"
         | "horasTier1"
         | "pagoOverride"
-      >
+      > & {
+        horasTier2Api?: number;
+        horasFieldmotion?: number;
+      }
     | null
     | undefined,
   periodo?: string | null

@@ -96,6 +96,23 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
  * tier 2 desde RPC (o cuyo match por email/nombre falla). Se fuerza el badge y
  * la lógica de tarifa Tier 2 por nombre normalizado.
  */
+/**
+ * Normaliza un email para cruzarlo con el roster de FieldMotion:
+ * Gmail/Googlemail ignoran el sufijo +alias (villegas140577+torin@gmail.com
+ * equivale a villegas140577@gmail.com). El resto se deja tal cual en minusculas.
+ */
+export function normalizarEmailAlias(email: string | null | undefined): string {
+  const raw = String(email || "").trim().toLowerCase();
+  const at = raw.lastIndexOf("@");
+  if (at <= 0) return raw;
+  const local = raw.slice(0, at);
+  const domain = raw.slice(at + 1);
+  if (domain === "gmail.com" || domain === "googlemail.com") {
+    return `${local.split("+")[0]}@gmail.com`;
+  }
+  return raw;
+}
+
 export function esTier2Forzado(nombre: string): boolean {
   const n = normalizarNombre(nombre);
   return (

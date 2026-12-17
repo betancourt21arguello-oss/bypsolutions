@@ -608,6 +608,7 @@ export default function AgentProgressHero({
           ajusteManual={ajusteManual}
           tier={tier}
           nombre={member.nombre}
+          horasFieldmotion={member.horasFieldmotion ?? 0}
         />
       )}
     </motion.div>

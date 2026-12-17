@@ -83,9 +83,15 @@ export interface EquipoMember {
    * filtradas por nombre y mes. Es la fuente de las horas Tier 2 que definen
    * la tarifa/tramo (ver getHorasMes en utils/horas.ts). equipo_empowerlink es
    * la fuente principal (horasTier1) y el API la complementa (horasTier2Api).
-   * Solo para miembros Tier 2.
    */
   horasTier2Api?: number;
+
+  /**
+   * Horas APROBADAS FieldMotion del mes corriente (equipo_fieldmotion via MCP).
+   * Se adjunta en App.tsx por nombre. Se suman a las horas pagables de
+   * cualquier agente, igual que las de EmpowerLink (Tier 1) y TTAI (Tier 2).
+   */
+  horasFieldmotion?: number;
 
   /**
    * Días del mes corriente separados por fuente (Tier 1 vs Tier 2). Es la base
@@ -271,9 +277,9 @@ export interface PodioDiaRow {
   /** 'YYYY-MM-DD' */
   fecha: string;
   horas_del_dia: number;
-  /** Origen de la fila: 'tier_1' (equipo_empowerlink / daily_podio) o 'tier_2' (equipo_tier2_daily).
-   * Esencial para miembros fusionados: su racha debe medirse solo sobre filas Tier 1. */
-  fuente?: 'tier_1' | 'tier_2';
+  /** Origen de la fila: 'tier_1' (equipo_empowerlink / daily_podio), 'tier_2' (equipo_tier2_daily)
+   * o 'fieldmotion' (equipo_fieldmotion via MCP). */
+  fuente?: 'tier_1' | 'tier_2' | 'fieldmotion';
   /** QC de ese día, ya resuelto (derivado de la RPC o del snapshot). */
   qc_efectivo: number;
   /** Último día con QC reportado para este agente (en toda la serie). */

@@ -68,8 +68,8 @@ interface DiaDaily {
   /** QC pendiente de ese día. */
   qc: number;
   esProvisional: boolean;
-  /** Origen: 'tier_1' (equipo_empowerlink) o 'tier_2' (equipo_tier2_daily). */
-  fuente?: 'tier_1' | 'tier_2';
+  /** Origen: 'tier_1' (equipo_empowerlink), 'tier_2' (equipo_tier2_daily) o 'fieldmotion'. */
+  fuente?: 'tier_1' | 'tier_2' | 'fieldmotion';
   /**
    * Horas APROBADAS del día, cuando la fila viene verificada contra la RPC.
    * null en las filas anteriores al backfill: ahí el QC sigue saliendo del
