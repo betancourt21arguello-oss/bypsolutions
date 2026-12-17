@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Registro de contribuyentes</title>
+  <link rel="stylesheet" href="/aitrainer/onboarding/assets/onboarding.css">
+</head>
+<body data-base="/aitrainer/onboarding">
+  <main class="wrap">
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">B</div>
+      <div>
+        <strong>ByP Solutions</strong>
+        <span>Registro de contribuyentes</span>
+      </div>
+    </header>
+
+    <section class="card" id="view-form">
+      <h1>Regístrate</h1>
+      <p class="lead">Completa tus datos y verifica tu correo electrónico. Te enviaremos un código de 6 dígitos.</p>
+      <div class="banner" id="error-form" role="alert" hidden></div>
+      <form id="form-start" novalidate>
+        <label class="field">
+          <span>Nombre completo <em>(opcional)</em></span>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="120" placeholder="Tu nombre">
+        </label>
+        <label class="field">
+          <span>Correo electrónico</span>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="tucorreo@ejemplo.com" required>
+        </label>
+        <label class="check">
+          <input id="accept" type="checkbox" required>
+          <span>Acepto participar como contribuyente y que mis datos sean usados para gestionar mi registro en el programa.</span>
+        </label>
+        <button class="btn" id="btn-start" type="submit">Continuar</button>
+      </form>
+    </section>
+
+    <section class="card" id="view-code" hidden>
+      <button class="link" id="btn-back" type="button">← Usar otro correo</button>
+      <h1>Revisa tu correo</h1>
+      <p class="lead">Enviamos un código de 6 dígitos a <strong id="email-shown"></strong>. Escríbelo aquí para completar tu registro.</p>
+      <div class="banner" id="error-code" role="alert" hidden></div>
+      <form id="form-code" novalidate>
+        <label class="field">
+          <span>Código de verificación</span>
+          <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>
+        </label>
+        <button class="btn" id="btn-verify" type="submit">Verificar código</button>
+      </form>
+      <p class="hint">Revisa Spam o Promociones si el correo no aparece en tu bandeja principal.</p>
+    </section>
+
+    <section class="card" id="view-done" hidden>
+      <div class="ok" aria-hidden="true">✓</div>
+      <h1>¡Registro completado!</h1>
+      <p class="lead">Tu correo <strong id="done-email"></strong> quedó registrado correctamente. Te contactaremos pronto con los siguientes pasos.</p>
+    </section>
+
+    <footer class="foot">© <span id="year"></span> ByP Solutions</footer>
+  </main>
+  <script src="/aitrainer/onboarding/assets/onboarding.js" defer></script>
+</body>
+</html>

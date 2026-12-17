@@ -50,7 +50,7 @@ vuelve a empezar.
 ## Instalación (sin Docker)
 
 ```bash
-cd aitrainer/fieldmotion-onboarding
+cd aitrainer/onboarding
 npm install
 npx playwright install chromium --with-deps   # instala Chromium y dependencias del sistema
 sudo apt-get install -y xvfb                  # si no lo tienes
@@ -75,6 +75,63 @@ docker run -d --name fm-onboarding --restart unless-stopped \
 ```
 
 La imagen oficial de Playwright ya trae Chromium y Xvfb; el `CMD` arranca con `xvfb-run`.
+
+## Producción en Cloudflare Pages (`bypsolutionsbpo.com/aitrainer/onboarding`)
+
+La URL de producción es **`https://bypsolutionsbpo.com/aitrainer/onboarding`**
+(Cloudflare redirige `http://` a `https://`).
+
+> **Importante:** Cloudflare Pages/Workers no puede ejecutar Playwright/Chromium
+> (no hay procesos ni Xvfb en el runtime de Functions). Por eso el backend Node
+> de esta carpeta debe correr en un servidor aparte (VPS/Docker, con salida a
+> internet desde Venezuela o `FM_PROXY`), y Cloudflare lo expone por detrás del
+> mismo dominio con una Pages Function de proxy.
+
+Piezas en el monorepo:
+
+- `aitrainer/onboarding/` — código del backend Node (este proyecto).
+- `scripts/build-onboarding-pages.mjs` — genera el formulario estático en
+  `dist/aitrainer/onboarding/` (`index.html` + `assets/onboarding.{css,js}` +
+  `assets/admin.css`). Se ejecuta con `npm run build:onboarding` y forma parte
+  de `npm run build`.
+- `functions/aitrainer/onboarding/[[path]].js` — Pages Function que reenvía
+  `/aitrainer/onboarding/api/*`, `/aitrainer/onboarding/admin`,
+  `/aitrainer/onboarding/admin/*` y `/aitrainer/onboarding/healthz` al backend
+  Node definido en la variable de entorno del proyecto Pages
+  `ONBOARDING_BACKEND_URL` (ej. `https://onboarding-api.bypsolutionsbpo.com`).
+  El navegador sigue hablando solo con `bypsolutionsbpo.com`; nunca ve FieldMotion.
+- `public/_routes.json`, `public/_redirects`, `public/_headers` — enrutan la
+  Function y aplican CSP/no-store al formulario.
+
+Pasos de despliegue:
+
+```bash
+# 1) Backend Node en un servidor con Docker (ver Dockerfile de esta carpeta):
+#    - BASE_PATH=/aitrainer/onboarding
+#    - WORKSPACE_TOKEN=<token de tu enlace #workspace=...>
+#    - ADMIN_USER / ADMIN_PASS
+#    - GEO_LAT/GEO_LON (Caracas) y, si el servidor no está en Venezuela, FM_PROXY
+#    - TRUST_PROXY=1
+#    Expónlo por HTTPS en un subdominio propio (ej. onboarding-api.bypsolutionsbpo.com)
+
+# 2) Configurar el destino del proxy en el proyecto Pages "byp-solutions":
+npx wrangler pages secret put ONBOARDING_BACKEND_URL --project-name byp-solutions
+#    valor: https://onboarding-api.bypsolutionsbpo.com
+
+# 3) Compilar el estatico (si no corriste el build completo) y desplegar:
+npm run build:onboarding      # o: npm run build
+npm run deploy:pages          # requiere CLOUDFLARE_API_TOKEN en el entorno/.env
+
+# 4) Verificar:
+curl -I https://bypsolutionsbpo.com/aitrainer/onboarding
+curl https://bypsolutionsbpo.com/aitrainer/onboarding/healthz
+```
+
+El panel admin queda en
+`https://bypsolutionsbpo.com/aitrainer/onboarding/admin` (la Function lo
+proxea al backend, que exige Basic Auth con `ADMIN_USER`/`ADMIN_PASS`).
+
+### Alternativa: todo en tu propio servidor (nginx)
 
 ## Publicarlo en tu dominio (nginx)
 

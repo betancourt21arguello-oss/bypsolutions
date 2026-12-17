@@ -152,6 +152,18 @@
 /qa-form/styles.css /qa-form/styles.css 200
 /qa-form/* /qa-form/:splat 200
 
+# ---------- AITRAINER ONBOARDING (formulario + Pages Function proxy) ----------
+# Estatico: /aitrainer/onboarding/ (dist/aitrainer/onboarding/)
+# Dinamico: api / admin / healthz -> Function que reenvia al backend Node
+# (ONBOARDING_BACKEND_URL). Debe ir ANTES del catch-all /aitrainer/*.
+/aitrainer/onboarding /aitrainer/onboarding/ 301
+/aitrainer/onboarding/ /aitrainer/onboarding/ 200
+/aitrainer/onboarding/assets/* /aitrainer/onboarding/assets/:splat 200
+/aitrainer/onboarding/api/* /aitrainer/onboarding/api/:splat 200
+/aitrainer/onboarding/admin /aitrainer/onboarding/admin 200
+/aitrainer/onboarding/admin/* /aitrainer/onboarding/admin/:splat 200
+/aitrainer/onboarding/healthz /aitrainer/onboarding/healthz 200
+
 # ---------- AITRAINER EOD · API (Pages Function) ----------
 # Debe ir ANTES del catch-all /aitrainer/*; si no, el POST al checkin cae en el
 # servidor estatico y devuelve 405 Method Not Allowed.
