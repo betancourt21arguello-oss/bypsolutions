@@ -72,7 +72,7 @@
 # Onboarding de Contributors (aitrainer/onboarding)
 # ---------------------------------------------------------------------------
 # Formulario propio: solo recursos de este origen, sin cookies ni terceros.
-# api/admin/healthz los atiende la Pages Function (proxy al backend Node).
+# /aitrainer/onboarding/api/* lo atiende la Pages Function interna.
 /aitrainer/onboarding
   Cache-Control: no-store
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'

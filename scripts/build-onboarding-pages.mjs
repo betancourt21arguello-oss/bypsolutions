@@ -1,10 +1,9 @@
 // Genera el formulario estático de /aitrainer/onboarding/ dentro de dist/ para
 // que Cloudflare Pages lo publique en https://bypsolutionsbpo.com/aitrainer/onboarding
 //
-// El backend (Playwright + Chromium) NO corre en Cloudflare Pages Functions:
-// vive en un servidor Node aparte y la Function
-// functions/aitrainer/onboarding/[[path]].js hace de proxy /api, /admin y /healthz
-// usando la variable de entorno ONBOARDING_BACKEND_URL del proyecto Pages.
+// Todo el flujo es frontend. Las llamadas a /api/config, /api/pre-registro y
+// /api/confirmacion las atiende la Pages Function
+// functions/aitrainer/onboarding/[[path]].js (stub interno, sin servicios externos).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +20,7 @@ const html = fs
   .replaceAll("%%BASE%%", BASE);
 fs.writeFileSync(path.join(out, "index.html"), html, "utf8");
 
-for (const file of ["onboarding.css", "onboarding.js", "admin.css"]) {
+for (const file of ["onboarding.css", "onboarding.js"]) {
   fs.copyFileSync(path.join(src, "public", file), path.join(out, "assets", file));
 }
 

@@ -5,35 +5,42 @@
   const $ = (id) => document.getElementById(id);
 
   const views = {
-    form: $('view-form'),
-    code: $('view-code'),
-    location: $('view-location'),
-    done: $('view-done'),
+    step1: $('view-step1'),
+    step2: $('view-step2'),
+    step34: $('view-step34'),
   };
 
   const els = {
-    formStart: $('form-start'),
-    formCode: $('form-code'),
-    name: $('name'),
+    formPre: $('form-pre-registro'),
+    nombre: $('nombre'),
     email: $('email'),
-    accept: $('accept'),
-    code: $('code'),
-    btnStart: $('btn-start'),
-    btnVerify: $('btn-verify'),
-    btnBack: $('btn-back'),
-    btnLocation: $('btn-location'),
-    btnLocationFallback: $('btn-location-fallback'),
-    btnClose: $('btn-close'),
-    errorForm: $('error-form'),
-    errorCode: $('error-code'),
-    errorLocation: $('error-location'),
-    emailShown: $('email-shown'),
-    locationEmail: $('location-email'),
-    doneEmail: $('done-email'),
+    ciudad: $('ciudad'),
+    pais: $('pais'),
+    telefono: $('telefono'),
+    acepta: $('acepta'),
+    btnStep1: $('btn-step1'),
+    btnBackStep1: $('btn-back-step1'),
+    btnStep2: $('btn-step2'),
+    errorStep1: $('error-step1'),
+    errorLink: $('error-link'),
+    errorConfirm: $('error-confirm'),
+    checkEmail: $('check-email'),
+    inviteEmail: $('invite-email'),
+    inviteLink: $('invite-link'),
+    btnConfirm: $('btn-confirm'),
+    confirmDone: $('confirm-done'),
+    confirmHint: $('confirm-hint'),
     year: $('year'),
   };
 
-  let session = null; // { sessionId, email } kept only in memory
+  const state = {
+    inviteUrl: '',
+    preRegistro: null,
+    confirmado: false,
+  };
+
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const PHONE_RE = /^[+\d][\d\s().-]{5,24}$/;
 
   if (els.year) els.year.textContent = String(new Date().getFullYear());
 
@@ -56,6 +63,10 @@
     button.textContent = busy ? busyText : normalText;
   }
 
+  function clean(value, max) {
+    return String(value || '').trim().slice(0, max);
+  }
+
   async function postJson(path, payload) {
     const res = await fetch(`${base}${path}`, {
       method: 'POST',
@@ -74,201 +85,157 @@
     if (!res.ok || !data || data.ok === false) {
       const err = new Error((data && data.message) || 'Ocurrió un error. Intenta de nuevo.');
       err.code = data && data.code;
+      err.errors = data && data.errors;
       throw err;
     }
     return data;
   }
 
-  function normalizeEmail(value) {
-    return String(value || '').trim().toLowerCase();
-  }
-
-  function handleSessionExpired(err, errorEl) {
-    if (err && err.code === 'session_expired') {
-      session = null;
-      setError(errorEl, err.message);
-      setTimeout(() => show('form'), 1300);
-      return true;
-    }
-    return false;
-  }
-
-  function finishSuccess(email) {
-    els.doneEmail.textContent = email || (session && session.email) || '';
-    session = null;
-    show('done');
+  function applyInviteLink() {
+    let validUrl = '';
     try {
-      if (window.opener && !window.opener.closed) {
-        window.opener.postMessage({ type: 'byp-onboarding-complete', email }, '*');
-      }
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'byp-onboarding-complete', email }, '*');
+      if (state.inviteUrl) {
+        const parsed = new URL(state.inviteUrl);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') validUrl = parsed.href;
       }
     } catch (_) {
-      /* ignore */
+      validUrl = '';
     }
-    // Close the popup automatically when opened with window.open().
-    if (window.opener) {
-      setTimeout(() => {
-        try {
-          window.close();
-        } catch (_) {
-          /* ignore */
-        }
-      }, 1800);
+
+    if (validUrl) {
+      els.inviteLink.href = validUrl;
+      els.inviteLink.removeAttribute('aria-disabled');
+      setError(els.errorLink, '');
+    } else {
+      els.inviteLink.removeAttribute('href');
+      els.inviteLink.setAttribute('aria-disabled', 'true');
+      setError(
+        els.errorLink,
+        'El enlace de vinculación aún no está disponible. Contacta al equipo de ByP Solutions BPO.'
+      );
     }
   }
 
-  els.formStart.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    setError(els.errorForm, '');
-
-    const email = normalizeEmail(els.email.value);
-    const name = els.name.value.trim();
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-      setError(els.errorForm, 'Escribe un correo electrónico válido.');
-      els.email.focus();
-      return;
-    }
-    if (!els.accept.checked) {
-      setError(els.errorForm, 'Debes aceptar los términos para continuar.');
-      return;
-    }
-
-    setBusy(els.btnStart, true, 'Enviando…', 'Enviar código de verificación');
+  async function loadConfig() {
     try {
-      const data = await postJson('/api/start', { email, name });
-      session = { sessionId: data.sessionId, email };
-      els.emailShown.textContent = email;
-      els.code.value = '';
-      setError(els.errorCode, '');
-      setError(els.errorLocation, '');
-      show('code');
-      els.code.focus();
-    } catch (err) {
-      setError(els.errorForm, err.message);
-    } finally {
-      setBusy(els.btnStart, false, 'Enviando…', 'Enviar código de verificación');
-    }
-  });
-
-  els.formCode.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    setError(els.errorCode, '');
-
-    if (!session) {
-      setError(els.errorCode, 'La sesión expiró. Vuelve a empezar.');
-      show('form');
-      return;
-    }
-
-    const code = els.code.value.replace(/\D/g, '');
-    if (!/^\d{6}$/.test(code)) {
-      setError(els.errorCode, 'El código debe tener 6 dígitos.');
-      els.code.focus();
-      return;
-    }
-
-    setBusy(els.btnVerify, true, 'Verificando…', 'Verificar código');
-    try {
-      const data = await postJson('/api/verify', { sessionId: session.sessionId, code });
-      if (data.next === 'location') {
-        els.locationEmail.textContent = session.email;
-        setError(els.errorLocation, '');
-        show('location');
-      } else {
-        finishSuccess(data.email || session.email);
+      const res = await fetch(`${base}/api/config`, {
+        credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+      });
+      const data = await res.json();
+      if (res.ok && data && data.ok && typeof data.inviteUrl === 'string') {
+        state.inviteUrl = data.inviteUrl;
       }
-    } catch (err) {
-      if (handleSessionExpired(err, els.errorCode)) return;
-      setError(els.errorCode, err.message);
-    } finally {
-      setBusy(els.btnVerify, false, 'Verificando…', 'Verificar código');
+    } catch (_) {
+      state.inviteUrl = '';
     }
-  });
-
-  async function submitLocation(coords) {
-    if (!session) {
-      setError(els.errorLocation, 'La sesión expiró. Vuelve a empezar.');
-      show('form');
-      return;
-    }
-    const payload = { sessionId: session.sessionId };
-    if (coords) {
-      payload.latitude = coords.latitude;
-      payload.longitude = coords.longitude;
-      payload.accuracy = coords.accuracy;
-    }
-    setError(els.errorLocation, '');
-    setBusy(els.btnLocation, true, 'Vinculando…', 'Permitir ubicación y vincular');
-    if (els.btnLocationFallback) els.btnLocationFallback.disabled = true;
-    try {
-      const data = await postJson('/api/location', payload);
-      finishSuccess(data.email || session.email);
-    } catch (err) {
-      if (handleSessionExpired(err, els.errorLocation)) return;
-      setError(els.errorLocation, err.message);
-    } finally {
-      setBusy(els.btnLocation, false, 'Vinculando…', 'Permitir ubicación y vincular');
-      if (els.btnLocationFallback) els.btnLocationFallback.disabled = false;
-    }
+    applyInviteLink();
   }
 
-  els.btnLocation.addEventListener('click', () => {
-    if (!session) {
-      setError(els.errorLocation, 'La sesión expiró. Vuelve a empezar.');
-      show('form');
-      return;
+  els.inviteLink.addEventListener('click', (event) => {
+    if (els.inviteLink.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+      setError(
+        els.errorLink,
+        'El enlace de vinculación aún no está disponible. Contacta al equipo de ByP Solutions BPO.'
+      );
     }
-    if (!navigator.geolocation) {
-      setError(els.errorLocation, 'Tu navegador no permite obtener la ubicación. Usa la opción de Venezuela.');
-      return;
-    }
-    setError(els.errorLocation, '');
-    setBusy(els.btnLocation, true, 'Obteniendo ubicación…', 'Permitir ubicación y vincular');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        submitLocation({
-          latitude: pos.coords.latitude,
-          longitude: pos.coords.longitude,
-          accuracy: pos.coords.accuracy,
-        });
-      },
-      (geoErr) => {
-        setBusy(els.btnLocation, false, 'Obteniendo ubicación…', 'Permitir ubicación y vincular');
-        const msg =
-          geoErr && geoErr.code === 1
-            ? 'Permiso de ubicación denegado. Actívalo en el navegador o usa la opción de Venezuela.'
-            : 'No se pudo obtener tu ubicación. Intenta de nuevo o usa la opción de Venezuela.';
-        setError(els.errorLocation, msg);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
   });
 
-  els.btnLocationFallback.addEventListener('click', () => {
-    submitLocation(null);
-  });
+  els.formPre.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    setError(els.errorStep1, '');
 
-  els.btnClose.addEventListener('click', () => {
+    const nombre = clean(els.nombre.value, 120);
+    const email = clean(els.email.value, 254).toLowerCase();
+    const ciudad = clean(els.ciudad.value, 100);
+    const pais = clean(els.pais.value, 80);
+    const telefono = clean(els.telefono.value, 40);
+    const acepta = els.acepta.checked === true;
+
+    if (nombre.length < 2) return setError(els.errorStep1, 'Escribe tu nombre completo.');
+    if (!EMAIL_RE.test(email)) return setError(els.errorStep1, 'Escribe un correo electrónico válido.');
+    if (ciudad.length < 2) return setError(els.errorStep1, 'Escribe tu ciudad.');
+    if (pais.length < 2) return setError(els.errorStep1, 'Escribe tu país.');
+    if (!PHONE_RE.test(telefono)) return setError(els.errorStep1, 'Escribe un teléfono de contacto válido.');
+    if (!acepta) {
+      return setError(els.errorStep1, 'Debes confirmar que eres mayor de 18 años y participas voluntariamente.');
+    }
+
+    setBusy(els.btnStep1, true, 'Guardando…', 'Continuar');
     try {
-      window.close();
-    } catch (_) {
-      /* ignore */
+      const data = await postJson('/api/pre-registro', {
+        nombre,
+        email,
+        ciudad,
+        pais,
+        telefono,
+        acepta_condiciones: acepta,
+      });
+      state.preRegistro = data.registro || { id: '', email };
+      state.confirmado = false;
+
+      els.checkEmail.textContent = email;
+      els.inviteEmail.textContent = email;
+      els.confirmDone.hidden = true;
+      els.confirmHint.hidden = false;
+      els.btnConfirm.disabled = false;
+      setError(els.errorConfirm, '');
+      setError(els.errorLink, '');
+
+      show('step2');
+      applyInviteLink();
+    } catch (err) {
+      setError(els.errorStep1, err.message);
+    } finally {
+      setBusy(els.btnStep1, false, 'Guardando…', 'Continuar');
     }
   });
 
-  els.btnBack.addEventListener('click', () => {
-    session = null;
-    setError(els.errorCode, '');
-    setError(els.errorLocation, '');
-    els.code.value = '';
-    show('form');
-    els.email.focus();
+  els.btnBackStep1.addEventListener('click', () => {
+    setError(els.errorStep1, '');
+    show('step1');
   });
 
-  els.code.addEventListener('input', () => {
-    els.code.value = els.code.value.replace(/\D/g, '').slice(0, 6);
+  els.btnStep2.addEventListener('click', () => {
+    applyInviteLink();
+    show('step34');
   });
+
+  els.btnConfirm.addEventListener('click', async () => {
+    setError(els.errorConfirm, '');
+    if (!state.preRegistro) {
+      setError(els.errorConfirm, 'No encontramos tu pre-registro. Vuelve al paso 1.');
+      return;
+    }
+    if (state.confirmado) return;
+
+    setBusy(els.btnConfirm, true, 'Actualizando…', 'Ya completé mi registro y acepté los términos');
+    try {
+      const data = await postJson('/api/confirmacion', {
+        registroId: state.preRegistro.id,
+        email: state.preRegistro.email,
+      });
+      state.confirmado = true;
+      const record = data.registro || {};
+      const stamp = record.actualizadoEn ? new Date(record.actualizadoEn) : new Date();
+      const stampText = Number.isNaN(stamp.getTime())
+        ? ''
+        : ` el ${stamp.toLocaleString('es-VE', { hour12: false })}`;
+      const message = els.confirmDone.querySelector('p');
+      if (message) {
+        message.textContent = `Tu vinculación quedó marcada como pendiente${stampText}. El equipo de ByP Solutions BPO validará tu registro antes de activar tu cuenta.`;
+      }
+      els.confirmDone.hidden = false;
+      els.confirmHint.hidden = true;
+    } catch (err) {
+      setError(els.errorConfirm, err.message);
+    } finally {
+      els.btnConfirm.disabled = state.confirmado;
+      els.btnConfirm.textContent = 'Ya completé mi registro y acepté los términos';
+    }
+  });
+
+  loadConfig();
 })();
