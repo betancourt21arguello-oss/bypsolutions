@@ -7,6 +7,7 @@
   const views = {
     form: $('view-form'),
     code: $('view-code'),
+    location: $('view-location'),
     done: $('view-done'),
   };
 
@@ -20,9 +21,14 @@
     btnStart: $('btn-start'),
     btnVerify: $('btn-verify'),
     btnBack: $('btn-back'),
+    btnLocation: $('btn-location'),
+    btnLocationFallback: $('btn-location-fallback'),
+    btnClose: $('btn-close'),
     errorForm: $('error-form'),
     errorCode: $('error-code'),
+    errorLocation: $('error-location'),
     emailShown: $('email-shown'),
+    locationEmail: $('location-email'),
     doneEmail: $('done-email'),
     year: $('year'),
   };
@@ -77,6 +83,42 @@
     return String(value || '').trim().toLowerCase();
   }
 
+  function handleSessionExpired(err, errorEl) {
+    if (err && err.code === 'session_expired') {
+      session = null;
+      setError(errorEl, err.message);
+      setTimeout(() => show('form'), 1300);
+      return true;
+    }
+    return false;
+  }
+
+  function finishSuccess(email) {
+    els.doneEmail.textContent = email || (session && session.email) || '';
+    session = null;
+    show('done');
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'byp-onboarding-complete', email }, '*');
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'byp-onboarding-complete', email }, '*');
+      }
+    } catch (_) {
+      /* ignore */
+    }
+    // Close the popup automatically when opened with window.open().
+    if (window.opener) {
+      setTimeout(() => {
+        try {
+          window.close();
+        } catch (_) {
+          /* ignore */
+        }
+      }, 1800);
+    }
+  }
+
   els.formStart.addEventListener('submit', async (event) => {
     event.preventDefault();
     setError(els.errorForm, '');
@@ -94,19 +136,20 @@
       return;
     }
 
-    setBusy(els.btnStart, true, 'Enviando…', 'Continuar');
+    setBusy(els.btnStart, true, 'Enviando…', 'Enviar código de verificación');
     try {
       const data = await postJson('/api/start', { email, name });
       session = { sessionId: data.sessionId, email };
       els.emailShown.textContent = email;
       els.code.value = '';
-      show('code');
       setError(els.errorCode, '');
+      setError(els.errorLocation, '');
+      show('code');
       els.code.focus();
     } catch (err) {
       setError(els.errorForm, err.message);
     } finally {
-      setBusy(els.btnStart, false, 'Enviando…', 'Continuar');
+      setBusy(els.btnStart, false, 'Enviando…', 'Enviar código de verificación');
     }
   });
 
@@ -130,25 +173,96 @@
     setBusy(els.btnVerify, true, 'Verificando…', 'Verificar código');
     try {
       const data = await postJson('/api/verify', { sessionId: session.sessionId, code });
-      els.doneEmail.textContent = data.email || session.email;
-      session = null;
-      show('done');
-    } catch (err) {
-      if (err.code === 'session_expired') {
-        session = null;
-        setError(els.errorCode, err.message);
-        setTimeout(() => show('form'), 1200);
+      if (data.next === 'location') {
+        els.locationEmail.textContent = session.email;
+        setError(els.errorLocation, '');
+        show('location');
       } else {
-        setError(els.errorCode, err.message);
+        finishSuccess(data.email || session.email);
       }
+    } catch (err) {
+      if (handleSessionExpired(err, els.errorCode)) return;
+      setError(els.errorCode, err.message);
     } finally {
       setBusy(els.btnVerify, false, 'Verificando…', 'Verificar código');
+    }
+  });
+
+  async function submitLocation(coords) {
+    if (!session) {
+      setError(els.errorLocation, 'La sesión expiró. Vuelve a empezar.');
+      show('form');
+      return;
+    }
+    const payload = { sessionId: session.sessionId };
+    if (coords) {
+      payload.latitude = coords.latitude;
+      payload.longitude = coords.longitude;
+      payload.accuracy = coords.accuracy;
+    }
+    setError(els.errorLocation, '');
+    setBusy(els.btnLocation, true, 'Vinculando…', 'Permitir ubicación y vincular');
+    if (els.btnLocationFallback) els.btnLocationFallback.disabled = true;
+    try {
+      const data = await postJson('/api/location', payload);
+      finishSuccess(data.email || session.email);
+    } catch (err) {
+      if (handleSessionExpired(err, els.errorLocation)) return;
+      setError(els.errorLocation, err.message);
+    } finally {
+      setBusy(els.btnLocation, false, 'Vinculando…', 'Permitir ubicación y vincular');
+      if (els.btnLocationFallback) els.btnLocationFallback.disabled = false;
+    }
+  }
+
+  els.btnLocation.addEventListener('click', () => {
+    if (!session) {
+      setError(els.errorLocation, 'La sesión expiró. Vuelve a empezar.');
+      show('form');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setError(els.errorLocation, 'Tu navegador no permite obtener la ubicación. Usa la opción de Venezuela.');
+      return;
+    }
+    setError(els.errorLocation, '');
+    setBusy(els.btnLocation, true, 'Obteniendo ubicación…', 'Permitir ubicación y vincular');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        submitLocation({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        });
+      },
+      (geoErr) => {
+        setBusy(els.btnLocation, false, 'Obteniendo ubicación…', 'Permitir ubicación y vincular');
+        const msg =
+          geoErr && geoErr.code === 1
+            ? 'Permiso de ubicación denegado. Actívalo en el navegador o usa la opción de Venezuela.'
+            : 'No se pudo obtener tu ubicación. Intenta de nuevo o usa la opción de Venezuela.';
+        setError(els.errorLocation, msg);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  });
+
+  els.btnLocationFallback.addEventListener('click', () => {
+    submitLocation(null);
+  });
+
+  els.btnClose.addEventListener('click', () => {
+    try {
+      window.close();
+    } catch (_) {
+      /* ignore */
     }
   });
 
   els.btnBack.addEventListener('click', () => {
     session = null;
     setError(els.errorCode, '');
+    setError(els.errorLocation, '');
     els.code.value = '';
     show('form');
     els.email.focus();

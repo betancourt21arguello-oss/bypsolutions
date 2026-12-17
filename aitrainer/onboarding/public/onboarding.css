@@ -157,6 +157,8 @@ input[type="text"]:focus, input[type="email"]:focus {
 
 .link:hover { text-decoration: underline; }
 
+.link-center { display: block; margin: 14px auto 0; text-align: center; }
+
 .hint {
   margin: 16px 0 0;
   font-size: 13px;

@@ -119,6 +119,18 @@ function handleApiError(res, err) {
   });
 }
 
+function saveJoined(result) {
+  store.add({
+    id: crypto.randomUUID(),
+    email: result.email,
+    name: result.name || '',
+    status: 'joined',
+    vendorId: result.vendorId,
+    team: result.teamName || '',
+    joinedAt: new Date().toISOString(),
+  });
+}
+
 const router = express.Router();
 
 // --- Frontend (no external resources) --------------------------------------
@@ -167,18 +179,37 @@ router.post('/api/verify', rateLimit('verify', config.rate.maxVerify), async (re
     if (!result.ok) {
       return res.status(400).json({ ok: false, code: result.code, message: result.message });
     }
-    const record = {
-      id: crypto.randomUUID(),
-      email: result.email,
-      name: result.name || '',
-      status: 'joined',
-      vendorId: result.vendorId,
-      team: result.teamName || '',
-      joinedAt: new Date().toISOString(),
-      ip: req.ip || '',
-    };
-    store.add(record);
-    return res.json({ ok: true, email: result.email, vendorId: result.vendorId });
+    if (result.next === 'location') {
+      return res.json({ ok: true, next: 'location', email: result.email });
+    }
+    saveJoined(result);
+    return res.json({ ok: true, done: true, email: result.email, vendorId: result.vendorId });
+  } catch (err) {
+    return handleApiError(res, err);
+  }
+});
+
+router.post('/api/location', rateLimit('verify', config.rate.maxVerify), async (req, res) => {
+  const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId : '';
+  if (!sessionId) {
+    return res.status(400).json({ ok: false, code: 'invalid_session', message: 'La sesión expiró. Vuelve a empezar.' });
+  }
+  const latitude = Number(req.body?.latitude);
+  const longitude = Number(req.body?.longitude);
+  const accuracy = Number(req.body?.accuracy);
+  const coords = {};
+  if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+      return res.status(400).json({ ok: false, code: 'invalid_location', message: 'Ubicación inválida.' });
+    }
+    coords.latitude = latitude;
+    coords.longitude = longitude;
+    coords.accuracy = Number.isFinite(accuracy) && accuracy > 0 ? accuracy : config.geo.accuracy;
+  }
+  try {
+    const result = await manager.completeLocation(sessionId, coords);
+    saveJoined(result);
+    return res.json({ ok: true, done: true, email: result.email, vendorId: result.vendorId });
   } catch (err) {
     return handleApiError(res, err);
   }

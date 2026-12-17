@@ -34,14 +34,14 @@
           <input id="accept" type="checkbox" required>
           <span>Acepto participar como contribuyente y que mis datos sean usados para gestionar mi registro en el programa.</span>
         </label>
-        <button class="btn" id="btn-start" type="submit">Continuar</button>
+        <button class="btn" id="btn-start" type="submit">Enviar código de verificación</button>
       </form>
     </section>
 
     <section class="card" id="view-code" hidden>
       <button class="link" id="btn-back" type="button">← Usar otro correo</button>
       <h1>Revisa tu correo</h1>
-      <p class="lead">Enviamos un código de 6 dígitos a <strong id="email-shown"></strong>. Escríbelo aquí para completar tu registro.</p>
+      <p class="lead">Enviamos un código de 6 dígitos a <strong id="email-shown"></strong>. Escríbelo aquí para continuar.</p>
       <div class="banner" id="error-code" role="alert" hidden></div>
       <form id="form-code" novalidate>
         <label class="field">
@@ -53,10 +53,20 @@
       <p class="hint">Revisa Spam o Promociones si el correo no aparece en tu bandeja principal.</p>
     </section>
 
+    <section class="card" id="view-location" hidden>
+      <h1>Vincula tu cuenta</h1>
+      <p class="lead">Confirma tu ubicación para completar el registro de <strong id="location-email"></strong> en el equipo de ByP.</p>
+      <div class="banner" id="error-location" role="alert" hidden></div>
+      <button class="btn" id="btn-location" type="button">Permitir ubicación y vincular</button>
+      <button class="link link-center" id="btn-location-fallback" type="button">Continuar con ubicación de Venezuela</button>
+      <p class="hint">Tu navegador pedirá permiso de ubicación. Solo se usa para confirmar tu país en el registro.</p>
+    </section>
+
     <section class="card" id="view-done" hidden>
       <div class="ok" aria-hidden="true">✓</div>
-      <h1>¡Registro completado!</h1>
-      <p class="lead">Tu correo <strong id="done-email"></strong> quedó registrado correctamente. Te contactaremos pronto con los siguientes pasos.</p>
+      <h1>¡Cuenta vinculada!</h1>
+      <p class="lead">El correo <strong id="done-email"></strong> quedó agregado a nuestro roster de Contributors. Esta ventana se cerrará automáticamente.</p>
+      <button class="btn" id="btn-close" type="button">Cerrar</button>
     </section>
 
     <footer class="foot">© <span id="year"></span> ByP Solutions</footer>

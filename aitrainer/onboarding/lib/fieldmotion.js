@@ -87,6 +87,7 @@ export class FieldMotionManager {
         name: name || '',
         context,
         page,
+        stage: 'code',
         attempts: 0,
         busy: false,
         createdAt: Date.now(),
@@ -294,7 +295,11 @@ export class FieldMotionManager {
       }
 
       if (outcome === 'create_account') {
-        await this._completeNewAccount(session, page);
+        // New account: FieldMotion still needs the country check and consent.
+        // Keep the browser context open and let the frontend ask the user for
+        // their location, then call completeLocation().
+        session.stage = 'awaiting_location';
+        return { ok: true, next: 'location', email: session.email };
       }
 
       await this._ensureSignedIn(page);
@@ -302,6 +307,7 @@ export class FieldMotionManager {
 
       const result = {
         ok: true,
+        done: true,
         email: session.email,
         name: session.name,
         vendorId: joined.vendorId,
@@ -314,17 +320,72 @@ export class FieldMotionManager {
     }
   }
 
-  async _completeNewAccount(session, page) {
+  /**
+   * Finishes a new-account registration with the location supplied by the
+   * user's browser (or the configured Venezuela fallback): verifies country,
+   * accepts consent, logs in and joins the workspace roster. Stops there:
+   * the browser context is closed so FieldMotion's welcome/wallet/headstrap
+   * steps are never shown.
+   */
+  async completeLocation(sessionId, coords = {}) {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      throw new OnboardingError('session_expired', 'La sesión expiró. Vuelve a empezar.', 410);
+    }
+    if (Date.now() > session.expiresAt) {
+      await this._closeSession(sessionId);
+      throw new OnboardingError('session_expired', 'La sesión expiró. Vuelve a empezar.', 410);
+    }
+    if (session.stage !== 'awaiting_location') {
+      throw new OnboardingError('invalid_state', 'La verificación del código aún no está lista.', 409);
+    }
+    if (session.busy) {
+      throw new OnboardingError('busy', 'Ya hay una verificación en curso. Espera un momento.', 409);
+    }
+    session.busy = true;
+    try {
+      const page = session.page;
+      const latitude = Number.isFinite(Number(coords.latitude))
+        ? Number(coords.latitude)
+        : this.cfg.geo.latitude;
+      const longitude = Number.isFinite(Number(coords.longitude))
+        ? Number(coords.longitude)
+        : this.cfg.geo.longitude;
+      const accuracy = Number.isFinite(Number(coords.accuracy))
+        ? Number(coords.accuracy)
+        : this.cfg.geo.accuracy;
+
+      await this._submitLocation(session, page, { latitude, longitude, accuracy });
+      await this._acceptConsent(page);
+      await this._ensureSignedIn(page);
+      const joined = await this._joinTeam(page);
+
+      const result = {
+        ok: true,
+        done: true,
+        email: session.email,
+        name: session.name,
+        vendorId: joined.vendorId,
+        teamName: joined.teamName,
+      };
+      await this._closeSession(sessionId);
+      return result;
+    } finally {
+      session.busy = false;
+    }
+  }
+
+  async _submitLocation(session, page, { latitude, longitude, accuracy }) {
     const loc = await page.evaluate(
-      async ({ latitude, longitude, accuracy }) => {
+      async ({ latitude: lat, longitude: lon, accuracy: acc }) => {
         try {
           const r = await fetch('/api/identity/email/location', {
             method: 'POST',
             credentials: 'same-origin',
             body: new URLSearchParams({
-              latitude: String(latitude),
-              longitude: String(longitude),
-              accuracy: String(accuracy),
+              latitude: String(lat),
+              longitude: String(lon),
+              accuracy: String(acc),
             }),
           });
           let body = null;
@@ -338,11 +399,7 @@ export class FieldMotionManager {
           return { status: 0, body: null };
         }
       },
-      {
-        latitude: this.cfg.geo.latitude,
-        longitude: this.cfg.geo.longitude,
-        accuracy: this.cfg.geo.accuracy,
-      }
+      { latitude, longitude, accuracy }
     );
 
     if (loc.status !== 200) {
@@ -355,9 +412,11 @@ export class FieldMotionManager {
           ? 'No se pudo verificar el país (la ubicación no coincide con la red del servidor).'
           : 'No se pudo verificar la ubicación. Intenta de nuevo.';
       this.log.warn?.('[fieldmotion] country verification failed', loc);
-      throw new OnboardingError('country_verification_failed', `${reason}`, 502);
+      throw new OnboardingError('country_verification_failed', reason, 502);
     }
+  }
 
+  async _acceptConsent(page) {
     // Reload the create-account page: it now renders the verified country and
     // enables the consent submit button once the checkbox is checked.
     await page.goto(`${this.cfg.fmOrigin}/verify-email`, { waitUntil: 'load', timeout: 60_000 });

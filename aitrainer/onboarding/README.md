@@ -27,12 +27,20 @@ nunca compartidas con el usuario) y reproduce el flujo real de `record.fieldmoti
 1. `POST /login` con `email` + token de Turnstile → envía el código de 6 dígitos al correo
    y crea la cookie de registro.
 2. `POST /verify-email` con `code` + Turnstile.
-   - **Cuenta nueva**: `POST /api/identity/email/location` con las coordenadas configuradas
-     (verificación de país), luego `POST /verify-email` con el `agreement` aceptado.
+   - **Cuenta nueva**: el backend responde `next: "location"` y el formulario pide la
+     ubicación del usuario (botón **Permitir ubicación y vincular**, con opción de respaldo
+     `GEO_LAT/GEO_LON` de Venezuela). Luego `POST /api/identity/email/location`,
+     `POST /verify-email` con el `agreement` aceptado y sesión iniciada.
    - **Cuenta ya existente**: FieldMotion inicia sesión directamente.
 3. `POST /api/contributor/team/join-link` con `{"token": WORKSPACE_TOKEN}` → agrega el
-   correo al roster (devuelve `vendorId`).
-4. Guarda `email`, `nombre`, `vendorId`, equipo y fecha en `DATA_FILE` para el panel admin.
+   correo al roster (devuelve `vendorId`). **El flujo termina aquí**: el contexto de
+   Chromium se cierra y no se muestran welcome/wallet/headset.
+4. Guarda `email`, `nombre`, `vendorId`, equipo y fecha (sin IP) en `DATA_FILE` para el
+   panel admin. En la pantalla de éxito se notifica al `window.opener`/padre con
+   `postMessage({type:'byp-onboarding-complete'})` y se intenta cerrar el popup.
+
+`/api/location` recibe `{sessionId, latitude, longitude, accuracy}`; si no se envían
+coordenadas usa las de `GEO_LAT/GEO_LON/GEO_ACCURACY` como respaldo.
 
 La sesión de registro vive en memoria 12 minutos (`SESSION_TTL_MS`); si expira, el usuario
 vuelve a empezar.
@@ -164,7 +172,7 @@ Ajusta `BASE_PATH` si lo montas en otra ruta. `proxy_read_timeout` alto es impor
 | `BASE_PATH` | Ruta pública (sin barra final) | `/aitrainer/onboarding` |
 | `WORKSPACE_TOKEN` | Token del enlace de invitación (`#workspace=...`) | — (obligatorio) |
 | `ADMIN_USER` / `ADMIN_PASS` | Credenciales del panel admin (Basic Auth) | — |
-| `GEO_LAT` / `GEO_LON` / `GEO_ACCURACY` | Coordenadas de verificación de país | Caracas `10.4806, -66.9036, 30` |
+| `GEO_LAT` / `GEO_LON` / `GEO_ACCURACY` | Coordenadas de respaldo para verificación de país (si el navegador no envía ubicación) | Caracas `10.4806, -66.9036, 30` |
 | `FM_PROXY` | Proxy(s) HTTP de salida para la verificación de país, separados por coma | vacío |
 | `FM_ORIGIN` | Origen de FieldMotion | `https://record.fieldmotion.ai` |
 | `DATA_FILE` | Archivo JSON de registros | `./data/registrations.json` |
