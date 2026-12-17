@@ -88,7 +88,11 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
 
   return salida
     .filter((m) => !fusionadas.has(m))
-    .map((m) => (esTier2Forzado(m.nombre) ? { ...m, tier: 2 as MemberTier } : m));
+    .map((m) =>
+      esTier2Forzado(m.nombre) && tierDe(m) === 1
+        ? { ...m, tier: 2 as MemberTier }
+        : m
+    );
 }
 
 /**

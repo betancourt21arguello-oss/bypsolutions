@@ -68,8 +68,8 @@ interface DiaDaily {
   /** QC pendiente de ese día. */
   qc: number;
   esProvisional: boolean;
-  /** Origen: 'tier_1' (equipo_empowerlink) o 'tier_2' (equipo_tier2_daily). */
-  fuente?: 'tier_1' | 'tier_2';
+  /** Origen de la fila diaria (daily_podio, tier_2, equipo_ttai, equipo_fieldmotion). */
+  fuente?: PodioDiaRow["fuente"];
   /**
    * Horas APROBADAS del día, cuando la fila viene verificada contra la RPC.
    * null en las filas anteriores al backfill: ahí el QC sigue saliendo del
@@ -136,13 +136,17 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
     // Postgres devuelve 'YYYY-MM-DD' para date; algunos clientes lo pasan como
     // 'YYYY-MM-DDTHH:mm:ss'. Nos quedamos con la parte de la fecha.
     const fecha = String(fila.fecha).slice(0, 10);
-    const esT2 = fila.fuente === "tier_2";
+    const esT2 =
+      fila.fuente === "tier_2" ||
+      fila.fuente === "equipo_ttai" ||
+      fila.fuente === "equipo_fieldmotion";
     // Blindaje anti-duplicados de última línea: la misma fila no puede
-    // aportar dos veces al mismo día. Tier 2 se identifica por correo+fecha;
-    // Tier 1 por nombre+fecha (una jornada por persona, sin importar la
-    // fuente). Si la fuente repite el día, se ignora la segunda fila.
+    // aportar dos veces al mismo día. Cada fuente externa (tier_2, equipo_ttai,
+    // equipo_fieldmotion) se identifica por fuente+correo+fecha para no colisionar
+    // entre sí cuando un agente tiene registros en dos plataformas el mismo día;
+    // Tier 1 (daily_podio) se identifica por nombre+fecha.
     const claveFila = esT2
-      ? `t2|${String(fila.email || "").trim().toLowerCase() || nombre}|${fecha}`
+      ? `${fila.fuente}|${String(fila.email || "").trim().toLowerCase() || nombre}|${fecha}`
       : `t1|${nombre}|${fecha}`;
     if (filasVistas.has(claveFila)) continue;
     filasVistas.add(claveFila);
@@ -498,9 +502,10 @@ export function computeRachaDaily(
   // de 2. Como la tarifa depende del verde, eso era dinero.
   const semanaInicio = semana.inicio;
   const semanaFin = semana.fin;
-  // Los miembros Tier 2 suman también sus horas aprobadas Tier 2; los Tier 1
-  // solo cuentan Tier 1 (aunque un homónimo tenga filas Tier 2).
-  const incluirT2 = member?.tier === 2;
+  // Todas las fuentes externas aprobadas (equipo_tier2_daily, equipo_ttai,
+  // equipo_fieldmotion) ya llegan atribuidas al nombre canónico del miembro en
+  // App.tsx; se suman para todos los tiers (0, 1 y 2) sin mezclarlas en t1*.
+  const incluirT2 = true;
 
   const actual = medirSemana(serie, semanaInicio, semanaFin, hoy, incluirT2);
 
@@ -888,41 +893,15 @@ export function construirRachaDailyMap(
   const mapa = new Map<string, RachaInfo>();
   const mesCorrente = mesCorrenteDeFilas(filas);
 
-  // La racha se mide sobre TODAS las filas disponibles para cada miembro:
-  // - Tier 1: filas tier_1 (equipo_empowerlink / daily_podio)
-  // - Tier 2: TODAS las filas (tier_1 de equipo_empowerlink + tier_2 de API TTAI),
-  //   sumadas por fecha. La regla es: equipo_empowerlink (Supabase) es la fuente
-  //   principal y la API la complementa; se suman, no se filtran a una sola.
-
+  // La racha se mide sobre TODAS las filas disponibles atribuidas a cada
+  // miembro (daily_podio de EmpowerLink — cuya `fuente` puede ser
+  // 'empowerlink_ranking', 'tier_1', etc. — más las filas aprobadas de
+  // equipo_tier2_daily, equipo_ttai y equipo_fieldmotion). Todas las filas
+  // externas ya llegan emparejadas al nombre canónico del miembro desde App.tsx.
   for (const m of members || []) {
     const clave = normalizarNombre(m.nombre);
-    let fuenteFiltro: "tier_1" | "tier_2" | null = null;
-    if (m.tier === 1) {
-      fuenteFiltro = "tier_1";
-    }
-    // Tier 2: fuenteFiltro se queda null → no se filtra por fuente, se usan
-    // todas las filas (tier_1 + tier_2) y se suman por fecha en indexarDaily.
-
-    let serieFiltrada: SerieDaily | undefined;
-    const serie = series.get(clave);
-    if (serie) {
-      if (fuenteFiltro) {
-        const diasFiltrados = serie.dias.filter((d) => d.fuente === fuenteFiltro);
-        if (diasFiltrados.length > 0) {
-          serieFiltrada = {
-            dias: diasFiltrados,
-            porFecha: new Map(diasFiltrados.map((d) => [d.fecha, d])),
-          };
-        }
-      } else {
-        serieFiltrada = serie;
-      }
-    }
-
-    // Horas rechazadas del mes corriente: para Tier 1 se filtran filas tier_1;
-    // para Tier 2 se usan todas las filas (ambas fuentes contribuyen al rechazo).
-    const filasFiltradas = fuenteFiltro ? filas.filter((f) => f.fuente === fuenteFiltro) : filas;
-    const horasRechazadas = horasRechazadasMes(filasFiltradas, m.nombre, mesCorrente);
+    const serieFiltrada = series.get(clave);
+    const horasRechazadas = horasRechazadasMes(filas, m.nombre, mesCorrente);
     const calidad = calidadMap.get(m.nombre) ?? calidadMap.get(clave) ?? null;
     mapa.set(
       m.nombre,
@@ -933,15 +912,13 @@ export function construirRachaDailyMap(
 }
 
 /**
- * Días del mes corriente por agente, con el desglose Tier 1 / Tier 2.
+ * Días del mes corriente por agente, con el desglose Tier 1 (EmpowerLink) vs
+ * fuentes externas aprobadas (equipo_tier2_daily, equipo_ttai, equipo_fieldmotion).
  *
  * Es la entrada del libro mayor de conciliación (`utils/conciliacion.ts`). La
  * clave es el nombre EXACTO del roster (el mismo que usa la ficha del podio).
- *
- * Regla de fuentes:
- *  - Tier 1 puro: solo componentes Tier 1.
- *  - Tier 2 (o fusionado): Tier 1 + Tier 2, pero SIEMPRE separados, porque el
- *    EoD de Minute solo describe el trabajo Tier 1.
+ * Las fuentes externas SIEMPRE van separadas en `t2*` porque el EoD de Minute
+ * solo describe el trabajo de EmpowerLink (Tier 1).
  */
 export function construirDiasMesMap(
   members: EquipoMember[],
@@ -955,7 +932,7 @@ export function construirDiasMesMap(
     const clave = normalizarNombre(m.nombre);
     const serie = series.get(clave);
     const dias: DiaMes[] = [];
-    const usarT2 = m.tier === 2;
+    const usarT2 = true;
 
     for (const d of serie?.dias ?? []) {
       if (mesDe(d.fecha) !== mes) continue;

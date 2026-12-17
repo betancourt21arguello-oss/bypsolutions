@@ -4,6 +4,7 @@ import {
   Recruit,
   AjusteManual,
   PodioDiaRow,
+  PodioEquipoFuenteDailyRow,
   PodioMesRow,
   PodioTierMesRow,
   MemberTier,
@@ -20,6 +21,8 @@ import {
   fetchAjustesManualesMes,
   fetchPodioTierMes,
   fetchTier2DailyPodio,
+  fetchTtaiDailyPodio,
+  fetchFieldmotionDailyPodio,
   fetchTtapiContributorsFromSupabase,
   fetchTtapiRejectedFromSupabase,
   fetchPagoOverridesFromSupabase,
@@ -41,7 +44,7 @@ const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderbo
 const DuelArena = lazy(() => import("./components/DuelArena"));
 const InvoicePortal = lazy(() => import("./components/InvoicePortal"));
 import { ArrowLeft, CheckCircle, Clock, Users, Search, X } from "lucide-react";
-import { getIngresoTotal, getHorasMes, getSupervisorStats } from "./utils/neon";
+import { getIngresoTotal, getHorasMes, getNetHours, parseHoras, getSupervisorStats } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
@@ -49,6 +52,7 @@ import { mesActivo, mesOverride } from "./utils/periodo";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales, esTier2Forzado } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
+import { FUENTE_VACIA, mapearFuenteDaily } from "./utils/fuentesHoras";
 import {
   cierreMes,
   resolverEstadoMes,
@@ -238,6 +242,8 @@ export default function App() {
         calidadRows,
         ajustesRows,
         tier2DailyRows,
+        ttaiDailyRows,
+        fieldmotionDailyRows,
         ttaiContributors,
         ttaiRejected,
         pagoOverrides,
@@ -265,6 +271,14 @@ export default function App() {
         fetchTier2DailyPodio(diasTier2).catch((_err) => {
           console.warn("[podio] Tier 2 daily no disponible:", _err);
           return [] as PodioDiaRow[];
+        }),
+        fetchTtaiDailyPodio(diasTier2).catch((_err) => {
+          console.warn("[podio] equipo_ttai daily no disponible:", _err);
+          return [] as PodioEquipoFuenteDailyRow[];
+        }),
+        fetchFieldmotionDailyPodio(diasTier2).catch((_err) => {
+          console.warn("[podio] equipo_fieldmotion daily no disponible:", _err);
+          return [] as PodioEquipoFuenteDailyRow[];
         }),
         fetchTtapiContributorsFromSupabase().catch((_err) => {
           console.warn("[podio] roster TTAI no disponible:", _err);
@@ -389,9 +403,28 @@ export default function App() {
         tier2DailyMapped.push({ ...r, nombre: podioName });
       }
 
-      // Mezcla Tier 1 + Tier 2 diario. Las filas Tier 2 SOLO existen para
-      // miembros con email (el resto no tendra dato en equipo_tier2_daily).
-      const allDailyRows = [...dailyRows, ...tier2DailyMapped];
+      // Mapeo diario de equipo_ttai (TTAI New Codes) y equipo_fieldmotion
+      // (MCP FieldMotion) al nombre canónico del podio. Prioriza `nombre`
+      // resuelto en BD (cubre fichas sin email), luego email exacto y luego
+      // alias Gmail (+tag) único. Solo las horas aprobadas entran a dailyRows.
+      const ttaiMapped = mapearFuenteDaily(
+        unifiedWithTtapi,
+        ttaiDailyRows,
+        "equipo_ttai"
+      );
+      const fmMapped = mapearFuenteDaily(
+        unifiedWithTtapi,
+        fieldmotionDailyRows,
+        "equipo_fieldmotion"
+      );
+
+      // Mezcla EmpowerLink (daily_podio) + Tier 2 legacy + TTAI New Codes + FieldMotion.
+      const allDailyRows = [
+        ...dailyRows,
+        ...tier2DailyMapped,
+        ...ttaiMapped.dailyRows,
+        ...fmMapped.dailyRows,
+      ];
 
       // Horas de Tier 1 del mes corriente por agente (desde dailyRows, filas
       // de fetchDailyPodio = equipo_empowerlink). Se usan para pagar a
@@ -473,15 +506,50 @@ export default function App() {
       // lo usa para conciliar EmpowerLink + Tier 2 + ajuste manual + EoD sin
       // sumar dos veces las mismas horas (ver utils/conciliacion.ts).
       const diasMesMap = construirDiasMesMap(podioMembers, allDailyRows, mesCorrente);
-      const conRacha = podioMembers.map((m) => ({
-        ...m,
-        racha: rachaMap.get(m.nombre) ?? null,
-        ajusteManual: ajustesMap.get(normalizarNombre(m.nombre)) ?? null,
-        pagoOverride: pagoOverrides.get(normalizarNombre(m.nombre)) ?? null,
-        horasTier1: horasTier1Map.get(normalizarNombre(m.nombre)) ?? 0,
-        horasTier2Api: horasTier2ApiMap.get(normalizarNombre(m.nombre)) ?? 0,
-        diasMes: diasMesMap.get(m.nombre) ?? [],
-      }));
+      const ttaiMesMap = ttaiMapped.totalesPorMes.get(mesCorrente);
+      const fmMesMap = fmMapped.totalesPorMes.get(mesCorrente);
+
+      const conRacha = podioMembers.map((m) => {
+        const clave = normalizarNombre(m.nombre);
+        const racha = rachaMap.get(m.nombre) ?? null;
+        const horasTier2Api = horasTier2ApiMap.get(clave) ?? 0;
+        const ttaiMes = ttaiMesMap?.get(clave) ?? FUENTE_VACIA;
+        const fmMes = fmMesMap?.get(clave) ?? FUENTE_VACIA;
+        const rosterTier = m.tier === 2 ? 2 : m.tier === 0 ? 0 : 1;
+        const empowerlinkAprobadas =
+          racha?.mesConDatos
+            ? (racha.horasMesAprobadas ?? 0)
+            : rosterTier === 1
+            ? getNetHours(parseHoras(m.horas_aprobadas), m.prev_month)
+            : 0;
+        return {
+          ...m,
+          racha,
+          ajusteManual: ajustesMap.get(clave) ?? null,
+          pagoOverride: pagoOverrides.get(clave) ?? null,
+          horasTier1: horasTier1Map.get(clave) ?? 0,
+          horasTier2Api,
+          horasTtai: ttaiMes.aprobadas,
+          horasFieldmotion: fmMes.aprobadas,
+          horasFuentes: {
+            empowerlink: empowerlinkAprobadas,
+            ttai: {
+              aprobadas: ttaiMes.aprobadas,
+              pendientes: ttaiMes.pendientes,
+              rechazadas: ttaiMes.rechazadas,
+              registros: ttaiMes.registros,
+            },
+            fieldmotion: {
+              aprobadas: fmMes.aprobadas,
+              pendientes: fmMes.pendientes,
+              rechazadas: fmMes.rechazadas,
+              registros: fmMes.registros,
+            },
+            tier2Api: horasTier2Api,
+          },
+          diasMes: diasMesMap.get(m.nombre) ?? [],
+        };
+      });
 
       // -------------------------------------------------------------------------
       // TIER EFECTIVO DEL MES: cierre de cada mes de la ventana + fila de la BD
@@ -507,22 +575,35 @@ export default function App() {
         return map;
       };
 
-      // Aprobadas TTAI por (mes, persona): deltas diarios ya atribuidos a la
-      // ficha del podio (tier2DailyMapped usa la misma identidad que los miembros).
+      // Aprobadas de fuentes externas por (mes, persona): equipo_tier2_daily +
+      // equipo_ttai + equipo_fieldmotion (espejo de public.podio_cierre_mes).
       const ttaiPorMes = new Map<string, Map<string, { filas: number; horas: number }>>();
-      for (const r of tier2DailyMapped) {
-        const mes = String(r.fecha || "").slice(0, 7);
-        if (!mes) continue;
+      const acumularExternaMes = (mes: string, clave: string, filas: number, horas: number) => {
+        if (!mes || !clave) return;
         let porNombre = ttaiPorMes.get(mes);
         if (!porNombre) {
           porNombre = new Map();
           ttaiPorMes.set(mes, porNombre);
         }
-        const clave = normalizarNombre(r.nombre);
         const previo = porNombre.get(clave) ?? { filas: 0, horas: 0 };
-        previo.filas += 1;
-        previo.horas += Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0;
+        previo.filas += filas;
+        previo.horas += horas;
         porNombre.set(clave, previo);
+      };
+      for (const r of tier2DailyMapped) {
+        acumularExternaMes(
+          String(r.fecha || "").slice(0, 7),
+          normalizarNombre(r.nombre),
+          1,
+          Number(r.horas_aprobadas_dia ?? r.horas_del_dia) || 0
+        );
+      }
+      for (const mapaFuente of [ttaiMapped.totalesPorMes, fmMapped.totalesPorMes]) {
+        for (const [mes, porNombre] of mapaFuente.entries()) {
+          for (const [clave, resumen] of porNombre.entries()) {
+            acumularExternaMes(mes, clave, resumen.filas, resumen.aprobadas);
+          }
+        }
       }
 
       const filasMesPorMes = new Map<string, Map<string, PodioMesRow>>([

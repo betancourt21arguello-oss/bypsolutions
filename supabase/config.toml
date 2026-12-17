@@ -41,3 +41,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/empowerlink-register/deno.json"
 entrypoint = "./functions/empowerlink-register/index.ts"
+
+[functions.ttai-new-codes-sync]
+enabled = true
+# La accion `sync` exige el header x-sync-secret === TTAI_SYNC_SECRET.
+verify_jwt = false
+entrypoint = "./functions/ttai-new-codes-sync/index.ts"

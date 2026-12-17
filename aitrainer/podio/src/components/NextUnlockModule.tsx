@@ -190,6 +190,8 @@ export default function NextUnlockModule({ member }: NextUnlockModuleProps) {
               ? member.pagoOverride
                 ? `${HORIZONTE_HORAS}h a $${(potencial / HORIZONTE_HORAS).toFixed(2)}/h`
                 : `${meta.metaHoras}h a $${pago.tarifaBase.toFixed(2)}/h`
+              : tier === 0
+              ? `${HORIZONTE_HORAS}h a $${TARIFA_BASE.toFixed(2)}/h (tarifa plana)`
               : `100h a $${pago.tarifaBase.toFixed(2)}/h + 40h extra`}
           </span>
         </div>

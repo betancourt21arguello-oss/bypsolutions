@@ -71,6 +71,10 @@ export function getHorasMes(
         horasTier1?: number;
         /** Horas diarias Tier 2 del API (equipo_tier2_daily) sumadas del mes corriente. */
         horasTier2Api?: number;
+        /** Horas aprobadas del mes en public.equipo_ttai (TTAI New Codes). */
+        horasTtai?: number;
+        /** Horas aprobadas del mes en public.equipo_fieldmotion (FieldMotion). */
+        horasFieldmotion?: number;
         /** Ajuste manual del mes en horas (positivo o negativo). */
         ajusteManual?: AjusteManual | null;
         racha?:
@@ -90,6 +94,9 @@ export function getHorasMes(
   // efectivo (member.tier) solo manda en la tarifa. Si tierBase no viene
   // (llamadas viejas sin el campo), se asume igual al efectivo.
   const tierHoras = member.tierBase ?? member.tier;
+  const horasTier2Api = member.horasTier2Api ?? 0;
+  const horasTtai = Math.max(0, member.horasTtai ?? 0);
+  const horasFieldmotion = Math.max(0, member.horasFieldmotion ?? 0);
 
   if (tierHoras === 2) {
     // APROBADAS DEL MES (EmpowerLink) desde get_podio_mes.horas_aprobadas_mes.
@@ -100,12 +107,8 @@ export function getHorasMes(
         ? member.racha.horasMesAprobadas
         : 0;
 
-    // TTAI (Tier 2) del MES: SOLO lo aprobado dentro del mes corriente, es decir
-    // la suma de los deltas diarios de equipo_tier2_daily (lo calcula App.tsx en
-    // horasTier2Api). Antes aquí se usaba `ttapi.accepted_hours`, que es un
-    // acumulado histórico que NO se reinicia al cambiar de mes: al empezar
-    // diciembre mostraba las ~46h de noviembre de Richard.
-    const ttaiHoras = member.horasTier2Api ?? 0;
+    // Se suman las horas aprobadas del mes de todas las fuentes:
+    // EmpowerLink + equipo_tier2_daily + equipo_ttai + equipo_fieldmotion + ajuste.
     const ajuste = member.ajusteManual;
     // Si el ajuste esta expresado en dolares (ajuste_manual_dolares > 0) no se
     // suma a las horas: se paga tal cual en getPago(). Solo las ajustes en
@@ -113,16 +116,32 @@ export function getHorasMes(
     const ajusteEsDolares = ajuste?.ajuste_manual_dolares != null && ajuste.ajuste_manual_dolares > 0;
     const ajusteHoras = ajusteEsDolares ? 0 : (ajuste?.ajuste_manual_monto ?? 0);
 
-    return horasAprobadasMes + ttaiHoras + ajusteHoras;
+    return (
+      horasAprobadasMes +
+      horasTier2Api +
+      horasTtai +
+      horasFieldmotion +
+      ajusteHoras
+    );
   }
 
-  // TIER 1: el podio cuenta HORAS APROBADAS del mes (no producción). Si la RPC
-  // del mes no trae el desglose aprobado, se usa 0: así el contador arranca en
-  // 0 cada mes y crece solo cuando EmpowerLink aprueba horas.
-  if (member.racha && member.racha.mesConDatos) {
-    return member.racha.horasMesAprobadas ?? 0;
+  if (tierHoras === 0) {
+    // TIER 0: igual que Tier 2, no se arrastra el acumulado histórico de
+    // equipo_empowerlink si el mes no tiene filas en get_podio_mes.
+    const horasAprobadasMes =
+      member.racha?.mesConDatos && member.racha.horasMesAprobadas != null
+        ? member.racha.horasMesAprobadas
+        : 0;
+    return horasAprobadasMes + horasTier2Api + horasTtai + horasFieldmotion;
   }
-  return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+
+  // TIER 1: el podio cuenta HORAS APROBADAS del mes (no producción) sumando
+  // también equipo_ttai, equipo_fieldmotion y equipo_tier2_daily si existen.
+  const horasAprobadasMes =
+    member.racha && member.racha.mesConDatos
+      ? (member.racha.horasMesAprobadas ?? 0)
+      : getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+  return horasAprobadasMes + horasTier2Api + horasTtai + horasFieldmotion;
 }
 
 /**
