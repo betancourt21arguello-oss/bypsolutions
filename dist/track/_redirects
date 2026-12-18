@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # ByP Solutions - Redirect Rules Simplificados
 # ============================================================
 
@@ -151,6 +151,27 @@
 /qa-form/app.js /qa-form/app.js 200
 /qa-form/styles.css /qa-form/styles.css 200
 /qa-form/* /qa-form/:splat 200
+
+# ---------- AITRAINER APP (Finanzas PWA) ----------
+# API (Pages Function) antes del catch-all SPA y de /aitrainer/*.
+/aitrainer/app/api/* /aitrainer/app/api/:splat 200
+/aitrainer/app/manifest.webmanifest /aitrainer/app/manifest.webmanifest 200
+/aitrainer/app/sw.js /aitrainer/app/sw.js 200
+/aitrainer/app/favicon.ico /aitrainer/app/favicon.ico 200
+/aitrainer/app/logo.png /aitrainer/app/logo.png 200
+/aitrainer/app/assets/* /aitrainer/app/assets/:splat 200
+/aitrainer/app/icons/* /aitrainer/app/icons/:splat 200
+/aitrainer/app /aitrainer/app/ 301
+/aitrainer/app/* /aitrainer/app/ 200
+
+# ---------- AITRAINER ONBOARDING (estatico + API interna en Pages Function) ----------
+# Estatico: /aitrainer/onboarding/ (dist/aitrainer/onboarding/)
+# Dinamico: /aitrainer/onboarding/api/* -> Function interna (config, pre-registro, confirmacion)
+# Debe ir ANTES del catch-all /aitrainer/*.
+/aitrainer/onboarding /aitrainer/onboarding/ 301
+/aitrainer/onboarding/ /aitrainer/onboarding/ 200
+/aitrainer/onboarding/assets/* /aitrainer/onboarding/assets/:splat 200
+/aitrainer/onboarding/api/* /aitrainer/onboarding/api/:splat 200
 
 # ---------- AITRAINER EOD · API (Pages Function) ----------
 # Debe ir ANTES del catch-all /aitrainer/*; si no, el POST al checkin cae en el
