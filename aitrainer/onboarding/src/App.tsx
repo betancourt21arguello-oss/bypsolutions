@@ -73,11 +73,9 @@ export default function App() {
 
   const isRoster = invite?.en_roster === true;
   return <main className="page">
-    <header className="brand"><div className="brand-mark">BYP</div><div><strong>BY PRO SOLUTIONS</strong><span>Contributors · Registro</span></div></header>
+    <header className="brand"><div className="brand-mark"><img src="/aitrainer/podio/logo.webp" alt="BYP Solutions BPO" /></div><div><strong>BYP SOLUTIONS BPO</strong><span>Contributors · Registro</span></div></header>
     <section className="card">
-      <div className="eyebrow">UN SOLO REGISTRO</div>
       <h1>{invite ? (isRoster ? '¡Ya estás en el roster!' : 'Tu invitación está lista') : 'Regístrate como Contributor'}</h1>
-      <p className="intro">Completa este paso para iniciar tu incorporación al roster de Contributors de BYP.</p>
 
       {!invite ? <>
         <form onSubmit={submit} className="form">
@@ -86,7 +84,6 @@ export default function App() {
           <label className="trap" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
           <button disabled={busy} className="primary">{busy ? 'Preparando invitación…' : 'Continuar con mi registro'}</button>
         </form>
-        <p className="privacy">Usaremos tu nombre y correo para gestionar esta invitación y asociar tu incorporación. No pedimos datos de pago ni de envío en este paso.</p>
       </> : <div className="status-panel" aria-live="polite">
         <div className={`status-icon ${isRoster ? 'success' : ''}`}>{isRoster ? '✓' : '1'}</div>
         <p className="notice">{notice}</p>
@@ -100,8 +97,6 @@ export default function App() {
         <button className="text-button" onClick={() => { window.clearInterval(pollRef.current); setInvite(null); setNotice(''); setError(''); }}>Volver al inicio</button>
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
-      <footer>El alta en el roster solo se confirma cuando Field Motion lo reporta como miembro. La invitación por sí sola no completa el registro.</footer>
     </section>
-    <p className="bottom">BY PRO SOLUTIONS · Soporte: <a href="mailto:contacto@bypsolutionsbpo.com">contacto@bypsolutionsbpo.com</a></p>
   </main>;
 }
