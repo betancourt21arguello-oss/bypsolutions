@@ -312,7 +312,7 @@ export default function MemberEditor({
               className="w-full px-4 py-2 rounded-xl border border-red-950/30 bg-red-950/10 hover:bg-red-900/20 text-red-400 hover:text-red-300 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 active:scale-95"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              {deleting ? "Eliminando..." : "Eliminar de equipo_empowerlink"}
+              {deleting ? "Eliminando..." : "Eliminar de equipo"}
             </button>
           )}
         </div>

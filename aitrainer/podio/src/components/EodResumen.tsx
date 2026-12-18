@@ -546,24 +546,7 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
           <Bucket label="Por sincronizar" value={conc.porSincronizar} tone="sky" />
         </div>
 
-        {member.horasFuentes && (
-          <p className="mt-1.5 text-[8.5px] font-bold text-slate-500 text-center font-mono">
-            EmpowerLink {fmt1(member.horasFuentes.empowerlink)}h · TTAI{" "}
-            {fmt1(member.horasFuentes.ttai.aprobadas)}h · FieldMotion{" "}
-            {fmt1(member.horasFuentes.fieldmotion.aprobadas)}h
-            {Math.abs(member.horasFuentes.tier2Api) > 0.0001
-              ? ` · TTAI T2 ${fmt1(member.horasFuentes.tier2Api)}h`
-              : ""}
-          </p>
-        )}
-
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[9.5px] font-bold">
-          <span className="text-slate-400">
-            EmpowerLink:{" "}
-            <span className="font-mono text-slate-600">
-              {conc.ultimaFechaEl ?? "sin datos"}
-            </span>
-          </span>
           <span className="text-slate-400">
             EoD:{" "}
             <span className="font-mono text-slate-600">
@@ -616,7 +599,7 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
                 <span
                   key={f.fecha}
                   className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-800"
-                  title={`EoD ${fmt1(f.eodValidas)}h · EmpowerLink Tier 1 ${fmt1(f.t1Producidas)}h`}
+                  title={`EoD ${fmt1(f.eodValidas)}h · Tier 1 ${fmt1(f.t1Producidas)}h`}
                 >
                   <span className="text-sky-500">{fechaCorta(f.fecha)}</span>
                   <span className="font-mono">+{fmt1(f.porSincronizar)}h</span>
@@ -644,11 +627,11 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
           <Info className="w-3 h-3 shrink-0 mt-px" />
           <span>
             Cada día se cuenta <span className="font-bold text-slate-600">una sola vez</span>:
-            se toma lo aprobado en EmpowerLink + TTAI + FieldMotion y solo se añade la{" "}
+            se toma lo aprobado de todas las fuentes y solo se añade la{" "}
             <span className="font-bold text-sky-500">diferencia</span> que el EoD declaró y
-            EmpowerLink aún no captura. Lo que está en QC o pendiente se muestra aparte; nunca se
-            suma dos veces. El EoD solo describe EmpowerLink (Minute), por eso no se compara contra
-            las horas de TTAI ni FieldMotion.
+            aún no captura. Lo que está en QC o pendiente se muestra aparte; nunca se
+            suma dos veces. El EoD solo describe una fuente (Minute), por eso no se compara contra
+            las horas de las demás.
           </span>
         </div>
       </div>

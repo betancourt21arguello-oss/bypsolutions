@@ -141,23 +141,8 @@ export default function IngresoBreakdown({
           {horasFuentes && (
             <Row
               icon={<Layers className="w-3.5 h-3.5" />}
-              label="Detalle por fuente (aprobadas)"
-              sub={[
-                `EmpowerLink ${horasFuentes.empowerlink.toFixed(1)} h`,
-                `TTAI ${horasFuentes.ttai.aprobadas.toFixed(1)} h${
-                  horasFuentes.ttai.pendientes > 0.0001
-                    ? ` (+${horasFuentes.ttai.pendientes.toFixed(1)} h pend.)`
-                    : ""
-                }`,
-                `FieldMotion ${horasFuentes.fieldmotion.aprobadas.toFixed(1)} h${
-                  horasFuentes.fieldmotion.pendientes > 0.0001
-                    ? ` (+${horasFuentes.fieldmotion.pendientes.toFixed(1)} h pend.)`
-                    : ""
-                }`,
-                ...(Math.abs(horasFuentes.tier2Api) > 0.0001
-                  ? [`TTAI Tier 2 ${horasFuentes.tier2Api.toFixed(1)} h`]
-                  : []),
-              ].join(" · ")}
+              label="Horas aprobadas del mes"
+              sub="Suma de las horas aprobadas de todas las fuentes"
               value={`${(
                 horasFuentes.empowerlink +
                 horasFuentes.ttai.aprobadas +

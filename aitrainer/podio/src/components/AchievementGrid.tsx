@@ -80,7 +80,7 @@ export default function AchievementGrid({ members, supervisors }: AchievementGri
     },
     {
       id: "efecto-empower",
-      titulo: "Efecto EmpowerLink",
+      titulo: "Efecto de aprobación",
       descripcion: "Tener una eficiencia de aprobación de equipo mayor al 95%",
       requisito: ">= 95% ratio de aprobación",
       badgeEmoji: "🎯",

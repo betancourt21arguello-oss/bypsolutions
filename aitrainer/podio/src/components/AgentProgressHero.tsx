@@ -176,7 +176,6 @@ export default function AgentProgressHero({
       {/* ================= DETALLE DE HORAS POR FUENTE ================= */}
       {member.horasFuentes && (() => {
         const f = member.horasFuentes;
-        const mostrarTier2Api = Math.abs(f.tier2Api) > 0.0001;
         const totalFuentes =
           f.empowerlink + f.ttai.aprobadas + f.fieldmotion.aprobadas + f.tier2Api;
         const hayInfoExtra =
@@ -194,78 +193,6 @@ export default function AgentProgressHero({
               <span className="text-[11px] font-mono font-black text-slate-900 tabular-nums">
                 {totalFuentes.toFixed(1)} h
               </span>
-            </div>
-            <div
-              className={`grid gap-1.5 ${
-                mostrarTier2Api ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
-              }`}
-            >
-              <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
-                <p className="text-[8.5px] font-black uppercase tracking-wide text-blue-600">
-                  EmpowerLink
-                </p>
-                <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
-                  {f.empowerlink.toFixed(1)}
-                  <span className="text-[9px] text-slate-400 ml-0.5">h</span>
-                </p>
-              </div>
-              <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
-                <p className="text-[8.5px] font-black uppercase tracking-wide text-violet-600">
-                  TTAI
-                </p>
-                <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
-                  {f.ttai.aprobadas.toFixed(1)}
-                  <span className="text-[9px] text-slate-400 ml-0.5">h</span>
-                </p>
-                {(f.ttai.pendientes > 0.0001 || f.ttai.rechazadas > 0.0001) && (
-                  <p className="text-[8px] font-bold font-mono mt-0.5 leading-tight space-x-1">
-                    {f.ttai.pendientes > 0.0001 && (
-                      <span className="text-amber-600">
-                        +{f.ttai.pendientes.toFixed(1)}h pend.
-                      </span>
-                    )}
-                    {f.ttai.rechazadas > 0.0001 && (
-                      <span className="text-rose-500">
-                        {f.ttai.rechazadas.toFixed(1)}h rech.
-                      </span>
-                    )}
-                  </p>
-                )}
-              </div>
-              <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
-                <p className="text-[8.5px] font-black uppercase tracking-wide text-teal-600">
-                  FieldMotion
-                </p>
-                <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
-                  {f.fieldmotion.aprobadas.toFixed(1)}
-                  <span className="text-[9px] text-slate-400 ml-0.5">h</span>
-                </p>
-                {(f.fieldmotion.pendientes > 0.0001 || f.fieldmotion.rechazadas > 0.0001) && (
-                  <p className="text-[8px] font-bold font-mono mt-0.5 leading-tight space-x-1">
-                    {f.fieldmotion.pendientes > 0.0001 && (
-                      <span className="text-amber-600">
-                        +{f.fieldmotion.pendientes.toFixed(1)}h pend.
-                      </span>
-                    )}
-                    {f.fieldmotion.rechazadas > 0.0001 && (
-                      <span className="text-rose-500">
-                        {f.fieldmotion.rechazadas.toFixed(1)}h rech.
-                      </span>
-                    )}
-                  </p>
-                )}
-              </div>
-              {mostrarTier2Api && (
-                <div className="rounded-xl bg-white border border-slate-200/80 px-2.5 py-2 text-center">
-                  <p className="text-[8.5px] font-black uppercase tracking-wide text-indigo-600">
-                    TTAI Tier 2
-                  </p>
-                  <p className="text-[14px] font-black font-mono text-slate-900 tabular-nums mt-0.5">
-                    {f.tier2Api.toFixed(1)}
-                    <span className="text-[9px] text-slate-400 ml-0.5">h</span>
-                  </p>
-                </div>
-              )}
             </div>
             {hayInfoExtra && (
               <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium text-center leading-snug">
@@ -347,7 +274,7 @@ export default function AgentProgressHero({
             {pendienteSemana > 0.05 && (
               <span
                 className="text-sky-600"
-                title="Horas declaradas en el EoD que EmpowerLink aún no captura. Se pintan en azul en la rejilla; no cuentan para la meta hasta que se aprueben."
+                title="Horas declaradas en el EoD que aún no captura. Se pintan en azul en la rejilla; no cuentan para la meta hasta que se aprueben."
               >
                 +{pendienteSemana.toFixed(1)}h EoD
               </span>
@@ -517,7 +444,7 @@ export default function AgentProgressHero({
                     d.esFuturo
                       ? `${fechaCorta(d.fecha)}: todavía no llega`
                       : provisional
-                      ? `${fechaCorta(d.fecha)}: ${aprobadasTotales.toFixed(1)}h aprobadas + ${pendiente.toFixed(1)}h declaradas en el EoD que EmpowerLink aún no captura`
+                      ? `${fechaCorta(d.fecha)}: ${aprobadasTotales.toFixed(1)}h aprobadas + ${pendiente.toFixed(1)}h declaradas en el EoD que aún no captura`
                       : d.sinDatos
                       ? `${fechaCorta(d.fecha)}: el exportador no capturó este día`
                       : `${fechaCorta(d.fecha)}: ${aprobadasTotales.toFixed(1)}h aprobadas${
@@ -546,7 +473,7 @@ export default function AgentProgressHero({
             (eodSemana[d.fecha]?.validas ?? 0) > (d.producidasT1 ?? d.horas) + 0.05
         ) && (
           <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium leading-snug">
-            Azul = horas declaradas en el EoD que EmpowerLink (Tier 1) aún no
+            Azul = horas declaradas en el EoD que aún no
             captura. Cuando el QC las publica, el día pasa a verde/ámbar con el
             dato real.
           </p>
