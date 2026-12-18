@@ -32,11 +32,6 @@ function validateBinanceId(value: string): string | null {
   return null;
 }
 
-function maskBinanceId(value: string | null): string | null {
-  const id = normalizeBinanceId(value || "");
-  return id ? `******* ${id.slice(-4)}` : null;
-}
-
 class SessionExpiredError extends Error {
   constructor() {
     super("SESSION_EXPIRED");

@@ -20,7 +20,7 @@ async function test(name, fn) {
 }
 
 const TARIFAS = [
-  { scope_type: "organization", scope_value: "commercial", organization: "*", tarifa_usd: 4, etiqueta: "TTAI Comercial", activo: true },
+  { scope_type: "organization", scope_value: "commercial", organization: "*", tarifa_usd: 4, etiqueta: "Comercial", activo: true },
   { scope_type: "organization", scope_value: "residential", organization: "*", tarifa_usd: 2, etiqueta: "TTAI Residencial", activo: true },
   { scope_type: "default", scope_value: "*", organization: "*", tarifa_usd: 2, etiqueta: "TTAI Base", activo: true },
 ];
