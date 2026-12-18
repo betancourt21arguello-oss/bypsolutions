@@ -10,13 +10,22 @@ import { execSync } from "child_process";
 
 const REQUIRED = [
   "dist/index.html",
+  "dist/aitrainer/app/index.html",
   "dist/aitrainer/eod/index.html",
   "dist/aitrainer/onboarding/index.html",
   "dist/aitrainer/podio/index.html",
+  "dist/functions/aitrainer/app/api/[[path]].js",
   "dist/functions/aitrainer/eod/api/[[path]].js",
   "dist/functions/aitrainer/login/api/[[path]].js",
   "dist/functions/aitrainer/onboarding/[[path]].js",
   "dist/_routes.json",
+];
+
+const REQUIRED_ROUTES = [
+  "/aitrainer/app/api/*",
+  "/aitrainer/onboarding/api/*",
+  "/aitrainer/eod/api/*",
+  "/aitrainer/login/api/*",
 ];
 
 for (const file of REQUIRED) {
@@ -32,6 +41,22 @@ if (!landing.includes("ByP Solutions | Premium AI-Powered BPO")) {
   console.error("deploy:pages abortado: dist/index.html no es la landing de ByP.");
   console.error("Parece el build de otra app (p. ej. el de Podio). Nunca despliegues aitrainer/podio/dist como raíz.");
   process.exit(1);
+}
+
+let routesJson;
+try {
+  routesJson = JSON.parse(readFileSync("dist/_routes.json", "utf8"));
+} catch (err) {
+  console.error("deploy:pages abortado: dist/_routes.json no es JSON válido (revisa conflictos de merge y corre `node scripts/copy-for-deploy.js`).");
+  process.exit(1);
+}
+const includeRoutes = Array.isArray(routesJson?.include) ? routesJson.include : [];
+for (const route of REQUIRED_ROUTES) {
+  if (!includeRoutes.includes(route)) {
+    console.error(`deploy:pages abortado: falta la ruta ${route} en dist/_routes.json.`);
+    console.error("Corre `node scripts/copy-for-deploy.js` (o `npm run build` completo) antes de desplegar.");
+    process.exit(1);
+  }
 }
 
 execSync(
