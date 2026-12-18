@@ -16,7 +16,7 @@ function parseMcp(rpc: any): Record<string, any> {
   if (rpc?.error) throw new Error(`MCP error: ${rpc.error.message ?? "request failed"}`);
   const text = rpc?.result?.content?.find((x: any) => x?.type === "text")?.text;
   if (typeof text === "string") {
-    try { return JSON.parse(text); } catch { throw new Error("Unrecognized MCP response payload"); }
+    try { return JSON.parse(text); } catch { throw new Error(`Unrecognized MCP response payload: ${text.slice(0, 1000)}`); }
   }
   return rpc?.result ?? {};
 }
