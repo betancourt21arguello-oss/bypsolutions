@@ -42,6 +42,12 @@ dist/
 *.json
 *.cjs
 *.csv
+# Build manifests/configs must always be tracked. *.json above would otherwise
+# silently drop app package.json / tsconfig.json from CI checkouts (e.g.
+# aitrainer/patrocina/package.json), breaking `npm run build`.
+!aitrainer/patrocina/package.json
+!aitrainer/patrocina/package-lock.json
+!aitrainer/patrocina/tsconfig.json
 # Artefactos de herramientas MCP (capturas y snapshots de pagina).
 .playwright-mcp/
 
