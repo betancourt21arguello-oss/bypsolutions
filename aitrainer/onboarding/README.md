@@ -1,89 +1,88 @@
-# ByP Solutions BPO — Onboarding de operadores (`/aitrainer/onboarding`)
+# BYP Solutions BPO — Registro de Contributors (`/aitrainer/onboarding`)
 
-Experiencia guiada de 4 pasos **100 % frontend + API interna en Cloudflare Pages
-Functions**, publicada en `https://bypsolutionsbpo.com/aitrainer/onboarding`.
+Formulario público de incorporación a Contributors de BYP Solutions BPO. Recoge
+solo **nombre y correo**, crea una invitación individual en Field Motion y permite
+consultar si la persona ya aparece en el roster.
 
-Sin iframe, sin proxy, sin automatización y sin intermediación con la plataforma
-oficial: el usuario completa la verificación, la ubicación y el consentimiento
-directamente en la plataforma oficial en una pestaña nueva.
+El flujo está descrito en detalle en [`docs/fieldmotion-onboarding.md`](../docs/fieldmotion-onboarding.md).
+Resumen:
 
-## Flujo
+1. La persona escribe nombre y correo en `/aitrainer/onboarding/`.
+2. La Edge Function `fieldmotion-onboarding-start` valida la entrada, aplica un
+   límite por IP (hash de IP) y crea la invitación con el MCP de Field Motion
+   (`POST /invitations`, `role=worker`, sin envío de correo y sin equipo/programa).
+3. La página muestra el enlace oficial de invitación. Field Motion sigue siendo
+   responsable del registro, verificación y consentimientos.
+4. La Edge Function `fieldmotion-onboarding-status` consulta `GET /members` y solo
+   marca la persona como incorporada cuando Field Motion la reporta como miembro
+   activa. No basta con haber recibido la invitación.
 
-1. **Paso 1 — Pre-registro interno**: nombre completo, correo del operador,
-   ciudad, país, teléfono de contacto y confirmación obligatoria de mayoría de
-   edad (18+) y participación voluntaria. Se guarda en nuestra API interna con
-   estado `pre_registrado` (`POST /aitrainer/onboarding/api/pre-registro`).
-2. **Paso 2 — Checklist de preparación**: mismo correo, acceso al correo para el
-   código de 6 dígitos en la plataforma oficial, GPS/ubicación real activo sin
-   VPN/proxy y aceptación del consentimiento en la plataforma oficial.
-3. **Paso 3 — Redirección directa**: botón **Ir a vincular mi cuenta** que abre
-   en pestaña nueva (`target="_blank" rel="noopener noreferrer"`) el enlace
-   configurado en `INVITE_LINK_URL`.
-4. **Paso 4 — Confirmación manual**: botón **Ya completé mi registro y acepté
-   los términos** en la misma pantalla. Actualiza el registro a
-   `pendiente_verificacion` con timestamp y muestra el mensaje de que el equipo
-   de ByP Solutions BPO validará la vinculación antes de activarlo.
+No se guardan datos de pago ni de envío en este paso. El portal no suplanta la
+firma del owner ni recoge consentimiento en nombre del usuario.
 
 ## Estructura
 
 | Archivo | Rol |
 |---|---|
-| `aitrainer/onboarding/views/onboarding.html` | Plantilla HTML del formulario |
-| `aitrainer/onboarding/public/onboarding.css` | Estilos (sin recursos externos) |
-| `aitrainer/onboarding/public/onboarding.js` | Lógica de los 4 pasos |
-| `functions/aitrainer/onboarding/[[path]].js` | Pages Function con la API interna (stub CRM) |
-| `scripts/build-onboarding-pages.mjs` | Genera `dist/aitrainer/onboarding/` |
-| `dist/aitrainer/onboarding/` | Salida estática publicada por Cloudflare Pages |
-| `dist/functions/aitrainer/onboarding/[[path]].js` | Copia de la Function para el deploy |
+| `aitrainer/onboarding/index.html` | Entrada de la SPA |
+| `aitrainer/onboarding/src/App.tsx` | Formulario y estado de invitación/verificación |
+| `aitrainer/onboarding/src/main.tsx` | Montaje de React |
+| `aitrainer/onboarding/src/style.css` | Estilos |
+| `vite.onboarding.config.ts` | Build de la SPA a `dist/aitrainer/onboarding/` |
+| `supabase/functions/fieldmotion-onboarding-start/index.ts` | Creación de invitación |
+| `supabase/functions/fieldmotion-onboarding-status/index.ts` | Consulta de roster |
+| `supabase/migrations/20261219000000_fieldmotion_onboarding.sql` | Tablas, límite de rate y permisos |
+| `docs/fieldmotion-onboarding.md` | Configuración, cumplimiento y go-live |
 
-## API interna (stub)
+Los archivos heredados de la versión anterior de 4 pasos (`views/onboarding.html`,
+`public/onboarding.css`, `public/onboarding.js`,
+`scripts/build-onboarding-pages.mjs` y la Function stub en
+`functions/aitrainer/onboarding/`) quedan sin usar por este flujo. No se
+eliminan para no romper referencias históricas, pero `npm run build` ya no los
+genera en `dist/aitrainer/onboarding/`.
 
-Implementada en `functions/aitrainer/onboarding/[[path]].js`, lista para conectar
-el CRM/base de datos de ByP Solutions BPO (marcada con `STUB INTERNO` en
-`crearPreRegistro` / `confirmarRegistro`). No llama a ningún servicio externo.
+## Variables de entorno (build del frontend)
 
-| Ruta | Descripción |
-|---|---|
-| `GET /aitrainer/onboarding/api/config` | Devuelve `{ ok, inviteUrl }` desde `INVITE_LINK_URL` |
-| `POST /aitrainer/onboarding/api/pre-registro` | Valida y crea el registro con estado `pre_registrado` |
-| `POST /aitrainer/onboarding/api/confirmacion` | Marca el registro como `pendiente_verificacion` con timestamp |
+La SPA lee `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Si no se definen, usa
+los valores por defecto de producción. Para otro entorno, define las variables
+en el build de Cloudflare Pages antes de compilar.
 
-Campos de `pre-registro`: `nombre`, `email`, `ciudad`, `pais`, `telefono`,
-`acepta_condiciones: true`.
+Las Edge Functions usan secretos de Supabase (nunca en Git): `SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, `FIELD_MOTION_MCP_CLIENT_ID`,
+`FIELD_MOTION_MCP_REFRESH_TOKEN`, `FIELD_MOTION_VENDOR_ID`,
+`ONBOARDING_ALLOWED_ORIGIN` y `ONBOARDING_RATE_LIMIT_SALT`.
 
-## Variables de entorno (Cloudflare Pages)
-
-| Variable | Descripción |
-|---|---|
-| `INVITE_LINK_URL` | Enlace oficial de invitación que abre el botón **Ir a vincular mi cuenta**. Se lee en runtime en la Pages Function y se expone al frontend por `/api/config`; no se hardcodea en el repositorio. |
-
-Configurarla en el proyecto Pages `byp-solutions`:
-
-```bash
-npx wrangler pages secret put INVITE_LINK_URL --project-name byp-solutions
-# o como variable de entorno en Cloudflare Dashboard → Pages → byp-solutions → Settings
-```
-
-## Build y deploy a Cloudflare Pages
+## Build y deploy
 
 ```bash
-# Compilar el estático en dist/aitrainer/onboarding/
+# Compilar la SPA en dist/aitrainer/onboarding/
 npm run build:onboarding     # también incluido en npm run build
 
-# Desplegar (requiere CLOUDFLARE_API_TOKEN con permiso Cloudflare Pages: Edit)
+# Desplegar el sitio completo (no el dist de una app individual como raíz)
 npm run deploy:pages
 ```
 
-URLs:
+Aplicar primero la migración:
 
-- Formulario: `https://bypsolutionsbpo.com/aitrainer/onboarding`
-- API interna: `https://bypsolutionsbpo.com/aitrainer/onboarding/api/*`
-- Config: `https://bypsolutionsbpo.com/aitrainer/onboarding/api/config`
+```bash
+node scripts/apply-migration.mjs supabase/migrations/20261219000000_fieldmotion_onboarding.sql
+```
+
+Desplegar las Edge Functions:
+
+```bash
+supabase functions deploy fieldmotion-onboarding-start --no-verify-jwt
+supabase functions deploy fieldmotion-onboarding-status --no-verify-jwt
+```
+
+Antes del go-live, seguir la lista de `docs/fieldmotion-onboarding.md`,
+especialmente la rotación del refresh token de OAuth y la forma real de las
+respuestas del MCP con una cuenta de prueba autorizada.
 
 ## Privacidad
 
-- Solo recursos del propio dominio (CSS/JS locales, tipografía del sistema).
-- Sin cookies, sin píxeles, sin analytics ni recursos de terceros.
-- Cabeceras en `public/_headers`: CSP estricta (`default-src 'self'`),
-  `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cache-Control: no-store`.
-- No se guarda IP en los registros.
+- Sin analytics, píxeles ni scripts de terceros en la página.
+- La tabla `onboarding_fieldmotion` no se expone a `anon`/`authenticated`; solo
+  las Edge Functions con `service_role` la leen y escriben.
+- El límite de llamadas guarda un hash salado de IP, no la IP directa.
+- Al abrir el enlace oficial, la sesión y las cookies pertenecen a Field Motion.

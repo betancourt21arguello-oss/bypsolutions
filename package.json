@@ -14,6 +14,7 @@
   "scripts": {
     "dev": "vite",
     "build:apply": "vite build --config vite.apply.config.ts && node scripts/copy-apply.js",
+    "build:onboarding": "vite build --config vite.onboarding.config.ts",
     "check:apply": "tsc -p tsconfig.check.json --noEmit",
     "build:registro": "vite build --config vite.registro.config.ts && node scripts/copy-registro.js",
     "check:registro": "tsc -p tsconfig.check.json --noEmit",
@@ -77,8 +78,7 @@
     "test:portal-app": "node scripts/_test_login_hoy.mjs",
     "verify:login-hoy": "node scripts/_verify_login_hoy_live.mjs",
     "verify:informediario": "node scripts/_verify_informe_live.mjs",
-    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.registro.config.ts && node scripts/copy-registro.js && vite build --config vite.ingreso.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && npm run build:quiz && npm run build:patrocina && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.informediario.config.ts && vite build --config vite.empresas.config.ts && vite build --config vite.app.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/build-onboarding-pages.mjs && node scripts/copy-for-deploy.js",
-    "build:onboarding": "node scripts/build-onboarding-pages.mjs",
+    "build": "vite build && vite build --config vite.form.config.ts && vite build --config vite.apply.config.ts && vite build --config vite.onboarding.config.ts && vite build --config vite.registro.config.ts && node scripts/copy-registro.js && vite build --config vite.ingreso.config.ts && vite build --config vite.track.config.ts && vite build --config vite.crm.config.ts && vite build --config vite.crm-portal.config.ts && vite build --config vite.portal-app.config.ts && vite build --config vite.recruitment-admin.config.ts && vite build --config vite.entrena-la-ia-hoy.config.ts && npm run build:quiz && npm run build:patrocina && vite build --config vite.aitrainer-bps-el-aicap-2608.config.ts && vite build --config vite.podio.config.ts && vite build --config vite.informediario.config.ts && vite build --config vite.empresas.config.ts && vite build --config vite.app.config.ts && vite build --config vite.manual.config.ts && vite build --config vite.jobs.config.ts && node scripts/copy-for-deploy.js",
     "data:firebaseai": "node scripts/firebaseai/collect.cjs",
     "data:firebaseai:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/install-daily-task.ps1",
     "data:firebaseai:update": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firebaseai/update-daily.ps1",

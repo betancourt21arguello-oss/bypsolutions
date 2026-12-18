@@ -54,3 +54,13 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/fieldmotion-sync/deno.json"
 entrypoint = "./functions/fieldmotion-sync/index.ts"
+
+[functions.fieldmotion-onboarding-start]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/fieldmotion-onboarding-start/index.ts"
+
+[functions.fieldmotion-onboarding-status]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/fieldmotion-onboarding-status/index.ts"
