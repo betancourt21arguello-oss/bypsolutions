@@ -34,7 +34,6 @@ export function SessionsView({ data }: SessionsViewProps) {
   return (
     <div className="rise space-y-4">
       <div>
-        <p className="overline">Supabase · ttai_new_codes_sessions</p>
         <h2 className="mt-0.5 text-lg font-bold" style={{ color: "var(--text)" }}>
           Sesiones de {formatMonthLabel(month)}
         </h2>
@@ -148,7 +147,6 @@ export function SessionsView({ data }: SessionsViewProps) {
                       <span className={`chip ${isCommercial ? "rose" : ""}`}>
                         {orgLabel(s.organization)} · {formatUsd(s.agent_rate_usd)}/h
                       </span>
-                      {s.invite_code && <span className="chip">{s.invite_code}</span>}
                     </div>
                   </div>
                 </div>

@@ -43,13 +43,15 @@ export function ValidationCard({ validation, minuteError }: ValidationCardProps)
           <Icon className="h-[18px] w-[18px]" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="overline">Cruce Minute ↔ Supabase (TTAI)</p>
+          <p className="overline">Estado de sincronizacion</p>
           <h2 className="mt-0.5 text-[15px] font-bold" style={{ color: "var(--text)" }}>
             {validation.title}
           </h2>
-          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-2)" }}>
-            {validation.detail}
-          </p>
+          {validation.detail && (
+            <p className="mt-0.5 text-xs leading-relaxed" style={{ color: "var(--text-2)" }}>
+              {validation.detail}
+            </p>
+          )}
         </div>
       </div>
 

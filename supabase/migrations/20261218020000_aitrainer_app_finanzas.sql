@@ -53,10 +53,10 @@ ALTER TABLE public.app_tarifas ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.app_tarifas FROM anon, authenticated;
 GRANT ALL ON public.app_tarifas TO service_role;
 
--- Regla vigente: solo TTAI Comercial cobra $4.00/h.
+-- Regla vigente: solo Comercial cobra $4.00/h.
 INSERT INTO public.app_tarifas (scope_type, scope_value, organization, tarifa_usd, etiqueta, nota)
 VALUES
-  ('organization', 'commercial', '*', 4.00, 'TTAI Comercial', 'Tarifa vigente para sesiones TTAI Commercial'),
+  ('organization', 'commercial', '*', 4.00, 'Comercial', 'Tarifa vigente para sesiones Commercial'),
   ('organization', 'residential', '*', 2.00, 'TTAI Residencial', 'Tarifa base TTAI Residential (no aplica tarifa comercial)'),
   ('default', '*', '*', 2.00, 'TTAI Base', 'Tarifa base por defecto')
 ON CONFLICT (scope_type, scope_value, organization) DO UPDATE

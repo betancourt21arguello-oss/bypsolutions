@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sun } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, Moon, Sun } from "lucide-react";
 import type { Theme } from "../hooks/useTheme";
 
 interface LoginViewProps {
@@ -71,7 +71,6 @@ export function LoginView({ onLogin, error, loading, theme, onToggleTheme }: Log
           <div className="mb-4">
             <BrandLogo size={64} />
           </div>
-          <span className="chip rose mb-3">aiTrainer · Finanzas</span>
           <h1
             className="text-[30px] font-extrabold tracking-tight"
             style={{ color: "var(--text)", letterSpacing: "-0.025em" }}
@@ -190,14 +189,6 @@ export function LoginView({ onLogin, error, loading, theme, onToggleTheme }: Log
             </div>
           </form>
         </section>
-
-        <p
-          className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs"
-          style={{ color: "var(--text-3)" }}
-        >
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          Tus horas se validan con Minute y Supabase (TTAI) sin guardar tu contraseña.
-        </p>
       </div>
     </main>
   );

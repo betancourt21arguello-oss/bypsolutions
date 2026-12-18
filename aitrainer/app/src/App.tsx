@@ -495,6 +495,8 @@ export default function App() {
           ) : (
             <ProfileView
               user={data.user}
+              session={session}
+              onSession={setSession}
               theme={theme}
               onToggleTheme={toggleTheme}
               onLogout={handleLogout}

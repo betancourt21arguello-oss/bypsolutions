@@ -9,12 +9,15 @@ import {
   Sun,
   Wallet,
 } from "lucide-react";
-import type { DashboardData } from "../types";
+import type { DashboardData, AppSession } from "../types";
 import type { Theme } from "../hooks/useTheme";
 import { formatUsd, initialsFrom } from "../format";
+import { PaymentSection } from "./PaymentSection";
 
 interface ProfileViewProps {
   user: DashboardData["user"];
+  session: AppSession;
+  onSession: (session: AppSession) => void;
   theme: Theme;
   onToggleTheme: () => void;
   onLogout: () => void;
@@ -24,6 +27,8 @@ interface ProfileViewProps {
 
 export function ProfileView({
   user,
+  session,
+  onSession,
   theme,
   onToggleTheme,
   onLogout,
@@ -52,13 +57,15 @@ export function ProfileView({
           <BadgeCheck className="h-3.5 w-3.5" />
           {user.has_alias ? "Identidad verificada en ByP" : "Cuenta Minute activa"}
         </span>
-      </section>
+</section>
+
+      <PaymentSection session={session} onSession={onSession} />
 
       <section className="glass divide-y divide-[var(--border)] p-2">
         <div className="flex items-center gap-3 p-3">
           <div
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-            style={{ background: "rgba(244,63,94,0.12)", color: "var(--accent-2)" }}
+            style={{ background: "rgba(96,165,250,0.14)", color: "var(--blue)" }}
           >
             <Wallet className="h-4 w-4" />
           </div>
