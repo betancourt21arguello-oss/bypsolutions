@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Registro de operadores · ByP Solutions BPO</title>
+  <link rel="stylesheet" href="/aitrainer/onboarding/assets/onboarding.css">
+</head>
+<body data-base="/aitrainer/onboarding">
+  <main class="wrap">
+    <header class="brand">
+      <div class="brand-mark" aria-hidden="true">B</div>
+      <div>
+        <strong>ByP Solutions BPO</strong>
+        <span>Registro de operadores</span>
+      </div>
+    </header>
+
+    <section class="card" id="view-step1">
+      <p class="eyebrow">Paso 1 de 4</p>
+      <h1>Pre-registro</h1>
+      <p class="lead">Completa tus datos para iniciar tu vinculación como operador.</p>
+      <div class="banner" id="error-step1" role="alert" hidden></div>
+      <form id="form-pre-registro" novalidate>
+        <label class="field">
+          <span>Nombre completo</span>
+          <input id="nombre" name="nombre" type="text" autocomplete="name" maxlength="120" placeholder="Tu nombre completo" required>
+        </label>
+        <label class="field">
+          <span>Correo que usarás como operador</span>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="tucorreo@ejemplo.com" required>
+        </label>
+        <div class="row">
+          <label class="field">
+            <span>Ciudad</span>
+            <input id="ciudad" name="ciudad" type="text" autocomplete="address-level2" maxlength="100" placeholder="Tu ciudad" required>
+          </label>
+          <label class="field">
+            <span>País</span>
+            <input id="pais" name="pais" type="text" autocomplete="country-name" maxlength="80" placeholder="Tu país" required>
+          </label>
+        </div>
+        <label class="field">
+          <span>Teléfono de contacto</span>
+          <input id="telefono" name="telefono" type="tel" autocomplete="tel" maxlength="40" placeholder="+58 412 000 0000" required>
+        </label>
+        <label class="check">
+          <input id="acepta" type="checkbox" required>
+          <span>Confirmo que soy mayor de 18 años y que participo de forma voluntaria.</span>
+        </label>
+        <button class="btn" id="btn-step1" type="submit">Continuar</button>
+      </form>
+    </section>
+
+    <section class="card" id="view-step2" hidden>
+      <button class="link" id="btn-back-step1" type="button">← Volver</button>
+      <p class="eyebrow">Paso 2 de 4</p>
+      <h1>Checklist de preparación</h1>
+      <p class="lead">Antes de ir a la plataforma oficial, verifica lo siguiente:</p>
+      <ul class="checklist">
+        <li>Usa exactamente el mismo correo que registraste: <strong id="check-email"></strong>.</li>
+        <li>Ten acceso a tu correo para ingresar tu código de 6 dígitos directamente en la plataforma oficial.</li>
+        <li>Activa el GPS/ubicación real de tu navegador o teléfono y desactiva cualquier VPN o proxy.</li>
+        <li>Lee y acepta el formulario de consentimiento directamente en la plataforma antes de empezar.</li>
+      </ul>
+      <button class="btn" id="btn-step2" type="button">Entendido, continuar</button>
+    </section>
+
+    <section class="card" id="view-step34" hidden>
+      <p class="eyebrow">Paso 3 de 4</p>
+      <h1>Vincula tu cuenta</h1>
+      <p class="lead">Se abrirá la plataforma oficial en una pestaña nueva. Completa el registro usando <strong id="invite-email"></strong>.</p>
+      <div class="banner" id="error-link" role="alert" hidden></div>
+      <a class="btn" id="invite-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">Ir a vincular mi cuenta</a>
+
+      <hr class="sep">
+
+      <p class="eyebrow">Paso 4 de 4</p>
+      <h2>Confirmación manual</h2>
+      <p class="lead">Cuando ya hayas completado tu registro y aceptado los términos en la plataforma oficial, confírmalo aquí.</p>
+      <div class="banner" id="error-confirm" role="alert" hidden></div>
+      <button class="btn btn-secondary" id="btn-confirm" type="button">Ya completé mi registro y acepté los términos</button>
+
+      <div class="ok-box" id="confirm-done" role="status" hidden>
+        <strong>Registro pendiente de verificación.</strong>
+        <p>Tu vinculación quedó marcada como pendiente. El equipo de ByP Solutions BPO validará tu registro antes de activar tu cuenta.</p>
+      </div>
+      <p class="hint" id="confirm-hint">El equipo de ByP Solutions BPO validará tu vinculación antes de activar tu cuenta.</p>
+    </section>
+
+    <footer class="foot">© <span id="year"></span> ByP Solutions BPO</footer>
+  </main>
+  <script src="/aitrainer/onboarding/assets/onboarding.js" defer></script>
+</body>
+</html>

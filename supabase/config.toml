@@ -47,3 +47,10 @@ enabled = true
 # La accion `sync` exige el header x-sync-secret === TTAI_SYNC_SECRET.
 verify_jwt = false
 entrypoint = "./functions/ttai-new-codes-sync/index.ts"
+
+[functions.fieldmotion-sync]
+enabled = true
+# Solo cron/script con x-sync-secret; nunca lo llama el navegador.
+verify_jwt = false
+import_map = "./functions/fieldmotion-sync/deno.json"
+entrypoint = "./functions/fieldmotion-sync/index.ts"

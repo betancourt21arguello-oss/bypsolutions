@@ -104,26 +104,30 @@ export function proximoEstado(prev: EstadoTier, cierre: CierreMes): EstadoTier {
  *
  *   horas = aprobadas Tier 1 del mes (get_podio_mes.horas_aprobadas_mes)
  *         + aprobadas Tier 2 del mes (deltas diarios TTAI)
+ *         + aprobadas FieldMotion del mes (equipo_fieldmotion via MCP)
  *         + ajuste manual del mes en horas (los ajustes en dólares no suman
  *           horas; se pagan tal cual, igual que en getHorasMes).
  *
  * `conDatos` es true si existe ALGÚN registro en el mes (fila en get_podio_mes,
- * filas diarias TTAI —aunque sumen 0— o ajuste manual): un mes con registro
- * en 0h SÍ cierra el mes y degrada; un mes sin ningún registro conserva.
+ * filas diarias TTAI —aunque sumen 0—, filas FieldMotion o ajuste manual).
  */
 export function cierreMes(p: {
   hayFilaMes: boolean;
   horasAprobadasMes: number | null | undefined;
   ttaiFilas: number;
   ttaiHoras: number;
+  fieldmotionFilas?: number;
+  fieldmotionHoras?: number;
   hayAjuste: boolean;
   ajusteHoras: number;
 }): CierreMes {
-  const conDatos = p.hayFilaMes || p.ttaiFilas > 0 || p.hayAjuste;
+  const fmFilas = p.fieldmotionFilas ?? 0;
+  const conDatos = p.hayFilaMes || p.ttaiFilas > 0 || fmFilas > 0 || p.hayAjuste;
   const t1 = p.hayFilaMes ? Math.max(0, p.horasAprobadasMes ?? 0) : 0;
   const t2 = p.ttaiFilas > 0 ? Math.max(0, p.ttaiHoras) : 0;
+  const fm = fmFilas > 0 ? Math.max(0, p.fieldmotionHoras ?? 0) : 0;
   const ajuste = p.hayAjuste ? p.ajusteHoras : 0;
-  return { conDatos, horas: Math.max(0, t1 + t2 + ajuste) };
+  return { conDatos, horas: Math.max(0, t1 + t2 + fm + ajuste) };
 }
 
 /** 'YYYY-MM' del mes anterior al indicado (con salto de año). */

@@ -331,8 +331,8 @@ export interface PodioDiaRow {
   horas_del_dia: number;
   /** Origen de la fila: 'tier_1' / 'empowerlink_ranking' (daily_podio),
    * 'tier_2' (equipo_tier2_daily), 'equipo_ttai' (TTAI New Codes) o
-   * 'equipo_fieldmotion' (FieldMotion). */
-  fuente?: 'tier_1' | 'tier_2' | 'empowerlink_ranking' | 'equipo_ttai' | 'equipo_fieldmotion' | (string & {});
+   * 'equipo_fieldmotion' / 'fieldmotion' (FieldMotion). */
+  fuente?: 'tier_1' | 'tier_2' | 'empowerlink_ranking' | 'equipo_ttai' | 'equipo_fieldmotion' | 'fieldmotion' | (string & {});
   /** QC de ese día, ya resuelto (derivado de la RPC o del snapshot). */
   qc_efectivo: number;
   /** Último día con QC reportado para este agente (en toda la serie). */

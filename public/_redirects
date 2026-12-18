@@ -164,6 +164,15 @@
 /aitrainer/app /aitrainer/app/ 301
 /aitrainer/app/* /aitrainer/app/ 200
 
+# ---------- AITRAINER ONBOARDING (estatico + API interna en Pages Function) ----------
+# Estatico: /aitrainer/onboarding/ (dist/aitrainer/onboarding/)
+# Dinamico: /aitrainer/onboarding/api/* -> Function interna (config, pre-registro, confirmacion)
+# Debe ir ANTES del catch-all /aitrainer/*.
+/aitrainer/onboarding /aitrainer/onboarding/ 301
+/aitrainer/onboarding/ /aitrainer/onboarding/ 200
+/aitrainer/onboarding/assets/* /aitrainer/onboarding/assets/:splat 200
+/aitrainer/onboarding/api/* /aitrainer/onboarding/api/:splat 200
+
 # ---------- AITRAINER EOD · API (Pages Function) ----------
 # Debe ir ANTES del catch-all /aitrainer/*; si no, el POST al checkin cae en el
 # servidor estatico y devuelve 405 Method Not Allowed.

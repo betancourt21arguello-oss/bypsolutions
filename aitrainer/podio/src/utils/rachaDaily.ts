@@ -139,7 +139,8 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
     const esT2 =
       fila.fuente === "tier_2" ||
       fila.fuente === "equipo_ttai" ||
-      fila.fuente === "equipo_fieldmotion";
+      fila.fuente === "equipo_fieldmotion" ||
+      fila.fuente === "fieldmotion";
     // Blindaje anti-duplicados de última línea: la misma fila no puede
     // aportar dos veces al mismo día. Cada fuente externa (tier_2, equipo_ttai,
     // equipo_fieldmotion) se identifica por fuente+correo+fecha para no colisionar

@@ -95,6 +95,8 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
     );
 }
 
+export { normalizarEmailAlias } from "./fuentesHoras";
+
 /**
  * Personas que ya son Tier 2 en BD pero cuya fila puede no llegar marcada como
  * tier 2 desde RPC (o cuyo match por email/nombre falla). Se fuerza el badge y
