@@ -637,6 +637,8 @@ export default function App() {
           const ajusteEnDolares = aj != null && (aj.ajuste_manual_dolares ?? 0) > 0;
           porNombre.set(
             clave,
+            // ttaiPorMes ya acumula tier2Daily + equipo_ttai + equipo_fieldmotion;
+            // no pasar fieldmotionFilas/fieldmotionHoras para evitar doble conteo.
             cierreMes({
               hayFilaMes: fila != null,
               horasAprobadasMes: fila?.horas_aprobadas_mes ?? null,

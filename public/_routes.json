@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/api/*", "/empowerlink/*", "/cedula-ve", "/cedula-ve/*", "/qa/api/*", "/qa-form/api/*", "/aitrainer/quiz/api/*", "/rooster/api/*", "/aitrainer/eod/api/*", "/aitrainer/login/api/*", "/aitrainer/app/api/*"],
+  "include": ["/api/*", "/empowerlink/*", "/cedula-ve", "/cedula-ve/*", "/qa/api/*", "/qa-form/api/*", "/aitrainer/quiz/api/*", "/rooster/api/*", "/aitrainer/eod/api/*", "/aitrainer/login/api/*", "/aitrainer/app/api/*", "/aitrainer/onboarding/api/*"],
   "exclude": []
 }

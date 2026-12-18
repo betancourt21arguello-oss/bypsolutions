@@ -11,9 +11,11 @@ import { execSync } from "child_process";
 const REQUIRED = [
   "dist/index.html",
   "dist/aitrainer/eod/index.html",
+  "dist/aitrainer/onboarding/index.html",
   "dist/aitrainer/podio/index.html",
   "dist/functions/aitrainer/eod/api/[[path]].js",
   "dist/functions/aitrainer/login/api/[[path]].js",
+  "dist/functions/aitrainer/onboarding/[[path]].js",
   "dist/_routes.json",
 ];
 
