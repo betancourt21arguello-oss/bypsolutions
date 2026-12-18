@@ -9,6 +9,19 @@ const REFRESH_TOKEN = Deno.env.get("FIELD_MOTION_MCP_REFRESH_TOKEN") ?? "";
 const VENDOR_ID = Deno.env.get("FIELD_MOTION_VENDOR_ID") ?? "";
 const ORIGIN = Deno.env.get("ONBOARDING_ALLOWED_ORIGIN") ?? "https://bypsolutionsbpo.com";
 const DB = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+async function getRefreshToken(): Promise<string> {
+  const { data, error } = await DB.rpc('fieldmotion_mcp_get_secret');
+  if (!error && typeof data === 'string' && data) return data;
+  return REFRESH_TOKEN;
+}
+
+async function saveRefreshToken(token: string) {
+  if (!token || token === REFRESH_TOKEN) return;
+  const { error } = await DB.rpc('fieldmotion_mcp_set_secret', { p_secret: token });
+  if (error) console.error('No se pudo guardar el refresh token del MCP:', error.message);
+}
+
 const headers = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info", "Cache-Control": "no-store" };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { ...headers, "Content-Type": "application/json" } });
 
@@ -30,10 +43,12 @@ function getInviteUrl(value: Record<string, any>): string | null {
   return null;
 }
 async function mcpCall(name: "write", endpoint: string, body: unknown) {
-  const tokenResponse = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: REFRESH_TOKEN }) });
+  const currentRefresh = await getRefreshToken();
+  const tokenResponse = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: currentRefresh }) });
   if (!tokenResponse.ok) throw new Error(`MCP OAuth failed (${tokenResponse.status})`);
-  const token = (await tokenResponse.json()).access_token;
-  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name, arguments: { endpoint, body } } }) });
+  const tokenData = await tokenResponse.json();
+  if (tokenData.refresh_token && tokenData.refresh_token !== currentRefresh) await saveRefreshToken(tokenData.refresh_token);
+  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name, arguments: { path: endpoint, query: { vendor: VENDOR_ID }, body } } }) });
   if (!response.ok) throw new Error(`MCP invitation failed (${response.status})`);
   return parseMcp(await response.json());
 }
@@ -77,7 +92,7 @@ Deno.serve(async (req) => {
   if (!inserted) return json({ error: "No se pudo iniciar la solicitud." }, 500);
 
   try {
-    const result = await mcpCall("write", `/invitations?vendor=${encodeURIComponent(VENDOR_ID)}`, { email, role: "worker", sendEmail: false });
+    const result = await mcpCall("write", "/invitations", { email, role: "worker", sendEmail: false });
     const inviteUrl = getInviteUrl(result);
     if (!inviteUrl) throw new Error("Invitation created but MCP response did not include a usable URL");
     const invitationId = String(result.invitationId ?? result.invitation_id ?? result.id ?? result.invitation?.id ?? "") || null;

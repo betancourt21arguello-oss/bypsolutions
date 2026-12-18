@@ -6,22 +6,37 @@ const REFRESH_TOKEN = Deno.env.get("FIELD_MOTION_MCP_REFRESH_TOKEN") ?? "";
 const VENDOR_ID = Deno.env.get("FIELD_MOTION_VENDOR_ID") ?? "";
 const ORIGIN = Deno.env.get("ONBOARDING_ALLOWED_ORIGIN") ?? "https://bypsolutionsbpo.com";
 const DB = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+
+async function getRefreshToken(): Promise<string> {
+  const { data, error } = await DB.rpc('fieldmotion_mcp_get_secret');
+  if (!error && typeof data === 'string' && data) return data;
+  return REFRESH_TOKEN;
+}
+
+async function saveRefreshToken(token: string) {
+  if (!token || token === REFRESH_TOKEN) return;
+  const { error } = await DB.rpc('fieldmotion_mcp_set_secret', { p_secret: token });
+  if (error) console.error('No se pudo guardar el refresh token del MCP:', error.message);
+}
+
 const headers = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info", "Cache-Control": "no-store" };
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { ...headers, "Content-Type": "application/json" } });
 const TOKEN_URL = "https://admin.fieldmotion.ai/mcp/token";
 const MCP_URL = "https://admin.fieldmotion.ai/mcp";
 
 async function readMembers() {
-  const tokenRes = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: REFRESH_TOKEN }) });
+  const currentRefresh = await getRefreshToken();
+  const tokenRes = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: currentRefresh }) });
   if (!tokenRes.ok) throw new Error(`OAuth refresh failed (${tokenRes.status})`);
-  const token = (await tokenRes.json()).access_token;
-  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name: "read", arguments: { endpoint: `/members?vendor=${encodeURIComponent(VENDOR_ID)}` } } }) });
+  const tokenData = await tokenRes.json();
+  if (tokenData.refresh_token && tokenData.refresh_token !== currentRefresh) await saveRefreshToken(tokenData.refresh_token);
+  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name: "read", arguments: { path: "/members", query: { vendor: VENDOR_ID } } } }) });
   if (!response.ok) throw new Error(`MCP /members failed (${response.status})`);
   const rpc: any = await response.json();
   if (rpc?.error) throw new Error(rpc.error.message ?? "MCP read failed");
   const text = rpc?.result?.content?.find((x: any) => x?.type === "text")?.text;
   const data = typeof text === "string" ? JSON.parse(text) : rpc?.result ?? {};
-  const members = Array.isArray(data) ? data : Array.isArray(data.members) ? data.members : Array.isArray(data.items) ? data.items : null;
+  const members = Array.isArray(data) ? data : Array.isArray(data.rows) ? data.rows : Array.isArray(data.members) ? data.members : Array.isArray(data.items) ? data.items : null;
   if (!members) throw new Error("Unrecognized /members response; refusing to infer roster status");
   return members as Array<Record<string, unknown>>;
 }
