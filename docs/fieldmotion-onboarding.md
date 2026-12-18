@@ -4,7 +4,8 @@
 
 - Formulario BYP público en `/aitrainer/onboarding/`; recoge únicamente nombre y correo.
 - Una invitación individual al workspace, sin equipo/programa asignados y con `sendEmail: false`.
-- La página muestra el enlace oficial de invitación que devuelve el MCP.
+- Si el correo ya tiene una invitación, se reutiliza el enlace individual guardado o se intenta recuperar el enlace/estado desde `/members`; un duplicate se devuelve como resultado idempotente, no como HTTP 409.
+- La página abre la URL oficial en una ventana/pestaña nueva durante el gesto del usuario. BYP permanece abierto y consulta el estado; al detectar `en_roster`, intenta cerrar la ventana y muestra confirmación en BYP. En móviles, el navegador puede convertir el popup en pestaña; si bloquea la ventana, BYP ofrece el botón para abrirla.
 - No se usa un link reutilizable de workspace como fallback, no se reescriben alias Gmail y no se envían correos desde Field Motion en este flujo.
 - Field Motion realiza su propio registro, OTP y captura de consentimiento/release. El portal BYP no marca como Contributor activo a alguien solo por recibir una invitación.
 - Tras volver a BYP, el usuario puede consultar estado. La Edge Function lee `/members` mediante MCP y solo confirma el roster si el MCP devuelve `on_roster` o un estado de miembro reconocido.
@@ -44,7 +45,7 @@ Para producción del sitio completo, incorporar el resultado `dist/aitrainer/onb
 
 ## Comprobaciones antes del go-live
 
-1. Confirmar que el OAuth refresh token sigue vigente y si Field Motion lo rota al renovarlo. Si lo rota, la función debe persistir el token nuevo en almacenamiento secreto duradero; no basta con dejar el valor inicial en Supabase secrets.
+1. Confirmar que el OAuth refresh token configurado sigue vigente. Las Edge Functions leen el refresh token rotado/actualizado mediante RPC de almacenamiento seguro de Supabase y guardan el nuevo valor; validar esta rotación con una prueba autorizada antes de depender del flujo en producción.
 2. Hacer una prueba controlada con una dirección de correo de prueba autorizada. Confirmar forma real del resultado MCP y que contiene el URL de invitación esperado. Si no lo contiene, la función falla cerrada y no usa un link de workspace compartido.
 3. Verificar que `GET /members` devuelve el miembro aceptado con `email` y `on_roster`/`status` como se espera. Si no, ajustar el mapeo según respuesta real antes de confirmar alta al usuario.
 4. Asegurar que el flujo de consentimiento/release que Field Motion exige se completa en su plataforma antes de que la persona empiece a grabar.

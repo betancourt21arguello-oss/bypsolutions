@@ -26,31 +26,76 @@ const headers = { "Access-Control-Allow-Origin": ORIGIN, "Access-Control-Allow-M
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { ...headers, "Content-Type": "application/json" } });
 
 function parseMcp(rpc: any): Record<string, any> {
-  if (rpc?.error) throw new Error(`MCP error: ${rpc.error.message ?? "request failed"}`);
   const text = rpc?.result?.content?.find((x: any) => x?.type === "text")?.text;
+  if (rpc?.error || rpc?.result?.isError) {
+    const message = String(rpc?.error?.message ?? text ?? "MCP request failed");
+    const error = new Error(message) as Error & { status?: number; payload?: Record<string, any> };
+    if (/409|conflict|already exists|already invited|duplicate/i.test(message)) error.status = 409;
+    error.payload = rpc?.result ?? rpc?.error ?? {};
+    throw error;
+  }
   if (typeof text === "string") {
-    try { return JSON.parse(text); } catch { throw new Error(`Unrecognized MCP response payload: ${text.slice(0, 1000)}`); }
+    try { return JSON.parse(text); } catch { return { message: text }; }
   }
   return rpc?.result ?? {};
 }
 function getInviteUrl(value: Record<string, any>): string | null {
-  const inv = value.invitation ?? {};
-  for (const item of [value.inviteUrl, value.invite_url, value.url, value.link, inv.url, inv.inviteUrl, inv.invite_url, inv.link]) {
-    if (typeof item === "string") {
-      try { const parsed = new URL(item); if (parsed.protocol === "https:") return parsed.toString(); } catch { /* reject malformed URL */ }
+  const queue: unknown[] = [value];
+  const seen = new Set<object>();
+  while (queue.length) {
+    const current = queue.shift();
+    if (typeof current === "string") {
+      const candidates = [current, ...(current.match(/https:\/\/[^\s"'<>]+/gi) ?? []).map((url) => url.replace(/[),.;]+$/, ""))];
+      for (const candidate of candidates) {
+        try {
+          const parsed = new URL(candidate);
+          if (parsed.protocol === "https:" && (parsed.hostname === "fieldmotion.ai" || parsed.hostname.endsWith(".fieldmotion.ai"))) return parsed.toString();
+        } catch { /* not a URL */ }
+      }
+      if (/^\s*[\[{]/.test(current)) {
+        try { queue.push(JSON.parse(current)); } catch { /* plain text */ }
+      }
+    } else if (current && typeof current === "object" && !seen.has(current)) {
+      seen.add(current);
+      queue.push(...Object.values(current as Record<string, unknown>));
     }
   }
   return null;
 }
-async function mcpCall(name: "write", endpoint: string, body: unknown) {
+async function mcpCall(name: "read" | "write", endpoint: string, body?: unknown) {
   const currentRefresh = await getRefreshToken();
   const tokenResponse = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: currentRefresh }) });
   if (!tokenResponse.ok) throw new Error(`MCP OAuth failed (${tokenResponse.status})`);
   const tokenData = await tokenResponse.json();
   if (tokenData.refresh_token && tokenData.refresh_token !== currentRefresh) await saveRefreshToken(tokenData.refresh_token);
-  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name, arguments: { path: endpoint, query: { vendor: VENDOR_ID }, body } } }) });
-  if (!response.ok) throw new Error(`MCP invitation failed (${response.status})`);
-  return parseMcp(await response.json());
+  const args: Record<string, unknown> = { path: endpoint, query: { vendor: VENDOR_ID } };
+  if (name === "write") args.body = body;
+  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name, arguments: args } }) });
+  const raw = await response.text();
+  let rpc: any;
+  try { rpc = JSON.parse(raw); } catch { throw new Error(`MCP returned an unreadable response (${response.status})`); }
+  if (!response.ok) {
+    const error = new Error(`MCP request failed (${response.status})`) as Error & { status?: number; payload?: Record<string, any> };
+    error.status = response.status;
+    error.payload = rpc?.result ?? rpc;
+    throw error;
+  }
+  return parseMcp(rpc);
+}
+function extractMembers(data: Record<string, any>): Array<Record<string, any>> {
+  return Array.isArray(data) ? data : Array.isArray(data.rows) ? data.rows : Array.isArray(data.members) ? data.members : Array.isArray(data.items) ? data.items : [];
+}
+async function findMemberByEmail(email: string): Promise<Record<string, any> | null> {
+  const data = await mcpCall("read", "/members");
+  return extractMembers(data).find((member) => typeof member.email === "string" && member.email.trim().toLowerCase() === email) ?? null;
+}
+function memberIsOnRoster(member: Record<string, any> | null): boolean {
+  if (!member) return false;
+  const status = String(member.status ?? member.state ?? "").trim().toLowerCase();
+  return member.on_roster === true || ["active", "member", "worker", "owner"].includes(status);
+}
+async function savePodioAlias(email: string, nombre: string) {
+  await DB.from("eod_agent_aliases").upsert({ minute_email: email, podio_agent: nombre, note: "Field Motion onboarding" }, { onConflict: "minute_email", ignoreDuplicates: true });
 }
 
 Deno.serve(async (req) => {
@@ -80,18 +125,54 @@ Deno.serve(async (req) => {
   const externalId = `byp_${crypto.randomUUID()}`;
   const { data: inserted, error: insertError } = await DB.from("onboarding_fieldmotion").insert({ external_id: externalId, email, nombre, estado: "creando_invitacion" }).select("external_id, estado, invite_url").maybeSingle();
   if (insertError) {
-    const { data: existing } = await DB.from("onboarding_fieldmotion").select("external_id, estado, invite_url").eq("email", email).maybeSingle();
+    const { data: existing } = await DB.from("onboarding_fieldmotion").select("external_id, estado, invite_url, nombre").eq("email", email).maybeSingle();
     if (!existing) return json({ error: "No se pudo guardar la solicitud. Intenta nuevamente." }, 500);
-    if (existing.estado === "en_roster") return json({ external_id: existing.external_id, estado: existing.estado, en_roster: true });
-    if (existing.invite_url) return json({ external_id: existing.external_id, estado: existing.estado, invite_url: existing.invite_url });
-    if (existing.estado === "creando_invitacion") return json({ external_id: existing.external_id, estado: "procesando" }, 202);
-    // Failed attempts are not automatically replayed: the earlier request may
-    // have created an invitation before its response was lost.
-    return json({ external_id: existing.external_id, estado: "requiere_revision", error: "Ya existe una solicitud para este correo. Contacta a BYP para evitar invitaciones duplicadas." }, 409);
+    if (existing.estado === "en_roster") return json({ external_id: existing.external_id, estado: existing.estado, en_roster: true, already_exists: true });
+    if (existing.invite_url) {
+      try {
+        const remote = await findMemberByEmail(email);
+        if (memberIsOnRoster(remote)) {
+          await DB.from("onboarding_fieldmotion").update({ estado: "en_roster", updated_at: new Date().toISOString() }).eq("external_id", existing.external_id);
+          await savePodioAlias(email, String(existing.nombre ?? ""));
+          return json({ external_id: existing.external_id, estado: "en_roster", en_roster: true, already_exists: true });
+        }
+        const remoteUrl = getInviteUrl(remote ?? {});
+        if (remoteUrl) {
+          await DB.from("onboarding_fieldmotion").update({ estado: "invitado", invite_url: remoteUrl, updated_at: new Date().toISOString() }).eq("external_id", existing.external_id);
+          return json({ external_id: existing.external_id, estado: "invitado", invite_url: remoteUrl, already_exists: true });
+        }
+      } catch { /* saved individual URL remains a safe retry path */ }
+      return json({ external_id: existing.external_id, estado: existing.estado, invite_url: existing.invite_url, already_exists: true });
+    }
+    if (existing.estado === "creando_invitacion") return json({ external_id: existing.external_id, estado: "procesando", already_exists: true }, 200);
+    try {
+      const remote = await findMemberByEmail(email);
+      if (remote) {
+        const onRoster = memberIsOnRoster(remote);
+        const inviteUrl = getInviteUrl(remote);
+        const nextState = onRoster ? "en_roster" : "invitado";
+        await DB.from("onboarding_fieldmotion").update({ estado: nextState, ...(inviteUrl ? { invite_url: inviteUrl } : {}), updated_at: new Date().toISOString() }).eq("external_id", existing.external_id);
+        if (onRoster) await savePodioAlias(email, String(existing.nombre ?? ""));
+        return json({ external_id: existing.external_id, estado: nextState, en_roster: onRoster, invite_url: inviteUrl ?? undefined, already_exists: true, invitation_pending: !onRoster });
+      }
+    } catch { /* fail closed to an idempotent response below */ }
+    return json({ external_id: existing.external_id, estado: "pendiente_verificacion", already_exists: true, invitation_pending: true, message: "Ya registramos tu solicitud. Estamos comprobando el enlace y el estado de tu invitación." }, 200);
   }
   if (!inserted) return json({ error: "No se pudo iniciar la solicitud." }, 500);
 
   try {
+    // Reuse an invitation/account already known by Field Motion before making
+    // the write call. This makes retries idempotent and avoids MCP 409s.
+    const remote = await findMemberByEmail(email);
+    if (remote) {
+      const onRoster = memberIsOnRoster(remote);
+      const existingInviteUrl = getInviteUrl(remote);
+      const nextState = onRoster ? "en_roster" : "invitado";
+      await DB.from("onboarding_fieldmotion").update({ estado: nextState, ...(existingInviteUrl ? { invite_url: existingInviteUrl } : {}), updated_at: new Date().toISOString() }).eq("external_id", externalId);
+      if (onRoster) await savePodioAlias(email, nombre);
+      return json({ external_id: externalId, estado: nextState, en_roster: onRoster, invite_url: existingInviteUrl ?? undefined, already_exists: true, invitation_pending: !onRoster });
+    }
+
     const result = await mcpCall("write", "/invitations", { email, role: "worker", sendEmail: false });
     const inviteUrl = getInviteUrl(result);
     if (!inviteUrl) throw new Error("Invitation created but MCP response did not include a usable URL");
@@ -101,6 +182,18 @@ Deno.serve(async (req) => {
     return json({ external_id: externalId, estado: "invitado", invite_url: inviteUrl, en_roster: false });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "MCP request failed";
+    const typedError = error as Error & { status?: number; payload?: Record<string, any> };
+    const duplicate = typedError.status === 409 || /already exists|already invited|duplicate|conflict|409/i.test(detail);
+    if (duplicate) {
+      let remote: Record<string, any> | null = null;
+      try { remote = await findMemberByEmail(email); } catch { /* use the conflict response if it includes a link */ }
+      const inviteUrl = getInviteUrl(typedError.payload ?? {}) ?? (remote ? getInviteUrl(remote) : null);
+      const onRoster = memberIsOnRoster(remote);
+      const nextState = onRoster ? "en_roster" : "invitado";
+      await DB.from("onboarding_fieldmotion").update({ estado: nextState, ...(inviteUrl ? { invite_url: inviteUrl } : {}), last_error: null, updated_at: new Date().toISOString() }).eq("external_id", externalId);
+      if (onRoster) await savePodioAlias(email, nombre);
+      return json({ external_id: externalId, estado: nextState, en_roster: onRoster, invite_url: inviteUrl ?? undefined, already_exists: true, invitation_pending: !onRoster });
+    }
     // Keep the claim so a retry cannot silently duplicate a possibly-created invite.
     await DB.from("onboarding_fieldmotion").update({ estado: "fallido", last_error: detail.slice(0, 500), updated_at: new Date().toISOString() }).eq("external_id", externalId);
     return json({ external_id: externalId, estado: "fallido", error: "No pudimos confirmar la invitación. No vuelvas a enviarla; contacta a BYP para verificar el estado." }, 502);

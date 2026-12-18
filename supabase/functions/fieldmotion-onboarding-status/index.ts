@@ -47,10 +47,10 @@ Deno.serve(async (req) => {
   if (req.headers.get("origin") !== ORIGIN) return json({ error: "Origin not allowed" }, 403);
   const externalId = new URL(req.url).searchParams.get("external_id")?.trim() ?? "";
   if (!/^byp_[0-9a-f-]{36}$/i.test(externalId)) return json({ error: "Invalid external_id" }, 400);
-  const { data: row, error } = await DB.from("onboarding_fieldmotion").select("external_id,email,nombre,estado").eq("external_id", externalId).maybeSingle();
+  const { data: row, error } = await DB.from("onboarding_fieldmotion").select("external_id,email,nombre,estado,invite_url").eq("external_id", externalId).maybeSingle();
   if (error) return json({ error: "Database error" }, 500);
   if (!row) return json({ error: "Not found" }, 404);
-  if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, checked_at: new Date().toISOString() });
+  if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, checked_at: new Date().toISOString() });
   try {
     const normalizedEmail = String(row.email).trim().toLowerCase();
     const members = await readMembers();
@@ -68,8 +68,8 @@ Deno.serve(async (req) => {
       // resolve collisions separately. New alias is inserted only when absent.
       await DB.from("eod_agent_aliases").upsert({ minute_email: normalizedEmail, podio_agent: row.nombre, note: "Field Motion onboarding" }, { onConflict: "minute_email", ignoreDuplicates: true });
     }
-    return json({ external_id: row.external_id, estado: onRoster ? "en_roster" : row.estado, en_roster: onRoster, fieldmotion_status: status || null, checked_at: new Date().toISOString() });
+    return json({ external_id: row.external_id, estado: onRoster ? "en_roster" : row.estado, en_roster: onRoster, invite_url: row.invite_url ?? undefined, fieldmotion_status: status || null, checked_at: new Date().toISOString() });
   } catch {
-    return json({ external_id: row.external_id, estado: row.estado, en_roster: false, retry: true, message: "No pudimos consultar Field Motion en este momento." }, 200);
+    return json({ external_id: row.external_id, estado: row.estado, en_roster: false, invite_url: row.invite_url ?? undefined, retry: true, message: "No pudimos consultar Field Motion en este momento." }, 200);
   }
 });

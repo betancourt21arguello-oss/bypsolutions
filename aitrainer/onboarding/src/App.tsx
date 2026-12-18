@@ -28,47 +28,94 @@ export default function App() {
   const [polling, setPolling] = useState(false);
   const [website, setWebsite] = useState('');
   const pollRef = useRef<number | undefined>(undefined);
+  const popupRef = useRef<Window | null>(null);
+  const checkingRef = useRef(false);
 
-  useEffect(() => () => window.clearInterval(pollRef.current), []);
+  useEffect(() => () => {
+    window.clearInterval(pollRef.current);
+    try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* popup may be browser-owned */ }
+  }, []);
 
-  async function checkStatus(showMessage = true) {
-    if (!invite) return;
+  async function checkStatus(showMessage = true, externalIdOverride?: string) {
+    const externalId = externalIdOverride ?? invite?.external_id;
+    if (!externalId || checkingRef.current) return;
+    checkingRef.current = true;
     setChecking(true);
     try {
-      const result = await api<Invite & { fieldmotion_status?: string; retry?: boolean }>(`${STATUS_URL}?external_id=${encodeURIComponent(invite.external_id)}`);
-      setInvite((current) => current ? { ...current, estado: result.estado, en_roster: result.en_roster } : current);
+      const result = await api<Invite & { fieldmotion_status?: string; retry?: boolean }>(`${STATUS_URL}?external_id=${encodeURIComponent(externalId)}`);
+      setInvite((current) => current ? { ...current, estado: result.estado, en_roster: result.en_roster, invite_url: result.invite_url ?? current.invite_url } : current);
       if (result.en_roster) {
         window.clearInterval(pollRef.current);
         setPolling(false);
-        setNotice('Field Motion confirmó tu incorporación al roster de Contributors.');
+        try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
+        popupRef.current = null;
+        setNotice('¡Listo! Field Motion confirmó tu incorporación al roster de Contributors.');
       } else if (showMessage) {
-        setNotice(result.retry ? 'No pudimos consultar el estado ahora. Intenta de nuevo en un momento.' : 'Aún aparece pendiente en Field Motion. Termina los pasos allí y vuelve a comprobarlo.');
+        setNotice(result.retry ? 'No pudimos consultar el estado ahora. Seguimos intentando.' : 'Estamos esperando la confirmación de Field Motion. Completa el registro en la ventana nueva; volveremos a comprobarlo automáticamente.');
       }
     } catch {
-      if (showMessage) setNotice('No pudimos consultar el estado ahora. Tu invitación sigue disponible; puedes verificarlo más tarde.');
-    } finally { setChecking(false); }
+      if (showMessage) setNotice('No pudimos consultar el estado ahora. Seguiremos intentando y puedes volver a comprobarlo.');
+    } finally { checkingRef.current = false; setChecking(false); }
+  }
+
+  function openInvite(url: string) {
+    // Must run from a real user gesture for popup-capable browsers. On phones
+    // browsers may turn this into a tab; BYP stays open and polls from here.
+    const popup = window.open(url, '_blank', 'popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
+    popupRef.current = popup;
+    if (!popup) setNotice('Tu navegador bloqueó la ventana. Usa el botón “Abrir invitación” y permite la nueva pestaña; esta página seguirá aquí.');
+    else setNotice('Completa el registro de Field Motion en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta en Contributors.');
+    return popup;
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(''); setNotice(''); setBusy(true);
+    // Pre-open a blank window synchronously during the submit gesture to reduce
+    // popup blocking while the backend creates/reuses the invite URL.
+    let pendingPopup: Window | null = null;
     try {
-      const result = await api<Invite>(START_URL, { method: 'POST', body: JSON.stringify({ nombre, email, website }) });
+      pendingPopup = window.open('about:blank', '_blank', 'popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
+      if (pendingPopup) {
+        pendingPopup.document.write('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BYP · Preparando invitación</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#f4f6fb;font:16px system-ui;text-align:center"><main><strong style="color:#65d9bf">BYP SOLUTIONS</strong><p>Preparando tu paso seguro con Field Motion…</p><small>Esta ventana continuará automáticamente.</small></main></body></html>');
+        pendingPopup.document.close();
+      }
+    } catch { /* fallback button below */ }
+    try {
+      const result = await api<Invite & { already_exists?: boolean; invitation_pending?: boolean }>(START_URL, { method: 'POST', body: JSON.stringify({ nombre, email, website }) });
       setInvite(result);
-      if (result.en_roster) setNotice('Este correo ya está en el roster de Contributors.');
-      else if (result.invite_url) setNotice('Invitación individual lista. Ábrela y completa el registro requerido por Field Motion.');
-      else setNotice('Estamos verificando el estado de tu solicitud. Vuelve a comprobarlo en unos segundos.');
+      if (result.en_roster) {
+        try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
+        setNotice('¡Listo! Este correo ya está en el roster de Contributors.');
+      } else if (result.invite_url) {
+        if (pendingPopup && !pendingPopup.closed) {
+          popupRef.current = pendingPopup;
+          try { pendingPopup.location.replace(result.invite_url); } catch { pendingPopup.location.href = result.invite_url; }
+          setNotice('Completa el registro de Field Motion en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta.');
+        } else {
+          setNotice(result.already_exists ? 'Ya existe una invitación para este correo. Ábrela para continuar.' : 'Invitación lista. Ábrela para continuar.');
+        }
+        startPolling(result.external_id);
+      } else {
+        try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
+        setNotice(result.invitation_pending ? 'Ya existe una invitación. Estamos consultando el estado; si tienes abierto el registro de Field Motion, termínalo y BYP detectará la incorporación.' : 'Estamos verificando tu solicitud. Vuelve a comprobar el estado en unos segundos.');
+        startPolling(result.external_id);
+      }
     } catch (e) {
+      try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
       setError(e instanceof Error ? e.message : 'No pudimos generar tu invitación.');
     } finally { setBusy(false); }
   }
 
-  function startPolling() {
-    if (!invite || invite.en_roster) return;
+  function startPolling(externalId?: string) {
+    const id = externalId ?? invite?.external_id;
+    if (!id) return;
     setPolling(true);
-    void checkStatus(false);
     window.clearInterval(pollRef.current);
-    pollRef.current = window.setInterval(() => void checkStatus(false), 30000);
+    // Field Motion status is polled through the MCP. A short interval lets BYP
+    // close a successfully completed popup promptly without inspecting its DOM.
+    pollRef.current = window.setInterval(() => void checkStatus(false, id), 7000);
+    window.setTimeout(() => void checkStatus(false, id), 250);
   }
 
   const isRoster = invite?.en_roster === true;
@@ -88,10 +135,10 @@ export default function App() {
         <div className={`status-icon ${isRoster ? 'success' : ''}`}>{isRoster ? '✓' : '1'}</div>
         <p className="notice">{notice}</p>
         {!isRoster && invite.invite_url && <>
-          <a className="primary link-button" href={invite.invite_url} target="_blank" rel="noopener noreferrer">Abrir invitación oficial de Field Motion ↗</a>
-          <p className="required"><strong>Importante:</strong> Field Motion requiere que completes su registro, verificación de correo y los consentimientos/liberaciones que solicite. BYP no puede aceptar esos términos por ti. Al terminar, vuelve a esta página para comprobar tu estado.</p>
-          <button className="secondary" onClick={() => { startPolling(); }} disabled={checking}>{checking ? 'Verificando…' : 'Ya terminé; comprobar mi incorporación'}</button>
-          {polling && <p className="polling">Comprobación automática activa cada 30 segundos mientras esta página permanezca abierta.</p>}
+          <button className="primary link-button" onClick={() => { openInvite(invite.invite_url!); startPolling(invite.external_id); }}>Abrir invitación oficial de Field Motion ↗</button>
+          <p className="required"><strong>Importante:</strong> Field Motion requiere que completes su registro, verificación de correo y los consentimientos/liberaciones que solicite. BYP no puede aceptar esos términos por ti. Esta página seguirá abierta; cuando Field Motion confirme tu alta, cerraremos la ventana nueva y te mostraremos la confirmación aquí.</p>
+          <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Verificando…' : 'Comprobar mi incorporación'}</button>
+          {polling && <p className="polling">Comprobación automática activa cada 7 segundos mientras esta página permanezca abierta.</p>}
         </>}
         {!isRoster && !invite.invite_url && <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Verificando…' : 'Comprobar estado'}</button>}
         <button className="text-button" onClick={() => { window.clearInterval(pollRef.current); setInvite(null); setNotice(''); setError(''); }}>Volver al inicio</button>
