@@ -5,7 +5,41 @@ const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefin
 const START_URL = `${SUPABASE_URL}/functions/v1/fieldmotion-onboarding-start`;
 const STATUS_URL = `${SUPABASE_URL}/functions/v1/fieldmotion-onboarding-status`;
 const LOOKUP_URL = `${SUPABASE_URL}/functions/v1/contributor-fieldmotion-lookup`;
-type Invite = { external_id: string; estado: string; invite_url?: string; en_roster?: boolean };
+type Invite = {
+  external_id: string;
+  estado: string;
+  invite_url?: string;
+  en_roster?: boolean;
+  invitation_status?: string | null;
+  fieldmotion_status?: string | null;
+  checked_at?: string;
+  retry?: boolean;
+};
+
+function statusLabel(value: string | null | undefined): string {
+  const status = String(value || '').trim().toLowerCase();
+  const labels: Record<string, string> = {
+    creating_invitation: 'Preparando invitación',
+    invitado: 'Invitación creada',
+    pending: 'Pendiente en Field Motion',
+    invited: 'Invitación enviada',
+    invitation_pending: 'Invitación pendiente',
+    pending_invite: 'Invitación pendiente',
+    accepted: 'Invitación aceptada',
+    invite_accepted: 'Invitación aceptada',
+    invitation_accepted: 'Invitación aceptada',
+    registered: 'Registro completado',
+    registration_complete: 'Registro completado',
+    onboarding_complete: 'Registro completado',
+    active: 'Activo en Contributors',
+    member: 'Activo en Contributors',
+    worker: 'Activo en Contributors',
+    owner: 'Activo en Contributors',
+    en_roster: 'Confirmado en Contributors',
+    fallido: 'Requiere revisión',
+  };
+  return labels[status] || (status ? status.replace(/[_-]+/g, ' ') : 'Esperando actualización de Field Motion');
+}
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -58,16 +92,28 @@ export default function App() {
     checkingRef.current = true;
     setChecking(true);
     try {
-      const result = await api<Invite & { fieldmotion_status?: string; retry?: boolean }>(`${STATUS_URL}?external_id=${encodeURIComponent(externalId)}`);
-      setInvite((current) => current ? { ...current, estado: result.estado, en_roster: result.en_roster, invite_url: result.invite_url ?? current.invite_url } : current);
+      const result = await api<Invite>(`${STATUS_URL}?external_id=${encodeURIComponent(externalId)}`);
+      setInvite((current) => current ? {
+        ...current,
+        estado: result.estado,
+        en_roster: result.en_roster,
+        invite_url: result.invite_url ?? current.invite_url,
+        invitation_status: result.retry ? current.invitation_status ?? null : result.invitation_status ?? null,
+        fieldmotion_status: result.retry ? current.fieldmotion_status ?? null : result.fieldmotion_status ?? null,
+        checked_at: result.checked_at,
+        retry: result.retry,
+      } : current);
       if (result.en_roster) {
         window.clearInterval(pollRef.current);
         setPolling(false);
         try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
         popupRef.current = null;
         setNotice('¡Listo! Field Motion confirmó tu incorporación al roster de Contributors.');
+      } else if (showMessage && (result.invitation_status || result.fieldmotion_status)) {
+        const currentStatus = result.invitation_status || result.fieldmotion_status;
+        setNotice(`Field Motion actualizó el estado: ${statusLabel(currentStatus)}. Este cambio se muestra sin esperar a que aparezca en el roster.`);
       } else if (showMessage) {
-        setNotice(result.retry ? 'No pudimos consultar el estado ahora. Seguimos intentando.' : 'Estamos esperando la confirmación de Field Motion. Completa el registro en la ventana nueva; volveremos a comprobarlo automáticamente.');
+        setNotice(result.retry ? 'No pudimos consultar el estado ahora. Seguimos intentando.' : 'La invitación sigue activa. Mostraremos aquí cualquier cambio que Field Motion reporte; no es necesario esperar a que aparezca en el roster para ver el estado de la invitación.');
       }
     } catch {
       if (showMessage) setNotice('No pudimos consultar el estado ahora. Seguiremos intentando y puedes volver a comprobarlo.');
@@ -150,13 +196,20 @@ export default function App() {
       </> : <div className="status-panel" aria-live="polite">
         <div className={`status-icon ${isRoster ? 'success' : ''}`}>{isRoster ? '✓' : '1'}</div>
         <p className="notice">{notice}</p>
+        {!isRoster && <div className="invite-status" aria-live="polite">
+          <div className="invite-status-row"><span>Invitación BYP</span><strong>{statusLabel(invite.estado)}</strong></div>
+          {invite.invitation_status && <div className="invite-status-row"><span>Invitación Field Motion</span><strong>{statusLabel(invite.invitation_status)}</strong></div>}
+          {invite.fieldmotion_status && <div className="invite-status-row"><span>Cuenta Field Motion</span><strong>{statusLabel(invite.fieldmotion_status)}</strong></div>}
+          <div className="invite-status-row"><span>Roster Contributors</span><strong>{isRoster ? 'Confirmado' : 'Aún no reflejado'}</strong></div>
+          {invite.checked_at && <small>Última consulta: {new Date(invite.checked_at).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })}</small>}
+        </div>}
         {!isRoster && invite.invite_url && <>
           <button className="primary link-button" onClick={() => { openInvite(invite.invite_url!); startPolling(invite.external_id); }}>Abrir invitación oficial de Field Motion ↗</button>
-          <p className="required"><strong>Importante:</strong> Field Motion requiere que completes su registro, verificación de correo y los consentimientos/liberaciones que solicite. BYP no puede aceptar esos términos por ti. Esta página seguirá abierta; cuando Field Motion confirme tu alta, cerraremos la ventana nueva y te mostraremos la confirmación aquí.</p>
-          <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Verificando…' : 'Comprobar mi incorporación'}</button>
+          <p className="required"><strong>Importante:</strong> Field Motion requiere que completes su registro, verificación de correo y los consentimientos/liberaciones que solicite. BYP mostrará los cambios de estado de la invitación sin esperar a que aparezcas en el roster. La ventana externa se cerrará cuando se confirme el alta final.</p>
+          <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Actualizar estado de invitación'}</button>
           {polling && <p className="polling">Comprobación automática activa cada 7 segundos mientras esta página permanezca abierta.</p>}
         </>}
-        {!isRoster && !invite.invite_url && <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Verificando…' : 'Comprobar estado'}</button>}
+        {!isRoster && !invite.invite_url && <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Actualizar estado de invitación'}</button>}
         <button className="text-button" onClick={() => { window.clearInterval(pollRef.current); setInvite(null); setNotice(''); setError(''); }}>Volver al inicio</button>
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
