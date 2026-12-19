@@ -24,21 +24,47 @@ const json = (value: unknown, status = 200) => new Response(JSON.stringify(value
 const TOKEN_URL = "https://admin.fieldmotion.ai/mcp/token";
 const MCP_URL = "https://admin.fieldmotion.ai/mcp";
 
-async function readMembers() {
+function rowsFromMcp(data: any): Array<Record<string, unknown>> | null {
+  const rows = Array.isArray(data) ? data : Array.isArray(data?.rows) ? data.rows
+    : Array.isArray(data?.members) ? data.members : Array.isArray(data?.invitations) ? data.invitations
+      : Array.isArray(data?.items) ? data.items : Array.isArray(data?.data) ? data.data : null;
+  return rows as Array<Record<string, unknown>> | null;
+}
+
+async function readMcpResource(accessToken: string, path: string) {
+  const response = await fetch(MCP_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name: "read", arguments: { path, query: { vendor: VENDOR_ID } } } }),
+  });
+  if (!response.ok) throw new Error(`MCP ${path} failed (${response.status})`);
+  const rpc: any = await response.json();
+  if (rpc?.error || rpc?.result?.isError) throw new Error(String(rpc?.error?.message ?? rpc?.result?.content?.[0]?.text ?? `MCP ${path} read failed`));
+  const text = rpc?.result?.content?.find((x: any) => x?.type === "text")?.text;
+  if (typeof text === "string") {
+    try { return JSON.parse(text); } catch { throw new Error(`MCP ${path} returned invalid JSON`); }
+  }
+  return rpc?.result ?? {};
+}
+
+async function readFieldMotion() {
   const currentRefresh = await getRefreshToken();
   const tokenRes = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: currentRefresh }) });
   if (!tokenRes.ok) throw new Error(`OAuth refresh failed (${tokenRes.status})`);
   const tokenData = await tokenRes.json();
   if (tokenData.refresh_token && tokenData.refresh_token !== currentRefresh) await saveRefreshToken(tokenData.refresh_token);
-  const response = await fetch(MCP_URL, { method: "POST", headers: { Authorization: `Bearer ${tokenData.access_token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name: "read", arguments: { path: "/members", query: { vendor: VENDOR_ID } } } }) });
-  if (!response.ok) throw new Error(`MCP /members failed (${response.status})`);
-  const rpc: any = await response.json();
-  if (rpc?.error) throw new Error(rpc.error.message ?? "MCP read failed");
-  const text = rpc?.result?.content?.find((x: any) => x?.type === "text")?.text;
-  const data = typeof text === "string" ? JSON.parse(text) : rpc?.result ?? {};
-  const members = Array.isArray(data) ? data : Array.isArray(data.rows) ? data.rows : Array.isArray(data.members) ? data.members : Array.isArray(data.items) ? data.items : null;
+
+  // Invitation state may change before Field Motion publishes a roster member.
+  // Read invitations first-class, but retain /members as the definitive roster check.
+  const [invitationResult, memberResult] = await Promise.allSettled([
+    readMcpResource(String(tokenData.access_token), "/invitations"),
+    readMcpResource(String(tokenData.access_token), "/members"),
+  ]);
+  if (memberResult.status === "rejected") throw memberResult.reason;
+  const members = rowsFromMcp(memberResult.value);
   if (!members) throw new Error("Unrecognized /members response; refusing to infer roster status");
-  return members as Array<Record<string, unknown>>;
+  const invitations = invitationResult.status === "fulfilled" ? rowsFromMcp(invitationResult.value) ?? [] : [];
+  return { members, invitations };
 }
 
 Deno.serve(async (req) => {
@@ -47,19 +73,31 @@ Deno.serve(async (req) => {
   if (req.headers.get("origin") !== ORIGIN) return json({ error: "Origin not allowed" }, 403);
   const externalId = new URL(req.url).searchParams.get("external_id")?.trim() ?? "";
   if (!/^byp_[0-9a-f-]{36}$/i.test(externalId)) return json({ error: "Invalid external_id" }, 400);
-  const { data: row, error } = await DB.from("onboarding_fieldmotion").select("external_id,email,nombre,estado,invite_url").eq("external_id", externalId).maybeSingle();
+  const { data: row, error } = await DB.from("onboarding_fieldmotion").select("external_id,email,nombre,estado,invite_url,invitation_id").eq("external_id", externalId).maybeSingle();
   if (error) return json({ error: "Database error" }, 500);
   if (!row) return json({ error: "Not found" }, 404);
-  if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, checked_at: new Date().toISOString() });
+  if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, invitation_status: "en_roster", checked_at: new Date().toISOString() });
   try {
     const normalizedEmail = String(row.email).trim().toLowerCase();
-    const members = await readMembers();
+    const { members, invitations } = await readFieldMotion();
+    // Match the invitation by stable id when available, then by exact normalized
+    // email. Never infer roster membership from invitation state alone.
+    const invitation = invitations.find((item) => {
+      const id = String(item.id ?? item.invitation_id ?? item.invitationId ?? "");
+      const email = String(item.email ?? item.invitee_email ?? item.email_address ?? item.recipient_email ?? "").trim().toLowerCase();
+      return (row.invitation_id && id === String(row.invitation_id)) || email === normalizedEmail;
+    });
     // Exact normalized email only. Do not equate Gmail dots/+ aliases: Field Motion
     // account identity and explicit invitation acceptance must not be misattributed.
     const member = members.find((m) => typeof m.email === "string" && m.email.trim().toLowerCase() === normalizedEmail);
-    const status = String(member?.status ?? member?.state ?? "").trim().toLowerCase();
+    const memberStatus = String(member?.status ?? member?.state ?? "").trim().toLowerCase();
+    const nestedInvitation = (member?.invitation ?? member?.invite ?? {}) as Record<string, unknown>;
+    const invitationStatus = String(
+      invitation?.status ?? invitation?.state ?? invitation?.invitation_status ?? invitation?.invite_status ?? invitation?.acceptance_status ?? invitation?.stage ??
+      member?.invitation_status ?? member?.invite_status ?? nestedInvitation.status ?? nestedInvitation.state ?? ""
+    ).trim().toLowerCase();
     const onRoster = Boolean(member && (
-      member.on_roster === true || ["active", "member", "worker", "owner"].includes(status)
+      member.on_roster === true || ["active", "member", "worker", "owner"].includes(memberStatus)
     ));
     if (onRoster) {
       const { error: updateError } = await DB.from("onboarding_fieldmotion").update({ estado: "en_roster", updated_at: new Date().toISOString(), last_error: null }).eq("external_id", externalId);
@@ -68,8 +106,17 @@ Deno.serve(async (req) => {
       // resolve collisions separately. New alias is inserted only when absent.
       await DB.from("eod_agent_aliases").upsert({ minute_email: normalizedEmail, podio_agent: row.nombre, note: "Field Motion onboarding" }, { onConflict: "minute_email", ignoreDuplicates: true });
     }
-    return json({ external_id: row.external_id, estado: onRoster ? "en_roster" : row.estado, en_roster: onRoster, invite_url: row.invite_url ?? undefined, fieldmotion_status: status || null, checked_at: new Date().toISOString() });
-  } catch {
+    return json({
+      external_id: row.external_id,
+      estado: onRoster ? "en_roster" : row.estado,
+      en_roster: onRoster,
+      invite_url: row.invite_url ?? undefined,
+      invitation_status: invitationStatus || null,
+      fieldmotion_status: memberStatus || null,
+      checked_at: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("[fieldmotion-onboarding-status] check failed:", error instanceof Error ? error.message : "unknown error");
     return json({ external_id: row.external_id, estado: row.estado, en_roster: false, invite_url: row.invite_url ?? undefined, retry: true, message: "No pudimos consultar Field Motion en este momento." }, 200);
   }
 });
