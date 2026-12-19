@@ -27,6 +27,7 @@ export interface OnboardingRow {
   email: string | null;
   id_number: string | null;
   whatsapp: string | null;
+  address: string | null;
   estado: string | null;
   municipio: string | null;
   parroquia: string | null;
