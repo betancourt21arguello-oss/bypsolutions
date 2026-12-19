@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Check,
+  CheckCircle2,
   Loader2,
+  MapPin,
+  Monitor,
   Package,
+  Phone,
   RefreshCw,
+  Send,
+  ShoppingBag,
   Trash2,
   UserPlus,
   X,
@@ -25,13 +32,26 @@ import {
 } from '../../lib/onboarding';
 import { showToast } from '../../lib/empowerlinkActions';
 import { nombreVisible } from '../../lib/nombre';
+import './onboarding.css';
 
 interface Props {
   supervisorId: string;
 }
 
+type EnvioDetails = {
+  nombre: string;
+  cedula: string;
+  telefono: string;
+  direccion: string;
+  estado: string;
+  municipio: string;
+  parroquia: string;
+  oficinaZoom: string;
+};
+
 type ModalState =
-  | { tipo: 'aprobar'; row: OnboardingRow; paso: 'opciones' | 'envio' | 'vender' }
+  | { tipo: 'aprobar'; row: OnboardingRow; paso: 'opciones' | 'envio' }
+  | { tipo: 'confirmacion'; row: OnboardingRow; decision: HeadmountDecision; shippingMode: ShippingMode | null; mensaje: string }
   | { tipo: 'eliminar'; row: OnboardingRow }
   | { tipo: 'credenciales'; row: OnboardingRow };
 
@@ -41,18 +61,6 @@ interface Credenciales {
   motivo: string | null;
 }
 
-/**
- * La seccion es el pipeline de onboarding: quien falta por firmar o
- * capacitarse, a quién falta aprobar el headmount y a quién generar la cuenta
- * de Minute.
- *
- * ¿La fila sigue en el pipeline?
- * - Sin recruit vinculado no hay nada que firmar ni aprobar.
- * - Con firma o capacitación pendiente entra siempre (cualquier origen).
- * - El flujo de apply entra hasta que quede la decisión de headmount y la
- *   cuenta de Minute creada. Los veteranos del roster (origen "equipo")
- *   sin pendientes NO llenan la sección.
- */
 function enPipeline(row: OnboardingRow): boolean {
   if (row.recruit_id === null) return false;
   if (faltaFirma(row.flag) || faltaCapacitacion(row.flag)) return true;
@@ -61,6 +69,53 @@ function enPipeline(row: OnboardingRow): boolean {
   return row.minute_status !== 'created';
 }
 
+const FORM_EMPTY: EnvioDetails = {
+  nombre: '', cedula: '', telefono: '', direccion: '', estado: '', municipio: '', parroquia: '', oficinaZoom: '',
+};
+
+function detailsFor(row: OnboardingRow): EnvioDetails {
+  return {
+    nombre: row.nombre || '', cedula: row.id_number || '', telefono: row.whatsapp || '',
+    direccion: row.address || '', estado: row.estado || '', municipio: row.municipio || '',
+    parroquia: row.parroquia || '', oficinaZoom: row.zoom_office || '',
+  };
+}
+
+function construirMensaje(
+  row: OnboardingRow,
+  decision: HeadmountDecision,
+  shippingMode: ShippingMode | null,
+  details?: EnvioDetails,
+): string {
+  const persona = nombreVisible(row.nombre);
+  const lineas = [
+    '📦 *Actualización de onboarding — Headmount*',
+    '',
+    `*Respuesta del supervisor:* ${DECISION_LABEL[decision]}`,
+    `*Persona:* ${persona}`,
+  ];
+  if (decision === 'enviar' && shippingMode && details) {
+    lineas.push(
+      `*Modalidad de envío:* ${SHIPPING_LABEL[shippingMode]}`,
+      '',
+      '*Datos para el envío:*',
+      `• Nombre y apellido: ${details.nombre}`,
+      `• Cédula: ${details.cedula}`,
+      `• Teléfono: ${details.telefono}`,
+      `• Dirección general: ${details.direccion}`,
+      `• Estado: ${details.estado}`,
+      `• Municipio: ${details.municipio}`,
+      `• Parroquia: ${details.parroquia}`,
+      `• Oficina de retiro ZOOM: ${details.oficinaZoom}`,
+    );
+  }
+  return lineas.join('\n');
+}
+
+/**
+ * Pipeline de onboarding del equipo: firma, capacitación, decisión de headmount
+ * y creación de la cuenta de Minute.
+ */
 export default function OnboardingSection({ supervisorId }: Props) {
   const [rows, setRows] = useState<OnboardingRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -69,13 +124,15 @@ export default function OnboardingSection({ supervisorId }: Props) {
   const [guardando, setGuardando] = useState(false);
   const [accionFila, setAccionFila] = useState<string | null>(null);
   const [credenciales, setCredenciales] = useState<Credenciales | null>(null);
+  const [shippingMode, setShippingMode] = useState<ShippingMode | null>(null);
+  const [envioDetails, setEnvioDetails] = useState<EnvioDetails>(FORM_EMPTY);
+  const [formError, setFormError] = useState('');
 
   const cargar = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchOnboarding(supervisorId);
-      setRows(data);
+      setRows(await fetchOnboarding(supervisorId));
     } catch (e: any) {
       setError(e?.message || 'No se pudo cargar el onboarding');
       setRows([]);
@@ -84,37 +141,84 @@ export default function OnboardingSection({ supervisorId }: Props) {
     }
   }, [supervisorId]);
 
+  useEffect(() => { void cargar(); }, [cargar]);
+
   useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    if (!modal) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !guardando) cerrarModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [modal, guardando]);
 
   const visibles = useMemo(() => rows.filter(enPipeline), [rows]);
-
   const cerrarModal = () => {
     if (guardando) return;
     setModal(null);
     setCredenciales(null);
+    setFormError('');
+  };
+
+  const abrirAprobacion = (row: OnboardingRow) => {
+    setShippingMode(null);
+    setEnvioDetails(detailsFor(row));
+    setFormError('');
+    setModal({ tipo: 'aprobar', row, paso: 'opciones' });
   };
 
   const decidir = async (
     row: OnboardingRow,
     decision: HeadmountDecision,
-    shippingMode: ShippingMode | null = null
+    mode: ShippingMode | null = null,
+    details?: EnvioDetails,
   ) => {
     if (!row.recruit_id || guardando) return;
     setGuardando(true);
     try {
-      const res = await decidirHeadmount(row.recruit_id, decision, shippingMode);
+      const res = await decidirHeadmount(row.recruit_id, decision, mode);
       if (!res.ok) {
-        showToast(res.error || 'No se pudo guardar la decision', 'error');
+        showToast(res.error || 'No se pudo guardar la decisión', 'error');
         return;
       }
-      showToast(`Decision guardada: ${DECISION_LABEL[decision]}`, 'success');
-      setModal(null);
-      await cargar();
+      const mensaje = construirMensaje(row, decision, mode, details);
+      showToast(`Respuesta guardada: ${DECISION_LABEL[decision]}`, 'success');
+      setModal({ tipo: 'confirmacion', row, decision, shippingMode: mode, mensaje });
+      // Refresca la fila en segundo plano sin desmontar el modal de confirmación.
+      void fetchOnboarding(supervisorId).then(setRows).catch((e: any) => {
+        console.error('[onboarding] refresh after decision:', e);
+      });
     } finally {
       setGuardando(false);
     }
+  };
+
+  const confirmarEnvio = () => {
+    const campos: [keyof EnvioDetails, string][] = [
+      ['nombre', 'nombre y apellido'], ['cedula', 'cédula'], ['telefono', 'teléfono'],
+      ['direccion', 'dirección general'], ['estado', 'estado'], ['municipio', 'municipio'],
+      ['parroquia', 'parroquia'], ['oficinaZoom', 'oficina de retiro ZOOM'],
+    ];
+    const faltantes = campos.filter(([key]) => !envioDetails[key].trim()).map(([, label]) => label);
+    if (!shippingMode) {
+      setFormError('Selecciona cómo se pagará el envío.');
+      return;
+    }
+    if (faltantes.length) {
+      setFormError(`Completa estos datos: ${faltantes.join(', ')}.`);
+      return;
+    }
+    if (!/^\+?[\d\s()-]{7,20}$/.test(envioDetails.telefono.trim())) {
+      setFormError('Verifica el formato del teléfono.');
+      return;
+    }
+    setFormError('');
+    if (modal?.tipo === 'aprobar') void decidir(modal.row, 'enviar', shippingMode, envioDetails);
   };
 
   const eliminar = async (row: OnboardingRow) => {
@@ -144,13 +248,9 @@ export default function OnboardingSection({ supervisorId }: Props) {
         await cargar();
         return;
       }
-      if (res.status === 'already_created') {
-        showToast('La cuenta de Minute ya estaba creada', 'info');
-      } else if (res.status === 'created_no_password') {
-        showToast(res.note || 'La cuenta ya existia en Minute', 'info');
-      } else {
-        showToast(`Cuenta de Minute creada: ${res.email}`, 'success');
-      }
+      if (res.status === 'already_created') showToast('La cuenta de Minute ya estaba creada', 'info');
+      else if (res.status === 'created_no_password') showToast(res.note || 'La cuenta ya existía en Minute', 'info');
+      else showToast(`Cuenta de Minute creada: ${res.email}`, 'success');
       await cargar();
     } finally {
       setAccionFila(null);
@@ -162,57 +262,29 @@ export default function OnboardingSection({ supervisorId }: Props) {
     setModal({ tipo: 'credenciales', row });
     setCredenciales(null);
     const res = await leerCredencialesMinute(row.recruit_id);
-    setCredenciales({
-      email: res.email ?? null,
-      password: res.password ?? null,
-      motivo: res.ok ? null : res.reason || 'Sin credenciales',
-    });
+    setCredenciales({ email: res.email ?? null, password: res.password ?? null, motivo: res.ok ? null : res.reason || 'Sin credenciales' });
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="w-6 h-6 animate-spin text-rose-600" />
-      </div>
-    );
+    return <div className="flex items-center justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-rose-600" /></div>;
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>
-            Onboarding
-          </h2>
-          <p className="text-xs text-slate-500">
-            Personas registradas en EmpowerLink que aun no terminan firma, capacitacion o la
-            decision de headmount.
-          </p>
+          <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>Onboarding</h2>
+          <p className="text-xs text-slate-500">Personas pendientes de firma, capacitación o decisión de headmount.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void cargar()}
-          className="chip slate no-underline"
-          title="Recargar"
-        >
-          <RefreshCw className="w-3 h-3" />
-          Recargar
+        <button type="button" onClick={() => void cargar()} className="chip slate no-underline" title="Recargar">
+          <RefreshCw className="w-3 h-3" /> Recargar
         </button>
       </div>
 
-      {error && (
-        <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
-          <p className="text-sm text-rose-700">{error}</p>
-        </div>
-      )}
+      {error && <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 flex items-start gap-3"><AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" /><p className="text-sm text-rose-700">{error}</p></div>}
 
       {visibles.length === 0 ? (
-        <div className="glass rounded-xl p-8 text-center">
-          <p className="text-sm text-slate-500">
-            No hay nadie pendiente de firma, capacitacion o headmount.
-          </p>
-        </div>
+        <div className="glass rounded-xl p-8 text-center"><p className="text-sm text-slate-500">No hay nadie pendiente de firma, capacitación o headmount.</p></div>
       ) : (
         <div className="space-y-3">
           {visibles.map((row) => {
@@ -221,99 +293,30 @@ export default function OnboardingSection({ supervisorId }: Props) {
             const puedeAprobar = !pendienteFirma && !!row.recruit_id;
             const minutoListo = row.minute_status === 'created';
             const creando = accionFila === row.recruit_id;
-
             return (
               <div key={row.recruit_id || row.participante_id || row.nombre} className="glass rounded-xl p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <b className="text-sm" style={{ color: 'var(--text)' }}>
-                      {nombreVisible(row.nombre)}
-                    </b>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      {row.id_number ? `${row.id_number} · ` : ''}
-                      {row.whatsapp || 'Sin telefono'}
-                      {row.email ? ` · ${row.email}` : ''}
+                  <div className="min-w-0">
+                    <b className="text-sm" style={{ color: 'var(--text)' }}>{nombreVisible(row.nombre)}</b>
+                    <div className="text-xs text-slate-500 mt-0.5 break-words">
+                      {row.id_number ? `${row.id_number} · ` : ''}{row.whatsapp || 'Sin teléfono'}{row.email ? ` · ${row.email}` : ''}
                     </div>
-                    {row.flag && (
-                      <div className="text-xs text-slate-500 mt-1">Flag: {row.flag}</div>
-                    )}
+                    {row.flag && <div className="text-xs text-slate-500 mt-1">Flag: {row.flag}</div>}
                   </div>
-
                   <div className="lead-chips">
-                    <span className={`chip ${pendienteFirma ? 'amber' : 'green'}`}>
-                      {pendienteFirma ? 'Falta firma' : 'Firma lista'}
-                    </span>
-                    <span className={`chip ${pendienteCapacitacion ? 'amber' : 'green'}`}>
-                      {pendienteCapacitacion ? 'Falta capacitacion' : 'Capacitacion lista'}
-                    </span>
-                    {row.contrato_firmado_at && (
-                      <span className="chip slate" title="Contrato de comodato firmado en apply">
-                        Contrato firmado
-                      </span>
-                    )}
-                    {row.decision && (
-                      <span className="chip blue">
-                        {DECISION_LABEL[row.decision]}
-                        {row.shipping_mode ? ` · ${SHIPPING_LABEL[row.shipping_mode]}` : ''}
-                      </span>
-                    )}
-                    {row.minute_status === 'error' && (
-                      <span className="chip rose" title={row.minute_error || ''}>
-                        Minute con error
-                      </span>
-                    )}
+                    <span className={`chip ${pendienteFirma ? 'amber' : 'green'}`}>{pendienteFirma ? 'Falta firma' : 'Firma lista'}</span>
+                    <span className={`chip ${pendienteCapacitacion ? 'amber' : 'green'}`}>{pendienteCapacitacion ? 'Falta capacitación' : 'Capacitación lista'}</span>
+                    {row.contrato_firmado_at && <span className="chip slate">Contrato firmado</span>}
+                    {row.decision && <span className="chip blue">{DECISION_LABEL[row.decision]}{row.shipping_mode ? ` · ${SHIPPING_LABEL[row.shipping_mode]}` : ''}</span>}
+                    {row.minute_status === 'error' && <span className="chip rose" title={row.minute_error || ''}>Minute con error</span>}
                     {minutoListo && <span className="chip green">Cuenta Minute creada</span>}
                   </div>
                 </div>
-
                 <div className="flex flex-wrap items-center gap-2 mt-3">
-                  {puedeAprobar && (
-                    <button
-                      type="button"
-                      onClick={() => setModal({ tipo: 'aprobar', row, paso: 'opciones' })}
-                      className="chip green no-underline"
-                    >
-                      <Check className="w-3 h-3" />
-                      {row.decision ? 'Cambiar decision' : 'Aprobar'}
-                    </button>
-                  )}
-
-                  {row.decision && !minutoListo && (
-                    <button
-                      type="button"
-                      onClick={() => void generarCuenta(row)}
-                      className="chip blue no-underline"
-                      disabled={creando}
-                    >
-                      {creando ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <UserPlus className="w-3 h-3" />
-                      )}
-                      {creando ? 'Generando…' : 'Generar cuenta'}
-                    </button>
-                  )}
-
-                  {minutoListo && (
-                    <button
-                      type="button"
-                      onClick={() => void verCredenciales(row)}
-                      className="chip slate no-underline"
-                    >
-                      Ver credenciales Minute
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setModal({ tipo: 'eliminar', row })}
-                    className="chip rose no-underline"
-                    disabled={!row.recruit_id}
-                    title="Inhabilitar a la persona: deja de aparecer en el portal"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    Eliminar
-                  </button>
+                  {puedeAprobar && <button type="button" onClick={() => abrirAprobacion(row)} className="chip green no-underline"><Check className="w-3 h-3" />{row.decision ? 'Cambiar decisión' : 'Aprobar'}</button>}
+                  {row.decision && !minutoListo && <button type="button" onClick={() => void generarCuenta(row)} className="chip blue no-underline" disabled={creando}>{creando ? <Loader2 className="w-3 h-3 animate-spin" /> : <UserPlus className="w-3 h-3" />}{creando ? 'Generando…' : 'Generar cuenta'}</button>}
+                  {minutoListo && <button type="button" onClick={() => void verCredenciales(row)} className="chip slate no-underline">Ver credenciales Minute</button>}
+                  <button type="button" onClick={() => setModal({ tipo: 'eliminar', row })} className="chip rose no-underline" disabled={!row.recruit_id} title="Inhabilitar a la persona: deja de aparecer en el portal"><Trash2 className="w-3 h-3" />Eliminar</button>
                 </div>
               </div>
             );
@@ -322,168 +325,94 @@ export default function OnboardingSection({ supervisorId }: Props) {
       )}
 
       {modal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <div className="flex items-start justify-between gap-3 mb-3">
-              <h3 className="text-base font-bold text-slate-900">
-                {modal.tipo === 'aprobar' && 'Aprobar: headmount'}
-                {modal.tipo === 'eliminar' && 'Eliminar persona'}
-                {modal.tipo === 'credenciales' && 'Credenciales de Minute'}
-              </h3>
-              <button
-                type="button"
-                onClick={cerrarModal}
-                className="text-slate-400 hover:text-slate-600"
-                aria-label="Cerrar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-500 mb-4">{nombreVisible(modal.row.nombre)}</p>
+        <div className="onboarding-dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) cerrarModal(); }}>
+          <section className="onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="onboarding-dialog-title">
+            <header className="onboarding-dialog-header">
+              <div className="onboarding-dialog-mark"><Monitor size={20} /></div>
+              <div className="min-w-0 flex-1">
+                <h3 id="onboarding-dialog-title">
+                  {modal.tipo === 'aprobar' && (modal.paso === 'envio' ? 'Datos para el envío' : 'Decisión de headmount')}
+                  {modal.tipo === 'confirmacion' && 'Respuesta registrada'}
+                  {modal.tipo === 'eliminar' && 'Eliminar persona'}
+                  {modal.tipo === 'credenciales' && 'Credenciales de Minute'}
+                </h3>
+                <p>{nombreVisible(modal.row.nombre)}</p>
+              </div>
+              <button type="button" onClick={cerrarModal} className="onboarding-dialog-close" aria-label="Cerrar" disabled={guardando}><X size={19} /></button>
+            </header>
 
             {modal.tipo === 'aprobar' && modal.paso === 'opciones' && (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setModal({ ...modal, paso: 'envio' })}
-                  className="w-full text-left rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"
-                >
-                  <span className="font-semibold">Enviar headmount</span>
-                  <span className="block text-xs text-slate-500">Comodato</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModal({ ...modal, paso: 'vender' })}
-                  className="w-full text-left rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"
-                >
-                  <span className="font-semibold">Vender headmount</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void decidir(modal.row, 'propio')}
-                  className="w-full text-left rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"
-                  disabled={guardando}
-                >
-                  <span className="font-semibold">Ya tiene headmount</span>
-                </button>
+              <div className="onboarding-dialog-body">
+                <p className="onboarding-dialog-intro">Elige qué respuesta debe quedar registrada para esta persona.</p>
+                <div className="onboarding-choice-list">
+                  <button type="button" className="onboarding-choice" onClick={() => { setShippingMode(null); setModal({ ...modal, paso: 'envio' }); }}>
+                    <span className="onboarding-choice-icon blue"><Package size={20} /></span><span><b>Enviar headmount</b><small>Coordinar envío y datos de entrega</small></span><span className="onboarding-choice-arrow">›</span>
+                  </button>
+                  <button type="button" className="onboarding-choice" onClick={() => void decidir(modal.row, 'vender')} disabled={guardando}>
+                    <span className="onboarding-choice-icon amber"><ShoppingBag size={20} /></span><span><b>Vender headmount</b><small>Registrar que la persona lo comprará</small></span><span className="onboarding-choice-arrow">›</span>
+                  </button>
+                  <button type="button" className="onboarding-choice" onClick={() => void decidir(modal.row, 'propio')} disabled={guardando}>
+                    <span className="onboarding-choice-icon green"><CheckCircle2 size={20} /></span><span><b>Ya tiene headmount</b><small>Registrar que ya cuenta con uno</small></span><span className="onboarding-choice-arrow">›</span>
+                  </button>
+                </div>
+                {guardando && <div className="onboarding-saving"><Loader2 size={17} className="animate-spin" /> Guardando respuesta…</div>}
               </div>
             )}
 
             {modal.tipo === 'aprobar' && modal.paso === 'envio' && (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => void decidir(modal.row, 'enviar', 'cobro_destino')}
-                  className="w-full text-left rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"
-                  disabled={guardando}
-                >
-                  <span className="font-semibold flex items-center gap-2">
-                    <Package className="w-4 h-4" />
-                    Enviar cobro a destino
-                  </span>
-                  <span className="block text-xs text-slate-500">Se paga al recibir</span>
+              <div className="onboarding-dialog-body onboarding-shipping-body">
+                <button type="button" className="onboarding-back" onClick={() => { setFormError(''); setModal({ ...modal, paso: 'opciones' }); }}><ArrowLeft size={15} /> Volver a las opciones</button>
+                <p className="onboarding-dialog-intro">Confirma quién asume el costo del envío y revisa los datos de entrega.</p>
+                <div className="onboarding-shipping-options" role="radiogroup" aria-label="Modalidad de pago del envío">
+                  <button type="button" role="radio" aria-checked={shippingMode === 'cobro_destino'} className={`onboarding-shipping-option ${shippingMode === 'cobro_destino' ? 'selected' : ''}`} onClick={() => { setShippingMode('cobro_destino'); setFormError(''); }}>
+                    <span className="onboarding-radio" /><span><b>Cobro a destino</b><small>La persona paga al recibir</small></span>
+                  </button>
+                  <button type="button" role="radio" aria-checked={shippingMode === 'envio_pagado'} className={`onboarding-shipping-option ${shippingMode === 'envio_pagado' ? 'selected' : ''}`} onClick={() => { setShippingMode('envio_pagado'); setFormError(''); }}>
+                    <span className="onboarding-radio" /><span><b>Envío pagado</b><small>El envío se paga por adelantado</small></span>
+                  </button>
+                </div>
+                <div className="onboarding-form-heading"><MapPin size={16} /><span>Datos de la persona</span><small>Todos los campos son obligatorios</small></div>
+                <div className="onboarding-shipping-form">
+                  {([
+                    ['nombre', 'Nombre y apellido', 'Ej. María Pérez'], ['cedula', 'Cédula', 'V-12345678'],
+                    ['telefono', 'Teléfono', '+58 412 1234567'], ['direccion', 'Dirección general', 'Calle, sector, punto de referencia'],
+                    ['estado', 'Estado', 'Estado'], ['municipio', 'Municipio', 'Municipio'],
+                    ['parroquia', 'Parroquia', 'Parroquia'], ['oficinaZoom', 'Oficina de retiro ZOOM', 'Nombre de la oficina'],
+                  ] as [keyof EnvioDetails, string, string][]).map(([key, label, placeholder]) => (
+                    <label key={key} className={`onboarding-field ${key === 'direccion' ? 'wide' : ''}`}>
+                      <span>{label}</span>
+                      <input value={envioDetails[key]} onChange={(e) => { setEnvioDetails((prev) => ({ ...prev, [key]: e.target.value })); setFormError(''); }} placeholder={placeholder} autoComplete="off" />
+                    </label>
+                  ))}
+                </div>
+                {formError && <div className="onboarding-form-error" role="alert"><AlertCircle size={16} />{formError}</div>}
+                <button type="button" onClick={confirmarEnvio} className="onboarding-primary-button" disabled={guardando}>
+                  {guardando ? <><Loader2 size={17} className="animate-spin" /> Guardando…</> : <><Check size={17} /> Guardar respuesta</>}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void decidir(modal.row, 'enviar', 'envio_pagado')}
-                  className="w-full text-left rounded-xl border border-slate-200 px-4 py-3 text-sm hover:bg-slate-50"
-                  disabled={guardando}
-                >
-                  <span className="font-semibold flex items-center gap-2">
-                    <Package className="w-4 h-4" />
-                    Enviar con gasto de envio pago
-                  </span>
-                  <span className="block text-xs text-slate-500">Se paga al enviar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModal({ ...modal, paso: 'opciones' })}
-                  className="w-full text-center text-xs text-slate-500 hover:text-slate-800 py-2"
-                >
-                  Volver
-                </button>
+                <p className="onboarding-privacy-note">Al guardar, se preparará un mensaje de WhatsApp con estos datos para enviar a operaciones.</p>
               </div>
             )}
 
-            {modal.tipo === 'aprobar' && modal.paso === 'vender' && (
-              <div>
-                {/* Modal en blanco por ahora: solo se marca la decision. */}
-                <div className="flex justify-end gap-2 mt-4">
-                  <button
-                    type="button"
-                    onClick={cerrarModal}
-                    className="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-50"
-                    disabled={guardando}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void decidir(modal.row, 'vender')}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
-                    disabled={guardando}
-                  >
-                    {guardando ? 'Guardando…' : 'Confirmar'}
-                  </button>
-                </div>
+            {modal.tipo === 'confirmacion' && (
+              <div className="onboarding-dialog-body">
+                <div className="onboarding-success"><CheckCircle2 size={22} /><div><b>{DECISION_LABEL[modal.decision]}</b><small>La selección del supervisor se guardó correctamente.</small></div></div>
+                {modal.decision === 'enviar' && modal.shippingMode && <div className="onboarding-confirm-shipping"><Package size={16} />{SHIPPING_LABEL[modal.shippingMode]}</div>}
+                <div className="onboarding-whatsapp-note"><Phone size={17} /><span>El mensaje con la respuesta{modal.decision === 'enviar' ? ' y los datos de envío' : ''} está listo. WhatsApp pedirá confirmar el envío.</span></div>
+                <a className="onboarding-whatsapp-button" href={`https://wa.me/584128913842?text=${encodeURIComponent(modal.mensaje)}`} target="_blank" rel="noopener noreferrer" onClick={() => setModal(null)}><Send size={17} /> Abrir WhatsApp y enviar</a>
+                <button type="button" className="onboarding-secondary-button" onClick={cerrarModal}>Listo, cerrar</button>
               </div>
             )}
 
             {modal.tipo === 'eliminar' && (
-              <div>
-                <p className="text-sm text-slate-600">
-                  La persona quedara inhabilitada y dejara de aparecer en el portal.
-                </p>
-                <div className="flex justify-end gap-2 mt-4">
-                  <button
-                    type="button"
-                    onClick={cerrarModal}
-                    className="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-50"
-                    disabled={guardando}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void eliminar(modal.row)}
-                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-60"
-                    disabled={guardando}
-                  >
-                    {guardando ? 'Eliminando…' : 'Eliminar'}
-                  </button>
-                </div>
-              </div>
+              <div className="onboarding-dialog-body"><p className="onboarding-dialog-intro">La persona quedará inhabilitada y dejará de aparecer en el portal.</p><div className="onboarding-dialog-actions"><button type="button" className="onboarding-secondary-button" onClick={cerrarModal} disabled={guardando}>Cancelar</button><button type="button" className="onboarding-danger-button" onClick={() => void eliminar(modal.row)} disabled={guardando}>{guardando ? 'Eliminando…' : 'Eliminar'}</button></div></div>
             )}
 
             {modal.tipo === 'credenciales' && (
-              <div className="space-y-2">
-                {!credenciales ? (
-                  <div className="flex items-center gap-2 text-sm text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Cargando…
-                  </div>
-                ) : credenciales.motivo ? (
-                  <p className="text-sm text-slate-600">{credenciales.motivo}</p>
-                ) : (
-                  <div className="space-y-1 text-sm">
-                    <p>
-                      <span className="text-slate-500">Correo: </span>
-                      <b>{credenciales.email || '—'}</b>
-                    </p>
-                    <p>
-                      <span className="text-slate-500">Clave: </span>
-                      <b>{credenciales.password || '—'}</b>
-                    </p>
-                  </div>
-                )}
+              <div className="onboarding-dialog-body">
+                {!credenciales ? <div className="onboarding-saving"><Loader2 size={17} className="animate-spin" /> Cargando…</div> : credenciales.motivo ? <p className="onboarding-dialog-intro">{credenciales.motivo}</p> : <div className="onboarding-credentials"><p>Correo <b>{credenciales.email || '—'}</b></p><p>Clave <b>{credenciales.password || '—'}</b></p></div>}
               </div>
             )}
-          </div>
+          </section>
         </div>
       )}
     </div>
