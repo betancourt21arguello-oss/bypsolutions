@@ -276,4 +276,101 @@ await test("onRequest flujo completo: health, login 401, login Bleymer 200, dash
   }
 });
 
+await test("POST /payment crea la ficha y la vincula cuando no existe", async () => {
+  const origFetch = globalThis.fetch;
+  const writes = [];
+  let createdRow = null;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    const method = (init.method || "GET").toUpperCase();
+    if (u.includes("accounts:lookup")) {
+      return new Response(
+        JSON.stringify({ users: [{ email: "nuevo.agente@example.com", localId: "u9" }] }),
+        { status: 200 },
+      );
+    }
+    if (u.includes("/api/v1/users/me")) {
+      return new Response(JSON.stringify({ displayName: "Nuevo Agente" }), { status: 200 });
+    }
+    if (u.includes("supabase.co")) {
+      if (method !== "GET") writes.push({ u, method, prefer: (init.headers || {}).Prefer || "" });
+      if (u.includes("/rest/v1/leads_empresas_ia")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (u.includes("/rest/v1/rpc/eod_identity_names")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (u.includes("/rest/v1/eod_agent_aliases")) {
+        if (method === "POST") return new Response(null, { status: 201 });
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (u.includes("/rest/v1/ttai_collector_alias")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (u.includes("/rest/v1/recruits")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (u.includes("/rest/v1/equipo_tier2")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (u.includes("/rest/v1/equipo_empowerlink")) {
+        if (method === "POST") {
+          const body = JSON.parse(init.body);
+          createdRow = {
+            nombre: body.nombre,
+            email: body.email,
+            id: null,
+            participante_id: null,
+            correo_institucional: null,
+            binance_id: null,
+            status: body.status,
+            skipped: false,
+            locked: false,
+            updated_at: "2026-12-19T21:00:00Z",
+          };
+          return new Response(JSON.stringify([createdRow]), { status: 201 });
+        }
+        if (method === "PATCH") {
+          const body = JSON.parse(init.body);
+          createdRow = { ...createdRow, ...body };
+          return new Response(JSON.stringify([createdRow]), { status: 200 });
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+  const env = { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "srv-key" };
+  try {
+    const res = await onRequest({
+      request: new Request("https://bypsolutionsbpo.com/aitrainer/app/api/payment", {
+        method: "POST",
+        headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ binance_id: "1234-5678" }),
+      }),
+      env,
+    });
+    assert.equal(res.status, 200);
+    const payload = await res.json();
+    assert.equal(payload.ok, true);
+    assert.equal(payload.payment.binance_id, "12345678");
+    assert.equal(payload.payment.source, "equipo_empowerlink");
+
+    const insert = writes.find((w) => w.u.includes("/rest/v1/equipo_empowerlink") && w.method === "POST");
+    assert.ok(insert, "debe crear la ficha en equipo_empowerlink");
+    assert.ok(insert.prefer.includes("return=representation"));
+
+    const patch = writes.find((w) => w.u.includes("/rest/v1/equipo_empowerlink") && w.method === "PATCH");
+    assert.ok(patch);
+    assert.ok(patch.u.includes("nombre=eq."));
+
+    const alias = writes.find((w) => w.u.includes("/rest/v1/eod_agent_aliases") && w.method === "POST");
+    assert.ok(alias, "debe crear el alias para vincular el correo");
+    assert.ok(alias.prefer.includes("ignore-duplicates"));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 console.log(`\nALL ${passed} TESTS PASSED`);

@@ -78,19 +78,21 @@ async function workerFetch(cfg, url, options, reserve = 0) {
   return fetch(url, options);
 }
 
-async function sb(cfg, table, { method = "GET", query = "", body = null, reserve = 0 } = {}) {
+async function sb(cfg, table, { method = "GET", query = "", body = null, prefer = "", reserve = 0 } = {}) {
   if (!cfg.hasSupabase) throw new Error("Supabase no configurado");
   const url = cfg.supabaseUrl + "/rest/v1/" + table + (query || "");
+  const headers = {
+    apikey: cfg.serviceKey,
+    Authorization: "Bearer " + cfg.serviceKey,
+    "Content-Type": "application/json",
+  };
+  if (prefer) headers.Prefer = prefer;
   const res = await workerFetch(
     cfg,
     url,
     {
       method,
-      headers: {
-        apikey: cfg.serviceKey,
-        Authorization: "Bearer " + cfg.serviceKey,
-        "Content-Type": "application/json",
-      },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(20000),
     },
@@ -1333,82 +1335,229 @@ function commercialPaymentView(row) {
   };
 }
 
-async function fetchFullNameForPayment(cfg, email, displayName) {
-  if (displayName) return String(displayName).trim();
-  const emailKey = normEmail(email);
+const PAY_T1_SELECT =
+  "nombre,id,participante_id,email,correo_institucional,binance_id,status,skipped,locked,updated_at";
+const PAY_T2_SELECT =
+  "id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at";
+
+function fallbackNameFromEmail(email) {
+  const local = normEmail(email).split("@")[0] || "Contributor";
+  const words = local.split(/[._+-]+/).filter(Boolean);
+  const name = words
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ")
+    .trim();
+  return name.length >= 2 ? name : "Contributor";
+}
+
+async function collectIdentityNames(cfg, auth) {
+  const emailKey = normEmail(auth && auth.email);
+  const names = [];
+  const push = (n) => {
+    const limpio = String(n || "").replace(/\s+/g, " ").trim();
+    const key = normalizarNombre(limpio);
+    if (!key) return;
+    if (names.some((x) => normalizarNombre(x) === key)) return;
+    names.push(limpio);
+  };
+  if (!emailKey) return names;
+
   const alias = await safeSb(cfg, "eod_agent_aliases", {
     query: `?select=podio_agent&minute_email=eq.${encodeURIComponent(emailKey)}&limit=1`,
   });
-  const row = Array.isArray(alias.data) ? alias.data[0] : null;
-  return row && row.podio_agent ? String(row.podio_agent).trim() : null;
-}
+  if (Array.isArray(alias.data) && alias.data[0]) push(alias.data[0].podio_agent);
 
-async function fetchAgentPaymentRow(cfg, email, fullName) {
-  const emailKey = normEmail(email);
-  const t1 = await safeSb(cfg, "equipo_empowerlink", {
-    query:
-      "?select=id,nombre,participante_id,email,correo_institucional,binance_id,status,skipped,locked,updated_at" +
-      `&or=(email.eq.${encodeURIComponent(emailKey)},correo_institucional.eq.${encodeURIComponent(emailKey)})&limit=5`,
+  if (auth && auth.idToken) {
+    const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, 3);
+    if (me.ok && me.data) {
+      push(me.data.displayName || me.data.name || me.data.fullName);
+    }
+  }
+  push(auth && auth.displayName);
+
+  const rpc = await safeSb(cfg, "rpc/eod_identity_names", {
+    method: "POST",
+    body: { p_email: emailKey },
+    reserve: 2,
   });
-  const rows1 = Array.isArray(t1.data) ? t1.data : [];
-
-  const t2 = await safeSb(cfg, "equipo_tier2", {
-    query:
-      "?select=id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at" +
-      `&email=eq.${encodeURIComponent(emailKey)}&limit=5`,
-  });
-  const rows2 = Array.isArray(t2.data) ? t2.data : [];
-
-  const candidates = [
-    ...rows1.map((r) => ({ ...r, __tabla: "equipo_empowerlink" })),
-    ...rows2.map((r) => ({ ...r, __tabla: "equipo_tier2" })),
-  ];
-  const withBinance = candidates.find((r) => normalizeBinanceId(r.binance_id));
-  if (withBinance) return withBinance;
-
-  const nombre = normalizarNombre(fullName);
-  if (nombre) {
-    const byName = await safeSb(cfg, "equipo_tier2", {
-      query:
-        "?select=id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at" +
-        "&status=eq.complete&limit=1000",
-    });
-    const rows = Array.isArray(byName.data) ? byName.data : [];
-    const match = rows.find((r) => normalizarNombre(r.full_name) === nombre);
-    if (match) return { ...match, __tabla: "equipo_tier2" };
+  if (Array.isArray(rpc.data)) {
+    const rows = [...rpc.data].sort(
+      (a, b) => (Number(a && a.prioridad) || 99) - (Number(b && b.prioridad) || 99),
+    );
+    for (const r of rows) push(typeof r === "string" ? r : r && r.nombre);
   }
 
-  return candidates[0] || null;
+  const escaped = emailKey.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
+  const ttAlias = await safeSb(cfg, "ttai_collector_alias", {
+    query: `?select=nombre&collector=ilike.${encodeURIComponent(escaped)}&activo=eq.true&limit=1`,
+  });
+  if (Array.isArray(ttAlias.data) && ttAlias.data[0]) push(ttAlias.data[0].nombre);
+
+  const recruits = await safeSb(cfg, "recruits", {
+    query: `?select=full_name&email=eq.${encodeURIComponent(emailKey)}&limit=3`,
+  });
+  if (Array.isArray(recruits.data)) recruits.data.forEach((r) => push(r.full_name));
+
+  if (!names.length) push(fallbackNameFromEmail(emailKey));
+  return names;
 }
 
-async function getPaymentForUser(cfg, email, displayName) {
+function dedupeCandidates(rows) {
+  const seen = new Set();
+  const out = [];
+  for (const r of rows) {
+    if (!r) continue;
+    const key = `${r.__tabla}:${r.id || r.nombre || r.full_name || r.email || ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  return out;
+}
+
+async function fetchAgentPaymentRow(cfg, email, names) {
   const emailKey = normEmail(email);
+  const candidates = [];
+
+  const t1 = await safeSb(cfg, "equipo_empowerlink", {
+    query:
+      `?select=${PAY_T1_SELECT}` +
+      `&or=(email.eq.${encodeURIComponent(emailKey)},correo_institucional.eq.${encodeURIComponent(emailKey)})&limit=5`,
+  });
+  for (const r of Array.isArray(t1.data) ? t1.data : []) {
+    candidates.push({ ...r, __tabla: "equipo_empowerlink" });
+  }
+
+  const t2 = await safeSb(cfg, "equipo_tier2", {
+    query: `?select=${PAY_T2_SELECT}&email=eq.${encodeURIComponent(emailKey)}&limit=5`,
+  });
+  for (const r of Array.isArray(t2.data) ? t2.data : []) {
+    candidates.push({ ...r, __tabla: "equipo_tier2" });
+  }
+
+  const nameList = (names || [])
+    .map((n) => String(n || "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  const nameKeys = new Set(nameList.map(normalizarNombre).filter(Boolean));
+
+  if (nameList.length) {
+    const t1n = await safeSb(cfg, "equipo_empowerlink", {
+      query: `?select=${PAY_T1_SELECT}&nombre=${encodeURIComponent(postgrestIn(nameList))}&limit=10`,
+    });
+    for (const r of Array.isArray(t1n.data) ? t1n.data : []) {
+      candidates.push({ ...r, __tabla: "equipo_empowerlink" });
+    }
+
+    const t2n = await safeSb(cfg, "equipo_tier2", {
+      query: `?select=${PAY_T2_SELECT}&status=eq.complete&limit=1000`,
+    });
+    for (const r of Array.isArray(t2n.data) ? t2n.data : []) {
+      if (nameKeys.has(normalizarNombre(r.full_name))) {
+        candidates.push({ ...r, __tabla: "equipo_tier2" });
+      }
+    }
+  }
+
+  const rows = dedupeCandidates(candidates);
+  if (!rows.length) return null;
+  return (
+    rows.find((r) => normalizeBinanceId(r.binance_id)) ||
+    rows.find((r) => r.__tabla === "equipo_empowerlink") ||
+    rows[0]
+  );
+}
+
+async function syncAgentPaymentLink(cfg, row, email) {
+  const emailKey = normEmail(email);
+  if (!row || !emailKey) return row;
+  const isT2 = row.__tabla === "equipo_tier2";
+  const nombre = String((isT2 ? row.full_name : row.nombre) || "").trim();
+
+  if (!isT2 && row.nombre && !String(row.email || "").trim()) {
+    const res = await safeSb(cfg, "equipo_empowerlink", {
+      method: "PATCH",
+      query: `?nombre=eq.${encodeURIComponent(row.nombre)}&select=${PAY_T1_SELECT}`,
+      body: { email: emailKey },
+      prefer: "return=representation",
+    });
+    const updated = Array.isArray(res.data) ? res.data[0] : res.data;
+    if (updated) row = { ...updated, __tabla: "equipo_empowerlink" };
+  }
+
+  if (nombre) {
+    await safeSb(cfg, "eod_agent_aliases", {
+      method: "POST",
+      query: "?on_conflict=minute_email",
+      body: { minute_email: emailKey, podio_agent: nombre, note: "aitrainer app" },
+      prefer: "resolution=ignore-duplicates",
+    });
+  }
+  return row;
+}
+
+async function createAgentPaymentRow(cfg, nombre, email) {
+  const emailKey = normEmail(email);
+  const cleanName = String(nombre || "").replace(/\s+/g, " ").trim() || fallbackNameFromEmail(emailKey);
+  try {
+    const res = await sb(cfg, "equipo_empowerlink", {
+      method: "POST",
+      query: `?select=${PAY_T1_SELECT}`,
+      body: {
+        nombre: cleanName,
+        email: emailKey,
+        status: "pending",
+        skipped: false,
+        origen: "equipo",
+        fuente: "aitrainer-app",
+      },
+      prefer: "return=representation",
+    });
+    const row = Array.isArray(res.data) ? res.data[0] : res.data;
+    if (!row) throw new Error("Supabase no devolvio la ficha creada");
+    return { ...row, __tabla: "equipo_empowerlink" };
+  } catch (e) {
+    const again = await fetchAgentPaymentRow(cfg, emailKey, [cleanName]);
+    if (again) return again;
+    throw e;
+  }
+}
+
+async function resolveAgentPaymentTarget(cfg, auth) {
+  const emailKey = normEmail(auth.email);
+  const names = await collectIdentityNames(cfg, auth);
+  let row = await fetchAgentPaymentRow(cfg, emailKey, names);
+  if (!row) row = await createAgentPaymentRow(cfg, names[0], emailKey);
+  row = await syncAgentPaymentLink(cfg, row, emailKey);
+  return row;
+}
+
+async function getPaymentForUser(cfg, auth) {
+  const emailKey = normEmail(auth.email);
   const lead = await safeSb(cfg, "leads_empresas_ia", {
     query: `?select=id,email,pago,updated_at&email=eq.${encodeURIComponent(emailKey)}&limit=1`,
   });
   if (Array.isArray(lead.data) && lead.data[0]) {
     return commercialPaymentView(lead.data[0]);
   }
-
-  const fullName = await fetchFullNameForPayment(cfg, email, displayName);
-  const row = await fetchAgentPaymentRow(cfg, emailKey, fullName);
-  return paymentView(row, row?.__tabla || null);
+  const row = await resolveAgentPaymentTarget(cfg, auth);
+  return paymentView(row, row && row.__tabla ? row.__tabla : null);
 }
 
-async function persistAgentPayment(cfg, row, binanceId) {
+async function persistAgentPayment(cfg, row, binanceId, email) {
   const isT2 = row.__tabla === "equipo_tier2";
-  const filtro = row.id
-    ? `id=eq.${encodeURIComponent(row.id)}`
-    : row.participante_id
-    ? `participante_id=eq.${encodeURIComponent(row.participante_id)}`
+  const filtro = isT2
+    ? row.id
+      ? `id=eq.${encodeURIComponent(row.id)}`
+      : ""
     : row.nombre
     ? `nombre=eq.${encodeURIComponent(row.nombre)}`
+    : row.id
+    ? `id=eq.${encodeURIComponent(row.id)}`
     : "";
   if (!filtro) throw new Error("fila de pago sin identificador");
 
-  const select = isT2
-    ? "id,full_name,email,binance_id,pago_status,payment_skipped,locked,updated_at"
-    : "nombre,id,participante_id,binance_id,status,skipped,locked,updated_at";
+  const select = isT2 ? PAY_T2_SELECT : PAY_T1_SELECT;
+  const emailKey = normEmail(email);
   const base = isT2
     ? {
         binance_id: binanceId,
@@ -1416,7 +1565,12 @@ async function persistAgentPayment(cfg, row, binanceId) {
         payment_skipped: false,
         payment_submitted_at: new Date().toISOString(),
       }
-    : { binance_id: binanceId, status: "submitted", skipped: false };
+    : {
+        binance_id: binanceId,
+        status: "submitted",
+        skipped: false,
+        ...(emailKey && !String(row.email || "").trim() ? { email: emailKey } : {}),
+      };
 
   let res;
   try {
@@ -1538,7 +1692,7 @@ export async function onRequest(context) {
       if (!auth.ok) {
         return json({ error: auth.error, code: auth.code }, 401);
       }
-      const payment = await getPaymentForUser(cfg, auth.email, auth.displayName);
+      const payment = await getPaymentForUser(cfg, auth);
       return json({ ok: true, email: auth.email, payment });
     }
 
@@ -1563,16 +1717,10 @@ export async function onRequest(context) {
         return json({ ok: true, email: auth.email, payment: commercialPaymentView(updated) });
       }
 
-      const fullName = await fetchFullNameForPayment(cfg, auth.email, auth.displayName);
-      const row = await fetchAgentPaymentRow(cfg, emailKey, fullName);
-      if (!row) {
-        return json(
-          { error: "no encontramos tu ficha de pago. Escríbele a tu reclutador o supervisor." },
-          404,
-        );
-      }
-      const updated = await persistAgentPayment(cfg, row, body.binance_id);
-      return json({ ok: true, email: auth.email, payment: paymentView(updated, updated.__tabla) });
+      const fullNameRow = await resolveAgentPaymentTarget(cfg, auth);
+      const updated = await persistAgentPayment(cfg, fullNameRow, body.binance_id, emailKey);
+      const synced = await syncAgentPaymentLink(cfg, updated, emailKey);
+      return json({ ok: true, email: auth.email, payment: paymentView(synced, synced.__tabla) });
     }
 
     return json({ error: "Ruta no encontrada" }, 404);
