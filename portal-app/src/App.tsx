@@ -6167,6 +6167,11 @@ interface RecruitReferido {
   id: string;
   full_name: string;
   horas: number;
+  resHoras: number;
+  comHoras: number;
+  pago: number;
+  pagoRes: number;
+  pagoCom: number;
   status: 'pending' | 'completed';
   created_at?: string;
 }
@@ -6198,14 +6203,43 @@ const loadReferidos = async () => {
       const { data: equipoData, error: equipoError } = await supabase
         .rpc('get_podio_equipo');
       if (equipoError) throw equipoError;
+      const { data: comData } = await supabase.rpc('get_reclutadores_comisiones', {
+        p_mes: null,
+        p_recruiter_id: user.id,
+      });
+      const comPorId = new Map<string, any>();
+      const comPorNombre = new Map<string, any>();
+      for (const c of (comData || []) as any[]) {
+        if (c.referido_id) comPorId.set(String(c.referido_id), c);
+        comPorNombre.set(String(c.referido_nombre || '').trim().toLowerCase(), c);
+      }
       const horasMap = new Map<string, number>();
       (equipoData || []).forEach((m: any) => {
         const h = parseFloat(m.horas_aprobadas || '0') || 0;
         horasMap.set((m.nombre || '').trim().toLowerCase(), h);
       });
       const mapped: RecruitReferido[] = (recruitsData || []).map((r: any) => {
-        const horas = horasMap.get((r.full_name || '').trim().toLowerCase()) || 0;
-        return { id: r.id, full_name: r.full_name || 'Sin nombre', horas, status: horas >= 100 ? 'completed' : 'pending', created_at: r.created_at };
+        const nombreKey = (r.full_name || '').trim().toLowerCase();
+        const c = comPorId.get(String(r.id)) || comPorNombre.get(nombreKey);
+        const resHoras = Number(c?.horas_residencial) || 0;
+        const comHoras = Number(c?.horas_comercial) || 0;
+        const pagoRes = Number(c?.pago_residencial) || 0;
+        const pagoCom = Number(c?.pago_comercial) || 0;
+        const horas = c
+          ? Math.round((resHoras + comHoras) * 100) / 100
+          : horasMap.get(nombreKey) || 0;
+        return {
+          id: r.id,
+          full_name: r.full_name || 'Sin nombre',
+          horas,
+          resHoras,
+          comHoras,
+          pago: Math.round((Number(c?.pago_total) || pagoRes + pagoCom) * 100) / 100,
+          pagoRes,
+          pagoCom,
+          status: horas >= 100 ? 'completed' : 'pending',
+          created_at: r.created_at,
+        };
       });
       setReferidos(mapped);
     } catch (err: any) {
@@ -6217,6 +6251,12 @@ const loadReferidos = async () => {
 
   const con100h = referidos.filter(r => r.status === 'completed');
   const sin100h = referidos.filter(r => r.status === 'pending');
+  const pagoTotal = Math.round(referidos.reduce((s, r) => s + r.pago, 0) * 100) / 100;
+  const pagoResTotal = Math.round(referidos.reduce((s, r) => s + r.pagoRes, 0) * 100) / 100;
+  const pagoComTotal = Math.round(referidos.reduce((s, r) => s + r.pagoCom, 0) * 100) / 100;
+  const resHorasTotal = Math.round(referidos.reduce((s, r) => s + r.resHoras, 0) * 100) / 100;
+  const comHorasTotal = Math.round(referidos.reduce((s, r) => s + r.comHoras, 0) * 100) / 100;
+  const usdRec = (n: number) => `$${n.toFixed(2)}`;
 
   const copyAffiliate = () => {
     navigator.clipboard?.writeText(affiliateLink).catch(() => {});
@@ -6290,6 +6330,30 @@ const loadReferidos = async () => {
           </div>
         </div>
 
+        {/* ── Pago como reclutador ── */}
+        <div className="glass panel" style={{ marginBottom: 24 }}>
+          <div className="panel-head" style={{ marginBottom: 10 }}>
+            <h3>Tu pago como reclutador</h3>
+            <span className="text-xs font-bold" style={{ color: 'var(--green)' }}>
+              {usdRec(pagoTotal)}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div>
+              <p className="text-xs" style={{ color: 'var(--text-3)' }}>Residencial · $0.20/h</p>
+              <p className="font-mono font-bold">{formatHours(String(resHorasTotal))} h = {usdRec(pagoResTotal)}</p>
+            </div>
+            <div>
+              <p className="text-xs" style={{ color: 'var(--text-3)' }}>Comercial · $0.50/h</p>
+              <p className="font-mono font-bold">{formatHours(String(comHorasTotal))} h = {usdRec(pagoComTotal)}</p>
+            </div>
+            <div>
+              <p className="text-xs" style={{ color: 'var(--text-3)' }}>Total del mes</p>
+              <p className="font-mono font-black">{usdRec(pagoTotal)}</p>
+            </div>
+          </div>
+        </div>
+
         {/* ── KPIs ── */}
         <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <div className={`glass kpi${con100h.length > 0 ? ' kpi-tint-green' : ''}`}>
@@ -6347,7 +6411,7 @@ const loadReferidos = async () => {
                       </div>
                       <div className="meta">
                         <b>{nombreVisible(r.full_name) || 'Sin nombre'}</b>
-                        <span>{formatHours(String(r.horas))} h aprobadas</span>
+                        <span>{formatHours(String(r.horas))} h aprobadas · {usdRec(r.pago)}</span>
                       </div>
                       <span className="chip green">Completado</span>
                     </div>
@@ -6374,7 +6438,7 @@ const loadReferidos = async () => {
                         </div>
                         <div className="meta">
                           <b>{nombreVisible(r.full_name) || 'Sin nombre'}</b>
-                          <span>{formatHours(String(r.horas))} h de 100 h</span>
+                          <span>{formatHours(String(r.horas))} h de 100 h · {usdRec(r.pago)}</span>
                           <div className="prog" style={{ marginTop: 4 }}>
                             <i style={{ width: `${pct}%` }} />
                           </div>

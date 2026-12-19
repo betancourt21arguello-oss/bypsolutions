@@ -54,6 +54,8 @@ export interface PagoAgente {
   ajusteDolares: number;
   /** true si aplica una fila de pagos_override_mensuales (ya recortada). */
   pagoEspecial: boolean;
+  /** Binance ID registrado (Tier 1 o Tier 2); null si falta. */
+  binanceId: string | null;
 }
 
 /** jsonb de Supabase: array directo o envuelto { rpc: [...] } (espejo del podio). */
@@ -122,6 +124,7 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     ajustesM1,
     ajustesM2,
     ajustesM3,
+    binanceRaw,
   ] = await Promise.all([
     rpc<EquipoMember>('get_podio_equipo'),
     rpc<Recruit>('get_podio_recruits'),
@@ -137,6 +140,9 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     rpc<AjusteManual>('get_podio_ajustes_manuales', { p_mes: ventana[2] }),
     rpc<AjusteManual>('get_podio_ajustes_manuales', { p_mes: ventana[1] }),
     rpc<AjusteManual>('get_podio_ajustes_manuales', { p_mes: mesM3 }),
+    rpc<{ nombre: string | null; email: string | null; binance_id: string | null }>(
+      'get_podio_binance_ids'
+    ),
   ]);
 
   // Mismo filtro de roster que el podio (las dos fichas legacy duplicadas).
@@ -399,6 +405,34 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
     overrides.set(normalizarNombre(row.nombre), row);
   }
 
+  // Binance IDs: por nombre normalizado y por correo (cuentas Tier 2 vinculadas).
+  const binancePorNombre = new Map<string, string>();
+  const binancePorEmail = new Map<string, string>();
+  for (const row of binanceRaw) {
+    const id = String(row?.binance_id || '').replace(/[\s-]+/g, '').trim();
+    if (!id) continue;
+    const nombreKey = normalizarNombre(row?.nombre || '');
+    if (nombreKey && !binancePorNombre.has(nombreKey)) binancePorNombre.set(nombreKey, id);
+    const emailKey = String(row?.email || '').trim().toLowerCase();
+    if (emailKey && !binancePorEmail.has(emailKey)) binancePorEmail.set(emailKey, id);
+  }
+  const binanceDe = (nombre: string, email: string | null | undefined, extras: string[] | undefined) => {
+    const porNombre = binancePorNombre.get(normalizarNombre(nombre));
+    if (porNombre) return porNombre;
+    const correos = new Set<string>();
+    const principal = String(email || '').trim().toLowerCase();
+    if (principal) correos.add(principal);
+    for (const raw of extras ?? []) {
+      const e = String(raw || '').trim().toLowerCase();
+      if (e) correos.add(e);
+    }
+    for (const e of correos) {
+      const id = binancePorEmail.get(e);
+      if (id) return id;
+    }
+    return null;
+  };
+
   const filasAct = mesPorMes.get(mes) ?? new Map<string, PodioMesRow>();
   const ajustesActMap = ajustesPorMes.get(mes) ?? new Map<string, AjusteManual>();
   const ttaiAct = ttaiPorMes.get(mes) ?? new Map<string, number>();
@@ -471,6 +505,11 @@ export async function fetchPagosDelMes(mes: string): Promise<PagoAgente[]> {
       ajusteHoras: ajuste && (ajuste.ajuste_manual_dolares ?? 0) <= 0 ? Number(ajuste.ajuste_manual_monto) || 0 : 0,
       ajusteDolares: Number(ajuste?.ajuste_manual_dolares) || 0,
       pagoEspecial: override != null,
+      binanceId: binanceDe(
+        m.nombre,
+        m.email,
+        Array.isArray(m.emails) ? (m.emails as string[]) : undefined
+      ),
     });
   }
 

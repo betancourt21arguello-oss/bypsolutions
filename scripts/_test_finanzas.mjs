@@ -25,7 +25,10 @@ const {
   TARIFA_EMPRESA,
   COMISION_RESIDENCIAL,
   COMISION_COMERCIAL,
+  COMISION_RECLUTADOR_RESIDENCIAL,
+  COMISION_RECLUTADOR_COMERCIAL,
   pagosPorEmpresa,
+  pagosReclutadores,
   pagoSupervisor,
   sumarHorasAsesores,
   totalFinanzas,
@@ -43,6 +46,8 @@ const cerca = (a, b) => Math.abs(Number(a) - b) < 0.005;
 check(TARIFA_EMPRESA === 3, "TARIFA_EMPRESA = $3/h (app empresas)");
 check(COMISION_RESIDENCIAL === 0.3, "comisión residencial = $0.30/h (portal)");
 check(COMISION_COMERCIAL === 0.7, "comisión comercial = $0.70/h (portal)");
+check(COMISION_RECLUTADOR_RESIDENCIAL === 0.2, "comisión reclutador residencial = $0.20/h");
+check(COMISION_RECLUTADOR_COMERCIAL === 0.5, "comisión reclutador comercial = $0.50/h");
 check(/^\d{4}-\d{2}$/.test(mesCaracas()), "mesCaracas() = YYYY-MM", mesCaracas());
 
 // --- Empresas: horas válidas × $3, agrupadas por empresa ----------------
@@ -93,13 +98,40 @@ const supRpc = pagoSupervisor({ resHoras: 33.33, resPago: 10, comHoras: 0 });
 check(cerca(supRpc.resMonto, 10), "el monto residencial es el de la RPC (no 33.33×0.30)",
   String(supRpc.resMonto));
 
-// --- Total general: agentes + supervisores + empresas -------------------
+// --- Reclutadores: agrupado por reclutador y suma de referidos ----------
+const recl = pagosReclutadores([
+  {
+    recruiter_nombre: "David Sosa Mendez",
+    referido_nombre: "Luis Adrián Barboza Gaviria",
+    horas_residencial: "4.30",
+    horas_comercial: "0.00",
+    pago_residencial: "0.86",
+    pago_comercial: "0.00",
+    pago_total: "0.86",
+  },
+  {
+    recruiter_nombre: "David Sosa Mendez",
+    referido_nombre: "Otro Referido",
+    horas_residencial: 10,
+    horas_comercial: 2,
+    pago_residencial: 2,
+    pago_comercial: 1,
+    pago_total: 3,
+  },
+]);
+check(recl.length === 1 && recl[0].referidos.length === 2, "reclutadores agrupados por nombre");
+check(cerca(recl[0].total, 3.86) && cerca(recl[0].resMonto, 2.86) && cerca(recl[0].comMonto, 1),
+  "reclutador David: $2.86 + $1.00 = $3.86 (Adrián $0.86)", JSON.stringify(recl[0]));
+check(pagosReclutadores([]).length === 0, "sin filas de reclutadores → lista vacía");
+
+// --- Total general: agentes + supervisores + empresas (+ reclutadores) ---
 const total = totalFinanzas(
   [{ total: 100 }, { total: 50.25 }], // agentes
   [{ total: 75.85 }], // supervisores
-  [{ pago: 46.5 }, { pago: 15 }] // empresas
+  [{ pago: 46.5 }, { pago: 15 }], // empresas
+  recl // reclutadores (3.86)
 );
-check(cerca(total, 287.6), "total general = 150.25 + 75.85 + 61.50 = $287.60", String(total));
+check(cerca(total, 291.46), "total general = 150.25 + 75.85 + 61.50 + 3.86 = $291.46", String(total));
 check(cerca(totalFinanzas([], [], []), 0), "sin datos → $0.00");
 
 console.log(failed === 0 ? "\n✅ FINANZAS: todos los tests pasaron" : `\n❌ ${failed} test(s) fallaron`);

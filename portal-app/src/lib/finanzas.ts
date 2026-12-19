@@ -31,6 +31,75 @@ export function mesCaracas(): string {
 export const COMISION_RESIDENCIAL = 0.3;
 export const COMISION_COMERCIAL = 0.7;
 
+/** Comisiones de reclutador por sus referidos: $0.20/h residencial, $0.50/h comercial. */
+export const COMISION_RECLUTADOR_RESIDENCIAL = 0.2;
+export const COMISION_RECLUTADOR_COMERCIAL = 0.5;
+
+/** Fila de get_reclutadores_comisiones (RPC del mes). */
+export interface FilaReclutadorRpc {
+  recruiter_id?: string | null;
+  recruiter_nombre: string | null;
+  recruiter_alias?: string | null;
+  referido_id?: string | null;
+  referido_nombre: string | null;
+  horas_residencial?: number | null;
+  horas_comercial?: number | null;
+  pago_residencial?: number | null;
+  pago_comercial?: number | null;
+  pago_total?: number | null;
+}
+
+export interface ReferidoReclutador {
+  nombre: string;
+  resHoras: number;
+  resMonto: number;
+  comHoras: number;
+  comMonto: number;
+  total: number;
+}
+
+export interface PagoReclutador {
+  nombre: string;
+  referidos: ReferidoReclutador[];
+  resHoras: number;
+  resMonto: number;
+  comHoras: number;
+  comMonto: number;
+  total: number;
+}
+
+const redondear2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** Agrupa las filas del RPC por reclutador y suma sus referidos. */
+export function pagosReclutadores(filas: FilaReclutadorRpc[]): PagoReclutador[] {
+  const mapa = new Map<string, PagoReclutador>();
+  for (const f of filas) {
+    const nombre = (f.recruiter_nombre || '').trim() || 'Sin nombre';
+    let acc = mapa.get(nombre);
+    if (!acc) {
+      acc = { nombre, referidos: [], resHoras: 0, resMonto: 0, comHoras: 0, comMonto: 0, total: 0 };
+      mapa.set(nombre, acc);
+    }
+    const ref: ReferidoReclutador = {
+      nombre: (f.referido_nombre || '').trim() || 'Sin nombre',
+      resHoras: redondear2(f.horas_residencial ?? 0),
+      resMonto: redondear2(f.pago_residencial ?? 0),
+      comHoras: redondear2(f.horas_comercial ?? 0),
+      comMonto: redondear2(f.pago_comercial ?? 0),
+      total: redondear2(f.pago_total ?? 0),
+    };
+    acc.referidos.push(ref);
+    acc.resHoras = redondear2(acc.resHoras + ref.resHoras);
+    acc.resMonto = redondear2(acc.resMonto + ref.resMonto);
+    acc.comHoras = redondear2(acc.comHoras + ref.comHoras);
+    acc.comMonto = redondear2(acc.comMonto + ref.comMonto);
+    acc.total = redondear2(acc.total + ref.total);
+  }
+  return [...mapa.values()].sort(
+    (a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es')
+  );
+}
+
 /** Fila de get_empresas_eod (mismo shape que EmpresaEodRow de la app empresas). */
 export interface FilaEmpresaEod {
   empresa: string | null;
@@ -99,13 +168,16 @@ export function sumarHorasAsesores(asesores: { horas_mes?: number | null }[]): n
   return Math.round(total * 100) / 100;
 }
 
-/** Total general del panel: agentes + supervisores + empresas. */
+/** Total general del panel: agentes + supervisores + empresas (+ reclutadores). */
 export function totalFinanzas(
   pagosAgentes: { total: number }[],
   pagosSupervisores: { total: number }[],
-  pagosEmpresas: { pago: number }[]
+  pagosEmpresas: { pago: number }[],
+  pagosReclutador: { total: number }[] = []
 ): number {
   const suma = (arr: { total: number }[]) => arr.reduce((s, r) => s + r.total, 0);
   const empresas = pagosEmpresas.reduce((s, r) => s + r.pago, 0);
-  return Math.round((suma(pagosAgentes) + suma(pagosSupervisores) + empresas) * 100) / 100;
+  return Math.round(
+    (suma(pagosAgentes) + suma(pagosSupervisores) + empresas + suma(pagosReclutador)) * 100
+  ) / 100;
 }
