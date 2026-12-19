@@ -51,6 +51,9 @@ dist/
 # Artefactos de herramientas MCP (capturas y snapshots de pagina).
 .playwright-mcp/
 
+# QA run artefacts (screenshots, html, logs from onboarding QA runs).
+aitrainer/onboarding/qa-runs/
+
 # Estado local de wrangler/miniflare: caches de R2, sqlite de observabilidad
 # y temporales de build. Es estado de la maquina, no del proyecto.
 .wrangler/

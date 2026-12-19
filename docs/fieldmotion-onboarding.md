@@ -23,6 +23,7 @@ Aplicar primero:
 
 ```sh
 node scripts/apply-migration.mjs supabase/migrations/20261219000000_fieldmotion_onboarding.sql
+node scripts/apply-migration.mjs supabase/migrations/20261219000200_contributor_fieldmotion.sql
 ```
 
 Configurar los siguientes secretos en Supabase (valores en el gestor de secretos, nunca en Git):
@@ -38,6 +39,7 @@ Desplegar:
 ```sh
 supabase functions deploy fieldmotion-onboarding-start --no-verify-jwt
 supabase functions deploy fieldmotion-onboarding-status --no-verify-jwt
+supabase functions deploy contributor-fieldmotion-lookup --no-verify-jwt
 npm run build:onboarding
 ```
 

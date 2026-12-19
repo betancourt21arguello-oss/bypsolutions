@@ -4,6 +4,7 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) |
 const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk';
 const START_URL = `${SUPABASE_URL}/functions/v1/fieldmotion-onboarding-start`;
 const STATUS_URL = `${SUPABASE_URL}/functions/v1/fieldmotion-onboarding-status`;
+const LOOKUP_URL = `${SUPABASE_URL}/functions/v1/contributor-fieldmotion-lookup`;
 type Invite = { external_id: string; estado: string; invite_url?: string; en_roster?: boolean };
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -30,6 +31,21 @@ export default function App() {
   const pollRef = useRef<number | undefined>(undefined);
   const popupRef = useRef<Window | null>(null);
   const checkingRef = useRef(false);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('id')?.trim();
+    if (!id) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await api<{ id: string; nombre?: string; email?: string }>(`${LOOKUP_URL}?id=${encodeURIComponent(id)}`);
+        if (cancelled) return;
+        if (typeof result.nombre === 'string' && result.nombre.trim()) setNombre(result.nombre.trim());
+        if (typeof result.email === 'string' && result.email.trim()) setEmail(result.email.trim());
+      } catch { /* sin coincidencia o servicio no disponible: el formulario queda vacío */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => () => {
     window.clearInterval(pollRef.current);

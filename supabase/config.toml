@@ -64,3 +64,8 @@ entrypoint = "./functions/fieldmotion-onboarding-start/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/fieldmotion-onboarding-status/index.ts"
+
+[functions.contributor-fieldmotion-lookup]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/contributor-fieldmotion-lookup/index.ts"

@@ -31,7 +31,9 @@ firma del owner ni recoge consentimiento en nombre del usuario.
 | `vite.onboarding.config.ts` | Build de la SPA a `dist/aitrainer/onboarding/` |
 | `supabase/functions/fieldmotion-onboarding-start/index.ts` | Creación de invitación |
 | `supabase/functions/fieldmotion-onboarding-status/index.ts` | Consulta de roster |
+| `supabase/functions/contributor-fieldmotion-lookup/index.ts` | Autollenado por `?id` |
 | `supabase/migrations/20261219000000_fieldmotion_onboarding.sql` | Tablas, límite de rate y permisos |
+| `supabase/migrations/20261219000200_contributor_fieldmotion.sql` | Tabla `contributor_fieldmotion` para autollenado |
 | `docs/fieldmotion-onboarding.md` | Configuración, cumplimiento y go-live |
 
 Los archivos heredados de la versión anterior de 4 pasos (`views/onboarding.html`,
@@ -66,6 +68,7 @@ Aplicar primero la migración:
 
 ```bash
 node scripts/apply-migration.mjs supabase/migrations/20261219000000_fieldmotion_onboarding.sql
+node scripts/apply-migration.mjs supabase/migrations/20261219000200_contributor_fieldmotion.sql
 ```
 
 Desplegar las Edge Functions:
@@ -73,7 +76,16 @@ Desplegar las Edge Functions:
 ```bash
 supabase functions deploy fieldmotion-onboarding-start --no-verify-jwt
 supabase functions deploy fieldmotion-onboarding-status --no-verify-jwt
+supabase functions deploy contributor-fieldmotion-lookup --no-verify-jwt
 ```
+
+## Autollenado por enlace (`?id`)
+
+La tabla `contributor_fieldmotion` guarda `id` (uuid), `nombre` y `email`.
+Al abrir `/aitrainer/onboarding/?id=<uuid>`, la SPA consulta la Edge Function
+`contributor-fieldmotion-lookup` y rellena nombre y correo en el formulario. La
+persona puede seguir editando los campos antes de enviar. La tabla solo se lee
+con `service_role`; el enlace funciona como credencial de acceso a ese registro.
 
 Antes del go-live, seguir la lista de `docs/fieldmotion-onboarding.md`,
 especialmente la rotación del refresh token de OAuth y la forma real de las
@@ -82,7 +94,7 @@ respuestas del MCP con una cuenta de prueba autorizada.
 ## Privacidad
 
 - Sin analytics, píxeles ni scripts de terceros en la página.
-- La tabla `onboarding_fieldmotion` no se expone a `anon`/`authenticated`; solo
-  las Edge Functions con `service_role` la leen y escriben.
+- La tabla `onboarding_fieldmotion` y `contributor_fieldmotion` no se exponen a
+  `anon`/`authenticated`; solo las Edge Functions con `service_role` las leen y escriben.
 - El límite de llamadas guarda un hash salado de IP, no la IP directa.
 - Al abrir el enlace oficial, la sesión y las cookies pertenecen a Field Motion.
