@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
   const { data: row, error } = await DB.from("onboarding_fieldmotion").select("external_id,email,nombre,estado,invite_url,invitation_id").eq("external_id", externalId).maybeSingle();
   if (error) return json({ error: "Database error" }, 500);
   if (!row) return json({ error: "Not found" }, 404);
-  if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, invitation_status: "en_roster", checked_at: new Date().toISOString() });
+  if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, invited: 0, invite_complete: true, invitation_status: "en_roster", checked_at: new Date().toISOString() });
   try {
     const normalizedEmail = String(row.email).trim().toLowerCase();
     const { members, invitations } = await readFieldMotion();
@@ -96,6 +96,8 @@ Deno.serve(async (req) => {
       invitation?.status ?? invitation?.state ?? invitation?.invitation_status ?? invitation?.invite_status ?? invitation?.acceptance_status ?? invitation?.stage ??
       member?.invitation_status ?? member?.invite_status ?? nestedInvitation.status ?? nestedInvitation.state ?? ""
     ).trim().toLowerCase();
+    const invited = invitation?.invited ?? member?.invited ?? nestedInvitation.invited ?? null;
+    const inviteComplete = invited === 0 || (typeof invited === "string" && invited.trim() === "0");
     const onRoster = Boolean(member && (
       member.on_roster === true || ["active", "member", "worker", "owner"].includes(memberStatus)
     ));
@@ -111,6 +113,8 @@ Deno.serve(async (req) => {
       estado: onRoster ? "en_roster" : row.estado,
       en_roster: onRoster,
       invite_url: row.invite_url ?? undefined,
+      invited,
+      invite_complete: inviteComplete,
       invitation_status: invitationStatus || null,
       fieldmotion_status: memberStatus || null,
       checked_at: new Date().toISOString(),
