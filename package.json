@@ -70,6 +70,7 @@
     "build:app": "vite build --config vite.app.config.ts",
     "check:app": "tsc -p aitrainer/app/tsconfig.json --noEmit",
     "test:app": "node scripts/_test_aitrainer_app.mjs",
+    "test:roster-general": "node scripts/_test_roster_general.mjs",
     "scrape:empower": "node scripts/empowerlink/empower-scraper.mjs",
     "scrape:empower:dry": "node scripts/empowerlink/empower-scraper.mjs --dry-run",
     "check:informediario": "tsc -p aitrainer/informediario/tsconfig.json --noEmit",

@@ -1006,6 +1006,9 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   let minuteMonth = { ...emptyBucket };
   let minuteWeek = isCurrentMonth ? { ...emptyBucket } : null;
   let minuteDay = isCurrentMonth ? { ...emptyBucket } : null;
+  let minuteSessions = [];
+  let minuteSessionsSource = "none";
+  let minuteSessionsTruncated = false;
   let dailyHistory = [];
 
   const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, 4);
@@ -1069,6 +1072,39 @@ async function loadDashboard(cfg, auth, requestedMonth) {
         const enrichSince = isCurrentMonth ? wWin.start : mWin.start;
         await enrichSessionFlags(cfg, auth.idToken, sessions, enrichSince);
 
+        const monthStartMs = mWin.start.getTime();
+        const monthEndMs = Math.min(mWin.end.getTime(), now.getTime() + 60000);
+        const monthSessionRows = sessions
+          .filter((s) => {
+            const timestamp = sessionTimestamp(s);
+            return timestamp !== null && timestamp >= monthStartMs && timestamp < monthEndMs;
+          })
+          .map((s) => {
+            const timestamp = sessionTimestamp(s);
+            const durationMs = Number(s.totalDurationMs ?? s.durationMs ?? s.duration_ms) || 0;
+            return {
+              id: String(s.sessionId || s.session_id || s.id || `${timestamp}:${durationMs}`),
+              recorded_at: timestamp ? new Date(timestamp).toISOString() : null,
+              recorded_date: timestamp ? veYmd(new Date(timestamp)) : null,
+              task: String(s.taskName || s.task || s.title || s.workplace || "Sesión Minute").slice(0, 180),
+              workplace: String(s.workplace || s.organizationName || s.__orgName || "").slice(0, 120),
+              organization: String(s.__orgName || "").slice(0, 120),
+              duration_seconds: Math.max(0, Math.round(durationMs / 1000)),
+              videos: Math.max(0, Number(s.fileCount ?? s.file_count) || 0),
+              status: sessionReviewState(s),
+              synced_at: now.toISOString(),
+            };
+          })
+          .sort((a, b) => String(b.recorded_at || "").localeCompare(String(a.recorded_at || "")));
+        minuteSessionsTruncated = monthSessionRows.length > 300;
+        minuteSessions = monthSessionRows.slice(0, 300);
+        minuteSessionsSource = "live";
+        await safeSb(cfg, "rpc/minute_app_sessions_sync", {
+          method: "POST",
+          body: { p_email: email, p_rows: minuteSessions },
+          reserve: 1,
+        });
+
         const nowMs = now.getTime();
         minuteMonth = summarizeMinute(sessions, mWin.start, mWin.end, nowMs);
         if (isCurrentMonth) {
@@ -1117,6 +1153,32 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   }
 
   if (!fullName && auth.displayName) fullName = String(auth.displayName).trim();
+
+  // Si Minute falla, el panel puede mostrar los metadatos guardados en el último
+  // inicio de sesión correcto. No se usa esa copia para calcular horas ni pagos:
+  // los totales permanecen marcados como no disponibles.
+  if (!minuteOk && cfg.hasSupabase) {
+    const cached = await safeSb(cfg, "rpc/minute_app_sessions_read", {
+      method: "POST",
+      body: { p_email: email, p_month: monthKey },
+    });
+    const cachedRows = Array.isArray(cached.data) ? cached.data : [];
+    if (cachedRows.length) {
+      minuteSessions = cachedRows.map((row) => ({
+        id: String(row.id || ""),
+        recorded_at: row.recorded_at || null,
+        task: String(row.task || "Sesión Minute"),
+        workplace: String(row.workplace || row.organization || ""),
+        organization: String(row.organization || ""),
+        duration_seconds: Math.max(0, Number(row.duration_seconds) || 0),
+        videos: Math.max(0, Number(row.videos) || 0),
+        status: ["approved", "pending", "rejected"].includes(row.status) ? row.status : "pending",
+        synced_at: row.synced_at || null,
+      }));
+      minuteSessionsSource = "cached";
+      minuteSessionsTruncated = cachedRows.length >= 300;
+    }
+  }
 
   // 4. Si Minute no estuvo disponible, rellenar dailyHistory desde TTAI para no dejar grafica vacia.
   if (!minuteOk) {
@@ -1205,6 +1267,9 @@ async function loadDashboard(cfg, auth, requestedMonth) {
       week: minuteWeek,
       day: minuteDay,
       daily_history: dailyHistory,
+      sessions: minuteSessions,
+      sessions_source: minuteSessionsSource,
+      sessions_truncated: minuteSessionsTruncated,
     },
     ttai: {
       ok: supabaseOk,

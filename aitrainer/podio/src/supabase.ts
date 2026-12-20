@@ -53,6 +53,33 @@ export const cleanupReferrals = async (): Promise<void> => {
 // error (página vacía). Leemos vía RPC SECURITY DEFINER
 // (migración 20240101000031_podio_public_read.sql) — mismo patrón que
 // get_leaderboard / get_ranking / get_equipo_count.
+export interface ExternalPodioMember {
+  nombre: string;
+  email: string | null;
+  emails: string[];
+  fuente: string;
+}
+
+/** Agentes TTAI/FieldMotion que no existen aún en equipo_empowerlink/Tier 2. */
+export const fetchExternalPodioRoster = async (): Promise<ExternalPodioMember[]> => {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase.rpc('get_podio_external_roster');
+    if (error) throw error;
+    return desempaquetarRpc<ExternalPodioMember>(data, 'get_podio_external_roster')
+      .filter((row) => Boolean(row.nombre && (row.email || row.emails?.length)))
+      .map((row) => ({
+        nombre: String(row.nombre).trim(),
+        email: row.email ? String(row.email).trim().toLowerCase() : null,
+        emails: Array.from(new Set((row.emails || []).map((email) => String(email).trim().toLowerCase()).filter(Boolean))),
+        fuente: String(row.fuente || ''),
+      }));
+  } catch (e) {
+    console.warn('[podio] roster externo TTAI/FieldMotion no disponible:', e);
+    return [];
+  }
+};
+
 export const fetchMembersFromSupabase = async (): Promise<EquipoMember[]> => {
   if (!supabase) {
     throw new Error(

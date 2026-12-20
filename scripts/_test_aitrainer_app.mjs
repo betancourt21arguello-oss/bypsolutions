@@ -157,12 +157,25 @@ await test("parseMonthKey valida formato YYYY-MM", () => {
   assert.equal(parseMonthKey("invalid", ref), "2026-12");
 });
 
-await test("onRequest flujo completo: health, login 401, login Bleymer 200, dashboard refresh y anti-spoof", async () => {
+await test("onRequest: Minute sessions, snapshots privados, modo offline, refresh y anti-spoof", async () => {
   const origFetch = globalThis.fetch;
   const writes = [];
+  let minuteOnline = true;
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url);
     const method = (init.method || "GET").toUpperCase();
+    if (u.includes("/rest/v1/rpc/minute_app_sessions_sync")) {
+      const body = JSON.parse(init.body);
+      writes.push({ path: "minute_app_sessions_sync", body });
+      return new Response(JSON.stringify(2), { status: 200 });
+    }
+    if (u.includes("/rest/v1/rpc/minute_app_sessions_read")) {
+      return new Response(JSON.stringify([{
+        id: "cached-1", recorded_at: "2026-12-18T19:00:00Z", recorded_date: "2026-12-18",
+        task: "Saved session", workplace: "Org", organization: "EmpowerLink",
+        duration_seconds: 3600, videos: 2, status: "approved", synced_at: "2026-12-18T20:00:00Z",
+      }]), { status: 200 });
+    }
     if (u.includes("supabase.co") && method !== "GET") writes.push({ u, method });
 
     if (u.includes("accounts:signInWithPassword")) {
@@ -199,13 +212,16 @@ await test("onRequest flujo completo: health, login 401, login Bleymer 200, dash
       return new Response(JSON.stringify(TARIFAS), { status: 200 });
     }
     if (u.includes("/api/v1/users/me")) {
+      if (!minuteOnline) return new Response(JSON.stringify({ error: "Minute offline" }), { status: 503 });
       return new Response(JSON.stringify({ organizations: [{ resourceKey: "org-1", name: "Commercial" }] }), { status: 200 });
     }
     if (u.includes("/api/v1/organizations/org-1/sessions")) {
+      if (!minuteOnline) return new Response(JSON.stringify({ error: "Minute offline" }), { status: 503 });
       return new Response(JSON.stringify({
         sessions: [
-          { sessionId: "m1", recordedAt: "2026-12-14T18:00:00Z", totalDurationMs: Math.round(1.1196 * 3600000), fileCount: 3, reviewStatus: "accepted" },
-          { sessionId: "m2", recordedAt: "2026-12-16T19:00:00Z", totalDurationMs: Math.round(1.2693 * 3600000), fileCount: 4, reviewStatus: "accepted" },
+          { sessionId: "m1", recordedAt: "2026-12-14T18:00:00Z", totalDurationMs: Math.round(1.1196 * 3600000), fileCount: 3, reviewStatus: "accepted", taskName: "Recording A", raw: { private: true } },
+          { sessionId: "m2", recordedAt: "2026-12-16T19:00:00Z", totalDurationMs: Math.round(1.2693 * 3600000), fileCount: 4, reviewStatus: "accepted", taskName: "Recording B" },
+          { sessionId: "old", recordedAt: "2026-11-30T19:00:00Z", totalDurationMs: 3600000, fileCount: 1, reviewStatus: "accepted" },
         ],
       }), { status: 200 });
     }
@@ -241,9 +257,38 @@ await test("onRequest flujo completo: health, login 401, login Bleymer 200, dash
     assert.equal(payload.data.finance.total_usd, 17.06);
     assert.equal(payload.data.validation.status, "matched");
     assert.equal(payload.data.minute.month.videos, 7);
+    assert.equal(payload.data.minute.sessions.length, 2);
+    assert.equal(payload.data.minute.sessions[0].task, "Recording B");
+    assert.equal(payload.data.minute.sessions[1].status, "approved");
+    assert.equal("raw" in payload.data.minute.sessions[1], false);
+    assert.equal(payload.data.minute.sessions_truncated, false);
+    assert.equal(payload.data.minute.sessions_source, "live");
     assert.equal(round2(payload.data.minute.month.recorded_hours), 2.39);
     assert.equal(round4(payload.data.ttai.month.approved_hours), 2.3889);
     assert.equal("password" in payload.session, false);
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].path, "minute_app_sessions_sync");
+    assert.equal(writes[0].body.p_email, "bleymerjoseperdomo+amador@gmail.com");
+    assert.equal(JSON.stringify(writes[0].body).includes("private"), false);
+
+    // Si Minute no responde, se puede mostrar el último snapshot de sesiones
+    // sin presentarlo como un total de horas válido.
+    minuteOnline = false;
+    const offline = await onRequest({
+      request: new Request("https://bypsolutionsbpo.com/aitrainer/app/api/dashboard", {
+        method: "POST",
+        headers: { Authorization: "Bearer tok-1" },
+        body: JSON.stringify({ month: "2026-12" }),
+      }),
+      env,
+    });
+    assert.equal(offline.status, 200);
+    const offlinePayload = await offline.json();
+    assert.equal(offlinePayload.data.minute.ok, false);
+    assert.equal(offlinePayload.data.minute.sessions_source, "cached");
+    assert.equal(offlinePayload.data.minute.sessions[0].task, "Saved session");
+    assert.equal(offlinePayload.data.minute.month.recorded_hours, 0);
+    minuteOnline = true;
 
     // Token expirado -> rota via refreshToken y rechaza email falso en body.
     const ref = await onRequest({
@@ -269,8 +314,9 @@ await test("onRequest flujo completo: health, login 401, login Bleymer 200, dash
     });
     assert.equal(unauth.status, 401);
 
-    // Cero escrituras a Supabase.
-    assert.equal(writes.length, 0);
+    // Las únicas escrituras son el upsert privado de metadatos de sesiones Minute.
+    assert.equal(writes.length, 2);
+    assert.ok(writes.every((write) => write.path === "minute_app_sessions_sync"));
   } finally {
     globalThis.fetch = origFetch;
   }
