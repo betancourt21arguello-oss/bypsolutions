@@ -12,6 +12,8 @@ type Invite = {
   en_roster?: boolean;
   invitation_status?: string | null;
   fieldmotion_status?: string | null;
+  invited?: number | string | null;
+  invite_complete?: boolean;
   checked_at?: string;
   retry?: boolean;
 };
@@ -39,6 +41,10 @@ function statusLabel(value: string | null | undefined): string {
     fallido: 'Requiere revisión',
   };
   return labels[status] || (status ? status.replace(/[_-]+/g, ' ') : 'Esperando actualización de Field Motion');
+}
+
+function isInvitationComplete(invite: Pick<Invite, 'invited' | 'invite_complete'>): boolean {
+  return invite.invite_complete === true || invite.invited === 0 || invite.invited === '0';
 }
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -100,6 +106,8 @@ export default function App() {
         invite_url: result.invite_url ?? current.invite_url,
         invitation_status: result.retry ? current.invitation_status ?? null : result.invitation_status ?? null,
         fieldmotion_status: result.retry ? current.fieldmotion_status ?? null : result.fieldmotion_status ?? null,
+        invited: result.retry ? current.invited ?? null : result.invited ?? null,
+        invite_complete: result.retry ? current.invite_complete ?? false : isInvitationComplete(result),
         checked_at: result.checked_at,
         retry: result.retry,
       } : current);
@@ -109,6 +117,10 @@ export default function App() {
         try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
         popupRef.current = null;
         setNotice('¡Listo! Field Motion confirmó tu incorporación al roster de Contributors.');
+      } else if (isInvitationComplete(result)) {
+        try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
+        popupRef.current = null;
+        setNotice('Field Motion reporta invited = 0. Cerramos la ventana de invitación; seguimos mostrando el estado hasta que se sincronice el roster.');
       } else if (showMessage && (result.invitation_status || result.fieldmotion_status)) {
         const currentStatus = result.invitation_status || result.fieldmotion_status;
         setNotice(`Field Motion actualizó el estado: ${statusLabel(currentStatus)}. Este cambio se muestra sin esperar a que aparezca en el roster.`);
@@ -149,6 +161,10 @@ export default function App() {
       if (result.en_roster) {
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
         setNotice('¡Listo! Este correo ya está en el roster de Contributors.');
+      } else if (isInvitationComplete(result)) {
+        try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
+        setNotice('Field Motion reporta invited = 0. Cerramos la ventana de invitación; seguiremos mostrando el estado hasta que se sincronice el roster.');
+        startPolling(result.external_id);
       } else if (result.invite_url) {
         if (pendingPopup && !pendingPopup.closed) {
           popupRef.current = pendingPopup;
@@ -199,6 +215,7 @@ export default function App() {
         {!isRoster && <div className="invite-status" aria-live="polite">
           <div className="invite-status-row"><span>Invitación BYP</span><strong>{statusLabel(invite.estado)}</strong></div>
           {invite.invitation_status && <div className="invite-status-row"><span>Invitación Field Motion</span><strong>{statusLabel(invite.invitation_status)}</strong></div>}
+          {invite.invited !== undefined && invite.invited !== null && <div className="invite-status-row"><span>invited</span><strong>{String(invite.invited)}{isInvitationComplete(invite) ? ' · invitación completada' : ''}</strong></div>}
           {invite.fieldmotion_status && <div className="invite-status-row"><span>Cuenta Field Motion</span><strong>{statusLabel(invite.fieldmotion_status)}</strong></div>}
           <div className="invite-status-row"><span>Roster Contributors</span><strong>{isRoster ? 'Confirmado' : 'Aún no reflejado'}</strong></div>
           {invite.checked_at && <small>Última consulta: {new Date(invite.checked_at).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })}</small>}
