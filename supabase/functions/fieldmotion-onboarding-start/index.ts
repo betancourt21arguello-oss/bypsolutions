@@ -7,8 +7,6 @@ const TOKEN_URL = "https://admin.fieldmotion.ai/mcp/token";
 const CLIENT_ID = Deno.env.get("FIELD_MOTION_MCP_CLIENT_ID") ?? "";
 const REFRESH_TOKEN = Deno.env.get("FIELD_MOTION_MCP_REFRESH_TOKEN") ?? "";
 const VENDOR_ID = Deno.env.get("FIELD_MOTION_VENDOR_ID") ?? "";
-const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
-const FROM_EMAIL = Deno.env.get("FROM_EMAIL") ?? "BYP Solutions <no-reply@bypsolutionsbpo.com>";
 const RATE_LIMIT_SALT = Deno.env.get("ONBOARDING_RATE_LIMIT_SALT") ?? "";
 const ORIGIN = Deno.env.get("ONBOARDING_ALLOWED_ORIGIN") ?? "https://bypsolutionsbpo.com";
 const DB = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
@@ -37,10 +35,6 @@ async function hmac(value: string): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey("raw", encoder.encode(RATE_LIMIT_SALT), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(value)));
 }
-async function verificationHash(email: string, code: string): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(`${RATE_LIMIT_SALT}:${email}:${code}`));
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
 async function createStatusToken(externalId: string): Promise<string> {
   const payload = base64url(encoder.encode(JSON.stringify({ aud: "fieldmotion-onboarding-status", external_id: externalId, exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60 })));
   return `${payload}.${base64url(await hmac(payload))}`;
@@ -48,22 +42,6 @@ async function createStatusToken(externalId: string): Promise<string> {
 async function verifiedJson(value: Record<string, unknown>, externalId: string, status = 200) {
   return json({ ...value, status_token: await createStatusToken(externalId) }, status);
 }
-async function sendVerificationCode(email: string, code: string): Promise<boolean> {
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: FROM_EMAIL,
-      to: [email],
-      subject: "Código para continuar con BYP Solutions",
-      text: `Tu código de verificación es ${code}. Vence en 10 minutos. Si no solicitaste este código, ignora este correo.`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#182033"><h2>BYP Solutions</h2><p>Usa este código para continuar con tu registro:</p><p style="font-size:30px;font-weight:700;letter-spacing:8px">${code}</p><p>Vence en 10 minutos. Si no solicitaste este código, ignora este correo.</p></div>`,
-    }),
-  });
-  if (!response.ok) console.error("[fieldmotion-onboarding-start] verification email delivery failed", response.status);
-  return response.ok;
-}
-
 function parseMcp(rpc: any): Record<string, any> {
   const text = rpc?.result?.content?.find((x: any) => x?.type === "text")?.text;
   if (rpc?.error || rpc?.result?.isError) {
@@ -147,7 +125,7 @@ Deno.serve(async (req) => {
   if (req.headers.get("origin") !== ORIGIN) return json({ error: "Origin not allowed" }, 403);
   if (!SUPABASE_URL || !SERVICE_KEY || !CLIENT_ID || !REFRESH_TOKEN || !VENDOR_ID) return json({ error: "Onboarding service is not configured" }, 503);
 
-  let input: { nombre?: unknown; email?: unknown; website?: unknown; verification_code?: unknown };
+  let input: { nombre?: unknown; email?: unknown; website?: unknown };
   try { input = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   // Honeypot for basic bot suppression. Never use this field as user data.
   if (typeof input.website === "string" && input.website.trim()) return json({ ok: true, estado: "recibido" });
@@ -161,25 +139,6 @@ Deno.serve(async (req) => {
   const ipHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}:${forwarded}`)).then((buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join(""));
   const { data: allowed, error: limitError } = await DB.rpc("fieldmotion_onboarding_rate_limit", { p_ip_hash: ipHash, p_window_seconds: 900, p_max_attempts: 12 });
   if (limitError || allowed !== true) return json({ error: "Demasiados intentos. Espera unos minutos y vuelve a probar." }, 429);
-
-  const verificationCode = typeof input.verification_code === "string" ? input.verification_code.trim() : "";
-  if (!verificationCode) {
-    if (!RESEND_API_KEY) return json({ error: "No pudimos iniciar la verificación. Intenta más tarde." }, 503);
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
-    const codeHash = await verificationHash(email, code);
-    const { data: issued, error: issueError } = await DB.rpc("fieldmotion_onboarding_issue_email_code", { p_email: email, p_nombre: nombre, p_code_hash: codeHash });
-    if (issueError || issued !== true) {
-      if (issueError) console.error("[fieldmotion-onboarding-start] could not issue email challenge", issueError.message);
-      return json({ error: "No pudimos iniciar la verificación. Si ya solicitaste varios códigos, espera unos minutos." }, issueError ? 503 : 429);
-    }
-    const sent = await sendVerificationCode(email, code);
-    if (!sent) return json({ error: "No pudimos enviar el código. Intenta de nuevo en unos minutos." }, 502);
-    return json({ verification_required: true, message: "Si puedes recibir correo en esa dirección, te enviamos un código válido por 10 minutos." });
-  }
-  if (!/^\d{6}$/.test(verificationCode)) return json({ error: "El código debe tener 6 dígitos." }, 400);
-  const submittedHash = await verificationHash(email, verificationCode);
-  const { data: codeAccepted, error: verifyError } = await DB.rpc("fieldmotion_onboarding_consume_email_code", { p_email: email, p_nombre: nombre, p_code_hash: submittedHash });
-  if (verifyError || codeAccepted !== true) return json({ error: "El código no es válido o venció. Solicita uno nuevo e inténtalo otra vez." }, 401);
 
   // Claim the email before contacting Field Motion, so simultaneous submits do not
   // create multiple invitations. Email matching is exact after trim/lowercase;
