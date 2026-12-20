@@ -31,11 +31,37 @@ function rowsFromMcp(data: any): Array<Record<string, unknown>> | null {
   return rows as Array<Record<string, unknown>> | null;
 }
 
-async function readMcpResource(accessToken: string, path: string) {
+function invitedValueFromMcp(data: any, email: string, invitationId: string | null): unknown {
+  const topRows = rowsFromMcp(data);
+  const allowSingleUnidentified = topRows ? topRows.length === 1 : !!data && typeof data === "object";
+  const pending: unknown[] = topRows ? [...topRows] : data && typeof data === "object" ? [data] : [];
+  const seen = new Set<object>();
+  let singleUnidentified: unknown = undefined;
+  while (pending.length) {
+    const value = pending.shift();
+    if (!value || typeof value !== "object" || seen.has(value as object)) continue;
+    seen.add(value as object);
+    if (Array.isArray(value)) {
+      pending.push(...value);
+      continue;
+    }
+    const item = value as Record<string, unknown>;
+    const itemEmail = String(item.email ?? item.invitee_email ?? item.email_address ?? item.recipient_email ?? "").trim().toLowerCase();
+    const itemId = String(item.id ?? item.invitation_id ?? item.invitationId ?? "");
+    if (Object.prototype.hasOwnProperty.call(item, "invited")) {
+      if ((itemEmail && itemEmail === email) || (invitationId && itemId === invitationId)) return item.invited;
+      if (allowSingleUnidentified && !itemEmail && !itemId && singleUnidentified === undefined) singleUnidentified = item.invited;
+    }
+    pending.push(...Object.values(item));
+  }
+  return singleUnidentified;
+}
+
+async function readMcpResource(accessToken: string, path: string, query: Record<string, string>) {
   const response = await fetch(MCP_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name: "read", arguments: { path, query: { vendor: VENDOR_ID } } } }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: crypto.randomUUID(), method: "tools/call", params: { name: "read", arguments: { path, query } } }),
   });
   if (!response.ok) throw new Error(`MCP ${path} failed (${response.status})`);
   const rpc: any = await response.json();
@@ -47,7 +73,7 @@ async function readMcpResource(accessToken: string, path: string) {
   return rpc?.result ?? {};
 }
 
-async function readFieldMotion() {
+async function readFieldMotion(email: string) {
   const currentRefresh = await getRefreshToken();
   const tokenRes = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: currentRefresh }) });
   if (!tokenRes.ok) throw new Error(`OAuth refresh failed (${tokenRes.status})`);
@@ -57,14 +83,21 @@ async function readFieldMotion() {
   // Invitation state may change before Field Motion publishes a roster member.
   // Read invitations first-class, but retain /members as the definitive roster check.
   const [invitationResult, memberResult] = await Promise.allSettled([
-    readMcpResource(String(tokenData.access_token), "/invitations"),
-    readMcpResource(String(tokenData.access_token), "/members"),
+    // Filter this read to the current person so single-record MCP responses that
+    // only expose `{ invited: 0 }` can be safely attributed to the pending form.
+    readMcpResource(String(tokenData.access_token), "/invitations", { vendor: VENDOR_ID, email }),
+    readMcpResource(String(tokenData.access_token), "/members", { vendor: VENDOR_ID }),
   ]);
   if (memberResult.status === "rejected") throw memberResult.reason;
   const members = rowsFromMcp(memberResult.value);
   if (!members) throw new Error("Unrecognized /members response; refusing to infer roster status");
-  const invitations = invitationResult.status === "fulfilled" ? rowsFromMcp(invitationResult.value) ?? [] : [];
-  return { members, invitations };
+  const invitationRead = invitationResult.status === "fulfilled";
+  const invitationData = invitationRead ? invitationResult.value : null;
+  if (invitationResult.status === "rejected") {
+    console.warn("[fieldmotion-onboarding-status] filtered invitation lookup unavailable:", invitationResult.reason instanceof Error ? invitationResult.reason.message : "unknown error");
+  }
+  const invitations = invitationData ? rowsFromMcp(invitationData) ?? [] : [];
+  return { members, invitations, invitationData, invitationRead };
 }
 
 Deno.serve(async (req) => {
@@ -79,7 +112,7 @@ Deno.serve(async (req) => {
   if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, invited: 0, invite_complete: true, invitation_status: "en_roster", checked_at: new Date().toISOString() });
   try {
     const normalizedEmail = String(row.email).trim().toLowerCase();
-    const { members, invitations } = await readFieldMotion();
+    const { members, invitations, invitationData, invitationRead } = await readFieldMotion(normalizedEmail);
     // Match the invitation by stable id when available, then by exact normalized
     // email. Never infer roster membership from invitation state alone.
     const invitation = invitations.find((item) => {
@@ -96,7 +129,9 @@ Deno.serve(async (req) => {
       invitation?.status ?? invitation?.state ?? invitation?.invitation_status ?? invitation?.invite_status ?? invitation?.acceptance_status ?? invitation?.stage ??
       member?.invitation_status ?? member?.invite_status ?? nestedInvitation.status ?? nestedInvitation.state ?? ""
     ).trim().toLowerCase();
-    const invited = invitation?.invited ?? member?.invited ?? nestedInvitation.invited ?? null;
+    const invitedFromInvitation = invitationData ? invitedValueFromMcp(invitationData, normalizedEmail, row.invitation_id ?? null) : undefined;
+    const invitedFromMember = member ? invitedValueFromMcp(member, normalizedEmail, null) : undefined;
+    const invited = invitedFromInvitation ?? invitedFromMember ?? invitation?.invited ?? member?.invited ?? nestedInvitation.invited ?? null;
     const inviteComplete = invited === 0 || (typeof invited === "string" && invited.trim() === "0");
     const onRoster = Boolean(member && (
       member.on_roster === true || ["active", "member", "worker", "owner"].includes(memberStatus)
@@ -115,6 +150,7 @@ Deno.serve(async (req) => {
       invite_url: row.invite_url ?? undefined,
       invited,
       invite_complete: inviteComplete,
+      invitation_lookup: invitedFromInvitation !== undefined ? "found" : invitationRead ? "no_invited_value" : "unavailable",
       invitation_status: invitationStatus || null,
       fieldmotion_status: memberStatus || null,
       checked_at: new Date().toISOString(),

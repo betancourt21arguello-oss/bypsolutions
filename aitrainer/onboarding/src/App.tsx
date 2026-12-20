@@ -14,6 +14,7 @@ type Invite = {
   fieldmotion_status?: string | null;
   invited?: number | string | null;
   invite_complete?: boolean;
+  invitation_lookup?: 'found' | 'no_invited_value' | 'unavailable';
   checked_at?: string;
   retry?: boolean;
 };
@@ -108,6 +109,7 @@ export default function App() {
         fieldmotion_status: result.retry ? current.fieldmotion_status ?? null : result.fieldmotion_status ?? null,
         invited: result.retry ? current.invited ?? null : result.invited ?? null,
         invite_complete: result.retry ? current.invite_complete ?? false : isInvitationComplete(result),
+        invitation_lookup: result.retry ? current.invitation_lookup : result.invitation_lookup,
         checked_at: result.checked_at,
         retry: result.retry,
       } : current);
@@ -121,6 +123,10 @@ export default function App() {
         try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
         popupRef.current = null;
         setNotice('Field Motion reporta invited = 0. Cerramos la ventana de invitación; seguimos mostrando el estado hasta que se sincronice el roster.');
+      } else if (showMessage && result.invitation_lookup === 'unavailable') {
+        setNotice('Field Motion no permitió consultar la invitación. Revisaremos el estado de la cuenta y seguiremos intentando.');
+      } else if (showMessage && result.invitation_lookup === 'no_invited_value') {
+        setNotice('Field Motion respondió, pero no incluyó el campo invited en la invitación de este correo. El pop-up seguirá abierto y la comprobación continuará.');
       } else if (showMessage && (result.invitation_status || result.fieldmotion_status)) {
         const currentStatus = result.invitation_status || result.fieldmotion_status;
         setNotice(`Field Motion actualizó el estado: ${statusLabel(currentStatus)}. Este cambio se muestra sin esperar a que aparezca en el roster.`);
@@ -216,6 +222,7 @@ export default function App() {
           <div className="invite-status-row"><span>Invitación BYP</span><strong>{statusLabel(invite.estado)}</strong></div>
           {invite.invitation_status && <div className="invite-status-row"><span>Invitación Field Motion</span><strong>{statusLabel(invite.invitation_status)}</strong></div>}
           {invite.invited !== undefined && invite.invited !== null && <div className="invite-status-row"><span>invited</span><strong>{String(invite.invited)}{isInvitationComplete(invite) ? ' · invitación completada' : ''}</strong></div>}
+          {invite.invitation_lookup && <div className="invite-status-row"><span>Consulta de invitación</span><strong>{invite.invitation_lookup === 'found' ? 'Campo invited recibido' : invite.invitation_lookup === 'unavailable' ? 'Endpoint no disponible' : 'Campo invited no recibido'}</strong></div>}
           {invite.fieldmotion_status && <div className="invite-status-row"><span>Cuenta Field Motion</span><strong>{statusLabel(invite.fieldmotion_status)}</strong></div>}
           <div className="invite-status-row"><span>Roster Contributors</span><strong>{isRoster ? 'Confirmado' : 'Aún no reflejado'}</strong></div>
           {invite.checked_at && <small>Última consulta: {new Date(invite.checked_at).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })}</small>}
