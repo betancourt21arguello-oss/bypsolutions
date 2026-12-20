@@ -5,6 +5,82 @@ const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefin
 const START_URL = `${SUPABASE_URL}/functions/v1/fieldmotion-onboarding-start`;
 const STATUS_URL = `${SUPABASE_URL}/functions/v1/fieldmotion-onboarding-status`;
 const LOOKUP_URL = `${SUPABASE_URL}/functions/v1/contributor-fieldmotion-lookup`;
+
+class DomainAwake {
+  private static instance: DomainAwake;
+  private audioContext: AudioContext | null = null;
+  private oscillator: OscillatorNode | null = null;
+  private gainNode: GainNode | null = null;
+  private wakeLock: any = null;
+  private active = false;
+
+  static getInstance(): DomainAwake {
+    if (!DomainAwake.instance) DomainAwake.instance = new DomainAwake();
+    return DomainAwake.instance;
+  }
+
+  startFromGesture() {
+    this.active = true;
+    this.acquireWakeLock();
+    this.startAudio();
+  }
+
+  resume() {
+    if (!this.active) return;
+    this.acquireWakeLock();
+    this.startAudio();
+  }
+
+  private async acquireWakeLock() {
+    try {
+      const nav = navigator as any;
+      if (!this.active || document.visibilityState !== 'visible' || !nav.wakeLock || this.wakeLock) return;
+      const sentinel = await nav.wakeLock.request('screen');
+      this.wakeLock = sentinel;
+      sentinel?.addEventListener?.('release', () => { if (this.wakeLock === sentinel) this.wakeLock = null; });
+    } catch { /* wake lock no disponible o denegado */ }
+  }
+
+  private startAudio() {
+    try {
+      const Ctor = window.AudioContext || (window as any).webkitAudioContext;
+      if (!Ctor) return;
+      if (!this.audioContext) {
+        const ctx = new Ctor();
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = 60;
+        gain.gain.value = 0.002;
+        oscillator.connect(gain);
+        gain.connect(ctx.destination);
+        oscillator.start();
+        this.audioContext = ctx;
+        this.oscillator = oscillator;
+        this.gainNode = gain;
+      }
+      if (this.audioContext.state === 'suspended') void this.audioContext.resume().catch(() => {});
+      document.documentElement.dataset.awake = this.audioContext.state;
+    } catch { /* audio no disponible */ }
+  }
+
+  stop() {
+    this.active = false;
+    try {
+      if (this.audioContext) { void this.audioContext.close(); this.audioContext = null; this.oscillator = null; this.gainNode = null; }
+    } catch { /* ignore */ }
+    try { if (this.wakeLock) { void this.wakeLock.release(); this.wakeLock = null; } } catch { /* ignore */ }
+    try { delete document.documentElement.dataset.awake; } catch { /* ignore */ }
+  }
+
+  closePopup(popup?: Window | null): boolean {
+    try {
+      if (popup && !popup.closed) { popup.close(); return true; }
+    } catch { /* browser may block it */ }
+    return false;
+  }
+}
+
 type Invite = {
   external_id: string;
   estado: string;
@@ -25,7 +101,7 @@ function statusLabel(value: string | null | undefined): string {
   const labels: Record<string, string> = {
     creating_invitation: 'Preparando invitación',
     invitado: 'Invitación creada',
-    pending: 'Pendiente en Field Motion',
+    pending: 'Pendiente',
     invited: 'Invitación enviada',
     invitation_pending: 'Invitación pendiente',
     pending_invite: 'Invitación pendiente',
@@ -35,14 +111,14 @@ function statusLabel(value: string | null | undefined): string {
     registered: 'Registro completado',
     registration_complete: 'Registro completado',
     onboarding_complete: 'Registro completado',
-    active: 'Activo en Contributors',
-    member: 'Activo en Contributors',
-    worker: 'Activo en Contributors',
-    owner: 'Activo en Contributors',
-    en_roster: 'Confirmado en Contributors',
+    active: 'Activo',
+    member: 'Activo',
+    worker: 'Activo',
+    owner: 'Activo',
+    en_roster: 'Confirmado',
     fallido: 'Requiere revisión',
   };
-  return labels[status] || (status ? status.replace(/[_-]+/g, ' ') : 'Esperando actualización de Field Motion');
+  return labels[status] || (status ? status.replace(/[_-]+/g, ' ') : 'Esperando actualización');
 }
 
 function isInvitationComplete(invite: Pick<Invite, 'invited' | 'invite_complete'>): boolean {
@@ -74,6 +150,11 @@ export default function App() {
   const pollRef = useRef<number | undefined>(undefined);
   const popupRef = useRef<Window | null>(null);
   const checkingRef = useRef(false);
+  const workerRef = useRef<Worker | null>(null);
+  const workerUrlRef = useRef<string | null>(null);
+  const lastResumeRef = useRef(0);
+
+  const [domainAwake] = useState(() => DomainAwake.getInstance());
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('id')?.trim();
@@ -92,25 +173,88 @@ export default function App() {
 
   useEffect(() => () => {
     window.clearInterval(pollRef.current);
-    try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* popup may be browser-owned */ }
+    if (workerRef.current) {
+      try { workerRef.current.postMessage({ type: 'stop' }); workerRef.current.terminate(); } catch { /* ignore */ }
+      workerRef.current = null;
+    }
+    if (workerUrlRef.current) {
+      URL.revokeObjectURL(workerUrlRef.current);
+      workerUrlRef.current = null;
+    }
+    domainAwake.closePopup(popupRef.current);
+    domainAwake.stop();
   }, []);
 
   useEffect(() => {
     const onResume = () => {
       if (document.visibilityState !== 'visible') return;
+      domainAwake.resume();
       if (!invite || !statusToken || invite.en_roster || isInvitationComplete(invite)) return;
+      const now = Date.now();
+      if (now - lastResumeRef.current < 1000) return;
+      lastResumeRef.current = now;
       checkingRef.current = false;
       void checkStatus(false, invite.external_id, statusToken);
     };
-    document.addEventListener('visibilitychange', onResume);
+    const onVisibility = () => { if (document.visibilityState === 'visible') onResume(); };
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onResume);
     window.addEventListener('pageshow', onResume);
+    window.addEventListener('online', onResume);
     return () => {
-      document.removeEventListener('visibilitychange', onResume);
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onResume);
       window.removeEventListener('pageshow', onResume);
+      window.removeEventListener('online', onResume);
     };
   }, [invite, statusToken]);
+
+  function applyStatusResult(result: Invite, showMessage = false) {
+    setInvite((current) => current ? {
+      ...current,
+      estado: result.estado,
+      en_roster: result.en_roster,
+      invite_url: result.invite_url ?? current.invite_url,
+      invitation_status: result.retry ? current.invitation_status ?? null : result.invitation_status ?? null,
+      fieldmotion_status: result.retry ? current.fieldmotion_status ?? null : result.fieldmotion_status ?? null,
+      invited: result.retry ? current.invited ?? null : result.invited ?? null,
+      invite_complete: result.retry ? current.invite_complete ?? false : isInvitationComplete(result),
+      invitation_lookup: result.retry ? current.invitation_lookup : result.invitation_lookup,
+      checked_at: result.checked_at,
+      retry: result.retry,
+    } : current);
+    if (result.retry) {
+      if (showMessage) setNotice('No pudimos consultar el estado ahora. Seguiremos intentando y puedes volver a comprobarlo.');
+      return false;
+    }
+    if (result.en_roster) {
+      stopPolling(true);
+      domainAwake.closePopup(popupRef.current);
+      popupRef.current = null;
+      setNotice('¡Listo! Tu cuenta ha sido confirmada en el roster.');
+      return true;
+    }
+    if (isInvitationComplete(result)) {
+      stopPolling(true);
+      domainAwake.closePopup(popupRef.current);
+      popupRef.current = null;
+      setNotice('¡Listo! Tu cuenta de Field Motion quedó creada. Paso 1 completado.');
+      return true;
+    }
+    if (showMessage) {
+      if (result.invitation_lookup === 'unavailable') {
+        setNotice('No pudimos consultar la invitación. Revisaremos el estado de la cuenta y seguiremos intentando.');
+      } else if (result.invitation_lookup === 'no_invited_value') {
+        setNotice('No incluyó el campo invited en la invitación de este correo. El pop-up seguirá abierto y la comprobación continuará.');
+      } else if (result.invitation_status || result.fieldmotion_status) {
+        const currentStatus = result.invitation_status || result.fieldmotion_status;
+        setNotice(`Se actualizó el estado: ${statusLabel(currentStatus)}. Este cambio se muestra sin esperar a que aparezca en el roster.`);
+      } else {
+        setNotice('La invitación sigue activa. Mostraremos aquí cualquier cambio que se reporte.');
+      }
+    }
+    return false;
+  }
 
   async function checkStatus(showMessage = true, externalIdOverride?: string, tokenOverride?: string) {
     const externalId = externalIdOverride ?? invite?.external_id;
@@ -122,64 +266,55 @@ export default function App() {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 10000);
       const result = await api<Invite>(`${STATUS_URL}?external_id=${encodeURIComponent(externalId)}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal }).finally(() => window.clearTimeout(timeout));
-      setInvite((current) => current ? {
-        ...current,
-        estado: result.estado,
-        en_roster: result.en_roster,
-        invite_url: result.invite_url ?? current.invite_url,
-        invitation_status: result.retry ? current.invitation_status ?? null : result.invitation_status ?? null,
-        fieldmotion_status: result.retry ? current.fieldmotion_status ?? null : result.fieldmotion_status ?? null,
-        invited: result.retry ? current.invited ?? null : result.invited ?? null,
-        invite_complete: result.retry ? current.invite_complete ?? false : isInvitationComplete(result),
-        invitation_lookup: result.retry ? current.invitation_lookup : result.invitation_lookup,
-        checked_at: result.checked_at,
-        retry: result.retry,
-      } : current);
-      if (result.en_roster) {
-        window.clearInterval(pollRef.current);
-        setPolling(false);
-        try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
-        popupRef.current = null;
-        setNotice('¡Listo! Field Motion confirmó tu incorporación al roster de Contributors.');
-      } else if (isInvitationComplete(result)) {
-        window.clearInterval(pollRef.current);
-        setPolling(false);
-        try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* browser may have closed it */ }
-        popupRef.current = null;
-        setNotice('¡Listo! Tu cuenta de Field Motion quedó creada. Paso 1 completado.');
-      } else if (showMessage && result.invitation_lookup === 'unavailable') {
-        setNotice('Field Motion no permitió consultar la invitación. Revisaremos el estado de la cuenta y seguiremos intentando.');
-      } else if (showMessage && result.invitation_lookup === 'no_invited_value') {
-        setNotice('Field Motion respondió, pero no incluyó el campo invited en la invitación de este correo. El pop-up seguirá abierto y la comprobación continuará.');
-      } else if (showMessage && (result.invitation_status || result.fieldmotion_status)) {
-        const currentStatus = result.invitation_status || result.fieldmotion_status;
-        setNotice(`Field Motion actualizó el estado: ${statusLabel(currentStatus)}. Este cambio se muestra sin esperar a que aparezca en el roster.`);
-      } else if (showMessage) {
-        setNotice(result.retry ? 'No pudimos consultar el estado ahora. Seguimos intentando.' : 'La invitación sigue activa. Mostraremos aquí cualquier cambio que Field Motion reporte; no es necesario esperar a que aparezca en el roster para ver el estado de la invitación.');
-      }
+      applyStatusResult(result, showMessage);
     } catch {
       if (showMessage) setNotice('No pudimos consultar el estado ahora. Seguiremos intentando y puedes volver a comprobarlo.');
     } finally { checkingRef.current = false; setChecking(false); }
   }
 
+  function clearWorker() {
+    if (workerRef.current) {
+      try { workerRef.current.postMessage({ type: 'stop' }); workerRef.current.terminate(); } catch { /* ignore */ }
+      workerRef.current = null;
+    }
+    if (workerUrlRef.current) {
+      URL.revokeObjectURL(workerUrlRef.current);
+      workerUrlRef.current = null;
+    }
+  }
+
+  function startFallbackPolling(id: string, token: string) {
+    clearWorker();
+    window.clearInterval(pollRef.current);
+    pollRef.current = window.setInterval(() => void checkStatus(false, id, token), 1500);
+  }
+
+  function stopPolling(stopAwake = false) {
+    window.clearInterval(pollRef.current);
+    pollRef.current = undefined;
+    clearWorker();
+    setPolling(false);
+    if (stopAwake) domainAwake.stop();
+  }
+
   function openInvite(url: string) {
-    // Must run from a real user gesture for popup-capable browsers. On phones
-    // browsers may turn this into a tab; BYP stays open and polls from here.
+    domainAwake.startFromGesture();
     const popup = window.open(url, '_blank', 'popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
     popupRef.current = popup;
     if (!popup) setNotice('Tu navegador bloqueó la ventana. Usa el botón “Abrir invitación” y permite la nueva pestaña; esta página seguirá aquí.');
-    else setNotice('Completa el registro de Field Motion en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta en Contributors.');
+    else setNotice('Completa el registro en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta.');
     return popup;
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    domainAwake.startFromGesture();
     setError(''); setNotice(''); setBusy(true);
     let pendingPopup: Window | null = null;
     try {
       pendingPopup = window.open('about:blank', '_blank', 'popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
       if (pendingPopup) {
-        pendingPopup.document.write('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BYP · Preparando invitación</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#f4f6fb;font:16px system-ui;text-align:center"><main><strong style="color:#65d9bf">BYP SOLUTIONS</strong><p>Preparando tu paso seguro con Field Motion…</p><small>Esta ventana continuará automáticamente.</small></main></body></html>');
+        pendingPopup.document.write('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BYP · Preparando invitación</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#f4f6fb;font:16px system-ui;text-align:center"><main><strong style="color:#65d9bf">BYP SOLUTIONS</strong><p>Preparando tu paso seguro...</p><small>Esta ventana continuará automáticamente.</small></main></body></html>');
         pendingPopup.document.close();
       }
       const result = await api<Partial<Invite> & { already_exists?: boolean; invitation_pending?: boolean }>(START_URL, {
@@ -191,26 +326,29 @@ export default function App() {
       setInvite(verifiedInvite);
       setStatusToken(verifiedInvite.status_token!);
       if (verifiedInvite.en_roster) {
+        stopPolling(true);
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
-        setNotice('¡Listo! Este correo ya está en el roster de Contributors.');
+        setNotice('¡Listo! Este correo ya está en el roster.');
       } else if (isInvitationComplete(verifiedInvite)) {
+        stopPolling(true);
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
         setNotice('¡Listo! Tu cuenta de Field Motion quedó creada. Paso 1 completado.');
       } else if (verifiedInvite.invite_url) {
         if (pendingPopup && !pendingPopup.closed) {
           popupRef.current = pendingPopup;
           try { pendingPopup.location.replace(verifiedInvite.invite_url); } catch { pendingPopup.location.href = verifiedInvite.invite_url; }
-          setNotice('Completa el registro de Field Motion en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta.');
+          setNotice('Completa el registro en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta.');
         } else {
           setNotice(verifiedInvite.already_exists ? 'Ya existe una invitación para este correo. Ábrela para continuar.' : 'Invitación lista. Ábrela para continuar.');
         }
         startPolling(verifiedInvite.external_id, verifiedInvite.status_token);
       } else {
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
-        setNotice(verifiedInvite.invitation_pending ? 'Ya existe una invitación. Estamos consultando el estado; si tienes abierto el registro de Field Motion, termínalo y BYP detectará la incorporación.' : 'Estamos verificando tu solicitud. Vuelve a comprobar el estado en unos segundos.');
+        setNotice(verifiedInvite.invitation_pending ? 'Ya existe una invitación. Estamos consultando el estado.' : 'Estamos verificando tu solicitud. Vuelve a comprobar el estado en unos segundos.');
         startPolling(verifiedInvite.external_id, verifiedInvite.status_token);
       }
     } catch (e) {
+      stopPolling(true);
       try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
       setError(e instanceof Error ? e.message : 'No pudimos generar tu invitación.');
     } finally { setBusy(false); }
@@ -221,8 +359,33 @@ export default function App() {
     const token = tokenOverride ?? statusToken;
     if (!id || !token) return;
     setPolling(true);
+    domainAwake.resume();
     window.clearInterval(pollRef.current);
-    pollRef.current = window.setInterval(() => void checkStatus(false, id, token), 1500);
+    pollRef.current = undefined;
+    clearWorker();
+    const url = `${STATUS_URL}?external_id=${encodeURIComponent(id)}`;
+    if (typeof Worker !== 'undefined') {
+      try {
+        const worker = new Worker('/aitrainer/onboarding/status-worker.js');
+        workerRef.current = worker;
+        worker.onmessage = (event) => {
+          if (workerRef.current !== worker) return;
+          const data = event.data || {};
+          if (data.type === 'result' && data.ok && data.result) {
+            applyStatusResult(data.result as Invite, false);
+          } else if (data.type === 'error' || (data.type === 'result' && !data.ok)) {
+            if (workerRef.current === worker) startFallbackPolling(id, token);
+          }
+        };
+        worker.onerror = () => {
+          if (workerRef.current === worker) startFallbackPolling(id, token);
+        };
+        worker.postMessage({ type: 'start', url, token, intervalMs: 1500 });
+        window.setTimeout(() => void checkStatus(false, id, token), 250);
+        return;
+      } catch { /* usar fallback */ }
+    }
+    startFallbackPolling(id, token);
     window.setTimeout(() => void checkStatus(false, id, token), 250);
   }
 
@@ -246,21 +409,21 @@ export default function App() {
         <p className="notice">{notice}</p>
         {!isComplete && <div className="invite-status" aria-live="polite">
           <div className="invite-status-row"><span>Invitación BYP</span><strong>{statusLabel(invite.estado)}</strong></div>
-          {invite.invitation_status && <div className="invite-status-row"><span>Invitación Field Motion</span><strong>{statusLabel(invite.invitation_status)}</strong></div>}
+          {invite.invitation_status && <div className="invite-status-row"><span>Estado de cuenta</span><strong>{statusLabel(invite.invitation_status)}</strong></div>}
           {invite.invited !== undefined && invite.invited !== null && <div className="invite-status-row"><span>invited</span><strong>{String(invite.invited)}{isInvitationComplete(invite) ? ' · invitación completada' : ''}</strong></div>}
           {invite.invitation_lookup && <div className="invite-status-row"><span>Consulta de invitación</span><strong>{invite.invitation_lookup === 'found' ? 'Campo invited recibido' : invite.invitation_lookup === 'unavailable' ? 'Endpoint no disponible' : 'Campo invited no recibido'}</strong></div>}
-          {invite.fieldmotion_status && <div className="invite-status-row"><span>Cuenta Field Motion</span><strong>{statusLabel(invite.fieldmotion_status)}</strong></div>}
+          {invite.fieldmotion_status && <div className="invite-status-row"><span>Estado de cuenta</span><strong>{statusLabel(invite.fieldmotion_status)}</strong></div>}
           <div className="invite-status-row"><span>Roster Contributors</span><strong>{isRoster ? 'Confirmado' : 'Aún no reflejado'}</strong></div>
           {invite.checked_at && <small>Última consulta: {new Date(invite.checked_at).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' })}</small>}
         </div>}
         {!isComplete && invite.invite_url && <>
-          <button className="primary link-button" onClick={() => { openInvite(invite.invite_url!); startPolling(invite.external_id); }}>Abrir invitación oficial de Field Motion ↗</button>
-          <p className="required"><strong>Importante:</strong> Field Motion requiere que completes su registro, verificación de correo y los consentimientos/liberaciones que solicite. BYP mostrará los cambios de estado de la invitación sin esperar a que aparezcas en el roster. La ventana externa se cerrará cuando se confirme el alta final.</p>
-          <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Actualizar estado de invitación'}</button>
-          {polling && <p className="polling">Comprobación automática activa cada 1,5 segundos mientras esta página permanezca abierta.</p>}
+          <button className="primary link-button" onClick={() => { openInvite(invite.invite_url!); startPolling(invite.external_id); }}>Abrir invitación oficial ↗</button>
+          <p className="required"><strong>Importante:</strong> Necesitas completar el registro en la ventana nueva. BYP verificará automáticamente cuando se complete y cerrará la ventana.</p>
+          <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Comprobar mi incorporación'}</button>
+          {polling && <p className="polling">Verificación automática activa cada 1,5 segundos.</p>}
         </>}
-        {!isComplete && !invite.invite_url && <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Actualizar estado de invitación'}</button>}
-        <button className="text-button" onClick={() => { window.clearInterval(pollRef.current); setInvite(null); setStatusToken(''); setNotice(''); setError(''); }}>Volver al inicio</button>
+        {!isComplete && !invite.invite_url && <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Comprobar estado'}</button>}
+        <button className="text-button" onClick={() => { stopPolling(true); setInvite(null); setStatusToken(''); setNotice(''); setError(''); }}>Volver al inicio</button>
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>
