@@ -174,10 +174,12 @@ export function RosterPanel() {
       });
       if (rpcError) throw rpcError;
       const saved = unpack<{ minute_email: string; podio_agent: string }>(savedRows)
-        .find((row) => norm(row.minute_email) === email && row.podio_agent?.trim() === podioAgent);
+        .find((row) => norm(row.minute_email) === email && row.podio_agent?.trim());
       if (!saved) throw new Error('La base no confirmó el vínculo. Actualiza la página y vuelve a intentarlo.');
       setDrafts((current) => ({ ...current, [email]: saved.podio_agent }));
-      setNotice(`Vínculo guardado: ${email} → ${podioAgent}.`);
+      setNotice(saved.podio_agent.trim() === podioAgent
+        ? `Vínculo guardado: ${email} → ${saved.podio_agent}.`
+        : `Vínculo guardado: ${email} → ${saved.podio_agent}. El correo de destino se resolvió al agente canónico.`);
       setNewEmail('');
       setNewAgent('');
       setFilter('all');
@@ -266,7 +268,8 @@ export function RosterPanel() {
           </label>
           <label className="text-xs font-semibold text-slate-600">
             Agente canónico de Podio
-            <input value={newAgent} onChange={(e) => setNewAgent(e.target.value)} list={datalistId} autoComplete="off" placeholder="Busca o escribe el nombre exacto" className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" />
+            <input value={newAgent} onChange={(e) => setNewAgent(e.target.value)} list={datalistId} autoComplete="off" placeholder="Nombre exacto o correo ya vinculado" className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100" />
+            <span className="mt-1 block font-normal text-slate-500">Si ingresas un correo, debe tener un vínculo canónico existente.</span>
           </label>
           <button type="button" onClick={() => void save(newEmail, newAgent)} disabled={Boolean(saving)} className="self-end rounded-xl bg-rose-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">Vincular</button>
         </div>

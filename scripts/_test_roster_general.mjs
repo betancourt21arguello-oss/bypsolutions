@@ -36,6 +36,8 @@ try {
   `);
 
   await db.exec(fs.readFileSync('supabase/migrations/20261220143927_roster_general.sql', 'utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261220200216_roster_resolve_email_alias_targets.sql', 'utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261220200252_roster_resolve_email_alias_target_validation.sql', 'utf8'));
   const normalizedAliases = await db.query("SELECT minute_email,podio_agent,empresa,telefono FROM public.eod_agent_aliases WHERE lower(btrim(minute_email))='duplicate@example.com'");
   assert.deepEqual(normalizedAliases.rows, [{ minute_email: 'duplicate@example.com', podio_agent: 'Latest Alias', empresa: 'New Org', telefono: '222' }], 'legacy case variants collapse to the newest canonical link');
   await db.exec(`
@@ -57,12 +59,18 @@ try {
     INSERT INTO public.eod_agent_aliases(minute_email,podio_agent,empresa,telefono)
       VALUES ('new-agent@gmail.com','Canonical External','Org A','555-0100'),
              ('new-agent-fm@gmail.com','Canonical External',NULL,NULL),
+             ('canonical-target@example.com','Canonical External',NULL,NULL),
+             ('florisanchz@gmail.com','Canonical External',NULL,NULL),
              ('minute-existing@example.com','Empowerlink Member',NULL,NULL);
     INSERT INTO public.recruits(id,email,full_name,updated_at)
       VALUES ('00000000-0000-0000-0000-000000000101','new-recruit@example.com','Recruit Candidate',now());
     INSERT INTO public.recruiters(id,role)
       VALUES ('00000000-0000-0000-0000-000000000001','admin');
   `);
+
+  await db.exec(fs.readFileSync('supabase/migrations/20261220200348_florimelda_app_alias.sql', 'utf8'));
+  const requestedAlias = await db.query("SELECT minute_email,podio_agent FROM public.eod_agent_aliases WHERE minute_email='florisanchz+sanchez@gmail.com'");
+  assert.deepEqual(requestedAlias.rows, [{ minute_email: 'florisanchz+sanchez@gmail.com', podio_agent: 'Canonical External' }], 'the specific app alias is migrated to the exact existing canonical identity');
 
   const external = await db.query('SELECT * FROM public.get_podio_external_roster()');
   assert.equal(external.rows.length, 4, 'only explicit aliases collapse; TTAI roster-only accounts are included and identical names stay separate');
@@ -96,6 +104,18 @@ try {
   assert.deepEqual(duplicateUpsert.rows, [{ minute_email: 'duplicate@example.com', podio_agent: 'Updated Alias' }]);
   const duplicateCount = await db.query("SELECT count(*)::int AS count FROM public.eod_agent_aliases WHERE lower(btrim(minute_email))='duplicate@example.com'");
   assert.equal(duplicateCount.rows[0].count, 1, 'case-insensitive save updates the existing relation without creating a duplicate');
+
+  const resolvedEmailTarget = await db.query(`SELECT * FROM public.roster_upsert_minute_alias(
+    'florisanchz+other@gmail.com','canonical-target@example.com',NULL,NULL,NULL
+  )`);
+  assert.deepEqual(resolvedEmailTarget.rows, [{ minute_email: 'florisanchz+other@gmail.com', podio_agent: 'Canonical External' }], 'an exact, already-linked target email resolves to its canonical agent instead of being stored as a name');
+  const storedEmailTarget = await db.query("SELECT podio_agent FROM public.eod_agent_aliases WHERE minute_email='florisanchz+other@gmail.com'");
+  assert.deepEqual(storedEmailTarget.rows, [{ podio_agent: 'Canonical External' }]);
+  await assert.rejects(
+    db.query("SELECT * FROM public.roster_upsert_minute_alias('unknown-source@example.com','not-linked@example.com',NULL,NULL,NULL)"),
+    /correo de destino no tiene un vínculo canónico/,
+    'unknown target emails are rejected instead of becoming broken identity names',
+  );
 
   await db.query(`SELECT * FROM public.roster_upsert_minute_alias(
     'new-agent@gmail.com','Canonical Updated',NULL,NULL,NULL
