@@ -1,43 +1,82 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, Clock3, FilePlus2, XCircle } from "lucide-react";
-import type { DashboardData } from "../types";
-import { formatHours, formatMonthLabel, formatUsd, formatYmd, orgLabel } from "../format";
+import type { DashboardData, MinuteSession, TtaiSession } from "../types";
+import { formatHours, formatMonthLabel, formatYmd } from "../format";
 
-type Filter = "all" | "minute" | "ttai" | "accepted" | "pending" | "rejected" | "manual";
+type Filter = "all" | "approved" | "rejected" | "pending";
+type SessionStatus = Exclude<Filter, "all">;
 
 interface SessionsViewProps {
   data: DashboardData;
 }
 
+function normalizedStatus(value: unknown): SessionStatus {
+  const status = String(value || "").trim().toLowerCase();
+  if (["accepted", "approved", "aprobado", "aprobada"].includes(status)) return "approved";
+  if (["rejected", "declined", "flagged", "rechazado", "rechazada"].includes(status)) return "rejected";
+  return "pending";
+}
+
+function safeTitle(task: string | null | undefined, ...organizationNames: Array<string | null | undefined>): string {
+  const cleanTask = String(task || "").trim();
+  if (!cleanTask) return "Sesión";
+  const normalizedTask = cleanTask.toLowerCase();
+  if (organizationNames.some((name) => {
+    const normalizedName = String(name || "").trim().toLowerCase();
+    return normalizedName.length > 2 && normalizedTask.includes(normalizedName);
+  })) return "Sesión";
+  return cleanTask;
+}
+
+function StatusIcon({ status }: { status: SessionStatus }) {
+  if (status === "approved") return <CheckCircle2 className="h-[17px] w-[17px]" />;
+  if (status === "rejected") return <XCircle className="h-[17px] w-[17px]" />;
+  return <Clock3 className="h-[17px] w-[17px]" />;
+}
+
+function statusColor(status: SessionStatus): string {
+  if (status === "approved") return "var(--green)";
+  if (status === "rejected") return "var(--accent-2)";
+  return "var(--amber)";
+}
+
+function statusChip(status: SessionStatus): string {
+  if (status === "approved") return "green";
+  if (status === "rejected") return "rose";
+  return "amber";
+}
+
+function statusLabel(status: SessionStatus): string {
+  if (status === "approved") return "Aprobada";
+  if (status === "rejected") return "Rechazada";
+  return "Pendiente";
+}
+
+function matchesFilter(status: SessionStatus, filter: Filter): boolean {
+  return filter === "all" || filter === status;
+}
+
 export function SessionsView({ data }: SessionsViewProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const { ttai, finance, month } = data;
-
   const minuteSessions = data.minute.sessions || [];
-  const filteredSessions = useMemo(() => {
-    if (filter === "manual" || filter === "minute") return [];
-    if (filter === "all" || filter === "ttai") return ttai.sessions;
-    if (filter === "accepted") return ttai.sessions.filter((s) => s.status === "accepted" || String(s.status) === "approved");
-    return ttai.sessions.filter((s) => s.status === filter);
-  }, [ttai.sessions, filter]);
-  const filteredMinuteSessions = useMemo(() => {
-    if (filter === "manual" || filter === "ttai") return [];
-    if (filter === "all" || filter === "minute") return minuteSessions;
-    if (filter === "accepted") return minuteSessions.filter((s) => s.status === "approved");
-    return minuteSessions.filter((s) => s.status === filter);
-  }, [minuteSessions, filter]);
 
-  const showManual = filter === "all" || filter === "manual";
-  const manualItems = showManual ? finance.manual_items : [];
+  const filteredMinuteSessions = useMemo(
+    () => minuteSessions.filter((session) => matchesFilter(normalizedStatus(session.status), filter)),
+    [minuteSessions, filter],
+  );
+  const filteredSessions = useMemo(
+    () => ttai.sessions.filter((session) => matchesFilter(normalizedStatus(session.status), filter)),
+    [ttai.sessions, filter],
+  );
+  const manualItems = filter === "all" ? finance.manual_items : [];
 
+  const allSessions: (MinuteSession | TtaiSession)[] = [...minuteSessions, ...ttai.sessions];
   const filters: { id: Filter; label: string; count: number }[] = [
-    { id: "all", label: "Todas", count: ttai.sessions.length + minuteSessions.length + finance.manual_items.length },
-    { id: "minute", label: "Minute", count: minuteSessions.length },
-    { id: "ttai", label: "TTAI", count: ttai.sessions.length },
-    { id: "accepted", label: "Aprobadas", count: ttai.month.approved_sessions + (data.minute.month?.approved_sessions || 0) },
-    { id: "pending", label: "Pendientes", count: ttai.month.pending_sessions + (data.minute.month?.pending_sessions || 0) },
-    { id: "rejected", label: "Rechazadas", count: ttai.month.rejected_sessions + (data.minute.month?.rejected_sessions || 0) },
-    { id: "manual", label: "Manuales", count: finance.manual_items.length },
+    { id: "all", label: "Todas", count: allSessions.length + finance.manual_items.length },
+    { id: "approved", label: "Aprobadas", count: allSessions.filter((s) => normalizedStatus(s.status) === "approved").length },
+    { id: "rejected", label: "Rechazadas", count: allSessions.filter((s) => normalizedStatus(s.status) === "rejected").length },
+    { id: "pending", label: "Pendientes", count: allSessions.filter((s) => normalizedStatus(s.status) === "pending").length },
   ];
 
   const isEmpty = filteredSessions.length === 0 && filteredMinuteSessions.length === 0 && manualItems.length === 0;
@@ -48,12 +87,9 @@ export function SessionsView({ data }: SessionsViewProps) {
         <h2 className="mt-0.5 text-lg font-bold" style={{ color: "var(--text)" }}>
           Sesiones de {formatMonthLabel(month)}
         </h2>
-        <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--text-3)" }}>
-          Minute muestra la actividad consultada en vivo; TTAI muestra los registros sincronizados para pago. Se presentan por fuente y no se suman entre sí en esta lista.
-        </p>
         {data.minute.sessions_source === "cached" && (
           <p role="status" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            Minute no respondió. Esta es la última copia guardada de las sesiones; no se usa para calcular horas ni pagos hasta volver a validar en vivo.
+            No se pudo actualizar la actividad. Se muestra la última copia guardada; no se usa para calcular el cobro hasta que vuelva a validarse.
           </p>
         )}
       </div>
@@ -67,19 +103,9 @@ export function SessionsView({ data }: SessionsViewProps) {
               type="button"
               onClick={() => setFilter(f.id)}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
-              style={
-                active
-                  ? {
-                      background: "var(--grad)",
-                      borderColor: "transparent",
-                      color: "#fff",
-                    }
-                  : {
-                      background: "var(--surface)",
-                      borderColor: "var(--border)",
-                      color: "var(--text-2)",
-                    }
-              }
+              style={active
+                ? { background: "var(--grad)", borderColor: "transparent", color: "#fff" }
+                : { background: "var(--surface)", borderColor: "var(--border)", color: "var(--text-2)" }}
             >
               {f.label}
               <span className="tabular-nums opacity-85">{f.count}</span>
@@ -88,9 +114,9 @@ export function SessionsView({ data }: SessionsViewProps) {
         })}
       </div>
 
-      {data.minute.sessions_truncated && filter !== "ttai" && filter !== "manual" && (
+      {data.minute.sessions_truncated && filter !== "rejected" && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          Minute devolvió más sesiones que las mostradas; aquí aparecen las 300 más recientes. El total de horas y sesiones del resumen sí se calcula con todas las filas recibidas.
+          Hay más sesiones de las que caben en esta lista; aquí aparecen las 300 más recientes.
         </p>
       )}
 
@@ -100,138 +126,69 @@ export function SessionsView({ data }: SessionsViewProps) {
             Sin registros en esta vista
           </p>
           <p className="mt-1 text-xs" style={{ color: "var(--text-3)" }}>
-            Prueba cambiando el filtro o seleccionando otro mes.
+            Prueba otro filtro o selecciona un mes distinto.
           </p>
         </section>
       ) : (
         <div className="space-y-2.5">
-          {manualItems.map((m) => (
-            <article key={m.key} className="glass flex items-start justify-between gap-3 p-4">
+          {manualItems.map((item) => (
+            <article key={item.key} className="glass flex items-start justify-between gap-3 p-4">
               <div className="flex min-w-0 items-start gap-3">
-                <div
-                  className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ background: "rgba(96,165,250,0.14)", color: "var(--blue)" }}
-                >
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "rgba(96,165,250,0.14)", color: "var(--blue)" }}>
                   <FilePlus2 className="h-[17px] w-[17px]" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>
-                    {m.label}
-                  </p>
-                  <p className="mt-0.5 text-xs" style={{ color: "var(--text-2)" }}>
-                    {formatYmd(m.fecha)} · Tarifa {formatUsd(m.rate_usd)}/h
-                  </p>
-                  {m.nota && (
-                    <p className="mt-1 text-[11px] leading-snug" style={{ color: "var(--text-3)" }}>
-                      {m.nota}
-                    </p>
-                  )}
+                  <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>Ajuste registrado</p>
+                  <p className="mt-0.5 text-xs" style={{ color: "var(--text-2)" }}>{formatYmd(item.fecha)}</p>
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <p className="text-sm font-bold tabular-nums" style={{ color: "var(--green)" }}>
-                  +{formatUsd(m.amount_usd)}
-                </p>
-                <p className="text-xs font-medium tabular-nums" style={{ color: "var(--text-2)" }}>
-                  {formatHours(m.hours)}
-                </p>
-                <span className="chip blue mt-1">Manual</span>
+                <p className="text-xs font-medium tabular-nums" style={{ color: "var(--text-2)" }}>{formatHours(item.hours)}</p>
               </div>
             </article>
           ))}
 
-          {filteredMinuteSessions.map((s) => {
-            const isAccepted = s.status === "approved";
-            const isRejected = s.status === "rejected";
-            const Icon = isAccepted ? CheckCircle2 : isRejected ? XCircle : Clock3;
-            const color = isAccepted ? "var(--green)" : isRejected ? "var(--accent-2)" : "var(--amber)";
+          {filteredMinuteSessions.map((session) => {
+            const status = normalizedStatus(session.status);
+            const color = statusColor(status);
             return (
-              <article key={`minute:${s.id}`} className="glass flex items-start justify-between gap-3 p-4">
+              <article key={`activity:${session.id}`} className="glass flex items-start justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: isAccepted ? "rgba(52,211,153,0.12)" : isRejected ? "rgba(244,63,94,0.12)" : "rgba(251,191,36,0.12)", color }}>
-                    <Icon className="h-[17px] w-[17px]" />
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: status === "approved" ? "rgba(52,211,153,0.12)" : status === "rejected" ? "rgba(244,63,94,0.12)" : "rgba(251,191,36,0.12)", color }}>
+                    <StatusIcon status={status} />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{s.task || "Sesión Minute"}</p>
-                    <p className="mt-0.5 text-xs" style={{ color: "var(--text-2)" }}>
-                      {formatYmd(s.recorded_at)}{s.workplace ? ` · ${s.workplace}` : ""}
-                    </p>
-                    <span className="chip blue mt-1.5">Minute · {s.videos} videos</span>
+                    <p className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{safeTitle(session.task, "workplace" in session ? session.workplace : null)}</p>
+                    <p className="mt-0.5 text-xs" style={{ color: "var(--text-2)" }}>{formatYmd(session.recorded_at)}</p>
+                    <span className="chip blue mt-1.5">{session.videos} videos</span>
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-bold tabular-nums" style={{ color }}>{formatHours(s.duration_seconds / 3600)}</p>
-                  <span className={`chip mt-1 ${isAccepted ? "green" : isRejected ? "rose" : "amber"}`}>
-                    {isAccepted ? "Aprobada" : isRejected ? "Rechazada" : "Pendiente"}
-                  </span>
+                  <span className={`chip ${statusChip(status)}`}>{statusLabel(status)}</span>
+                  <p className="mt-1 text-sm font-bold tabular-nums" style={{ color }}>{formatHours(session.duration_seconds / 3600)}</p>
                 </div>
               </article>
             );
           })}
 
-          {filteredSessions.map((s) => {
-            const isAccepted = s.status === "accepted";
-            const isRejected = s.status === "rejected";
-            const Icon = isAccepted ? CheckCircle2 : isRejected ? XCircle : Clock3;
-            const iconStyle = isAccepted
-              ? { background: "rgba(52,211,153,0.12)", color: "var(--green)" }
-              : isRejected
-              ? { background: "rgba(244,63,94,0.12)", color: "var(--accent-2)" }
-              : { background: "rgba(251,191,36,0.12)", color: "var(--amber)" };
-            const isCommercial = s.organization === "commercial";
-
+          {filteredSessions.map((session) => {
+            const status = normalizedStatus(session.status);
+            const color = statusColor(status);
             return (
-              <article key={s.id} className="glass flex items-start justify-between gap-3 p-4">
+              <article key={`activity:${session.id}`} className="glass flex items-start justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-start gap-3">
-                  <div
-                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                    style={iconStyle}
-                  >
-                    <Icon className="h-[17px] w-[17px]" />
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: status === "approved" ? "rgba(52,211,153,0.12)" : status === "rejected" ? "rgba(244,63,94,0.12)" : "rgba(251,191,36,0.12)", color }}>
+                    <StatusIcon status={status} />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>
-                      {s.task || s.workplace || "Sesión TTAI"}
-                    </p>
-                    <p className="mt-0.5 text-xs" style={{ color: "var(--text-2)" }}>
-                      {formatYmd(s.recorded_date)}
-                      {s.workplace && s.task ? ` · ${s.workplace}` : ""}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span className={`chip ${isCommercial ? "rose" : ""}`}>
-                        {orgLabel(s.organization)} · {formatUsd(s.agent_rate_usd)}/h
-                      </span>
-                    </div>
+                    <p className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>{safeTitle(session.task, session.workplace, session.organization)}</p>
+                    <p className="mt-0.5 text-xs" style={{ color: "var(--text-2)" }}>{formatYmd(session.recorded_at || session.recorded_date)}</p>
+                    <span className="chip blue mt-1.5">{formatHours(session.hours)} grabadas</span>
                   </div>
                 </div>
-
                 <div className="shrink-0 text-right">
-                  <p
-                    className="text-sm font-bold tabular-nums"
-                    style={{
-                      color: isAccepted
-                        ? "var(--green)"
-                        : isRejected
-                        ? "var(--text-3)"
-                        : "var(--amber)",
-                    }}
-                  >
-                    {isAccepted
-                      ? `+${formatUsd(s.agent_amount_usd)}`
-                      : isRejected
-                      ? "$0.00"
-                      : `~${formatUsd(s.agent_amount_usd)}`}
-                  </p>
-                  <p className="text-xs font-medium tabular-nums" style={{ color: "var(--text-2)" }}>
-                    {formatHours(s.hours)}
-                  </p>
-                  <span
-                    className={`chip mt-1 ${
-                      isAccepted ? "green" : isRejected ? "rose" : "amber"
-                    }`}
-                  >
-                    {isAccepted ? "Aprobada" : isRejected ? "Rechazada" : "Pendiente"}
-                  </span>
+                  <span className={`chip ${statusChip(status)}`}>{statusLabel(status)}</span>
+                  <p className="mt-1 text-sm font-bold tabular-nums" style={{ color }}>{formatHours(session.hours)}</p>
                 </div>
               </article>
             );

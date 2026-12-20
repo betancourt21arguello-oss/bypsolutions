@@ -16,10 +16,14 @@ export function BreakdownCard({ finance }: BreakdownCardProps) {
             Cómo se calcula tu cobro
           </h2>
         </div>
-        <span className="chip green tabular-nums">{formatHours(finance.payable_hours)}</span>
+        <span className="chip green tabular-nums">{finance.payout_status === "podio_unavailable" ? "—" : formatHours(finance.payable_hours)}</span>
       </div>
 
-      {finance.breakdown.length === 0 ? (
+      {finance.payout_status === "podio_unavailable" ? (
+        <p className="py-7 text-center text-xs" style={{ color: "var(--amber)" }}>
+          No se pudo confirmar el cálculo. Se ocultó el monto para no mostrar una cifra distinta.
+        </p>
+      ) : finance.breakdown.length === 0 ? (
         <p className="py-7 text-center text-xs" style={{ color: "var(--text-3)" }}>
           Aún no tienes horas aprobadas ni ajustes manuales en este mes.
         </p>
@@ -50,7 +54,7 @@ export function BreakdownCard({ finance }: BreakdownCardProps) {
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>
-                      {item.label}
+                      {isManual ? "Ajuste manual" : "Horas aprobadas"}
                     </p>
                     <p className="text-xs" style={{ color: "var(--text-2)" }}>
                       {isManual && item.fecha ? `Registro manual · ${formatYmd(item.fecha)}` : item.sublabel}
@@ -82,7 +86,7 @@ export function BreakdownCard({ finance }: BreakdownCardProps) {
           Monto a cobrar
         </span>
         <span className="text-lg font-extrabold tabular-nums" style={{ color: "var(--text)" }}>
-          {formatUsd(finance.total_usd)}{" "}
+          {finance.payout_status === "podio_unavailable" ? "—" : formatUsd(finance.total_usd)}{" "}
           <span className="text-xs font-semibold" style={{ color: "var(--text-3)" }}>
             USD
           </span>

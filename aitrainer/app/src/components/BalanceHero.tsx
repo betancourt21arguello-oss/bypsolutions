@@ -16,9 +16,9 @@ function validationBadge(status: DashboardData["validation"]["status"]) {
     case "reviewing":
       return { cls: "amber", label: "En revisión", Icon: Clock3 };
     case "minute_offline":
-      return { cls: "amber", label: "Solo TTAI", Icon: WifiOff };
+      return { cls: "amber", label: "Sin conexión", Icon: WifiOff };
     case "ttai_ahead":
-      return { cls: "blue", label: "TTAI oficial", Icon: CheckCircle2 };
+      return { cls: "blue", label: "Diferencia por revisar", Icon: CheckCircle2 };
     default:
       return { cls: "", label: "Sin cobros aún", Icon: Clock3 };
   }
@@ -27,7 +27,10 @@ function validationBadge(status: DashboardData["validation"]["status"]) {
 export function BalanceHero({ data }: BalanceHeroProps) {
   const [hidden, setHidden] = useState(false);
   const { finance, validation, user, month } = data;
-  const badge = validationBadge(validation.status);
+  const payoutUnavailable = finance.payout_status === "podio_unavailable";
+  const badge = payoutUnavailable
+    ? { cls: "amber", label: "Sin conciliar", Icon: WifiOff }
+    : validationBadge(validation.status);
   const BadgeIcon = badge.Icon;
 
   const mask = (v: string) => (hidden ? "$ ••••" : v);
@@ -42,7 +45,7 @@ export function BalanceHero({ data }: BalanceHeroProps) {
               className="tabular-nums text-[44px] font-extrabold leading-none sm:text-[50px]"
               style={{ color: "var(--text)", letterSpacing: "-0.035em" }}
             >
-              {mask(formatUsd(finance.total_usd))}
+              {payoutUnavailable ? "—" : mask(formatUsd(finance.total_usd))}
             </span>
             <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--text-3)" }}>
               {finance.currency}
@@ -67,6 +70,11 @@ export function BalanceHero({ data }: BalanceHeroProps) {
         </div>
       </div>
 
+      {payoutUnavailable ? (
+        <p className="mt-4 text-xs" style={{ color: "var(--amber)" }}>
+          No se pudo confirmar el cálculo de Podio. Se ocultó el monto para no mostrar una estimación distinta.
+        </p>
+      ) : (
       <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
         <span
           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium tabular-nums"
@@ -79,11 +87,12 @@ export function BalanceHero({ data }: BalanceHeroProps) {
           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium tabular-nums"
           style={{ background: "var(--surface-2)", color: "var(--text-2)" }}
         >
-          {user.primary_rate_label} · <strong style={{ color: "var(--text)" }}>{formatUsd(user.primary_rate_usd)}/h</strong>
+          Tarifa principal · <strong style={{ color: "var(--text)" }}>{user.primary_rate_label === "Tarifa no disponible" ? "—" : `${formatUsd(user.primary_rate_usd)}/h`}</strong>
         </span>
       </div>
+      )}
 
-      {(finance.breakdown.length > 0 || finance.ttai_pending_hours > 0) && (
+      {!payoutUnavailable && (finance.breakdown.length > 0 || finance.ttai_pending_hours > 0) && (
         <div
           className="mt-4 space-y-2 border-t pt-3.5 text-[13px]"
           style={{ borderColor: "var(--border)" }}
@@ -92,7 +101,7 @@ export function BalanceHero({ data }: BalanceHeroProps) {
             <div key={line.key} className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="font-medium" style={{ color: "var(--text)" }}>
-                  {line.kind === "manual" ? "Manual" : line.label}
+                  {line.kind === "manual" ? "Ajuste manual" : "Horas aprobadas"}
                 </span>
                 <span className="ml-1.5 text-xs tabular-nums" style={{ color: "var(--text-2)" }}>
                   {formatHours(line.hours)} × {formatUsd(line.rate_usd)}
@@ -107,7 +116,7 @@ export function BalanceHero({ data }: BalanceHeroProps) {
           {finance.ttai_pending_hours > 0 && (
             <div className="flex items-center justify-between gap-3 text-xs">
               <span style={{ color: "var(--amber)" }}>
-                En revisión TTAI · {formatHours(finance.ttai_pending_hours)}
+                En revisión · {formatHours(finance.ttai_pending_hours)}
               </span>
               <span className="tabular-nums font-medium" style={{ color: "var(--text-3)" }}>
                 ~{mask(formatUsd(finance.ttai_pending_amount_usd))}

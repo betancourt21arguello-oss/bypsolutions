@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { calcularPagoPodio } from "../aitrainer/podio/src/utils/podioPayout.js";
 import {
   buildFinanceSummary,
   buildValidation,
@@ -6,6 +7,7 @@ import {
   onRequest,
   parseMonthKey,
   resolveAgentRate,
+  sessionReviewState,
   round2,
   round4,
   summarizeMinute,
@@ -148,6 +150,15 @@ await test("summarizeMinute clasifica approved, pending y rejected", () => {
   assert.equal(s.pending_hours, 0.25);
   assert.equal(s.videos, 4);
   assert.equal(s.sessions, 3);
+});
+
+await test("sessionReviewState reconoce estados en inglés y español en ambos campos", () => {
+  assert.equal(sessionReviewState({ reviewStatus: "APPROVED" }), "approved");
+  assert.equal(sessionReviewState({ review_status: "PENDING" }), "pending");
+  assert.equal(sessionReviewState({ status: "REJECTED" }), "rejected");
+  assert.equal(sessionReviewState({ reviewStatus: "APROBADO" }), "approved");
+  assert.equal(sessionReviewState({ status: "pendiente" }), "pending");
+  assert.equal(sessionReviewState({ status: "rechazado" }), "rejected");
 });
 
 await test("parseMonthKey valida formato YYYY-MM", () => {
@@ -417,6 +428,136 @@ await test("POST /payment crea la ficha y la vincula cuando no existe", async ()
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+await test("pago residencial Podio: combina fuentes, tier, ajuste y referido exacto", () => {
+  const payout = calcularPagoPodio({
+    period: "2026-12",
+    targetEmail: "residencial@example.com",
+    targetName: "Rosa Agente",
+    members: [
+      { id: "referrer-id", nombre: "Rosa Agente", email: "residencial@example.com", emails: [], tier: 2, horas_aprobadas: "0" },
+      { id: "referred-id", nombre: "Recluta Exacta", email: "recluta@example.com", emails: [], tier: 1, horas_aprobadas: "0" },
+    ],
+    monthRows: [
+      { nombre: "Rosa Agente", horas_aprobadas_mes: 45 },
+      { nombre: "Recluta Exacta", horas_aprobadas_mes: 55 },
+    ],
+    tierRows: [
+      { mes: "2026-12", nombre: "Rosa Agente", tier: 2, rango: "base" },
+      { mes: "2026-12", nombre: "Recluta Exacta", tier: 1, rango: "base" },
+    ],
+    tier2Rows: [{ nombre: "Rosa Agente", email: "residencial@example.com", fecha: "2026-12-05", approved_hours: 5 }],
+    ttaiRows: [{ nombre: "Rosa Agente", email: "residencial@example.com", fecha: "2026-12-06", approved_hours: 10 }],
+    adjustments: [{ nombre: "Rosa Agente", ajuste_manual_monto: 0, ajuste_manual_dolares: 10, ajuste_manual_fecha: "2026-12-12" }],
+    recruits: [
+      { id: "referrer-id", full_name: "Rosa Agente", refer_id: null },
+      { id: "referred-id", full_name: "Recluta Exacta", refer_id: "referrer-id" },
+    ],
+  });
+  assert.equal(payout.status, "matched");
+  assert.equal(payout.horas, 60);
+  assert.equal(payout.tarifa_usd, 2.5);
+  assert.equal(payout.pago_horas_usd, 160);
+  assert.equal(payout.bono_referidos_usd, 11);
+  assert.equal(payout.total_usd, 171);
+});
+
+await test("pago residencial Podio respeta tarifa por tier y mes", () => {
+  const base = {
+    targetEmail: "agente@example.com",
+    members: [{ id: "agent-id", nombre: "Agente Podio", email: "agente@example.com", tier: 1, horas_aprobadas: "0" }],
+    tierRows: [{ mes: "2026-12", nombre: "Agente Podio", tier: 1, rango: "base" }],
+  };
+  const diciembre = calcularPagoPodio({
+    ...base,
+    period: "2026-12",
+    monthRows: [{ nombre: "Agente Podio", horas_aprobadas_mes: 105 }],
+  });
+  assert.equal(diciembre.tarifa_usd, 2.5);
+  assert.equal(diciembre.pago_horas_usd, 266.65);
+
+  const noviembre = calcularPagoPodio({
+    ...base,
+    period: "2026-11",
+    members: [{ ...base.members[0], tier: 2 }],
+    tierRows: [{ mes: "2026-11", nombre: "Agente Podio", tier: 2, rango: "base" }],
+    monthRows: [{ nombre: "Agente Podio", horas_aprobadas_mes: 60 }],
+  });
+  assert.equal(noviembre.tarifa_usd, 3);
+  assert.equal(noviembre.pago_horas_usd, 180);
+});
+
+await test("bono de referido no une una persona por un nombre parecido", () => {
+  const payout = calcularPagoPodio({
+    period: "2026-12",
+    targetName: "Agente Referidor",
+    members: [
+      { id: "referrer-id", nombre: "Agente Referidor", email: "referrer@example.com", tier: 1 },
+      { id: "member-id", nombre: "Recluta Nombre Completo", email: "member@example.com", tier: 1 },
+    ],
+    monthRows: [
+      { nombre: "Agente Referidor", horas_aprobadas_mes: 0 },
+      { nombre: "Recluta Nombre Completo", horas_aprobadas_mes: 60 },
+    ],
+    tierRows: [
+      { mes: "2026-12", nombre: "Agente Referidor", tier: 1 },
+      { mes: "2026-12", nombre: "Recluta Nombre Completo", tier: 1 },
+    ],
+    recruits: [
+      { id: "referrer-id", full_name: "Agente Referidor" },
+      { id: "referral-id", full_name: "Recluta" , refer_id: "referrer-id" },
+    ],
+  });
+  assert.equal(payout.bono_referidos_usd, 0);
+});
+
+await test("ajuste horario Tier 1 no califica un referido antes de estar aprobado", () => {
+  const payout = calcularPagoPodio({
+    period: "2026-12",
+    targetName: "Agente Referidor",
+    members: [
+      { id: "referrer-id", nombre: "Agente Referidor", email: "referrer@example.com", tier: 1 },
+      { id: "referred-id", nombre: "Recluta Exacta", email: "referred@example.com", tier: 1 },
+    ],
+    monthRows: [
+      { nombre: "Agente Referidor", horas_aprobadas_mes: 0 },
+      { nombre: "Recluta Exacta", horas_aprobadas_mes: 40 },
+    ],
+    tierRows: [
+      { mes: "2026-12", nombre: "Agente Referidor", tier: 1 },
+      { mes: "2026-12", nombre: "Recluta Exacta", tier: 1 },
+    ],
+    adjustments: [{ nombre: "Recluta Exacta", ajuste_manual_monto: 20, ajuste_manual_dolares: 0 }],
+    recruits: [
+      { id: "referrer-id", full_name: "Agente Referidor" },
+      { id: "referred-id", full_name: "Recluta Exacta", refer_id: "referrer-id" },
+    ],
+  });
+  assert.equal(payout.bono_referidos_usd, 0);
+});
+
+await test("pago Podio usa alias de correo explícito y tier forzado compartido", () => {
+  const payout = calcularPagoPodio({
+    period: "2026-12",
+    targetEmail: "yoscarymata09@gmail.com",
+    members: [{ nombre: "Tayron Alvarez Mata", email: "principal@example.com", emails: [], tier: 1, horas_aprobadas: "0" }],
+    monthRows: [{ nombre: "Tayron Alvarez Mata", horas_aprobadas_mes: 51 }],
+    tierRows: [{ mes: "2026-12", nombre: "Tayron Alvarez Mata", tier: 1, rango: "base" }],
+  });
+  assert.equal(payout.status, "matched");
+  assert.equal(payout.tier, 2);
+  assert.equal(payout.tarifa_usd, 2.5);
+  assert.equal(payout.total_usd, 127.5);
+});
+
+await test("pago residencial Podio no inventa cifra si falta el tier autoritativo", () => {
+  const payout = calcularPagoPodio({
+    period: "2026-12",
+    targetEmail: "residencial@example.com",
+    members: [{ id: "m1", nombre: "Rosa Agente", email: "residencial@example.com", tier: 1 }],
+  });
+  assert.equal(payout.status, "tier_unavailable");
 });
 
 console.log(`\nALL ${passed} TESTS PASSED`);

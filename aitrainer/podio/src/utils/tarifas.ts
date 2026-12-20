@@ -1,5 +1,18 @@
 import type { MemberTier, PagoInfo } from "../types";
 import { mesActivo } from "./periodo";
+import {
+  TARIFA_BASE,
+  TARIFA_RACHA,
+  TARIFA_EXCEDENTE,
+  TARIFA_CAMBIO_MES,
+  META_MENSUAL_HORAS,
+  META_T2_HORAS,
+  getTarifaExcedente as getTarifaExcedenteCompartida,
+  getTarifaTier2 as getTarifaTier2Compartida,
+  getMetaT2Horas as getMetaT2HorasCompartida,
+  getT2Nivel as getT2NivelCompartida,
+  calcPagoCompartido,
+} from "./pagoCompartido.js";
 
 /**
  * TARIFAS VIGENTES DESDE 2026-12
@@ -27,30 +40,25 @@ import { mesActivo } from "./periodo";
  */
 
 /** Primer mes ('YYYY-MM') al que aplican las tarifas nuevas. */
-export const TARIFA_CAMBIO_MES = "2026-12";
-
-export const TARIFA_BASE = 2.0;
-export const TARIFA_RACHA = 2.5;
-export const TARIFA_EXCEDENTE = 3.33;
+export {
+  TARIFA_BASE,
+  TARIFA_RACHA,
+  TARIFA_EXCEDENTE,
+  TARIFA_CAMBIO_MES,
+  META_MENSUAL_HORAS,
+  META_T2_HORAS,
+};
 
 export const TARIFA_T2_1 = 2.0; // 1–50 h
 export const TARIFA_T2_2 = 2.5; // 51–80 h
 export const TARIFA_T2_3 = 3.0; // 81–100 h
 export const TARIFA_T2_4 = 3.5; // 101+ h
-
-/** Meta mensual de horas Tier 1: al alcanzarla sube la tarifa base. */
-export const META_MENSUAL_HORAS = 100;
-/** Meta Tier 2 vigente: 101 h (ahí se alcanza la tarifa máxima). */
-export const META_T2_HORAS = 101;
 /**
  * Horas del mes cerrado para ascender dentro de la familia Tier 2:
  *   Tier 2 → Tier 2 Pro y Tier 2 Pro → Tier 2 Elite al llegar a 115 h.
  * La tarifa NO cambia: Pro/Elite siguen a $3.50/h (tramo 101+).
  */
 export const UMBRAL_T2_PRO = 115;
-
-/** Tabla vieja (antes de 2026-12), conservada para el archivo de meses. */
-const TARIFA_EXCEDENTE_LEGACY = 3.3344;
 
 export interface Tramo {
   hasta: number | null;
@@ -81,7 +89,7 @@ export function esTarifaNueva(periodo?: string | null): boolean {
 
 /** Tarifa del excedente Tier 1 (>100 h) para el mes indicado. */
 export function getTarifaExcedente(periodo?: string | null): number {
-  return esTarifaNueva(periodo) ? TARIFA_EXCEDENTE : TARIFA_EXCEDENTE_LEGACY;
+  return getTarifaExcedenteCompartida(periodoDe(periodo));
 }
 
 /** Tramos Tier 2 (tarifa única por tramo) del mes indicado. */
@@ -91,11 +99,7 @@ export function getTramosTier2(periodo?: string | null): Tramo[] {
 
 /** Meta Tier 2 del mes indicado: hora en la que arranca la tarifa máxima. */
 export function getMetaT2Horas(periodo?: string | null): number {
-  const tramos = getTramosTier2(periodo);
-  for (let i = tramos.length - 1; i >= 0; i--) {
-    if (tramos[i].hasta != null) return (tramos[i].hasta as number) + 1;
-  }
-  return META_T2_HORAS;
+  return getMetaT2HorasCompartida(periodoDe(periodo));
 }
 
 /** Umbrales donde cambia la tarifa Tier 2 (p. ej. 51, 81, 101 en la nueva). */
@@ -110,22 +114,11 @@ export function getT2Cortes(periodo?: string | null): number[] {
 
 /** Nivel Tier 2 (0 = sin horas, 1..4 según el tramo del mes). */
 export function getT2Nivel(horas: number, periodo?: string | null): number {
-  if (horas <= 0) return 0;
-  const tramos = getTramosTier2(periodo);
-  for (let i = 0; i < tramos.length; i++) {
-    const t = tramos[i];
-    if (t.hasta == null || horas <= t.hasta) return i + 1;
-  }
-  return tramos.length;
+  return getT2NivelCompartida(horas, periodoDe(periodo));
 }
 
 export function getTarifaTier2(horas: number, periodo?: string | null): number {
-  if (horas <= 0) return 0;
-  const tramos = getTramosTier2(periodo);
-  for (const t of tramos) {
-    if (t.hasta == null || horas <= t.hasta) return t.tarifa;
-  }
-  return tramos[tramos.length - 1].tarifa;
+  return getTarifaTier2Compartida(horas, periodoDe(periodo));
 }
 
 /**
@@ -141,73 +134,5 @@ export function calcPago(
   tier: MemberTier = 1,
   periodo?: string | null
 ): PagoInfo {
-  const horas = Math.max(0, horasMes);
-
-  if (tier === 0) {
-    const pagoTotal = horas * TARIFA_BASE;
-    return {
-      horas,
-      enRacha,
-      tier: 0,
-      metaAlcanzada: false,
-      tarifaBase: TARIFA_BASE,
-      horasBase: horas,
-      pagoBase: pagoTotal,
-      horasExcedente: 0,
-      tarifaExcedente: 0,
-      pagoExcedente: 0,
-      pagoTotal,
-      tarifaEfectiva: TARIFA_BASE,
-      horasTier1: 0,
-      pagoTier1: 0,
-    };
-  }
-
-  if (tier === 2) {
-    const tarifaBase = getTarifaTier2(horas, periodo);
-    const pagoTotal = horas * tarifaBase;
-    return {
-      horas,
-      enRacha,
-      tier: 2,
-      metaAlcanzada: horas >= getMetaT2Horas(periodo),
-      tarifaBase,
-      horasBase: horas,
-      pagoBase: pagoTotal,
-      horasExcedente: 0,
-      tarifaExcedente: 0,
-      pagoExcedente: 0,
-      pagoTotal,
-      tarifaEfectiva: tarifaBase,
-      horasTier1: 0,
-      pagoTier1: 0,
-    };
-  }
-
-  const metaAlcanzada = horas >= META_MENSUAL_HORAS;
-  const horasBase = Math.min(horas, META_MENSUAL_HORAS);
-  const horasExcedente = Math.max(0, horas - META_MENSUAL_HORAS);
-
-  const tarifaExcedente = getTarifaExcedente(periodo);
-  const tarifaBase = metaAlcanzada ? TARIFA_RACHA : TARIFA_BASE;
-  const pagoBase = horasBase * tarifaBase;
-  const pagoExcedente = horasExcedente * tarifaExcedente;
-  const pagoTotal = pagoBase + pagoExcedente;
-
-  return {
-    horas,
-    enRacha,
-    tier: 1,
-    metaAlcanzada,
-    tarifaBase,
-    horasBase,
-    pagoBase,
-    horasExcedente,
-    tarifaExcedente,
-    pagoExcedente,
-    pagoTotal,
-    tarifaEfectiva: horas > 0 ? pagoTotal / horas : 0,
-    horasTier1: 0,
-    pagoTier1: 0,
-  };
+  return calcPagoCompartido(horasMes, enRacha, tier, periodoDe(periodo));
 }

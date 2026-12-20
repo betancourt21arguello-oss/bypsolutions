@@ -30,9 +30,14 @@ try {
       minute_email text PRIMARY KEY, podio_agent text NOT NULL, note text,
       created_at timestamptz NOT NULL DEFAULT now(), empresa text, telefono text
     );
+    INSERT INTO public.eod_agent_aliases(minute_email,podio_agent,note,created_at,empresa,telefono)
+      VALUES ('Duplicate@Example.com','Old Alias','old',timestamptz '2026-12-18 10:00:00+00','Old Org','111'),
+             (' duplicate@example.com ','Latest Alias','latest',timestamptz '2026-12-19 10:00:00+00','New Org','222');
   `);
 
   await db.exec(fs.readFileSync('supabase/migrations/20261220143927_roster_general.sql', 'utf8'));
+  const normalizedAliases = await db.query("SELECT minute_email,podio_agent,empresa,telefono FROM public.eod_agent_aliases WHERE lower(btrim(minute_email))='duplicate@example.com'");
+  assert.deepEqual(normalizedAliases.rows, [{ minute_email: 'duplicate@example.com', podio_agent: 'Latest Alias', empresa: 'New Org', telefono: '222' }], 'legacy case variants collapse to the newest canonical link');
   await db.exec(`
     INSERT INTO public.roster_test_current VALUES
       ('Empowerlink Member', 'empowerlink@example.com', ARRAY['minute-existing@example.com']);
@@ -84,6 +89,13 @@ try {
   assert.ok(privateAdminRows.rows.some((row) => row.source === 'fieldmotion_roster'), 'admin-only roster includes FieldMotion onboarding records');
   const privateContactRows = await db.query("SELECT * FROM public.get_roster_general('fm-contributor@example.com')");
   assert.ok(privateContactRows.rows.some((row) => row.source === 'fieldmotion_invite'), 'admin-only roster includes FieldMotion contributor invite contacts');
+
+  const duplicateUpsert = await db.query(`SELECT * FROM public.roster_upsert_minute_alias(
+    ' DUPLICATE@EXAMPLE.COM ','Updated Alias',NULL,NULL,NULL
+  )`);
+  assert.deepEqual(duplicateUpsert.rows, [{ minute_email: 'duplicate@example.com', podio_agent: 'Updated Alias' }]);
+  const duplicateCount = await db.query("SELECT count(*)::int AS count FROM public.eod_agent_aliases WHERE lower(btrim(minute_email))='duplicate@example.com'");
+  assert.equal(duplicateCount.rows[0].count, 1, 'case-insensitive save updates the existing relation without creating a duplicate');
 
   await db.query(`SELECT * FROM public.roster_upsert_minute_alias(
     'new-agent@gmail.com','Canonical Updated',NULL,NULL,NULL

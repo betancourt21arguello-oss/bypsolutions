@@ -18,6 +18,7 @@ type RosterAccount = {
   sources: string[];
   lastSeen: string | null;
 };
+type AccountFilter = 'all' | 'linked' | 'pending';
 
 const SOURCE_LABEL: Record<string, string> = {
   empowerlink: 'EmpowerLink',
@@ -31,6 +32,7 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 const norm = (s: string) => s.trim().toLowerCase();
+const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 function unpack<T>(value: unknown): T[] {
   if (!Array.isArray(value)) return [];
@@ -41,6 +43,21 @@ function unpack<T>(value: unknown): T[] {
     }
   }
   return value as T[];
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  const details = error && typeof error === 'object'
+    ? error as { message?: unknown; code?: unknown }
+    : null;
+  const message = String(details?.message || (error instanceof Error ? error.message : '') || fallback);
+  const code = String(details?.code || '');
+  if (code === 'PGRST202' || /get_roster_general|get_roster_podio_options|roster_(upsert|delete)_minute_alias/i.test(message) && /not found|schema cache|function/i.test(message) || /could not find the function/i.test(message)) {
+    return 'La función de vínculos no está instalada o su caché está desactualizada. Aplica la migración roster_general y vuelve a cargar.';
+  }
+  if (code === '42501' || /solo un administrador/i.test(message)) {
+    return 'Tu sesión no tiene permiso de administrador para editar el roster.';
+  }
+  return message;
 }
 
 function formatSeen(value: string | null) {
@@ -56,6 +73,7 @@ export function RosterPanel() {
   const [options, setOptions] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<AccountFilter>('all');
   const [newEmail, setNewEmail] = useState('');
   const [newAgent, setNewAgent] = useState('');
   const [loading, setLoading] = useState(true);
@@ -72,9 +90,8 @@ export function RosterPanel() {
         supabase.rpc('get_roster_podio_options'),
       ]);
       if (rosterResult.error) throw rosterResult.error;
-      if (optionsResult.error) throw optionsResult.error;
       const nextRows = unpack<RosterRow>(rosterResult.data).filter((r) => r.email);
-      const nextOptions = unpack<{ podio_agent: string }>(optionsResult.data)
+      const nextOptions = optionsResult.error ? [] : unpack<{ podio_agent: string }>(optionsResult.data)
         .map((r) => String(r.podio_agent || '').trim())
         .filter(Boolean);
       setRows(nextRows);
@@ -88,7 +105,7 @@ export function RosterPanel() {
         return next;
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo cargar el roster.');
+      setError(errorMessage(e, 'No se pudo cargar el roster.'));
     } finally {
       setLoading(false);
     }
@@ -124,19 +141,31 @@ export function RosterPanel() {
 
   const linkedCount = accounts.filter((a) => Boolean(a.alias)).length;
   const unlinkedCount = accounts.length - linkedCount;
+  const visibleAccounts = useMemo(
+    () => accounts.filter((account) => {
+      if (filter === 'linked') return Boolean(account.alias);
+      if (filter === 'pending') return !account.alias;
+      return true;
+    }),
+    [accounts, filter],
+  );
 
   const save = async (emailValue: string, aliasValue: string) => {
     const email = norm(emailValue);
     const podioAgent = aliasValue.trim();
-    if (!email || !podioAgent) {
-      setError('Escribe el correo y selecciona/especifica el nombre canónico de Podio.');
+    if (!isValidEmail(email)) {
+      setError('Escribe un correo válido para crear el vínculo.');
+      return;
+    }
+    if (!podioAgent) {
+      setError('Selecciona o escribe el nombre canónico de Podio.');
       return;
     }
     setSaving(email);
     setError('');
     setNotice('');
     try {
-      const { error: rpcError } = await supabase.rpc('roster_upsert_minute_alias', {
+      const { data: savedRows, error: rpcError } = await supabase.rpc('roster_upsert_minute_alias', {
         p_minute_email: email,
         p_podio_agent: podioAgent,
         p_note: 'Vínculo administrado desde /portal-app/admin → Roster',
@@ -144,13 +173,18 @@ export function RosterPanel() {
         p_telefono: null,
       });
       if (rpcError) throw rpcError;
-      setDrafts((current) => ({ ...current, [email]: podioAgent }));
-      setNotice(`Vínculo guardado: ${email} → ${podioAgent}. Se usa en EoD, App y Podio.`);
+      const saved = unpack<{ minute_email: string; podio_agent: string }>(savedRows)
+        .find((row) => norm(row.minute_email) === email && row.podio_agent?.trim() === podioAgent);
+      if (!saved) throw new Error('La base no confirmó el vínculo. Actualiza la página y vuelve a intentarlo.');
+      setDrafts((current) => ({ ...current, [email]: saved.podio_agent }));
+      setNotice(`Vínculo guardado: ${email} → ${podioAgent}.`);
       setNewEmail('');
       setNewAgent('');
-      await load();
+      setFilter('all');
+      setQuery(email);
+      await load(email);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo guardar el vínculo.');
+      setError(errorMessage(e, 'No se pudo guardar el vínculo.'));
     } finally {
       setSaving(null);
     }
@@ -165,9 +199,11 @@ export function RosterPanel() {
       const { error: rpcError } = await supabase.rpc('roster_delete_minute_alias', { p_minute_email: email });
       if (rpcError) throw rpcError;
       setNotice(`Vínculo de ${email} eliminado. Las filas fuente siguen intactas.`);
-      await load();
+      setFilter('all');
+      setQuery(email);
+      await load(email);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo quitar el vínculo.');
+      setError(errorMessage(e, 'No se pudo quitar el vínculo.'));
     } finally {
       setSaving(null);
     }
@@ -182,22 +218,37 @@ export function RosterPanel() {
         {options.map((name) => <option key={name} value={name} />)}
       </datalist>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="grid gap-3 sm:grid-cols-3" aria-label="Filtrar cuentas del roster">
+        <button
+          type="button"
+          aria-pressed={filter === 'all'}
+          onClick={() => setFilter('all')}
+          className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${filter === 'all' ? 'border-slate-500 bg-slate-50 shadow-sm ring-1 ring-slate-300' : 'border-slate-200 bg-white'}`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Correos detectados</p>
           <p className="mt-1 text-2xl font-bold text-slate-900">{accounts.length}</p>
-          <p className="text-xs text-slate-500">Índice vivo de las fuentes conectadas</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <p className="text-xs text-slate-500">Ver todas las cuentas</p>
+        </button>
+        <button
+          type="button"
+          aria-pressed={filter === 'linked'}
+          onClick={() => setFilter('linked')}
+          className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${filter === 'linked' ? 'border-emerald-500 bg-emerald-50 shadow-sm ring-1 ring-emerald-300' : 'border-emerald-200 bg-emerald-50/70'}`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Vinculados</p>
           <p className="mt-1 text-2xl font-bold text-emerald-900">{linkedCount}</p>
-          <p className="text-xs text-emerald-700">Correo Minute → agente canónico de Podio</p>
-        </div>
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-xs text-emerald-700">Filtrar vínculos guardados</p>
+        </button>
+        <button
+          type="button"
+          aria-pressed={filter === 'pending'}
+          onClick={() => setFilter('pending')}
+          className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${filter === 'pending' ? 'border-amber-500 bg-amber-50 shadow-sm ring-1 ring-amber-300' : 'border-amber-200 bg-amber-50/70'}`}
+        >
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Pendientes de revisar</p>
           <p className="mt-1 text-2xl font-bold text-amber-900">{unlinkedCount}</p>
-          <p className="text-xs text-amber-700">No se asignan por similitud de nombre</p>
-        </div>
+          <p className="text-xs text-amber-700">Filtrar correos sin vínculo</p>
+        </button>
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -241,11 +292,19 @@ export function RosterPanel() {
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" />Cargando identidades…</div>
-        ) : accounts.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">No encontramos correos para esta búsqueda.</div>
+        ) : visibleAccounts.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            {accounts.length === 0
+              ? 'No encontramos correos para esta búsqueda.'
+              : filter === 'pending'
+                ? 'No hay cuentas pendientes dentro de esta búsqueda.'
+                : filter === 'linked'
+                  ? 'No hay vínculos guardados dentro de esta búsqueda.'
+                  : 'No hay cuentas para mostrar.'}
+          </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {accounts.map((account) => {
+            {visibleAccounts.map((account) => {
               const draft = drafts[norm(account.email)] ?? account.alias;
               const busy = saving === norm(account.email);
               return (

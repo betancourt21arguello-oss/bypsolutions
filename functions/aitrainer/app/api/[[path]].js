@@ -1,3 +1,5 @@
+import { calcularPagoPodio } from "../../../../aitrainer/podio/src/utils/podioPayout.js";
+
 // ============================================================================
 // aiTrainer App — API Backend (Cloudflare Pages Function)
 // Ruta: https://bypsolutionsbpo.com/aitrainer/app/api/*
@@ -117,6 +119,58 @@ async function safeSb(cfg, table, opts) {
     console.warn("[aitrainer-app] Supabase " + table + ":", (e && e.message) || e);
     return { data: null, error: e };
   }
+}
+
+function unwrapRpcRows(data, rpcName) {
+  if (Array.isArray(data)) {
+    if (data[0] && typeof data[0] === "object" && Array.isArray(data[0][rpcName])) {
+      return data[0][rpcName];
+    }
+    return data;
+  }
+  if (data && typeof data === "object") {
+    if (Array.isArray(data[rpcName])) return data[rpcName];
+    if (Array.isArray(data.result)) return data.result;
+    if (Array.isArray(data.data)) return data.data;
+  }
+  return [];
+}
+
+async function fetchPodioResidentialPayout(cfg, { email, linkedEmails, name, month }) {
+  if (!cfg.hasSupabase) throw new Error("Supabase no disponible para conciliar el pago residencial");
+  const daysSinceMonthStart = Math.ceil((Date.now() - Date.parse(`${month}-01T00:00:00Z`)) / 86400000);
+  const sourceDays = Math.min(400, Math.max(90, daysSinceMonthStart + 2));
+  const [team, monthRows, tierRows, tier2Rows, ttaiRows, fieldmotionRows, adjustments, overrides, recruits] =
+    await Promise.all([
+      safeSb(cfg, "rpc/get_podio_equipo", { method: "POST", body: {} }),
+      safeSb(cfg, "rpc/get_podio_mes", { method: "POST", body: { p_mes: `${month}-01` } }),
+      safeSb(cfg, "rpc/get_podio_tier_mes", { method: "POST", body: { p_desde: month, p_hasta: month } }),
+      safeSb(cfg, "rpc/get_podio_tier2_daily", { method: "POST", body: { p_dias: sourceDays } }),
+      safeSb(cfg, "rpc/get_podio_ttai_daily", { method: "POST", body: { p_dias: sourceDays } }),
+      safeSb(cfg, "rpc/get_podio_fieldmotion_daily", { method: "POST", body: { p_dias: sourceDays } }),
+      safeSb(cfg, "rpc/get_podio_ajustes_manuales", { method: "POST", body: { p_mes: month } }),
+      safeSb(cfg, "rpc/get_podio_pago_overrides", { method: "POST", body: {} }),
+      safeSb(cfg, "rpc/get_podio_recruits", { method: "POST", body: {} }),
+    ]);
+  const responses = [team, monthRows, tierRows, tier2Rows, ttaiRows, fieldmotionRows, adjustments, overrides, recruits];
+  const failed = responses.find((result) => result.error || result.skipped || result.data == null);
+  if (failed) throw failed.error || new Error("No se pudieron leer todas las fuentes de pago de Podio");
+  const rows = (result, name) => unwrapRpcRows(result.data, name);
+  return calcularPagoPodio({
+    period: month,
+    targetEmail: email,
+    targetEmails: linkedEmails,
+    targetName: name,
+    members: rows(team, "get_podio_equipo"),
+    monthRows: rows(monthRows, "get_podio_mes"),
+    tierRows: rows(tierRows, "get_podio_tier_mes"),
+    tier2Rows: rows(tier2Rows, "get_podio_tier2_daily"),
+    ttaiRows: rows(ttaiRows, "get_podio_ttai_daily"),
+    fieldmotionRows: rows(fieldmotionRows, "get_podio_fieldmotion_daily"),
+    adjustments: rows(adjustments, "get_podio_ajustes_manuales"),
+    overrides: rows(overrides, "get_podio_pago_overrides"),
+    recruits: rows(recruits, "get_podio_recruits"),
+  });
 }
 
 function postgrestIn(values) {
@@ -449,9 +503,9 @@ function sessionTimestamp(s) {
 }
 
 export function sessionReviewState(s) {
-  const rs = String((s && (s.reviewStatus || s.review_status)) || "").toLowerCase();
-  if (rs === "accepted" || rs === "approved") return "approved";
-  if (rs === "rejected" || rs === "flagged" || rs === "declined") return "rejected";
+  const rs = String((s && (s.reviewStatus || s.review_status || s.status)) || "").trim().toLowerCase();
+  if (["accepted", "approved", "aprobado", "aprobada"].includes(rs)) return "approved";
+  if (["rejected", "flagged", "declined", "rechazado", "rechazada"].includes(rs)) return "rejected";
   const flag = (s && s.flag) || {};
   const verdict = String(flag.verdict || flag.reviewVerdict || "").toLowerCase();
   if (verdict === "approved" || verdict === "accepted") return "approved";
@@ -841,13 +895,13 @@ export function buildValidation(minuteMonth, ttaiMonth, minuteOk, lastSyncedAt) 
 
   let status = "empty";
   let title = "Sin horas aprobadas en el mes";
-  let detail = "Cuando tengas sesiones aprobadas en TTAI aparecerán aquí para el cálculo del cobro.";
+  let detail = "Cuando haya sesiones aprobadas en el mes, aparecerán aquí para el cálculo del cobro.";
 
   if (!minuteOk) {
     status = "minute_offline";
-    title = "Validando con TTAI (Minute sin respuesta)";
+    title = "No se pudo actualizar la actividad";
     detail =
-      "No pudimos consultar Minute en vivo en este instante. Tu monto a cobrar se muestra con las horas aprobadas en Supabase (TTAI).";
+      "No fue posible consultar la actividad en vivo en este momento.";
   } else if (mApp === 0 && tApp === 0) {
     if (mPend > 0 || tPend > 0) {
       status = "reviewing";
@@ -860,14 +914,14 @@ export function buildValidation(minuteMonth, ttaiMonth, minuteOk, lastSyncedAt) 
     detail = "";
   } else if (diffApproved > VALIDATION_TOLERANCE_HOURS) {
     status = "pending_sync";
-    title = `Minute tiene +${Math.abs(diffApproved).toFixed(2)} h por sincronizar`;
+    title = `Hay ${Math.abs(diffApproved).toFixed(2)} h pendientes de sincronización`;
     detail =
-      "Esas horas ya figuran aprobadas en Minute y se sumarán al cobro en el próximo ciclo de sincronización de TTAI (cada hora).";
+      "Las horas aprobadas se reflejarán en el siguiente ciclo de actualización.";
   } else {
     status = "ttai_ahead";
-    title = `TTAI registra +${Math.abs(diffApproved).toFixed(2)} h sobre Minute`;
+    title = `Hay ${Math.abs(diffApproved).toFixed(2)} h de diferencia entre registros`;
     detail =
-      "El monto a cobrar usa las horas aprobadas oficiales de Supabase (TTAI).";
+      "El monto se actualizará cuando las fuentes estén sincronizadas.";
   }
 
   return {
@@ -1235,12 +1289,71 @@ async function loadDashboard(cfg, auth, requestedMonth) {
     ttaiDay = summarizeTtai(dayRows, email, tarifas);
   }
 
-  const finance = buildFinanceSummary(ttaiMonth, monthManualRows);
+  let finance = buildFinanceSummary(ttaiMonth, monthManualRows);
   const validation = buildValidation(minuteMonth, ttaiMonth, minuteOk, ttaiMonth.last_synced_at);
 
-  // Tarifa destacada del agente (comercial si tiene sesiones commercial; sino base).
+  // El cálculo residencial de Podio manda para agentes vinculados al roster.
+  // Las sesiones comerciales conservan el cálculo y la tarifa existentes.
   const hasCommercial = ttaiMonth.sessions.some((s) => s.organization === "commercial");
-  const primaryRate = resolveAgentRate(email, hasCommercial ? "commercial" : "residential", tarifas);
+  const hasResidential = ttaiMonth.sessions.some((s) => s.organization === "residential") ||
+    /residential|residencial/i.test(String(alias?.empresa || "")) ||
+    minuteOrgs.some((org) => /residential|residencial/i.test(`${org.name} ${org.key}`));
+  let podioPayout = null;
+  if (hasResidential) {
+    try {
+      podioPayout = await fetchPodioResidentialPayout(cfg, {
+        email,
+        linkedEmails,
+        name: fullName,
+        month: monthKey,
+      });
+    } catch (error) {
+      console.warn("[aitrainer-app] no se pudo conciliar el pago residencial con Podio:", error?.message || error);
+      podioPayout = { status: "unavailable" };
+    }
+  }
+
+  if (hasResidential && podioPayout?.status === "matched") {
+    const commercialRows = monthTtaiRows.filter((row) => String(row.organization || "").toLowerCase() === "commercial");
+    const commercialSummary = summarizeTtai(commercialRows, email, tarifas);
+    const commercialFinance = buildFinanceSummary(
+      commercialSummary,
+      hasCommercial ? monthManualRows : [],
+    );
+    const residentialLine = {
+      kind: "ttai",
+      key: `podio:${monthKey}`,
+      label: "Monto calculado",
+      sublabel: `${podioPayout.tier === 2 ? "Tier 2" : podioPayout.tier === 0 ? "Tier 0" : "Tier 1"} · ${monthKey}`,
+      hours: round4(podioPayout.horas),
+      rate_usd: podioPayout.horas > 0 ? round2(podioPayout.total_usd / podioPayout.horas) : podioPayout.tarifa_usd,
+      amount_usd: podioPayout.total_usd,
+    };
+    finance = {
+      ...finance,
+      ttai_approved_hours: round4(podioPayout.horas + commercialSummary.approved_hours),
+      ttai_amount_usd: round2(podioPayout.pago_horas_usd + commercialSummary.ttai_amount_usd),
+      manual_hours: hasCommercial ? commercialFinance.manual_hours : 0,
+      manual_amount_usd: hasCommercial ? commercialFinance.manual_amount_usd : 0,
+      payable_hours: round4(podioPayout.horas + commercialFinance.payable_hours),
+      total_usd: round2(podioPayout.total_usd + commercialFinance.total_usd),
+      breakdown: [residentialLine, ...commercialFinance.breakdown],
+      manual_items: hasCommercial ? commercialFinance.manual_items : [],
+      payout_status: "podio",
+    };
+  } else if (hasResidential && podioPayout && podioPayout.status !== "not_in_podio") {
+    // No sustituir el cálculo de Podio por una estimación app_tarifas si la
+    // ficha existe pero falta alguna fuente necesaria para una cifra autoritativa.
+    finance = { ...finance, total_usd: 0, breakdown: [], payout_status: "podio_unavailable" };
+  } else {
+    finance = { ...finance, payout_status: "standard" };
+  }
+
+  const primaryRate = hasResidential && podioPayout?.status === "matched"
+    ? { rate_usd: podioPayout.tarifa_usd, label: "Tarifa principal" }
+    : hasResidential && podioPayout && podioPayout.status !== "not_in_podio"
+      ? { rate_usd: null, label: "Tarifa no disponible" }
+      : resolveAgentRate(email, hasCommercial ? "commercial" : "residential", tarifas);
 
   return {
     generated_at: now.toISOString(),

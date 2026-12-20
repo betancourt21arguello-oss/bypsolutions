@@ -74,7 +74,7 @@ export function ProfileView({
               Tarifa principal
             </p>
             <p className="text-sm font-semibold" style={{ color: "var(--text)" }}>
-              {user.primary_rate_label} · {formatUsd(user.primary_rate_usd)}/h
+              {user.primary_rate_label === "Tarifa no disponible" ? "—" : `${formatUsd(user.primary_rate_usd)}/h`}
             </p>
           </div>
         </div>

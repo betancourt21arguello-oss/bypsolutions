@@ -106,5 +106,5 @@ export function orgLabel(org: string | null | undefined): string {
   const v = String(org || "").toLowerCase();
   if (v === "commercial") return "Comercial";
   if (v === "residential") return "Residencial";
-  return "TTAI";
+  return "Actividad";
 }

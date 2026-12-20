@@ -13,24 +13,11 @@ export function redondear(monto: number): number {
   return Math.round((monto + Number.EPSILON) * 100) / 100;
 }
 
-/**
- * Coincidencia entre el nombre de un referidor (de la tabla recruits, a veces
- * abreviado p. ej. "Dennych Pino") y el nombre del agente del roster
- * (p. ej. "Dennych Jose Pino Griman). Usa subconjunto de palabras normalizadas
- * para que un nombre abreviado matchee al completo sin hacer falsos positivos
- * por substrings sueltos (p. ej. "jose pino" dentro de "dennych jose pino griman"
- * sí matchea, lo cual es correcto porque son las mismas palabras).
- */
+/** Coincidencia segura por nombre canónico exacto; no une identidades parecidas. */
 export function coincideReferidor(referidor: string, agente: string): boolean {
-  const ref = normalizarNombre(referidor).split(" ").filter(Boolean);
-  const agt = normalizarNombre(agente).split(" ").filter(Boolean);
-  if (ref.length === 0 || agt.length === 0) return false;
-  if (normalizarNombre(referidor) === normalizarNombre(agente)) return true;
-  // Todas las palabras del referidor aparecen en el agente (cubre abreviados).
-  if (ref.every((w) => agt.includes(w))) return true;
-  // Todas las palabras del agente aparecen en el referidor.
-  if (agt.every((w) => ref.includes(w))) return true;
-  return false;
+  const ref = normalizarNombre(referidor);
+  const agt = normalizarNombre(agente);
+  return Boolean(ref && agt && ref === agt);
 }
 
 export function computeReferralStats(
@@ -58,29 +45,13 @@ export function computeReferralStats(
     const referrer = idToRecruit.get(referrerId);
     if (!referrer) return;
 
-    // Horas del mes corriente del miembro vinculado al referido (por nombre).
-    // Los reclutas pueden traer el nombre abreviado (ej. "ANASTASIA S") mientras
-    // el roster usa el nombre completo ("Anastasia De La Rosa"), por lo que se
-    // prueban varias estrategias de cruce antes de rendirse.
+    // Solo se vincula por nombre canónico exacto o por alias explícito guardado
+    // en linked_equipo_nombre. Nunca se deducen identidades por nombre parecido.
     const recruitNameNorm = normalizarNombre(recruit.full_name);
-    let miembroVinculado =
+    const miembroVinculado =
       memberMap.get(recruitNameNorm) ??
       memberMap.get(normalizarNombre(recruit.linked_equipo_nombre ?? "")) ??
       null;
-
-    // Fallback: match por primer nombre cuando el nombre completo no coincide
-    // (recluta abreviado vs roster completo).
-    if (!miembroVinculado) {
-      const recruitFirstName = recruitNameNorm.split(" ")[0];
-      if (recruitFirstName) {
-        for (const [key, m] of memberMap) {
-          if (key.startsWith(recruitFirstName + " ")) {
-            miembroVinculado = m;
-            break;
-          }
-        }
-      }
-    }
     const horasMes = getHorasMes(miembroVinculado);
     const califica = horasMes >= UMBRAL_REFERIDO_HORAS;
 
