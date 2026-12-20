@@ -17,6 +17,7 @@ type Invite = {
   invitation_lookup?: 'found' | 'no_invited_value' | 'unavailable';
   checked_at?: string;
   retry?: boolean;
+  status_token?: string;
 };
 
 function statusLabel(value: string | null | undefined): string {
@@ -69,6 +70,9 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [polling, setPolling] = useState(false);
   const [website, setWebsite] = useState('');
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [statusToken, setStatusToken] = useState('');
   const pollRef = useRef<number | undefined>(undefined);
   const popupRef = useRef<Window | null>(null);
   const checkingRef = useRef(false);
@@ -93,13 +97,14 @@ export default function App() {
     try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* popup may be browser-owned */ }
   }, []);
 
-  async function checkStatus(showMessage = true, externalIdOverride?: string) {
+  async function checkStatus(showMessage = true, externalIdOverride?: string, tokenOverride?: string) {
     const externalId = externalIdOverride ?? invite?.external_id;
-    if (!externalId || checkingRef.current) return;
+    const token = tokenOverride ?? statusToken;
+    if (!externalId || !token || checkingRef.current) return;
     checkingRef.current = true;
     setChecking(true);
     try {
-      const result = await api<Invite>(`${STATUS_URL}?external_id=${encodeURIComponent(externalId)}`);
+      const result = await api<Invite>(`${STATUS_URL}?external_id=${encodeURIComponent(externalId)}`, { headers: { Authorization: `Bearer ${token}` } });
       setInvite((current) => current ? {
         ...current,
         estado: result.estado,
@@ -151,39 +156,52 @@ export default function App() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError(''); setNotice(''); setBusy(true);
-    // Pre-open a blank window synchronously during the submit gesture to reduce
-    // popup blocking while the backend creates/reuses the invite URL.
     let pendingPopup: Window | null = null;
     try {
-      pendingPopup = window.open('about:blank', '_blank', 'popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
-      if (pendingPopup) {
-        pendingPopup.document.write('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BYP · Preparando invitación</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#f4f6fb;font:16px system-ui;text-align:center"><main><strong style="color:#65d9bf">BYP SOLUTIONS</strong><p>Preparando tu paso seguro con Field Motion…</p><small>Esta ventana continuará automáticamente.</small></main></body></html>');
-        pendingPopup.document.close();
+      // Only open Field Motion after the email owner proves access to this inbox.
+      if (verificationRequired) {
+        pendingPopup = window.open('about:blank', '_blank', 'popup=yes,width=520,height=760,resizable=yes,scrollbars=yes');
+        if (pendingPopup) {
+          pendingPopup.document.write('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BYP · Preparando invitación</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#f4f6fb;font:16px system-ui;text-align:center"><main><strong style="color:#65d9bf">BYP SOLUTIONS</strong><p>Preparando tu paso seguro con Field Motion…</p><small>Esta ventana continuará automáticamente.</small></main></body></html>');
+          pendingPopup.document.close();
+        }
       }
-    } catch { /* fallback button below */ }
-    try {
-      const result = await api<Invite & { already_exists?: boolean; invitation_pending?: boolean }>(START_URL, { method: 'POST', body: JSON.stringify({ nombre, email, website }) });
-      setInvite(result);
-      if (result.en_roster) {
+      const result = await api<Partial<Invite> & { verification_required?: boolean; message?: string; already_exists?: boolean; invitation_pending?: boolean }>(START_URL, {
+        method: 'POST',
+        body: JSON.stringify({ nombre, email, website, ...(verificationRequired ? { verification_code: verificationCode } : {}) }),
+      });
+      if (result.verification_required) {
+        setVerificationRequired(true);
+        setVerificationCode('');
+        setNotice(result.message || 'Si puedes recibir correo en esa dirección, te enviamos un código válido por 10 minutos.');
+        return;
+      }
+      if (!result.external_id || !result.status_token) throw new Error('No pudimos validar la sesión. Solicita un código nuevo e inténtalo otra vez.');
+      const verifiedInvite = result as Invite & { already_exists?: boolean; invitation_pending?: boolean };
+      setInvite(verifiedInvite);
+      setStatusToken(verifiedInvite.status_token!);
+      setVerificationRequired(false);
+      setVerificationCode('');
+      if (verifiedInvite.en_roster) {
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
         setNotice('¡Listo! Este correo ya está en el roster de Contributors.');
-      } else if (isInvitationComplete(result)) {
+      } else if (isInvitationComplete(verifiedInvite)) {
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
         setNotice('Field Motion reporta invited = 0. Cerramos la ventana de invitación; seguiremos mostrando el estado hasta que se sincronice el roster.');
-        startPolling(result.external_id);
-      } else if (result.invite_url) {
+        startPolling(verifiedInvite.external_id, verifiedInvite.status_token);
+      } else if (verifiedInvite.invite_url) {
         if (pendingPopup && !pendingPopup.closed) {
           popupRef.current = pendingPopup;
-          try { pendingPopup.location.replace(result.invite_url); } catch { pendingPopup.location.href = result.invite_url; }
+          try { pendingPopup.location.replace(verifiedInvite.invite_url); } catch { pendingPopup.location.href = verifiedInvite.invite_url; }
           setNotice('Completa el registro de Field Motion en la ventana nueva. BYP seguirá aquí y cerrará la ventana cuando confirme tu alta.');
         } else {
-          setNotice(result.already_exists ? 'Ya existe una invitación para este correo. Ábrela para continuar.' : 'Invitación lista. Ábrela para continuar.');
+          setNotice(verifiedInvite.already_exists ? 'Ya existe una invitación para este correo. Ábrela para continuar.' : 'Invitación lista. Ábrela para continuar.');
         }
-        startPolling(result.external_id);
+        startPolling(verifiedInvite.external_id, verifiedInvite.status_token);
       } else {
         try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
-        setNotice(result.invitation_pending ? 'Ya existe una invitación. Estamos consultando el estado; si tienes abierto el registro de Field Motion, termínalo y BYP detectará la incorporación.' : 'Estamos verificando tu solicitud. Vuelve a comprobar el estado en unos segundos.');
-        startPolling(result.external_id);
+        setNotice(verifiedInvite.invitation_pending ? 'Ya existe una invitación. Estamos consultando el estado; si tienes abierto el registro de Field Motion, termínalo y BYP detectará la incorporación.' : 'Estamos verificando tu solicitud. Vuelve a comprobar el estado en unos segundos.');
+        startPolling(verifiedInvite.external_id, verifiedInvite.status_token);
       }
     } catch (e) {
       try { if (pendingPopup && !pendingPopup.closed) pendingPopup.close(); } catch { /* ignore */ }
@@ -191,15 +209,24 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
-  function startPolling(externalId?: string) {
+  async function resendVerificationCode() {
+    setError(''); setNotice(''); setBusy(true);
+    try {
+      const result = await api<{ verification_required?: boolean; message?: string }>(START_URL, { method: 'POST', body: JSON.stringify({ nombre, email, website }) });
+      if (result.verification_required) setNotice(result.message || 'Si puedes recibir correo en esa dirección, enviamos un nuevo código.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pudimos enviar otro código.');
+    } finally { setBusy(false); }
+  }
+
+  function startPolling(externalId?: string, tokenOverride?: string) {
     const id = externalId ?? invite?.external_id;
-    if (!id) return;
+    const token = tokenOverride ?? statusToken;
+    if (!id || !token) return;
     setPolling(true);
     window.clearInterval(pollRef.current);
-    // Field Motion status is polled through the MCP. A short interval lets BYP
-    // close a successfully completed popup promptly without inspecting its DOM.
-    pollRef.current = window.setInterval(() => void checkStatus(false, id), 7000);
-    window.setTimeout(() => void checkStatus(false, id), 250);
+    pollRef.current = window.setInterval(() => void checkStatus(false, id, token), 7000);
+    window.setTimeout(() => void checkStatus(false, id, token), 250);
   }
 
   const isRoster = invite?.en_roster === true;
@@ -210,10 +237,19 @@ export default function App() {
 
       {!invite ? <>
         <form onSubmit={submit} className="form">
-          <label>Nombre y apellido<input autoComplete="name" required minLength={2} maxLength={120} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre completo" /></label>
-          <label>Correo electrónico<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@correo.com" /></label>
+          <label>Nombre y apellido<input autoComplete="name" required minLength={2} maxLength={120} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre completo" disabled={verificationRequired} /></label>
+          <label>Correo electrónico<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nombre@correo.com" disabled={verificationRequired} /></label>
+          {notice && <p className="notice">{notice}</p>}
+          {verificationRequired && <>
+            <p className="notice">Revisa el correo que ingresaste e introduce el código de 6 dígitos para abrir tu invitación y consultar su estado.</p>
+            <label>Código de verificación<input type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" /></label>
+            <div className="verify-actions">
+              <button type="button" className="text-button" disabled={busy} onClick={() => void resendVerificationCode()}>Reenviar código</button>
+              <button type="button" className="text-button" disabled={busy} onClick={() => { setVerificationRequired(false); setVerificationCode(''); setNotice(''); setError(''); }}>Cambiar correo</button>
+            </div>
+          </>}
           <label className="trap" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
-          <button disabled={busy} className="primary">{busy ? 'Preparando invitación…' : 'Continuar con mi registro'}</button>
+          <button disabled={busy} className="primary">{busy ? (verificationRequired ? 'Verificando correo…' : 'Enviando código…') : verificationRequired ? 'Verificar y continuar' : 'Continuar con mi registro'}</button>
         </form>
       </> : <div className="status-panel" aria-live="polite">
         <div className={`status-icon ${isRoster ? 'success' : ''}`}>{isRoster ? '✓' : '1'}</div>
@@ -234,7 +270,7 @@ export default function App() {
           {polling && <p className="polling">Comprobación automática activa cada 7 segundos mientras esta página permanezca abierta.</p>}
         </>}
         {!isRoster && !invite.invite_url && <button className="secondary" onClick={() => void checkStatus()} disabled={checking}>{checking ? 'Actualizando…' : 'Actualizar estado de invitación'}</button>}
-        <button className="text-button" onClick={() => { window.clearInterval(pollRef.current); setInvite(null); setNotice(''); setError(''); }}>Volver al inicio</button>
+        <button className="text-button" onClick={() => { window.clearInterval(pollRef.current); setInvite(null); setStatusToken(''); setVerificationRequired(false); setVerificationCode(''); setNotice(''); setError(''); }}>Volver al inicio</button>
       </div>}
       {error && <p className="error" role="alert">{error}</p>}
     </section>

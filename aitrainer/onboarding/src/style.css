@@ -66,6 +66,9 @@ h1{font:800 clamp(26px,5vw,34px)/1.16 Manrope,sans-serif;letter-spacing:-.04em;m
 .primary:disabled,.secondary:disabled{opacity:.6;cursor:wait}
 .link-button{margin:18px 0 0}
 .secondary{border:1px solid #c3ccd9;background:#f2f5fa;color:#263144;margin-top:12px}
+.verify-actions{display:flex;justify-content:space-between;gap:12px;margin-top:-10px}
+.verify-actions .text-button{margin:0}
+.form input:disabled{background:#f2f5fa;color:#66728a}
 .privacy,.polling{font-size:12px;line-height:1.6;color:#66728a;text-align:center;margin:16px 0 0}
 .status-panel{text-align:center}
 .status-icon{
