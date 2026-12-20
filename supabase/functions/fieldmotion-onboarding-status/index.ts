@@ -31,9 +31,16 @@ function rowsFromMcp(data: any): Array<Record<string, unknown>> | null {
   return rows as Array<Record<string, unknown>> | null;
 }
 
-function invitedValueFromMcp(data: any, email: string, invitationId: string | null): unknown {
+function emailFromMcp(item: Record<string, unknown>): string {
+  return String(item.email ?? item.email_address ?? item.emailAddress ?? item.invitee_email ?? item.inviteeEmail ?? item.recipient_email ?? item.recipientEmail ?? "").trim().toLowerCase();
+}
+
+function invitedValueFromMcp(data: any, email: string, invitationId: string | null, responseFilteredToEmail = false): unknown {
   const topRows = rowsFromMcp(data);
-  const allowSingleUnidentified = topRows ? topRows.length === 1 : !!data && typeof data === "object";
+  // A single row without email is attributable when the MCP request itself was
+  // filtered by the exact email (or when the row is already matched by email).
+  // Preserve exact email/id matching whenever a response contains multiple rows.
+  const allowSingleUnidentified = topRows ? topRows.length === 1 : responseFilteredToEmail;
   const pending: unknown[] = topRows ? [...topRows] : data && typeof data === "object" ? [data] : [];
   const seen = new Set<object>();
   let singleUnidentified: unknown = undefined;
@@ -46,11 +53,11 @@ function invitedValueFromMcp(data: any, email: string, invitationId: string | nu
       continue;
     }
     const item = value as Record<string, unknown>;
-    const itemEmail = String(item.email ?? item.invitee_email ?? item.email_address ?? item.recipient_email ?? "").trim().toLowerCase();
+    const itemEmail = emailFromMcp(item);
     const itemId = String(item.id ?? item.invitation_id ?? item.invitationId ?? "");
     if (Object.prototype.hasOwnProperty.call(item, "invited")) {
       if ((itemEmail && itemEmail === email) || (invitationId && itemId === invitationId)) return item.invited;
-      if (allowSingleUnidentified && !itemEmail && !itemId && singleUnidentified === undefined) singleUnidentified = item.invited;
+      if (allowSingleUnidentified && !itemEmail && singleUnidentified === undefined) singleUnidentified = item.invited;
     }
     pending.push(...Object.values(item));
   }
@@ -117,20 +124,23 @@ Deno.serve(async (req) => {
     // email. Never infer roster membership from invitation state alone.
     const invitation = invitations.find((item) => {
       const id = String(item.id ?? item.invitation_id ?? item.invitationId ?? "");
-      const email = String(item.email ?? item.invitee_email ?? item.email_address ?? item.recipient_email ?? "").trim().toLowerCase();
+      const email = emailFromMcp(item);
       return (row.invitation_id && id === String(row.invitation_id)) || email === normalizedEmail;
     });
     // Exact normalized email only. Do not equate Gmail dots/+ aliases: Field Motion
     // account identity and explicit invitation acceptance must not be misattributed.
-    const member = members.find((m) => typeof m.email === "string" && m.email.trim().toLowerCase() === normalizedEmail);
+    const member = members.find((m) => emailFromMcp(m) === normalizedEmail);
     const memberStatus = String(member?.status ?? member?.state ?? "").trim().toLowerCase();
     const nestedInvitation = (member?.invitation ?? member?.invite ?? {}) as Record<string, unknown>;
     const invitationStatus = String(
       invitation?.status ?? invitation?.state ?? invitation?.invitation_status ?? invitation?.invite_status ?? invitation?.acceptance_status ?? invitation?.stage ??
       member?.invitation_status ?? member?.invite_status ?? nestedInvitation.status ?? nestedInvitation.state ?? ""
     ).trim().toLowerCase();
-    const invitedFromInvitation = invitationData ? invitedValueFromMcp(invitationData, normalizedEmail, row.invitation_id ?? null) : undefined;
-    const invitedFromMember = member ? invitedValueFromMcp(member, normalizedEmail, null) : undefined;
+    const invitedFromInvitation = invitationData ? invitedValueFromMcp(invitationData, normalizedEmail, row.invitation_id ?? null, true) : undefined;
+    // `member` is already matched by exact normalized email above, so fields
+    // nested under its Field Motion id are safe to read even if the nested
+    // response omits the email property.
+    const invitedFromMember = member ? invitedValueFromMcp(member, normalizedEmail, null, true) : undefined;
     const invited = invitedFromInvitation ?? invitedFromMember ?? invitation?.invited ?? member?.invited ?? nestedInvitation.invited ?? null;
     const inviteComplete = invited === 0 || (typeof invited === "string" && invited.trim() === "0");
     const onRoster = Boolean(member && (
@@ -150,7 +160,7 @@ Deno.serve(async (req) => {
       invite_url: row.invite_url ?? undefined,
       invited,
       invite_complete: inviteComplete,
-      invitation_lookup: invitedFromInvitation !== undefined ? "found" : invitationRead ? "no_invited_value" : "unavailable",
+      invitation_lookup: invited !== null && invited !== undefined ? "found" : invitationRead ? "no_invited_value" : "unavailable",
       invitation_status: invitationStatus || null,
       fieldmotion_status: memberStatus || null,
       checked_at: new Date().toISOString(),
