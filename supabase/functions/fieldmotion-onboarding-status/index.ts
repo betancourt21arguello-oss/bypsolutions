@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
       invite_url: row.invite_url ?? undefined,
       invited,
       invite_complete: inviteComplete,
-      invitation_lookup: invitedFromInvitation !== undefined ? "found" : invitationRead ? "no_invited_value" : "unavailable",
+      invitation_lookup: invited !== null && invited !== undefined ? "found" : invitationRead ? "no_invited_value" : "unavailable",
       invitation_status: invitationStatus || null,
       fieldmotion_status: memberStatus || null,
       checked_at: new Date().toISOString(),
