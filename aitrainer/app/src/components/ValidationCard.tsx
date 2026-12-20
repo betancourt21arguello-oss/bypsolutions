@@ -61,7 +61,7 @@ export function ValidationCard({ validation, minuteError }: ValidationCardProps)
       >
         <div>
           <p className="text-[11px] font-medium" style={{ color: "var(--text-3)" }}>
-            Minute aprob.
+            Horas aprobadas
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums" style={{ color: "var(--text)" }}>
             {validation.minute_ok ? formatHours(validation.minute_approved_hours) : "—"}
@@ -69,7 +69,7 @@ export function ValidationCard({ validation, minuteError }: ValidationCardProps)
         </div>
         <div className="border-x" style={{ borderColor: "var(--border)" }}>
           <p className="text-[11px] font-medium" style={{ color: "var(--text-3)" }}>
-            TTAI Supabase
+            Registros aprobados
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums" style={{ color: "var(--green)" }}>
             {formatHours(validation.ttai_approved_hours)}
@@ -99,8 +99,8 @@ export function ValidationCard({ validation, minuteError }: ValidationCardProps)
         className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]"
         style={{ color: "var(--text-3)" }}
       >
-        <span>Último sync TTAI: {formatVeDateTime(validation.last_synced_at)}</span>
-        {minuteError && <span style={{ color: "var(--amber)" }}>Minute: {minuteError}</span>}
+        <span>Última actualización: {formatVeDateTime(validation.last_synced_at)}</span>
+        {minuteError && <span style={{ color: "var(--amber)" }}>Actividad: {minuteError}</span>}
       </div>
     </section>
   );

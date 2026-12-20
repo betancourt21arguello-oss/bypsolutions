@@ -414,7 +414,7 @@ export default function App() {
                   <p className="mt-1 text-[11px]" style={{ color: "var(--text-3)" }}>
                     {data.minute.ok
                       ? `${minuteBucket?.sessions ?? 0} ses. · ${minuteBucket?.videos ?? 0} videos`
-                      : "Minute sin conexión"}
+                      : "Sin conexión"}
                   </p>
                 </article>
 
@@ -434,7 +434,7 @@ export default function App() {
                   <p className="mt-1 text-[11px] tabular-nums" style={{ color: "var(--text-3)" }}>
                     {effectivePeriod === "month" && data.finance.manual_hours > 0
                       ? `+${formatHours(data.finance.manual_hours)} manual = ${formatHours(data.finance.payable_hours)}`
-                      : `${ttaiBucket?.approved_sessions ?? 0} ses. en TTAI`}
+                      : `${ttaiBucket?.approved_sessions ?? 0} sesiones registradas`}
                   </p>
                 </article>
 
@@ -453,8 +453,8 @@ export default function App() {
                   </p>
                   <p className="mt-1 text-[11px]" style={{ color: "var(--text-3)" }}>
                     {data.minute.ok
-                      ? `${minuteBucket?.rejected_sessions ?? 0} ses. en Minute`
-                      : "Requiere Minute"}
+                      ? `${minuteBucket?.rejected_sessions ?? 0} sesiones`
+                      : "Sin datos disponibles"}
                   </p>
                 </article>
 
@@ -484,7 +484,7 @@ export default function App() {
               <ActivityChart
                 points={data.minute.daily_history}
                 isCurrentMonth={data.is_current_month}
-                sourceLabel={data.minute.ok ? "Minute" : "TTAI"}
+                sourceLabel="Actividad"
               />
 
               {/* Desglose de ingresos */}

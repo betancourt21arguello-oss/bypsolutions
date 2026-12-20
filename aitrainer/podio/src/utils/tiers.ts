@@ -1,6 +1,9 @@
 import { EquipoMember, MemberTier } from "../types";
 import { normalizarNombre } from "./racha";
 import { getMetaT2Horas, getT2Cortes } from "./tarifas";
+import { esTier2Forzado, getEmailsAdicionales } from "./rosterAliases.js";
+
+export { esTier2Forzado, getEmailsAdicionales };
 
 /**
  * Metadatos de cada tier.
@@ -97,125 +100,9 @@ export function mergeTierMembers(members: EquipoMember[]): EquipoMember[] {
 
 export { normalizarEmailAlias } from "./fuentesHoras";
 
-/**
- * Personas que ya son Tier 2 en BD pero cuya fila puede no llegar marcada como
- * tier 2 desde RPC (o cuyo match por email/nombre falla). Se fuerza el badge y
- * la lógica de tarifa Tier 2 por nombre normalizado.
- */
-export function esTier2Forzado(nombre: string): boolean {
-  const n = normalizarNombre(nombre);
-  return (
-    n.includes("florimelda") ||
-    (n.includes("luis") && n.includes("diaz")) ||
-    n.includes("fihama") ||
-    (n.includes("maria") && n.includes("villegas")) ||
-    (n.includes("dennych") && n.includes("pino")) ||
-    (n.includes("liliana") && n.includes("castro")) ||
-    // Oscar David Flores Henriquez: Tier 2 en TTAI (oscarconfut@hotmail.com),
-    // sus horas aprobadas de la API no se reflejaban porque se le trataba como
-    // Tier 1 y solo se sumaban las de equipo_empowerlink (8.5h en vez de 11.21h).
-    (n.includes("oscar") && n.includes("flores") && n.includes("henriquez")) ||
-    (n.includes("yoscary") && n.includes("mata")) ||
-    (n.includes("tayron") && n.includes("alvarez") && n.includes("mata")) ||
-    // Maite Lorena Chacon Macias: Tier 2 en BD (tiene email en equipo_tier2),
-    // el match por nombre falla porque tier 1 = "Maite Lorena Chacon Macias"
-    // y tier 2 = "Maite chacon". Forzar tier 2 para que prevalezca la paga Tier 2.
-    (n.includes("maite") && n.includes("chacon") && (n.includes("lorena") || n.includes("macias"))) ||
-    // Wendy Samantha Lovera Hernandez: Tier 2 asignado en BD.
-    (n.includes("wendy") && n.includes("lovera") && n.includes("hernandez")) ||
-    // Miranda Maria Camacho Ochoa: Tier 2 asignado en BD.
-    (n.includes("miranda") && n.includes("camacho") && n.includes("ochoa")) ||
-     // Yannelys Yamali Montilla: Tier 2 asignado en BD. Unificada bajo
-     // montillayannelys57@gmail.com y montillayannelys57+yamali@gmail.com.
-     (n.includes("yannelys") && n.includes("yamali") && n.includes("montilla")) ||
-     // Francis Esther Leo Rodríguez: Tier 2, 17.4h aprobadas en TTAI, correos
-     // francisleor@gmail.com, francisleor@hotmail.com y stefanycontrerasal@gmail.com
-     (n.includes("francis") && n.includes("leo") && n.includes("rodriguez"))
-   );
- }
 
-/**
- * Emails adicionales (además del email del roster en Supabase) que deben
- * contribuir con datos del API de TTAI a esta misma ficha del podio.
- * Usado cuando un agente tiene varios correos en TTAI que apuntan a una
- * sola persona del podio.
- *
- * IMPORTANTE: App.tsx descarta cualquier correo de esta lista que ya sea el
- * email principal de otra ficha (o que otro alias haya reclamado). Un correo
- * solo puede alimentar a UN miembro; si no, sus horas se pagarían dos veces.
- */
-export function getEmailsAdicionales(nombre: string): string[] {
-  const n = normalizarNombre(nombre);
-  if (
-    n.includes("tayron") &&
-    n.includes("alvarez") &&
-    n.includes("mata")
-  ) {
-    return [
-      "alvareztayron99@gmail.com",
-      "yoscarymata09@gmail.com",
-      "yroscamata9@gmail.com",
-      "yroalayos42@gmail.com",
-      "matamata1313y@gmail.com",
-      "matayoscary9@gmail.com",
-      "alanysalvarez2106@gmail.com",
-      "bmata0642@gmail.com",
-      "tayrongaboalvarez@gmail.com",
-    ];
-  }
-  // Oscar David Flores Henriquez: su fila de equipo_empowerlink no tiene email
-  // y no paso por el formulario /registro, asi que no existe en equipo_tier2.
-  // Sin este alias, attachTtapiFromData no encuentra su correo de TTAI y sus
-  // 2.71h aceptadas (oscarconfut@hotmail.com) no se suman al total Tier 2.
-  if (n.includes("florimelda")) {
-    return [
-      "florisanchz+sanchez@gmail.com",
-      "florisanchz@gmail.com",
-    ];
-  }
-  if (
-    n.includes("oliver") &&
-    n.includes("rojas") &&
-    n.includes("perez")
-  ) {
-    return [
-      "oliverrojas1395+javier@gmail.com",
-      "tamboressoncaribedecagua@gmail.com",
-      "oliverrojas1395@gmail.com",
-    ];
-  }
-  if (
-    n.includes("oscar") &&
-    n.includes("flores") &&
-    n.includes("henriquez")
-  ) {
-    return [
-      "oscarconfut@hotmail.com",
-      "oscarfloreshenriquez9@gmail.com",
-      "oscardavidhenriquez@gmail.com",
-    ];
-  }
-  if (n.includes("nicole") && n.includes("rodriguez")) {
-    return [
-      "nicole.aroba.2008@gmail.com",
-      "nicole.elisa2125@gmail.com",
-    ];
-  }
-  if (n.includes("yannelys") && n.includes("yamali") && n.includes("montilla")) {
-    return [
-      "montillayannelys57+yamali@gmail.com",
-      "montillayannelys57@gmail.com",
-    ];
-  }
-  if (n.includes("francis") && n.includes("leo") && n.includes("rodriguez")) {
-    return [
-      "stefanycontrerasal@gmail.com",
-      "francisleor@gmail.com",
-      "francisleor@hotmail.com",
-    ];
-  }
-  return [];
-}
+
+
 
 /**
  * Pareja de tokens que identifica a la misma persona entre el nombre completo

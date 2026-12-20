@@ -1,0 +1,12 @@
+import type { PagoInfo, MemberTier } from "../types";
+export const TARIFA_BASE: number;
+export const TARIFA_RACHA: number;
+export const TARIFA_EXCEDENTE: number;
+export const TARIFA_CAMBIO_MES: string;
+export const META_MENSUAL_HORAS: number;
+export const META_T2_HORAS: number;
+export function getTarifaExcedente(periodo?: string | null): number;
+export function getTarifaTier2(horas: number, periodo?: string | null): number;
+export function getMetaT2Horas(periodo?: string | null): number;
+export function getT2Nivel(horas: number, periodo?: string | null): number;
+export function calcPagoCompartido(horasMes: number, enRacha?: boolean, tier?: MemberTier, periodo?: string | null): PagoInfo;

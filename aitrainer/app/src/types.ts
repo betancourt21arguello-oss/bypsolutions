@@ -153,6 +153,7 @@ export interface DashboardData {
     manual_amount_usd: number;
     payable_hours: number;
     total_usd: number;
+    payout_status?: "standard" | "podio" | "podio_unavailable";
     breakdown: BreakdownLine[];
     manual_items: BreakdownLine[];
   };

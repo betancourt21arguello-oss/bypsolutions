@@ -23,6 +23,27 @@ CREATE INDEX IF NOT EXISTS idx_recruits_minute_email_norm
   ON public.recruits (lower(btrim(minute_email)))
   WHERE NULLIF(btrim(minute_email), '') IS NOT NULL;
 
+-- Normalizar vínculos históricos antes de hacer los upserts idempotentes por
+-- email. Conserva la fila más reciente si hay duplicados con distinta casing.
+WITH ranked_aliases AS (
+  SELECT ctid,
+         row_number() OVER (
+           PARTITION BY lower(btrim(minute_email))
+           ORDER BY created_at DESC NULLS LAST, minute_email ASC
+         ) AS row_num
+  FROM public.eod_agent_aliases
+)
+DELETE FROM public.eod_agent_aliases a
+USING ranked_aliases d
+WHERE a.ctid = d.ctid AND d.row_num > 1;
+
+UPDATE public.eod_agent_aliases
+SET minute_email = lower(btrim(minute_email))
+WHERE minute_email IS DISTINCT FROM lower(btrim(minute_email));
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_eod_agent_aliases_minute_email_ci
+  ON public.eod_agent_aliases (lower(btrim(minute_email)));
+
 -- Snapshots mínimos de sesiones Minute para que @app pueda listar actividad
 -- EmpowerLink incluso si una carga posterior a Minute falla. No se guardan
 -- contraseñas, tokens ni el payload bruto de sesiones/videos.
