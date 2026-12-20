@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { DashboardSection, RecruiterDashboard } from '../App';
 import FinanzasPanel from './FinanzasPanel';
+import { RosterPanel } from './RosterPanel';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { normalizarNombre } from '../lib/racha';
 
@@ -38,12 +39,13 @@ interface Recruiter {
  *  · Finanzas: nómina del mes — agentes (motor del podio), supervisores
  *    (idéntico a su portal) y empresas (horas válidas × $3).
  */
-export type AdminTab = 'agentes' | 'vercomo' | 'finanzas';
+export type AdminTab = 'agentes' | 'vercomo' | 'finanzas' | 'roster';
 
 const SUBTITULO_TAB: Record<AdminTab, string> = {
   agentes: 'Agentes activos: tier y bonos en dinero',
   vercomo: 'Ver el portal como un reclutador o supervisor',
   finanzas: 'Nómina del mes: agentes, supervisores y empresas',
+  roster: 'Identidades, correos y vínculo manual con Podio',
 };
 
 export function AdminDashboard({
@@ -76,7 +78,7 @@ export function AdminDashboard({
           </div>
           {/* El menú es el sidebar izquierdo: aquí solo queda el tab activo. */}
           <span className="rounded-full bg-rose-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-rose-700">
-            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : 'Finanzas'}
+            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : tab === 'finanzas' ? 'Finanzas' : 'Roster'}
           </span>
         </div>
       </header>
@@ -86,6 +88,7 @@ export function AdminDashboard({
         <VerComoPanel onBack={onBack} theme={theme} toggleTheme={toggleTheme} />
       )}
       {tab === 'finanzas' && <FinanzasPanel />}
+      {tab === 'roster' && <RosterPanel />}
     </div>
   );
 }

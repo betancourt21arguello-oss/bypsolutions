@@ -121,14 +121,34 @@ async function fetchPodioRoster(cfg) {
   const res = await safeSb(cfg, "rpc/get_podio_equipo", { method: "POST", body: {} });
   if (res.error) return [];
   const data = res.data;
+  let rows = [];
   if (Array.isArray(data)) {
     if (data.length > 0 && data[0] && Array.isArray(data[0].get_podio_equipo)) {
-      return data[0].get_podio_equipo;
+      rows = data[0].get_podio_equipo;
+    } else {
+      rows = data;
     }
-    return data;
+  } else if (data && Array.isArray(data.get_podio_equipo)) {
+    rows = data.get_podio_equipo;
   }
-  if (data && Array.isArray(data.get_podio_equipo)) return data.get_podio_equipo;
-  return [];
+
+  // Agentes de TTAI/FieldMotion que no están en el roster EmpowerLink/Tier 2.
+  // El RPC solo devuelve vínculos por email exacto o alias explícito.
+  const external = await safeSb(cfg, 'rpc/get_podio_external_roster', {
+    method: 'POST',
+    body: {},
+    reserve: 1,
+  });
+  const extra = Array.isArray(external.data) ? external.data : [];
+  return rows.concat(extra.map((row) => ({
+    nombre: row.nombre,
+    email: row.email || (Array.isArray(row.emails) ? row.emails[0] : null),
+    emails: Array.isArray(row.emails) ? row.emails : row.email ? [row.email] : [],
+    tier: 2,
+    miembro_key: 'external:' + String(row.email || row.nombre || ''),
+    horas_aprobadas: '0',
+    no_aprobadas: '0',
+  })));
 }
 
 /** Cuentas Tier 2 vinculadas: email -> nombre canonico del agente en Podio. */
@@ -230,7 +250,7 @@ function mergePodioRoster(rows) {
     const miembro = {
       ...row,
       tier: esT2 ? 2 : Number(row.tier) === 2 ? 2 : 1,
-      emails: row.email ? [row.email] : [],
+      emails: Array.from(new Set([...(Array.isArray(row.emails) ? row.emails : []), row.email].filter(Boolean))),
       tier1_horas: esT2 ? null : agregadaPorLinks ? null : row.horas_aprobadas ?? null,
       tier1_prev: esT2 ? null : row.prev_month ?? null,
       tier2_horas: esT2 ? row.horas_aprobadas ?? null : agregadaPorLinks ? row.tier2_horas_aprobadas : null,

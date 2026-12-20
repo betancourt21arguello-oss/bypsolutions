@@ -11,6 +11,7 @@ import {
 } from "./types";
 import {
   fetchMembersFromSupabase,
+  fetchExternalPodioRoster,
   fetchRecruitsFromSupabase,
   fetchDailyPodio,
   fetchPodioMes,
@@ -235,6 +236,7 @@ export default function App() {
 
       const [
         liveMembers,
+        externalRoster,
         liveRecruits,
         dailyRows,
         mesRows,
@@ -256,6 +258,7 @@ export default function App() {
         tierMesRows,
       ] = await Promise.all([
         fetchMembersFromSupabase(),
+        fetchExternalPodioRoster(),
         recruitsPromise,
         fetchDailyPodio(mesOverride() ? 180 : undefined),
         fetchPodioMes(mesAct),
@@ -306,7 +309,19 @@ export default function App() {
       // Une Tier 1 y Tier 2 en UNA ficha por persona: si alguien aparece en
       // ambos, se conserva el historial/racha Tier 1 pero prevalece el badge
       // Tier 2 y la paga se calcula con las horas de equipo_tier2.
-      const unified = mergeTierMembers(liveMembers);
+      const externalMembers: EquipoMember[] = externalRoster.map((row) => ({
+        nombre: row.nombre,
+        email: row.email,
+        emails: row.emails,
+        horas_aprobadas: "0",
+        no_aprobadas: "0",
+        supervisor: null,
+        flag: null,
+        tier: 2,
+        tierBase: 2,
+        miembro_key: `external:${normalizarNombre(row.nombre)}`,
+      }));
+      const unified = mergeTierMembers([...liveMembers, ...externalMembers]);
       // Deduplicar por nombre normalizado/email para fusionar alias en la BD
       // (ej. "Maite chacon" + "Maite Lorena Chacon Macias" → una sola ficha).
       const deduplicated = deduplicateMembers(unified);

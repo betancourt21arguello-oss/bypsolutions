@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const db = new PGlite();
+try {
+  await db.exec(`
+    CREATE ROLE anon;
+    CREATE ROLE authenticated;
+    CREATE ROLE service_role;
+    CREATE SCHEMA auth;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+      $$ SELECT NULLIF(current_setting('app.current_user_id', true), '')::uuid $$;
+    CREATE TABLE public.recruiters(id uuid PRIMARY KEY, role text);
+    CREATE TABLE public.roster_test_current(nombre text, email text, emails text[]);
+    CREATE FUNCTION public.get_podio_equipo()
+      RETURNS TABLE(nombre text, email text, emails text[])
+      LANGUAGE sql STABLE AS $$ SELECT nombre,email,emails FROM public.roster_test_current $$;
+    CREATE TABLE public.equipo_empowerlink(id uuid, nombre text, email text, correo_institucional text, updated_at timestamptz);
+    CREATE TABLE public.equipo_ttai(id bigint, email text, nombre text, synced_at timestamptz, fecha date);
+    CREATE TABLE public.ttai_contributors(email text PRIMARY KEY, nombre text, synced_at timestamptz);
+    CREATE TABLE public.equipo_fieldmotion(id bigint, email text, nombre text, synced_at timestamptz, fecha date);
+    CREATE TABLE public.onboarding_fieldmotion(id uuid, external_id text, email text, nombre text, estado text, updated_at timestamptz);
+    CREATE TABLE public.contributor_fieldmotion(id uuid, nombre text, email text, updated_at timestamptz);
+    CREATE TABLE public.recruits(id uuid, email text, minute_email text, full_name text, updated_at timestamptz);
+    CREATE TABLE public.minute_credenciales(email_minute text, agente_nombre text, updated_at timestamptz);
+    CREATE TABLE public.eod_minute_residencial(email_minute text, agente_nombre text, updated_at timestamptz);
+    CREATE TABLE public.rooster_interno(email text, nombre text);
+    CREATE TABLE public.eod_agent_aliases(
+      minute_email text PRIMARY KEY, podio_agent text NOT NULL, note text,
+      created_at timestamptz NOT NULL DEFAULT now(), empresa text, telefono text
+    );
+  `);
+
+  await db.exec(fs.readFileSync('supabase/migrations/20261220143927_roster_general.sql', 'utf8'));
+  await db.exec(`
+    INSERT INTO public.roster_test_current VALUES
+      ('Empowerlink Member', 'empowerlink@example.com', ARRAY['minute-existing@example.com']);
+    INSERT INTO public.equipo_ttai VALUES
+      (1, 'new-agent@gmail.com', 'TTAI Name', now(), DATE '2026-12-19');
+    INSERT INTO public.ttai_contributors VALUES
+      ('new-ttai-roster@example.com', 'TTAI Roster Only', now());
+    INSERT INTO public.equipo_fieldmotion VALUES
+      (1, 'new-agent-fm@gmail.com', 'FM Display Name', now(), DATE '2026-12-19'),
+      (2, 'lookalike@example.com', 'Empowerlink Member', now(), DATE '2026-12-19');
+    INSERT INTO public.onboarding_fieldmotion VALUES
+      ('00000000-0000-0000-0000-000000000201', 'fm-1', 'fm-onboarding@example.com', 'FM Onboarding', 'invitado', now());
+    INSERT INTO public.contributor_fieldmotion VALUES
+      ('00000000-0000-0000-0000-000000000202', 'FM Contributor', 'fm-contributor@example.com', now());
+    INSERT INTO public.equipo_ttai VALUES
+      (2, 'same-name@example.com', 'FM Display Name', now(), DATE '2026-12-19');
+    INSERT INTO public.eod_agent_aliases(minute_email,podio_agent,empresa,telefono)
+      VALUES ('new-agent@gmail.com','Canonical External','Org A','555-0100'),
+             ('new-agent-fm@gmail.com','Canonical External',NULL,NULL),
+             ('minute-existing@example.com','Empowerlink Member',NULL,NULL);
+    INSERT INTO public.recruits(id,email,full_name,updated_at)
+      VALUES ('00000000-0000-0000-0000-000000000101','new-recruit@example.com','Recruit Candidate',now());
+    INSERT INTO public.recruiters(id,role)
+      VALUES ('00000000-0000-0000-0000-000000000001','admin');
+  `);
+
+  const external = await db.query('SELECT * FROM public.get_podio_external_roster()');
+  assert.equal(external.rows.length, 4, 'only explicit aliases collapse; TTAI roster-only accounts are included and identical names stay separate');
+  assert.ok(external.rows.some((row) => row.email === 'new-ttai-roster@example.com'), 'the dedicated TTAI contributor roster is ingested');
+  assert.ok(!external.rows.some((row) => ['fm-onboarding@example.com', 'fm-contributor@example.com'].includes(row.email)), 'private FieldMotion onboarding/contact records are not exposed by the public Podio roster RPC');
+  const linked = external.rows.find((row) => row.nombre === 'Canonical External');
+  assert.ok(linked, 'the manually mapped alias is canonicalized');
+  assert.deepEqual(linked.emails.sort(), ['new-agent-fm@gmail.com', 'new-agent@gmail.com']);
+  assert.ok(external.rows.some((row) => row.nombre.includes('[pendiente de vínculo') && row.email === 'lookalike@example.com'), 'matching display name alone must not merge an external account into EmpowerLink');
+  assert.ok(external.rows.some((row) => row.nombre.includes('[pendiente de vínculo') && row.email === 'same-name@example.com'), 'same-name emails stay as separate pending identities');
+
+  const view = await db.query("SELECT source,email,podio_agent FROM public.roster_general WHERE email='new-agent@gmail.com'");
+  assert.ok(view.rows.some((row) => row.source === 'ttai' && row.podio_agent === 'Canonical External'));
+
+  await assert.rejects(
+    db.query("SELECT * FROM public.get_roster_general(NULL)"),
+    /Solo un administrador/,
+    'unauthenticated roster reads should be denied',
+  );
+  await db.query("SELECT set_config('app.current_user_id','00000000-0000-0000-0000-000000000001',false)");
+  const adminRows = await db.query("SELECT * FROM public.get_roster_general('new-recruit@example.com')");
+  assert.ok(adminRows.rows.some((row) => row.source === 'recruits'));
+  const privateAdminRows = await db.query("SELECT * FROM public.get_roster_general('fm-onboarding@example.com')");
+  assert.ok(privateAdminRows.rows.some((row) => row.source === 'fieldmotion_roster'), 'admin-only roster includes FieldMotion onboarding records');
+  const privateContactRows = await db.query("SELECT * FROM public.get_roster_general('fm-contributor@example.com')");
+  assert.ok(privateContactRows.rows.some((row) => row.source === 'fieldmotion_invite'), 'admin-only roster includes FieldMotion contributor invite contacts');
+
+  await db.query(`SELECT * FROM public.roster_upsert_minute_alias(
+    'new-agent@gmail.com','Canonical Updated',NULL,NULL,NULL
+  )`);
+  const preserved = await db.query("SELECT podio_agent,empresa,telefono FROM public.eod_agent_aliases WHERE minute_email='new-agent@gmail.com'");
+  assert.deepEqual(preserved.rows[0], { podio_agent: 'Canonical Updated', empresa: 'Org A', telefono: '555-0100' });
+
+  await db.query(`SELECT public.minute_app_sessions_sync('worker@example.com', $1::jsonb)`, [JSON.stringify([
+    { id: 'minute-1', recorded_at: '2026-12-19T18:00:00Z', recorded_date: '2026-12-19', task: 'Safe session', workplace: 'Org', organization: 'EmpowerLink', duration_seconds: 3600, videos: 2, status: 'approved', raw: { token: 'never stored' } },
+  ])]);
+  const cached = await db.query("SELECT * FROM public.minute_app_sessions_read('worker@example.com','2026-12')");
+  assert.equal(cached.rows.length, 1);
+  assert.equal(cached.rows[0].task, 'Safe session');
+  assert.equal(cached.rows[0].status, 'approved');
+  assert.equal(Object.hasOwn(cached.rows[0], 'raw'), false);
+  const isolated = await db.query("SELECT * FROM public.minute_app_sessions_read('other@example.com','2026-12')");
+  assert.equal(isolated.rows.length, 0, 'session history is scoped to the authenticated Minute email');
+  console.log('PASS: live roster, explicit identity matching, admin-only editing, and private session snapshot persistence.');
+} finally {
+  await db.close();
+}

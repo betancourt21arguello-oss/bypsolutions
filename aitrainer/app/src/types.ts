@@ -26,6 +26,17 @@ export interface DailyPoint {
   sessions: number;
 }
 
+export interface MinuteSession {
+  id: string;
+  recorded_at: string | null;
+  task: string;
+  workplace: string;
+  duration_seconds: number;
+  videos: number;
+  status: 'approved' | 'pending' | 'rejected';
+  synced_at?: string | null;
+}
+
 export interface TtaiSession {
   id: string;
   recorded_date: string | null;
@@ -98,6 +109,9 @@ export interface DashboardData {
     week: MinuteBucket | null;
     day: MinuteBucket | null;
     daily_history: DailyPoint[];
+    sessions: MinuteSession[];
+    sessions_source?: 'live' | 'cached' | 'none';
+    sessions_truncated?: boolean;
   };
   ttai: {
     ok: boolean;
