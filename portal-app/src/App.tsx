@@ -156,9 +156,14 @@ interface AdminNavItem {
 
 const ADMIN_NAV: AdminNavItem[] = [
   { id: 'agentes', label: 'Agentes', icon: Users },
+  { id: 'roster', label: 'Roster', icon: Link2 },
   { id: 'vercomo', label: 'Ver como', icon: Eye },
   { id: 'finanzas', label: 'Finanzas', icon: Wallet },
 ];
+
+function getAdminNavItems(role: 'supervisor' | 'reclutador' | 'admin' | null): AdminNavItem[] {
+  return role === 'admin' ? ADMIN_NAV : ADMIN_NAV.filter((item) => item.id !== 'roster');
+}
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
 // "formulario-aitrainer" tiene columnas distintas a aileads, por eso su propio tipo.
@@ -969,7 +974,7 @@ export default function App() {
               </button>
             </div>
           <nav className="nav flex-1 overflow-y-auto">
-            {(section === 'admin' ? ADMIN_NAV : getNavItems(role)).map((item) => {
+            {(section === 'admin' ? getAdminNavItems(role) : getNavItems(role)).map((item) => {
               const Icon = item.icon;
               // En /admin el menú es SOLO de admin: la pestaña activa es adminTab.
               const activo =
@@ -1062,7 +1067,7 @@ export default function App() {
           </main>
 
 <nav className="bottom-nav lg:hidden">
-            {(section === 'admin' ? ADMIN_NAV : getNavItems(role)).map((item) => {
+            {(section === 'admin' ? getAdminNavItems(role) : getNavItems(role)).map((item) => {
               const Icon = item.icon;
               const activo =
                 section === 'admin' ? adminTab === item.id : section === item.id;
