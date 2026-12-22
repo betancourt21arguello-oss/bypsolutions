@@ -164,8 +164,10 @@ html[data-theme="light"] .aurora::after { opacity: .16; }
   to { transform: translateY(0); }
 }
 
+/* Sin "forwards": el transform final dejaria a la seccion como contenedor de
+   sus dialogos position:fixed, que quedarian fuera de la pantalla. */
 .animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+  animation: fadeIn 0.4s ease-out;
 }
 
 @keyframes gradientShift {
