@@ -69,3 +69,10 @@ entrypoint = "./functions/fieldmotion-onboarding-status/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/contributor-fieldmotion-lookup/index.ts"
+
+[functions.envios-notificar]
+enabled = true
+# Sin JWT: la dispara un trigger con pg_net, no usa nada de la peticion (solo
+# vacia la cola de avisos) y el destinatario es fijo.
+verify_jwt = false
+entrypoint = "./functions/envios-notificar/index.ts"

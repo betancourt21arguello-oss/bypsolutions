@@ -64,6 +64,7 @@ import {
   Copy,
   Eye,
   Wallet,
+  Truck,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -107,6 +108,8 @@ import {
 } from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
 import OnboardingSection from './components/Onboarding/OnboardingSection';
+import EnviosSection from './components/Envios/EnviosSection';
+import { usePendientesEnvios } from './lib/envios';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
@@ -120,7 +123,7 @@ const APP_VERSION = '3.9';
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
 console.log(`app version ${APP_VERSION}`);
 
-type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'onboarding' | 'admin';
+type Section = 'dashboard' | 'pool' | 'leaderboard' | 'global' | 'materials' | 'informediario' | 'onboarding' | 'envios' | 'admin';
 
 interface NavItem {
   id: Section;
@@ -132,6 +135,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'pool', label: 'Pool', icon: Users },
   { id: 'global', label: 'Global', icon: Globe },
+  { id: 'envios', label: 'Envíos', icon: Truck },
   { id: 'materials', label: 'Materiales', icon: FileText },
   { id: 'informediario', label: 'Informe', icon: FileText },
 ];
@@ -141,6 +145,13 @@ const NAV_ITEMS: NavItem[] = [
 // funcionando por compatibilidad (seccion onboarding mas abajo).
 function getNavItems(_role: 'supervisor' | 'reclutador' | 'admin' | null): NavItem[] {
   return [...NAV_ITEMS];
+}
+
+/** Subrutas que abren una sección (cada una necesita su index.html, ver Vite). */
+function seccionDeLaRuta(): Section | null {
+  // La base es /portal-app/, así que /portal-app/envios -> envios
+  const ruta = /^\/portal-app\/(admin|onboarding|envios)\/?$/.exec(window.location.pathname);
+  return ruta ? (ruta[1] as Section) : null;
 }
 
 /**
@@ -886,18 +897,15 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
-  // Permitir acceso directo a /admin vía URL
+  // Permitir acceso directo a /admin, /onboarding o /envios vía URL
   useEffect(() => {
-    const path = window.location.pathname;
-    // La base es /portal-app/, así que /portal-app/admin -> /admin
-    if (path === '/portal-app/admin' || path === '/portal-app/admin/') {
-      setSection('admin');
-      setAdminTab('agentes');
-    }
-    if (path === '/portal-app/onboarding' || path === '/portal-app/onboarding/') {
-      setSection('onboarding');
-    }
+    const destino = seccionDeLaRuta();
+    if (destino) setSection(destino);
+    if (destino === 'admin') setAdminTab('agentes');
   }, []);
+
+  // Contador de envíos pendientes en el menú.
+  const enviosPendientes = usePendientesEnvios(!!isAuthenticated && (role === 'supervisor' || role === 'admin'));
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
@@ -907,7 +915,7 @@ export default function App() {
     setLoginError('');
     try {
       await login(email, password);
-      setSection('dashboard');
+      setSection(seccionDeLaRuta() ?? 'dashboard');
     } catch (err: any) {
       setLoginError(err.message || 'Error de inicio de sesión');
       throw err;
@@ -987,12 +995,17 @@ export default function App() {
                       ? setAdminTab(item.id as AdminTab)
                       : setSection(item.id as Section)
                   }
-                  className={`w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
+                  className={`relative w-full flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-3 px-4'} py-3 rounded-xl text-sm font-medium transition-colors ${
                     activo ? 'on' : ''
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                   {!sidebarCollapsed && <span>{item.label}</span>}
+                  {item.id === 'envios' && enviosPendientes > 0 && (
+                    <span className={`nav-badge ${sidebarCollapsed ? 'nav-badge-corner' : 'ml-auto'}`} aria-label={`${enviosPendientes} pendientes`}>
+                      {enviosPendientes}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1046,14 +1059,15 @@ export default function App() {
             </header>
 
             <div className="max-w-5xl mx-auto px-4 py-6">
-              {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} />}
+              {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} onOpenEnvios={() => setSection('envios')} />}
+              {section === 'envios' && (role === 'supervisor' || role === 'admin') && <EnviosSection esAdmin={role === 'admin'} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
               {section === 'global' && (role === 'supervisor' || role === 'admin') && <GlobalSection user={user} />}
               {section === 'materials' && <MaterialsSection />}
               {section === 'informediario' && <InformeDiarioWrapper />}
               {section === 'onboarding' && (role === 'supervisor' || role === 'admin') && (
-                <OnboardingSection supervisorId={user.id} />
+                <OnboardingSection supervisorId={user.id} onVerEnvios={() => setSection('envios')} />
               )}
               {section === 'admin' && (role === 'supervisor' || role === 'admin') && (
                 <AdminDashboard
@@ -1079,10 +1093,15 @@ export default function App() {
                       ? setAdminTab(item.id as AdminTab)
                       : setSection(item.id as Section)
                   }
-                  className={`${activo ? 'on' : ''}`}
+                  className={`relative ${activo ? 'on' : ''}`}
                 >
                   <Icon className="w-5 w-5" />
                   <span className="text-[11px]">{item.label}</span>
+                  {item.id === 'envios' && enviosPendientes > 0 && (
+                    <span className="nav-badge nav-badge-corner" aria-label={`${enviosPendientes} pendientes`}>
+                      {enviosPendientes}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -1385,6 +1404,7 @@ interface DashboardProps {
   role: 'supervisor' | 'reclutador' | 'admin' | null;
   onOpenLeaderboard: () => void;
   onOpenInformeDiario?: () => void;
+  onOpenEnvios?: () => void;
 }
 
 function EquipoPreview({
@@ -2218,7 +2238,7 @@ function getTimeAgo(dateString: string | null): string {
   return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
-export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario }: DashboardProps) {
+export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario, onOpenEnvios }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
@@ -3199,7 +3219,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       )}
 
       {(role === 'supervisor' || role === 'admin') && (
-        <OnboardingSection supervisorId={user.id} />
+        <OnboardingSection supervisorId={user.id} onVerEnvios={onOpenEnvios} />
       )}
 
       <EquipoPreview

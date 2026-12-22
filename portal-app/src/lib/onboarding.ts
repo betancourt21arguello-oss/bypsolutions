@@ -105,11 +105,24 @@ export interface OnboardingActionResult {
   error?: string;
 }
 
+/** Datos de entrega que confirma el supervisor (se guardan en el envío). */
+export interface DatosEnvio {
+  nombre: string;
+  cedula: string;
+  telefono: string;
+  direccion: string;
+  estado: string;
+  municipio: string;
+  parroquia: string;
+  oficina_zoom: string;
+}
+
 /** Registra la decision de headmount del supervisor. */
 export async function decidirHeadmount(
   recruitId: string,
   decision: HeadmountDecision,
-  shippingMode: ShippingMode | null = null
+  shippingMode: ShippingMode | null = null,
+  envio?: DatosEnvio
 ): Promise<OnboardingActionResult> {
   if (!supabase) return { ok: false, error: 'Supabase no esta configurado' };
 
@@ -117,6 +130,7 @@ export async function decidirHeadmount(
     p_recruit_id: recruitId,
     p_decision: decision,
     p_shipping_mode: shippingMode,
+    ...(envio ? { p_envio: envio } : {}),
   });
 
   if (error) {
