@@ -98,9 +98,10 @@
 .onboarding-field { display: grid; gap: 5px; min-width: 0; }
 .onboarding-field.wide { grid-column: 1 / -1; }
 .onboarding-field > span { color: var(--text-2); font-size: 11px; font-weight: 650; }
-.onboarding-field input { width: 100%; min-width: 0; height: 42px; padding: 0 11px; color: var(--text); font-size: 13px; border: 1px solid var(--border-strong); border-radius: 11px; outline: 0; background: var(--surface); }
+.onboarding-field input,.onboarding-field select { width: 100%; min-width: 0; height: 42px; padding: 0 11px; color: var(--text); font-size: 13px; border: 1px solid var(--border-strong); border-radius: 11px; outline: 0; background: var(--surface); }
+.onboarding-field select option { color: var(--text); background: var(--bg-2); }
 .onboarding-field input::placeholder { color: var(--text-3); opacity: .85; }
-.onboarding-field input:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,.15); }
+.onboarding-field input:focus,.onboarding-field select:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,.15); }
 .onboarding-form-error { display: flex; align-items: flex-start; gap: 7px; margin-top: 12px; padding: 10px 11px; color: #fb7185; font-size: 12px; line-height: 1.45; border: 1px solid rgba(244,63,94,.24); border-radius: 11px; background: rgba(244,63,94,.08); }
 .onboarding-form-error svg { margin-top: 1px; flex: 0 0 auto; }
 .onboarding-primary-button,.onboarding-whatsapp-button,.onboarding-danger-button,.onboarding-secondary-button {

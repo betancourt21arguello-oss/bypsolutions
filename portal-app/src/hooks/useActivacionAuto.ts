@@ -50,8 +50,8 @@ async function fetchDailyTTAI(dias: number): Promise<DiaActivacion[]> {
     desde.setDate(desde.getDate() - dias + 1);
     const fmt = (d: Date) => d.toISOString().slice(0, 10);
     const { data, error } = await supabase.rpc('get_informediario_ttai', {
-      desde: fmt(desde),
-      hasta: fmt(hasta),
+      p_desde: fmt(desde),
+      p_hasta: fmt(hasta),
     });
     if (error) {
       console.warn('[activacion-auto] get_informediario_ttai:', error.message);

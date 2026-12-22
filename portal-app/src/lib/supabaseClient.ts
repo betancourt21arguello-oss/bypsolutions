@@ -41,22 +41,35 @@ export async function findRecruitByCedula(
 }
 
 // ============================================================
-// RPC: Buscar reclutado por email
+// RPC: Comprobar si el correo ya esta registrado y con que cedula
+// ------------------------------------------------------------
+// get_recruit_by_email nunca se desplego. check_email_cedula_binding
+// (migracion 00054) solo devuelve datos personales si la cedula coincide.
 // ============================================================
-export async function findRecruitByEmail(email: string): Promise<RecruitData | null> {
-  if (!supabase) return null;
+export type EmailBinding =
+  | { estado: 'libre' }
+  | { estado: 'otra_cedula' }
+  | { estado: 'propio'; recruit: RecruitData };
 
-  const { data, error } = await supabase.rpc('get_recruit_by_email', {
+export async function checkEmailCedula(email: string, idNumber: string): Promise<EmailBinding> {
+  const { data, error } = await supabase.rpc('check_email_cedula_binding', {
     p_email: email.toLowerCase().trim(),
+    p_cedula_digits: idNumber,
   });
+  if (error) throw new Error(error.message);
 
-  if (error) {
-    console.error('Error buscando por email:', error);
-    return null;
-  }
-
-  const recruit = Array.isArray(data) ? (data[0] as RecruitData | undefined) : null;
-  return recruit ?? null;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.email_taken) return { estado: 'libre' };
+  if (!row.cedula_matches || !row.recruit_id) return { estado: 'otra_cedula' };
+  return {
+    estado: 'propio',
+    recruit: {
+      ...row,
+      id: row.recruit_id,
+      email: row.recruit_email,
+      id_number: row.stored_id_number,
+    } as RecruitData,
+  };
 }
 
 // ============================================================
@@ -422,9 +435,9 @@ export async function rechazarTtai(pendingId: string): Promise<{ ok: boolean; re
     console.error('Error eliminando TTAI:', error.message || error);
     return { ok: false, reason: error.message || 'error_desconocido' };
   }
-  const payload = data as { ok?: boolean; error?: string } | null;
+  const payload = data as { ok?: boolean; error?: string; reason?: string } | null;
   if (payload?.ok === false) {
-    return { ok: false, reason: payload.error || 'sin_respuesta' };
+    return { ok: false, reason: payload.reason || payload.error || 'sin_respuesta' };
   }
   return { ok: true };
 }

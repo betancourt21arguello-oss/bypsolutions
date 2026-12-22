@@ -1,0 +1,14 @@
+/*
+ * El reset `* { margin: 0; padding: 0 }` de styles.css va fuera de @layer y
+ * anula las utilidades p-/m- de Tailwind, así que el espaciado va aquí.
+ */
+.envios { display: flex; flex-direction: column; gap: 14px; padding: 20px 16px; }
+.envios-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.envios .period-pills { flex-wrap: wrap; margin-top: 0; }
+.envios-list { display: flex; flex-direction: column; gap: 12px; }
+.envios-card { display: flex; flex-direction: column; gap: 9px; padding: 16px; border-radius: 16px; }
+.envios-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 3px; }
+.envios-empty { padding: 32px 16px; border-radius: 16px; text-align: center; }
+.envios-error { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: 14px; }
+.envios-loading { display: flex; justify-content: center; padding: 64px 0; }
+.envios-danger { width: 100%; margin-top: 15px; }

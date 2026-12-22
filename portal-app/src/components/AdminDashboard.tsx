@@ -16,6 +16,7 @@ import FinanzasPanel from './FinanzasPanel';
 import { RosterPanel } from './RosterPanel';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { normalizarNombre } from '../lib/racha';
+import { mensajeDeError } from '../lib/utils';
 
 interface Recruiter {
   id: string;
@@ -185,7 +186,7 @@ function AgentesPanel() {
         )
       );
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Error al cargar agentes');
+      setError(mensajeDeError(e, 'Error al cargar agentes'));
     } finally {
       setCargando(false);
     }
@@ -219,7 +220,7 @@ function AgentesPanel() {
         return next;
       });
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'No se pudo guardar el tier');
+      alert(mensajeDeError(e, 'No se pudo guardar el tier'));
     } finally {
       setGuardandoTier(null);
     }
@@ -261,7 +262,7 @@ function AgentesPanel() {
       });
       setAjusteTarget(null);
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'No se pudo guardar el ajuste');
+      alert(mensajeDeError(e, 'No se pudo guardar el ajuste'));
     } finally {
       setGuardandoAjuste(false);
     }

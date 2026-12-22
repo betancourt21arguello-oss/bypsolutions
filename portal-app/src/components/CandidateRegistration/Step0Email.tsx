@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { Mail, AlertCircle, CheckCircle, Loader2, ArrowLeft } from 'lucide-react';
-import { findRecruitByEmail, createRecruitInitial, getEmpowerlinkRegistrationStatus, RecruitData, EmpowerlinkStatus } from '../../lib/supabaseClient.ts';
+import { checkEmailCedula, createRecruitInitial, getEmpowerlinkRegistrationStatus, RecruitData, EmpowerlinkStatus } from '../../lib/supabaseClient.ts';
 
 interface Props {
   nacionalidad: 'V' | 'E';
@@ -47,28 +47,23 @@ export default function Step0Email({ nacionalidad, cedula, onNext, onBack, onErr
     setResult({ type: 'checking', message: 'Verificando correo...' });
 
     try {
-      const recruit = await findRecruitByEmail(emailTrimmed);
+      const binding = await checkEmailCedula(emailTrimmed, `${nacionalidad}-${cedula}`);
 
-      if (recruit) {
-        const existingCedula = recruit.id_number?.split('-')[1] || '';
-        const existingNac = recruit.id_number?.split('-')[0] as 'V' | 'E' | undefined;
-
-        if (existingCedula === cedula && existingNac === nacionalidad) {
-          const empowerlinkStatus = await getEmpowerlinkRegistrationStatus(recruit.id);
-          setResult({
-            type: 'exists',
-            message: '? Este correo ya está registrado con su cédula.',
-            recruit,
-            empowerlinkStatus: empowerlinkStatus ?? undefined,
-          });
-          setTimeout(() => onNext({ email: emailTrimmed, recruit }), 600);
-        } else {
-          setResult({
-            type: 'mismatch',
-            message: 'Este correo está asociado a otra cédula. Contacte a su supervisor.',
-            recruit,
-          });
-        }
+      if (binding.estado === 'propio') {
+        const { recruit } = binding;
+        const empowerlinkStatus = await getEmpowerlinkRegistrationStatus(recruit.id);
+        setResult({
+          type: 'exists',
+          message: '? Este correo ya está registrado con su cédula.',
+          recruit,
+          empowerlinkStatus: empowerlinkStatus ?? undefined,
+        });
+        setTimeout(() => onNext({ email: emailTrimmed, recruit }), 600);
+      } else if (binding.estado === 'otra_cedula') {
+        setResult({
+          type: 'mismatch',
+          message: 'Este correo está asociado a otra cédula. Contacte a su supervisor.',
+        });
       } else {
         const recruitId = await createRecruitInitial({
           nacionalidad,

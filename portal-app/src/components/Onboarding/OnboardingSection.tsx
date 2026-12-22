@@ -30,12 +30,15 @@ import {
   type OnboardingRow,
   type ShippingMode,
 } from '../../lib/onboarding';
+import { anunciarCambioEnvios, fetchEnvios, type Envio } from '../../lib/envios';
 import { showToast } from '../../lib/empowerlinkActions';
 import { nombreVisible } from '../../lib/nombre';
 import './onboarding.css';
 
 interface Props {
   supervisorId: string;
+  /** Abre la sección Envíos (contador y seguimiento). */
+  onVerEnvios?: () => void;
 }
 
 type EnvioDetails = {
@@ -73,13 +76,22 @@ const FORM_EMPTY: EnvioDetails = {
   nombre: '', cedula: '', telefono: '', direccion: '', estado: '', municipio: '', parroquia: '', oficinaZoom: '',
 };
 
-function detailsFor(row: OnboardingRow): EnvioDetails {
+/** Si ya hay un envío, se parte de sus datos (pueden estar corregidos). */
+function detailsFor(row: OnboardingRow, envio?: Envio): EnvioDetails {
   return {
-    nombre: row.nombre || '', cedula: row.id_number || '', telefono: row.whatsapp || '',
-    direccion: row.address || '', estado: row.estado || '', municipio: row.municipio || '',
-    parroquia: row.parroquia || '', oficinaZoom: row.zoom_office || '',
+    nombre: envio?.nombre || row.nombre || '', cedula: envio?.cedula || row.id_number || '',
+    telefono: envio?.telefono || row.whatsapp || '', direccion: envio?.direccion || row.address || '',
+    estado: envio?.estado || row.estado || '', municipio: envio?.municipio || row.municipio || '',
+    parroquia: envio?.parroquia || row.parroquia || '', oficinaZoom: envio?.oficina_zoom || row.zoom_office || '',
   };
 }
+
+const ENVIO_CHIP: Record<Envio['estatus'], [string, string]> = {
+  pendiente: ['amber', 'Envío por hacer'],
+  enviado: ['blue', 'Envío en camino'],
+  entregado: ['green', 'Headmount entregado'],
+  cancelado: ['gray', 'Envío cancelado'],
+};
 
 function construirMensaje(
   row: OnboardingRow,
@@ -116,8 +128,9 @@ function construirMensaje(
  * Pipeline de onboarding del equipo: firma, capacitación, decisión de headmount
  * y creación de la cuenta de Minute.
  */
-export default function OnboardingSection({ supervisorId }: Props) {
+export default function OnboardingSection({ supervisorId, onVerEnvios }: Props) {
   const [rows, setRows] = useState<OnboardingRow[]>([]);
+  const [envios, setEnvios] = useState<Map<string, Envio>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modal, setModal] = useState<ModalState | null>(null);
@@ -143,6 +156,16 @@ export default function OnboardingSection({ supervisorId }: Props) {
 
   useEffect(() => { void cargar(); }, [cargar]);
 
+  const cargarEnvios = useCallback(async () => {
+    try {
+      setEnvios(new Map((await fetchEnvios()).map((e) => [e.recruit_id, e])));
+    } catch (e) {
+      console.error('[onboarding] envios:', e);
+    }
+  }, []);
+
+  useEffect(() => { void cargarEnvios(); }, [cargarEnvios]);
+
   useEffect(() => {
     if (!modal) return;
     const previousOverflow = document.body.style.overflow;
@@ -167,7 +190,7 @@ export default function OnboardingSection({ supervisorId }: Props) {
 
   const abrirAprobacion = (row: OnboardingRow) => {
     setShippingMode(null);
-    setEnvioDetails(detailsFor(row));
+    setEnvioDetails(detailsFor(row, envios.get(row.recruit_id || '')));
     setFormError('');
     setModal({ tipo: 'aprobar', row, paso: 'opciones' });
   };
@@ -181,7 +204,11 @@ export default function OnboardingSection({ supervisorId }: Props) {
     if (!row.recruit_id || guardando) return;
     setGuardando(true);
     try {
-      const res = await decidirHeadmount(row.recruit_id, decision, mode);
+      const res = await decidirHeadmount(row.recruit_id, decision, mode, details && {
+        nombre: details.nombre, cedula: details.cedula, telefono: details.telefono,
+        direccion: details.direccion, estado: details.estado, municipio: details.municipio,
+        parroquia: details.parroquia, oficina_zoom: details.oficinaZoom,
+      });
       if (!res.ok) {
         showToast(res.error || 'No se pudo guardar la decisión', 'error');
         return;
@@ -193,6 +220,8 @@ export default function OnboardingSection({ supervisorId }: Props) {
       void fetchOnboarding(supervisorId).then(setRows).catch((e: any) => {
         console.error('[onboarding] refresh after decision:', e);
       });
+      void cargarEnvios();
+      anunciarCambioEnvios();
     } finally {
       setGuardando(false);
     }
@@ -232,6 +261,7 @@ export default function OnboardingSection({ supervisorId }: Props) {
       }
       showToast(`${nombreVisible(row.nombre)} ya no aparece en el portal`, 'success');
       setModal(null);
+      anunciarCambioEnvios();
       await cargar();
     } finally {
       setGuardando(false);
@@ -293,6 +323,7 @@ export default function OnboardingSection({ supervisorId }: Props) {
             const puedeAprobar = !pendienteFirma && !!row.recruit_id;
             const minutoListo = row.minute_status === 'created';
             const creando = accionFila === row.recruit_id;
+            const envio = envios.get(row.recruit_id || '');
             return (
               <div key={row.recruit_id || row.participante_id || row.nombre} className="glass rounded-xl p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -308,6 +339,7 @@ export default function OnboardingSection({ supervisorId }: Props) {
                     <span className={`chip ${pendienteCapacitacion ? 'amber' : 'green'}`}>{pendienteCapacitacion ? 'Falta capacitación' : 'Capacitación lista'}</span>
                     {row.contrato_firmado_at && <span className="chip slate">Contrato firmado</span>}
                     {row.decision && <span className="chip blue">{DECISION_LABEL[row.decision]}{row.shipping_mode ? ` · ${SHIPPING_LABEL[row.shipping_mode]}` : ''}</span>}
+                    {envio && row.decision === 'enviar' && <span className={`chip ${ENVIO_CHIP[envio.estatus][0]}`}>{ENVIO_CHIP[envio.estatus][1]}</span>}
                     {row.minute_status === 'error' && <span className="chip rose" title={row.minute_error || ''}>Minute con error</span>}
                     {minutoListo && <span className="chip green">Cuenta Minute creada</span>}
                   </div>
@@ -389,16 +421,17 @@ export default function OnboardingSection({ supervisorId }: Props) {
                 <button type="button" onClick={confirmarEnvio} className="onboarding-primary-button" disabled={guardando}>
                   {guardando ? <><Loader2 size={17} className="animate-spin" /> Guardando…</> : <><Check size={17} /> Guardar respuesta</>}
                 </button>
-                <p className="onboarding-privacy-note">Al guardar, se preparará un mensaje de WhatsApp con estos datos para enviar a operaciones.</p>
+                <p className="onboarding-privacy-note">Al guardar, queda en Envíos y operaciones recibe un correo con estos datos.</p>
               </div>
             )}
 
             {modal.tipo === 'confirmacion' && (
               <div className="onboarding-dialog-body">
-                <div className="onboarding-success"><CheckCircle2 size={22} /><div><b>{DECISION_LABEL[modal.decision]}</b><small>La selección del supervisor se guardó correctamente.</small></div></div>
+                <div className="onboarding-success"><CheckCircle2 size={22} /><div><b>{DECISION_LABEL[modal.decision]}</b><small>{modal.decision === 'enviar' ? 'El envío quedó registrado en Envíos y se avisa por correo a operaciones.' : 'La selección del supervisor se guardó correctamente.'}</small></div></div>
                 {modal.decision === 'enviar' && modal.shippingMode && <div className="onboarding-confirm-shipping"><Package size={16} />{SHIPPING_LABEL[modal.shippingMode]}</div>}
-                <div className="onboarding-whatsapp-note"><Phone size={17} /><span>El mensaje con la respuesta{modal.decision === 'enviar' ? ' y los datos de envío' : ''} está listo. WhatsApp pedirá confirmar el envío.</span></div>
-                <a className="onboarding-whatsapp-button" href={`https://wa.me/584128913842?text=${encodeURIComponent(modal.mensaje)}`} target="_blank" rel="noopener noreferrer" onClick={() => setModal(null)}><Send size={17} /> Abrir WhatsApp y enviar</a>
+                {modal.decision === 'enviar' && onVerEnvios && <button type="button" className="onboarding-primary-button" onClick={() => { setModal(null); onVerEnvios(); }}><Package size={17} /> Ver en Envíos</button>}
+                <div className="onboarding-whatsapp-note"><Phone size={17} /><span>{modal.decision === 'enviar' ? 'Si además quieres avisar por WhatsApp, el mensaje con los datos está listo.' : 'El mensaje de WhatsApp con la respuesta está listo.'}</span></div>
+                <a className={modal.decision === 'enviar' ? 'onboarding-secondary-button' : 'onboarding-whatsapp-button'} href={`https://wa.me/584128913842?text=${encodeURIComponent(modal.mensaje)}`} target="_blank" rel="noopener noreferrer" onClick={() => setModal(null)}><Send size={17} /> {modal.decision === 'enviar' ? 'Enviar también por WhatsApp' : 'Abrir WhatsApp y enviar'}</a>
                 <button type="button" className="onboarding-secondary-button" onClick={cerrarModal}>Listo, cerrar</button>
               </div>
             )}

@@ -1,3 +1,5 @@
+-- OBSOLETO, no ejecutar: crea una segunda version (text) que rompe la RPC con
+-- PGRST203. Ver supabase/migrations/*_fix_pendientes_tier2_eliminar.sql.
 -- Corrige pendientes_tier2_eliminar: nunca falla por falta de un agente activo.
 -- Antes: lanzaba EXCEPTION "No se encontr� un miembro activo del equipo para actualizar"
 --        cuando el agente vinculado no exist�a o no estaba en estado 'activo'.
