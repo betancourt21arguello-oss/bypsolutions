@@ -187,6 +187,15 @@ await test("onRequest: Minute sessions, snapshots privados, modo offline, refres
         duration_seconds: 3600, videos: 2, status: "approved", synced_at: "2026-12-18T20:00:00Z",
       }]), { status: 200 });
     }
+    if (u.includes("/rest/v1/rpc/get_podio_ttai_daily")) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (u.includes("/rest/v1/rpc/get_podio_fieldmotion_daily")) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (u.includes("/rest/v1/daily_podio")) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
     if (u.includes("supabase.co") && method !== "GET") writes.push({ u, method });
 
     if (u.includes("accounts:signInWithPassword")) {

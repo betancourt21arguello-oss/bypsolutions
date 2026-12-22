@@ -173,6 +173,104 @@ async function fetchPodioResidentialPayout(cfg, { email, linkedEmails, name, mon
   });
 }
 
+/**
+ * "Registros aprobados" del mes = EmpowerLink (scraper `daily_podio`) +
+ * TTAI New Codes (`equipo_ttai`, vía `get_podio_ttai_daily`) + FieldMotion
+ * (`equipo_fieldmotion`, vía `get_podio_fieldmotion_daily`). Es la misma suma
+ * que el Podio muestra en `horasFuentes` (EmpowerLink + TTAI + FieldMotion).
+ * `emails` son los correos vinculados del agente (alias siblings).
+ */
+async function fetchRegistrosAprobadosMes(cfg, { name, emails, month }) {
+  const empty = { approved_hours: 0, last_synced_at: null };
+  if (!cfg.hasSupabase) return empty;
+
+  const normName = (s) =>
+    String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const normAlias = (e) => {
+    const clean = String(e ?? "").trim().toLowerCase();
+    if (!clean) return "";
+    const at = clean.lastIndexOf("@");
+    if (at <= 0) return clean;
+    const local = clean.slice(0, at);
+    const domain = clean.slice(at + 1);
+    return domain === "gmail.com" || domain === "googlemail.com"
+      ? `${local.split("+")[0]}@gmail.com`
+      : clean;
+  };
+  const emailsLower = new Set(
+    (emails || []).map((e) => String(e || "").trim().toLowerCase()).filter(Boolean),
+  );
+  const emailsAlias = new Set(Array.from(emailsLower).map(normAlias).filter(Boolean));
+  const targetName = normName(name);
+
+  const matchesAgent = (row) => {
+    const email = String(row?.email || "").trim().toLowerCase();
+    if (email && (emailsLower.has(email) || emailsAlias.has(normAlias(email)))) return true;
+    return Boolean(targetName) && normName(row?.nombre) === targetName;
+  };
+  const sumMonth = (rows) => {
+    let total = 0;
+    for (const r of rows || []) {
+      const fecha = String(r?.fecha || "").slice(0, 10);
+      if (!fecha.startsWith(month)) continue;
+      if (!matchesAgent(r)) continue;
+      total += Number(r.approved_hours ?? 0) || 0;
+    }
+    return total;
+  };
+  const unwrapArr = (data) => {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === "object") {
+      for (const v of Object.values(data)) if (Array.isArray(v)) return v;
+    }
+    return [];
+  };
+
+  try {
+    // 1) EmpowerLink (scraper) — diario por nombre canónico + última actualización.
+    const enc = name ? encodeURIComponent(String(name)) : "";
+    const empRes = enc
+      ? await safeSb(cfg, "daily_podio", {
+          query:
+            `?select=fecha,horas_aprobadas_dia,horas_del_dia,updated_at` +
+            `&nombre=eq.${enc}&fecha=gte.${month}-01&fecha=lte.${month}-31&order=updated_at.desc`,
+        })
+      : { data: null };
+    let empower = 0;
+    let lastSynced = null;
+    if (!empRes.error && Array.isArray(empRes.data)) {
+      for (const r of empRes.data) {
+        empower += Number(r.horas_aprobadas_dia ?? r.horas_del_dia ?? 0) || 0;
+        if (r.updated_at && (!lastSynced || String(r.updated_at) > String(lastSynced))) {
+          lastSynced = r.updated_at;
+        }
+      }
+    }
+
+    // 2) TTAI New Codes + 3) FieldMotion — RPC diarios (cubren el mes).
+    const daysSinceMonthStart = Math.ceil(
+      (Date.now() - Date.parse(`${month}-01T00:00:00Z`)) / 86400000,
+    );
+    const sourceDays = Math.min(400, Math.max(90, daysSinceMonthStart + 2));
+    const [ttaiRes, fmRes] = await Promise.all([
+      safeSb(cfg, "rpc/get_podio_ttai_daily", { method: "POST", body: { p_dias: sourceDays } }),
+      safeSb(cfg, "rpc/get_podio_fieldmotion_daily", {
+        method: "POST",
+        body: { p_dias: sourceDays },
+      }),
+    ]);
+    const ttai = sumMonth(unwrapArr(ttaiRes.data));
+    const fm = sumMonth(unwrapArr(fmRes.data));
+
+    return {
+      approved_hours: round2(empower + ttai + fm),
+      last_synced_at: lastSynced,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 function postgrestIn(values) {
   const clean = values
     .map((v) => String(v || "").trim())
@@ -1289,8 +1387,25 @@ async function loadDashboard(cfg, auth, requestedMonth) {
     ttaiDay = summarizeTtai(dayRows, email, tarifas);
   }
 
+  // "Registros aprobados" del panel de sincronización = EmpowerLink (scraper
+  // `daily_podio`) + TTAI New Codes (`equipo_ttai`) + FieldMotion
+  // (`equipo_fieldmotion`), leídos de Supabase. Se compara contra Minute en vivo.
+  const registrosFuentes = await fetchRegistrosAprobadosMes(cfg, {
+    name: alias?.podio_agent || fullName,
+    emails: linkedEmails,
+    month: monthKey,
+  });
+  const registros =
+    registrosFuentes.approved_hours > 0
+      ? {
+          ...ttaiMonth,
+          approved_hours: registrosFuentes.approved_hours,
+          last_synced_at: registrosFuentes.last_synced_at || ttaiMonth.last_synced_at,
+        }
+      : ttaiMonth;
+
   let finance = buildFinanceSummary(ttaiMonth, monthManualRows);
-  const validation = buildValidation(minuteMonth, ttaiMonth, minuteOk, ttaiMonth.last_synced_at);
+  const validation = buildValidation(minuteMonth, registros, minuteOk, registros.last_synced_at);
 
   // El cálculo residencial de Podio manda para agentes vinculados al roster.
   // Las sesiones comerciales conservan el cálculo y la tarifa existentes.

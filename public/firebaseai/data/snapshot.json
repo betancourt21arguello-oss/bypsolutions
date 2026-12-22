@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T15:57:52.017Z",
+ "generatedAt": "2026-12-22T19:32:34.886Z",
  "portal": {
   "id": "firebaseai",
   "title": "FirebaseAI — Minute data portal",
@@ -22,7 +22,7 @@
   {
    "label": "Residencial",
    "email": "residencial@bypsolutionsbpo.com",
-   "collectedAt": "2026-12-21T15:57:52.036Z",
+   "collectedAt": "2026-12-22T19:32:34.969Z",
    "ok": true,
    "uid": "c4ak1dmhxDSVqqkXlh8AhNNCKN53",
    "me": {
@@ -32,6 +32,10 @@
     "swappableViewMode": false,
     "disabled": false,
     "emailVerifiedAt": "2026-09-08T01:31:41.242346Z",
+    "legalVersions": {
+     "terms": 1,
+     "privacy": 1
+    },
     "organizations": [
      {
       "name": "datoriccollect.com - Residential",
@@ -469,7 +473,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-21T15:57:57.666Z",
+     "collectedAt": "2026-12-22T19:32:38.249Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -1176,6 +1180,28 @@
        "percentage": null
       },
       {
+       "id": "fe9b435c-ea75-4a36-acd7-a86f3d2210d2",
+       "name": "Long Walk Inside Buildings",
+       "description": "Walk through a large indoor space such as a mall, office, airport, station, or campus, including hallways and stairs. Walks of 15 minutes or longer are preferred. Not: Standing or sitting still for most of the recording.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "cdf15f83-615a-4cbc-af63-ae30de384c1c",
        "name": "Machine Laundry",
        "description": "Load or unload a washer or dryer, including moving clothes between machines and starting cycles. Not: Washing clothes by hand.",
@@ -1682,6 +1708,28 @@
        "percentage": null
       },
       {
+       "id": "4c6d768d-0e86-4be9-96fa-0a2d184c8806",
+       "name": "Take a Long Walk in Nature",
+       "description": "Walk through a park, along a trail or beach, or across open terrain. Walks of 15 minutes or longer are preferred. Must: Outdoors in a natural setting. Not: Riding in a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
        "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
        "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
@@ -1990,6 +2038,28 @@
        "percentage": null
       },
       {
+       "id": "2d4be267-aa22-4355-a35b-46d88bed8ae0",
+       "name": "Walk to Work",
+       "description": "Walk your usual route to work, school, or another regular destination, door to door. Walks of 15 minutes or longer are preferred. Not: Riding in or on a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "11a865dd-1f7d-4715-b287-a1df30df754c",
        "name": "Wall Mounting & Window Treatments",
        "description": "Mounting items on walls or windows, or installing curtains or blinds. Preparing the hardware also counts.",
@@ -2015,7 +2085,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 70
+      "count": 73
      },
      "progressStatus": {
       "status": 404,
@@ -2097,9 +2167,9 @@
       },
       "activity": {
        "endpoint": "/api/v1/organizations/BJdyDTLeV946mlPfYgdfcg/activity/sessions",
-       "status": 403,
+       "status": 404,
        "available": false,
-       "error": "Request cannot be completed."
+       "error": "Not Found"
       },
       "uploadsReport": {
        "endpoint": "/api/v1/organizations/BJdyDTLeV946mlPfYgdfcg/uploads/report?limit=1&include_quality=true&include_flags=true",
@@ -2127,7 +2197,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-21T15:58:00.803Z",
+     "collectedAt": "2026-12-22T19:32:41.904Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -2900,6 +2970,28 @@
        "percentage": null
       },
       {
+       "id": "fe9b435c-ea75-4a36-acd7-a86f3d2210d2",
+       "name": "Long Walk Inside Buildings",
+       "description": "Walk through a large indoor space such as a mall, office, airport, station, or campus, including hallways and stairs. Walks of 15 minutes or longer are preferred. Not: Standing or sitting still for most of the recording.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "cdf15f83-615a-4cbc-af63-ae30de384c1c",
        "name": "Machine Laundry",
        "description": "Load or unload a washer or dryer, including moving clothes between machines and starting cycles. Not: Washing clothes by hand.",
@@ -3406,6 +3498,28 @@
        "percentage": null
       },
       {
+       "id": "4c6d768d-0e86-4be9-96fa-0a2d184c8806",
+       "name": "Take a Long Walk in Nature",
+       "description": "Walk through a park, along a trail or beach, or across open terrain. Walks of 15 minutes or longer are preferred. Must: Outdoors in a natural setting. Not: Riding in a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
        "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
        "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
@@ -3714,6 +3828,28 @@
        "percentage": null
       },
       {
+       "id": "2d4be267-aa22-4355-a35b-46d88bed8ae0",
+       "name": "Walk to Work",
+       "description": "Walk your usual route to work, school, or another regular destination, door to door. Walks of 15 minutes or longer are preferred. Not: Riding in or on a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "11a865dd-1f7d-4715-b287-a1df30df754c",
        "name": "Wall Mounting & Window Treatments",
        "description": "Mounting items on walls or windows, or installing curtains or blinds. Preparing the hardware also counts.",
@@ -3739,7 +3875,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 73
+      "count": 76
      },
      "progressStatus": {
       "status": 404,
@@ -3821,9 +3957,9 @@
       },
       "activity": {
        "endpoint": "/api/v1/organizations/VUTNsTwbjQZdVdi3uw8wWA/activity/sessions",
-       "status": 403,
+       "status": 404,
        "available": false,
-       "error": "Request cannot be completed."
+       "error": "Not Found"
       },
       "uploadsReport": {
        "endpoint": "/api/v1/organizations/VUTNsTwbjQZdVdi3uw8wWA/uploads/report?limit=1&include_quality=true&include_flags=true",
@@ -3851,12 +3987,101 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-21T15:58:03.899Z",
-     "tasks": [],
+     "collectedAt": "2026-12-22T19:32:44.896Z",
+     "tasks": [
+      {
+       "id": "fb9f8809-761e-456d-8d85-aa18b6c6b2ad",
+       "name": "Have a conversation with someone (2+ people required)",
+       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.\nMUST: You must be standing, and your camera must be pointed toward the other user's face.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/Screenshot%202026-09-15%20at%201.03.01%E2%80%AFPM.png?st=2026-09-15T19%3A58%3A25Z&se=2027-09-15T20%3A03%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=PFQvcQrkofrmtj2fzOanlTPJ97Bu69HMQwKhww/1sQc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/conversation_muted.mp4?st=2026-10-16T18%3A43%3A10Z&se=2027-10-16T18%3A48%3A10Z&sp=r&sv=2026-10-06&sr=b&sig=odb6rw%2B958kIWQVo0qXGHSKwqn%2BvWUczG/hQwn/f0fU%3D",
+       "priority": 98,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "fe9b435c-ea75-4a36-acd7-a86f3d2210d2",
+       "name": "Long Walk Inside Buildings",
+       "description": "Walk through a large indoor space such as a mall, office, airport, station, or campus, including hallways and stairs. Walks of 15 minutes or longer are preferred. Not: Standing or sitting still for most of the recording.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "4c6d768d-0e86-4be9-96fa-0a2d184c8806",
+       "name": "Take a Long Walk in Nature",
+       "description": "Walk through a park, along a trail or beach, or across open terrain. Walks of 15 minutes or longer are preferred. Must: Outdoors in a natural setting. Not: Riding in a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "2d4be267-aa22-4355-a35b-46d88bed8ae0",
+       "name": "Walk to Work",
+       "description": "Walk your usual route to work, school, or another regular destination, door to door. Walks of 15 minutes or longer are preferred. Not: Riding in or on a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      }
+     ],
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 0
+      "count": 4
      },
      "progressStatus": {
       "status": 404,
@@ -3938,9 +4163,9 @@
       },
       "activity": {
        "endpoint": "/api/v1/organizations/sDIreWlzaonlv8nPY0plbQ/activity/sessions",
-       "status": 403,
+       "status": 404,
        "available": false,
-       "error": "Request cannot be completed."
+       "error": "Not Found"
       },
       "uploadsReport": {
        "endpoint": "/api/v1/organizations/sDIreWlzaonlv8nPY0plbQ/uploads/report?limit=1&include_quality=true&include_flags=true",
@@ -3968,7 +4193,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-21T15:58:07.103Z",
+     "collectedAt": "2026-12-22T19:32:47.098Z",
      "tasks": [
       {
        "id": "c6533f4c-36a1-4059-83b8-563c12c7a49f",
@@ -4609,6 +4834,28 @@
        "percentage": null
       },
       {
+       "id": "fb9f8809-761e-456d-8d85-aa18b6c6b2ad",
+       "name": "Have a conversation with someone (2+ people required)",
+       "description": "Approach and greet someone, then have a natural conversation with them about any topic while standing across from each other. Record with at least one other person, and keep the phone pointed at their face, not towards the ground. Recordings with only one person, or without their face in view, won't be approved.\nMUST: You must be standing, and your camera must be pointed toward the other user's face.",
+       "categories": [
+        "Social Tasks"
+       ],
+       "categorySlugs": [
+        "interactions"
+       ],
+       "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/Screenshot%202026-09-15%20at%201.03.01%E2%80%AFPM.png?st=2026-09-15T19%3A58%3A25Z&se=2027-09-15T20%3A03%3A25Z&sp=r&sv=2026-06-06&sr=b&sig=PFQvcQrkofrmtj2fzOanlTPJ97Bu69HMQwKhww/1sQc%3D",
+       "instructionsText": null,
+       "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/fb9f8809-761e-456d-8d85-aa18b6c6b2ad/conversation_muted.mp4?st=2026-10-16T18%3A43%3A10Z&se=2027-10-16T18%3A48%3A10Z&sp=r&sv=2026-10-06&sr=b&sig=odb6rw%2B958kIWQVo0qXGHSKwqn%2BvWUczG/hQwn/f0fU%3D",
+       "priority": 98,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "045f3ab1-ea36-4739-aa68-98904ae6e3a5",
        "name": "Kitchen Clean & Tidy",
        "description": "Clean or tidy the kitchen, such as wiping counters, cabinets, sink, or appliances, cleaning inside the oven, microwave, or fridge, mopping, and organizing items in their places. Not: More than 25% washing dishes.",
@@ -4709,6 +4956,28 @@
        "titleImage": "https://figcbapp.blob.core.windows.net/data/_assets/task/3021d497-49ec-47e2-99b0-5db002c5705d/Screenshot%202026-07-09%20at%2010.58.59%E2%80%AFAM.png?st=2026-07-09T17%3A54%3A08Z&se=2027-07-09T17%3A59%3A08Z&sp=r&sv=2026-06-06&sr=b&sig=lEJwaTTzkkmsOnN%2BHCASk5StT3cKEelpxox%2BUGoT3S4%3D",
        "instructionsText": null,
        "instructionsVideoUrl": "https://figcbapp.blob.core.windows.net/data/_assets/task/3021d497-49ec-47e2-99b0-5db002c5705d/7423648-uhd_3840_2160_30fps.mp4?st=2026-07-08T21%3A15%3A31Z&se=2027-07-08T21%3A20%3A31Z&sp=r&sv=2026-06-06&sr=b&sig=WuqpFgGsznlg5w7vyWXWm7LD/9DauZ602Lxa/XbvTwg%3D",
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
+       "id": "fe9b435c-ea75-4a36-acd7-a86f3d2210d2",
+       "name": "Long Walk Inside Buildings",
+       "description": "Walk through a large indoor space such as a mall, office, airport, station, or campus, including hallways and stairs. Walks of 15 minutes or longer are preferred. Not: Standing or sitting still for most of the recording.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
        "priority": 95,
        "isUserRestricted": false,
        "isBonusRate": false,
@@ -5225,6 +5494,28 @@
        "percentage": null
       },
       {
+       "id": "4c6d768d-0e86-4be9-96fa-0a2d184c8806",
+       "name": "Take a Long Walk in Nature",
+       "description": "Walk through a park, along a trail or beach, or across open terrain. Walks of 15 minutes or longer are preferred. Must: Outdoors in a natural setting. Not: Riding in a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "28abcce2-f54e-487b-8600-07f3e5acd482",
        "name": "Teach me first, then repeat: Bedroom Clean & Tidy (2+ people required)",
        "description": "2+ people required. This task has two parts. These need to be about the same length.\n\n1. Teach: record the other person while they show you how they do the task.\n2. Repeat: keep recording while you do the same task yourself, the way they showed you.\n\nFor example, if the teach takes about 5 minutes, aim for about 5 minutes on your repeat.\n\nNo need to reset the scene in between.",
@@ -5533,6 +5824,28 @@
        "percentage": null
       },
       {
+       "id": "2d4be267-aa22-4355-a35b-46d88bed8ae0",
+       "name": "Walk to Work",
+       "description": "Walk your usual route to work, school, or another regular destination, door to door. Walks of 15 minutes or longer are preferred. Not: Riding in or on a vehicle.",
+       "categories": [
+        "Walking"
+       ],
+       "categorySlugs": [
+        "walking"
+       ],
+       "titleImage": null,
+       "instructionsText": null,
+       "instructionsVideoUrl": null,
+       "priority": 95,
+       "isUserRestricted": false,
+       "isBonusRate": false,
+       "limitMs": null,
+       "limitHours": null,
+       "recordedMs": 0,
+       "recordedMinutes": 0,
+       "percentage": null
+      },
+      {
        "id": "11a865dd-1f7d-4715-b287-a1df30df754c",
        "name": "Wall Mounting & Window Treatments",
        "description": "Mounting items on walls or windows, or installing curtains or blinds. Preparing the hardware also counts.",
@@ -5558,7 +5871,7 @@
      "tasksStatus": {
       "status": 200,
       "error": null,
-      "count": 72
+      "count": 76
      },
      "progressStatus": {
       "status": 404,
@@ -5640,9 +5953,9 @@
       },
       "activity": {
        "endpoint": "/api/v1/organizations/JLgnWiBuAEy23Ywg0vCdnA/activity/sessions",
-       "status": 403,
+       "status": 404,
        "available": false,
-       "error": "Request cannot be completed."
+       "error": "Not Found"
       },
       "uploadsReport": {
        "endpoint": "/api/v1/organizations/JLgnWiBuAEy23Ywg0vCdnA/uploads/report?limit=1&include_quality=true&include_flags=true",
@@ -5663,7 +5976,7 @@
   {
    "label": "Asesor Comercial",
    "email": "asesor.comercial@empowerlinkbpo.net",
-   "collectedAt": "2026-12-21T15:58:10.179Z",
+   "collectedAt": "2026-12-22T19:32:49.728Z",
    "ok": true,
    "uid": "V4V4LXD7PsYiZRwATqUwfXMfdM63",
    "me": {
@@ -5673,6 +5986,10 @@
     "swappableViewMode": false,
     "disabled": true,
     "emailVerifiedAt": "2026-08-29T16:55:12.154299Z",
+    "legalVersions": {
+     "terms": 1,
+     "privacy": 1
+    },
     "organizations": [
      {
       "name": "datoriccollect.com - Commercial LATAM",
@@ -5769,7 +6086,7 @@
      "cameraSources": [
       "built-in"
      ],
-     "collectedAt": "2026-12-21T15:58:12.368Z",
+     "collectedAt": "2026-12-22T19:32:51.594Z",
      "tasks": [],
      "tasksStatus": {
       "status": 403,
@@ -5850,9 +6167,9 @@
       },
       "activity": {
        "endpoint": "/api/v1/organizations/LatYdRGNFouRpUXatXZ6OA/activity/sessions",
-       "status": 403,
+       "status": 404,
        "available": false,
-       "error": "User account is disabled."
+       "error": "Not Found"
       },
       "uploadsReport": {
        "endpoint": "/api/v1/organizations/LatYdRGNFouRpUXatXZ6OA/uploads/report?limit=1&include_quality=true&include_flags=true",
