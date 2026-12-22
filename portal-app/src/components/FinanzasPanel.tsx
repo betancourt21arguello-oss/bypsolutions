@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { mensajeDeError } from '../lib/utils';
 import {
   AlertCircle,
   Briefcase,
@@ -183,7 +184,7 @@ export default function FinanzasPanel() {
       })
       .catch((e: unknown) => {
         if (cancel) return;
-        setError(e instanceof Error ? e.message : 'Error al cargar finanzas');
+        setError(mensajeDeError(e, 'Error al cargar finanzas'));
       })
       .finally(() => {
         if (!cancel) setCargando(false);
