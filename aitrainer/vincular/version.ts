@@ -6,6 +6,8 @@
 // completarse y ejecuta minute-account-create en modo residencial (DEF7W6FZ)
 // sin pedir contraseña (el servidor la genera). Publicado en
 // /aitrainer/vincular/ y en /aitrainer/colaboradores/vincular/.
-export const APP_VERSION = "v1.0.0-20261223";
+// v1.0.1: respaldo CORS — si el preflight directo a Supabase falla, la
+// creación en Minute se reintenta vía la Pages Function proxy same-origin.
+export const APP_VERSION = "v1.0.1-20261223";
 
 export const BUILD_TIMESTAMP = new Date().toISOString();

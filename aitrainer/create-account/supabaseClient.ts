@@ -34,21 +34,37 @@ export async function createMinuteAccount(args: {
   password: string;
   code: string;
 }): Promise<CreateMinuteAccountResult> {
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/minute-account-create`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      mode: "direct",
-      email: args.email.trim().toLowerCase(),
-      password: args.password,
-      code: args.code.trim(),
-    }),
-    cache: "no-store",
+  const payload = JSON.stringify({
+    mode: "direct",
+    email: args.email.trim().toLowerCase(),
+    password: args.password,
+    code: args.code.trim(),
   });
+
+  let res: Response;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/minute-account-create`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: payload,
+      cache: "no-store",
+    });
+  } catch (e) {
+    // El preflight CORS puede fallar antes del POST (TypeError: Failed to
+    // fetch). Reintentar en el mismo origen contra la Pages Function proxy,
+    // que reenvía la misma llamada a la Edge Function.
+    console.warn("minute-account-create directo falló, reintentando vía proxy same-origin:", e);
+    res = await fetch("/aitrainer/create-account/api/minute-account-create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      cache: "no-store",
+    });
+  }
 
   const text = await res.text();
   let data: Record<string, unknown> | null = null;
