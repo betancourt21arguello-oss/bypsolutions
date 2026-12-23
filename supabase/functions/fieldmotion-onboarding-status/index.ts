@@ -111,7 +111,26 @@ async function readMcpResource(accessToken: string, path: string, query: Record<
   return rpc?.result ?? {};
 }
 
-async function readFieldMotion() {
+function searchMemberForEmail(data: any, email: string): Record<string, unknown> | null {
+  const rows = rowsFromMcp(data);
+  if (!rows) {
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      const item = data as Record<string, unknown>;
+      const itemEmail = emailFromMcp(item);
+      if (!itemEmail || itemEmail === email) return item;
+    }
+    return null;
+  }
+  // A single row without email is attributable because the MCP search was
+  // filtered by the exact email. Multiple rows require an exact email match.
+  if (rows.length === 1) {
+    const itemEmail = emailFromMcp(rows[0]);
+    return !itemEmail || itemEmail === email ? rows[0] : null;
+  }
+  return rows.find((item) => emailFromMcp(item) === email) ?? null;
+}
+
+async function readFieldMotion(email: string) {
   const currentRefresh = await getRefreshToken();
   const tokenRes = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "refresh_token", client_id: CLIENT_ID, refresh_token: currentRefresh }) });
   if (!tokenRes.ok) throw new Error(`OAuth refresh failed (${tokenRes.status})`);
@@ -119,10 +138,22 @@ async function readFieldMotion() {
   if (tokenData.refresh_token && tokenData.refresh_token !== currentRefresh) await saveRefreshToken(tokenData.refresh_token);
 
   // Field Motion exposes invitation state on /members; /invitations is write-only.
-  const memberData = await readMcpResource(String(tokenData.access_token), "/members", { vendor: VENDOR_ID });
-  const members = rowsFromMcp(memberData);
+  // The unfiltered list is used for roster matching; the exact-email search
+  // returns the invitation row (with `invited`) for accounts whose /members row
+  // does not expose the email field or falls outside the first page.
+  const [memberResult, searchResult] = await Promise.allSettled([
+    readMcpResource(String(tokenData.access_token), "/members", { vendor: VENDOR_ID }),
+    readMcpResource(String(tokenData.access_token), "/members", { vendor: VENDOR_ID, search: email }),
+  ]);
+  if (memberResult.status === "rejected") throw memberResult.reason;
+  const members = rowsFromMcp(memberResult.value);
   if (!members) throw new Error("Unrecognized /members response; refusing to infer roster status");
-  return { members };
+  const searchRead = searchResult.status === "fulfilled";
+  const searchData = searchRead ? searchResult.value : null;
+  if (searchResult.status === "rejected") {
+    console.warn("[fieldmotion-onboarding-status] filtered member lookup unavailable:", searchResult.reason instanceof Error ? searchResult.reason.message : "unknown error");
+  }
+  return { members, searchData, searchRead };
 }
 
 Deno.serve(async (req) => {
@@ -139,10 +170,11 @@ Deno.serve(async (req) => {
   if (row.estado === "en_roster") return json({ external_id: row.external_id, estado: row.estado, en_roster: true, invite_url: row.invite_url ?? undefined, invited: 0, invite_complete: true, invitation_status: "en_roster", checked_at: new Date().toISOString() });
   try {
     const normalizedEmail = String(row.email).trim().toLowerCase();
-    const { members } = await readFieldMotion();
+    const { members, searchData, searchRead } = await readFieldMotion(normalizedEmail);
     // Exact normalized email only. Do not equate Gmail dots/+ aliases: Field Motion
     // account identity and explicit invitation acceptance must not be misattributed.
-    const member = members.find((m) => emailFromMcp(m) === normalizedEmail);
+    const member = members.find((m) => emailFromMcp(m) === normalizedEmail)
+      ?? searchMemberForEmail(searchData, normalizedEmail);
     const memberStatus = String(member?.status ?? member?.state ?? "").trim().toLowerCase();
     const nestedInvitation = (member?.invitation ?? member?.invite ?? {}) as Record<string, unknown>;
     const invitationStatus = String(
@@ -151,8 +183,9 @@ Deno.serve(async (req) => {
     // A matched /members row is already tied to the exact email; read invited
     // from that row (including nested representations) without requiring a
     // separate invitation resource.
+    const invitedFromSearch = searchData ? invitedValueFromMcp(searchData, normalizedEmail, row.invitation_id ?? null, true) : undefined;
     const invitedFromMember = member ? invitedValueFromMcp(member, normalizedEmail, null, true) : undefined;
-    const invited = invitedFromMember ?? member?.invited ?? nestedInvitation.invited ?? null;
+    const invited = invitedFromSearch ?? invitedFromMember ?? member?.invited ?? nestedInvitation.invited ?? null;
     const inviteComplete = invited === 0 || (typeof invited === "string" && invited.trim() === "0");
     const onRoster = isOnRoster(member ?? null, memberStatus);
     if (onRoster) {
@@ -169,7 +202,7 @@ Deno.serve(async (req) => {
       invite_url: row.invite_url ?? undefined,
       invited,
       invite_complete: inviteComplete,
-      invitation_lookup: invited !== null && invited !== undefined ? "found" : "no_invited_value",
+      invitation_lookup: invited !== null && invited !== undefined ? "found" : searchRead ? "no_invited_value" : "unavailable",
       invitation_status: invitationStatus || null,
       fieldmotion_status: memberStatus || null,
       checked_at: new Date().toISOString(),
