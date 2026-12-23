@@ -10,6 +10,14 @@
 // diario (eod_minute_residencial). Si Supabase falla, la respuesta se sirve
 // igual con los datos de Minute.
 
+import {
+  emailInFilter,
+  findCompanyAlias,
+  linkedWarning,
+  readSiblingAccounts,
+  resolveLinkedAccounts,
+} from "../../_shared/linkedAccounts.js";
+
 const IDENTITY_HOST = "https://identitytoolkit.googleapis.com";
 const API_HOST = "https://minute-api-production.nicebush-c949d8c8.eastus2.azurecontainerapps.io";
 const APP_VERSION = "1.29.0";
@@ -17,6 +25,8 @@ const VE_TZ = "America/Caracas";
 const VE_UTC_OFFSET_HOURS = 4; // Venezuela = UTC-4, sin horario de verano
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Subrequests reservados para lo que falta despues de leer Minute. */
+const POST_MINUTE_RESERVE = 11;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -121,14 +131,34 @@ async function fetchPodioRoster(cfg) {
   const res = await safeSb(cfg, "rpc/get_podio_equipo", { method: "POST", body: {} });
   if (res.error) return [];
   const data = res.data;
+  let rows = [];
   if (Array.isArray(data)) {
     if (data.length > 0 && data[0] && Array.isArray(data[0].get_podio_equipo)) {
-      return data[0].get_podio_equipo;
+      rows = data[0].get_podio_equipo;
+    } else {
+      rows = data;
     }
-    return data;
+  } else if (data && Array.isArray(data.get_podio_equipo)) {
+    rows = data.get_podio_equipo;
   }
-  if (data && Array.isArray(data.get_podio_equipo)) return data.get_podio_equipo;
-  return [];
+
+  // Agentes de TTAI/FieldMotion que no están en el roster EmpowerLink/Tier 2.
+  // El RPC solo devuelve vínculos por email exacto o alias explícito.
+  const external = await safeSb(cfg, 'rpc/get_podio_external_roster', {
+    method: 'POST',
+    body: {},
+    reserve: 1,
+  });
+  const extra = Array.isArray(external.data) ? external.data : [];
+  return rows.concat(extra.map((row) => ({
+    nombre: row.nombre,
+    email: row.email || (Array.isArray(row.emails) ? row.emails[0] : null),
+    emails: Array.isArray(row.emails) ? row.emails : row.email ? [row.email] : [],
+    tier: 2,
+    miembro_key: 'external:' + String(row.email || row.nombre || ''),
+    horas_aprobadas: '0',
+    no_aprobadas: '0',
+  })));
 }
 
 /** Cuentas Tier 2 vinculadas: email -> nombre canonico del agente en Podio. */
@@ -230,7 +260,7 @@ function mergePodioRoster(rows) {
     const miembro = {
       ...row,
       tier: esT2 ? 2 : Number(row.tier) === 2 ? 2 : 1,
-      emails: row.email ? [row.email] : [],
+      emails: Array.from(new Set([...(Array.isArray(row.emails) ? row.emails : []), row.email].filter(Boolean))),
       tier1_horas: esT2 ? null : agregadaPorLinks ? null : row.horas_aprobadas ?? null,
       tier1_prev: esT2 ? null : row.prev_month ?? null,
       tier2_horas: esT2 ? row.horas_aprobadas ?? null : agregadaPorLinks ? row.tier2_horas_aprobadas : null,
@@ -454,22 +484,23 @@ const PAY_T2_SELECT =
 /**
  * Fila Tier 1 (equipo_empowerlink) del agente. Es la misma tabla que usa el
  * formulario de pago; equipo_empowerlink es la fuente de verdad del Tier 1.
- * Si el id no aparece, cruza por correo / correo institucional como el checkin.
+ * Cruza por correo / correo institucional de cualquiera de sus cuentas.
  */
-async function fetchEquipoRowForPayment(cfg, email, agenteId) {
-  const emailKey = String(email || "").trim().toLowerCase();
-  if (agenteId) {
-    const byId = await safeSb(cfg, "equipo_empowerlink", {
-      query: `?select=${PAY_T1_SELECT}&id=eq.${encodeURIComponent(agenteId)}&limit=1`,
-    });
-    if (Array.isArray(byId.data) && byId.data[0]) return byId.data[0];
-  }
-  if (!emailKey) return null;
+async function fetchEquipoRowForPayment(cfg, emails) {
+  if (!emails.length) return null;
+  const lista = emailInFilter(emails);
   const byEmail = await safeSb(cfg, "equipo_empowerlink", {
-    query: `?select=${PAY_T1_SELECT}&or=(email.eq.${encodeURIComponent(emailKey)},correo_institucional.eq.${encodeURIComponent(emailKey)})&limit=5`,
+    query: `?select=${PAY_T1_SELECT}&or=(email.${lista},correo_institucional.${lista})&order=nombre.asc&limit=5`,
   });
   const rows = Array.isArray(byEmail.data) ? byEmail.data : [];
   return rows.find((r) => normalizeBinanceId(r.binance_id)) || rows[0] || null;
+}
+
+/** Pone el nombre canonico primero: manda sobre los que dependen del correo. */
+function conCanonico(nombres, canonical) {
+  if (!canonical) return nombres;
+  const key = normalizarNombre(canonical);
+  return [canonical, ...nombres.filter((n) => normalizarNombre(n) !== key)];
 }
 
 /**
@@ -509,11 +540,10 @@ async function fetchEquipoRowByNames(cfg, nombres) {
  * Train Them AI guardan el correo real) y, si no hay, por nombre normalizado
  * usando los nombres candidatos de eod_identity_names.
  */
-async function fetchTier2RowsForPayment(cfg, email, nombres) {
-  const emailKey = String(email || "").trim().toLowerCase();
-  if (emailKey) {
+async function fetchTier2RowsForPayment(cfg, emails, nombres) {
+  if (emails.length) {
     const byEmail = await safeSb(cfg, "equipo_tier2", {
-      query: `?select=${PAY_T2_SELECT}&email=eq.${encodeURIComponent(emailKey)}&limit=5`,
+      query: `?select=${PAY_T2_SELECT}&email=${emailInFilter(emails)}&order=email.asc&limit=10`,
     });
     const rows = Array.isArray(byEmail.data) ? byEmail.data : [];
     if (rows.length) return rows;
@@ -532,7 +562,7 @@ async function fetchTier2RowsForPayment(cfg, email, nombres) {
  * tiene Binance ID, esa gana (asi "falta" solo es true cuando de verdad no hay
  * dato en ninguna). Tier 1 manda sobre Tier 2 a igualdad de condiciones.
  */
-async function resolvePaymentRow(cfg, { email, agenteId, tier1Row, nombres }) {
+async function resolvePaymentRow(cfg, { emails, tier1Row, nombres }) {
   // Si el lookup por correo no hallo la ficha Tier 1, se cruza por el nombre
   // canonico: sin esto el panel marca "Faltan datos de pago" a agentes que si
   // tienen Binance ID (el correo de Minute no coincide con equipo_empowerlink).
@@ -542,7 +572,7 @@ async function resolvePaymentRow(cfg, { email, agenteId, tier1Row, nombres }) {
   }
   const rows = [];
   if (tier1Row) rows.push({ ...tier1Row, __tabla: "equipo_empowerlink" });
-  const tier2 = await fetchTier2RowsForPayment(cfg, email, nombres);
+  const tier2 = await fetchTier2RowsForPayment(cfg, emails, nombres);
   for (const r of tier2) rows.push({ ...r, __tabla: "equipo_tier2" });
   if (!rows.length) return null;
   return rows.find((r) => normalizeBinanceId(r.binance_id)) || rows[0];
@@ -700,16 +730,16 @@ async function workerFetch(cfg, url, options, reserve = 0) {
   return fetch(url, options);
 }
 
-async function firebaseLogin(cfg, email, password, pace) {
+async function firebaseLogin(cfg, email, password, pace, reserve = 0) {
   await pace();
   let res;
   try {
-    res = await fetch(IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey, {
+    res = await workerFetch(cfg, IDENTITY_HOST + "/v1/accounts:signInWithPassword?key=" + cfg.firebaseKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password, returnSecureToken: true }),
       signal: AbortSignal.timeout(30000),
-    });
+    }, reserve);
   } catch (e) {
     return { ok: false, error: "network: " + ((e && e.message) || e) };
   }
@@ -769,6 +799,53 @@ async function minuteGet(cfg, token, pathname, query = {}, pace, reserve = 0) {
     return { ok: false, status: res.status, data, error: "HTTP " + res.status + ": " + (data && data.detail ? data.detail : "") };
   }
   return { ok: false, status: 0, data: null, error: "timeout" };
+}
+
+/** Sesiones de una cuenta en todas sus organizaciones. */
+async function readOrgSessions(cfg, token, orgs, { start, end }, pace, reserve = 0) {
+  const sessions = [];
+  const errors = [];
+  let orgsOk = 0;
+  for (const org of orgs) {
+    const orgKey = org && (org.resourceKey || org.resource_key);
+    if (!orgKey) continue;
+    await pace();
+    const res = await minuteGet(
+      cfg,
+      token,
+      "/api/v1/organizations/" + encodeURIComponent(orgKey) + "/sessions",
+      { start_date: start.toISOString(), end_date: end.toISOString() },
+      pace,
+      reserve,
+    );
+    if (!res.ok) {
+      errors.push({ org: orgKey, error: res.error || ("HTTP " + res.status) });
+      if (res.budgetExceeded) break;
+      continue;
+    }
+    orgsOk++;
+    const rows = res.data && Array.isArray(res.data.sessions) ? res.data.sessions : [];
+    for (const s of rows) {
+      if (s && typeof s === "object") sessions.push({ ...s, __orgKey: orgKey });
+    }
+  }
+  return { sessions, orgsOk, errors };
+}
+
+/** Lee las demas cuentas de Minute de la persona con su clave guardada. */
+function readLinkedAccounts(cfg, linked, range, pace) {
+  const reserve = POST_MINUTE_RESERVE;
+  return readSiblingAccounts((table, opts) => safeSb(cfg, table, opts), linked, {
+    signIn: (email, password) => firebaseLogin(cfg, email, password, pace, reserve),
+    readAccount: async (token) => {
+      const me = await minuteGet(cfg, token, "/api/v1/users/me", {}, pace, reserve);
+      if (!me.ok) return { ok: false, error: me.error };
+      const orgs = me.data && Array.isArray(me.data.organizations) ? me.data.organizations : [];
+      const read = await readOrgSessions(cfg, token, orgs, range, pace, reserve);
+      // Una lectura parcial daria menos horas de las reales sin avisar.
+      return { ok: !read.errors.length, orgs, sessions: read.sessions };
+    },
+  });
 }
 
 /* ------------------------- Cortes de Venezuela (UTC-4) ------------------------- */
@@ -928,7 +1005,7 @@ function flagKnown(s) {
  * sesiones recientes (dia/semana) que no lo traen. Se limita a cfg.maxFlagEnrich
  * llamadas para respetar el presupuesto de subrequests de Cloudflare.
  */
-async function enrichSessionFlags(cfg, token, sessions, since, pace) {
+async function enrichSessionFlags(cfg, tokenFor, sessions, since, pace) {
   if (!cfg.maxFlagEnrich) return 0;
   const sinceMs = since.getTime();
   const targets = sessions
@@ -947,17 +1024,17 @@ async function enrichSessionFlags(cfg, token, sessions, since, pace) {
 
   let done = 0;
   for (const s of targets) {
-    // Reserva 4 subrequests para las escrituras de Supabase del final.
-    if (cfg.subrequestsUsed >= cfg.maxSubrequests - 4) break;
+    // Reserva subrequests para Podio, pago y las escrituras del final.
+    if (cfg.subrequestsUsed >= cfg.maxSubrequests - POST_MINUTE_RESERVE) break;
     await pace();
     const sid = s.sessionId || s.id;
     const res = await minuteGet(
       cfg,
-      token,
+      tokenFor(s),
       "/api/v1/organizations/" + encodeURIComponent(s.__orgKey) + "/sessions/" + encodeURIComponent(sid),
       { includeFlag: true },
       pace,
-      4,
+      POST_MINUTE_RESERVE,
     );
     if (res.ok && res.data && res.data.flag) {
       s.flag = res.data.flag;
@@ -1259,9 +1336,10 @@ export async function onRequest(context) {
       // 2. Perfil + organizaciones
       await pace();
       const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, pace);
-      if (!me.ok) return json({ error: "no se pudo obtener el perfil de Minute", detail: me.error }, 502);
+      const perfilError = () =>
+        json({ error: "no se pudo obtener el perfil de Minute", detail: me.error }, 502);
 
-      const profile = me.data || {};
+      const profile = (me.ok && me.data) || {};
       const orgs = Array.isArray(profile.organizations) ? profile.organizations : [];
 
       // 3. Datos del agente en Supabase (nivel es opcional: si la migracion no
@@ -1276,23 +1354,16 @@ export async function onRequest(context) {
       let empresaNombre = null;
       let equipoRow = null;
 
-      let equipo = await safeSb(cfg, "equipo_empowerlink", {
-        query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro,binance_id,status,skipped,locked,updated_at&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
-      });
-      if (equipo.error) {
-        // Respaldo si la migracion de nivel aun no esta aplicada. Se conservan
-        // las columnas de pago: son las que lee el metodo de pago del panel.
-        equipo = await safeSb(cfg, "equipo_empowerlink", {
-          query: `?select=nombre,id,participante_id,supervisor,binance_id,status,skipped,locked,updated_at&or=(email.eq.${encodeURIComponent(email)},correo_institucional.eq.${encodeURIComponent(email)})&limit=1`,
-        });
-      }
-      if (equipo.error) {
-        equipo = await safeSb(cfg, "equipo_empowerlink", {
-          query: `?select=nombre,id,participante_id,supervisor&email=eq.${encodeURIComponent(email)}&limit=1`,
-        });
-      }
-      if (equipo.data && equipo.data.length > 0) {
-        const eq = equipo.data[0];
+      // 3a. Correos vinculados: la misma persona puede tener varias cuentas de
+      //     Minute. La identidad, las metas y la produccion se resuelven por
+      //     persona, no por el correo con el que entro.
+      const linked = await resolveLinkedAccounts(
+        (table, opts) => safeSb(cfg, table, opts),
+        email,
+      );
+      const canonical = linked.multiple ? linked.canonical : null;
+
+      const usarEquipoRow = (eq) => {
         equipoRow = eq;
         agenteNombre = eq.nombre;
         agenteId = eq.id;
@@ -1300,34 +1371,42 @@ export async function onRequest(context) {
         supervisor = eq.supervisor;
         agenteNivel = eq.nivel || null;
         agenteRacha = Number(eq.meses_consecutivos_oro) || 0;
+      };
+
+      const eqCanonico = canonical ? await fetchEquipoRowByNames(cfg, [canonical]) : null;
+      if (eqCanonico) {
+        usarEquipoRow(eqCanonico);
+      } else {
+        const porCorreo =
+          `&or=(email.${emailInFilter(linked.emails)},correo_institucional.${emailInFilter(linked.emails)})` +
+          "&order=nombre.asc&limit=1";
+        let equipo = await safeSb(cfg, "equipo_empowerlink", {
+          query: `?select=nombre,id,participante_id,supervisor,nivel,meses_consecutivos_oro,binance_id,status,skipped,locked,updated_at${porCorreo}`,
+        });
+        if (equipo.error) {
+          // Respaldo si la migracion de nivel aun no esta aplicada. Se conservan
+          // las columnas de pago: son las que lee el metodo de pago del panel.
+          equipo = await safeSb(cfg, "equipo_empowerlink", {
+            query: `?select=nombre,id,participante_id,supervisor,binance_id,status,skipped,locked,updated_at${porCorreo}`,
+          });
+        }
+        if (Array.isArray(equipo.data) && equipo.data[0]) usarEquipoRow(equipo.data[0]);
       }
 
-      // 3b. Modo empresa: el alias del correo Minute puede marcar el telefono
-      //     como comodato o propio. En ese caso el panel muestra el EoD de
-      //     empresas (sin Tier 1/Tier 2) a $3 por hora valida.
-      let alias = await safeSb(cfg, "eod_agent_aliases", {
-        query: `?select=note,podio_agent,empresa&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
-      });
-      if (alias.error) {
-        // Respaldo si la columna empresa aun no esta aplicada.
-        alias = await safeSb(cfg, "eod_agent_aliases", {
-          query: `?select=note,podio_agent&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
-        });
-      }
-      if (Array.isArray(alias.data) && alias.data[0]) {
-        const a = alias.data[0];
-        const modo = String(a.note || "").trim().toLowerCase();
-        if (modo.startsWith("empresa-")) {
-          empresaModo = modo;
-          empresaNombre = a.empresa || null;
-          if (!agenteNombre && a.podio_agent) agenteNombre = a.podio_agent;
-        }
+      // 3b. Modo empresa: el alias puede marcar el telefono como comodato o
+      //     propio. En ese caso el panel muestra el EoD de empresas (sin
+      //     Tier 1/Tier 2) a $3 por hora valida. Vale para toda la persona.
+      const aliasEmpresa = findCompanyAlias(linked);
+      if (aliasEmpresa) {
+        empresaModo = String(aliasEmpresa.note).trim().toLowerCase();
+        empresaNombre = aliasEmpresa.empresa || null;
+        if (!agenteNombre) agenteNombre = aliasEmpresa.podio_agent;
       }
 
       // 3c. Identidad por correo, una sola vez: la usan el plan de carrera y
       //     el metodo de pago (equipo_empowerlink.email casi nunca coincide,
       //     asi que eod_identity_names es el cruce confiable).
-      const identidadNombres = await fetchIdentityNames(cfg, email);
+      const identidadNombres = conCanonico(await fetchIdentityNames(cfg, email), canonical);
       if (
         agenteNombre &&
         !identidadNombres.some((n) => normalizarNombre(n) === normalizarNombre(agenteNombre))
@@ -1341,15 +1420,7 @@ export async function onRequest(context) {
       //     el nivel salen en blanco aunque la persona tenga Binance ID.
       if (!equipoRow) {
         const eqNombre = await fetchEquipoRowByNames(cfg, identidadNombres);
-        if (eqNombre) {
-          equipoRow = eqNombre;
-          agenteNombre = eqNombre.nombre;
-          agenteId = eqNombre.id;
-          participanteId = eqNombre.participante_id;
-          supervisor = eqNombre.supervisor;
-          agenteNivel = eqNombre.nivel || null;
-          agenteRacha = Number(eqNombre.meses_consecutivos_oro) || 0;
-        }
+        if (eqNombre) usarEquipoRow(eqNombre);
       }
 
       // 4. Guardar la credencial verificada en la tabla unica. Se hace aqui
@@ -1374,48 +1445,35 @@ export async function onRequest(context) {
       const fetchEnd = new Date(now.getTime());
       const debug = [];
 
-      if (!orgs.length) {
-        return json(
-          {
-            error: "tu cuenta de Minute no tiene organizaciones activas",
-            detail: { organizations: 0 },
-          },
-          502,
-        );
-      }
+      const range = { start: fetchStart, end: fetchEnd };
+      const propia = await readOrgSessions(cfg, auth.idToken, orgs, range, pace);
+      const propiaOk = propia.orgsOk > 0;
+      debug.push(...propia.errors);
 
-      const collected = [];
-      let orgsOk = 0;
-      for (const org of orgs) {
-        const orgKey = org && (org.resourceKey || org.resource_key);
-        if (!orgKey) continue;
-        await pace();
-        const res = await minuteGet(
-          cfg,
-          auth.idToken,
-          "/api/v1/organizations/" + encodeURIComponent(orgKey) + "/sessions",
-          {
-            start_date: fetchStart.toISOString(),
-            end_date: fetchEnd.toISOString(),
-          },
-          pace,
-        );
-        if (!res.ok) {
-          debug.push({ org: orgKey, error: res.error || ("HTTP " + res.status) });
-          if (res.budgetExceeded) break;
-          continue;
-        }
-        orgsOk++;
-        const rows = res.data && Array.isArray(res.data.sessions) ? res.data.sessions : [];
-        for (const s of rows) {
-          if (s && typeof s === "object") collected.push({ ...s, __orgKey: orgKey });
-        }
-      }
+      // 6b. Produccion de la persona = suma de todas sus cuentas de Minute. Si
+      //     la de entrada no se puede leer (p. ej. Minute la deshabilito), se
+      //     muestran las demas con un aviso.
+      const hermanas = await readLinkedAccounts(cfg, linked, range, pace);
+      const cuentas = [
+        ...(propiaOk ? [{ email, token: auth.idToken, orgs, sessions: propia.sessions }] : []),
+        ...hermanas.accounts,
+      ];
+      const noLeidas = [...(propiaOk ? [] : [email]), ...hermanas.unavailable];
 
       // Sin ninguna respuesta valida NO se responde 0.0 h: seria un dato falso
       // (la persona pudo haber trabajado). Se devuelve error para que el panel
       // lo muestre en vez de un cero enganoso.
-      if (!orgsOk) {
+      if (!cuentas.length) {
+        if (!me.ok) return perfilError();
+        if (!orgs.length) {
+          return json(
+            {
+              error: "tu cuenta de Minute no tiene organizaciones activas",
+              detail: { organizations: 0 },
+            },
+            502,
+          );
+        }
         return json(
           {
             error: "no se pudo consultar tu produccion en Minute; intenta de nuevo en unos segundos",
@@ -1425,8 +1483,17 @@ export async function onRequest(context) {
         );
       }
 
-      const sessions = mergeSessions(collected);
-      const flagsEnriched = await enrichSessionFlags(cfg, auth.idToken, sessions, week.start, pace);
+      const tokens = new Map(cuentas.map((c) => [c.email, c.token]));
+      const sessions = mergeSessions(
+        cuentas.flatMap((c) => c.sessions.map((x) => ({ ...x, __account: c.email }))),
+      );
+      const flagsEnriched = await enrichSessionFlags(
+        cfg,
+        (x) => tokens.get(x.__account),
+        sessions,
+        week.start,
+        pace,
+      );
       const daily = summarize(sessions, day.start, day.end);
       const weekly = summarize(sessions, week.start, week.end);
       const monthly = summarize(sessions, month.start, month.end);
@@ -1474,7 +1541,7 @@ export async function onRequest(context) {
       // 6. Metas personalizadas (si la tabla aun no existe se usan defaults)
       let goals = { ...DEFAULT_GOALS };
       const metas = await safeSb(cfg, "eod_metas_usuario", {
-        query: `?select=meta_diaria_horas,meta_semanal_horas,meta_mensual_horas,usar_meta_personal&email_minute=eq.${encodeURIComponent(email)}&limit=1`,
+        query: `?select=meta_diaria_horas,meta_semanal_horas,meta_mensual_horas,usar_meta_personal&email_minute=${emailInFilter(linked.emails)}&order=updated_at.desc.nullslast&limit=1`,
       });
       if (metas.data && metas.data[0]) {
         const m = metas.data[0];
@@ -1505,7 +1572,9 @@ export async function onRequest(context) {
           const nombres = identidadNombres;
           const links = await fetchRosterLinks(cfg);
           const members = mergePodioRoster(podioRows);
-          podioRow = matchPodioMember(members, links, email, nombres);
+          podioRow =
+            (canonical && matchPodioMember(members, links, null, [canonical])) ||
+            matchPodioMember(members, links, email, nombres);
         }
         career = podioRow
           ? careerFromPodio(podioRow)
@@ -1529,8 +1598,7 @@ export async function onRequest(context) {
         identidadNombres.push(career.podio_name);
       }
       const pagoRow = await resolvePaymentRow(cfg, {
-        email,
-        agenteId,
+        emails: linked.emails,
         tier1Row: equipoRow,
         nombres: identidadNombres,
       });
@@ -1541,77 +1609,11 @@ export async function onRequest(context) {
       // 9. Snapshot diario en Supabase (mejor esfuerzo: nunca bloquea la respuesta).
       //    Una fila por fecha calendario de Venezuela + correo. Al reejecutar el
       //    checkout el mismo dia se actualiza la fila (upsert), no se duplica.
-      const fechaRegistro = veYmd(now);
-      const estadoAprobadoHoy =
-        daily.rejectedCount > 0
-          ? "rechazado"
-          : daily.approvedCount > 0 && daily.pendingCount === 0
-          ? "aprobado"
-          : daily.sessions > 0
-          ? "pendiente"
-          : "sin actividad";
-      const snapshot = await safeSb(cfg, "eod_minute_residencial", {
-        method: "POST",
-        query: "?on_conflict=fecha,email_minute",
-        body: {
-          fecha: fechaRegistro,
-          email_minute: email,
-          minutos_grabados: Math.round(daily.minutes),
-          minutos_grabados_exactos: round2(daily.minutes),
-          minutos_rechazados: round2(daily.rejectedMinutes),
-          videos_subidos: daily.videos,
-          sesiones_grabadas: daily.sessions,
-          tareas_distintas: daily.tasks,
-          marcados_rechazados: daily.rejectedCount,
-          estado_aprobado_hoy: estadoAprobadoHoy,
-          empresa_modo: empresaModo || undefined,
-          empresa: empresaNombre || undefined,
-          horas_grabadas: dailyHours,
-          horas_pagables_semana: weeklyHours,
-          horas_pagables_mes: monthlyHours,
-          horas_rechazadas_semana: round2(weekly.rejectedMinutes / 60),
-          horas_rechazadas_mes: round2(monthly.rejectedMinutes / 60),
-          metas: {
-            daily: goals.daily,
-            weekly: goals.weekly,
-            monthly: goals.monthly,
-            usar_meta_personal: goals.usar_meta_personal,
-          },
-          carrera: career,
-          fuente: "minute-api",
-          updated_at: new Date().toISOString(),
-          // undefined = no se envia: en un upsert conserva el valor previo en
-          // vez de borrarlo cuando la busqueda de identidad no resuelve nada.
-          agente_nombre: agenteNombre || (career && career.podio_name) || undefined,
-          agente_id: agenteId || undefined,
-          participante_id: participanteId || undefined,
-          supervisor: supervisor || undefined,
-          datos_qa: {
-            source: "minute-api",
-            windows: {
-              day: { start: day.start.toISOString(), end: day.end.toISOString() },
-              week: { start: week.start.toISOString(), end: week.end.toISOString() },
-              month: { start: month.start.toISOString(), end: month.end.toISOString() },
-            },
-            daily,
-            weekly,
-            monthly,
-            orgs: orgs.map((o) => o && (o.resourceKey || o.resource_key)).filter(Boolean),
-            flags_enriched: flagsEnriched,
-            debug,
-          },
-        },
-        prefer: "resolution=merge-duplicates",
-      });
-
-      // 10. Backfill: snapshot diario para fechas anteriores en el rango de
-      //     sesiones consultadas. Hoy ya se guardo arriba; esto cubre los dias
-      //     previos para que get_empresas_eod / @aitrainer/empresas/ tenga
-      //     historico completo de horas por dia, no solo el dia del checkout.
-      const filasBackfill = [];
-      const startYmd = veYmd(fetchStart);
-      const hoyVe = veYmd(now);
-      const estadoHoy = (w) =>
+      //
+      //    Cada fila lleva SOLO la produccion de su propia cuenta: Podio suma
+      //    por persona todos los correos vinculados, asi que guardar aqui el
+      //    total combinado contaria las mismas horas dos veces.
+      const estadoDelDia = (w) =>
         w.rejectedCount > 0
           ? "rechazado"
           : w.approvedCount > 0 && w.pendingCount === 0
@@ -1619,66 +1621,89 @@ export async function onRequest(context) {
           : w.sessions > 0
           ? "pendiente"
           : "sin actividad";
-      let cursorYmd = startYmd;
-      while (cursorYmd < hoyVe) {
-        const parts = cursorYmd.split("-").map(Number);
-        const dStart = veWallToDate(parts[0], parts[1], parts[2], 0, 0, 0);
-        const dEnd = new Date(dStart.getTime() + 86400000);
-        const wd = summarize(sessions, dStart, dEnd);
-        filasBackfill.push({
-          fecha: cursorYmd,
-          email_minute: email,
-          minutos_grabados: Math.round(wd.minutes),
-          minutos_grabados_exactos: round2(wd.minutes),
-          minutos_rechazados: round2(wd.rejectedMinutes),
-          videos_subidos: wd.videos,
-          sesiones_grabadas: wd.sessions,
-          tareas_distintas: wd.tasks,
-          marcados_rechazados: wd.rejectedCount,
-          estado_aprobado_hoy: estadoHoy(wd),
-          empresa_modo: empresaModo || undefined,
-          empresa: empresaNombre || undefined,
-          horas_grabadas: round2(wd.minutes / 60),
-          horas_pagables_semana: weeklyHours,
-          horas_pagables_mes: monthlyHours,
-          horas_rechazadas_semana: round2(weekly.rejectedMinutes / 60),
-          horas_rechazadas_mes: round2(monthly.rejectedMinutes / 60),
-          metas: {
-            daily: goals.daily,
-            weekly: goals.weekly,
-            monthly: goals.monthly,
-            usar_meta_personal: goals.usar_meta_personal,
-          },
-          carrera: career,
-          fuente: "minute-api",
-          updated_at: new Date().toISOString(),
-          agente_nombre:
-            agenteNombre || (career && career.podio_name) || undefined,
-          agente_id: agenteId || undefined,
-          participante_id: participanteId || undefined,
-          supervisor: supervisor || undefined,
-          datos_qa: {
-            source: "minute-api",
-            windows: {
-              day: { start: dStart.toISOString(), end: dEnd.toISOString() },
-              week: { start: week.start.toISOString(), end: week.end.toISOString() },
-              month: { start: month.start.toISOString(), end: month.end.toISOString() },
+      const ventana = (w) => ({ start: w.start.toISOString(), end: w.end.toISOString() });
+      const filasDeCuenta = (cuenta) => {
+        const propias = sessions.filter((x) => x.__account === cuenta.email);
+        const semana = summarize(propias, week.start, week.end);
+        const mes = summarize(propias, month.start, month.end);
+        const orgKeys = cuenta.orgs.map((o) => o && (o.resourceKey || o.resource_key)).filter(Boolean);
+        const fila = (fecha, start, end) => {
+          const w = summarize(propias, start, end);
+          return {
+            fecha,
+            email_minute: cuenta.email,
+            minutos_grabados: Math.round(w.minutes),
+            minutos_grabados_exactos: round2(w.minutes),
+            minutos_rechazados: round2(w.rejectedMinutes),
+            videos_subidos: w.videos,
+            sesiones_grabadas: w.sessions,
+            tareas_distintas: w.tasks,
+            marcados_rechazados: w.rejectedCount,
+            estado_aprobado_hoy: estadoDelDia(w),
+            empresa_modo: empresaModo || undefined,
+            empresa: empresaNombre || undefined,
+            horas_grabadas: round2(w.minutes / 60),
+            horas_pagables_semana: round2(payableMinutes(semana) / 60),
+            horas_pagables_mes: round2(payableMinutes(mes) / 60),
+            horas_rechazadas_semana: round2(semana.rejectedMinutes / 60),
+            horas_rechazadas_mes: round2(mes.rejectedMinutes / 60),
+            metas: {
+              daily: goals.daily,
+              weekly: goals.weekly,
+              monthly: goals.monthly,
+              usar_meta_personal: goals.usar_meta_personal,
             },
-            daily: wd,
-            weekly,
-            monthly,
-            flags_enriched: flagsEnriched,
-          },
-        });
-        const nextDate = new Date(dEnd.getTime());
-        const pNext = veParts(nextDate);
-        cursorYmd =
-          String(pNext.y).padStart(4, "0") +
-          "-" +
-          String(pNext.m).padStart(2, "0") +
-          "-" +
-          String(pNext.d).padStart(2, "0");
-      }
+            carrera: career,
+            fuente: "minute-api",
+            updated_at: new Date().toISOString(),
+            // undefined = no se envia: en un upsert conserva el valor previo en
+            // vez de borrarlo cuando la busqueda de identidad no resuelve nada.
+            agente_nombre: agenteNombre || (career && career.podio_name) || undefined,
+            agente_id: agenteId || undefined,
+            participante_id: participanteId || undefined,
+            supervisor: supervisor || undefined,
+            datos_qa: {
+              source: "minute-api",
+              windows: { day: ventana({ start, end }), week: ventana(week), month: ventana(month) },
+              daily: w,
+              weekly: semana,
+              monthly: mes,
+              orgs: orgKeys,
+              flags_enriched: flagsEnriched,
+              debug: cuenta.email === email ? debug : [],
+            },
+          };
+        };
+
+        // Los dias previos dan a get_empresas_eod / @aitrainer/empresas/ el
+        // historico completo de horas por dia, no solo el dia del checkout.
+        const previas = [];
+        const hoyVe = veYmd(now);
+        let cursor = veParts(fetchStart);
+        for (;;) {
+          const start = veWallToDate(cursor.y, cursor.m, cursor.d, 0, 0, 0);
+          const fecha = veYmd(start);
+          if (fecha >= hoyVe) break;
+          const end = new Date(start.getTime() + 86400000);
+          previas.push(fila(fecha, start, end));
+          cursor = veParts(end);
+        }
+        return { hoy: fila(hoyVe, day.start, day.end), previas };
+      };
+
+      const [primera, ...resto] = cuentas.map(filasDeCuenta);
+      const snapshot = await safeSb(cfg, "eod_minute_residencial", {
+        method: "POST",
+        query: "?on_conflict=fecha,email_minute",
+        body: primera.hoy,
+        prefer: "resolution=merge-duplicates",
+      });
+
+      // 10. Dias previos y cuentas vinculadas, en un solo envio.
+      const filasBackfill = [
+        ...primera.previas,
+        ...resto.flatMap((f) => [f.hoy, ...f.previas]),
+      ];
       if (filasBackfill.length > 0) {
         await safeSb(cfg, "eod_minute_residencial", {
           method: "POST",
@@ -1737,6 +1762,8 @@ export async function onRequest(context) {
       return json({
         ok: true,
         email,
+        linked_emails: linked.emails,
+        linked_warning: linkedWarning(noLeidas),
         source: "minute-api",
         empresa_modo: empresaModo,
         empresa_nombre: empresaNombre,
@@ -1889,8 +1916,15 @@ export async function onRequest(context) {
       const auth = await firebaseLogin(cfg, email, password, pace);
       if (!auth.ok) return json({ error: "credenciales de Minute invalidas", detail: auth.error }, 422);
 
-      const identidadNombres = await fetchIdentityNames(cfg, email);
-      const tier1Row = await fetchEquipoRowForPayment(cfg, email, null);
+      const linked = await resolveLinkedAccounts(
+        (table, opts) => safeSb(cfg, table, opts),
+        email,
+      );
+      const canonical = linked.multiple ? linked.canonical : null;
+      const identidadNombres = conCanonico(await fetchIdentityNames(cfg, email), canonical);
+      const tier1Row =
+        (canonical && (await fetchEquipoRowByNames(cfg, [canonical]))) ||
+        (await fetchEquipoRowForPayment(cfg, linked.emails));
       if (
         tier1Row &&
         tier1Row.nombre &&
@@ -1900,8 +1934,7 @@ export async function onRequest(context) {
       }
 
       const pagoRow = await resolvePaymentRow(cfg, {
-        email,
-        agenteId: tier1Row && tier1Row.id,
+        emails: linked.emails,
         tier1Row,
         nombres: identidadNombres,
       });
