@@ -60,13 +60,11 @@ export interface InviteResult {
   statusToken: string;
   inviteUrl?: string;
   estado?: string;
-  onRoster?: boolean;
   invitationComplete?: boolean;
 }
 
 export interface FieldMotionStatus {
   estado: string;
-  enRoster: boolean;
   invitationComplete: boolean;
 }
 

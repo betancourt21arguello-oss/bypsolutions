@@ -35,15 +35,11 @@ export interface InviteResult {
   externalId: string;
   statusToken: string;
   inviteUrl?: string;
-  estado?: string;
-  onRoster?: boolean;
-  invitationComplete?: boolean;
+  estado?: string;  invitationComplete?: boolean;
 }
 
 export interface FieldMotionStatus {
-  estado: string;
-  enRoster: boolean;
-  invitationComplete: boolean;
+  estado: string;  invitationComplete: boolean;
 }
 
 export interface MinuteDirectResult {
@@ -117,7 +113,6 @@ export async function fieldmotionStart(nombre: string, email: string): Promise<I
       statusToken: `st_${externalId}`,
       inviteUrl: `https://fieldmotion.mock/start?token=${externalId}&email=${encodeURIComponent(email)}&nombre=${encodeURIComponent(nombre)}`,
       estado: "invitado",
-      onRoster: false,
       invitationComplete: false,
     };
   }
@@ -130,7 +125,6 @@ export async function fieldmotionStart(nombre: string, email: string): Promise<I
     statusToken: String(data.status_token ?? ""),
     inviteUrl: data.invite_url,
     estado: data.estado,
-    onRoster: Boolean(data.en_roster),
     invitationComplete: Boolean(data.invite_complete || data.invited === 0),
   };
 }
@@ -144,8 +138,7 @@ export async function fieldmotionStatus(
     await sleep(300);
     const done = Boolean(sandboxDone?.());
     return {
-      estado: done ? "en_roster" : "invitado",
-      enRoster: done,
+      estado: done ? "completado" : "invitado",
       invitationComplete: done,
     };
   }
@@ -155,7 +148,6 @@ export async function fieldmotionStatus(
   );
   return {
     estado: String(data.estado ?? data.fieldmotion_status ?? "pending"),
-    enRoster: false,
     invitationComplete: data.invited === 0 || data.invited === "0",
   };
 }
