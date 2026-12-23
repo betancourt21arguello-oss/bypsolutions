@@ -76,3 +76,10 @@ enabled = true
 # vacia la cola de avisos) y el destinatario es fijo.
 verify_jwt = false
 entrypoint = "./functions/envios-notificar/index.ts"
+
+[functions.minute-account-create]
+enabled = true
+# Sin JWT: la usa el onboarding con token de lead y el portal publico
+# /aitrainer/create-account/ con { mode: "direct", email, password, code }.
+verify_jwt = false
+entrypoint = "./functions/minute-account-create/index.ts"
