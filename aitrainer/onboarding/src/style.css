@@ -179,6 +179,32 @@ select.ob-input {
 
 .ob-divider { height: 1px; background: #eef2f7; margin: 2px 0; }
 
+/* ---------- Combobox (referido con autocompletado) ---------- */
+.ob-combo { position: relative; }
+.ob-combo-lead {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; color: #94a3b8; pointer-events: none;
+}
+.ob-combo-input { padding-left: 40px; padding-right: 48px; }
+.ob-combo-list {
+  position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px);
+  margin: 0; padding: 6px; list-style: none;
+  max-height: 264px; overflow-y: auto; overscroll-behavior: contain;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, .12);
+}
+.ob-combo-option {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0;
+  padding: 9px 10px; border-radius: 9px; cursor: pointer;
+}
+.ob-combo-option strong { font-size: 14px; font-weight: 700; color: var(--ink); }
+.ob-combo-option small {
+  font-size: 12px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ob-combo-option.is-active { background: var(--primary-50); }
+.ob-combo-status { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+
 .ob-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 2px; }
 .ob-actions--split { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
 .ob-actions--split .btn-primary { flex: 1; width: auto; max-width: 250px; }

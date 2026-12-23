@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Phone, UserRound } from "lucide-react";
 import type { LeadDraft, Referrer } from "../flow/types";
+import ReferrerField from "../components/ReferrerField";
 
 interface Props {
   draft: LeadDraft;
@@ -93,20 +94,7 @@ export default function DetailsStep({
         <p className="ob-inline-error">Debes ser mayor de 18 años para continuar.</p>
       )}
 
-      <label className="ob-field">
-        <span className="ob-label">¿Quién te refirió? <em>(opcional)</em></span>
-        <select className="ob-input" value={referido} onChange={(e) => setReferido(e.target.value)}>
-          <option value="">Ninguno</option>
-          {referrers.map((r) => (
-            <option key={r.email} value={r.email}>{r.nombre}</option>
-          ))}
-        </select>
-      </label>
-      {referido && (
-        <p className="ob-hint">
-          Referido por: {referrers.find((r) => r.email === referido)?.email || referido}
-        </p>
-      )}
+      <ReferrerField value={referido} onChange={setReferido} referrers={referrers} />
 
       <div className="ob-divider" />
 
