@@ -35,11 +35,13 @@ export interface InviteResult {
   externalId: string;
   statusToken: string;
   inviteUrl?: string;
-  estado?: string;  invitationComplete?: boolean;
+  estado?: string;
+  invitationComplete?: boolean;
 }
 
 export interface FieldMotionStatus {
-  estado: string;  invitationComplete: boolean;
+  estado: string;
+  invitationComplete: boolean;
 }
 
 export interface MinuteDirectResult {
@@ -125,7 +127,7 @@ export async function fieldmotionStart(nombre: string, email: string): Promise<I
     statusToken: String(data.status_token ?? ""),
     inviteUrl: data.invite_url,
     estado: data.estado,
-    invitationComplete: Boolean(data.invite_complete || data.invited === 0),
+    invitationComplete: data.invited === 0 || data.invited === "0",
   };
 }
 

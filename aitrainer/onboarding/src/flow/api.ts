@@ -70,7 +70,7 @@ export const realAPI: API = {
       statusToken: String(data.status_token ?? ""),
       inviteUrl: data.invite_url,
       estado: data.estado,
-      invitationComplete: Boolean(data.invite_complete || data.invited === 0),
+      invitationComplete: data.invited === 0 || data.invited === "0",
     };
   },
 
