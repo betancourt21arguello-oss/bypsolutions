@@ -139,8 +139,8 @@ export async function readSiblingAccounts(query, linked, { signIn, readAccount }
 /** Aviso para el usuario cuando el total no incluye alguna cuenta vinculada. */
 export function linkedWarning(unavailable) {
   if (!unavailable || !unavailable.length) return null;
-  const list = unavailable.join(", ");
+  const list = [...unavailable].sort().join(", ");
   return unavailable.length === 1
-    ? `No se pudo leer tu cuenta vinculada ${list}; sus horas no están incluidas. Entra una vez con ese correo para actualizarla.`
-    : `No se pudieron leer tus cuentas vinculadas ${list}; sus horas no están incluidas. Entra una vez con cada correo para actualizarlas.`;
+    ? `No se pudo leer tu cuenta ${list}; sus horas no están incluidas. Si Minute la deshabilitó, avisa a tu supervisor; si no, entra una vez con ese correo.`
+    : `No se pudieron leer tus cuentas ${list}; sus horas no están incluidas. Si Minute las deshabilitó, avisa a tu supervisor; si no, entra una vez con cada correo.`;
 }

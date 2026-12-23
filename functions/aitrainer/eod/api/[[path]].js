@@ -1336,9 +1336,10 @@ export async function onRequest(context) {
       // 2. Perfil + organizaciones
       await pace();
       const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, pace);
-      if (!me.ok) return json({ error: "no se pudo obtener el perfil de Minute", detail: me.error }, 502);
+      const perfilError = () =>
+        json({ error: "no se pudo obtener el perfil de Minute", detail: me.error }, 502);
 
-      const profile = me.data || {};
+      const profile = (me.ok && me.data) || {};
       const orgs = Array.isArray(profile.organizations) ? profile.organizations : [];
 
       // 3. Datos del agente en Supabase (nivel es opcional: si la migracion no
@@ -1444,25 +1445,35 @@ export async function onRequest(context) {
       const fetchEnd = new Date(now.getTime());
       const debug = [];
 
-      if (!orgs.length) {
-        return json(
-          {
-            error: "tu cuenta de Minute no tiene organizaciones activas",
-            detail: { organizations: 0 },
-          },
-          502,
-        );
-      }
-
       const range = { start: fetchStart, end: fetchEnd };
       const propia = await readOrgSessions(cfg, auth.idToken, orgs, range, pace);
-      const orgsOk = propia.orgsOk;
+      const propiaOk = propia.orgsOk > 0;
       debug.push(...propia.errors);
+
+      // 6b. Produccion de la persona = suma de todas sus cuentas de Minute. Si
+      //     la de entrada no se puede leer (p. ej. Minute la deshabilito), se
+      //     muestran las demas con un aviso.
+      const hermanas = await readLinkedAccounts(cfg, linked, range, pace);
+      const cuentas = [
+        ...(propiaOk ? [{ email, token: auth.idToken, orgs, sessions: propia.sessions }] : []),
+        ...hermanas.accounts,
+      ];
+      const noLeidas = [...(propiaOk ? [] : [email]), ...hermanas.unavailable];
 
       // Sin ninguna respuesta valida NO se responde 0.0 h: seria un dato falso
       // (la persona pudo haber trabajado). Se devuelve error para que el panel
       // lo muestre en vez de un cero enganoso.
-      if (!orgsOk) {
+      if (!cuentas.length) {
+        if (!me.ok) return perfilError();
+        if (!orgs.length) {
+          return json(
+            {
+              error: "tu cuenta de Minute no tiene organizaciones activas",
+              detail: { organizations: 0 },
+            },
+            502,
+          );
+        }
         return json(
           {
             error: "no se pudo consultar tu produccion en Minute; intenta de nuevo en unos segundos",
@@ -1472,12 +1483,6 @@ export async function onRequest(context) {
         );
       }
 
-      // 6b. Produccion de la persona = suma de todas sus cuentas de Minute.
-      const hermanas = await readLinkedAccounts(cfg, linked, range, pace);
-      const cuentas = [
-        { email, token: auth.idToken, orgs, sessions: propia.sessions },
-        ...hermanas.accounts,
-      ];
       const tokens = new Map(cuentas.map((c) => [c.email, c.token]));
       const sessions = mergeSessions(
         cuentas.flatMap((c) => c.sessions.map((x) => ({ ...x, __account: c.email }))),
@@ -1686,18 +1691,18 @@ export async function onRequest(context) {
         return { hoy: fila(hoyVe, day.start, day.end), previas };
       };
 
-      const [filasPropias, ...filasHermanas] = cuentas.map(filasDeCuenta);
+      const [primera, ...resto] = cuentas.map(filasDeCuenta);
       const snapshot = await safeSb(cfg, "eod_minute_residencial", {
         method: "POST",
         query: "?on_conflict=fecha,email_minute",
-        body: filasPropias.hoy,
+        body: primera.hoy,
         prefer: "resolution=merge-duplicates",
       });
 
       // 10. Dias previos y cuentas vinculadas, en un solo envio.
       const filasBackfill = [
-        ...filasPropias.previas,
-        ...filasHermanas.flatMap((f) => [f.hoy, ...f.previas]),
+        ...primera.previas,
+        ...resto.flatMap((f) => [f.hoy, ...f.previas]),
       ];
       if (filasBackfill.length > 0) {
         await safeSb(cfg, "eod_minute_residencial", {
@@ -1758,7 +1763,7 @@ export async function onRequest(context) {
         ok: true,
         email,
         linked_emails: linked.emails,
-        linked_warning: linkedWarning(hermanas.unavailable),
+        linked_warning: linkedWarning(noLeidas),
         source: "minute-api",
         empresa_modo: empresaModo,
         empresa_nombre: empresaNombre,

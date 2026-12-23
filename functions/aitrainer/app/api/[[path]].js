@@ -1228,137 +1228,142 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   let minuteSessionsTruncated = false;
   let dailyHistory = [];
 
+  const historyStart = new Date(now.getTime() - 8 * 86400000);
+  const fetchStart = new Date(
+    Math.min(
+      mWin.start.getTime() - 86400000,
+      isCurrentMonth ? historyStart.getTime() : mWin.start.getTime() - 86400000,
+    ),
+  );
+  const fetchEnd = new Date(Math.min(now.getTime(), mWin.end.getTime() + 86400000));
+  const range = { start: fetchStart, end: fetchEnd };
+
+  // Cuenta con la que se entro.
+  let own = null;
   const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, 4);
   if (me.ok && me.data) {
     const profile = me.data;
     minuteProfileName = profile.displayName || profile.name || profile.fullName || null;
     if (!fullName && minuteProfileName) fullName = String(minuteProfileName).trim();
-
     minuteOrgs = minuteOrgList(profile);
-
-    if (!minuteOrgs.length) {
-      minuteError = "Tu cuenta de Minute no tiene organizaciones activas.";
+    if (minuteOrgs.length) {
+      own = await readOrgSessions(cfg, auth.idToken, minuteOrgs, range);
+      minuteError = own.error;
     } else {
-      const historyStart = new Date(now.getTime() - 8 * 86400000);
-      const fetchStart = new Date(
-        Math.min(
-          mWin.start.getTime() - 86400000,
-          isCurrentMonth ? historyStart.getTime() : mWin.start.getTime() - 86400000,
-        ),
-      );
-      const fetchEnd = new Date(Math.min(now.getTime(), mWin.end.getTime() + 86400000));
-      const range = { start: fetchStart, end: fetchEnd };
-      const own = await readOrgSessions(cfg, auth.idToken, minuteOrgs, range);
-      if (own.error) minuteError = own.error;
-
-      if (own.orgsOk > 0) {
-        minuteOk = true;
-        // Produccion de la persona = suma de todas sus cuentas de Minute.
-        const siblings = await readLinkedAccounts(cfg, linked, range);
-        minuteError = linkedWarning(siblings.unavailable);
-        const accounts = [
-          { email, token: auth.idToken, orgs: minuteOrgs, sessions: own.sessions },
-          ...siblings.accounts,
-        ];
-        const tokens = new Map(accounts.map((a) => [a.email, a.token]));
-        minuteOrgs = Array.from(
-          new Map(accounts.flatMap((a) => a.orgs).map((o) => [o.key, o])).values(),
-        );
-        const sessions = mergeSessions(
-          accounts.flatMap((a) => a.sessions.map((s) => ({ ...s, __account: a.email }))),
-        );
-        const enrichSince = isCurrentMonth ? wWin.start : mWin.start;
-        await enrichSessionFlags(cfg, (s) => tokens.get(s.__account), sessions, enrichSince);
-
-        const monthStartMs = mWin.start.getTime();
-        const monthEndMs = Math.min(mWin.end.getTime(), now.getTime() + 60000);
-        const monthSessionRows = sessions
-          .filter((s) => {
-            const timestamp = sessionTimestamp(s);
-            return timestamp !== null && timestamp >= monthStartMs && timestamp < monthEndMs;
-          })
-          .map((s) => {
-            const timestamp = sessionTimestamp(s);
-            const durationMs = Number(s.totalDurationMs ?? s.durationMs ?? s.duration_ms) || 0;
-            return {
-              account: s.__account,
-              id: String(s.sessionId || s.session_id || s.id || `${timestamp}:${durationMs}`),
-              recorded_at: timestamp ? new Date(timestamp).toISOString() : null,
-              recorded_date: timestamp ? veYmd(new Date(timestamp)) : null,
-              task: String(s.taskName || s.task || s.title || s.workplace || "Sesión Minute").slice(0, 180),
-              workplace: String(s.workplace || s.organizationName || s.__orgName || "").slice(0, 120),
-              organization: String(s.__orgName || "").slice(0, 120),
-              duration_seconds: Math.max(0, Math.round(durationMs / 1000)),
-              videos: Math.max(0, Number(s.fileCount ?? s.file_count) || 0),
-              status: sessionReviewState(s),
-              synced_at: now.toISOString(),
-            };
-          })
-          .sort((a, b) => String(b.recorded_at || "").localeCompare(String(a.recorded_at || "")));
-        minuteSessionsTruncated = monthSessionRows.length > 300;
-        const visibles = monthSessionRows.slice(0, 300);
-        minuteSessions = visibles.map(({ account, ...row }) => row);
-        minuteSessionsSource = "live";
-        // La copia se guarda por cuenta: cada sesion pertenece a un solo correo.
-        await Promise.all(
-          accounts.map((a) => {
-            const rows = visibles
-              .filter((row) => row.account === a.email)
-              .map(({ account, ...row }) => row);
-            if (!rows.length && a.email !== email) return null;
-            return safeSb(cfg, "rpc/minute_app_sessions_sync", {
-              method: "POST",
-              body: { p_email: a.email, p_rows: rows },
-              reserve: a.email === email ? 1 : POST_MINUTE_RESERVE - 1,
-            });
-          }),
-        );
-
-        const nowMs = now.getTime();
-        minuteMonth = summarizeMinute(sessions, mWin.start, mWin.end, nowMs);
-        if (isCurrentMonth) {
-          minuteWeek = summarizeMinute(sessions, wWin.start, wWin.end, nowMs);
-          minuteDay = summarizeMinute(sessions, dWin.start, dWin.end, nowMs);
-
-          const pNow = veParts(now);
-          for (let i = 6; i >= 0; i--) {
-            const ymd = addDaysYmd(pNow.y, pNow.m, pNow.d, -i);
-            const hs = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
-            const he = new Date(hs.getTime() + 86400000);
-            const w = summarizeMinute(sessions, hs, he, nowMs);
-            dailyHistory.push({
-              fecha: ymd.y + "-" + pad2(ymd.m) + "-" + pad2(ymd.d),
-              recorded_hours: round2(w.recorded_hours),
-              approved_hours: round2(w.approved_hours),
-              rejected_hours: round2(w.rejected_hours),
-              pending_hours: round2(w.pending_hours),
-              sessions: w.sessions,
-            });
-          }
-        } else {
-          // Mes historico: ultimos 7 dias del mes seleccionado con actividad (o ultimos 7).
-          const daysInMonth = new Date(Date.UTC(mWin.y, mWin.m, 0)).getUTCDate();
-          const allDays = [];
-          for (let d = 1; d <= daysInMonth; d++) {
-            const hs = veWallToDate(mWin.y, mWin.m, d, 0, 0, 0);
-            const he = new Date(hs.getTime() + 86400000);
-            const w = summarizeMinute(sessions, hs, he, nowMs);
-            allDays.push({
-              fecha: mWin.y + "-" + pad2(mWin.m) + "-" + pad2(d),
-              recorded_hours: round2(w.recorded_hours),
-              approved_hours: round2(w.approved_hours),
-              rejected_hours: round2(w.rejected_hours),
-              pending_hours: round2(w.pending_hours),
-              sessions: w.sessions,
-            });
-          }
-          const activeDays = allDays.filter((d) => d.recorded_hours > 0);
-          dailyHistory = activeDays.length ? activeDays.slice(-10) : allDays.slice(-7);
-        }
-      }
+      minuteError = "Tu cuenta de Minute no tiene organizaciones activas.";
     }
   } else {
     minuteError = (me && me.error) || "No se pudo consultar tu perfil en Minute.";
+  }
+
+  // Produccion de la persona = suma de todas sus cuentas de Minute. Si la de
+  // entrada no se puede leer (p. ej. Minute la deshabilito), se muestran las
+  // demas con un aviso: el panel no depende de con cual se entro.
+  const ownOk = Boolean(own && own.orgsOk > 0);
+  const siblings = await readLinkedAccounts(cfg, linked, range);
+  const accounts = [
+    ...(ownOk ? [{ email, token: auth.idToken, orgs: minuteOrgs, sessions: own.sessions }] : []),
+    ...siblings.accounts,
+  ];
+  if (accounts.length) {
+    minuteOk = true;
+    minuteError =
+      linkedWarning([...(ownOk ? [] : [email]), ...siblings.unavailable]) || own.error;
+    const tokens = new Map(accounts.map((a) => [a.email, a.token]));
+    minuteOrgs = Array.from(
+      new Map(accounts.flatMap((a) => a.orgs).map((o) => [o.key, o])).values(),
+    );
+    const sessions = mergeSessions(
+      accounts.flatMap((a) => a.sessions.map((s) => ({ ...s, __account: a.email }))),
+    );
+    const enrichSince = isCurrentMonth ? wWin.start : mWin.start;
+    await enrichSessionFlags(cfg, (s) => tokens.get(s.__account), sessions, enrichSince);
+
+    const monthStartMs = mWin.start.getTime();
+    const monthEndMs = Math.min(mWin.end.getTime(), now.getTime() + 60000);
+    const monthSessionRows = sessions
+      .filter((s) => {
+        const timestamp = sessionTimestamp(s);
+        return timestamp !== null && timestamp >= monthStartMs && timestamp < monthEndMs;
+      })
+      .map((s) => {
+        const timestamp = sessionTimestamp(s);
+        const durationMs = Number(s.totalDurationMs ?? s.durationMs ?? s.duration_ms) || 0;
+        return {
+          account: s.__account,
+          id: String(s.sessionId || s.session_id || s.id || `${timestamp}:${durationMs}`),
+          recorded_at: timestamp ? new Date(timestamp).toISOString() : null,
+          recorded_date: timestamp ? veYmd(new Date(timestamp)) : null,
+          task: String(s.taskName || s.task || s.title || s.workplace || "Sesión Minute").slice(0, 180),
+          workplace: String(s.workplace || s.organizationName || s.__orgName || "").slice(0, 120),
+          organization: String(s.__orgName || "").slice(0, 120),
+          duration_seconds: Math.max(0, Math.round(durationMs / 1000)),
+          videos: Math.max(0, Number(s.fileCount ?? s.file_count) || 0),
+          status: sessionReviewState(s),
+          synced_at: now.toISOString(),
+        };
+      })
+      .sort((a, b) => String(b.recorded_at || "").localeCompare(String(a.recorded_at || "")));
+    minuteSessionsTruncated = monthSessionRows.length > 300;
+    const visibles = monthSessionRows.slice(0, 300);
+    minuteSessions = visibles.map(({ account, ...row }) => row);
+    minuteSessionsSource = "live";
+    // La copia se guarda por cuenta: cada sesion pertenece a un solo correo.
+    await Promise.all(
+      accounts.map((a) => {
+        const rows = visibles
+          .filter((row) => row.account === a.email)
+          .map(({ account, ...row }) => row);
+        if (!rows.length && a.email !== email) return null;
+        return safeSb(cfg, "rpc/minute_app_sessions_sync", {
+          method: "POST",
+          body: { p_email: a.email, p_rows: rows },
+          reserve: a.email === email ? 1 : POST_MINUTE_RESERVE - 1,
+        });
+      }),
+    );
+
+    const nowMs = now.getTime();
+    minuteMonth = summarizeMinute(sessions, mWin.start, mWin.end, nowMs);
+    if (isCurrentMonth) {
+      minuteWeek = summarizeMinute(sessions, wWin.start, wWin.end, nowMs);
+      minuteDay = summarizeMinute(sessions, dWin.start, dWin.end, nowMs);
+
+      const pNow = veParts(now);
+      for (let i = 6; i >= 0; i--) {
+        const ymd = addDaysYmd(pNow.y, pNow.m, pNow.d, -i);
+        const hs = veWallToDate(ymd.y, ymd.m, ymd.d, 0, 0, 0);
+        const he = new Date(hs.getTime() + 86400000);
+        const w = summarizeMinute(sessions, hs, he, nowMs);
+        dailyHistory.push({
+          fecha: ymd.y + "-" + pad2(ymd.m) + "-" + pad2(ymd.d),
+          recorded_hours: round2(w.recorded_hours),
+          approved_hours: round2(w.approved_hours),
+          rejected_hours: round2(w.rejected_hours),
+          pending_hours: round2(w.pending_hours),
+          sessions: w.sessions,
+        });
+      }
+    } else {
+      // Mes historico: ultimos 7 dias del mes seleccionado con actividad (o ultimos 7).
+      const daysInMonth = new Date(Date.UTC(mWin.y, mWin.m, 0)).getUTCDate();
+      const allDays = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const hs = veWallToDate(mWin.y, mWin.m, d, 0, 0, 0);
+        const he = new Date(hs.getTime() + 86400000);
+        const w = summarizeMinute(sessions, hs, he, nowMs);
+        allDays.push({
+          fecha: mWin.y + "-" + pad2(mWin.m) + "-" + pad2(d),
+          recorded_hours: round2(w.recorded_hours),
+          approved_hours: round2(w.approved_hours),
+          rejected_hours: round2(w.rejected_hours),
+          pending_hours: round2(w.pending_hours),
+          sessions: w.sessions,
+        });
+      }
+      const activeDays = allDays.filter((d) => d.recorded_hours > 0);
+      dailyHistory = activeDays.length ? activeDays.slice(-10) : allDays.slice(-7);
+    }
   }
 
   if (!fullName && auth.displayName) fullName = String(auth.displayName).trim();

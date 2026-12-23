@@ -248,6 +248,30 @@ await test("Una cuenta vinculada que falla se avisa y no se guarda como 0 horas"
   assert.match((await login(A)).body.data.minute.error, /ana\.perez\+dos/);
 });
 
+await test("Entrar con la cuenta deshabilitada da lo mismo que entrar con la activa", async () => {
+  const caida = () => world({ down: new Set([B]) });
+  caida();
+  const e1 = await checkin(A);
+  const w = caida();
+  const e2 = await checkin(B);
+  assert.equal(e2.status, 200);
+  assert.equal(e2.body.daily.hours, 1);
+  assert.deepEqual(sinCorreo(e1.body), sinCorreo(e2.body));
+  const rows = w.writes.filter((x) => x.table === "eod_minute_residencial").flatMap((x) => x.body);
+  assert.equal(rows.some((x) => x.email_minute === B), false, "guardo 0 h de una cuenta ilegible");
+  caida();
+  const a1 = await login(A);
+  caida();
+  const a2 = await login(B);
+  assert.equal(a2.body.data.minute.day.recorded_hours, 1);
+  assert.deepEqual(sinCorreo(a1.body.data), sinCorreo(a2.body.data));
+  // Si no se puede leer ninguna, es un error, nunca 0 horas.
+  world({ down: new Set([A, B]) });
+  assert.equal((await checkin(A)).status, 502);
+  world({ down: new Set([A, B]) });
+  assert.equal((await login(A)).body.data.minute.ok, false);
+});
+
 await test("Un alias automatico (nombre visible de Minute) no abre cuentas ajenas", async () => {
   const intruso = () => {
     const w = world();
