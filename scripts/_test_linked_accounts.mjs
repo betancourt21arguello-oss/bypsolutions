@@ -88,9 +88,11 @@ function world(over = {}) {
       const who = String(init.headers.Authorization).replace("Bearer tok:", "");
       if (w.down.has(who)) return reply({ detail: "sin acceso" }, 403);
       if (url.pathname.endsWith("/users/me")) {
-        return reply({ organizations: [{ resourceKey: "org-" + who, name: "Perle - Commercial" }] });
+        const vacias = Array.from({ length: w.emptyOrgs || 0 }, (_, i) => ({ resourceKey: "vacia-" + i, name: "Vacia " + i }));
+        return reply({ organizations: [...vacias, { resourceKey: "org-" + who, name: "Perle - Commercial" }] });
       }
       if (url.pathname.endsWith("/sessions")) {
+        if (url.pathname.includes("/vacia-")) return reply({ sessions: [] });
         return reply({
           sessions: [{ sessionId: "s-" + who, totalDurationMs: w.minutes[who] * 60000, recordedAt: ts, fileCount: 1, taskId: "t", taskName: "T " + who, reviewStatus: "accepted" }],
         });
@@ -260,6 +262,13 @@ await test("Un alias automatico (nombre visible de Minute) no abre cuentas ajena
     await enter(A); // ni su cuenta se cuela en el panel de la persona
     assert.deepEqual(w.logins, [A]);
   }
+});
+
+await test("Se leen todas las organizaciones de cada cuenta (caso real: 5)", async () => {
+  world({ emptyOrgs: 5 });
+  assert.equal((await login(A)).body.data.minute.day.recorded_hours, 1.5);
+  world({ emptyOrgs: 5 });
+  assert.equal((await checkin(B)).body.daily.hours, 1.5);
 });
 
 await test("Una cuenta sin vinculos no consulta credenciales ni cambia de resultado", async () => {
