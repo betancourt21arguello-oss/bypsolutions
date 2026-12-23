@@ -20,9 +20,13 @@
 //    deja que Minute lo valide (un codigo inexistente lo rechaza la API de
 //    Minute). No hay token ni fila de onboarding: la credencial creada se
 //    guarda en minute_credenciales con origen "create-account:<flow>".
+//    La password es OPCIONAL en modo directo: si el cliente no la envia
+//    (portal /aitrainer/colaboradores/vincular, que solo pide el correo), el
+//    servidor genera una y la devuelve en la respuesta para que la persona
+//    pueda iniciar sesion; queda guardada igual en minute_credenciales.
 //
 // Body onboarding: { token, email, password, flow }
-// Body directo:    { mode?, email, password, code }
+// Body directo:    { mode?, email, password?, code }
 // Respuesta: { ok, status: "created" | "already_exists" | "error", email, password }
 // ============================================================================
 
@@ -33,6 +37,7 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
 };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
@@ -103,9 +108,19 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const db = createClient(SUPABASE_URL, SERVICE_ROLE, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+// Cliente perezoso: crearlo al arrancar el modulo hacia que cualquier fallo
+// de config tumbara la funcion entera (incluido el preflight CORS OPTIONS,
+// que el navegador necesita antes del POST). Asi el OPTIONS siempre
+// responde y el 503 de "servicio no configurado" se devuelve como JSON.
+let dbSingleton: ReturnType<typeof createClient> | null = null;
+function db() {
+  if (!dbSingleton) {
+    dbSingleton = createClient(SUPABASE_URL, SERVICE_ROLE, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return dbSingleton;
+}
 
 async function saveCredentials(row: {
   email_minute: string;
@@ -113,7 +128,7 @@ async function saveCredentials(row: {
   agente_nombre: string | null;
   origen: string;
 }) {
-  const { data: existing, error: selectError } = await db
+  const { data: existing, error: selectError } = await db()
     .from("minute_credenciales")
     .select("email_minute, clave_minute")
     .eq("email_minute", row.email_minute)
@@ -126,7 +141,7 @@ async function saveCredentials(row: {
     return { ok: true as const, status: "already_exists" as const, existing: true };
   }
 
-  const { error } = await db.from("minute_credenciales").upsert(
+  const { error } = await db().from("minute_credenciales").upsert(
     {
       email_minute: row.email_minute,
       clave_minute: row.clave_minute,
@@ -230,7 +245,7 @@ async function handleDirectAccount(email: string, password: string, enteredCode:
       });
     }
 
-    return json({ ok: true, status: "created", email, password });
+    return json({ ok: true, status: "created", email, password: effectivePassword });
   }
 
   if (result.alreadyExists) {
@@ -280,7 +295,7 @@ serve(async (req) => {
     const code = registerCode(flow);
     if (!code) return json({ ok: false, error: "flujo sin codigo de registro configurado" }, 503);
 
-    const { data: lead, error: leadError } = await db
+    const { data: lead, error: leadError } = await db()
       .from("onboarding_leads")
       .select("id, email, nombre, minute_email, minute_password, minute_created_at")
       .eq("token", token)
@@ -309,7 +324,7 @@ if (result.ok) {
         origen: `onboarding:${flow}`,
       });
 
-      await db.rpc("onboarding_save_minute", {
+      await db().rpc("onboarding_save_minute", {
         p_token: token,
         p_minute_email: email,
         p_minute_password: password,
@@ -331,7 +346,7 @@ if (result.ok) {
     if (result.alreadyExists) {
       // No hay clave disponible. Se marca el lead para revision y se avisa al
       // usuario para que use la cuenta existente en lugar de crear otra.
-      await db.from("onboarding_leads").update({
+      await db().from("onboarding_leads").update({
         minute_error: "La cuenta ya existia en Minute sin credenciales guardadas.",
         actualizado_at: new Date().toISOString(),
       }).eq("token", token);
@@ -344,7 +359,7 @@ if (result.ok) {
       });
     }
 
-    await db.from("onboarding_leads").update({
+    await db().from("onboarding_leads").update({
       minute_error: String(result.error || "error").slice(0, 500),
       actualizado_at: new Date().toISOString(),
     }).eq("token", token);

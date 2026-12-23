@@ -173,21 +173,39 @@ export async function minuteCreateResidential(email: string): Promise<MinuteDire
     };
   }
 
-  const res = await fetch(FN("minute-account-create"), {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_KEY,
-      Authorization: `Bearer ${SUPABASE_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      mode: "direct",
-      email: email.trim().toLowerCase(),
-      code: RESIDENTIAL_CODE,
-      // Sin password: el servidor genera una y la devuelve en la respuesta.
-    }),
-    cache: "no-store",
+  const payload = JSON.stringify({
+    mode: "direct",
+    email: email.trim().toLowerCase(),
+    code: RESIDENTIAL_CODE,
+    // Sin password: el servidor genera una y la devuelve en la respuesta.
   });
+
+  let res: Response;
+  try {
+    res = await fetch(FN("minute-account-create"), {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: payload,
+      cache: "no-store",
+    });
+  } catch (e) {
+    // Si el preflight CORS falla antes del POST, reintentar en el mismo
+    // origen contra la Pages Function proxy (misma Edge Function detrás).
+    const proxyPath = window.location.pathname.includes("/colaboradores/vincular")
+      ? "/aitrainer/colaboradores/vincular/api/minute-account-create"
+      : "/aitrainer/vincular/api/minute-account-create";
+    console.warn("minute-account-create directo falló, reintentando vía proxy same-origin:", e);
+    res = await fetch(proxyPath, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      cache: "no-store",
+    });
+  }
 
   const text = await res.text();
   let data: Record<string, unknown> | null = null;
