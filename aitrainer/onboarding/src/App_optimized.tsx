@@ -9,12 +9,14 @@ type Invite = {
   external_id: string;
   estado: string;
   invite_url?: string;
-  en_roster?: boolean;
+  invited?: number | string | null;
   already_exists?: boolean;
   invitation_pending?: boolean;
   retry?: boolean;
   fieldmotion_status?: string | null;
 };
+
+const inviteCompleta = (v?: { invited?: number | string | null }) => v?.invited === 0 || v?.invited === '0';
 
 type ValidationError = {
   field: 'nombre' | 'email';
@@ -106,7 +108,7 @@ export default function AppOptimized() {
       setNombre(saved.nombre);
       setEmail(saved.email);
       setInvite(saved.invite);
-      if (saved.invite.en_roster) {
+      if (inviteCompleta(saved.invite)) {
         setProgressStep('complete');
       } else if (saved.invite.invite_url) {
         setProgressStep('waiting');
@@ -239,14 +241,14 @@ export default function AppOptimized() {
         current ? { 
           ...current, 
           estado: result.estado, 
-          en_roster: result.en_roster, 
+          invited: result.invited, 
           invite_url: result.invite_url ?? current.invite_url 
         } : current
       );
       
       saveProgress(result, email, nombre);
       
-      if (result.en_roster) {
+      if (inviteCompleta(result)) {
         window.clearInterval(pollRef.current);
         setPolling(false);
         setProgressStep('complete');
@@ -319,7 +321,7 @@ export default function AppOptimized() {
       setInvite(result);
       saveProgress(result, email, nombre);
       
-      if (result.en_roster) {
+      if (inviteCompleta(result)) {
         closePopup();
         setProgressStep('complete');
         setNotice('¡Ya estás registrado! Este correo ya está en el roster de Contributors.');
@@ -358,7 +360,7 @@ export default function AppOptimized() {
     }
   }
 
-  const isRoster = invite?.en_roster === true;
+  const isRoster = inviteCompleta(invite);
   const hasInvite = !isRoster && invite?.invite_url;
   
   return (

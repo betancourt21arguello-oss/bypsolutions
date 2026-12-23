@@ -70,7 +70,6 @@ export const realAPI: API = {
       statusToken: String(data.status_token ?? ""),
       inviteUrl: data.invite_url,
       estado: data.estado,
-      onRoster: Boolean(data.en_roster),
       invitationComplete: Boolean(data.invite_complete || data.invited === 0),
     };
   },
@@ -81,8 +80,7 @@ export const realAPI: API = {
     });
     return {
       estado: String(data.estado ?? data.fieldmotion_status ?? "pending"),
-      enRoster: Boolean(data.en_roster),
-      invitationComplete: Boolean(data.invite_complete || data.invited === 0),
+      invitationComplete: data.invited === 0 || data.invited === "0",
     };
   },
 

@@ -103,7 +103,6 @@ export const sandboxAPI: API = {
       statusToken: `st_${randToken()}`,
       inviteUrl: `https://fieldmotion.mock/start?token=${externalId}&email=${encodeURIComponent(email)}&nombre=${encodeURIComponent(nombre)}`,
       estado: "invitado",
-      onRoster: false,
       invitationComplete: false,
     };
   },
@@ -112,8 +111,7 @@ export const sandboxAPI: API = {
     await sleep(350);
     const done = localStorage.getItem(`${FM_KEY}_done_${externalId}`) === "1";
     return {
-      estado: done ? "en_roster" : "invitado",
-      enRoster: done,
+      estado: done ? "completado" : "invitado",
       invitationComplete: done,
     };
   },

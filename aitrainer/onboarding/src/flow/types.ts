@@ -37,6 +37,7 @@ export interface LeadDraft {
   email: string;
   nacionalidad: "V" | "E";
   cedula: string;
+  nombreDesdePadron?: boolean;
   telefono: string;
   fechaNacimiento: string; // yyyy-mm-dd
   referidoPor: string;
@@ -59,13 +60,11 @@ export interface InviteResult {
   statusToken: string;
   inviteUrl?: string;
   estado?: string;
-  onRoster?: boolean;
   invitationComplete?: boolean;
 }
 
 export interface FieldMotionStatus {
   estado: string;
-  enRoster: boolean;
   invitationComplete: boolean;
 }
 

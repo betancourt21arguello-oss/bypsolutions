@@ -24,53 +24,38 @@ function demoName(cedula: string): string {
 export default function CedulaStep({ draft, patch, onNext, sandbox }: Props) {
   const [nacionalidad, setNacionalidad] = useState<"V" | "E">(draft.nacionalidad);
   const [cedula, setCedula] = useState(draft.cedula);
-  const [nombre, setNombre] = useState(draft.nombre);
   const [loading, setLoading] = useState(false);
-  const [lookupDone, setLookupDone] = useState(false);
-  const [lookupError, setLookupError] = useState(false);
   const [touched, setTouched] = useState(false);
 
   const digits = cedula.replace(/\D/g, "").slice(0, 8);
   const cedulaOk = digits.length >= 6;
-  const nombreOk = nombre.trim().length >= 3;
 
-  async function consultar() {
+  async function verificar() {
     setTouched(true);
     if (!cedulaOk) return;
     setLoading(true);
-    setLookupError(false);
-    setLookupDone(false);
     try {
       if (sandbox) {
         await new Promise((r) => setTimeout(r, 450));
-        const found = demoName(digits);
-        setNombre(found);
-        patch({ nombre: found, nacionalidad, cedula: digits });
-        setLookupDone(true);
+        patch({ nombre: demoName(digits), nombreDesdePadron: true, nacionalidad, cedula: digits });
       } else {
-        const { validateCedulaVE } = await import("../../../apply/cedulaVE");
+        const { validateCedulaVE, fullNameFromCedulaVE } = await import("../../../apply/cedulaVE");
         const res = await validateCedulaVE(nacionalidad, digits);
-        if (res.success && res.data) {
-          const found = res.data.fullName || nombre;
-          setNombre(found);
-          patch({ nombre: found, nacionalidad, cedula: digits });
-          setLookupDone(true);
-        } else {
-          setLookupError(true);
-        }
+        const nombre = res.success && res.data ? fullNameFromCedulaVE(res.data) : "";
+        patch({
+          nombre,
+          nombreDesdePadron: Boolean(nombre),
+          nacionalidad,
+          cedula: digits,
+        });
       }
+      onNext();
     } catch {
-      setLookupError(true);
+      patch({ nombre: "", nombreDesdePadron: false, nacionalidad, cedula: digits });
+      onNext();
     } finally {
       setLoading(false);
     }
-  }
-
-  function continuar() {
-    setTouched(true);
-    if (!cedulaOk || !nombreOk) return;
-    patch({ nombre: nombre.trim(), nacionalidad, cedula: digits });
-    onNext();
   }
 
   return (
@@ -79,7 +64,7 @@ export default function CedulaStep({ draft, patch, onNext, sandbox }: Props) {
         <span className="ob-step-icon"><IdCard size={20} aria-hidden /></span>
         <div>
           <h1>Cédula de identidad</h1>
-          <p>Consultamos tu nombre en el padrón para agilizar el registro.</p>
+          <p>Verificamos tu cédula en el padrón para agilizar el registro.</p>
         </div>
       </div>
 
@@ -90,13 +75,7 @@ export default function CedulaStep({ draft, patch, onNext, sandbox }: Props) {
             className="ob-input"
             value={nacionalidad}
             aria-label="Nacionalidad: V venezolano, E extranjero"
-            onChange={(e) => {
-              const v = e.target.value as "V" | "E";
-              setNacionalidad(v);
-              setLookupDone(false);
-              setLookupError(false);
-              patch({ nacionalidad: v });
-            }}
+            onChange={(e) => setNacionalidad(e.target.value as "V" | "E")}
           >
             <option value="V">V</option>
             <option value="E">E</option>
@@ -108,11 +87,7 @@ export default function CedulaStep({ draft, patch, onNext, sandbox }: Props) {
           <input
             className="ob-input"
             value={cedula}
-            onChange={(e) => {
-              setCedula(e.target.value.replace(/\D/g, "").slice(0, 8));
-              setLookupDone(false);
-              setLookupError(false);
-            }}
+            onChange={(e) => setCedula(e.target.value.replace(/\D/g, "").slice(0, 8))}
             inputMode="numeric"
             autoComplete="off"
             placeholder="12345678"
@@ -120,52 +95,14 @@ export default function CedulaStep({ draft, patch, onNext, sandbox }: Props) {
         </label>
       </div>
 
-      <button
-        type="button"
-        className="btn-secondary"
-        onClick={consultar}
-        disabled={loading || !cedulaOk}
-      >
-        {loading ? <Loader2 size={16} className="spin" aria-hidden /> : null}
-        {loading ? "Consultando padrón…" : "Consultar cédula"}
-      </button>
-
       {touched && !cedulaOk && (
         <p className="ob-inline-error">Escribe entre 6 y 8 dígitos.</p>
       )}
 
-      {lookupDone && (
-        <p className="ob-inline-ok">Datos encontrados en el padrón. Verifica que tu nombre sea correcto.</p>
-      )}
-
-      {lookupError && (
-        <p className="ob-inline-warn">
-          No encontramos tu cédula en el padrón. Escribe tu nombre completo y continúa.
-        </p>
-      )}
-
-      <label className="ob-field">
-        <span className="ob-label">Nombre completo</span>
-        <input
-          className="ob-input"
-          value={nombre}
-          onChange={(e) => {
-            setNombre(e.target.value);
-            patch({ nombre: e.target.value });
-          }}
-          autoComplete="name"
-          placeholder="Nombres y apellidos"
-          maxLength={120}
-        />
-      </label>
-
-      {touched && !nombreOk && (
-        <p className="ob-inline-error">Escribe tu nombre completo.</p>
-      )}
-
       <div className="ob-actions">
-        <button type="button" className="btn-primary" onClick={continuar} disabled={!cedulaOk || !nombreOk}>
-          Continuar <ArrowRight size={18} aria-hidden />
+        <button type="button" className="btn-primary" onClick={verificar} disabled={loading || !cedulaOk}>
+          {loading ? <Loader2 size={16} className="spin" aria-hidden /> : null}
+          {loading ? "Verificando cédula…" : <>Verificar cédula <ArrowRight size={18} aria-hidden /></>}
         </button>
       </div>
     </div>
