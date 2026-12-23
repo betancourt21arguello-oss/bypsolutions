@@ -29,7 +29,7 @@ const FORM_STEPS: Paso[] = ["cedula", "email", "device", "details", "entorno", "
 
 const STEP_TITLE: Record<Paso, string> = {
   cedula: "Cédula de identidad",
-  email: "Correo electrónico",
+  email: "Confirma tus datos",
   device: "Verificación de dispositivo",
   details: "Tus datos",
   entorno: "Entorno de trabajo",
@@ -175,7 +175,7 @@ export default function App() {
     return (
       <main className="ob-shell">
         <div className="ob-boot">
-          <span className="ob-brand-mark">BYP</span>
+          <img className="ob-brand-logo" src={`${import.meta.env.BASE_URL}img/logo.png`} alt="BYP Solutions BPO" />
           <p>Cargando tu registro…</p>
         </div>
       </main>
@@ -201,7 +201,7 @@ export default function App() {
     <main className="ob-shell">
       <header className="ob-topbar">
         <div className="ob-brand">
-          <span className="ob-brand-mark">BYP</span>
+          <img className="ob-brand-logo" src={`${import.meta.env.BASE_URL}img/logo.png`} alt="BYP Solutions BPO" />
           <div>
             <strong>ByP Solutions BPO</strong>
             <small>Registro de operador</small>
