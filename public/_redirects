@@ -67,6 +67,14 @@
 /aitrainer/create-account /aitrainer/create-account/ 301
 /aitrainer/create-account/* /aitrainer/create-account/ 200
 
+# ---------- AITRAINER - VINCULAR (onboarding simplificado) ----------
+# Solo pide el correo: abre el popup de Field Motion y al completarse crea la
+# cuenta de Minute (residencial). Mismo bundle en dos rutas limpias.
+/aitrainer/vincular /aitrainer/vincular/ 301
+/aitrainer/vincular/* /aitrainer/vincular/ 200
+/aitrainer/colaboradores/vincular /aitrainer/colaboradores/vincular/ 301
+/aitrainer/colaboradores/vincular/* /aitrainer/colaboradores/vincular/ 200
+
 # ---------- AITRAINER - REGISTRO COMERCIAL ----------
 # Next.js export con basePath /aitrainer/registrocomercial. Sirve la carpeta
 # para que index.html (y assets bajo _next/) se resuelvan correctamente.

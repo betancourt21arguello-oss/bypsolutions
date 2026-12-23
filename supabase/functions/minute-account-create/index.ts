@@ -172,7 +172,30 @@ async function registerMinuteAccount(email: string, password: string, code: stri
   };
 }
 
-// Modo directo (portal /aitrainer/create-account): sin token de onboarding.
+// Clave sencilla y facil de recordar en espanol (mismo patron que
+// tier1-minute): "ByP" + silabas + numeros. Se usa solo cuando el portal
+// no pidio contraseña (vincular): el servidor la genera, la usa en Minute,
+// la guarda en minute_credenciales y la devuelve una sola vez en la
+// respuesta para que la persona pueda iniciar sesion.
+function generatePassword(): string {
+  const consonantes = "bcdfghjklmnpqrstvwxyz";
+  const vocales = "aeiou";
+  const digitos = "23456789";
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const pick = (set: string, b: number) => set[b % set.length];
+  let out = "ByP";
+  out += pick(vocales, bytes[0]);
+  out += pick(consonantes, bytes[1]);
+  out += pick(vocales, bytes[2]);
+  out += pick(consonantes, bytes[3]);
+  out += pick(digitos, bytes[4]);
+  out += pick(digitos, bytes[5]);
+  return out;
+}
+
+// Modo directo (portales /aitrainer/create-account y
+// /aitrainer/colaboradores/vincular): sin token de onboarding.
 // Crea la cuenta en Minute con el codigo de organizacion ingresado (resuelto
 // contra MINUTE_REGISTER_CODES) y guarda la credencial en
 // minute_credenciales, igual que el flujo de onboarding pero sin tocar
@@ -180,16 +203,20 @@ async function registerMinuteAccount(email: string, password: string, code: stri
 async function handleDirectAccount(email: string, password: string, enteredCode: string) {
   if (!enteredCode) return json({ ok: false, error: "el codigo de organizacion es requerido" }, 400);
   if (enteredCode.length > 128) return json({ ok: false, error: "codigo de organizacion invalido" }, 400);
+  if (password && password.length < 8) {
+    return json({ ok: false, error: "la contrasena debe tener al menos 8 caracteres" }, 400);
+  }
+  const effectivePassword = password || generatePassword();
 
   const { code, flow } = resolveEnteredCode(enteredCode);
   if (!code) return json({ ok: false, error: "servicio no configurado" }, 503);
 
-  const result = await registerMinuteAccount(email, password, code, "");
+  const result = await registerMinuteAccount(email, effectivePassword, code, "");
 
   if (result.ok) {
     const saved = await saveCredentials({
       email_minute: email,
-      clave_minute: password,
+      clave_minute: effectivePassword,
       agente_nombre: null,
       origen: `create-account:${flow}`,
     });
@@ -243,10 +270,11 @@ serve(async (req) => {
     const direct = body?.mode === "direct" || enteredCode.length > 0;
 
     if (!email || !email.includes("@")) return json({ ok: false, error: "correo requerido" }, 400);
-    if (password.length < 8) return json({ ok: false, error: "la contrasena debe tener al menos 8 caracteres" }, 400);
 
+    // Modo directo: la password es opcional (el servidor la genera si falta).
     if (direct) return handleDirectAccount(email, password, enteredCode);
 
+    if (password.length < 8) return json({ ok: false, error: "la contrasena debe tener al menos 8 caracteres" }, 400);
     if (!token) return json({ ok: false, error: "token requerido" }, 400);
 
     const code = registerCode(flow);
