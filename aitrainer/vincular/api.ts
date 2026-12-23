@@ -155,8 +155,8 @@ export async function fieldmotionStatus(
   );
   return {
     estado: String(data.estado ?? data.fieldmotion_status ?? "pending"),
-    enRoster: Boolean(data.en_roster),
-    invitationComplete: Boolean(data.invite_complete || data.invited === 0),
+    enRoster: false,
+    invitationComplete: data.invited === 0 || data.invited === "0",
   };
 }
 

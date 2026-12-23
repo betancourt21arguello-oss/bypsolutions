@@ -133,7 +133,7 @@ export default function VincularApp() {
         inv.externalId,
         SANDBOX ? () => sandboxDoneRef.current : undefined
       );
-      if (s.enRoster || s.invitationComplete) {
+      if (s.invitationComplete) {
         onVerified();
         return true;
       }

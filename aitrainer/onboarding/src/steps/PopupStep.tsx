@@ -53,7 +53,7 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
     if (!inv) return false;
     try {
       const s = await api.fieldmotionStatus(inv.statusToken, inv.externalId);
-      if (s.enRoster || s.invitationComplete) {
+      if (s.invitationComplete) {
         finish();
         return true;
       }
