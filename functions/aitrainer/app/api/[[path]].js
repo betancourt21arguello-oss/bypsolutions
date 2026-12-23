@@ -75,7 +75,6 @@ function config(env = {}) {
       env.MINUTE_API_KEY ||
       env.VITE_MINUTE_FIREBASE_API_KEY ||
       "AIzaSyD1wdhw0mNPRIWA7ZALPnbZu4Lg7Lax5uE",
-    maxOrgs: Math.min(4, Math.max(1, Number(env.APP_MAX_ORGS || 4) || 4)),
     maxFlagEnrich: Math.max(0, Math.min(10, Number(env.APP_MAX_FLAG_ENRICH || 8) || 8)),
     maxSubrequests: Math.min(42, Math.max(10, Number(env.APP_MAX_SUBREQUESTS || 42) || 42)),
   };
@@ -1078,9 +1077,9 @@ function resolveLinked(cfg, email) {
   });
 }
 
-function minuteOrgList(cfg, profile) {
+function minuteOrgList(profile) {
   const orgs = Array.isArray(profile && profile.organizations)
-    ? profile.organizations.slice(0, cfg.maxOrgs)
+    ? profile.organizations
     : [];
   return orgs
     .map((o) => ({
@@ -1127,7 +1126,7 @@ function readLinkedAccounts(cfg, linked, range) {
     readAccount: async (token) => {
       const me = await minuteGet(cfg, token, "/api/v1/users/me", {}, reserve);
       if (!me.ok) return { ok: false, error: me.error };
-      const orgs = minuteOrgList(cfg, me.data);
+      const orgs = minuteOrgList(me.data);
       const read = await readOrgSessions(cfg, token, orgs, range, reserve);
       // Una lectura parcial daria menos horas de las reales sin avisar.
       return { ok: !read.error, orgs, sessions: read.sessions };
@@ -1235,7 +1234,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
     minuteProfileName = profile.displayName || profile.name || profile.fullName || null;
     if (!fullName && minuteProfileName) fullName = String(minuteProfileName).trim();
 
-    minuteOrgs = minuteOrgList(cfg, profile);
+    minuteOrgs = minuteOrgList(profile);
 
     if (!minuteOrgs.length) {
       minuteError = "Tu cuenta de Minute no tiene organizaciones activas.";
