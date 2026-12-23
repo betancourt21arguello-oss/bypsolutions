@@ -6,6 +6,7 @@ const copies = [
   ["track/index.html", "dist/track/index.html"],
   ["invoice/index.html", "dist/invoice/index.html"],
   ["aitrainer/index.html", "dist/aitrainer/index.html"],
+  ["aitrainer/onboarding/index.html", "dist/aitrainer/onboarding/index.html"],
   ["crm/index.html", "dist/crm/index.html"],
   ["crm/admin/index.html", "dist/crm/admin/index.html"],
   ["rank/index.html", "dist/rank/index.html"],

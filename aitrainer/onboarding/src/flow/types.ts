@@ -1,12 +1,14 @@
 // ============================================================
-// Tipos del flujo de onboarding (tareas, orden, credenciales)
+// Tipos del flujo de onboarding
 // ============================================================
 
 export type Entorno = "comercial" | "residencial";
 export type Equipo = "iphone" | "samsung" | "pixel";
 export type Verificacion = "verificado" | "no_verificable" | "bloqueado";
 export type HeadmountChoice = "propio" | "comprar" | "comodato";
-export type Paso = "cedula" | "email" | "device" | "details" | "entorno" | "popup" | "creando" | "headmount" | "comprar" | "comodato" | "revision";
+export type Paso =
+  | "cedula" | "email" | "device" | "details" | "entorno"
+  | "popup" | "creando" | "headmount" | "comprar" | "comodato" | "revision";
 
 export interface Task {
   id: string;
@@ -24,9 +26,10 @@ export interface Oficina {
   oficina: string;
   ciudad: string;
   estado: string;
+  direccion?: string;
+  telefono?: string;
   municipio?: string;
   parroquia?: string;
-  telefono?: string;
 }
 
 export interface LeadDraft {
@@ -40,10 +43,6 @@ export interface LeadDraft {
   equipo: Equipo;
   equipoVerificacion: Verificacion;
   entorno: Entorno;
-  password: string; // solo en sesion, nunca se envia al navegador como estado final
-  showPassword?: boolean;
-  minuteEmail?: string;
-  minutoCreado?: boolean;
   headmountChoice?: HeadmountChoice;
   headmountOrder?: string;
   headmountPaid?: boolean;
@@ -56,33 +55,27 @@ export interface LeadDraft {
 }
 
 export interface InviteResult {
-  id: string;
-  token: string;
-  email: string;
+  externalId: string;
+  statusToken: string;
   inviteUrl?: string;
-  statusToken?: string;
+  estado?: string;
   onRoster?: boolean;
   invitationComplete?: boolean;
 }
 
 export interface FieldMotionStatus {
   estado: string;
-  en_roster?: boolean;
-  invitation_status?: string | null;
-  fieldmotion_status?: string | null;
-  invited?: number | string | null;
-  invite_complete?: boolean;
-  checked_at?: string;
+  enRoster: boolean;
+  invitationComplete: boolean;
 }
 
 export interface MinuteResult {
   ok: boolean;
-  status: "created" | "already_exists" | "error";
+  status?: string;
   email?: string;
   password?: string;
   note?: string;
   error?: string;
-  retryable?: boolean;
 }
 
 export interface ResumeLead {
@@ -90,43 +83,34 @@ export interface ResumeLead {
   token: string;
   nombre: string;
   email: string;
-  paso?: string;
-  entorno?: Entorno;
-  nombre?: string;
-  cedula?: string;
-  nacionalidad?: "V" | "E";
-  telefono?: string;
-  fecha_nacimiento?: string;
-  referido_por?: string;
-  equipo?: Equipo;
-  equipo_verificacion?: Verificacion;
-  entorno?: Entorno;
-  minute_email?: string;
-  minute_password?: string;
-  minute_created_at?: string;
-  headmount_choice?: HeadmountChoice;
-  headmount_order?: string;
-  headmount_paid?: boolean;
-  oficina?: Oficina;
-  estado: Paso;
+  cedula: string;
+  nacionalidad: "V" | "E";
+  telefono: string;
+  fecha_nacimiento: string | null;
+  referido_por: string | null;
+  equipo: Equipo;
+  equipo_verificacion: Verificacion;
+  entorno: Entorno;
+  minute_email: string | null;
+  minute_password: string | null;
+  minute_created_at: string | null;
+  headmount_choice: HeadmountChoice | null;
+  headmount_order: string | null;
+  headmount_paid: boolean | null;
+  oficina: Oficina | null;
+  estado: Paso | string;
   creado_at: string;
 }
 
-export interface TaskCatalogProps {
-  type: Entorno;
-}
-
-export type SandboxAPI = {
-  start: (draft: Partial<LeadDraft>) => Promise<{ token: string; id: string }>;
+export interface API {
+  start: (draft: LeadDraft) => Promise<{ token: string; id: string }>;
   get: (token: string) => Promise<ResumeLead | null>;
   fieldmotionStart: (nombre: string, email: string) => Promise<InviteResult>;
-  fieldmotionStatus: (token: string, externalId?: string) => Promise<FieldMotionStatus>;
+  fieldmotionStatus: (statusToken: string, externalId: string) => Promise<FieldMotionStatus>;
   minuteCreate: (token: string, email: string, password: string, flow: string) => Promise<MinuteResult>;
   verifyOrder: (orderId: string, email: string) => Promise<{ verified: boolean; reason: string }>;
   submit: (draft: LeadDraft, token: string) => Promise<{ id: string }>;
   tasks: (type: Entorno) => Promise<Task[]>;
   referrers: () => Promise<Referrer[]>;
   reset: () => void;
-};
-
-export type API = SandboxAPI;
+}
