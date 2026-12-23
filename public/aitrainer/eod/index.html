@@ -1392,12 +1392,12 @@
 
         /* ---------------- Toast ---------------- */
         var toastTimer = null;
-        function toast(msg) {
+        function toast(msg, ms) {
             var t = $("toast");
             t.textContent = msg;
             t.classList.add("show");
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+            toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms || 2600);
         }
 
         /* ---------------- Modal ---------------- */
@@ -1515,6 +1515,7 @@
                 if (esEmpresa) renderEmpresa();
                 else render();
                 renderPayment();
+                if (payload.linked_warning) toast(payload.linked_warning, 12000);
             } catch (err) {
                 showError(err.message || "Ocurrió un error inesperado.");
             } finally {

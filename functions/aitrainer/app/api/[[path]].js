@@ -1,4 +1,10 @@
 import { calcularPagoPodio } from "../../../../aitrainer/podio/src/utils/podioPayout.js";
+import {
+  emailInFilter as linkedInFilter,
+  linkedWarning,
+  readSiblingAccounts,
+  resolveLinkedAccounts,
+} from "../../_shared/linkedAccounts.js";
 
 // ============================================================================
 // aiTrainer App — API Backend (Cloudflare Pages Function)
@@ -21,6 +27,8 @@ import { calcularPagoPodio } from "../../../../aitrainer/podio/src/utils/podioPa
 //   - Solo lectura respecto a Minute, eod_agent_aliases, ttai_new_codes_sessions,
 //     app_horas_manuales y app_tarifas (no escribe eod_minute_residencial ni
 //     minute_credenciales ni ajustes_manuales).
+//   - Lee minute_credenciales solo para abrir las cuentas vinculadas de la misma
+//     persona (_shared/linkedAccounts.js); nunca devuelve claves ni tokens ajenos.
 // ============================================================================
 
 const IDENTITY_HOST = "https://identitytoolkit.googleapis.com";
@@ -32,6 +40,9 @@ const VE_UTC_OFFSET_HOURS = 4; // Venezuela = UTC-4, sin horario de verano
 const DEFAULT_COMMERCIAL_RATE = 4.0;
 const DEFAULT_BASE_RATE = 2.0;
 const VALIDATION_TOLERANCE_HOURS = 0.02; // ~1.2 min por redondeos
+
+/** Subrequests reservados para registros aprobados, pago de Podio y cache. */
+const POST_MINUTE_RESERVE = 14;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -303,7 +314,7 @@ function friendlyAuthError(code) {
   return "No pudimos validar tus credenciales de Minute.";
 }
 
-async function firebaseSignIn(cfg, email, password) {
+async function firebaseSignIn(cfg, email, password, reserve = 0) {
   let res;
   try {
     res = await workerFetch(
@@ -315,6 +326,7 @@ async function firebaseSignIn(cfg, email, password) {
         body: JSON.stringify({ email, password, returnSecureToken: true }),
         signal: AbortSignal.timeout(25000),
       },
+      reserve,
     );
   } catch (e) {
     return { ok: false, code: "NETWORK", error: friendlyAuthError("NETWORK: " + e.message) };
@@ -629,7 +641,7 @@ function flagKnown(s) {
   );
 }
 
-async function enrichSessionFlags(cfg, token, sessions, since) {
+async function enrichSessionFlags(cfg, tokenFor, sessions, since) {
   if (!cfg.maxFlagEnrich) return 0;
   const sinceMs = since.getTime();
   const targets = sessions
@@ -648,14 +660,14 @@ async function enrichSessionFlags(cfg, token, sessions, since) {
 
   let done = 0;
   for (const s of targets) {
-    if (cfg.subrequestsUsed >= cfg.maxSubrequests - 6) break;
+    if (cfg.subrequestsUsed >= cfg.maxSubrequests - POST_MINUTE_RESERVE) break;
     const sid = s.sessionId || s.id;
     const res = await minuteGet(
       cfg,
-      token,
+      tokenFor(s),
       "/api/v1/organizations/" + encodeURIComponent(s.__orgKey) + "/sessions/" + encodeURIComponent(sid),
       { includeFlag: true },
-      6,
+      POST_MINUTE_RESERVE,
     );
     if (res.ok && res.data && res.data.flag) {
       s.flag = res.data.flag;
@@ -1047,6 +1059,82 @@ function firstNameFrom(fullName, email) {
   return base.charAt(0).toUpperCase() + base.slice(1);
 }
 
+/* --------------------------- Cuentas vinculadas --------------------------- */
+
+const linkedQuery = (cfg) => (table, opts) => safeSb(cfg, table, opts);
+
+/** Nombre del agente segun ttai_collector_alias (lo administra ByP). */
+async function ttaiAliasName(cfg, email) {
+  const escaped = email.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
+  const res = await safeSb(cfg, "ttai_collector_alias", {
+    query: `?select=nombre&collector=ilike.${encodeURIComponent(escaped)}&activo=eq.true&limit=1`,
+  });
+  return (Array.isArray(res.data) && res.data[0] && res.data[0].nombre) || null;
+}
+
+function resolveLinked(cfg, email) {
+  return resolveLinkedAccounts(linkedQuery(cfg), email, {
+    fallbackName: (e) => ttaiAliasName(cfg, e),
+  });
+}
+
+function minuteOrgList(cfg, profile) {
+  const orgs = Array.isArray(profile && profile.organizations)
+    ? profile.organizations.slice(0, cfg.maxOrgs)
+    : [];
+  return orgs
+    .map((o) => ({
+      key: (o && (o.resourceKey || o.resource_key)) || "",
+      name: (o && (o.name || o.displayName || o.title)) || "",
+    }))
+    .filter((o) => o.key);
+}
+
+/** Sesiones de una cuenta en sus organizaciones. */
+async function readOrgSessions(cfg, token, orgs, { start, end }, reserve = 2) {
+  const sessions = [];
+  let orgsOk = 0;
+  let error = null;
+  for (const org of orgs) {
+    const res = await minuteGet(
+      cfg,
+      token,
+      "/api/v1/organizations/" + encodeURIComponent(org.key) + "/sessions",
+      { start_date: start.toISOString(), end_date: end.toISOString() },
+      reserve,
+    );
+    if (!res.ok) {
+      if (!error) error = res.error || "Error consultando Minute";
+      if (res.budgetExceeded) break;
+      continue;
+    }
+    orgsOk++;
+    const rows = res.data && Array.isArray(res.data.sessions) ? res.data.sessions : [];
+    for (const s of rows) {
+      if (s && typeof s === "object") {
+        sessions.push({ ...s, __orgKey: org.key, __orgName: org.name });
+      }
+    }
+  }
+  return { sessions, orgsOk, error };
+}
+
+/** Lee las demas cuentas de Minute de la persona con su clave guardada. */
+function readLinkedAccounts(cfg, linked, range) {
+  const reserve = POST_MINUTE_RESERVE;
+  return readSiblingAccounts(linkedQuery(cfg), linked, {
+    signIn: (email, password) => firebaseSignIn(cfg, email, password, reserve),
+    readAccount: async (token) => {
+      const me = await minuteGet(cfg, token, "/api/v1/users/me", {}, reserve);
+      if (!me.ok) return { ok: false, error: me.error };
+      const orgs = minuteOrgList(cfg, me.data);
+      const read = await readOrgSessions(cfg, token, orgs, range, reserve);
+      // Una lectura parcial daria menos horas de las reales sin avisar.
+      return { ok: !read.error, orgs, sessions: read.sessions };
+    },
+  });
+}
+
 /* --------------------------- Builder del panel --------------------------- */
 
 async function loadDashboard(cfg, auth, requestedMonth) {
@@ -1060,46 +1148,17 @@ async function loadDashboard(cfg, auth, requestedMonth) {
 
   const email = normEmail(auth.email);
 
-  // 1. Identidad desde public.eod_agent_aliases (+ respaldos de solo lectura).
-  let alias = null;
-  let aliasRes = await safeSb(cfg, "eod_agent_aliases", {
-    query: `?select=minute_email,podio_agent,note,empresa,telefono,created_at&minute_email=eq.${encodeURIComponent(email)}&limit=1`,
-  });
-  if (!Array.isArray(aliasRes.data) || !aliasRes.data[0]) {
-    const escaped = email.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
-    aliasRes = await safeSb(cfg, "eod_agent_aliases", {
-      query: `?select=minute_email,podio_agent,note,empresa,telefono,created_at&minute_email=ilike.${encodeURIComponent(escaped)}&limit=1`,
-    });
-  }
-  if (Array.isArray(aliasRes.data) && aliasRes.data[0]) {
-    alias = aliasRes.data[0];
-  }
-
-  let fullName = (alias && alias.podio_agent && String(alias.podio_agent).trim()) || null;
-  if (!fullName) {
-    const escaped = email.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
-    const ttAlias = await safeSb(cfg, "ttai_collector_alias", {
-      query: `?select=nombre&collector=ilike.${encodeURIComponent(escaped)}&activo=eq.true&limit=1`,
-    });
-    if (Array.isArray(ttAlias.data) && ttAlias.data[0] && ttAlias.data[0].nombre) {
-      fullName = String(ttAlias.data[0].nombre).trim();
-    }
-  }
-
-  // Correos hermanos del mismo agente en eod_agent_aliases (solo si hay nombre completo).
-  const linkedSet = new Set([email]);
-  if (fullName && fullName.split(/\s+/).length >= 2) {
-    const siblings = await safeSb(cfg, "eod_agent_aliases", {
-      query: `?select=minute_email&podio_agent=eq.${encodeURIComponent(fullName)}&limit=10`,
-    });
-    if (Array.isArray(siblings.data)) {
-      for (const s of siblings.data) {
-        const e = normEmail(s && s.minute_email);
-        if (e) linkedSet.add(e);
-      }
-    }
-  }
-  const linkedEmails = Array.from(linkedSet);
+  // 1. Persona detras del correo: nombre canonico y todos sus correos
+  //    vinculados. El panel es de la persona, no del correo de entrada.
+  const linked = await resolveLinked(cfg, email);
+  const alias = linked.alias;
+  const linkedEmails = linked.emails;
+  let fullName =
+    linked.canonical || (alias && String(alias.podio_agent || "").trim()) || null;
+  const datoVinculado = (campo) =>
+    (alias && alias[campo]) || (linked.aliases.find((a) => a[campo]) || {})[campo] || null;
+  const empresa = datoVinculado("empresa");
+  const telefono = datoVinculado("telefono");
   const emailInFilter = encodeURIComponent(postgrestIn(linkedEmails));
 
   // 2. Consultas en paralelo a Supabase (solo columnas seguras).
@@ -1123,6 +1182,13 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   const allManualRows = Array.isArray(manualRes.data) ? manualRes.data : [];
   const tarifas = Array.isArray(tarifasRes.data) ? tarifasRes.data : [];
   const supabaseOk = Boolean(cfg.hasSupabase && !ttaiRes.error);
+  // Una tarifa propia por correo vale para la persona, entre con el que entre.
+  const rateEmail =
+    linkedEmails.find((e) =>
+      tarifas.some(
+        (t) => t.activo !== false && t.scope_type === "email" && normEmail(t.scope_value) === e,
+      ),
+    ) || email;
 
   // Meses disponibles (siempre incluye el mes actual y el seleccionado).
   const monthSet = new Set([currentMonthKey, monthKey]);
@@ -1169,13 +1235,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
     minuteProfileName = profile.displayName || profile.name || profile.fullName || null;
     if (!fullName && minuteProfileName) fullName = String(minuteProfileName).trim();
 
-    const orgs = Array.isArray(profile.organizations) ? profile.organizations.slice(0, cfg.maxOrgs) : [];
-    minuteOrgs = orgs
-      .map((o) => ({
-        key: (o && (o.resourceKey || o.resource_key)) || "",
-        name: (o && (o.name || o.displayName || o.title)) || "",
-      }))
-      .filter((o) => o.key);
+    minuteOrgs = minuteOrgList(cfg, profile);
 
     if (!minuteOrgs.length) {
       minuteError = "Tu cuenta de Minute no tiene organizaciones activas.";
@@ -1188,41 +1248,28 @@ async function loadDashboard(cfg, auth, requestedMonth) {
         ),
       );
       const fetchEnd = new Date(Math.min(now.getTime(), mWin.end.getTime() + 86400000));
-      const collected = [];
-      let orgsOk = 0;
+      const range = { start: fetchStart, end: fetchEnd };
+      const own = await readOrgSessions(cfg, auth.idToken, minuteOrgs, range);
+      if (own.error) minuteError = own.error;
 
-      for (const org of minuteOrgs) {
-        if (cfg.subrequestsUsed >= cfg.maxSubrequests - 2) break;
-        const res = await minuteGet(
-          cfg,
-          auth.idToken,
-          "/api/v1/organizations/" + encodeURIComponent(org.key) + "/sessions",
-          {
-            start_date: fetchStart.toISOString(),
-            end_date: fetchEnd.toISOString(),
-          },
-          2,
-        );
-        if (!res.ok) {
-          if (!minuteError) minuteError = res.error || "Error consultando Minute";
-          if (res.budgetExceeded) break;
-          continue;
-        }
-        orgsOk++;
-        const rows = res.data && Array.isArray(res.data.sessions) ? res.data.sessions : [];
-        for (const s of rows) {
-          if (s && typeof s === "object") {
-            collected.push({ ...s, __orgKey: org.key, __orgName: org.name });
-          }
-        }
-      }
-
-      if (orgsOk > 0) {
+      if (own.orgsOk > 0) {
         minuteOk = true;
-        minuteError = null;
-        const sessions = mergeSessions(collected);
+        // Produccion de la persona = suma de todas sus cuentas de Minute.
+        const siblings = await readLinkedAccounts(cfg, linked, range);
+        minuteError = linkedWarning(siblings.unavailable);
+        const accounts = [
+          { email, token: auth.idToken, orgs: minuteOrgs, sessions: own.sessions },
+          ...siblings.accounts,
+        ];
+        const tokens = new Map(accounts.map((a) => [a.email, a.token]));
+        minuteOrgs = Array.from(
+          new Map(accounts.flatMap((a) => a.orgs).map((o) => [o.key, o])).values(),
+        );
+        const sessions = mergeSessions(
+          accounts.flatMap((a) => a.sessions.map((s) => ({ ...s, __account: a.email }))),
+        );
         const enrichSince = isCurrentMonth ? wWin.start : mWin.start;
-        await enrichSessionFlags(cfg, auth.idToken, sessions, enrichSince);
+        await enrichSessionFlags(cfg, (s) => tokens.get(s.__account), sessions, enrichSince);
 
         const monthStartMs = mWin.start.getTime();
         const monthEndMs = Math.min(mWin.end.getTime(), now.getTime() + 60000);
@@ -1235,6 +1282,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
             const timestamp = sessionTimestamp(s);
             const durationMs = Number(s.totalDurationMs ?? s.durationMs ?? s.duration_ms) || 0;
             return {
+              account: s.__account,
               id: String(s.sessionId || s.session_id || s.id || `${timestamp}:${durationMs}`),
               recorded_at: timestamp ? new Date(timestamp).toISOString() : null,
               recorded_date: timestamp ? veYmd(new Date(timestamp)) : null,
@@ -1249,13 +1297,23 @@ async function loadDashboard(cfg, auth, requestedMonth) {
           })
           .sort((a, b) => String(b.recorded_at || "").localeCompare(String(a.recorded_at || "")));
         minuteSessionsTruncated = monthSessionRows.length > 300;
-        minuteSessions = monthSessionRows.slice(0, 300);
+        const visibles = monthSessionRows.slice(0, 300);
+        minuteSessions = visibles.map(({ account, ...row }) => row);
         minuteSessionsSource = "live";
-        await safeSb(cfg, "rpc/minute_app_sessions_sync", {
-          method: "POST",
-          body: { p_email: email, p_rows: minuteSessions },
-          reserve: 1,
-        });
+        // La copia se guarda por cuenta: cada sesion pertenece a un solo correo.
+        await Promise.all(
+          accounts.map((a) => {
+            const rows = visibles
+              .filter((row) => row.account === a.email)
+              .map(({ account, ...row }) => row);
+            if (!rows.length && a.email !== email) return null;
+            return safeSb(cfg, "rpc/minute_app_sessions_sync", {
+              method: "POST",
+              body: { p_email: a.email, p_rows: rows },
+              reserve: a.email === email ? 1 : POST_MINUTE_RESERVE - 1,
+            });
+          }),
+        );
 
         const nowMs = now.getTime();
         minuteMonth = summarizeMinute(sessions, mWin.start, mWin.end, nowMs);
@@ -1310,11 +1368,18 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   // inicio de sesión correcto. No se usa esa copia para calcular horas ni pagos:
   // los totales permanecen marcados como no disponibles.
   if (!minuteOk && cfg.hasSupabase) {
-    const cached = await safeSb(cfg, "rpc/minute_app_sessions_read", {
-      method: "POST",
-      body: { p_email: email, p_month: monthKey },
-    });
-    const cachedRows = Array.isArray(cached.data) ? cached.data : [];
+    const cached = await Promise.all(
+      linkedEmails.map((e) =>
+        safeSb(cfg, "rpc/minute_app_sessions_read", {
+          method: "POST",
+          body: { p_email: e, p_month: monthKey },
+          reserve: POST_MINUTE_RESERVE,
+        }),
+      ),
+    );
+    const cachedRows = mergeSessions(cached.flatMap((r) => (Array.isArray(r.data) ? r.data : [])))
+      .sort((a, b) => String(b.recorded_at || "").localeCompare(String(a.recorded_at || "")))
+      .slice(0, 300);
     if (cachedRows.length) {
       minuteSessions = cachedRows.map((row) => ({
         id: String(row.id || ""),
@@ -1368,7 +1433,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   }
 
   // 5. Resumen TTAI (mes, semana, hoy).
-  const ttaiMonth = summarizeTtai(monthTtaiRows, email, tarifas);
+  const ttaiMonth = summarizeTtai(monthTtaiRows, rateEmail, tarifas);
   let ttaiWeek = null;
   let ttaiDay = null;
   if (isCurrentMonth) {
@@ -1383,15 +1448,15 @@ async function loadDashboard(cfg, auth, requestedMonth) {
       return Boolean(d && d >= veYmd(wWin.start) && d <= dWin.ymd);
     });
     const dayRows = allTtaiRows.filter((r) => ttaiRowDate(r) === dWin.ymd);
-    ttaiWeek = summarizeTtai(weekRows, email, tarifas);
-    ttaiDay = summarizeTtai(dayRows, email, tarifas);
+    ttaiWeek = summarizeTtai(weekRows, rateEmail, tarifas);
+    ttaiDay = summarizeTtai(dayRows, rateEmail, tarifas);
   }
 
   // "Registros aprobados" del panel de sincronización = EmpowerLink (scraper
   // `daily_podio`) + TTAI New Codes (`equipo_ttai`) + FieldMotion
   // (`equipo_fieldmotion`), leídos de Supabase. Se compara contra Minute en vivo.
   const registrosFuentes = await fetchRegistrosAprobadosMes(cfg, {
-    name: alias?.podio_agent || fullName,
+    name: fullName,
     emails: linkedEmails,
     month: monthKey,
   });
@@ -1411,7 +1476,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   // Las sesiones comerciales conservan el cálculo y la tarifa existentes.
   const hasCommercial = ttaiMonth.sessions.some((s) => s.organization === "commercial");
   const hasResidential = ttaiMonth.sessions.some((s) => s.organization === "residential") ||
-    /residential|residencial/i.test(String(alias?.empresa || "")) ||
+    /residential|residencial/i.test(String(empresa || "")) ||
     minuteOrgs.some((org) => /residential|residencial/i.test(`${org.name} ${org.key}`));
   let podioPayout = null;
   if (hasResidential) {
@@ -1430,7 +1495,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
 
   if (hasResidential && podioPayout?.status === "matched") {
     const commercialRows = monthTtaiRows.filter((row) => String(row.organization || "").toLowerCase() === "commercial");
-    const commercialSummary = summarizeTtai(commercialRows, email, tarifas);
+    const commercialSummary = summarizeTtai(commercialRows, rateEmail, tarifas);
     const commercialFinance = buildFinanceSummary(
       commercialSummary,
       hasCommercial ? monthManualRows : [],
@@ -1468,7 +1533,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
     ? { rate_usd: podioPayout.tarifa_usd, label: "Tarifa principal" }
     : hasResidential && podioPayout && podioPayout.status !== "not_in_podio"
       ? { rate_usd: null, label: "Tarifa no disponible" }
-      : resolveAgentRate(email, hasCommercial ? "commercial" : "residential", tarifas);
+      : resolveAgentRate(rateEmail, hasCommercial ? "commercial" : "residential", tarifas);
 
   return {
     generated_at: now.toISOString(),
@@ -1481,8 +1546,8 @@ async function loadDashboard(cfg, auth, requestedMonth) {
       first_name: firstNameFrom(fullName, email),
       full_name: fullName || firstNameFrom(null, email),
       has_alias: Boolean(alias && alias.podio_agent),
-      empresa: (alias && alias.empresa) || null,
-      telefono: (alias && alias.telefono) || null,
+      empresa,
+      telefono,
       linked_emails: linkedEmails,
       organizations: minuteOrgs.map((o) => o.name || o.key),
       primary_rate_usd: primaryRate.rate_usd,
@@ -1643,7 +1708,7 @@ function fallbackNameFromEmail(email) {
   return name.length >= 2 ? name : "Contributor";
 }
 
-async function collectIdentityNames(cfg, auth) {
+async function collectIdentityNames(cfg, auth, linked) {
   const emailKey = normEmail(auth && auth.email);
   const names = [];
   const push = (n) => {
@@ -1655,10 +1720,8 @@ async function collectIdentityNames(cfg, auth) {
   };
   if (!emailKey) return names;
 
-  const alias = await safeSb(cfg, "eod_agent_aliases", {
-    query: `?select=podio_agent&minute_email=eq.${encodeURIComponent(emailKey)}&limit=1`,
-  });
-  if (Array.isArray(alias.data) && alias.data[0]) push(alias.data[0].podio_agent);
+  push(linked.canonical);
+  if (linked.alias) push(linked.alias.podio_agent);
 
   if (auth && auth.idToken) {
     const me = await minuteGet(cfg, auth.idToken, "/api/v1/users/me", {}, 3);
@@ -1680,11 +1743,7 @@ async function collectIdentityNames(cfg, auth) {
     for (const r of rows) push(typeof r === "string" ? r : r && r.nombre);
   }
 
-  const escaped = emailKey.replace(/\\/g, "\\\\").replace(/[%_]/g, "\\$&");
-  const ttAlias = await safeSb(cfg, "ttai_collector_alias", {
-    query: `?select=nombre&collector=ilike.${encodeURIComponent(escaped)}&activo=eq.true&limit=1`,
-  });
-  if (Array.isArray(ttAlias.data) && ttAlias.data[0]) push(ttAlias.data[0].nombre);
+  if (linked.alias) push(await ttaiAliasName(cfg, emailKey));
 
   const recruits = await safeSb(cfg, "recruits", {
     query: `?select=full_name&email=eq.${encodeURIComponent(emailKey)}&limit=3`,
@@ -1708,21 +1767,31 @@ function dedupeCandidates(rows) {
   return out;
 }
 
-async function fetchAgentPaymentRow(cfg, email, names) {
-  const emailKey = normEmail(email);
+async function fetchAgentPaymentRow(cfg, linked, names) {
   const candidates = [];
+  const enCorreos = linkedInFilter(linked.emails);
+
+  // Con varias cuentas manda la ficha de la persona, no la del correo usado.
+  if (linked.multiple) {
+    const own = await safeSb(cfg, "equipo_empowerlink", {
+      query: `?select=${PAY_T1_SELECT}&nombre=eq.${encodeURIComponent(linked.canonical)}&limit=1`,
+    });
+    for (const r of Array.isArray(own.data) ? own.data : []) {
+      candidates.push({ ...r, __tabla: "equipo_empowerlink" });
+    }
+  }
 
   const t1 = await safeSb(cfg, "equipo_empowerlink", {
     query:
       `?select=${PAY_T1_SELECT}` +
-      `&or=(email.eq.${encodeURIComponent(emailKey)},correo_institucional.eq.${encodeURIComponent(emailKey)})&limit=5`,
+      `&or=(email.${enCorreos},correo_institucional.${enCorreos})&order=nombre.asc&limit=5`,
   });
   for (const r of Array.isArray(t1.data) ? t1.data : []) {
     candidates.push({ ...r, __tabla: "equipo_empowerlink" });
   }
 
   const t2 = await safeSb(cfg, "equipo_tier2", {
-    query: `?select=${PAY_T2_SELECT}&email=eq.${encodeURIComponent(emailKey)}&limit=5`,
+    query: `?select=${PAY_T2_SELECT}&email=${enCorreos}&order=email.asc&limit=5`,
   });
   for (const r of Array.isArray(t2.data) ? t2.data : []) {
     candidates.push({ ...r, __tabla: "equipo_tier2" });
@@ -1788,8 +1857,8 @@ async function syncAgentPaymentLink(cfg, row, email) {
   return row;
 }
 
-async function createAgentPaymentRow(cfg, nombre, email) {
-  const emailKey = normEmail(email);
+async function createAgentPaymentRow(cfg, nombre, linked) {
+  const emailKey = linked.email;
   const cleanName = String(nombre || "").replace(/\s+/g, " ").trim() || fallbackNameFromEmail(emailKey);
   try {
     const res = await sb(cfg, "equipo_empowerlink", {
@@ -1809,30 +1878,35 @@ async function createAgentPaymentRow(cfg, nombre, email) {
     if (!row) throw new Error("Supabase no devolvio la ficha creada");
     return { ...row, __tabla: "equipo_empowerlink" };
   } catch (e) {
-    const again = await fetchAgentPaymentRow(cfg, emailKey, [cleanName]);
+    const again = await fetchAgentPaymentRow(cfg, linked, [cleanName]);
     if (again) return again;
     throw e;
   }
 }
 
-async function resolveAgentPaymentTarget(cfg, auth) {
-  const emailKey = normEmail(auth.email);
-  const names = await collectIdentityNames(cfg, auth);
-  let row = await fetchAgentPaymentRow(cfg, emailKey, names);
-  if (!row) row = await createAgentPaymentRow(cfg, names[0], emailKey);
-  row = await syncAgentPaymentLink(cfg, row, emailKey);
+async function resolveAgentPaymentTarget(cfg, auth, linked) {
+  const names = await collectIdentityNames(cfg, auth, linked);
+  let row = await fetchAgentPaymentRow(cfg, linked, names);
+  if (!row) row = await createAgentPaymentRow(cfg, names[0], linked);
+  row = await syncAgentPaymentLink(cfg, row, linked.email);
   return row;
 }
 
-async function getPaymentForUser(cfg, auth) {
-  const emailKey = normEmail(auth.email);
+/** Ficha comercial de la persona (cualquiera de sus correos), si existe. */
+async function fetchCommercialLead(cfg, linked) {
   const lead = await safeSb(cfg, "leads_empresas_ia", {
-    query: `?select=id,email,pago,updated_at&email=eq.${encodeURIComponent(emailKey)}&limit=1`,
+    query:
+      `?select=id,email,pago,updated_at&email=${linkedInFilter(linked.emails)}` +
+      `&order=updated_at.desc.nullslast,id.asc&limit=1`,
   });
-  if (Array.isArray(lead.data) && lead.data[0]) {
-    return commercialPaymentView(lead.data[0]);
-  }
-  const row = await resolveAgentPaymentTarget(cfg, auth);
+  return (Array.isArray(lead.data) && lead.data[0]) || null;
+}
+
+async function getPaymentForUser(cfg, auth) {
+  const linked = await resolveLinked(cfg, auth.email);
+  const lead = await fetchCommercialLead(cfg, linked);
+  if (lead) return commercialPaymentView(lead);
+  const row = await resolveAgentPaymentTarget(cfg, auth, linked);
   return paymentView(row, row && row.__tabla ? row.__tabla : null);
 }
 
@@ -2002,15 +2076,14 @@ export async function onRequest(context) {
       if (problema) return json({ error: problema }, 400);
 
       const emailKey = normEmail(auth.email);
-      const lead = await safeSb(cfg, "leads_empresas_ia", {
-        query: `?select=id,pago,updated_at&email=eq.${encodeURIComponent(emailKey)}&limit=1`,
-      });
-      if (Array.isArray(lead.data) && lead.data[0]) {
-        const updated = await persistCommercialPayment(cfg, lead.data[0], body.binance_id);
+      const linked = await resolveLinked(cfg, emailKey);
+      const lead = await fetchCommercialLead(cfg, linked);
+      if (lead) {
+        const updated = await persistCommercialPayment(cfg, lead, body.binance_id);
         return json({ ok: true, email: auth.email, payment: commercialPaymentView(updated) });
       }
 
-      const fullNameRow = await resolveAgentPaymentTarget(cfg, auth);
+      const fullNameRow = await resolveAgentPaymentTarget(cfg, auth, linked);
       const updated = await persistAgentPayment(cfg, fullNameRow, body.binance_id, emailKey);
       const synced = await syncAgentPaymentLink(cfg, updated, emailKey);
       return json({ ok: true, email: auth.email, payment: paymentView(synced, synced.__tabla) });

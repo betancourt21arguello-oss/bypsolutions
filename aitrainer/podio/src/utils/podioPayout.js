@@ -85,6 +85,38 @@ function canonicalForTier2Row(row, indexes) {
   return indexes.byEmail.get(normalizarEmail(row?.email)) || null;
 }
 
+/** Ficha Tier 2 suelta; las fichas base (EmpowerLink) llegan con clave "t1:". */
+const isTier2Record = (member) => {
+  const key = String(member?.miembro_key || "");
+  if (key.startsWith("t2:")) return true;
+  if (key.startsWith("t1:")) return false;
+  return memberTier(member?.tier) === 2;
+};
+
+/**
+ * Una persona puede tener una ficha base y otra Tier 2 en el roster. Podio las
+ * muestra como una sola (mergeTierMembers); aqui se hace lo mismo para el
+ * agente consultado. `matches` ya viene filtrado por nombre exacto o correo
+ * vinculado explicito. Devuelve null si no hay una unica ficha base.
+ */
+function mergeTargetRecords(roster, matches) {
+  const bases = matches.filter((m) => !isTier2Record(m));
+  if (bases.length !== 1) return null;
+  const [base] = bases;
+  const tier2 = matches.filter((m) => m !== base);
+  const emails = matches.flatMap((m) => [m.email, ...(Array.isArray(m.emails) ? m.emails : [])]);
+  const target = {
+    ...base,
+    tier: 2,
+    email: tier2.find((m) => m.email)?.email ?? base.email ?? null,
+    emails: Array.from(new Set(emails.map(normalizarEmail).filter(Boolean))),
+  };
+  return {
+    target,
+    roster: roster.filter((m) => !tier2.includes(m)).map((m) => (m === base ? target : m)),
+  };
+}
+
 function isInPeriod(row, period) {
   const date = String(row?.fecha || row?.recorded_date || row?.date || "").slice(0, 10);
   return date.startsWith(`${period}-`);
@@ -190,17 +222,21 @@ export function calcularPagoPodio({
 }) {
   const targetEmailSet = new Set([targetEmail, ...targetEmails].map(normalizarEmail).filter(Boolean));
   const targetNameNorm = normalizarNombre(targetName);
-  const roster = (members || []).filter((m) => m?.nombre && !/^(as[ií]esor comercial)\s+\d+$/i.test(String(m.nombre).trim()));
-  const indexes = buildIndexes(roster);
+  let roster = (members || []).filter((m) => m?.nombre && !/^(as[ií]esor comercial)\s+\d+$/i.test(String(m.nombre).trim()));
+  let indexes = buildIndexes(roster);
   const targetMatches = roster.filter((m) => {
     const addresses = indexes.emailsByMember.get(String(m.nombre || "").trim()) || new Set();
     return [...addresses].some((address) => targetEmailSet.has(address)) ||
       (targetNameNorm && normalizarNombre(m.nombre) === targetNameNorm);
   });
-  if (targetMatches.length !== 1) {
-    return { status: targetMatches.length > 1 ? "ambiguous" : "not_in_podio" };
+  if (!targetMatches.length) return { status: "not_in_podio" };
+  let target = targetMatches[0];
+  if (targetMatches.length > 1) {
+    const merged = mergeTargetRecords(roster, targetMatches);
+    if (!merged) return { status: "ambiguous" };
+    ({ target, roster } = merged);
+    indexes = buildIndexes(roster);
   }
-  const target = targetMatches[0];
   const targetKey = normalizarNombre(target.nombre);
   const tierByName = new Map();
   for (const row of tierRows || []) {
