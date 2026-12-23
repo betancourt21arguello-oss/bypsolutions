@@ -14,6 +14,17 @@ interface Props {
 
 const FM_DONE_KEY = "byp_sandbox_fm_done_";
 
+// ============================================================
+// CIERRE DEL POPUP — VERSIÓN BLOQUEADA (popup-perfecto-v1)
+// Mismo flujo que el portal /aitrainer/vincular/ (App.tsx):
+//   1. window.open síncrono dentro del clic.
+//   2. fieldmotion-onboarding-start → navegar el popup a invite_url.
+//   3. Polling de fieldmotion-onboarding-status cada 1400 ms.
+//   4. En cuanto invited === 0 (o "0") se cierra el popup, sin esperar nada más.
+// La creación del lead (onboarding-start) corre en paralelo y NUNCA bloquea
+// ni retrasa el popup. Ver AGENTS.md y scripts/check-popup-lock.mjs.
+// ============================================================
+
 export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox, onDone, onBack }: Props) {
   const [busy, setBusy] = useState(false);
   const [polling, setPolling] = useState(false);
@@ -22,12 +33,20 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
   const [statusText, setStatusText] = useState("");
   const [errorLocal, setErrorLocal] = useState("");
   const [checkingNow, setCheckingNow] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [continuing, setContinuing] = useState(false);
 
   const popupRef = useRef<Window | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const cancelledRef = useRef(false);
   const doneRef = useRef(false);
   const inviteRef = useRef<InviteResult | null>(null);
+  const leadTokenRef = useRef(leadToken);
+  const leadPromiseRef = useRef<Promise<string> | null>(null);
+  const onDoneRef = useRef(onDone);
+
+  useEffect(() => { leadTokenRef.current = leadToken; }, [leadToken]);
+  useEffect(() => { onDoneRef.current = onDone; }, [onDone]);
 
   const stopPolling = useCallback(() => {
     if (timerRef.current) {
@@ -36,17 +55,55 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
     }
   }, []);
 
+  const closePopup = useCallback(() => {
+    try {
+      if (popupRef.current && !popupRef.current.closed) popupRef.current.close();
+    } catch { /* ignore */ }
+    popupRef.current = null;
+  }, []);
+
+  // Crea el lead (onboarding-start) una sola vez; en paralelo al popup.
+  const ensureLead = useCallback((): Promise<string> => {
+    if (leadTokenRef.current) return Promise.resolve(leadTokenRef.current);
+    if (!leadPromiseRef.current) {
+      leadPromiseRef.current = api.start({ ...draft, paso: "popup" })
+        .then((started) => {
+          leadTokenRef.current = started.token;
+          setLeadToken(started.token);
+          return started.token;
+        })
+        .catch((e) => {
+          leadPromiseRef.current = null;
+          throw e;
+        });
+    }
+    return leadPromiseRef.current;
+  }, [api, draft, setLeadToken]);
+
+  const continueAfterVerified = useCallback(async () => {
+    setContinuing(true);
+    setErrorLocal("");
+    try {
+      await ensureLead();
+      if (cancelledRef.current) return;
+      onDoneRef.current();
+    } catch (e) {
+      if (cancelledRef.current) return;
+      setErrorLocal(e instanceof Error && e.message ? e.message : "No pudimos guardar tu solicitud. Pulsa “Continuar” para reintentar.");
+    } finally {
+      if (!cancelledRef.current) setContinuing(false);
+    }
+  }, [ensureLead]);
+
   const finish = useCallback(() => {
     if (doneRef.current) return;
     doneRef.current = true;
     stopPolling();
     setPolling(false);
-    try {
-      if (popupRef.current && !popupRef.current.closed) popupRef.current.close();
-    } catch { /* ignore */ }
-    popupRef.current = null;
-    onDone();
-  }, [onDone, stopPolling]);
+    setVerified(true);
+    closePopup(); // El popup se cierra solo en cuanto Field Motion devuelve invited === 0.
+    void continueAfterVerified();
+  }, [closePopup, continueAfterVerified, stopPolling]);
 
   const checkOnce = useCallback(async (): Promise<boolean> => {
     const inv = inviteRef.current;
@@ -109,15 +166,11 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
       setBlocked(true);
     }
 
-    try {
-      let token = leadToken;
-      if (!token) {
-        const started = await api.start({ ...draft, paso: "popup" });
-        token = started.token;
-        setLeadToken(token);
-      }
+    // El lead se crea en paralelo: no retrasa ni bloquea la verificación.
+    ensureLead().catch(() => { /* se reintenta al completar la verificación */ });
 
-      const inv = await api.fieldmotionStart(draft.nombre, draft.email);
+    try {
+      const inv = await api.fieldmotionStart(draft.nombre, draft.email.trim().toLowerCase());
       if (!inv.externalId || !inv.statusToken) throw new Error("No pudimos iniciar la verificación. Intenta de nuevo.");
       inviteRef.current = inv;
       setInvite(inv);
@@ -138,8 +191,7 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
     } catch (e) {
       setPolling(false);
       stopPolling();
-      try { if (popupRef.current && !popupRef.current.closed) popupRef.current.close(); } catch { /* ignore */ }
-      popupRef.current = null;
+      closePopup();
       setErrorLocal(e instanceof Error ? e.message : "No pudimos abrir la verificación.");
     } finally {
       setBusy(false);
@@ -179,8 +231,10 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
         </div>
       )}
 
-      {invite && !polling && !errorLocal && doneRef.current && (
-        <div className="ob-banner ob-banner--ok"><CheckCircle2 size={18} aria-hidden /> Verificación completada.</div>
+      {verified && (
+        <div className="ob-banner ob-banner--ok" aria-live="polite">
+          {continuing ? <Loader2 size={18} className="spin" aria-hidden /> : <CheckCircle2 size={18} aria-hidden />} Verificación completada.
+        </div>
       )}
 
       {errorLocal && (
@@ -202,16 +256,23 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
       )}
 
       <div className="ob-actions ob-actions--split">
-        <button type="button" className="btn-ghost" onClick={onBack} disabled={busy}>
+        <button type="button" className="btn-ghost" onClick={onBack} disabled={busy || verified}>
           <ArrowLeft size={16} aria-hidden /> Volver
         </button>
-        <button type="button" className="btn-primary" onClick={abrir} disabled={busy}>
-          {busy ? <Loader2 size={16} className="spin" aria-hidden /> : <ExternalLink size={16} aria-hidden />}
-          {busy ? "Abriendo…" : invite ? "Reintentar verificación" : "Abrir verificación de cuenta"}
-        </button>
+        {verified ? (
+          <button type="button" className="btn-primary" onClick={() => { void continueAfterVerified(); }} disabled={continuing}>
+            {continuing ? <Loader2 size={16} className="spin" aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}
+            {continuing ? "Continuando…" : "Continuar"}
+          </button>
+        ) : (
+          <button type="button" className="btn-primary" onClick={abrir} disabled={busy}>
+            {busy ? <Loader2 size={16} className="spin" aria-hidden /> : <ExternalLink size={16} aria-hidden />}
+            {busy ? "Abriendo…" : invite ? "Reintentar verificación" : "Abrir verificación de cuenta"}
+          </button>
+        )}
       </div>
 
-      {invite && polling && (
+      {invite && polling && !verified && (
         <button type="button" className="btn-secondary" onClick={comprobarAhora} disabled={checkingNow}>
           {checkingNow ? <Loader2 size={16} className="spin" aria-hidden /> : <RefreshCw size={16} aria-hidden />}
           Comprobar ahora

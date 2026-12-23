@@ -59,6 +59,16 @@ for (const route of REQUIRED_ROUTES) {
   }
 }
 
+// Bloqueo del cierre automático del popup (popup-perfecto-v1): no se despliega
+// si el código o los bundles de vincular/onboarding perdieron la regla
+// invited === 0. Ver AGENTS.md y scripts/check-popup-lock.mjs.
+try {
+  execSync("node scripts/check-popup-lock.mjs --dist", { stdio: "inherit" });
+} catch {
+  console.error("deploy:pages abortado: check-popup-lock falló (ver arriba).");
+  process.exit(1);
+}
+
 execSync(
   "npx wrangler pages deploy dist --project-name byp-solutions --branch main --commit-dirty=true",
   { stdio: "inherit" },
