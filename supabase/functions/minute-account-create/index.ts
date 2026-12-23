@@ -2,12 +2,27 @@
 // minute-account-create · crea la cuenta de Minute del lead en el flujo de
 // onboarding (y en otros flujos, usando un flow distinto).
 //
-// El codigo de registro NO viaja desde el navegador. El cliente envia un `flow`
-// opaco ("residential" / "commercial" / ...); el servidor resuelve el codigo
-// secreto desde MINUTE_REGISTER_CODES (JSON en secretos de Supabase). Asi el
-// mismo edge function sirve a todos los flujos sin exponer los codigos.
+// Dos modos, segun el body:
 //
-// Body: { token, email, password, flow }
+// 1) Onboarding (flujo historico, sin cambios): el codigo de registro NO viaja
+//    desde el navegador. El cliente envia un `token` de onboarding y un `flow`
+//    opaco ("residential" / "commercial" / ...); el servidor resuelve el
+//    codigo secreto desde MINUTE_REGISTER_CODES (JSON en secretos de
+//    Supabase). Asi el mismo edge function sirve a todos los flujos sin
+//    exponer los codigos.
+//
+// 2) Directo ("create-account"): portal publico /aitrainer/create-account.
+//    El cliente envia { mode: "direct", email, password, code }, donde `code`
+//    es el codigo de organizacion que la persona escribio en el formulario.
+//    El servidor lo resuelve contra MINUTE_REGISTER_CODES: acepta tanto la
+//    clave del mapa (p. ej. "residential") como uno de sus valores (el codigo
+//    tal cual). Si no coincide con ninguno, usa el valor ingresado tal cual y
+//    deja que Minute lo valide (un codigo inexistente lo rechaza la API de
+//    Minute). No hay token ni fila de onboarding: la credencial creada se
+//    guarda en minute_credenciales con origen "create-account:<flow>".
+//
+// Body onboarding: { token, email, password, flow }
+// Body directo:    { mode?, email, password, code }
 // Respuesta: { ok, status: "created" | "already_exists" | "error", email, password }
 // ============================================================================
 
@@ -38,6 +53,48 @@ function registerCode(flow: string): string {
   }
   if (flow === "residential") return Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "DEF7W6FZ";
   return Deno.env.get("MINUTE_REGISTER_CODE") || "";
+}
+
+// Resuelve el codigo de organizacion escrito en el portal create-account.
+// Acepta, case-insensitive (en este orden):
+//   1. una clave de MINUTE_REGISTER_CODES (p. ej. "residential") -> su valor;
+//   2. un valor de MINUTE_REGISTER_CODES (el codigo tal cual) -> ese valor;
+//   3. uno de los codigos legacy por variable de entorno -> ese valor.
+// Si no coincide con nada configurado, devuelve el valor ingresado tal cual
+// (flow "direct") y la API de Minute decide si el codigo es valido.
+function resolveEnteredCode(entered: string): { code: string; flow: string } {
+  const wanted = entered.trim();
+  const wantedUpper = wanted.toUpperCase();
+
+  let map: Codes = {};
+  try {
+    const parsed = JSON.parse(Deno.env.get("MINUTE_REGISTER_CODES") || "{}");
+    if (parsed && typeof parsed === "object") map = parsed as Codes;
+  } catch {
+    map = {};
+  }
+
+  for (const [flow, value] of Object.entries(map)) {
+    if (String(flow).toUpperCase() === wantedUpper && value) {
+      return { code: String(value), flow };
+    }
+  }
+  for (const [flow, value] of Object.entries(map)) {
+    if (value && String(value).toUpperCase() === wantedUpper) {
+      return { code: String(value), flow };
+    }
+  }
+
+  const legacy: Array<[string, string]> = [
+    ["residential", Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "DEF7W6FZ"],
+    ["commercial", Deno.env.get("MINUTE_REGISTER_CODE_COMMERCIAL") || ""],
+    ["default", Deno.env.get("MINUTE_REGISTER_CODE") || ""],
+  ];
+  for (const [flow, value] of legacy) {
+    if (value && value.toUpperCase() === wantedUpper) return { code: String(value), flow };
+  }
+
+  return { code: wanted, flow: "direct" };
 }
 
 const json = (body: unknown, status = 200) =>
@@ -115,6 +172,62 @@ async function registerMinuteAccount(email: string, password: string, code: stri
   };
 }
 
+// Modo directo (portal /aitrainer/create-account): sin token de onboarding.
+// Crea la cuenta en Minute con el codigo de organizacion ingresado (resuelto
+// contra MINUTE_REGISTER_CODES) y guarda la credencial en
+// minute_credenciales, igual que el flujo de onboarding pero sin tocar
+// onboarding_leads.
+async function handleDirectAccount(email: string, password: string, enteredCode: string) {
+  if (!enteredCode) return json({ ok: false, error: "el codigo de organizacion es requerido" }, 400);
+  if (enteredCode.length > 128) return json({ ok: false, error: "codigo de organizacion invalido" }, 400);
+
+  const { code, flow } = resolveEnteredCode(enteredCode);
+  if (!code) return json({ ok: false, error: "servicio no configurado" }, 503);
+
+  const result = await registerMinuteAccount(email, password, code, "");
+
+  if (result.ok) {
+    const saved = await saveCredentials({
+      email_minute: email,
+      clave_minute: password,
+      agente_nombre: null,
+      origen: `create-account:${flow}`,
+    });
+
+    if (saved.existing) {
+      return json({
+        ok: true,
+        status: "already_exists",
+        email,
+        note: "Ya existia una cuenta con este correo y se conservo su clave previa.",
+      });
+    }
+
+    return json({ ok: true, status: "created", email, password });
+  }
+
+  if (result.alreadyExists) {
+    return json({
+      ok: false,
+      status: "already_exists",
+      email,
+      error: "Ese correo ya tiene cuenta en Minute. Inicia sesion con la clave que ya tenias.",
+    }, 409);
+  }
+
+  const detail = String(result.error || "").toLowerCase();
+  const invalidCode =
+    detail.includes("codigo") || detail.includes("código") || detail.includes("code");
+
+  return json({
+    ok: false,
+    status: "error",
+    reason: invalidCode ? "invalid_code" : "minute_error",
+    error: result.error,
+    retryable: true,
+  }, invalidCode ? 400 : 502);
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "metodo no permitido" }, 405);
@@ -126,10 +239,15 @@ serve(async (req) => {
     const email = String(body?.email || "").trim().toLowerCase();
     const password = String(body?.password || "");
     const flow = String(body?.flow || "residential").trim();
+    const enteredCode = String(body?.code || "").trim();
+    const direct = body?.mode === "direct" || enteredCode.length > 0;
 
-    if (!token) return json({ ok: false, error: "token requerido" }, 400);
     if (!email || !email.includes("@")) return json({ ok: false, error: "correo requerido" }, 400);
     if (password.length < 8) return json({ ok: false, error: "la contrasena debe tener al menos 8 caracteres" }, 400);
+
+    if (direct) return handleDirectAccount(email, password, enteredCode);
+
+    if (!token) return json({ ok: false, error: "token requerido" }, 400);
 
     const code = registerCode(flow);
     if (!code) return json({ ok: false, error: "flujo sin codigo de registro configurado" }, 503);

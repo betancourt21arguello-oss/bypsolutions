@@ -62,6 +62,11 @@
 /aitrainer/registro /aitrainer/registro/ 301
 /aitrainer/registro/* /aitrainer/registro/ 200
 
+# ---------- AITRAINER - CREATE ACCOUNT (cuenta de Minute) ----------
+# Mismo patron que registro: destino CARPETA, antes del catch-all /aitrainer/*.
+/aitrainer/create-account /aitrainer/create-account/ 301
+/aitrainer/create-account/* /aitrainer/create-account/ 200
+
 # ---------- AITRAINER - REGISTRO COMERCIAL ----------
 # Next.js export con basePath /aitrainer/registrocomercial. Sirve la carpeta
 # para que index.html (y assets bajo _next/) se resuelvan correctamente.
