@@ -64,12 +64,17 @@
 
 # ---------- AITRAINER - CREATE ACCOUNT (cuenta de Minute) ----------
 # Mismo patron que registro: destino CARPETA, antes del catch-all /aitrainer/*.
+# La API (Pages Function proxy) va ANTES del splat del portal: si no, el POST
+# de respaldo cae en el index.html y nunca llega a la Function.
+/aitrainer/create-account/api/minute-account-create /aitrainer/create-account/api/minute-account-create 200
 /aitrainer/create-account /aitrainer/create-account/ 301
 /aitrainer/create-account/* /aitrainer/create-account/ 200
 
 # ---------- AITRAINER - VINCULAR (onboarding simplificado) ----------
 # Solo pide el correo: abre el popup de Field Motion y al completarse crea la
 # cuenta de Minute (residencial). Mismo bundle en dos rutas limpias.
+/aitrainer/vincular/api/minute-account-create /aitrainer/vincular/api/minute-account-create 200
+/aitrainer/colaboradores/vincular/api/minute-account-create /aitrainer/colaboradores/vincular/api/minute-account-create 200
 /aitrainer/vincular /aitrainer/vincular/ 301
 /aitrainer/vincular/* /aitrainer/vincular/ 200
 /aitrainer/colaboradores/vincular /aitrainer/colaboradores/vincular/ 301
