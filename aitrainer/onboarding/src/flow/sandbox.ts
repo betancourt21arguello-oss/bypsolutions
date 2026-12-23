@@ -37,6 +37,18 @@ function saveLeads(map: Map<string, ResumeLead>): void {
   localStorage.setItem(LEADS_KEY, JSON.stringify([...map.values()]));
 }
 
+function saveSandboxMinute(token: string, email: string, password: string): void {
+  const map = loadLeads();
+  const lead = map.get(token);
+  if (!lead) throw new Error("token invalido");
+  lead.minute_email = email;
+  lead.minute_password = password;
+  lead.minute_created_at = new Date().toISOString();
+  lead.estado = "headmount_pregunta";
+  map.set(token, lead);
+  saveLeads(map);
+}
+
 const MOCK_REFERRERS: Referrer[] = [
   { email: "ana.garcia@bypsolutionsbpo.com", nombre: "Ana García" },
   { email: "carlos.ruiz@bypsolutionsbpo.com", nombre: "Carlos Ruiz" },
@@ -116,18 +128,36 @@ export const sandboxAPI: API = {
     };
   },
 
+  // En sandbox, un correo que contenga "existe" simula una cuenta de Minute ya creada.
   minuteCreate: async (token, email, password): Promise<MinuteResult> => {
     await sleep(1500);
-    const map = loadLeads();
-    const lead = map.get(token);
-    if (!lead) throw new Error("token invalido");
-    lead.minute_email = email;
-    lead.minute_password = password;
-    lead.minute_created_at = new Date().toISOString();
-    lead.estado = "headmount_pregunta";
-    map.set(token, lead);
-    saveLeads(map);
+    if (!loadLeads().has(token)) throw new Error("token invalido");
+    if (email.toLowerCase().includes("existe")) {
+      return {
+        ok: false,
+        status: "already_exists",
+        email,
+        error: "Ese correo ya tiene cuenta en Minute. Inicia sesion con la clave que ya tenias.",
+      };
+    }
+    saveSandboxMinute(token, email, password);
     return { ok: true, status: "created", email, password };
+  },
+
+  // En sandbox, cualquier clave de 8+ caracteres sirve salvo las que contengan "incorrecta".
+  minuteLogin: async (token, email, password): Promise<MinuteResult> => {
+    await sleep(1100);
+    if (!loadLeads().has(token)) throw new Error("token invalido");
+    if (password.length < 8 || password.toLowerCase().includes("incorrecta")) {
+      return { ok: false, status: "invalid_credentials", error: "La clave no coincide con tu cuenta de Minute. Revisala e intenta de nuevo." };
+    }
+    saveSandboxMinute(token, email, password);
+    return { ok: true, status: "joined", email, password };
+  },
+
+  minuteResetPassword: async (_token, email): Promise<MinuteResult> => {
+    await sleep(700);
+    return { ok: true, status: "reset_sent", email };
   },
 
   verifyOrder: async (orderId) => {

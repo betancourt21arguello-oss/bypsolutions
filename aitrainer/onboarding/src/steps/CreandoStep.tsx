@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, LogIn, RefreshCw, Sparkles } from "lucide-react";
 import type { API, LeadDraft, MinuteResult } from "../flow/types";
 
 interface Props {
@@ -19,13 +19,34 @@ const STAGES = [
   "Preparando tus accesos",
 ];
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export default function CreandoStep({ draft, password, leadToken, api, onDone, onBack }: Props) {
   const [progress, setProgress] = useState(8);
   const [stage, setStage] = useState(0);
   const [errorMsg, setErrorMsg] = useState("");
   const [running, setRunning] = useState(false);
+  // Cuenta de Minute ya existente: se inicia sesión y se agrega la organización a esa cuenta.
+  const [existing, setExisting] = useState(false);
+  const [loginPass, setLoginPass] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetMsg, setResetMsg] = useState("");
   const cancelledRef = useRef(false);
   const mountedRef = useRef(true);
+
+  const finish = useCallback(async (result: { email: string; password: string }) => {
+    setStage(2);
+    setProgress(96);
+    await sleep(520);
+    if (cancelledRef.current) return;
+    setProgress(100);
+    await sleep(380);
+    if (cancelledRef.current) return;
+    onDone(result);
+  }, [onDone]);
 
   const run = useCallback(async () => {
     if (!leadToken) {
@@ -40,17 +61,18 @@ export default function CreandoStep({ draft, password, leadToken, api, onDone, o
     if (started.has(key)) return;
     started.add(key);
     setErrorMsg("");
+    setExisting(false);
     setRunning(true);
     setStage(0);
     setProgress(12);
 
     try {
-      await new Promise((r) => setTimeout(r, 450));
+      await sleep(450);
       if (cancelledRef.current) return;
       setStage(1);
       setProgress(42);
 
-      await new Promise((r) => setTimeout(r, 500));
+      await sleep(500);
       if (cancelledRef.current) return;
       setProgress(68);
 
@@ -59,19 +81,16 @@ export default function CreandoStep({ draft, password, leadToken, api, onDone, o
 
       if (!res?.ok) {
         started.delete(key);
-        setErrorMsg(res?.error || "No pudimos crear tu cuenta. Intenta de nuevo.");
         setRunning(false);
+        if (res?.status === "already_exists") {
+          setExisting(true);
+          return;
+        }
+        setErrorMsg(res?.error || "No pudimos crear tu cuenta. Intenta de nuevo.");
         return;
       }
 
-      setStage(2);
-      setProgress(96);
-      await new Promise((r) => setTimeout(r, 520));
-      if (cancelledRef.current) return;
-      setProgress(100);
-      await new Promise((r) => setTimeout(r, 380));
-      if (cancelledRef.current) return;
-      onDone({ email: res.email || draft.email, password: res.password || password });
+      await finish({ email: res.email || draft.email, password: res.password || password });
     } catch (e) {
       started.delete(key);
       if (mountedRef.current) {
@@ -79,7 +98,7 @@ export default function CreandoStep({ draft, password, leadToken, api, onDone, o
         setRunning(false);
       }
     }
-  }, [api, draft.email, draft.entorno, leadToken, onDone, password]);
+  }, [api, draft.email, draft.entorno, finish, leadToken, password]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -97,7 +116,111 @@ export default function CreandoStep({ draft, password, leadToken, api, onDone, o
     void run();
   }
 
+  async function login(e: FormEvent) {
+    e.preventDefault();
+    if (loginBusy) return;
+    if (loginPass.length < 6) {
+      setLoginError("Escribe la clave que usas para entrar a Minute.");
+      return;
+    }
+    setLoginBusy(true);
+    setLoginError("");
+    try {
+      const res = await api.minuteLogin(leadToken, draft.email, loginPass, draft.entorno);
+      if (cancelledRef.current) return;
+      if (!res?.ok) {
+        setLoginError(res?.error || "No pudimos iniciar sesión en Minute. Intenta de nuevo.");
+        return;
+      }
+      setExisting(false);
+      setRunning(true);
+      await finish({ email: res.email || draft.email, password: res.password || loginPass });
+    } catch (err) {
+      if (mountedRef.current) setLoginError(err instanceof Error ? err.message : "No pudimos iniciar sesión en Minute. Intenta de nuevo.");
+    } finally {
+      if (mountedRef.current) setLoginBusy(false);
+    }
+  }
+
+  async function resetPassword() {
+    if (resetBusy) return;
+    setResetBusy(true);
+    setResetMsg("");
+    try {
+      await api.minuteResetPassword(leadToken, draft.email);
+      if (mountedRef.current) setResetMsg(`Te enviamos un correo a ${draft.email} para restablecer tu clave de Minute. Crea la nueva clave y vuelve aquí para iniciar sesión.`);
+    } catch {
+      if (mountedRef.current) setResetMsg("No pudimos enviar el correo ahora. Intenta de nuevo en unos minutos.");
+    } finally {
+      if (mountedRef.current) setResetBusy(false);
+    }
+  }
+
   const hasPrereqs = !!leadToken && password.length >= 8;
+
+  if (existing) {
+    return (
+      <div className="ob-step ob-step--loader">
+        <div className="loader-card loader-card--login">
+          <div className="loader-orb" aria-hidden>
+            <KeyRound size={28} />
+          </div>
+          <h1 className="loader-title">Ya tienes cuenta en Minute</h1>
+          <p className="loader-sub">
+            Inicia sesión con la clave que ya usabas en Minute y agregaremos la organización de BYP a esa misma cuenta.
+          </p>
+
+          <form className="loader-login" onSubmit={login} noValidate>
+            <label className="loader-login-field">
+              <span>Correo</span>
+              <input className="ob-input" type="email" value={draft.email} readOnly autoComplete="username" />
+            </label>
+            <label className="loader-login-field">
+              <span>Clave de Minute</span>
+              <div className="ob-input-wrap">
+                <input
+                  className="ob-input ob-input--with-icon"
+                  type={showPass ? "text" : "password"}
+                  value={loginPass}
+                  onChange={(e) => { setLoginPass(e.target.value); setLoginError(""); }}
+                  autoComplete="current-password"
+                  placeholder="La clave que ya tenías"
+                  maxLength={128}
+                  autoFocus
+                  aria-invalid={loginError ? true : undefined}
+                />
+                <button
+                  type="button"
+                  className="ob-input-icon"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={showPass ? "Ocultar clave" : "Mostrar clave"}
+                >
+                  {showPass ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                </button>
+              </div>
+            </label>
+
+            {loginError && <p className="loader-login-error" role="alert">{loginError}</p>}
+
+            <button type="submit" className="btn-primary" disabled={loginBusy || !loginPass}>
+              {loginBusy
+                ? <><Loader2 size={17} className="spin" aria-hidden /> Iniciando sesión…</>
+                : <><LogIn size={17} aria-hidden /> Iniciar sesión y agregar organización</>}
+            </button>
+
+            <button type="button" className="loader-login-link" onClick={resetPassword} disabled={resetBusy}>
+              {resetBusy ? "Enviando correo…" : "¿Olvidaste tu clave? Restablécela"}
+            </button>
+            {resetMsg && <p className="loader-login-note" role="status">{resetMsg}</p>}
+          </form>
+
+          <button type="button" className="btn-light btn-light--ghost" onClick={onBack}>
+            <ArrowLeft size={15} aria-hidden /> Volver a mis datos
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ob-step ob-step--loader">

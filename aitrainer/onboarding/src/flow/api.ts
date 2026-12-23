@@ -11,6 +11,8 @@ const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string) || "https://g
 const SUPABASE_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) ||
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdxYWlya3hkc2V6am9kcmx2c3VlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4OTcwOTEsImV4cCI6MjA5NzQ3MzA5MX0.UwQloCJ3-hcpGKLleADk5HDYfHJs3efEL6ItJfdPdsk";
 const FN = (name: string) => `${SUPABASE_URL}/functions/v1/${name}`;
+const minuteFlow = (flow: string) =>
+  flow === "residencial" ? "residential" : flow === "comercial" ? "commercial" : flow;
 
 async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -85,10 +87,23 @@ export const realAPI: API = {
   },
 
   minuteCreate: async (token, email, password, flow): Promise<MinuteResult> => {
-    const flowKey = flow === "residencial" ? "residential" : flow === "comercial" ? "commercial" : flow;
     return apiJson<MinuteResult>(FN("minute-account-create"), {
       method: "POST",
-      body: JSON.stringify({ token, email, password, flow: flowKey }),
+      body: JSON.stringify({ token, email, password, flow: minuteFlow(flow) }),
+    });
+  },
+
+  minuteLogin: async (token, email, password, flow): Promise<MinuteResult> => {
+    return apiJson<MinuteResult>(FN("minute-account-create"), {
+      method: "POST",
+      body: JSON.stringify({ mode: "login", token, email, password, flow: minuteFlow(flow) }),
+    });
+  },
+
+  minuteResetPassword: async (token, email): Promise<MinuteResult> => {
+    return apiJson<MinuteResult>(FN("minute-account-create"), {
+      method: "POST",
+      body: JSON.stringify({ mode: "reset", token, email }),
     });
   },
 

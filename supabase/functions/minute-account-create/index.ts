@@ -25,9 +25,18 @@
 //    servidor genera una y la devuelve en la respuesta para que la persona
 //    pueda iniciar sesion; queda guardada igual en minute_credenciales.
 //
+// 3) Cuenta existente (onboarding): si web-register responde que el correo ya
+//    tiene cuenta, el cliente pide la clave que ya tenia la persona y llama
+//    con mode "login": el servidor inicia sesion en Firebase, llama a
+//    /auth/ensure y a /organizations/join con el codigo del flow, de modo que
+//    la organizacion se agrega a la MISMA cuenta. mode "reset" envia el correo
+//    de Minute para restablecer la clave.
+//
 // Body onboarding: { token, email, password, flow }
+// Body login:      { mode: "login", token, email, password, flow }
+// Body reset:      { mode: "reset", token, email }
 // Body directo:    { mode?, email, password?, code }
-// Respuesta: { ok, status: "created" | "already_exists" | "error", email, password }
+// Respuesta: { ok, status: "created" | "already_exists" | "joined" | "invalid_credentials" | "error", email, password }
 // ============================================================================
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -187,6 +196,122 @@ async function registerMinuteAccount(email: string, password: string, code: stri
   };
 }
 
+// ---------------------------------------------------------------------------
+// Cuenta existente (solo onboarding): la persona ya tenia cuenta en Minute.
+// En vez de crear otra, inicia sesion con su clave (Firebase) y se une a la
+// organizacion del flujo con el mismo codigo que usaria web-register.
+// ---------------------------------------------------------------------------
+const FIREBASE_KEY = Deno.env.get("MINUTE_FIREBASE_API_KEY") || "AIzaSyD1wdhw0mNPRIWA7ZALPnbZu4Lg7Lax5uE";
+const IDENTITY_HOST = "https://identitytoolkit.googleapis.com";
+
+type LoginResult =
+  | { ok: true; idToken: string }
+  | { ok: false; reason: "invalid_credentials" | "too_many_attempts" | "disabled" | "error"; error: string };
+
+async function firebaseSignIn(email: string, password: string): Promise<LoginResult> {
+  const res = await fetch(`${IDENTITY_HOST}/v1/accounts:signInWithPassword?key=${FIREBASE_KEY}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  const body: any = await res.json().catch(() => null);
+  if (res.ok && body?.idToken) return { ok: true, idToken: String(body.idToken) };
+  const code = String(body?.error?.message || `HTTP ${res.status}`).toUpperCase();
+  if (code.includes("INVALID_LOGIN_CREDENTIALS") || code.includes("INVALID_PASSWORD") || code.includes("EMAIL_NOT_FOUND")) {
+    return { ok: false, reason: "invalid_credentials", error: "La clave no coincide con tu cuenta de Minute. Revisala e intenta de nuevo." };
+  }
+  if (code.includes("TOO_MANY_ATTEMPTS")) {
+    return { ok: false, reason: "too_many_attempts", error: "Demasiados intentos. Espera unos minutos o restablece tu clave." };
+  }
+  if (code.includes("USER_DISABLED")) {
+    return { ok: false, reason: "disabled", error: "Tu cuenta de Minute esta deshabilitada. Escribenos para ayudarte." };
+  }
+  return { ok: false, reason: "error", error: "No pudimos iniciar sesion en Minute. Intenta de nuevo." };
+}
+
+async function minutePost(idToken: string, path: string, payload?: unknown) {
+  const res = await fetch(`${MINUTE_API_BASE}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${idToken}`, "Content-Type": "application/json" },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+  const text = await res.text();
+  let body: any = null;
+  try { body = text ? JSON.parse(text) : null; } catch { body = { raw: text }; }
+  return { ok: res.ok, status: res.status, body };
+}
+
+async function handleExistingLogin(token: string, email: string, password: string, flow: string) {
+  if (!token) return json({ ok: false, error: "token requerido" }, 400);
+  if (!password) return json({ ok: false, status: "invalid_credentials", error: "Escribe la clave de tu cuenta de Minute." });
+
+  const code = registerCode(flow);
+  if (!code) return json({ ok: false, error: "flujo sin codigo de registro configurado" }, 503);
+
+  const { data: lead, error: leadError } = await db()
+    .from("onboarding_leads")
+    .select("id, email, nombre")
+    .eq("token", token)
+    .maybeSingle();
+  if (leadError) throw leadError;
+  if (!lead) return json({ ok: false, error: "token invalido" }, 403);
+  if (lead.email.toLowerCase() !== email) return json({ ok: false, error: "correo no coincide con la solicitud" }, 403);
+
+  const login = await firebaseSignIn(email, password);
+  if (!login.ok) return json({ ok: false, status: login.reason, error: login.error });
+
+  // Asegura el usuario en la BD de Minute (idempotente) y lo une a la organizacion.
+  await minutePost(login.idToken, "/api/v1/auth/ensure").catch(() => null);
+  const joined = await minutePost(login.idToken, "/api/v1/organizations/join", { code });
+  if (!joined.ok) {
+    console.error("minute join error:", joined.status, JSON.stringify(joined.body).slice(0, 300));
+    await db().from("onboarding_leads").update({
+      minute_error: `join ${joined.status}: ${JSON.stringify(joined.body).slice(0, 400)}`,
+      actualizado_at: new Date().toISOString(),
+    }).eq("token", token);
+    return json({ ok: false, status: "join_error", error: "Iniciaste sesion, pero no pudimos agregar la organizacion a tu cuenta. Intenta de nuevo." });
+  }
+
+  // La clave quedo verificada con Minute: se guarda como la credencial vigente.
+  const { error: credError } = await db().from("minute_credenciales").upsert(
+    {
+      email_minute: email,
+      clave_minute: password,
+      agente_nombre: lead.nombre,
+      origen: `onboarding-login:${flow}`,
+      verificado: true,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "email_minute" },
+  );
+  if (credError) console.error("minute_credenciales upsert:", credError.message);
+
+  await db().rpc("onboarding_save_minute", {
+    p_token: token,
+    p_minute_email: email,
+    p_minute_password: password,
+    p_agente_nombre: lead.nombre,
+  });
+  await db().from("onboarding_leads").update({ minute_error: null }).eq("token", token);
+
+  return json({ ok: true, status: "joined", email, password, organization: joined.body?.organization?.name ?? null });
+}
+
+// Envia el correo de Minute para restablecer la clave (Firebase). Siempre
+// responde ok para no revelar si el correo existe.
+async function handlePasswordReset(token: string, email: string) {
+  if (!token) return json({ ok: false, error: "token requerido" }, 400);
+  const { data: lead } = await db().from("onboarding_leads").select("email").eq("token", token).maybeSingle();
+  if (!lead || lead.email.toLowerCase() !== email) return json({ ok: false, error: "token invalido" }, 403);
+  const res = await fetch(`${IDENTITY_HOST}/v1/accounts:sendOobCode?key=${FIREBASE_KEY}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ requestType: "PASSWORD_RESET", email }),
+  });
+  if (!res.ok) console.error("minute reset error:", res.status, (await res.text()).slice(0, 200));
+  return json({ ok: true, status: "reset_sent", email });
+}
+
 // Clave sencilla y facil de recordar en espanol (mismo patron que
 // tier1-minute): "ByP" + silabas + numeros. Se usa solo cuando el portal
 // no pidio contraseña (vincular): el servidor la genera, la usa en Minute,
@@ -285,6 +410,10 @@ serve(async (req) => {
     const direct = body?.mode === "direct" || enteredCode.length > 0;
 
     if (!email || !email.includes("@")) return json({ ok: false, error: "correo requerido" }, 400);
+
+    // Onboarding con cuenta de Minute existente: iniciar sesion y unirse a la organizacion.
+    if (body?.mode === "login") return handleExistingLogin(token, email, password, flow);
+    if (body?.mode === "reset") return handlePasswordReset(token, email);
 
     // Modo directo: la password es opcional (el servidor la genera si falta).
     if (direct) return handleDirectAccount(email, password, enteredCode);

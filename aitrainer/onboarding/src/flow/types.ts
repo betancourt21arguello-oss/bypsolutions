@@ -107,6 +107,10 @@ export interface API {
   fieldmotionStart: (nombre: string, email: string) => Promise<InviteResult>;
   fieldmotionStatus: (statusToken: string, externalId: string) => Promise<FieldMotionStatus>;
   minuteCreate: (token: string, email: string, password: string, flow: string) => Promise<MinuteResult>;
+  /** Cuenta de Minute existente: inicia sesión y agrega la organización a esa misma cuenta. */
+  minuteLogin: (token: string, email: string, password: string, flow: string) => Promise<MinuteResult>;
+  /** Envía el correo de Minute para restablecer la clave. */
+  minuteResetPassword: (token: string, email: string) => Promise<MinuteResult>;
   verifyOrder: (orderId: string, email: string) => Promise<{ verified: boolean; reason: string }>;
   submit: (draft: LeadDraft, token: string) => Promise<{ id: string }>;
   tasks: (type: Entorno) => Promise<Task[]>;
