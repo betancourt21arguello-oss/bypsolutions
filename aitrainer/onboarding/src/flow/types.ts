@@ -111,7 +111,8 @@ export interface API {
   minuteLogin: (token: string, email: string, password: string, flow: string) => Promise<MinuteResult>;
   /** Envía el correo de Minute para restablecer la clave. */
   minuteResetPassword: (token: string, email: string) => Promise<MinuteResult>;
-  verifyOrder: (orderId: string, email: string) => Promise<{ verified: boolean; reason: string }>;
+  /** Activa el headmount con el codigo impreso (uso unico). */
+  activarHeadmount: (token: string, codigo: string) => Promise<{ ok: boolean; reason: string; codigo?: string }>;
   submit: (draft: LeadDraft, token: string) => Promise<{ id: string }>;
   tasks: (type: Entorno) => Promise<Task[]>;
   referrers: () => Promise<Referrer[]>;

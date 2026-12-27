@@ -80,7 +80,9 @@ export default function ComodatoStep({ draft, patch, onDone, onBack }: Props) {
       patch({
         office: { ...office, municipio, parroquia } as Oficina,
         headmountChoice: "comodato",
-        headmountPaid: true,
+        headmountPaid: false,
+        headmountOrder: undefined,
+        orderVerified: false,
         contratoHash: hash,
         contratoFirmadoAt: now,
       });

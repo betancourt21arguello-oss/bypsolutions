@@ -14,8 +14,8 @@ type Phase = "submitting" | "done" | "error";
 
 const submitted = new Set<string>();
 
-const APP_STORE = "https://www.apple.com/app-store/";
-const PLAY_STORE = "https://play.google.com/store/search?q=minute&c=apps";
+const APP_STORE = "https://apps.apple.com/ve/app/minute-data/id6760918280";
+const PLAY_STORE = "https://play.google.com/store/apps/details?id=com.bakerdata.minute&hl=es_VE";
 
 export default function RevisionStep({ draft, minuto, api, leadToken, onModify }: Props) {
   const [phase, setPhase] = useState<Phase>("submitting");
@@ -25,17 +25,23 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
   const mountedRef = useRef(true);
 
   const esPropio = draft.headmountChoice === "propio";
+  const esComodato = draft.headmountChoice === "comodato";
+  const yaActivado = draft.headmountChoice === "comprar" && Boolean(draft.headmountPaid);
   const email = minuto?.email || draft.email;
   const password = minuto?.password || "";
+  const submitKey = `${leadToken}:${draft.headmountChoice || "propio"}:${draft.contratoHash || ""}`;
 
   const enviar = useCallback(async () => {
+    if (yaActivado) {
+      setPhase("done");
+      return;
+    }
     if (!leadToken) {
       setPhase("error");
       setErrorLocal("No encontramos tu sesión. Vuelve a los datos para reintentar.");
       return;
     }
-    const key = `${leadToken}:${draft.headmountChoice || "propio"}`;
-    if (submitted.has(key)) {
+    if (submitted.has(submitKey)) {
       setPhase("done");
       return;
     }
@@ -43,7 +49,7 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
     setErrorLocal("");
     try {
       await api.submit(draft, leadToken);
-      submitted.add(key);
+      submitted.add(submitKey);
       if (mountedRef.current) setPhase("done");
     } catch (e) {
       if (mountedRef.current) {
@@ -51,7 +57,7 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
         setErrorLocal(e instanceof Error ? e.message : "No pudimos enviar tu solicitud.");
       }
     }
-  }, [api, draft, leadToken]);
+  }, [api, draft, leadToken, submitKey, yaActivado]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -72,7 +78,7 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
       {phase === "submitting" && (
         <div className="ob-banner ob-banner--info">
           <Loader2 size={18} className="spin" aria-hidden />
-          <span>{esPropio ? "Finalizando tu registro…" : "Enviando tu solicitud…"}</span>
+          <span>{esComodato ? "Enviando tu solicitud…" : "Finalizando tu registro…"}</span>
         </div>
       )}
 
@@ -83,7 +89,7 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
           </div>
           <div className="ob-actions ob-actions--split">
             <button type="button" className="btn-ghost" onClick={onModify}>← Modificar</button>
-            <button type="button" className="btn-primary" onClick={() => { submitted.delete(`${leadToken}:${draft.headmountChoice || "propio"}`); void enviar(); }}>
+            <button type="button" className="btn-primary" onClick={() => { submitted.delete(submitKey); void enviar(); }}>
               <RefreshCw size={16} aria-hidden /> Reintentar
             </button>
           </div>
@@ -94,14 +100,19 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
         <>
           <div className="ob-done">
             <span className="ob-done-icon">
-              {esPropio ? <CheckCircle2 size={30} aria-hidden /> : <Clock size={30} aria-hidden />}
+              {esComodato ? <Clock size={30} aria-hidden /> : <CheckCircle2 size={30} aria-hidden />}
             </span>
-            <h1>{esPropio ? "¡Registro completo!" : "Tu solicitud está en revisión"}</h1>
-            <p>
-              {esPropio
-                ? "Tu cuenta ya está lista. Descarga la app e inicia sesión con los accesos de abajo."
-                : "Un supervisor revisará tus datos y aprobará el envío de tu headmount. Te avisaremos cuando esté listo."}
-            </p>
+            {esComodato ? (
+              <>
+                <h1>Solicitud recibida</h1>
+                <p>Un reclutador te estará contactando en máximo 48 horas hábiles desde ahora, te contactará por WhatsApp.</p>
+              </>
+            ) : (
+              <>
+                <h1>{yaActivado || esPropio ? "¡Cuenta activada!" : "¡Registro completo!"}</h1>
+                <p>Ya puedes empezar a grabar. Descarga Minute e inicia sesión con tus accesos.</p>
+              </>
+            )}
           </div>
 
           <div className="cred-card">
@@ -143,29 +154,33 @@ export default function RevisionStep({ draft, minuto, api, leadToken, onModify }
             </div>
           </div>
 
-          <div className="app-links">
-            <span className="ob-label"><Download size={14} aria-hidden /> Descarga la app e inicia sesión</span>
-            <div className="app-links-row">
-              <a className="btn-secondary" href={APP_STORE} target="_blank" rel="noopener noreferrer">App Store</a>
-              <a className="btn-secondary" href={PLAY_STORE} target="_blank" rel="noopener noreferrer">Google Play</a>
+          {!esComodato && (
+            <div className="app-links">
+              <span className="ob-label"><Download size={14} aria-hidden /> Descarga Minute</span>
+              <div className="app-links-row">
+                <a className="btn-secondary" href={PLAY_STORE} target="_blank" rel="noopener noreferrer">Android · Google Play</a>
+                <a className="btn-secondary" href={APP_STORE} target="_blank" rel="noopener noreferrer">iOS · App Store</a>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="summary-card">
             <div className="summary-row"><span>Entorno</span><strong>{draft.entorno === "comercial" ? "Comercial" : "Residencial"}</strong></div>
-            <div className="summary-row"><span>Headmount</span><strong>{esPropio ? "Propio" : draft.headmountChoice === "comodato" ? "Comodato" : "Compra verificada"}</strong></div>
+            <div className="summary-row">
+              <span>Headmount</span>
+              <strong>{esPropio ? "Propio" : esComodato ? "Comodato" : "Activado con código"}</strong>
+            </div>
             {draft.office && (
               <div className="summary-row">
                 <span><MapPin size={14} aria-hidden /> Oficina</span>
                 <strong>{draft.office.oficina}</strong>
               </div>
             )}
-            {draft.headmountOrder && (
-              <div className="summary-row"><span>Orden</span><strong>{draft.headmountOrder}</strong></div>
-            )}
           </div>
 
-          <button type="button" className="btn-ghost" onClick={onModify}>← Volver a la decisión del headmount</button>
+          {!esComodato && !yaActivado && (
+            <button type="button" className="btn-ghost" onClick={onModify}>← Volver a la decisión del headmount</button>
+          )}
         </>
       )}
     </div>

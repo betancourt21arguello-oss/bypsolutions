@@ -212,9 +212,9 @@ export default function App() {
 
       <div className="ob-progress-wrap">
         <div className="ob-progress-head">
-          <span>{STEP_TITLE[step]}</span>
+          <span>{step === "revision" && draft.headmountChoice !== "comodato" ? "Registro completo" : STEP_TITLE[step]}</span>
           {formIdx >= 0 && <small>Paso {formIdx + 1} de {FORM_STEPS.length}</small>}
-          {step === "revision" && <small>Último paso</small>}
+          {step === "revision" && <small>{draft.headmountChoice === "comodato" ? "Último paso" : "Listo para grabar"}</small>}
         </div>
         <div className="ob-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={fill} aria-label="Progreso del registro">
           <span style={{ width: `${Math.max(fill, 4)}%` }} />
@@ -276,10 +276,30 @@ export default function App() {
         {step === "comprar" && (
           <ComprarStep
             draft={draft}
-            patch={patch}
             api={ONBOARDING_API}
+            leadToken={leadToken}
             sandbox={SANDBOX}
-            onVerified={() => navigate("comodato")}
+            onVerified={() => {
+              patch({
+                headmountChoice: "comprar",
+                headmountOrder: undefined,
+                headmountPaid: true,
+                orderVerified: true,
+                office: undefined,
+                contratoHash: undefined,
+                contratoFirmadoAt: undefined,
+              });
+              navigate("revision");
+            }}
+            onComodato={() => {
+              patch({
+                headmountChoice: "comodato",
+                headmountOrder: undefined,
+                headmountPaid: false,
+                orderVerified: false,
+              });
+              navigate("comodato");
+            }}
             onBack={() => navigate("headmount")}
           />
         )}

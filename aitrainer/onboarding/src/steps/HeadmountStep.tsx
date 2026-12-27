@@ -30,15 +30,11 @@ export default function HeadmountStep({ onChoose }: Props) {
           <span className="choice-card-icon"><PackagePlus size={22} aria-hidden /></span>
           <span className="choice-card-text">
             <strong>No, adquirir uno en ByP</strong>
-            <small>Compra en Mercado Libre, verifica tu orden y firma el contrato de comodato.</small>
+            <small>Compra tu headmount en Mercado Libre y verifica tu pedido para terminar el registro.</small>
           </span>
           <span className="choice-arrow" aria-hidden>→</span>
         </button>
       </div>
-
-      <p className="ob-hint">
-        El headmount es un préstamo de uso exclusivo para tus actividades. Al completar las horas requeridas pasa a ser tuyo.
-      </p>
     </div>
   );
 }

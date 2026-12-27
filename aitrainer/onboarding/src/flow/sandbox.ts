@@ -160,10 +160,13 @@ export const sandboxAPI: API = {
     return { ok: true, status: "reset_sent", email };
   },
 
-  verifyOrder: async (orderId) => {
+  activarHeadmount: async (_token, codigo) => {
     await sleep(700);
-    const ok = /^MLV-\d{6,}$/.test(orderId.trim());
-    return { verified: ok, reason: ok ? "Verificado en sandbox" : "Formato inválido. Ejemplo: MLV-1036389314" };
+    const cleaned = codigo.trim().toUpperCase();
+    const ok = /^[0-9A-F]{4}-[0-9A-F]{4}$/.test(cleaned);
+    return ok
+      ? { ok: true, reason: "activado", codigo: cleaned }
+      : { ok: false, reason: "codigo_invalido" };
   },
 
   submit: async (draft, token) => {

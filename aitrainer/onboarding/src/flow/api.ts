@@ -107,11 +107,11 @@ export const realAPI: API = {
     });
   },
 
-  verifyOrder: async (orderId, email) => {
-    return apiJson<{ verified: boolean; reason: string }>(FN("mercadolibre-verificar-orden"), {
-      method: "POST",
-      body: JSON.stringify({ orderId, email }),
-    });
+  activarHeadmount: async (token, codigo) => {
+    return apiJson<{ ok: boolean; reason: string; codigo?: string }>(
+      `${SUPABASE_URL}/rest/v1/rpc/onboarding_activar_headmount`,
+      { method: "POST", body: JSON.stringify({ p_token: token, p_codigo: codigo }) }
+    );
   },
 
   submit: async (draft: LeadDraft, token) => {

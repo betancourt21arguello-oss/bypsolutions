@@ -108,6 +108,7 @@ import {
 } from './lib/pagos';
 import MaterialesGuias from './components/MaterialesGuias';
 import OnboardingSection from './components/Onboarding/OnboardingSection';
+import ComodatoPool from './components/Onboarding/ComodatoPool';
 import EnviosSection from './components/Envios/EnviosSection';
 import { usePendientesEnvios } from './lib/envios';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
@@ -5362,6 +5363,8 @@ function PoolSection() {
           <p className="text-slate-500">{leads.length} leads disponibles · se actualiza cada 15 min</p>
         </div>
       </div>
+
+      <ComodatoPool />
 
       <div className="glass panel">
         {error && (

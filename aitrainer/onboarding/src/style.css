@@ -372,6 +372,13 @@ select.ob-input {
 .offer-row--ok { color: #065f46; }
 .offer-note { margin: 2px 0 0; font-size: 12px; color: #7c2d12; line-height: 1.5; }
 
+.comodato-fallback {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 13px; border-radius: 14px;
+  border: 1px dashed #cbd5e1; background: #f8fafc;
+}
+.comodato-fallback .ob-hint { text-align: center; }
+
 .office-card {
   display: flex; flex-direction: column; gap: 3px;
   padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #f8fafc;

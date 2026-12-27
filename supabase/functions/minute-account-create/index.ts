@@ -287,13 +287,16 @@ async function handleExistingLogin(token: string, email: string, password: strin
   );
   if (credError) console.error("minute_credenciales upsert:", credError.message);
 
-  await db().rpc("onboarding_save_minute", {
-    p_token: token,
-    p_minute_email: email,
-    p_minute_password: password,
-    p_agente_nombre: lead.nombre,
-  });
-  await db().from("onboarding_leads").update({ minute_error: null }).eq("token", token);
+  await db().from("onboarding_leads").update({
+    minute_email: email,
+    minute_password: password,
+    minute_created_at: new Date().toISOString(),
+    minute_error: null,
+    actualizado_at: new Date().toISOString(),
+  }).eq("token", token);
+  await db().from("onboarding_leads").update({ estado: "headmount_pregunta" })
+    .eq("token", token)
+    .in("estado", ["en_popup", "cuenta_creada"]);
 
   return json({ ok: true, status: "joined", email, password, organization: joined.body?.organization?.name ?? null });
 }
@@ -481,12 +484,13 @@ serve(async (req) => {
     if (!lead) return json({ ok: false, error: "token invalido" }, 403);
     if (lead.email.toLowerCase() !== email) return json({ ok: false, error: "correo no coincide con la solicitud" }, 403);
     if (lead.minute_created_at && lead.minute_password) {
+      // La clave guardada puede estar desactualizada: se pide la clave vigente
+      // (mode "login") en vez de mostrar la cuenta como recien creada.
       return json({
-        ok: true,
+        ok: false,
         status: "already_exists",
         email,
-        password: lead.minute_password,
-        note: "La cuenta de Minute ya estaba creada.",
+        error: "Este correo ya tiene cuenta en Minute. Inicia sesion con tu clave.",
       });
     }
 

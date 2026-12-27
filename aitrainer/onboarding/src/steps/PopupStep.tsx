@@ -280,7 +280,7 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
       )}
 
       <p className="ob-hint">
-        Nunca te pediremos tu contraseña en la ventana de verificación. Al completarla, esta ventana se cerrará sola.
+        Al completar la verificación, la ventana se cerrará sola.
       </p>
     </div>
   );
