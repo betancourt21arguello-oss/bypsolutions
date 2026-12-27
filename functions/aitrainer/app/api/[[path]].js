@@ -1501,9 +1501,11 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   // El cálculo residencial de Podio manda para agentes vinculados al roster.
   // Las sesiones comerciales conservan el cálculo y la tarifa existentes.
   const hasCommercial = ttaiMonth.sessions.some((s) => s.organization === "commercial");
+  const isCommercialEmpresa = Boolean(empresa && !/residential|residencial/i.test(String(empresa)));
   const hasResidential = ttaiMonth.sessions.some((s) => s.organization === "residential") ||
     /residential|residencial/i.test(String(empresa || "")) ||
-    minuteOrgs.some((org) => /residential|residencial/i.test(`${org.name} ${org.key}`));
+    minuteOrgs.some((org) => /residential|residencial/i.test(`${org.name} ${org.key}`)) ||
+    (Boolean(linked.canonical) && !isCommercialEmpresa);
   let podioPayout = null;
   if (hasResidential) {
     try {
@@ -2008,6 +2010,41 @@ async function persistCommercialPayment(cfg, row, binanceId) {
 
 /* -------------------------------- Handler -------------------------------- */
 
+async function getTodayShiftForUser(cfg, auth) {
+  const emailKey = normEmail(auth.email);
+  const todayVe = veYmd(new Date());
+  const [todayRes, recentRes] = await Promise.all([
+    safeSb(cfg, "app_daily_checkins", {
+      method: "GET",
+      query: `?select=*&fecha=eq.${encodeURIComponent(todayVe)}&email_norm=eq.${encodeURIComponent(emailKey)}&limit=1`,
+    }),
+    safeSb(cfg, "app_daily_checkins", {
+      method: "GET",
+      query: `?select=projected_hours&email_norm=eq.${encodeURIComponent(emailKey)}&order=fecha.desc&limit=7`,
+    }),
+  ]);
+  const todayRow = Array.isArray(todayRes.data) ? todayRes.data[0] : null;
+  const recentRows = Array.isArray(recentRes.data) ? recentRes.data : [];
+  let suggestedHours = 6;
+  if (recentRows.length > 0) {
+    const avg = recentRows.reduce((sum, r) => sum + (Number(r.projected_hours) || 0), 0) / recentRows.length;
+    if (Number.isFinite(avg) && avg > 0) {
+      suggestedHours = Math.max(1, Math.min(12, Math.round(avg)));
+    }
+  }
+  return {
+    fecha: todayVe,
+    suggested_hours: suggestedHours,
+    record: todayRow
+      ? {
+          ...todayRow,
+          projected_hours: Number(todayRow.projected_hours ?? 0),
+          actual_hours: todayRow.actual_hours != null ? Number(todayRow.actual_hours) : null,
+        }
+      : null,
+  };
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   if (request.method === "OPTIONS") {
@@ -2113,6 +2150,114 @@ export async function onRequest(context) {
       const updated = await persistAgentPayment(cfg, fullNameRow, body.binance_id, emailKey);
       const synced = await syncAgentPaymentLink(cfg, updated, emailKey);
       return json({ ok: true, email: auth.email, payment: paymentView(synced, synced.__tabla) });
+    }
+
+    if (path === "/shift/today" && request.method === "GET") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const auth = await verifySession(cfg, request, {});
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+      const shift = await getTodayShiftForUser(cfg, auth);
+      return json({ ok: true, email: auth.email, shift });
+    }
+
+    if (path === "/shift/login" && request.method === "POST") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const body = await request.json().catch(() => ({}));
+      const auth = await verifySession(cfg, request, body);
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+      const projected = Number(body.projected_hours);
+      if (!Number.isFinite(projected) || projected <= 0 || projected > 24) {
+        return json({ error: "Indica una proyección válida entre 0.5 y 24 horas." }, 400);
+      }
+      const emailKey = normEmail(auth.email);
+      const linked = await resolveLinked(cfg, emailKey);
+      const todayVe = veYmd(new Date());
+      const nowIso = new Date().toISOString();
+      const existingRes = await safeSb(cfg, "app_daily_checkins", {
+        method: "GET",
+        query: `?select=*&fecha=eq.${encodeURIComponent(todayVe)}&email_norm=eq.${encodeURIComponent(emailKey)}&limit=1`,
+      });
+      const existing = Array.isArray(existingRes.data) ? existingRes.data[0] : null;
+      const payload = {
+        fecha: todayVe,
+        email_norm: emailKey,
+        podio_agent: linked.canonical || null,
+        login_at: existing?.login_at || nowIso,
+        logout_at: null,
+        projected_hours: round2(projected),
+        status: "active",
+        updated_at: nowIso,
+      };
+      const savedRes = await sb(cfg, "app_daily_checkins", {
+        method: "POST",
+        query: "?on_conflict=fecha,email_norm&select=*",
+        prefer: "resolution=merge-duplicates,return=representation",
+        body: payload,
+      });
+      const saved = Array.isArray(savedRes.data) ? savedRes.data[0] : savedRes.data;
+      return json({
+        ok: true,
+        shift: {
+          ...saved,
+          projected_hours: Number(saved?.projected_hours ?? projected),
+          actual_hours: saved?.actual_hours != null ? Number(saved.actual_hours) : null,
+        },
+      });
+    }
+
+    if (path === "/shift/logout" && request.method === "POST") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const body = await request.json().catch(() => ({}));
+      const auth = await verifySession(cfg, request, body);
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+      const emailKey = normEmail(auth.email);
+      const todayVe = veYmd(new Date());
+      const nowIso = new Date().toISOString();
+      const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) || null : null;
+      const actualHours = body.actual_hours != null && Number.isFinite(Number(body.actual_hours))
+        ? round2(Math.max(0, Number(body.actual_hours)))
+        : null;
+      const existingRes = await safeSb(cfg, "app_daily_checkins", {
+        method: "GET",
+        query: `?select=*&fecha=eq.${encodeURIComponent(todayVe)}&email_norm=eq.${encodeURIComponent(emailKey)}&limit=1`,
+      });
+      const existing = Array.isArray(existingRes.data) ? existingRes.data[0] : null;
+      if (!existing) {
+        return json({ error: "No hay una jornada iniciada hoy." }, 404);
+      }
+      const savedRes = await sb(cfg, "app_daily_checkins", {
+        method: "PATCH",
+        query: `?id=eq.${encodeURIComponent(existing.id)}&select=*`,
+        prefer: "return=representation",
+        body: {
+          logout_at: nowIso,
+          actual_hours: actualHours,
+          note,
+          status: "closed",
+          updated_at: nowIso,
+        },
+      });
+      const saved = Array.isArray(savedRes.data) ? savedRes.data[0] : savedRes.data;
+      return json({
+        ok: true,
+        shift: {
+          ...saved,
+          projected_hours: Number(saved?.projected_hours ?? 0),
+          actual_hours: saved?.actual_hours != null ? Number(saved.actual_hours) : null,
+        },
+      });
     }
 
     return json({ error: "Ruta no encontrada" }, 404);

@@ -1,4 +1,4 @@
-import type { ApiAuthResponse, AppSession } from "./types";
+import type { ApiAuthResponse, AppSession, DailyCheckin, TodayShiftResponse } from "./types";
 
 const API_BASE = "/aitrainer/app/api";
 const STORAGE_KEY = "byp_aitrainer_app_session_v1";
@@ -146,4 +146,63 @@ export async function fetchDashboard(
     expiresAt: body.session?.expiresAt ?? session.expiresAt,
   };
   return { ok: true, session: mergedSession, data: body.data };
+}
+
+export async function fetchTodayShift(session: AppSession): Promise<TodayShiftResponse> {
+  const res = await fetch(`${API_BASE}/shift/today`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${session.idToken}`,
+    },
+  });
+  const body = await parseJson(res);
+  if (!res.ok || !body.ok) {
+    throw new ApiError(body.error || "No se pudo consultar tu turno de hoy.", res.status, body.code);
+  }
+  return body.shift as TodayShiftResponse;
+}
+
+export async function startShift(
+  session: AppSession,
+  projectedHours: number,
+): Promise<DailyCheckin> {
+  const res = await fetch(`${API_BASE}/shift/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.idToken}`,
+    },
+    body: JSON.stringify({
+      refreshToken: session.refreshToken,
+      projected_hours: projectedHours,
+    }),
+  });
+  const body = await parseJson(res);
+  if (!res.ok || !body.ok) {
+    throw new ApiError(body.error || "No se pudo iniciar la jornada.", res.status, body.code);
+  }
+  return body.shift as DailyCheckin;
+}
+
+export async function closeShift(
+  session: AppSession,
+  payload: { actual_hours?: number | null; note?: string | null },
+): Promise<DailyCheckin> {
+  const res = await fetch(`${API_BASE}/shift/logout`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.idToken}`,
+    },
+    body: JSON.stringify({
+      refreshToken: session.refreshToken,
+      actual_hours: payload.actual_hours ?? null,
+      note: payload.note ?? null,
+    }),
+  });
+  const body = await parseJson(res);
+  if (!res.ok || !body.ok) {
+    throw new ApiError(body.error || "No se pudo cerrar la jornada.", res.status, body.code);
+  }
+  return body.shift as DailyCheckin;
 }

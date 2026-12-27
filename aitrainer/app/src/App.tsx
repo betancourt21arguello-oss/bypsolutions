@@ -16,6 +16,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { ShiftCard } from "./components/ShiftCard";
 import type { ActiveTab, AppSession, DashboardData, PeriodTab } from "./types";
 import {
   ApiError,
@@ -307,6 +308,17 @@ export default function App() {
             <LoadingShell />
           ) : tab === "inicio" ? (
             <div className="space-y-4">
+              {session && (
+                <ShiftCard
+                  session={session}
+                  firstName={data.user.first_name || "Agente"}
+                  todayHours={
+                    (data.minute.day?.recorded_hours ?? 0) > 0
+                      ? data.minute.day!.recorded_hours
+                      : (data.ttai.day?.approved_hours ?? 0) + (data.ttai.day?.pending_hours ?? 0)
+                  }
+                />
+              )}
               {/* Selector de mes + timestamp */}
               <div className="flex items-center justify-between gap-2">
                 <div
