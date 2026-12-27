@@ -113,6 +113,7 @@ import EnviosSection from './components/Envios/EnviosSection';
 import { usePendientesEnvios } from './lib/envios';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { SupervisorCheckins } from './components/SupervisorCheckins';
+import { AgentProfileModal } from './components/AgentProfileModal';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
@@ -1676,8 +1677,48 @@ function EquipoPreview({
     return null;
   };
 
+  const [profileAgent, setProfileAgent] = useState<{ nombre: string; email?: string | null } | null>(null);
+  const [checkinsHoy, setCheckinsHoy] = useState<Map<string, any>>(new Map());
+
+  useEffect(() => {
+    let alive = true;
+    const todayVe = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Caracas',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    supabase
+      .from('app_daily_checkins')
+      .select('*')
+      .eq('fecha', todayVe)
+      .then(({ data }) => {
+        if (!alive || !data) return;
+        const map = new Map<string, any>();
+        for (const row of data) {
+          if (row.podio_agent) {
+            map.set(String(row.podio_agent).trim().toLowerCase(), row);
+          }
+          if (row.email_norm) {
+            map.set(String(row.email_norm).trim().toLowerCase(), row);
+          }
+        }
+        setCheckinsHoy(map);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   return (
     <div className="panel glass">
+      {profileAgent && (
+        <AgentProfileModal
+          agentName={profileAgent.nombre}
+          agentEmail={profileAgent.email}
+          onClose={() => setProfileAgent(null)}
+        />
+      )}
       <div className="panel-head">
         <h3>Mi equipo</h3>
         <div className="flex items-center gap-2 flex-wrap">
@@ -1771,14 +1812,53 @@ function EquipoPreview({
                   </span>
                 </div>
                 <div className="lead-chips">
-                  {hoy && (
-                    <span
-                      className={`chip ${conLoginHoy ? 'green' : 'rose'}`}
-                      title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}${hoy.tieneLoginMinute ? ' · login Minute' : ''}`}
-                    >
-                      {conLoginHoy ? 'Con login' : 'Sin login'}
-                    </span>
-                  )}
+                  {(() => {
+                    const chk = checkinsHoy.get(String(member.nombre || '').trim().toLowerCase()) ||
+                      (member.email ? checkinsHoy.get(String(member.email).trim().toLowerCase()) : undefined);
+                    if (chk) {
+                      const proj = Number(chk.projected_hours) || 0;
+                      const real = chk.actual_hours != null ? Number(chk.actual_hours) : null;
+                      const hora = chk.login_at
+                        ? new Intl.DateTimeFormat('es-VE', {
+                            timeZone: 'America/Caracas',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: false,
+                          }).format(new Date(chk.login_at))
+                        : '';
+                      if (chk.status === 'closed') {
+                        return (
+                          <span className="chip blue" title={`EoD cerrado · Nota: ${chk.note || 'sin nota'}`}>
+                            EoD · {real != null ? real.toFixed(1) : '—'}/{proj.toFixed(0)}h
+                          </span>
+                        );
+                      }
+                      const stale = chk.login_at && (Date.now() - Date.parse(chk.login_at)) / 3600000 > 12;
+                      return (
+                        <span
+                          className={`chip ${stale ? 'amber' : 'green'}`}
+                          title={`En turno desde ${hora} · Meta: ${proj}h`}
+                        >
+                          {stale ? '>12h sin EoD' : `En turno · ${hora} · ${proj.toFixed(0)}h`}
+                        </span>
+                      );
+                    }
+                    return hoy ? (
+                      <span
+                        className={`chip ${conLoginHoy ? 'green' : 'rose'}`}
+                        title={`Hoy: ${hoy.horasHoy.toFixed(1)} h${hoy.tieneCheckin ? ' · con check-in' : ''}${hoy.tieneLoginMinute ? ' · login Minute' : ''}`}
+                      >
+                        {conLoginHoy ? 'Con login' : 'Sin login'}
+                      </span>
+                    ) : null;
+                  })()}
+                  <button
+                    type="button"
+                    className="chip slate cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700"
+                    onClick={() => setProfileAgent({ nombre: member.nombre, email: member.email })}
+                  >
+                    Perfil
+                  </button>
                   {hoy?.tieneLoginMinute && (
                     <span
                       className="chip green"
@@ -2729,9 +2809,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         </button>
       )}
 
-      <div id="asistencia-hoy" className="mb-4">
-        <SupervisorCheckins teamNames={role === 'admin' ? undefined : activeRegularTeam.map((m) => m.nombre)} />
-      </div>
+      <div className="mb-4" id="asistencia-hoy" />
 
       <div className="kpis">
         <KPICard
