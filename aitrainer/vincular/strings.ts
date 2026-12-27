@@ -47,6 +47,6 @@ export const I18N: Record<string, string> = {
     "Tu verificación se completó y agregamos la organización de BYP a tu cuenta de Minute existente. Sigue usando la misma clave.",
   sandboxBadge: "Sandbox",
   sandboxNote: "Entorno de pruebas: no se envían datos reales.",
-  neverPasswordHint:
-    "Nunca te pediremos tu contraseña en la ventana de verificación: se genera automáticamente al completar el registro y se guarda para iniciar sesión en Minute.",
+  restartHint:
+    "Si en la app de Minute no aparece \"datoriccollect.com - Residential\" después de vincular, reinicia tu dispositivo para que se actualice.",
 };

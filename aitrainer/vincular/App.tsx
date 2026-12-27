@@ -398,6 +398,8 @@ export default function VincularApp() {
             </div>
           )}
 
+          <p className="mb-6 text-sm text-zinc-600 text-left">{I18N.restartHint}</p>
+
           <button type="button" onClick={reset} className="btn btn-primary w-full justify-center">
             {I18N.createAnother}
           </button>
@@ -525,9 +527,9 @@ export default function VincularApp() {
           </button>
         </form>
 
-        <p className="mt-6 text-xs text-zinc-500 text-center">
-          {SANDBOX ? I18N.sandboxNote : I18N.neverPasswordHint}
-        </p>
+        {SANDBOX && (
+          <p className="mt-6 text-xs text-zinc-500 text-center">{I18N.sandboxNote}</p>
+        )}
       </div>
     </div>
   );
