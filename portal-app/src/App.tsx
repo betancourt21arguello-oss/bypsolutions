@@ -112,6 +112,7 @@ import ComodatoPool from './components/Onboarding/ComodatoPool';
 import EnviosSection from './components/Envios/EnviosSection';
 import { usePendientesEnvios } from './lib/envios';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
+import { SupervisorCheckins } from './components/SupervisorCheckins';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
 import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto';
@@ -135,10 +136,8 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Panel', icon: LayoutDashboard },
   { id: 'pool', label: 'Pool', icon: Users },
-  { id: 'global', label: 'Global', icon: Globe },
   { id: 'envios', label: 'Envíos', icon: Truck },
   { id: 'materials', label: 'Materiales', icon: FileText },
-  { id: 'informediario', label: 'Informe', icon: FileText },
 ];
 
 // Onboarding ya NO es una pagina aparte: vive dentro de Panel (arriba de
@@ -2718,15 +2717,21 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
       {!sinDatosLogin && resumenLogin.sinLogin > 0 && (
         <button
           type="button"
-          onClick={() => onOpenInformeDiario?.()}
+          onClick={() => {
+            document.getElementById('asistencia-hoy')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
           className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
-          aria-label={`Ver informe diario: ${resumenLogin.sinLogin} sin login`}
+          aria-label={`Ver asistencia hoy: ${resumenLogin.sinLogin} sin login`}
         >
           <AlertCircle className="w-4 h-4" />
           <span>Sin login hoy: {resumenLogin.sinLogin}</span>
           <ChevronRight className="w-3 h-3 ml-auto" />
         </button>
       )}
+
+      <div id="asistencia-hoy" className="mb-4">
+        <SupervisorCheckins teamNames={role === 'admin' ? undefined : activeRegularTeam.map((m) => m.nombre)} />
+      </div>
 
       <div className="kpis">
         <KPICard
