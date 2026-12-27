@@ -165,5 +165,25 @@ export interface ApiAuthResponse {
   data: DashboardData;
 }
 
+export interface DailyCheckin {
+  id: string;
+  fecha: string;
+  email_norm: string;
+  podio_agent: string | null;
+  login_at: string;
+  logout_at: string | null;
+  projected_hours: number;
+  actual_hours: number | null;
+  note: string | null;
+  status: "active" | "closed";
+  updated_at: string;
+}
+
+export interface TodayShiftResponse {
+  fecha: string;
+  suggested_hours: number;
+  record: DailyCheckin | null;
+}
+
 export type ActiveTab = "inicio" | "sesiones" | "perfil";
 export type PeriodTab = "month" | "week" | "day";
