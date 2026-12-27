@@ -239,11 +239,12 @@ async function fetchRegistrosAprobadosMes(cfg, { name, emails, month }) {
   try {
     // 1) EmpowerLink (scraper) — diario por nombre canónico + última actualización.
     const enc = name ? encodeURIComponent(String(name)) : "";
+    const lastDay = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate();
     const empRes = enc
       ? await safeSb(cfg, "daily_podio", {
           query:
             `?select=fecha,horas_aprobadas_dia,horas_del_dia,updated_at` +
-            `&nombre=eq.${enc}&fecha=gte.${month}-01&fecha=lte.${month}-31&order=updated_at.desc`,
+            `&nombre=eq.${enc}&fecha=gte.${month}-01&fecha=lte.${month}-${lastDay}&order=updated_at.desc`,
         })
       : { data: null };
     let empower = 0;
@@ -1217,6 +1218,7 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   };
 
   let minuteOk = false;
+  let minuteComplete = false;
   let minuteError = null;
   let minuteOrgs = [];
   let minuteProfileName = null;
@@ -1267,8 +1269,8 @@ async function loadDashboard(cfg, auth, requestedMonth) {
   ];
   if (accounts.length) {
     minuteOk = true;
-    minuteError =
-      linkedWarning([...(ownOk ? [] : [email]), ...siblings.unavailable]) || own.error;
+    minuteError = linkedWarning([...(ownOk ? [] : [email]), ...siblings.unavailable]) || own?.error;
+    minuteComplete = !minuteError;
     const tokens = new Map(accounts.map((a) => [a.email, a.token]));
     minuteOrgs = Array.from(
       new Map(accounts.flatMap((a) => a.orgs).map((o) => [o.key, o])).values(),
@@ -1475,6 +1477,26 @@ async function loadDashboard(cfg, auth, requestedMonth) {
 
   let finance = buildFinanceSummary(ttaiMonth, monthManualRows);
   const validation = buildValidation(minuteMonth, registros, minuteOk, registros.last_synced_at);
+
+  // Podio comparte únicamente el resumen, sin publicar correos ni sesiones.
+  // Un alias creado a partir del nombre editable de Minute no es un vínculo válido.
+  if (minuteComplete && linked.canonical) {
+    await safeSb(cfg, "podio_minute_monthly", {
+      method: "POST",
+      query: "?on_conflict=nombre,mes",
+      prefer: "resolution=merge-duplicates",
+      reserve: 9, // Consultas necesarias del cálculo residencial.
+      body: {
+        nombre: linked.canonical.trim().toLowerCase(),
+        mes: `${monthKey}-01`,
+        recorded_hours: minuteMonth.recorded_hours,
+        approved_hours: minuteMonth.approved_hours,
+        rejected_hours: minuteMonth.rejected_hours,
+        pending_hours: Math.max(minuteMonth.pending_hours, ttaiMonth.pending_hours),
+        synced_at: now.toISOString(),
+      },
+    });
+  }
 
   // El cálculo residencial de Podio manda para agentes vinculados al roster.
   // Las sesiones comerciales conservan el cálculo y la tarifa existentes.

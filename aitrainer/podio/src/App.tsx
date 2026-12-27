@@ -986,6 +986,7 @@ export default function App() {
                 </button>
                 <section>
                   <AgentProgressHero
+                    key={targetAgent.nombre}
                     member={targetAgent}
                     referralStats={referralStats}
                   />

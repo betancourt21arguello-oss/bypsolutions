@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { calcularPagoPodio } from "../aitrainer/podio/src/utils/podioPayout.js";
+import { pendingSyncHours } from "../aitrainer/shared/hoursSummary.ts";
 import {
   buildFinanceSummary,
   buildValidation,
@@ -130,6 +131,13 @@ await test("buildValidation cubre matched, pending_sync, ttai_ahead, minute_offl
   assert.equal(reviewing.status, "reviewing");
 });
 
+await test("En revisión suma la diferencia positiva de sincronización al QA pendiente", () => {
+  assert.equal(pendingSyncHours(79.19, 76.30), 2.89);
+  assert.equal((1.25 + pendingSyncHours(79.19, 76.30)).toFixed(2), "4.14");
+  assert.equal(pendingSyncHours(76.32, 76.30), 0);
+  assert.equal(pendingSyncHours(76, 77), 0);
+});
+
 await test("summarizeMinute clasifica approved, pending y rejected", () => {
   const win = monthWindowForKey("2026-12");
   const nowMs = Date.parse("2026-12-17T23:00:00Z");
@@ -179,6 +187,10 @@ await test("onRequest: Minute sessions, snapshots privados, modo offline, refres
       const body = JSON.parse(init.body);
       writes.push({ path: "minute_app_sessions_sync", body });
       return new Response(JSON.stringify(2), { status: 200 });
+    }
+    if (u.includes("/rest/v1/podio_minute_monthly")) {
+      writes.push({ path: "podio_minute_monthly", body: JSON.parse(init.body) });
+      return new Response(null, { status: 201 });
     }
     if (u.includes("/rest/v1/rpc/minute_app_sessions_read")) {
       return new Response(JSON.stringify([{
@@ -286,10 +298,19 @@ await test("onRequest: Minute sessions, snapshots privados, modo offline, refres
     assert.equal(round2(payload.data.minute.month.recorded_hours), 2.39);
     assert.equal(round4(payload.data.ttai.month.approved_hours), 2.3889);
     assert.equal("password" in payload.session, false);
-    assert.equal(writes.length, 1);
+    assert.equal(writes.length, 2);
     assert.equal(writes[0].path, "minute_app_sessions_sync");
     assert.equal(writes[0].body.p_email, "bleymerjoseperdomo+amador@gmail.com");
     assert.equal(JSON.stringify(writes[0].body).includes("private"), false);
+    assert.deepEqual(writes[1], { path: "podio_minute_monthly", body: {
+      nombre: "bleymer jose amador perdomo",
+      mes: "2026-12-01",
+      recorded_hours: 2.3889,
+      approved_hours: 2.3889,
+      rejected_hours: 0,
+      pending_hours: 0,
+      synced_at: payload.data.generated_at,
+    } });
 
     // Si Minute no responde, se puede mostrar el último snapshot de sesiones
     // sin presentarlo como un total de horas válido.
@@ -334,9 +355,11 @@ await test("onRequest: Minute sessions, snapshots privados, modo offline, refres
     });
     assert.equal(unauth.status, 401);
 
-    // Las únicas escrituras son el upsert privado de metadatos de sesiones Minute.
-    assert.equal(writes.length, 2);
-    assert.ok(writes.every((write) => write.path === "minute_app_sessions_sync"));
+    // Las consultas offline y sin autorización no pisan el resumen de Podio.
+    assert.deepEqual(writes.map((write) => write.path), [
+      "minute_app_sessions_sync", "podio_minute_monthly",
+      "minute_app_sessions_sync", "podio_minute_monthly",
+    ]);
   } finally {
     globalThis.fetch = origFetch;
   }

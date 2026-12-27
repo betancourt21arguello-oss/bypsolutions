@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileCheck2, CalendarDays, Info, CheckCircle2, RefreshCw } from "lucide-react";
 import { EodQaSummary, EodSemanaDia, EodSnapshot, EquipoMember } from "../types";
-import { fetchEodFromSupabase, fetchEodRangoFromSupabase } from "../supabase";
+import { fetchEodRangoFromSupabase } from "../supabase";
 import { conciliarMes, fechaCaracas } from "../utils/conciliacion";
 import { mesActivo } from "../utils/periodo";
 import { getTierMeta } from "../utils/tiers";
@@ -200,38 +200,11 @@ function PanelHeader() {
   );
 }
 
-export default function EodResumen({ member }: { member: EquipoMember }) {
-  const [data, setData] = useState<EodSnapshot | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-
-  const emailsKey = [member.email, ...(member.emails ?? [])]
-    .filter((e): e is string => typeof e === "string" && e.trim().length > 0)
-    .map((e) => e.trim().toLowerCase())
-    .join("|");
-
-  useEffect(() => {
-    let cancel = false;
-    const emails = emailsKey ? emailsKey.split("|") : [];
-    setLoading(true);
-    setError(false);
-    fetchEodFromSupabase(member.nombre, emails)
-      .then((snap) => {
-        if (!cancel) setData(snap);
-      })
-      .catch(() => {
-        if (!cancel) {
-          setData(null);
-          setError(true);
-        }
-      })
-      .finally(() => {
-        if (!cancel) setLoading(false);
-      });
-    return () => {
-      cancel = true;
-    };
-  }, [member.nombre, emailsKey]);
+export default function EodResumen({ member, data, emailsKey }: {
+  member: EquipoMember;
+  data: EodSnapshot | null | undefined;
+  emailsKey: string;
+}) {
 
   // Días del mes del EoD (la misma RPC del semanario, con rango mensual). Es la
   // otra mitad del libro mayor: sin esto el mes solo podría mostrar EmpowerLink.
@@ -294,7 +267,7 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
     ]
   );
 
-  if (loading) {
+  if (data === undefined) {
     return (
       <section className={`${PANEL_CLASS} animate-pulse`}>
         <PanelHeader />
@@ -308,29 +281,21 @@ export default function EodResumen({ member }: { member: EquipoMember }) {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <section className={PANEL_CLASS}>
         <PanelHeader />
         <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-5 text-center space-y-1">
-          <p className="text-xs font-bold text-slate-600">
-            {error
-              ? "No se pudieron cargar los reportes EoD"
-              : "Aún no hay reportes EoD"}
-          </p>
+          <p className="text-xs font-bold text-slate-600">Aún no hay reportes EoD disponibles</p>
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            {error
-              ? "Revisa la conexión con Supabase y vuelve a cargar la ficha."
-              : "Los reportes se registran al finalizar la jornada en el panel EoD."}
+            Los reportes se registran al finalizar la jornada en el panel EoD.
           </p>
-          {!error && (
-            <a
-              href="/aitrainer/eod/"
-              className="inline-block mt-1 text-[11px] font-bold text-blue-700 hover:text-blue-900"
-            >
-              Ir al panel EoD
-            </a>
-          )}
+          <a
+            href="/aitrainer/eod/"
+            className="inline-block mt-1 text-[11px] font-bold text-blue-700 hover:text-blue-900"
+          >
+            Ir al panel EoD
+          </a>
         </div>
       </section>
     );

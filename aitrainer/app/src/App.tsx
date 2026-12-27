@@ -28,6 +28,7 @@ import {
   saveStoredSession,
 } from "./api";
 import { formatHours, formatMonthLabel, formatVeDateTime } from "./format";
+import { pendingSyncHours } from "../../shared/hoursSummary";
 import { useTheme } from "./hooks/useTheme";
 import { usePWAInstall } from "./hooks/usePWAInstall";
 import { BrandLogo, LoginView } from "./components/LoginView";
@@ -187,9 +188,17 @@ export default function App() {
       : data?.ttai.month;
 
   const recordedHours = minuteBucket?.recorded_hours ?? 0;
-  const approvedHours = ttaiBucket?.approved_hours ?? 0;
+  const monthlyValidation = effectivePeriod === "month" ? data?.validation : undefined;
+  const approvedHours = monthlyValidation?.ttai_approved_hours ?? ttaiBucket?.approved_hours ?? 0;
   const rejectedHours = minuteBucket?.rejected_hours ?? 0;
-  const pendingHours = Math.max(minuteBucket?.pending_hours ?? 0, ttaiBucket?.pending_hours ?? 0);
+  const syncHours = monthlyValidation?.minute_ok
+    ? pendingSyncHours(
+        monthlyValidation.minute_approved_hours,
+        monthlyValidation.ttai_approved_hours,
+        monthlyValidation.tolerance_hours,
+      )
+    : 0;
+  const pendingHours = Math.max(minuteBucket?.pending_hours ?? 0, ttaiBucket?.pending_hours ?? 0) + syncHours;
 
   const months = data?.available_months ?? [];
   const monthIdx = selectedMonth ? months.indexOf(selectedMonth) : 0;
@@ -434,6 +443,8 @@ export default function App() {
                   <p className="mt-1 text-[11px] tabular-nums" style={{ color: "var(--text-3)" }}>
                     {effectivePeriod === "month" && data.finance.manual_hours > 0
                       ? `+${formatHours(data.finance.manual_hours)} manual = ${formatHours(data.finance.payable_hours)}`
+                      : monthlyValidation
+                      ? "Registros aprobados"
                       : `${ttaiBucket?.approved_sessions ?? 0} sesiones registradas`}
                   </p>
                 </article>
@@ -469,10 +480,10 @@ export default function App() {
                     className="mt-2 text-2xl font-extrabold tabular-nums tracking-tight"
                     style={{ color: pendingHours > 0 ? "var(--amber)" : "var(--text)" }}
                   >
-                    {formatHours(pendingHours)}
+                    {syncHours > 0 ? "+" : ""}{formatHours(pendingHours)}
                   </p>
                   <p className="mt-1 text-[11px]" style={{ color: "var(--text-3)" }}>
-                    Pendientes de QA
+                    {syncHours > 0 ? "Pendientes de QA y de sincronización" : "Pendientes de QA"}
                   </p>
                 </article>
               </section>

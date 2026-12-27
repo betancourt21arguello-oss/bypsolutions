@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Cpu, Sparkles, Flame, CalendarClock, CircleDollarSign, FlaskConical, XCircle, Layers } from "lucide-react";
-import { EodSemanaDia, EquipoMember, ReferralStat, AjusteManual } from "../types";
+import { EodSemanaDia, EodSnapshot, EquipoMember, ReferralStat, AjusteManual } from "../types";
+import { pendingSyncHours } from "../../../shared/hoursSummary";
 import RobotAvatar from "./RobotAvatar";
 import HistorialRachas from "./HistorialRachas";
 import TierBadge from "./TierBadge";
 import EodResumen from "./EodResumen";
 import IngresoBreakdown from "./IngresoBreakdown";
-import { fetchEodSemanaFromSupabase } from "../supabase";
+import { fetchEodFromSupabase, fetchEodSemanaFromSupabase, fetchMinuteMonth, type MinuteMonthSummary } from "../supabase";
+import { mesActivo } from "../utils/periodo";
 import { getNeonLevel, getPago, getReferralBonus, getNextUnlock, fmt } from "../utils/neon";
 import { nombreVisible } from "../utils/nombre";
 import { getTierMeta } from "../utils/tiers";
@@ -74,6 +76,37 @@ export default function AgentProgressHero({
   const semanaHasta = racha?.dias?.[racha.dias.length - 1]?.fecha ?? null;
   const [eodSemana, setEodSemana] = useState<Record<string, EodSemanaDia>>({});
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const [eodSnapshot, setEodSnapshot] = useState<EodSnapshot | null>();
+  const [minuteMonth, setMinuteMonth] = useState<MinuteMonthSummary | null>(null);
+  const { mes } = mesActivo();
+
+  useEffect(() => {
+    let cancel = false;
+    setEodSnapshot(undefined);
+    void fetchEodFromSupabase(member.nombre, emailsKey ? emailsKey.split("|") : []).then((data) => {
+      if (!cancel) setEodSnapshot(data);
+    });
+    return () => { cancel = true; };
+  }, [member.nombre, emailsKey]);
+
+  useEffect(() => {
+    let cancel = false;
+    setMinuteMonth(null);
+    void fetchMinuteMonth(member.nombre, mes).then((data) => {
+      if (!cancel) setMinuteMonth(data);
+    }).catch(() => {});
+    return () => { cancel = true; };
+  }, [member.nombre, mes]);
+
+  // El EoD ya reúne los correos del agente; nunca se suma a las horas de la App.
+  const eodMonth = eodSnapshot?.fecha.startsWith(`${mes}-`) ? eodSnapshot.datos_qa?.monthly : null;
+  const useEod = !!eodMonth && (!minuteMonth || Date.parse(eodSnapshot?.created_at ?? "") > Date.parse(minuteMonth.synced_at));
+  const minute = useEod && eodMonth ? {
+    recorded_hours: eodMonth.minutes / 60,
+    approved_hours: eodMonth.approvedMinutes / 60,
+    rejected_hours: eodMonth.rejectedMinutes / 60,
+    pending_hours: eodMonth.pendingMinutes / 60,
+  } : minuteMonth;
 
   useEffect(() => {
     if (!semanaDesde || !semanaHasta) {
@@ -178,11 +211,14 @@ export default function AgentProgressHero({
         const f = member.horasFuentes;
         const totalFuentes =
           f.empowerlink + f.ttai.aprobadas + f.fieldmotion.aprobadas + f.tier2Api;
-        const hayInfoExtra =
-          f.ttai.pendientes > 0.0001 ||
-          f.ttai.rechazadas > 0.0001 ||
-          f.fieldmotion.pendientes > 0.0001 ||
-          f.fieldmotion.rechazadas > 0.0001;
+        const enRevision = minute
+          ? minute.pending_hours + pendingSyncHours(minute.approved_hours, totalFuentes)
+          : null;
+        const resumen = [
+          { label: "Producido este mes", value: minute?.recorded_hours },
+          { label: "Rechazadas", value: minute?.rejected_hours },
+          { label: "En revisión", value: enRevision },
+        ];
         return (
           <div className="relative z-10 mt-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3">
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -194,10 +230,16 @@ export default function AgentProgressHero({
                 {totalFuentes.toFixed(1)} h
               </span>
             </div>
-            {hayInfoExtra && (
-              <p className="mt-1.5 text-[8.5px] text-slate-400 font-medium text-center leading-snug">
-                Solo suman las horas aprobadas. Pendientes y rechazadas son solo informativas.
-              </p>
+            <dl className="space-y-0.5 border-t border-slate-200 pt-2 text-[11px] font-normal text-slate-600">
+              {resumen.map(({ label, value }) => (
+                <div key={label} className="flex items-baseline justify-between gap-2">
+                  <dt>{label}</dt>
+                  <dd className="tabular-nums">{value == null ? "—" : `${value.toFixed(2)} h`}</dd>
+                </div>
+              ))}
+            </dl>
+            {useEod && eodSnapshot && (
+              <p className="mt-1 text-[10px] text-slate-500">Según el reporte EoD del {fechaCorta(eodSnapshot.fecha)}</p>
             )}
           </div>
         );
@@ -360,7 +402,7 @@ export default function AgentProgressHero({
               Solo se muestra para Tier 1. Tier 2 usa el bar de la API de TTAI.
               El valor viene de daily_podio del mes corriente, no del acumulado
               general de equipo_empowerlink. */}
-          {tier !== 2 && (racha?.horasRechazadas ?? 0) > 0 && (
+          {(!member.horasFuentes || !minute) && tier !== 2 && (racha?.horasRechazadas ?? 0) > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
               <XCircle className="w-3 h-3 shrink-0 mt-px" />
               <span>
@@ -481,7 +523,7 @@ export default function AgentProgressHero({
 
         {/* ================= EoD RESUMEN ================= */}
         <div className="relative z-10 mt-4 pt-3 border-t border-slate-100">
-          <EodResumen member={member} />
+          <EodResumen member={member} data={eodSnapshot} emailsKey={emailsKey} />
         </div>
 
         {/* Rachas pasadas: el historial de semanas cerradas. Antes este dato se

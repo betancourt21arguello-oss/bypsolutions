@@ -223,6 +223,10 @@ await test("App: mismo panel con cualquiera de los correos", async () => {
   assert.equal(texto.includes("clave-") || texto.includes("tok:" + A), false);
   const sync = w.writes.filter((x) => x.table === "rpc/minute_app_sessions_sync");
   assert.deepEqual(sync.map((x) => [x.body.p_email, x.body.p_rows.map((r) => r.id)]).sort(), [[A, ["s-" + A]], [B, ["s-" + B]]].sort());
+  const monthly = w.writes.filter((x) => x.table === "podio_minute_monthly");
+  assert.equal(monthly.length, 1);
+  assert.equal(monthly[0].body.recorded_hours, 1.5);
+  assert.equal(monthly[0].body.nombre, NOMBRE.toLowerCase());
 });
 
 await test("App: el metodo de pago es el mismo y se edita en la misma ficha", async () => {

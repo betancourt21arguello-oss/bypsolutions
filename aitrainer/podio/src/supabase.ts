@@ -664,6 +664,24 @@ export const fetchEodFromSupabase = async (
   }
 };
 
+export interface MinuteMonthSummary {
+  recorded_hours: number;
+  approved_hours: number;
+  rejected_hours: number;
+  pending_hours: number;
+  synced_at: string;
+}
+
+export async function fetchMinuteMonth(nombre: string, mes: string): Promise<MinuteMonthSummary | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("get_podio_minute_month", {
+    p_nombre: nombre,
+    p_mes: `${mes}-01`,
+  });
+  if (error) return null;
+  return desempaquetarRpc<MinuteMonthSummary>(data, "get_podio_minute_month")[0] ?? null;
+}
+
 /** La RPC devuelve un jsonb (objeto), a veces envuelto por PostgREST. */
 function unwrapEodSnapshot(data: unknown): EodSnapshot | null {
   let value: unknown = data;
