@@ -36,6 +36,7 @@
 // Body login:      { mode: "login", token, email, password, flow }
 // Body reset:      { mode: "reset", token, email }
 // Body directo:    { mode?, email, password?, code }
+// Body directo login (cuenta existente): { mode: "direct-login", email, password, code }
 // Respuesta: { ok, status: "created" | "already_exists" | "joined" | "invalid_credentials" | "error", email, password }
 // ============================================================================
 
@@ -395,6 +396,51 @@ async function handleDirectAccount(email: string, password: string, enteredCode:
   }, invalidCode ? 400 : 502);
 }
 
+// Modo directo para cuentas de Minute que ya existen (portal vincular): valida
+// la clave con Firebase, asegura el usuario y lo une a la organizacion del
+// codigo ingresado. Solo responde "joined" si Minute confirmo la union.
+async function handleDirectLogin(email: string, password: string, enteredCode: string) {
+  if (!enteredCode) return json({ ok: false, error: "el codigo de organizacion es requerido" }, 400);
+  if (!password) return json({ ok: false, status: "invalid_credentials", error: "Escribe la clave de tu cuenta de Minute." });
+
+  const { code, flow } = resolveEnteredCode(enteredCode);
+  if (!code) return json({ ok: false, error: "servicio no configurado" }, 503);
+
+  const login = await firebaseSignIn(email, password);
+  if (!login.ok) return json({ ok: false, status: login.reason, error: login.error });
+
+  await minutePost(login.idToken, "/api/v1/auth/ensure").catch(() => null);
+  const joined = await minutePost(login.idToken, "/api/v1/organizations/join", { code });
+  if (!joined.ok) {
+    console.error("minute join error (direct-login):", joined.status, JSON.stringify(joined.body).slice(0, 300));
+    return json({
+      ok: false,
+      status: "join_error",
+      error: "Revisamos tu clave, pero no pudimos agregar la organizacion a tu cuenta. Intenta de nuevo.",
+    });
+  }
+
+  const { error: credError } = await db().from("minute_credenciales").upsert(
+    {
+      email_minute: email,
+      clave_minute: password,
+      agente_nombre: null,
+      origen: `direct-login:${flow}`,
+      verificado: true,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "email_minute" },
+  );
+  if (credError) console.error("minute_credenciales upsert (direct-login):", credError.message);
+
+  return json({
+    ok: true,
+    status: "joined",
+    email,
+    organization: joined.body?.organization?.name ?? null,
+  });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "metodo no permitido" }, 405);
@@ -414,6 +460,7 @@ serve(async (req) => {
     // Onboarding con cuenta de Minute existente: iniciar sesion y unirse a la organizacion.
     if (body?.mode === "login") return handleExistingLogin(token, email, password, flow);
     if (body?.mode === "reset") return handlePasswordReset(token, email);
+    if (body?.mode === "direct-login") return handleDirectLogin(email, password, enteredCode);
 
     // Modo directo: la password es opcional (el servidor la genera si falta).
     if (direct) return handleDirectAccount(email, password, enteredCode);

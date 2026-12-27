@@ -35,6 +35,16 @@ export const I18N: Record<string, string> = {
   passwordNote:
     "Guarda esta contraseña en un lugar seguro: es la única vez que se mostrará. Si la pierdes, deberás pedirle a tu supervisor que te ayude a recuperarla.",
   createAnother: "Vincular otra cuenta",
+  loginTitle: "Ya tienes cuenta en Minute",
+  loginSubtitle:
+    "Escribe la clave que ya usas en Minute. Validaremos tu cuenta y agregaremos la organización de BYP a esa misma cuenta.",
+  loginPassLabel: "Clave de Minute",
+  loginPassPh: "Tu clave de Minute",
+  loginCta: "Validar y vincular",
+  loginBusy: "Validando tu clave…",
+  loginCancel: "Cancelar",
+  successLinkedMsg:
+    "Tu verificación se completó y agregamos la organización de BYP a tu cuenta de Minute existente. Sigue usando la misma clave.",
   sandboxBadge: "Sandbox",
   sandboxNote: "Entorno de pruebas: no se envían datos reales.",
   neverPasswordHint:

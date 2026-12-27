@@ -155,6 +155,67 @@ export async function fieldmotionStatus(
 }
 
 /** Crea la cuenta de Minute en modo residencial, sin pedir contraseña. */
+/** Cuenta de Minute ya existente: valida su clave y la une a la organizacion residencial. */
+export async function minuteLinkExistingResidential(
+  email: string,
+  password: string
+): Promise<MinuteDirectResult> {
+  if (SANDBOX) {
+    await sleep(1100);
+    return { ok: true, status: "joined", email, httpStatus: 200 };
+  }
+
+  const payload = JSON.stringify({
+    mode: "direct-login",
+    email: email.trim().toLowerCase(),
+    password,
+    code: RESIDENTIAL_CODE,
+  });
+
+  let res: Response;
+  try {
+    res = await fetch(FN("minute-account-create"), {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: payload,
+      cache: "no-store",
+    });
+  } catch (e) {
+    const proxyPath = window.location.pathname.includes("/colaboradores/vincular")
+      ? "/aitrainer/colaboradores/vincular/api/minute-account-create"
+      : "/aitrainer/vincular/api/minute-account-create";
+    console.warn("minute-account-create (direct-login) directo falló, reintentando vía proxy same-origin:", e);
+    res = await fetch(proxyPath, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      cache: "no-store",
+    });
+  }
+
+  const text = await res.text();
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+  } catch {
+    data = { raw: text };
+  }
+
+  return {
+    ok: Boolean(data?.ok) && res.ok,
+    status: (data?.status as MinuteDirectResult["status"]) ?? undefined,
+    email: (data?.email as string) ?? undefined,
+    reason: (data?.reason as string) ?? undefined,
+    error: (data?.error as string) ?? undefined,
+    note: (data?.note as string) ?? undefined,
+    httpStatus: res.status,
+  };
+}
+
 export async function minuteCreateResidential(email: string): Promise<MinuteDirectResult> {
   if (SANDBOX) {
     await sleep(1100);

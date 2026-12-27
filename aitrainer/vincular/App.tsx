@@ -3,7 +3,10 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   ExternalLink,
+  KeyRound,
   Loader2,
   Mail,
   ShieldCheck,
@@ -14,6 +17,7 @@ import {
   fieldmotionStart,
   fieldmotionStatus,
   minuteCreateResidential,
+  minuteLinkExistingResidential,
   nombreDesdeEmail,
   type InviteResult,
 } from "./api";
@@ -24,7 +28,7 @@ const LOGO = "https://bypsolutionsbpo.com/img/logo.png";
 const PAGE_BACKGROUND =
   "radial-gradient(1200px 650px at 85% -10%, rgba(183, 156, 255, 0.32), transparent 62%), radial-gradient(900px 520px at 0% 15%, rgba(154, 215, 229, 0.30), transparent 62%), radial-gradient(900px 700px at 50% 120%, rgba(255, 215, 186, 0.28), transparent 60%), linear-gradient(180deg, #fbfdff 0%, #f7fbff 52%, #fffaf6 100%)";
 
-type Phase = "idle" | "verifying" | "creating" | "done" | "error";
+type Phase = "idle" | "verifying" | "creating" | "login" | "done" | "error";
 
 interface DoneState {
   email: string;
@@ -44,6 +48,10 @@ export default function VincularApp() {
   const [inviteUrl, setInviteUrl] = useState<string | undefined>(undefined);
   const [done, setDone] = useState<DoneState | null>(null);
   const [copied, setCopied] = useState(false);
+  const [loginPass, setLoginPass] = useState("");
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
 
   const popupRef = useRef<Window | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -94,15 +102,10 @@ export default function VincularApp() {
         setPhase("done");
         return;
       }
-      if (res.ok && res.status === "already_exists") {
-        setDone({ email: res.email || targetEmail, alreadyExists: true });
-        setPhase("done");
-        return;
-      }
       if (res.status === "already_exists") {
-        // Ya tenía cuenta de Minute: la vinculación igualmente quedó completa.
-        setDone({ email: res.email || targetEmail, alreadyExists: true });
-        setPhase("done");
+        setLoginPass("");
+        setLoginError(null);
+        setPhase("login");
         return;
       }
       setErrorMsg(I18N.errorGeneric);
@@ -236,6 +239,36 @@ export default function VincularApp() {
     [busy, normalizedEmail, startVerification]
   );
 
+  const onLoginSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (loginBusy) return;
+      if (loginPass.length < 6) {
+        setLoginError("Escribe la clave que usas para entrar a Minute.");
+        return;
+      }
+      setLoginBusy(true);
+      setLoginError(null);
+      try {
+        const res = await minuteLinkExistingResidential(emailRef.current, loginPass);
+        if (cancelledRef.current) return;
+        if (res.ok && res.status === "joined") {
+          setLoginPass("");
+          setDone({ email: res.email || emailRef.current, alreadyExists: true });
+          setPhase("done");
+          return;
+        }
+        setLoginError(res.error || I18N.errorGeneric);
+      } catch (err) {
+        console.error("minute-account-create (direct-login) failed:", err);
+        if (!cancelledRef.current) setLoginError(I18N.errorGeneric);
+      } finally {
+        if (!cancelledRef.current) setLoginBusy(false);
+      }
+    },
+    [loginBusy, loginPass]
+  );
+
   const reset = useCallback(() => {
     stopPolling();
     closePopup();
@@ -247,6 +280,8 @@ export default function VincularApp() {
     setInviteUrl(undefined);
     setDone(null);
     setCopied(false);
+    setLoginPass("");
+    setLoginError(null);
     setPhase("idle");
   }, [closePopup, stopPolling]);
 
@@ -261,6 +296,74 @@ export default function VincularApp() {
     }
   }, [done]);
 
+  if (phase === "login") {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4" style={{ background: PAGE_BACKGROUND }}>
+        <div className="glass-strong p-8 max-w-md w-full fade-in">
+          <div className="flex items-center gap-3 mb-6">
+            <KeyRound className="w-6 h-6 text-violet-400" aria-hidden />
+            <span className="font-bold text-lg text-[#172033] grad-text">{I18N.brand}</span>
+          </div>
+
+          <h1 className="text-xl font-bold text-[#172033] mb-2">{I18N.loginTitle}</h1>
+          <p className="text-zinc-600 mb-6">{I18N.loginSubtitle}</p>
+
+          <div className="mb-6 p-4 rounded-xl bg-emerald-400/10 border border-emerald-400/20 text-left">
+            <p className="label block mb-1">{I18N.emailSummaryLabel}</p>
+            <p className="font-semibold text-[#172033] break-all">{emailRef.current}</p>
+          </div>
+
+          {loginError && (
+            <div className="mb-6 p-4 rounded-xl bg-rose-400/10 border border-rose-400/20 text-rose-600 text-sm" role="alert">
+              {loginError}
+            </div>
+          )}
+
+          <form onSubmit={onLoginSubmit} noValidate>
+            <label className="label block mb-2" htmlFor="vincular-login-pass">
+              {I18N.loginPassLabel}
+            </label>
+            <div className="relative">
+              <input
+                id="vincular-login-pass"
+                className="field"
+                style={{ paddingRight: 44 }}
+                type={showLoginPass ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder={I18N.loginPassPh}
+                value={loginPass}
+                onChange={(e) => setLoginPass(e.target.value)}
+                disabled={loginBusy}
+                aria-invalid={Boolean(loginError)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowLoginPass((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400"
+                aria-label={showLoginPass ? "Ocultar clave" : "Mostrar clave"}
+              >
+                {showLoginPass ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loginBusy}
+              className="btn btn-primary w-full justify-center mt-6 disabled:opacity-60"
+            >
+              {loginBusy ? <Loader2 size={16} className="spin" aria-hidden /> : <KeyRound size={16} aria-hidden />}
+              {loginBusy ? I18N.loginBusy : I18N.loginCta}
+            </button>
+          </form>
+
+          <button type="button" onClick={reset} disabled={loginBusy} className="btn btn-ghost w-full justify-center mt-3">
+            {I18N.loginCancel}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === "done" && done) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4" style={{ background: PAGE_BACKGROUND }}>
@@ -268,7 +371,7 @@ export default function VincularApp() {
           <CheckCircle2 className="mx-auto w-12 h-12 text-emerald-500 mb-4" aria-hidden />
           <h1 className="text-2xl font-bold text-[#172033] mb-2">{I18N.successTitle}</h1>
           <p className="text-zinc-600 mb-6">
-            {done.alreadyExists ? I18N.successAlreadyMsg : I18N.successMsg}
+            {done.alreadyExists ? I18N.successLinkedMsg : I18N.successMsg}
           </p>
 
           <div className="mb-4 p-4 rounded-xl bg-emerald-400/10 border border-emerald-400/20 text-left">
