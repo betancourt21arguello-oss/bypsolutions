@@ -56,11 +56,28 @@ export async function tomarComodato(leadId: string): Promise<void> {
   }
 }
 
-export async function aprobarComodato(leadId: string, shipping: ShippingModeComodato): Promise<void> {
+/** Datos de entrega que confirma el supervisor por WhatsApp antes de aprobar. */
+export interface DatosEntregaComodato {
+  nombre: string;
+  cedula: string;
+  telefono: string;
+  direccion: string;
+  estado: string;
+  municipio: string;
+  parroquia: string;
+  oficina_zoom: string;
+}
+
+export async function aprobarComodato(
+  leadId: string,
+  shipping: ShippingModeComodato,
+  envio: DatosEntregaComodato
+): Promise<void> {
   const { error } = await supabase.rpc('onboarding_decidir', {
     p_lead_id: leadId,
     p_accion: 'aprobar',
     p_shipping: shipping,
+    p_envio: envio,
   });
   if (error) {
     console.error('[comodato] onboarding_decidir aprobar:', error);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
 import {
   SHIPPING_COMODATO_LABEL,
@@ -8,6 +9,7 @@ import {
   tomarComodato,
   whatsappUrl,
   type ComodatoLead,
+  type DatosEntregaComodato,
   type ShippingModeComodato,
 } from '../../lib/comodatoPool';
 import { showToast } from '../../lib/empowerlinkActions';
@@ -25,6 +27,82 @@ function fechaCorta(iso: string | null): string {
   return new Date(iso).toLocaleDateString('es-VE', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function datosIniciales(l: ComodatoLead): DatosEntregaComodato {
+  return {
+    nombre: l.nombre,
+    cedula: l.cedula,
+    telefono: l.telefono,
+    direccion: '',
+    estado: '',
+    municipio: '',
+    parroquia: '',
+    oficina_zoom: l.oficina?.oficina ?? '',
+  };
+}
+
+interface AprobarFormProps {
+  lead: ComodatoLead;
+  busy: boolean;
+  onConfirm: (shipping: ShippingModeComodato, envio: DatosEntregaComodato) => void;
+  onCancel: () => void;
+}
+
+function AprobarForm({ lead, busy, onConfirm, onCancel }: AprobarFormProps) {
+  const [shipping, setShipping] = useState<ShippingModeComodato>('cobro_destino');
+  const [envio, setEnvio] = useState<DatosEntregaComodato>(() => datosIniciales(lead));
+  const [error, setError] = useState('');
+
+  const set = (campo: keyof DatosEntregaComodato) => (e: ChangeEvent<HTMLInputElement>) =>
+    setEnvio((prev) => ({ ...prev, [campo]: e.target.value }));
+
+  function confirmar() {
+    const faltan = (['telefono', 'direccion', 'estado'] as const).filter((c) => !envio[c].trim());
+    if (faltan.length) {
+      setError('Completa teléfono, dirección y estado para enviar el headmount.');
+      return;
+    }
+    setError('');
+    onConfirm(shipping, envio);
+  }
+
+  const campo = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
+
+  return (
+    <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-4 space-y-3">
+      <p className="text-sm font-semibold text-[#172033]">¿Cómo se envía el headmount?</p>
+      {(Object.keys(SHIPPING_COMODATO_LABEL) as ShippingModeComodato[]).map((m) => (
+        <label key={m} className="flex items-center gap-2 text-sm">
+          <input type="radio" checked={shipping === m} onChange={() => setShipping(m)} disabled={busy} />
+          {SHIPPING_COMODATO_LABEL[m]}
+        </label>
+      ))}
+
+      <p className="text-xs text-slate-500 pt-2">Datos de entrega (confírmalos por WhatsApp)</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+        <input className={campo} placeholder="Nombre" value={envio.nombre} onChange={set('nombre')} disabled={busy} />
+        <input className={campo} placeholder="Cédula" value={envio.cedula} onChange={set('cedula')} disabled={busy} />
+        <input className={campo} placeholder="Teléfono (obligatorio)" value={envio.telefono} onChange={set('telefono')} disabled={busy} />
+        <input className={campo} placeholder="Estado (obligatorio)" value={envio.estado} onChange={set('estado')} disabled={busy} />
+        <input className={campo} placeholder="Municipio" value={envio.municipio} onChange={set('municipio')} disabled={busy} />
+        <input className={campo} placeholder="Parroquia" value={envio.parroquia} onChange={set('parroquia')} disabled={busy} />
+        <input className={`${campo} md:col-span-2`} placeholder="Dirección de entrega (obligatorio)" value={envio.direccion} onChange={set('direccion')} disabled={busy} />
+        <input className={`${campo} md:col-span-2`} placeholder="Oficina de retiro (ZOOM)" value={envio.oficina_zoom} onChange={set('oficina_zoom')} disabled={busy} />
+      </div>
+
+      {error && <p className="text-sm text-rose-700">{error}</p>}
+
+      <div className="flex gap-2 pt-1">
+        <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" disabled={busy} onClick={confirmar}>
+          {busy ? 'Guardando…' : 'Confirmar aprobación'}
+        </button>
+        <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function ComodatoPool() {
   const { user } = useSupabaseAuth();
   const [leads, setLeads] = useState<ComodatoLead[]>([]);
@@ -33,7 +111,6 @@ export default function ComodatoPool() {
   const [vista, setVista] = useState<Vista>('pool');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [aprobarId, setAprobarId] = useState<string | null>(null);
-  const [shipping, setShipping] = useState<ShippingModeComodato>('cobro_destino');
   const [descartarId, setDescartarId] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
@@ -55,18 +132,9 @@ export default function ComodatoPool() {
     return () => window.clearInterval(intervalo);
   }, [cargar]);
 
-  const pool = useMemo(
-    () => leads.filter((l) => l.estado === 'revision' && !l.supervisor_id),
-    [leads]
-  );
-  const enOnboarding = useMemo(
-    () => leads.filter((l) => l.estado === 'revision' && l.supervisor_id),
-    [leads]
-  );
-  const resueltas = useMemo(
-    () => leads.filter((l) => l.estado === 'aprobado' || l.estado === 'rechazado'),
-    [leads]
-  );
+  const pool = useMemo(() => leads.filter((l) => l.estado === 'revision' && !l.supervisor_id), [leads]);
+  const enOnboarding = useMemo(() => leads.filter((l) => l.estado === 'revision' && l.supervisor_id), [leads]);
+  const resueltas = useMemo(() => leads.filter((l) => l.estado === 'aprobado' || l.estado === 'rechazado'), [leads]);
 
   const lista = vista === 'pool' ? pool : vista === 'onboarding' ? enOnboarding : resueltas;
 
@@ -78,7 +146,6 @@ export default function ComodatoPool() {
       setAprobarId(null);
       setDescartarId(null);
       await cargar();
-      if (vista === 'pool') setVista('onboarding');
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'No se pudo completar la acción', 'error');
     } finally {
@@ -93,7 +160,7 @@ export default function ComodatoPool() {
           <p className="overline">Comodato de headmount</p>
           <h3 className="text-lg font-bold text-[#172033]">Solicitudes para enviar headmount</h3>
           <p className="text-sm text-slate-500">
-            Toma una solicitud del pool, entrévistala por WhatsApp y decide si se aprueba o se descarta.
+            Toma una solicitud del pool, entrevístala por WhatsApp y decide si se aprueba o se descarta.
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -190,7 +257,7 @@ export default function ComodatoPool() {
                   <div className="mt-3 space-y-3">
                     {aprobarId !== l.id && descartarId !== l.id && (
                       <div className="flex gap-2 flex-wrap">
-                        <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" onClick={() => { setAprobarId(l.id); setShipping('cobro_destino'); }}>
+                        <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" onClick={() => setAprobarId(l.id)}>
                           Aprobar
                         </button>
                         <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={() => setDescartarId(l.id)}>
@@ -200,28 +267,14 @@ export default function ComodatoPool() {
                     )}
 
                     {aprobarId === l.id && (
-                      <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3 space-y-2">
-                        <p className="text-sm font-semibold text-[#172033]">¿Cómo se envía el headmount?</p>
-                        {(Object.keys(SHIPPING_COMODATO_LABEL) as ShippingModeComodato[]).map((m) => (
-                          <label key={m} className="flex items-center gap-2 text-sm">
-                            <input type="radio" name={`ship-${l.id}`} checked={shipping === m} onChange={() => setShipping(m)} />
-                            {SHIPPING_COMODATO_LABEL[m]}
-                          </label>
-                        ))}
-                        <div className="flex gap-2 pt-1">
-                          <button
-                            type="button"
-                            className="btn btn-primary !px-4 !py-2 text-sm"
-                            disabled={ocupado}
-                            onClick={() => ejecutar(l.id, () => aprobarComodato(l.id, shipping), `${l.nombre} aprobado`)}
-                          >
-                            {ocupado ? 'Guardando…' : 'Confirmar aprobación'}
-                          </button>
-                          <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={() => setAprobarId(null)} disabled={ocupado}>
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
+                      <AprobarForm
+                        lead={l}
+                        busy={ocupado}
+                        onCancel={() => setAprobarId(null)}
+                        onConfirm={(shipping, envio) =>
+                          ejecutar(l.id, () => aprobarComodato(l.id, shipping, envio), `${l.nombre} aprobado`)
+                        }
+                      />
                     )}
 
                     {descartarId === l.id && (

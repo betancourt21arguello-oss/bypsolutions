@@ -4,10 +4,9 @@ import { formatHours, formatVeDateTime } from "../format";
 
 interface ValidationCardProps {
   validation: ValidationInfo;
-  minuteError?: string | null;
 }
 
-export function ValidationCard({ validation, minuteError }: ValidationCardProps) {
+export function ValidationCard({ validation }: ValidationCardProps) {
   const tone = (() => {
     switch (validation.status) {
       case "matched":
@@ -100,7 +99,6 @@ export function ValidationCard({ validation, minuteError }: ValidationCardProps)
         style={{ color: "var(--text-3)" }}
       >
         <span>Última actualización: {formatVeDateTime(validation.last_synced_at)}</span>
-        {minuteError && <span style={{ color: "var(--amber)" }}>Actividad: {minuteError}</span>}
       </div>
     </section>
   );

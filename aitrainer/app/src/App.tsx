@@ -478,7 +478,7 @@ export default function App() {
               </section>
 
               {/* Validacion Minute <-> Supabase */}
-              <ValidationCard validation={data.validation} minuteError={data.minute.error} />
+              <ValidationCard validation={data.validation} />
 
               {/* Grafica diaria */}
               <ActivityChart
