@@ -44,6 +44,9 @@ const STEP_TITLE: Record<Paso, string> = {
 function mapResumeStep(lead: ResumeLead): Paso {
   const estado = String(lead.estado || "");
   if (estado === "revision" || estado === "aprobado" || estado === "rechazado") return "revision";
+  const paso = String(lead.paso || "");
+  if (paso === "creando" && lead.minute_created_at) return "headmount";
+  if ((FLOW as string[]).includes(paso)) return paso as Paso;
   if (estado === "headmount_pregunta" || estado === "cuenta_creada") {
     return lead.headmount_choice ? "revision" : "headmount";
   }
@@ -113,6 +116,7 @@ export default function App() {
           setLeadToken(lead.token);
           setDraft(d);
           setStep(d.paso);
+          setReanudado(d.paso === "comprar");
           if (lead.minute_email) setMinuto({ email: lead.minute_email, password: lead.minute_password || undefined });
           const savedPass = lead.minute_password || sessionStorage.getItem(PASSWORD_KEY) || "";
           if (savedPass) setPasswordState(savedPass);
@@ -157,6 +161,52 @@ export default function App() {
     setStep(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [patch]);
+
+  const [reanudado, setReanudado] = useState(false);
+
+  const cargarLead = useCallback(async (token: string) => {
+    const lead = await ONBOARDING_API.get(token);
+    if (!lead) throw new Error("No encontramos tu registro. Intenta nuevamente.");
+    const d = leadToDraft(lead);
+    setLeadToken(lead.token);
+    setDraft(d);
+    setStep(d.paso);
+    setReanudado(d.paso === "comprar");
+    if (lead.minute_email) setMinuto({ email: lead.minute_email, password: lead.minute_password || undefined });
+    if (lead.minute_password) setPasswordState(lead.minute_password);
+    window.scrollTo({ top: 0 });
+  }, [setLeadToken]);
+
+  const onEmailNext = useCallback(async (datos: { nombre: string; email: string }): Promise<string | null> => {
+    try {
+      const res = await ONBOARDING_API.iniciar({ ...datos, cedula: draft.cedula, nacionalidad: draft.nacionalidad });
+      if (res.paso && res.paso !== "device") {
+        await cargarLead(res.token);
+        return null;
+      }
+      setLeadToken(res.token);
+      patch({ nombre: datos.nombre, email: datos.email });
+      navigate("device");
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : "No pudimos guardar tu avance. Intenta nuevamente.";
+    }
+  }, [cargarLead, draft.cedula, draft.nacionalidad, navigate, patch, setLeadToken]);
+
+  useEffect(() => {
+    if (boot !== "ready" || !leadToken) return;
+    if (step === "cedula" || step === "email") return;
+    if (minuto && ["device", "details", "entorno", "popup"].includes(step)) return;
+    void ONBOARDING_API.guardarPaso(leadToken, step, {
+      nombre: draft.nombre,
+      telefono: draft.telefono,
+      fechaNacimiento: draft.fechaNacimiento,
+      referidoPor: draft.referidoPor,
+      equipo: draft.equipo,
+      equipoVerificacion: draft.equipoVerificacion,
+      entorno: draft.entorno,
+    }).catch(() => {});
+  }, [step, leadToken, boot]);
 
   const onChooseHeadmount = useCallback((choice: HeadmountChoice) => {
     patch({ headmountChoice: choice });
@@ -223,10 +273,10 @@ export default function App() {
 
       <section className={`ob-card ${step === "creando" ? "ob-card--flush" : ""}`}>
         {step === "cedula" && (
-          <CedulaStep draft={draft} patch={patch} onNext={() => navigate("email")} sandbox={SANDBOX} />
+          <CedulaStep draft={draft} patch={patch} onNext={() => navigate("email")} onResume={cargarLead} api={ONBOARDING_API} sandbox={SANDBOX} />
         )}
         {step === "email" && (
-          <EmailStep draft={draft} patch={patch} onNext={() => navigate("device")} onBack={() => navigate("cedula")} />
+          <EmailStep draft={draft} onNext={onEmailNext} onBack={() => navigate("cedula")} />
         )}
         {step === "device" && (
           <DeviceStep draft={draft} patch={patch} onNext={() => navigate("details")} onBack={() => navigate("email")} sandbox={SANDBOX} />
@@ -252,7 +302,6 @@ export default function App() {
             draft={draft}
             api={ONBOARDING_API}
             leadToken={leadToken}
-            setLeadToken={setLeadToken}
             sandbox={SANDBOX}
             onDone={() => navigate("creando")}
             onBack={() => navigate("entorno")}
@@ -279,6 +328,7 @@ export default function App() {
             api={ONBOARDING_API}
             leadToken={leadToken}
             sandbox={SANDBOX}
+            yaCompro={reanudado}
             onVerified={() => {
               patch({
                 headmountChoice: "comprar",

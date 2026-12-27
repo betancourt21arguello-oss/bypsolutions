@@ -4,27 +4,30 @@ import type { LeadDraft } from "../flow/types";
 
 interface Props {
   draft: LeadDraft;
-  patch: (p: Partial<LeadDraft>) => void;
-  onNext: () => void;
+  onNext: (datos: { nombre: string; email: string }) => Promise<string | null>;
   onBack: () => void;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export default function EmailStep({ draft, patch, onNext, onBack }: Props) {
+export default function EmailStep({ draft, onNext, onBack }: Props) {
   const [nombre, setNombre] = useState(draft.nombre);
   const [email, setEmail] = useState(draft.email);
   const [touched, setTouched] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState("");
   const bloqueado = Boolean(draft.nombreDesdePadron);
   const nombreOk = nombre.trim().length >= 3;
   const valid = EMAIL_RE.test(email.trim());
 
-  function continuar() {
+  async function continuar() {
     setTouched(true);
-    if (!valid || !nombreOk) return;
-    const e = email.trim().toLowerCase();
-    patch({ nombre: nombre.trim(), email: e });
-    onNext();
+    setErrorServidor("");
+    if (!valid || !nombreOk || enviando) return;
+    setEnviando(true);
+    const error = await onNext({ nombre: nombre.trim(), email: email.trim().toLowerCase() });
+    if (error) setErrorServidor(error);
+    setEnviando(false);
   }
 
   return (
@@ -43,7 +46,7 @@ export default function EmailStep({ draft, patch, onNext, onBack }: Props) {
           className="ob-input"
           value={nombre}
           readOnly={bloqueado}
-          disabled={bloqueado}
+          disabled={bloqueado || enviando}
           onChange={(e) => setNombre(e.target.value)}
           autoComplete="name"
           placeholder="Nombres y apellidos"
@@ -68,6 +71,7 @@ export default function EmailStep({ draft, patch, onNext, onBack }: Props) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           onBlur={() => setTouched(true)}
+          disabled={enviando}
           inputMode="email"
           autoComplete="email"
           autoCapitalize="none"
@@ -81,16 +85,22 @@ export default function EmailStep({ draft, patch, onNext, onBack }: Props) {
         <p className="ob-inline-error">Escribe un correo válido, por ejemplo nombre@correo.com</p>
       )}
 
+      {errorServidor && (
+        <div className="ob-banner ob-banner--danger" role="alert">
+          <span>{errorServidor}</span>
+        </div>
+      )}
+
       <p className="ob-hint">
         Usa el mismo correo que podrás revisar, porque recibirás un enlace de verificación.
       </p>
 
       <div className="ob-actions ob-actions--split">
-        <button type="button" className="btn-ghost" onClick={onBack}>
+        <button type="button" className="btn-ghost" onClick={onBack} disabled={enviando}>
           <ArrowLeft size={16} aria-hidden /> Volver
         </button>
-        <button type="button" className="btn-primary" onClick={continuar} disabled={!valid || !nombreOk}>
-          Continuar <ArrowRight size={18} aria-hidden />
+        <button type="button" className="btn-primary" onClick={continuar} disabled={!valid || !nombreOk || enviando}>
+          {enviando ? "Guardando…" : <>Continuar <ArrowRight size={18} aria-hidden /></>}
         </button>
       </div>
     </div>

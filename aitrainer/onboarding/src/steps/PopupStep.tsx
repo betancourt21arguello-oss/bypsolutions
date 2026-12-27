@@ -6,7 +6,6 @@ interface Props {
   draft: LeadDraft;
   api: API;
   leadToken: string;
-  setLeadToken: (t: string) => void;
   sandbox: boolean;
   onDone: () => void;
   onBack: () => void;
@@ -25,7 +24,7 @@ const FM_DONE_KEY = "byp_sandbox_fm_done_";
 // ni retrasa el popup. Ver AGENTS.md y scripts/check-popup-lock.mjs.
 // ============================================================
 
-export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox, onDone, onBack }: Props) {
+export default function PopupStep({ draft, api, leadToken, sandbox, onDone, onBack }: Props) {
   const [busy, setBusy] = useState(false);
   const [polling, setPolling] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -42,7 +41,6 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
   const doneRef = useRef(false);
   const inviteRef = useRef<InviteResult | null>(null);
   const leadTokenRef = useRef(leadToken);
-  const leadPromiseRef = useRef<Promise<string> | null>(null);
   const onDoneRef = useRef(onDone);
 
   useEffect(() => { leadTokenRef.current = leadToken; }, [leadToken]);
@@ -62,23 +60,14 @@ export default function PopupStep({ draft, api, leadToken, setLeadToken, sandbox
     popupRef.current = null;
   }, []);
 
-  // Crea el lead (onboarding-start) una sola vez; en paralelo al popup.
+  // El registro se crea al terminar el paso de correo: aqui solo se confirma la sesion.
   const ensureLead = useCallback((): Promise<string> => {
-    if (leadTokenRef.current) return Promise.resolve(leadTokenRef.current);
-    if (!leadPromiseRef.current) {
-      leadPromiseRef.current = api.start({ ...draft, paso: "popup" })
-        .then((started) => {
-          leadTokenRef.current = started.token;
-          setLeadToken(started.token);
-          return started.token;
-        })
-        .catch((e) => {
-          leadPromiseRef.current = null;
-          throw e;
-        });
+    if (leadToken) {
+      leadTokenRef.current = leadToken;
+      return Promise.resolve(leadToken);
     }
-    return leadPromiseRef.current;
-  }, [api, draft, setLeadToken]);
+    return Promise.reject(new Error("No encontramos tu sesi?n. Vuelve a los datos para reintentar."));
+  }, [leadToken]);
 
   const continueAfterVerified = useCallback(async () => {
     setContinuing(true);

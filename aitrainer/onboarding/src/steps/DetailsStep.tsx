@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Phone, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Lock, Phone, UserRound, X } from "lucide-react";
 import type { LeadDraft, Referrer } from "../flow/types";
 import ReferrerField from "../components/ReferrerField";
 
@@ -34,6 +34,14 @@ function esMayorDeEdad(value: string): boolean {
   return birth <= limit;
 }
 
+export const REQUISITOS_CLAVE = [
+  { id: "largo", texto: "Mínimo 8 caracteres", cumple: (p: string) => p.length >= 8 },
+  { id: "mayuscula", texto: "Una letra mayúscula (A-Z)", cumple: (p: string) => /[A-Z]/.test(p) },
+  { id: "minuscula", texto: "Una letra minúscula (a-z)", cumple: (p: string) => /[a-z]/.test(p) },
+  { id: "numero", texto: "Un número (0-9)", cumple: (p: string) => /\d/.test(p) },
+  { id: "sin_espacios", texto: "Sin espacios", cumple: (p: string) => !/\s/.test(p) },
+];
+
 export default function DetailsStep({
   draft, patch, password, setPassword, confirm, setConfirm, referrers, onNext, onBack,
 }: Props) {
@@ -45,12 +53,15 @@ export default function DetailsStep({
 
   const phoneOk = telefono.replace(/\D/g, "").length >= 7;
   const fechaOk = esMayorDeEdad(fecha);
-  const passOk = password.length >= 8;
+  const requisitos = REQUISITOS_CLAVE.map((r) => ({ ...r, ok: r.cumple(password) }));
+  const claveOk = requisitos.every((r) => r.ok);
+  const faltan = requisitos.filter((r) => !r.ok).map((r) => r.texto.toLowerCase());
   const matchOk = password.length > 0 && password === confirm;
+  const puedeContinuar = phoneOk && fechaOk && claveOk && matchOk;
 
   function continuar() {
     setTouched(true);
-    if (!phoneOk || !fechaOk || !passOk || !matchOk) return;
+    if (!puedeContinuar) return;
     patch({ telefono: telefono.trim(), fechaNacimiento: fecha, referidoPor: referido });
     onNext();
   }
@@ -117,6 +128,8 @@ export default function DetailsStep({
             autoComplete="new-password"
             placeholder="Mínimo 8 caracteres"
             maxLength={72}
+            aria-invalid={password.length > 0 && !claveOk}
+            aria-describedby="requisitos-clave"
           />
           <button
             type="button"
@@ -129,6 +142,23 @@ export default function DetailsStep({
         </div>
       </label>
 
+      <ul id="requisitos-clave" className="ob-requisitos" aria-label="Requisitos de la contraseña">
+        {requisitos.map((r) => (
+          <li key={r.id} className={r.ok ? "is-ok" : "is-pendiente"}>
+            {r.ok ? <Check size={16} aria-hidden /> : <X size={16} aria-hidden />}
+            <span>{r.texto}</span>
+          </li>
+        ))}
+      </ul>
+
+      {!claveOk && (
+        <p className="ob-inline-error" role="alert">
+          {password.length === 0
+            ? "Define una contraseña que cumpla los requisitos de arriba."
+            : `Tu contraseña todavía no cumple: falta ${faltan.join(", ")}.`}
+        </p>
+      )}
+
       <label className="ob-field">
         <span className="ob-label">Confirma tu contraseña</span>
         <input
@@ -139,18 +169,20 @@ export default function DetailsStep({
           autoComplete="new-password"
           placeholder="Repite la contraseña"
           maxLength={72}
+          aria-invalid={confirm.length > 0 && !matchOk}
         />
       </label>
 
-      {touched && !passOk && <p className="ob-inline-error">La contraseña debe tener al menos 8 caracteres.</p>}
-      {touched && passOk && !matchOk && <p className="ob-inline-error">Las contraseñas no coinciden.</p>}
-      {passOk && matchOk && <p className="ob-inline-ok">Contraseña lista. No la compartas con nadie.</p>}
+      {confirm.length > 0 && !matchOk && (
+        <p className="ob-inline-error" role="alert">Las contraseñas no coinciden todavía.</p>
+      )}
+      {claveOk && matchOk && <p className="ob-inline-ok">Contraseña lista. No la compartas con nadie.</p>}
 
       <div className="ob-actions ob-actions--split">
         <button type="button" className="btn-ghost" onClick={onBack}>
           <ArrowLeft size={16} aria-hidden /> Volver
         </button>
-        <button type="button" className="btn-primary" onClick={continuar} disabled={!phoneOk || !fechaOk || !passOk || !matchOk}>
+        <button type="button" className="btn-primary" onClick={continuar} disabled={!puedeContinuar}>
           Continuar <ArrowRight size={18} aria-hidden />
         </button>
       </div>

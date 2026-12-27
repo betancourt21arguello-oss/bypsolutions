@@ -10,6 +10,17 @@ export type Paso =
   | "cedula" | "email" | "device" | "details" | "entorno"
   | "popup" | "creando" | "headmount" | "comprar" | "comodato" | "revision";
 
+/** Datos del formulario que se guardan en cada paso (para reanudar). */
+export interface LeadProgress {
+  nombre: string;
+  telefono: string;
+  fechaNacimiento: string;
+  referidoPor: string;
+  equipo: Equipo;
+  equipoVerificacion: Verificacion;
+  entorno: Entorno;
+}
+
 export interface Task {
   id: string;
   name: string;
@@ -98,11 +109,19 @@ export interface ResumeLead {
   headmount_paid: boolean | null;
   oficina: Oficina | null;
   estado: Paso | string;
+  paso: Paso | string;
   creado_at: string;
 }
 
 export interface API {
-  start: (draft: LeadDraft) => Promise<{ token: string; id: string }>;
+  /** Crea el registro al terminar el paso de correo, o reanuda el que ya existe. */
+  iniciar: (datos: { nombre: string; email: string; cedula: string; nacionalidad: "V" | "E" }) => Promise<{ token: string; paso: string; estado: string }>;
+  /** Guarda el avance de un paso para poder reanudarlo. */
+  guardarPaso: (token: string, paso: string, datos: Partial<LeadProgress>) => Promise<void>;
+  /** Busca un registro en curso por cedula + correo. Lanza error con el motivo si no se puede. */
+  buscarProgreso: (cedula: string, email: string) => Promise<{ token: string; paso: string; estado: string }>;
+  /** Estado de una cedula: "en_progreso", "finalizado" o null si no tiene registro. */
+  estadoCedula: (cedula: string) => Promise<"en_progreso" | "finalizado" | null>;
   get: (token: string) => Promise<ResumeLead | null>;
   fieldmotionStart: (nombre: string, email: string) => Promise<InviteResult>;
   fieldmotionStatus: (statusToken: string, externalId: string) => Promise<FieldMotionStatus>;

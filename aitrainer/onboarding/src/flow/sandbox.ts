@@ -4,7 +4,7 @@
 // ============================================================
 
 import type {
-  API, LeadDraft, ResumeLead, Task, Referrer, InviteResult,
+  API, ResumeLead, Task, Referrer, InviteResult,
   FieldMotionStatus, MinuteResult, Entorno,
 } from "./types";
 
@@ -71,37 +71,80 @@ const MOCK_TASKS: Record<Entorno, Task[]> = {
 };
 
 export const sandboxAPI: API = {
-  start: async (draft: LeadDraft) => {
+  iniciar: async (datos) => {
+    await sleep(250);
     const map = loadLeads();
+    const email = datos.email.trim().toLowerCase();
+    const existente = [...map.values()].find((l) => l.email === email);
+    if (existente) {
+      if (existente.cedula !== datos.cedula) throw new Error("Ese correo est? registrado con otra c?dula.");
+      localStorage.setItem(CURRENT_KEY, existente.token);
+      return { token: existente.token, paso: existente.paso, estado: existente.estado };
+    }
     const token = randToken();
     const lead: ResumeLead = {
       id: token,
       token,
-      nombre: draft.nombre,
-      email: draft.email,
-      cedula: draft.cedula,
-      nacionalidad: draft.nacionalidad,
-      telefono: draft.telefono,
-      fecha_nacimiento: draft.fechaNacimiento || null,
-      referido_por: draft.referidoPor || null,
-      equipo: draft.equipo,
-      equipo_verificacion: draft.equipoVerificacion,
-      entorno: draft.entorno,
+      nombre: datos.nombre,
+      email,
+      cedula: datos.cedula,
+      nacionalidad: datos.nacionalidad,
+      telefono: "",
+      fecha_nacimiento: null,
+      referido_por: null,
+      equipo: "iphone",
+      equipo_verificacion: "no_verificable",
+      entorno: "residencial",
       minute_email: null,
       minute_password: null,
       minute_created_at: null,
-      headmount_choice: draft.headmountChoice ?? null,
-      headmount_order: draft.headmountOrder ?? null,
-      headmount_paid: draft.headmountPaid ?? null,
-      oficina: draft.office ?? null,
-      estado: draft.paso,
+      headmount_choice: null,
+      headmount_order: null,
+      headmount_paid: null,
+      oficina: null,
+      paso: "device",
+      estado: "en_popup",
       creado_at: new Date().toISOString(),
     };
     map.set(token, lead);
     saveLeads(map);
     localStorage.setItem(CURRENT_KEY, token);
-    await sleep(250);
-    return { token, id: token };
+    return { token, paso: lead.paso, estado: lead.estado };
+  },
+
+  guardarPaso: async (token, paso, datos) => {
+    const map = loadLeads();
+    const lead = map.get(token);
+    if (!lead) return;
+    if (datos.nombre) lead.nombre = datos.nombre;
+    if (datos.telefono !== undefined) lead.telefono = datos.telefono;
+    if (datos.fechaNacimiento) lead.fecha_nacimiento = datos.fechaNacimiento;
+    if (datos.referidoPor !== undefined) lead.referido_por = datos.referidoPor || null;
+    if (datos.equipo) lead.equipo = datos.equipo;
+    if (datos.equipoVerificacion) lead.equipo_verificacion = datos.equipoVerificacion;
+    if (datos.entorno) lead.entorno = datos.entorno;
+    if (!["revision", "aprobado", "rechazado", "eliminado"].includes(lead.estado)) lead.paso = paso;
+    map.set(token, lead);
+    saveLeads(map);
+  },
+
+  buscarProgreso: async (cedula, email) => {
+    await sleep(300);
+    const lead = [...loadLeads().values()].find(
+      (l) => l.cedula === cedula && l.email === email.trim().toLowerCase()
+    );
+    if (!lead) throw new Error("No encontramos un registro en curso con esa c?dula y correo.");
+    if (["revision", "aprobado", "rechazado", "eliminado"].includes(lead.estado)) {
+      throw new Error("Tu solicitud ya fue enviada. Un reclutador te contactar? por WhatsApp.");
+    }
+    localStorage.setItem(CURRENT_KEY, lead.token);
+    return { token: lead.token, paso: lead.paso, estado: lead.estado };
+  },
+
+  estadoCedula: async (cedula) => {
+    const lead = [...loadLeads().values()].find((l) => l.cedula === cedula);
+    if (!lead) return null;
+    return ["revision", "aprobado", "rechazado", "eliminado"].includes(lead.estado) ? "finalizado" : "en_progreso";
   },
 
   get: async (token) => loadLeads().get(token) ?? null,

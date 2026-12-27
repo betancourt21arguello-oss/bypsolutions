@@ -33,23 +33,33 @@ async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const realAPI: API = {
-  start: async (draft: LeadDraft) => {
-    const data = await apiJson<{ id: string; token: string }>(FN("onboarding-start"), {
+  iniciar: async (datos) => {
+    return apiJson<{ token: string; paso: string; estado: string }>(FN("onboarding-progreso"), {
       method: "POST",
-      body: JSON.stringify({
-        nombre: draft.nombre,
-        email: draft.email,
-        cedula: draft.cedula,
-        nacionalidad: draft.nacionalidad,
-        telefono: draft.telefono,
-        fechaNacimiento: draft.fechaNacimiento,
-        referidoPor: draft.referidoPor || undefined,
-        equipo: draft.equipo,
-        equipoVerificacion: draft.equipoVerificacion,
-        entorno: draft.entorno,
-      }),
+      body: JSON.stringify({ action: "iniciar", ...datos }),
     });
-    return { token: data.token, id: data.id };
+  },
+
+  guardarPaso: async (token, paso, datos) => {
+    await apiJson(FN("onboarding-progreso"), {
+      method: "POST",
+      body: JSON.stringify({ action: "guardar", token, paso, datos }),
+    });
+  },
+
+  buscarProgreso: async (cedula, email) => {
+    return apiJson<{ token: string; paso: string; estado: string }>(FN("onboarding-progreso"), {
+      method: "POST",
+      body: JSON.stringify({ action: "buscar", cedula, email }),
+    });
+  },
+
+  estadoCedula: async (cedula) => {
+    const data = await apiJson<{ estado: "en_progreso" | "finalizado" | null }>(FN("onboarding-progreso"), {
+      method: "POST",
+      body: JSON.stringify({ action: "estado_cedula", cedula }),
+    });
+    return data.estado ?? null;
   },
 
   get: async (token) => {

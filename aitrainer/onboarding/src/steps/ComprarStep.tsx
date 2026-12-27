@@ -11,6 +11,8 @@ interface Props {
   onVerified: () => void;
   onComodato: () => void;
   onBack: () => void;
+  /** Registro reanudado en este paso: el codigo se ingresa sin volver a abrir Mercado Libre. */
+  yaCompro?: boolean;
 }
 
 const ML_URL =
@@ -33,12 +35,13 @@ const CODIGO_ERRORS: Record<string, string> = {
   token_invalido: "No encontramos tu sesión. Vuelve a los datos para reintentar.",
 };
 
-export default function ComprarStep({ api, leadToken, sandbox, onVerified, onComodato, onBack }: Props) {
+export default function ComprarStep({ api, leadToken, sandbox, onVerified, onComodato, onBack, yaCompro }: Props) {
   const [codigo, setCodigo] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorLocal, setErrorLocal] = useState("");
   const [opened, setOpened] = useState(false);
   const [mlClosed, setMlClosed] = useState(false);
+  const mostrarCodigo = mlClosed || Boolean(yaCompro);
 
   const popupRef = useRef<Window | null>(null);
   const pollRef = useRef<number | undefined>(undefined);
@@ -226,7 +229,7 @@ export default function ComprarStep({ api, leadToken, sandbox, onVerified, onCom
         </p>
       )}
 
-      {mlClosed && (
+      {mostrarCodigo && (
         <>
           <div className="ob-divider" />
 
@@ -265,7 +268,7 @@ export default function ComprarStep({ api, leadToken, sandbox, onVerified, onCom
         </>
       )}
 
-      {!mlClosed && errorLocal && (
+      {!mostrarCodigo && errorLocal && (
         <div className="ob-banner ob-banner--danger" role="alert">
           <TriangleAlert size={18} aria-hidden /> <span>{errorLocal}</span>
         </div>

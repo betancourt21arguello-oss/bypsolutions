@@ -468,7 +468,10 @@ serve(async (req) => {
     // Modo directo: la password es opcional (el servidor la genera si falta).
     if (direct) return handleDirectAccount(email, password, enteredCode);
 
-    if (password.length < 8) return json({ ok: false, error: "la contrasena debe tener al menos 8 caracteres" }, 400);
+    const claveValida = password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && !/\s/.test(password);
+    if (!claveValida) {
+      return json({ ok: false, error: "La contrasena debe tener minimo 8 caracteres, una mayuscula, una minuscula, un numero y no tener espacios." }, 400);
+    }
     if (!token) return json({ ok: false, error: "token requerido" }, 400);
 
     const code = registerCode(flow);
