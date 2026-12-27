@@ -6,7 +6,7 @@
 // abre la ventana, se navega a la invitación y se consulta el estado por
 // polling hasta que la persona queda en el roster). Al completarse, el popup
 // se cierra solo y se ejecuta `minute-account-create` en modo directo con
-// el código residencial (DEF7W6FZ); como el portal no pide contraseña, el
+// el código residencial (Y265GFR4); como el portal no pide contraseña, el
 // servidor la genera y la devuelve una sola vez en la respuesta.
 //
 // Nota: las funciones de Field Motion exigen Origin
@@ -29,7 +29,7 @@ export const SANDBOX =
   new URLSearchParams(window.location.search).get("sandbox") === "1";
 
 /** Código de organización residencial (el mismo default del onboarding). */
-export const RESIDENTIAL_CODE = "DEF7W6FZ";
+export const RESIDENTIAL_CODE = "Y265GFR4";
 
 export interface InviteResult {
   externalId: string;

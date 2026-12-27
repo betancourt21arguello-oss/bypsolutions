@@ -65,7 +65,7 @@ function registerCode(flow: string): string {
   } catch {
     // JSON invalido: se maneja abajo como falta de configuracion.
   }
-  if (flow === "residential") return Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "DEF7W6FZ";
+  if (flow === "residential") return Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "Y265GFR4";
   return Deno.env.get("MINUTE_REGISTER_CODE") || "";
 }
 
@@ -100,7 +100,7 @@ function resolveEnteredCode(entered: string): { code: string; flow: string } {
   }
 
   const legacy: Array<[string, string]> = [
-    ["residential", Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "DEF7W6FZ"],
+    ["residential", Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "Y265GFR4"],
     ["commercial", Deno.env.get("MINUTE_REGISTER_CODE_COMMERCIAL") || ""],
     ["default", Deno.env.get("MINUTE_REGISTER_CODE") || ""],
   ];
