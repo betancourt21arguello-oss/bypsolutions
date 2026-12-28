@@ -34,7 +34,7 @@ export function BrandLogo({ size = 48 }: { size?: number }) {
       style={{ width: size, height: size }}
     >
       <img
-        src="/aitrainer/app/logo.png"
+        src={`${import.meta.env.BASE_URL}logo.png`}
         alt="ByP Solutions"
         className="h-full w-full object-contain"
         onError={() => setFailed(true)}

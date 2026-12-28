@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Wallet, X } from "lucide-react";
 import type { AppSession } from "../types";
-import { fetchDashboard } from "../api";
-
-const API_BASE = "/aitrainer/app/api";
+import { fetchDashboard, API_BASE } from "../api";
 
 export interface PaymentState {
   encontrado: boolean;

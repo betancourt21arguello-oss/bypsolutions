@@ -170,6 +170,15 @@
 /qa-form/styles.css /qa-form/styles.css 200
 /qa-form/* /qa-form/:splat 200
 
+# ---------- AITRAINER APP: CORTE AL SUBDOMINIO (paso final) ----------
+# La app paso a vivir en https://app.bypsolutionsbpo.com/ (proyecto Pages
+# independiente "byp-aitrainer-app"). Cuando ese subdominio ya este en vivo
+# y verificado, descomentar las dos reglas siguientes y borrar el bloque
+# "AITRAINER APP (Finanzas PWA)" que sigue abajo: la URL vieja redirige a
+# la nueva. Paso a paso completo en docs/app-subdominio.md.
+# /aitrainer/app https://app.bypsolutionsbpo.com/ 301
+# /aitrainer/app/* https://app.bypsolutionsbpo.com/ 301
+
 # ---------- AITRAINER APP (Finanzas PWA) ----------
 # API (Pages Function) antes del catch-all SPA y de /aitrainer/*.
 /aitrainer/app/api/* /aitrainer/app/api/:splat 200

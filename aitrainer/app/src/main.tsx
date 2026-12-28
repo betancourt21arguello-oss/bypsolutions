@@ -9,11 +9,12 @@ window.addEventListener("beforeinstallprompt", (e) => {
   (window as unknown as { __bypDeferredPrompt?: Event }).__bypDeferredPrompt = e;
 });
 
-// Registro de Service Worker con scope estricto /aitrainer/app/.
+// Registro de Service Worker con scope = BASE_URL: "/aitrainer/app/" en el
+// sitio principal, "/" en el subdominio app.bypsolutionsbpo.com.
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
-      .register("/aitrainer/app/sw.js", { scope: "/aitrainer/app/" })
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
       .catch(() => undefined);
   });
 }

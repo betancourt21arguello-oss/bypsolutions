@@ -1,6 +1,8 @@
 import type { ApiAuthResponse, AppSession, DailyCheckin, TodayShiftResponse } from "./types";
 
-const API_BASE = "/aitrainer/app/api";
+// BASE_URL termina en "/": "/aitrainer/app/" en el sitio principal,
+// "/" en el subdominio app.bypsolutionsbpo.com (ver docs/app-subdominio.md).
+export const API_BASE = `${import.meta.env.BASE_URL}api`;
 const STORAGE_KEY = "byp_aitrainer_app_session_v1";
 const CACHE_KEY = "byp_aitrainer_app_last_data_v1";
 

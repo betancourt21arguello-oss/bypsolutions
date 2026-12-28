@@ -36,6 +36,7 @@ scripts/empowerlink/last-run.json
 scripts/firebaseai/last-run.json
 node_modules/
 dist/
+dist-app/
 *.csv
 *.py
 *.mp4

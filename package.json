@@ -73,6 +73,8 @@
     "check:empresas": "tsc -p aitrainer/empresas/tsconfig.json --noEmit",
     "dev:app": "vite --config vite.app.config.ts",
     "build:app": "vite build --config vite.app.config.ts",
+    "build:app:subdomain": "vite build --config vite.app-subdomain.config.ts && node scripts/prepare-app-subdomain.mjs",
+    "deploy:app:subdomain": "node scripts/deploy-app-subdomain.mjs",
     "check:app": "tsc -p aitrainer/app/tsconfig.json --noEmit",
     "test:app": "node scripts/_test_aitrainer_app.mjs",
     "test:roster-general": "node scripts/_test_roster_general.mjs",

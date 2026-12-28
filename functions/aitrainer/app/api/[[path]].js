@@ -8,7 +8,8 @@ import {
 
 // ============================================================================
 // aiTrainer App — API Backend (Cloudflare Pages Function)
-// Ruta: https://bypsolutionsbpo.com/aitrainer/app/api/*
+// Rutas: https://bypsolutionsbpo.com/aitrainer/app/api/* (sitio principal)
+//        https://app.bypsolutionsbpo.com/api/*        (subdominio propio)
 // ----------------------------------------------------------------------------
 // Endpoints:
 //   GET  /health     -> estado basico del worker
@@ -2052,7 +2053,9 @@ export async function onRequest(context) {
   }
 
   const url = new URL(request.url);
-  const path = url.pathname.replace(/^\/aitrainer\/app\/api/, "") || "/";
+  // Doble montaje: "/aitrainer/app/api/..." (proyecto byp-solutions) y
+  // "/api/..." (proyecto byp-aitrainer-app en app.bypsolutionsbpo.com).
+  const path = url.pathname.replace(/^\/(?:aitrainer\/app\/)?api/, "") || "/";
   const cfg = config(env);
   cfg.hasSupabase = Boolean(cfg.supabaseUrl && cfg.serviceKey);
   cfg.subrequestsUsed = 0;
