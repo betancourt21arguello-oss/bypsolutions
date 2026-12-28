@@ -81,14 +81,42 @@ export function AgentProfileModal({ agentName, agentEmail, onClose }: AgentProfi
   const eq = data.equipo;
   const rec = data.recruit;
   const latest = data.checkins[0] || null;
-  const email = agentEmail || eq?.email || rec?.email || data.aliases[0]?.minute_email || "—";
+  const allEmails = Array.from(
+    new Set(
+      [
+        agentEmail,
+        eq?.email,
+        eq?.correo_institucional,
+        rec?.email,
+        ...data.aliases.map((a) => a.minute_email),
+      ]
+        .map((e) => String(e || "").trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  );
+  const email = allEmails[0] || "—";
   const whatsapp = eq?.whatsapp || rec?.whatsapp || "—";
+  const waDigits = String(whatsapp).replace(/\D/g, "");
   const binance = eq?.binance_id || "—";
   const cedula = rec?.id_number || "—";
   const estado = eq?.estado || (eq?.inactivados ? "inactivo" : "activo");
   const nivel = eq?.nivel || "—";
   const supervisor = eq?.supervisor || "—";
   const headmount = eq?.tiene_headmount ? "Sí" : "No";
+  const referredBy = rec?.referred_by || eq?.fuente || "—";
+  const startDateRaw = rec?.created_at || eq?.created_at || null;
+  const startDate = startDateRaw
+    ? new Intl.DateTimeFormat("es-VE", {
+        timeZone: "America/Caracas",
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }).format(new Date(startDateRaw))
+    : "—";
+  const location = [rec?.estado, rec?.municipio].filter(Boolean).join(" · ") || "—";
+  const device = rec?.phone_model || rec?.detected_device_model || "—";
+  const approvedHours = eq?.horas_aprobadas ?? "—";
+  const rejectedHours = eq?.no_aprobadas ?? "—";
 
   return (
     <div
@@ -166,11 +194,20 @@ export function AgentProfileModal({ agentName, agentEmail, onClose }: AgentProfi
                 </div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    <Phone className="h-3 w-3" /> WhatsApp
+                    <Phone className="h-3 w-3" /> Celular / WhatsApp
                   </div>
-                  <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
-                    {whatsapp}
-                  </div>
+                  {waDigits ? (
+                    <a
+                      href={`https://wa.me/${waDigits}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block truncate font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      {whatsapp}
+                    </a>
+                  ) : (
+                    <div className="truncate font-semibold text-slate-900 dark:text-slate-100">—</div>
+                  )}
                 </div>
                 <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
@@ -178,6 +215,54 @@ export function AgentProfileModal({ agentName, agentEmail, onClose }: AgentProfi
                   </div>
                   <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
                     {cedula}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    <User className="h-3 w-3" /> Referido por
+                  </div>
+                  <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                    {referredBy}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Clock className="h-3 w-3" /> Inició el
+                  </div>
+                  <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                    {startDate}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Ubicación
+                  </div>
+                  <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                    {location}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Equipo / Dispositivo
+                  </div>
+                  <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                    {device}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Horas aprob.
+                  </div>
+                  <div className="truncate font-semibold text-emerald-700 dark:text-emerald-400">
+                    {approvedHours}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Horas no aprob.
+                  </div>
+                  <div className="truncate font-semibold text-rose-600 dark:text-rose-400">
+                    {rejectedHours}
                   </div>
                 </div>
               </div>
@@ -213,19 +298,19 @@ export function AgentProfileModal({ agentName, agentEmail, onClose }: AgentProfi
                 </div>
               )}
 
-              {/* Linked emails */}
-              {data.aliases.length > 0 && (
+              {/* All emails */}
+              {allEmails.length > 0 && (
                 <div>
                   <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                    <Mail className="h-3 w-3" /> Correos vinculados
+                    <Mail className="h-3 w-3" /> Correos ({allEmails.length})
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {data.aliases.map((a) => (
+                    {allEmails.map((em) => (
                       <span
-                        key={a.minute_email}
+                        key={em}
                         className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       >
-                        {a.minute_email}
+                        {em}
                       </span>
                     ))}
                   </div>
