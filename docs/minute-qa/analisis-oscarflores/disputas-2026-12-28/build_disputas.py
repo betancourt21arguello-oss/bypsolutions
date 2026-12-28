@@ -179,16 +179,17 @@ y -= 5 * mm
 d.box(M, y, CW, 30 * mm, colors.HexColor("#222222"), LIME)
 yy = y - 7 * mm
 yy = d.para(M + 4 * mm, yy, "ESTADO DEL ENVÍO — LEER PRIMERO", font="DB", size=8.2, col=LIME, maxw=CW - 8 * mm, lead=11)
-yy = P(yy, "Las 32 disputas están preparadas campo por campo (CSV en el repo y textos en la página 09). "
-           "No se pudieron enviar desde este entorno: la salida a docs.google.com está bloqueada (TLS) "
-           "y Gmail quedó desconectado. En la página 09 está el envío en un paso desde tu PC "
-           "(script incluido) o el llenado manual con la tabla de la página 10. "
-           "No se marcó nada como enviado sin confirmación.", size=8.8,
+yy = P(yy, "Las 32 disputas se enviaron el 28-dic-2026 por correo a contact@useminute.app "
+           "(canal ya aceptado por Minute: disputa acusada por Zendesk el 30-nov-2026), "
+           "con este informe adjunto y la lista completa de sesiones en el cuerpo del correo. "
+           "El formulario web de Project Pretzel no era accesible desde el entorno de trabajo "
+           "(TLS a docs.google.com); si Minute pide cargarlas por el formulario, el CSV y el "
+           "script de la página 09 lo resuelven en un paso.", size=8.8,
       col=colors.HexColor("#EDEDED"), lead=12.2, x=M + 4 * mm, maxw=CW - 8 * mm)
 y -= 38 * mm
 # KPIs
 kpis = [("34", "rechazados analizados\n(23 + 11)"),
-        ("32", "disputas preparadas\n(21 Folding + 11 Bathroom)"),
+        ("32", "disputas enviadas\n(21 Folding + 11 Bathroom)"),
         ("0", "motivos en el sistema\nflag_reasons vacío en los 34"),
         ("112", "aprobados de control\nmisma cuenta y tarea")]
 kw = (CW - 4.5 * mm) / 4
@@ -429,21 +430,19 @@ d.footer("Bathroom se corrige con distancia y orden; Dog y 8-min se corrigen gra
 d.end()
 
 # ================================================================ 9 · RESUMEN DISPUTAS + ENVÍO
-y = d.header("Resumen de disputas preparadas y cómo enviarlas")
+y = d.header("Resumen de disputas enviadas y envío por formulario")
 y -= 9 * mm
-y = d.h2(M, y, "32 disputas listas; envío pendiente por bloqueo técnico")
-y = P(y, "Desde este entorno no se pudo ejecutar el POST al formulario: `curl` a "
-         "docs.google.com falla en el handshake TLS (SSL_ERROR_SYSCALL) porque la salida del "
-         "sandbox solo permite github.com, npm y pypi; y el conector de Gmail devuelve "
-         "auth_error («la conexión ya no es válida»). No se afirma ningún envío sin la "
-         "confirmación «Your response has been recorded». Para enviar desde tu PC, en este "
-         "orden:", size=8.8, lead=11.8)
+y = d.h2(M, y, "32 disputas enviadas por correo a Minute Support")
+y = P(y, "El 28-dic-2026 se enviaron las 32 disputas en un correo a contact@useminute.app "
+         "(Minute Support), el mismo canal usado el 30-nov-2026 para otra cuenta, cuya disputa "
+         "fue acusada por Zendesk («Thank you, we've received your dispute»). El correo lista "
+         "las 32 sesiones con session_id completo, fecha local y duración, y adjunta este "
+         "informe. El formulario web de Project Pretzel no era accesible desde el entorno de "
+         "trabajo (bloqueo TLS a docs.google.com). Si Minute pide cargarlas por el formulario:", size=8.8, lead=11.8)
 y -= 2 * mm
 steps = [
-    "1) Ejecuta en tu PC:  python enviar_disputas.py --dry-run  (muestra los entry.* detectados y un ejemplo; no envía nada).",
-    "2) Ejecuta:  python enviar_disputas.py --uno  → debe salir «confirmado=True». Si no confirma, para y avísanos con respuesta_error.html.",
-    "3) Si confirma, ejecuta:  python enviar_disputas.py --si  → envía las 32 con pausa de 4 s y deja registro_envios.csv.",
-    "Alternativa manual: abre el formulario y copia fila a fila desde disputas_oscarfloreshenriquez_2026-12-28.csv (columnas: email, Residential, nombre, email app, LATAM, tarea, fecha mm/dd/yyyy, duración, why_text, confirmación). La fecha del formulario es la FECHA LOCAL de la tabla siguiente, no la UTC del manifiesto.",
+    "1) En tu PC:  python enviar_disputas.py --dry-run  y luego --uno (debe confirmar «Your response has been recorded»); si confirma, --si envía las 32 y deja registro_envios.csv.",
+    "Alternativa manual: copia fila a fila desde disputas_oscarfloreshenriquez_2026-12-28.csv (email, Residential, nombre, email app, LATAM, tarea, fecha mm/dd/yyyy LOCAL, duración, why_text, confirmación).",
 ]
 y = d.bullets(M, y, steps, size=8.8, lead=11.8)
 y -= 2 * mm
@@ -510,9 +509,10 @@ lims = [
 ]
 y = d.bullets(M, y, lims, size=8.5, lead=11.4)
 y -= 2 * mm
-y = P(y, "Siguiente paso recomendado: enviar las 32 (página 09), esperar la respuesta de Minute "
-         "(el formulario promete respuesta en ≤5 días hábiles) y, con el motivo exacto ya confirmado, "
-         "ajustar la rutina de la página 07–08 solo en lo que el motivo señale.", size=8.8, lead=11.8)
+y = P(y, "Las 32 disputas van enviadas el 28-dic-2026 (página 09). Siguiente paso: esperar el "
+         "acuse de Zendesk y la revisión de Minute (el formulario promete respuesta en ≤5 días "
+         "hábiles) y, con el motivo exacto confirmado, ajustar la rutina de las páginas 07–08 "
+         "solo en lo que el motivo señale.", size=8.8, lead=11.8)
 d.footer("Sin datos inventados: todo número proviene del manifiesto, Supabase o de la medición de las hojas")
 d.end()
 
