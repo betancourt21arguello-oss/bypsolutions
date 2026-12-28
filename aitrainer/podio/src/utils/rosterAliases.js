@@ -68,5 +68,12 @@ export function getEmailsAdicionales(nombre) {
   if (n.includes("francis") && n.includes("leo") && n.includes("rodriguez")) {
     return ["stefanycontrerasal@gmail.com", "francisleor@gmail.com", "francisleor@hotmail.com"];
   }
+  if (n.includes("monica") && n.includes("lopez")) {
+    return [
+      "mnicalopezluis@gmail.com",
+      "mnicalopezluis+monica@gmail.com",
+      "mnicaluis@gmail.com",
+    ];
+  }
   return [];
 }

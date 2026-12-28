@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { onRequest as eod } from "../functions/aitrainer/eod/api/[[path]].js";
 import { onRequest as app } from "../functions/aitrainer/app/api/[[path]].js";
 import { calcularPagoPodio } from "../aitrainer/podio/src/utils/podioPayout.js";
+import { getEmailsAdicionales } from "../aitrainer/podio/src/utils/rosterAliases.js";
 
 let passed = 0;
 async function test(name, fn) {
@@ -347,6 +348,13 @@ await test("Pago Podio: ficha base + ficha Tier 2 de la misma persona se cobran 
   // Dos fichas base distintas siguen siendo ambiguas: nunca se inventa un pago.
   const dos = calcularPagoPodio({ ...base, targetEmail: "a@x.com", targetEmails: ["a@x.com", "otra@x.com"] });
   assert.equal(dos.status, "ambiguous");
+});
+
+await test("Podio: los tres correos de Mónica López se reconocen como la misma persona", () => {
+  assert.deepEqual(
+    getEmailsAdicionales("Mónica López").slice().sort(),
+    ["mnicalopezluis+monica@gmail.com", "mnicalopezluis@gmail.com", "mnicaluis@gmail.com"].sort(),
+  );
 });
 
 console.log(`\n${passed} pruebas OK`);
