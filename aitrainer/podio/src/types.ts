@@ -434,33 +434,39 @@ export interface PodioTierMesRow {
 
 /**
  * Una fila de public.podio_semanal vía RPC get_podio_semanal(): la foto
- * SEMANAL ya calculada por el rollup (podio_semanal.js).
+ * SEMANAL calculada por el rollup.
  *
- * Es la fuente correcta para la racha porque la ventana es la real de 8 días
- * (domingo de apertura 20:01 → domingo de cierre 20:00). El frontend antes la
- * re-derivaba en el cliente con 7 días (lunes→domingo) y por eso perdía el
- * domingo de apertura: en la semana 2026-09-27 eso daba 0 verdes de 106
- * personas en vez de 2 (Brandy 23.79→25.64h, Diosmary 12.49→25.11h).
+ * RESPALDO, no fuente principal: el motor calcula las semanas desde las
+ * filas diarias (lun→dom, 7 filas, sin solape — la misma fuente del total
+ * del mes) y solo cae a esta tabla para semanas fuera de la ventana diaria,
+ * validando que la fila venga en la ventana corregida (fecha_inicio en
+ * lunes y ≥7 días registrados). Una fila vieja dom→dom de 8 días se ignora:
+ * contaba dos veces la jornada del sábado 20:01 → domingo 20:00 (cierre de
+ * una semana y fila inicial de la siguiente), porque cada fila diaria YA es
+ * una jornada completa. La verificación de sep-2026 que "justificaba" las
+ * 8 filas comparaba acumulados del portal entre instantes (dom 20:01 →
+ * dom 20:00), no suma de filas etiquetadas por fecha de cierre.
  */
 export interface PodioSemanalRow {
   /** Domingo de CIERRE de la semana ('YYYY-MM-DD'). Clave de la semana. */
   semana: string;
   nombre: string;
-  /** Domingo de apertura (20:01). */
+  /** Lunes: primera fila diaria de la semana (su jornada abre el domingo 20:01). */
   fecha_inicio: string;
   /** Domingo de cierre (20:00). */
   fecha_fin: string;
-  /** Suma de horas_del_dia en la ventana. La que se PAGA y la que da el verde. */
+  /** Suma de horas_del_dia en la ventana lun→dom (7 filas). */
   horas_producidas: number;
-  /** Suma de lo aprobado en los días CON dato de QC. */
+  /** Suma de lo aprobado en la ventana lun→dom (7 filas). Es la que da el verde. */
   horas_aprobadas: number;
   /**
-   * Producción de los días con QC menos lo aprobado, con piso en 0.
-   * `null` = SIN DATO DE QC (no es cero): la UI no debe afirmar que no hay nada
-   * pendiente cuando en realidad el dato no llegó.
+   * Residual sin aprobar de la ventana: producidas − aprobadas, con piso en 0.
+   * OJO: ese residual mezcla horas EN REVISIÓN de QC con horas ya RECHAZADAS;
+   * no se puede afirmar que todo está "esperando QC". La UI lo rotula
+   * "sin aprobar". `null` = SIN DATO (no es cero).
    */
   horas_en_espera_qc: number | null;
-  /** Días calendario que caen en la ventana (8 en una semana completa). */
+  /** Filas diarias que caen en la ventana (7 en una semana completa). */
   dias_registrados: number;
   dias_con_produccion: number;
   dias_con_aprobacion: number;
@@ -488,20 +494,45 @@ export interface PodioSemanalResumenRow {
   agentes_con_qc: number;
 }
 
-/** Rango semanal en el que se evalúa la racha (domingo 20:01 → domingo 20:00). */
+/**
+ * Rango semanal en el que se evalúa la racha (domingo 20:01 → domingo 20:00).
+ *
+ * OJO con la distinción que causó el bug de diciembre 2026:
+ *  - `inicio`/`fin` son los INSTANTES de borde (domingos).
+ *  - Las FILAS de daily_podio de esta semana son `desdeFilas`..`hastaFilas`
+ *    (lunes→domingo, 7 filas). Sumar inicio..fin inclusive son 8 filas y
+ *    duplica la jornada del domingo de cierre.
+ */
 export interface RangoSemana {
   /** 'YYYY-MM-DD' del domingo de apertura (20:01). */
   inicio: string;
   /** 'YYYY-MM-DD' del domingo de cierre (20:00). */
   fin: string;
+  /** Primera fila diaria de la semana: el lunes (= inicio + 1). */
+  desdeFilas: string;
+  /** Última fila diaria de la semana: el domingo de cierre (= fin). */
+  hastaFilas: string;
   cierraMs: number;
   abreMs: number;
 }
 
 /** Una semana ya cerrada, con las horas computadas para la racha. */
 export interface SemanaRacha {
+  /**
+   * Primera fila diaria mostrada de la semana ('YYYY-MM-DD'). En una semana
+   * completa es el LUNES; en un recorte mensual (primera semana del mes) es
+   * el día 1 del mes. Nunca el domingo de apertura: esa fila pertenece a la
+   * semana anterior.
+   */
   inicio: string;
+  /** Última fila mostrada: el domingo de cierre (o el fin del recorte del mes). */
   fin: string;
+  /** true en el recorte de la semana en curso dentro del mes (todavía abierta). */
+  enCurso?: boolean;
+  /** Domingo de cierre de la semana completa a la que pertenece este recorte. */
+  cierreSemana?: string;
+  /** Aprobadas de la semana COMPLETA lun→dom, cuando difiere del recorte. */
+  horasSemanaCompleta?: number | null;
   /**
    * Horas APROBADAS de la semana. Es la que se compara contra la meta de 25h:
    * el agente cumple la meta con las horas que tiene aprobadas (lo que se
@@ -509,12 +540,12 @@ export interface SemanaRacha {
    */
   horas: number;
   /**
-   * Horas PRODUCIDAS de la semana (lo que el agente realmente trabajó, según
-   * el rollup o las horas diarias). Se usa junto con `horas` (aprobadas) para
-   * decidir si la semana cierra en verde: `cumple` es true si cualquiera de
-   * las dos alcanza la meta. El pago sigue yendo sobre `horas` (aprobadas).
+   * Horas PRODUCIDAS del rango mostrado (lo que el agente realmente trabajó,
+   * según el rollup o las horas diarias). Es solo desglose: el verde se
+   * decide ÚNICAMENTE con las aprobadas (`horas` ≥ 25), igual que el pago.
    */
   producidas?: number | null;
+  /** true si la semana (completa) alcanzó ≥25h APROBADAS. */
   cumple: boolean;
   evaluable: boolean;
   /** El cierre se leyó del valor en vivo (aún sin snapshot del lunes). */
@@ -745,31 +776,53 @@ export interface RachaInfo {
   horasMesAprobadas: number | null;
   /** true si el mes tiene filas verificadas contra la RPC. */
   verificado: boolean;
-  /** true si la semana cerraría en verde sumando el QC pendiente. */
+  /** true si la semana cerraría en verde al aprobarse lo que está sin aprobar. */
   cumpleProyectado: boolean;
   /**
-   * true si la racha de la semana en curso se concede SOLO porque el QC se suma:
-   * las horas aprobadas todavía no llegan a la meta. La UI lo muestra con barra
-   * amarilla, porque la racha no está consolidada hasta que QC apruebe.
+   * true si la semana en curso llegaría a 25h APROBADAS cuando se apruebe lo
+   * que hoy está sin aprobar. La UI lo muestra con barra amarilla: el verde
+   * no está consolidado hasta que se apruebe.
    */
   rachaPendienteAprobacion: boolean;
-  /** Suma aprobada + QC de la semana en curso. */
+  /** Suma aprobada + residual sin aprobar de la semana en curso (= producidas). */
   horasSemanaProyectado: number;
 
   // --- Mes / verdes ---
   verdes: number;
   verdesMeta: number;
   semanasCerradas: SemanaRacha[];
+  /** Semanas CERRADAS del mes (recortes mensuales, ver bucketsMes). */
   semanasMes: SemanaRacha[];
+  /**
+   * RECORTES DEL MES ACTIVO, de la más reciente a la más antigua.
+   *
+   * Las semanas lun→dom INTERSECTADAS con el mes calendario [01, fin de mes]:
+   * la primera semana puede empezar el día 1 (recortada) y la última puede
+   * terminar el último día del mes aunque su domingo de cierre ya sea del mes
+   * siguiente (incluye la semana EN CURSO recortada a hoy, con `enCurso`).
+   *
+   * INVARIANTE (exigida por negocio): los recortes PARTICIONAN el mes — cada
+   * día del mes cae en exactamente uno — así que la suma de sus horas
+   * aprobadas es el total aprobado del mes a hoy, y la de producidas es el
+   * total producido del mes a hoy, calculado desde las MISMAS filas diarias.
+   * Es lo que pinta "Rachas pasadas" para que la suma cuadre siempre.
+   */
+  bucketsMes: SemanaRacha[];
+  /** 'YYYY-MM' al que pertenecen los bucketsMes (mes de hoy en Caracas). */
+  mesBuckets: string;
+  /** Semanas cerradas dentro de bucketsMes (denominador de verdes del mes). */
+  semanasCerradasMes: number;
+  /** Suma de aprobadas de bucketsMes: total aprobado del mes a hoy. */
+  horasMesBucketsAprobadas: number;
+  /** Suma de producidas de bucketsMes: total producido del mes a hoy. */
+  horasMesBucketsProducidas: number;
 
   /**
    * HISTORIAL COMPLETO de rachas, de la más reciente a la más antigua.
-   * Incluye la semana en curso al final, para poder pintar la racha "en vivo"
-   * junto con las pasadas sin tener que cruzarlas en la UI.
-   *
-   * Viene de podio_semanal (foto oficial del rollup) y, para las semanas que
-   * aún no están en esa tabla, se completa con las horas diarias. Antes este
-   * dato se calculaba pero ninguna vista lo mostraba.
+   * [0] es la semana EN CURSO (preliminar); el resto son semanas completas
+   * lun→dom ya cerradas. Se calcula desde las filas diarias (fuente única,
+   * la misma del total del mes); podio_semanal solo respalda semanas que las
+   * filas diarias ya no alcanzan.
    */
   historial: SemanaRacha[];
 

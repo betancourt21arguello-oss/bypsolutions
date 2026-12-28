@@ -49,9 +49,9 @@ export const DIAS_HISTORIAL_RACHA = 60;
 /**
  * Semanas cerradas que se piden y se evalúan.
  *
- * 8 (y no 6) porque es lo que cubre `daily_podio` desde el 2026-08-15 con la
- * ventana de 8 días, que es lo que permite pintar el historial de rachas
- * pasadas sin huecos. La RPC trae 8 filas de podio_semanal por persona.
+ * 8 completas lun→dom (56 días): es lo que cubre la ventana de filas diarias
+ * pedida (DIAS_HISTORIAL_DAILY=75) sin huecos al pintar el historial. La RPC
+ * trae 8 filas de podio_semanal por persona como respaldo.
  */
 export const SEMANAS_EVALUADAS = 8;
 /**
@@ -125,6 +125,12 @@ export function fechaLarga(key: string): string {
  * Semana de racha vigente para un instante: domingo 20:01 → domingo 20:00.
  * Si es domingo y aún no son las 20:01, la semana vigente es la que abrió el
  * domingo anterior (y que cierra HOY a las 8:00 pm).
+ *
+ * Las FILAS diarias de esa semana son lunes→domingo (`desdeFilas`..`fin`):
+ * la fila del lunes ya contiene la jornada domingo 20:01 → lunes 20:00, así
+ * que sumar inicio..fin inclusive duplicaría la jornada del domingo de
+ * cierre (bug corregido el 2026-12-28, caso Karegly: +5.3h/+3.6h contadas
+ * dos veces). Quien sume filas debe usar desdeFilas..hastaFilas (7 filas).
  */
 export function ventanaSemana(ahora: Date = new Date()): RangoSemana {
   const p = partesCaracas(ahora);
@@ -136,9 +142,25 @@ export function ventanaSemana(ahora: Date = new Date()): RangoSemana {
   return {
     inicio,
     fin,
+    desdeFilas: sumarDias(inicio, 1),
+    hastaFilas: fin,
     abreMs: Date.parse(`${inicio}T20:01:00-04:00`),
     cierraMs: Date.parse(`${fin}T20:00:00-04:00`),
   };
+}
+
+/**
+ * Domingo de CIERRE de la semana lun→dom que contiene a `key`
+ * (si `key` ya es domingo, él mismo). Es la clave de semana en podio_semanal.
+ */
+export function domingoCierreDe(key: string): string {
+  const dow = dowDe(key); // 0=domingo … 6=sábado
+  return sumarDias(key, (7 - dow) % 7);
+}
+
+/** Lunes (primera fila) de la semana que cierra el domingo `cierre`. */
+export function lunesDeCierre(cierre: string): string {
+  return sumarDias(cierre, -6);
 }
 
 /** Nombre comparable: sin acentos, sin espacios dobles, minúsculas. */

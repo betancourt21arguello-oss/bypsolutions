@@ -170,16 +170,16 @@ export const fetchDailyPodio = async (
 /**
  * Foto SEMANAL por persona desde public.podio_semanal (RPC get_podio_semanal).
  *
- * Es la fuente de verdad de la racha: el rollup ya calculó cada semana con la
- * ventana real de 8 días (domingo 20:01 → domingo 20:00), mientras que el
- * frontend antes la re-derivaba con 7 días (lunes→domingo) y perdía el domingo
- * de apertura. Medido en la semana 2026-09-27: 0 verdes de 106 personas en vez
- * de 2 (Brandy 23.79→25.64h, Diosmary 12.49→25.11h).
+ * Respaldo de la racha: el motor calcula las semanas desde las filas diarias
+ * (lun→dom, 7 filas, sin solape — la misma fuente del total del mes) y solo
+ * cae a esta tabla para semanas que las filas ya no cubren, validando que la
+ * fila venga en la ventana corregida (inicio en lunes). Una fila vieja
+ * dom→dom de 8 días se ignora: contaba dos veces la jornada del domingo.
  *
  * SECURITY DEFINER en la RPC (migración 20240101000056): podio_semanal tiene
  * RLS habilitado sin policies, así que un .from() con la clave anon devolvería
- * 0 filas sin error. Si la RPC no estuviera, se devuelve [] y el motor cae al
- * cálculo diario de 8 días, que da el mismo número.
+ * 0 filas sin error. Si la RPC no estuviera, se devuelve [] y el motor usa
+ * solo el cálculo diario, que es la vía normal.
  *
  * OJO con el formato: devuelve UN jsonb (un array dentro de una fila), no un
  * table, porque PostgREST corta las respuestas en 1000 filas y 149 personas ×
@@ -706,7 +706,7 @@ function unwrapEodSnapshot(data: unknown): EodSnapshot | null {
  * Horas EoD por dia en un rango arbitrario (RPC get_podio_eod_semana).
  *
  * La RPC ya es genérica: el nombre histórico `_semana` viene de su primer uso
- * (la rejilla de 8 días), pero acepta cualquier `p_desde`/`p_hasta`. El libro
+ * (la rejilla semanal), pero acepta cualquier `p_desde`/`p_hasta`. El libro
  * mayor del mes la reutiliza con el rango mensual para no crear otra fuente de
  * verdad. Devuelve [] si la RPC no existe o falla.
  */

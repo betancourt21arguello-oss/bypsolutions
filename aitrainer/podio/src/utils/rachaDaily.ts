@@ -20,6 +20,8 @@ import {
   partesCaracas,
   sumarDias,
   ventanaSemana,
+  domingoCierreDe,
+  lunesDeCierre,
   META_DIARIA_HORAS,
   META_SEMANAL_HORAS,
   SEMANAS_EVALUADAS,
@@ -57,8 +59,10 @@ import {
  * ============================================================================
  */
 
-/** Filas pedidas a get_podio_daily. 60 días alcanza para 6 semanas + margen. */
-export const DIAS_HISTORIAL_DAILY = 60;
+/** Filas pedidas a get_podio_daily. 75 días: las 8 semanas cerradas lun→dom
+ * más la en curso pueden necesitar ~63 días desde el lunes más antiguo;
+ * con 60 el borde quedaba corto al principio de mes. */
+export const DIAS_HISTORIAL_DAILY = 75;
 
 /** Un día del agente, ya normalizado a número. */
 interface DiaDaily {
@@ -113,6 +117,13 @@ const num = (v: unknown): number => {
 
 /** 'YYYY-MM' de una clave de fecha. */
 const mesDe = (key: string): string => key.slice(0, 7);
+
+/** Último día del mes 'YYYY-MM' como clave 'YYYY-MM-DD'. */
+const ultimoDiaMesLocal = (mes: string): string => {
+  const [y, m] = mes.split("-").map(Number);
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate(); // mes (1-based) + día 0 = fin de mes
+  return `${mes}-${String(total).padStart(2, "0")}`;
+};
 
 /**
  * Nombre comparable entre las dos fuentes. Se re-exporta porque el cruce
@@ -228,8 +239,8 @@ export function indexarDaily(filas: PodioDiaRow[]): Map<string, SerieDaily> {
  * Una semana ya CERRADA de podio_semanal, indexada por nombre de agente.
  *
  * La clave es el domingo de CIERRE: es la PK de la tabla y lo que la UI usa
- * para pintar la racha. Se guardan también `fecha_inicio`/`fecha_fin` tal como
- * las escribió el rollup, para no volver a derivar la ventana de 8 días.
+ * para pintar la racha. `fechaInicio` debe ser el LUNES (primera fila de la
+ * semana lun→dom); el frontend valida ese inicio antes de usar la fila.
  */
 interface SemanaCerrada {
   semana: string;
@@ -240,6 +251,7 @@ interface SemanaCerrada {
   /** `null` = sin dato de QC, que NO es lo mismo que cero. */
   qc: number | null;
   diasConProduccion: number;
+  diasRegistrados: number;
   mejorDia: number | null;
   mejorFecha: string | null;
 }
@@ -280,6 +292,7 @@ export function indexarSemanal(
       aprobadas: num(fila.horas_aprobadas),
       qc: fila.horas_en_espera_qc == null ? null : num(fila.horas_en_espera_qc),
       diasConProduccion: num(fila.dias_con_produccion),
+      diasRegistrados: num(fila.dias_registrados),
       mejorDia: fila.mejor_dia == null ? null : num(fila.mejor_dia),
       mejorFecha: fila.mejor_fecha ? String(fila.mejor_fecha).slice(0, 10) : null,
     });
@@ -313,7 +326,10 @@ export function _filaDesdeTabla(
     fin: fila.fechaFin,
     horas: fila.aprobadas,
     producidas: fila.producidas,
-    cumple: Math.max(fila.aprobadas, fila.producidas) >= META_SEMANAL_HORAS,
+    // El verde se decide SOLO con aprobadas, igual que el pago. Antes aquí
+    // mandaba max(aprobadas, producidas) y una semana podía salir verde en
+    // el historial y roja en la semana en curso con los mismos números.
+    cumple: fila.aprobadas >= META_SEMANAL_HORAS,
     evaluable: true,
     preliminar: false,
     porDeltas: false,
@@ -324,6 +340,8 @@ export function _filaDesdeTabla(
     horasAprobadas: fila.aprobadas,
     qc: fila.qc,
     diasConProduccion: fila.diasConProduccion,
+    cierreSemana: fila.semana,
+    horasSemanaCompleta: fila.aprobadas,
     mejorDia: fila.mejorDia,
     mejorFecha: fila.mejorFecha,
   };
@@ -356,21 +374,21 @@ export function indexarMes(filas: PodioMesRow[]): Map<string, PodioMesRow> {
  * aprobadas son lo que el agente termina cobrando. Cuando un día no está
  * verificado (`aprobadas === null`) se usa la producción como mejor estimación.
  *
- * `qc` NO se suma: en_espera_qc es el SALDO pendiente de aprobación, y el mismo
- * saldo se repite en días consecutivos (Brandy: 11.7 el 25 y el 26). Sumarlo
- * contaría esas horas dos veces. Se devuelve el último valor > 0 de la ventana,
- * que es el saldo vigente. Bug real, detectado al contrastar con producción.
+ * El residual SIN APROBAR de la ventana no se calcula sumando `qc_efectivo`
+ * por día: en las filas no verificadas ese valor es un SALDO que se repite
+ * entre días (Brandy: 11.7 el 25 y el 26) y sumarlo contaría dos veces. Se
+ * deriva como identidad de la ventana: producidas − aprobadas (mezcla en
+ * revisión de QC y rechazadas; la UI lo rotula "sin aprobar").
  */
 function sumarVentana(
   serie: SerieDaily | undefined,
   desde: string,
   hasta: string,
   incluirT2 = false
-): { horas: number; aprobadas: number; qc: number } | null {
+): { horas: number; aprobadas: number } | null {
   if (!serie) return null;
   let horas = 0;
   let aprobadas = 0;
-  let qc = 0;
   const total = diasEntre(desde, hasta) + 1;
   for (let i = 0; i < total; i++) {
     const dia = serie.porFecha.get(sumarDias(desde, i));
@@ -388,9 +406,8 @@ function sumarVentana(
         ? dia.t1AprobadasVerificadas
         : Math.max(0, dia.t1Horas - dia.t1Qc);
     aprobadas += t1 + (incluirT2 && dia.t2Filas > 0 ? dia.t2Aprobadas : 0);
-    if (dia.qc > 0) qc = dia.qc; // último saldo, no suma
   }
-  return { horas, aprobadas, qc };
+  return { horas, aprobadas };
 }
 
 /**
@@ -410,18 +427,20 @@ function medirSemana(
   fin: string,
   hoy: string,
   incluirT2 = false
-): { horas: number; aprobadas: number; qc: number; evaluable: boolean; esDelMes: boolean } {
+): { horas: number; aprobadas: number; evaluable: boolean; esDelMes: boolean } {
   const esDelMes = mesDe(fin) === mesDe(hoy);
-  const completa = sumarVentana(serie, inicio, fin, incluirT2);
-  if (completa) return { ...completa, evaluable: true, esDelMes };
-
-  // La semana en curso tiene días futuros que todavía no existen. Se mide solo
-  // hasta hoy; si tampoco hay datos de los días que YA pasaron, no es evaluable.
-  if (fin > hoy) {
-    const hastaHoy = sumarVentana(serie, inicio, hoy, incluirT2);
-    if (hastaHoy) return { ...hastaHoy, evaluable: true, esDelMes };
+  // `inicio`/`fin` son FILAS diarias (lunes→domingo). Si el rango llega más
+  // allá de hoy (semana en curso), se mide solo hasta hoy: el resto son días
+  // futuros que todavía no existen como fila.
+  const hasta = fin > hoy ? hoy : fin;
+  if (hasta < inicio) {
+    // Hoy todavía cae antes de la primera fila (domingo ≥20:01: la semana
+    // nueva abre hoy 20:01 pero su primera fila es el lunes, mañana).
+    return { horas: 0, aprobadas: 0, evaluable: true, esDelMes };
   }
-  return { horas: 0, aprobadas: 0, qc: 0, evaluable: false, esDelMes };
+  const completa = sumarVentana(serie, inicio, hasta, incluirT2);
+  if (completa) return { ...completa, evaluable: true, esDelMes };
+  return { horas: 0, aprobadas: 0, evaluable: false, esDelMes };
 }
 
 /**
@@ -489,20 +508,20 @@ export function computeRachaDaily(
   const semana = ventanaSemana(ahora);
   const hoy = claveCaracas(ahora);
   const horaLocal = partesCaracas(ahora).hh;
+  const HORA_CIERRE_LOCAL = 20; // la jornada del día cierra a las 20:00 Caracas
 
-  // LA SEMANA VA DE DOMINGO A DOMINGO: 8 DÍAS, no 7.
+  // LA SEMANA COMO INSTANTES va domingo 20:01 → domingo 20:00 (7×24h), pero
+  // como FILAS diarias son LUNES→DOMINGO (7 filas, sin solape).
   //
-  // `ventanaSemana` ya devuelve el domingo de apertura (20:01) y el de cierre
-  // (20:00). Antes esta función hacía `semana.inicio + 1` y arrancaba en LUNES,
-  // lo que descartaba el domingo de apertura. Ese día cuenta en DOS semanas
-  // (cierra una y abre la siguiente) y es lo que hace cuadrar los totales con
-  // el portal: ventana dom→dom 5 de 5 coinciden, lun→dom 1 de 5.
-  //
-  // Consecuencia medida (semana 2026-09-27): se perdían 1.85h de Brandy y
-  // 12.6h de Diosmary, y la semana cerraba con 0 verdes de 106 personas en vez
-  // de 2. Como la tarifa depende del verde, eso era dinero.
-  const semanaInicio = semana.inicio;
-  const semanaFin = semana.fin;
+  // Cada fila de daily_podio ya es una jornada completa: la del lunes cubre
+  // domingo 20:01 → lunes 20:00. Sumar las 8 filas domingo→domingo contaba
+  // DOS veces la jornada sábado 20:01 → domingo 20:00 (cierre de una semana
+  // y fila inicial de la siguiente) y la suma de semanas jamás cuadraba con
+  // el mes (caso Karegly, dic-2026: +5.3h y +3.6h duplicadas). La verificación
+  // de sep-2026 que "justificaba" las 8 filas comparaba acumulados del portal
+  // entre instantes, no suma de filas etiquetadas por fecha de cierre.
+  const semanaInicio = semana.desdeFilas; // lunes: primera fila de la semana
+  const semanaFin = semana.fin; // domingo de cierre: última fila
   // Todas las fuentes externas aprobadas (equipo_tier2_daily, equipo_ttai,
   // equipo_fieldmotion) ya llegan atribuidas al nombre canónico del miembro en
   // App.tsx; se suman para todos los tiers (0, 1 y 2) sin mezclarlas en t1*.
@@ -527,44 +546,58 @@ export function computeRachaDaily(
   // `horasSemanaAprobadas` vale lo mismo y se muestra para el desglose.
   const horasSemana = actual.aprobadas;
   const horasSemanaAprobadas = actual.aprobadas;
-  const qcSemana = actual.qc;
+  // Residual sin aprobar de la semana en curso (producidas − aprobadas):
+  // mezcla lo que sigue en revisión de QC con lo ya rechazado.
+  const qcSemana = Math.max(0, actual.horas - actual.aprobadas);
 
   // --- Semanas cerradas (cadena de racha) -----------------------------------
-  // FUENTE DE VERDAD: podio_semanal. El rollup ya calculó cada semana cerrada
-  // con la ventana de 8 días y con la suma correcta de QC, así que se usa su
-  // fila tal cual.
+  // FUENTE ÚNICA: las filas diarias de daily_podio — las mismas que suma
+  // get_podio_mes para el total del mes. Así la suma de las semanas cuadra
+  // con el mes por construcción (invariante exigida: la suma de "Rachas
+  // pasadas" nunca puede diferir del total del mes).
   //
-  // Solo si una semana NO está en la tabla (el rollup todavía no la escribió, o
-  // la RPC no se pudo leer) se reconstruye con las horas diarias, sobre la
-  // MISMA ventana de 8 días. Ese respaldo existe porque daily_podio arranca el
-  // 2026-08-15 y la tabla solo tiene semanas desde el 2026-08-16.
+  // podio_semanal queda como RESPALDO solo para semanas que las filas
+  // diarias ya no cubren (fuera de la ventana pedida), y solo si la fila
+  // viene en la ventana corregida: fecha_inicio = lunes y 7 días registrados.
+  // Una fila vieja dom→dom (rollup anterior) se ignora y se recalcula.
+  const primeraFechaSerie =
+    serie && serie.dias.length > 0 ? serie.dias[0].fecha : null;
   const semanasCerradas: RachaInfo["semanasCerradas"] = [];
   for (let i = 1; i <= SEMANAS_EVALUADAS; i++) {
-    // 8 días de ventana, 7 de paso: las semanas consecutivas se solapan en el
-    // domingo, igual que en podio_semanal.
-    const inicio = sumarDias(semanaInicio, -7 * i);
-    const fin = sumarDias(inicio, 7);
+    const fin = sumarDias(semanaFin, -7 * i); // domingo de cierre
+    const inicio = lunesDeCierre(fin); // lunes: primera fila (sin solape)
     const claveSemana = fin; // la tabla indexa por domingo de CIERRE
 
+    const cubreDaily = !!primeraFechaSerie && primeraFechaSerie <= inicio;
+    if (cubreDaily) {
+      const m = medirSemana(serie, inicio, fin, hoy, incluirT2);
+      semanasCerradas.push({
+        inicio,
+        fin,
+        horas: m.aprobadas,
+        producidas: m.horas,
+        cumple: m.evaluable && m.aprobadas >= META_SEMANAL_HORAS,
+        evaluable: m.evaluable,
+        preliminar: false,
+        porDeltas: false,
+        esDelMes: mesDe(fin) === mesDe(hoy),
+        desdeTabla: false,
+        horasAprobadas: m.evaluable ? m.aprobadas : null,
+        qc: m.evaluable ? Math.max(0, m.horas - m.aprobadas) : null,
+        cierreSemana: fin,
+        horasSemanaCompleta: m.evaluable ? m.aprobadas : null,
+      });
+      continue;
+    }
+
     const oficial = semanal?.porSemana.get(claveSemana);
-    if (oficial) {
-      let producidas = oficial.producidas;
-      // Si la tabla oficial no llega a la meta en producidas, verificar con
-      // daily_podio por si el rollup no capturó toda la producción (export
-      // incompleto). Así una semana con ≥25h en daily_podio cuenta como verde
-      // aunque horas_producidas en podio_semanal venga baja o a cero.
-      if (producidas < META_SEMANAL_HORAS) {
-        const m = medirSemana(serie, inicio, fin, hoy, incluirT2);
-        if (m.evaluable && m.horas > producidas) {
-          producidas = m.horas;
-        }
-      }
+    if (oficial && oficial.fechaInicio === inicio && oficial.diasRegistrados >= 7) {
       semanasCerradas.push({
         inicio: oficial.fechaInicio,
         fin: oficial.fechaFin,
         horas: oficial.aprobadas,
-        producidas,
-        cumple: Math.max(oficial.aprobadas, producidas) >= META_SEMANAL_HORAS,
+        producidas: oficial.producidas,
+        cumple: oficial.aprobadas >= META_SEMANAL_HORAS,
         evaluable: true,
         preliminar: false,
         porDeltas: false,
@@ -575,24 +608,31 @@ export function computeRachaDaily(
         diasConProduccion: oficial.diasConProduccion,
         mejorDia: oficial.mejorDia,
         mejorFecha: oficial.mejorFecha,
+        cierreSemana: fin,
+        horasSemanaCompleta: oficial.aprobadas,
       });
       continue;
     }
 
-    const m = medirSemana(serie, inicio, fin, hoy, incluirT2);
+    // Sin cobertura diaria completa ni fila válida de la tabla: la semana no
+    // es evaluable. Ocurre antes del ingreso del agente (sus primeras filas
+    // son posteriores) y fuera de la ventana de filas pedida: no castiga la
+    // racha ni infla el denominador con semanas en 0 previas al ingreso.
     semanasCerradas.push({
       inicio,
       fin,
-      horas: m.aprobadas,
-      producidas: m.horas,
-      cumple: m.evaluable && Math.max(m.aprobadas, m.horas) >= META_SEMANAL_HORAS,
-      evaluable: m.evaluable,
+      horas: 0,
+      producidas: 0,
+      cumple: false,
+      evaluable: false,
       preliminar: false,
       porDeltas: false,
-      esDelMes: m.esDelMes,
+      esDelMes: mesDe(fin) === mesDe(hoy),
       desdeTabla: false,
-      horasAprobadas: m.evaluable ? m.aprobadas : null,
-      qc: m.evaluable ? m.qc : null,
+      horasAprobadas: null,
+      qc: null,
+      cierreSemana: fin,
+      horasSemanaCompleta: null,
     });
   }
 
@@ -604,11 +644,10 @@ export function computeRachaDaily(
   const historialSuficiente = semanasCerradas.some((s) => s.evaluable);
   const enRacha = semanasEnRacha >= 1;
 
-  // --- Rejilla de 8 días de la semana en curso ------------------------------
-  // Son 8 porque la ventana va de domingo a domingo: el día de apertura y el de
-  // cierre son el mismo calendario. Antes eran 7 (lunes→domingo) y la rejilla no
-  // cuadraba con el contador de `RangoSemana`, que ya usaba la ventana real.
-  const DIAS_VENTANA = 8;
+  // --- Rejilla de 7 días de la semana en curso ------------------------------
+  // Lunes→domingo: las 7 filas diarias de la semana. El domingo de apertura
+  // no se pinta aquí porque su fila pertenece a la semana que cierra ese día.
+  const DIAS_VENTANA = 7;
   const dias: DiaRacha[] = [];
   for (let i = 0; i < DIAS_VENTANA; i++) {
     const fecha = sumarDias(semanaInicio, i);
@@ -643,27 +682,110 @@ export function computeRachaDaily(
   const horasHoy = dias.find((d) => d.esHoy)?.horas ?? 0;
 
   // --- Ritmo ---------------------------------------------------------------
-  // Todo sobre la ventana de 8 días. `diasTranscurridos` se topa en 8 (no en 7)
-  // para que el promedio diario no se infle artificialmente el primer día.
+  // Todo sobre las 7 jornadas lun→dom. La jornada "actual" es la fila de hoy;
+  // el domingo después de las 20:01 ya corren la semana nueva y la jornada en
+  // curso es la del lunes (su fila se etiqueta mañana).
+  const jornadaActual = hoy < semanaInicio ? semanaInicio : hoy;
   const diasTranscurridos = Math.max(
     1,
-    Math.min(DIAS_VENTANA, diasEntre(semanaInicio, hoy) + 1)
+    Math.min(DIAS_VENTANA, diasEntre(semanaInicio, jornadaActual) + 1)
   );
-  const diasRestantes = Math.max(0, diasEntre(hoy, semanaFin));
+  const terminoHoy =
+    hoy >= semanaInicio && hoy <= semanaFin && horaLocal >= HORA_CIERRE_LOCAL;
+  const diasRestantes = Math.max(
+    0,
+    diasEntre(jornadaActual, semanaFin) + 1 - (terminoHoy ? 1 : 0)
+  );
   const faltanSemana = Math.max(0, META_SEMANAL_HORAS - horasSemana);
-  const quedaHoy = horaLocal < 20 ? 1 : 0;
-  const diasUtiles = Math.max(1, diasRestantes + quedaHoy);
+  const diasUtiles = Math.max(1, diasRestantes);
   const ritmoNecesario = faltanSemana > 0 ? faltanSemana / diasUtiles : 0;
   const promedioDiario = horasSemana / diasTranscurridos;
   const objetivoHoy =
     faltanSemana > 0 ? Math.min(faltanSemana, Math.max(META_DIARIA_HORAS, ritmoNecesario)) : 0;
 
-  // --- Verdes del mes ------------------------------------------------------
-  // Cuentan las semanas cerradas cuyo DOMINGO DE CIERRE cae en el mes actual.
-  // `esDelMes` ya se calcula así (incluso para las filas de la tabla), así que
-  // la semana que cierra el 27/09 suma para septiembre y no para octubre.
-  const semanasMes = semanasCerradas.filter((s) => s.esDelMes && s.evaluable);
-  const verdes = Math.min(VERDES_META_MES, semanasMes.filter((s) => s.cumple).length);
+  // --- Recortes del mes: la SUMA DE LAS SEMANAS ES EL TOTAL DEL MES ---------
+  // Se intersectan las semanas lun→dom con el mes calendario [01, fin de mes].
+  // Cada día del mes cae en EXACTAMENTE un recorte (la primera semana puede
+  // venir recortada desde el día 1 y la última puede seguir abierta hacia el
+  // mes siguiente, incluida aquí solo hasta hoy). Por construcción:
+  //
+  //   suma(bucketsMes.aprobadas)  = total aprobado del mes a hoy
+  //   suma(bucketsMes.producidas) = total producido del mes a hoy
+  //
+  // calculado desde las MISMAS filas diarias que usa get_podio_mes. Esta es
+  // la invariante que "Rachas pasadas" debe cumplir siempre: antes las
+  // semanas dom→dom de 8 días se solapaban y además la semana en curso
+  // quedaba fuera, así que la suma jamás daba el total del mes.
+  //
+  // El VERDE de un recorte cerrado se evalúa sobre su semana COMPLETA
+  // lun→dom (para el primer recorte eso incluye el lunes del mes anterior,
+  // que es como se venía contando la semana que cierra en el mes); las
+  // horas mostradas y sumadas son las del recorte dentro del mes.
+  const mesHoy = mesDe(hoy);
+  const mesInicio = `${mesHoy}-01`;
+  const mesFin = ultimoDiaMesLocal(mesHoy);
+  const bucketsAsc: SemanaRacha[] = [];
+  if (serie && serie.dias.length > 0) {
+    let cierre = domingoCierreDe(mesInicio);
+    while (lunesDeCierre(cierre) <= mesFin) {
+      const lunes = lunesDeCierre(cierre);
+      const bInicio = lunes > mesInicio ? lunes : mesInicio;
+      const bFin = cierre < mesFin ? cierre : mesFin;
+      if (bInicio <= hoy) {
+        const hastaBucket = bFin < hoy ? bFin : hoy;
+        const m = medirSemana(serie, bInicio, hastaBucket, hoy, incluirT2);
+        const cerrada = cierre <= hoy;
+        let completaAprobadas: number | null = null;
+        if (cerrada || bInicio !== lunes) {
+          const mc = medirSemana(serie, lunes, cierre, hoy, incluirT2);
+          completaAprobadas = mc.evaluable ? mc.aprobadas : null;
+        }
+        const evaluableBucket =
+          m.evaluable && !(primeraFechaSerie && bInicio < primeraFechaSerie);
+        bucketsAsc.push({
+          inicio: bInicio,
+          fin: cerrada ? bFin : hastaBucket,
+          horas: m.aprobadas,
+          producidas: m.horas,
+          cumple:
+            cerrada &&
+            evaluableBucket &&
+            (completaAprobadas ?? m.aprobadas) >= META_SEMANAL_HORAS,
+          evaluable: evaluableBucket,
+          preliminar: !cerrada,
+          porDeltas: false,
+          esDelMes: true,
+          desdeTabla: false,
+          horasAprobadas: evaluableBucket ? m.aprobadas : null,
+          qc: evaluableBucket ? Math.max(0, m.horas - m.aprobadas) : null,
+          enCurso: !cerrada,
+          cierreSemana: cierre,
+          horasSemanaCompleta: completaAprobadas,
+        });
+      }
+      cierre = sumarDias(cierre, 7);
+    }
+  }
+  // De la más reciente a la más antigua, como el historial.
+  const bucketsMes: SemanaRacha[] = [...bucketsAsc].reverse();
+  // Sin filas diarias no hay recortes derivables: se respalda con las semanas
+  // completas que cierran en el mes (mismo comportamiento histórico).
+  const bucketsFinales: SemanaRacha[] =
+    bucketsMes.length > 0
+      ? bucketsMes
+      : semanasCerradas.filter((w) => w.esDelMes && w.evaluable);
+  const cerradosFinales = bucketsFinales.filter((b) => !b.enCurso && b.evaluable);
+  const semanasMes = cerradosFinales;
+  const semanasCerradasMes = cerradosFinales.length;
+  const verdes = Math.min(
+    VERDES_META_MES,
+    cerradosFinales.filter((b) => b.cumple).length
+  );
+  const horasMesBucketsAprobadas = bucketsFinales.reduce((acc, b) => acc + b.horas, 0);
+  const horasMesBucketsProducidas = bucketsFinales.reduce(
+    (acc, b) => acc + (b.producidas ?? 0),
+    0
+  );
 
   // --- QC ------------------------------------------------------------------
   const qcUltima = (serie?.dias || [])
@@ -712,19 +834,14 @@ export function computeRachaDaily(
         }
       : null;
 
-  // --- Semana en curso: producción + QC ------------------------------------
-  // La meta se cumple con lo PRODUCIDO (arriba). Sumar el QC solo cambia el
-  // número cuando la producción va justa, y en ese caso lo que queda por
-  // aprobar es exactamente lo que impide que el agente lo cobre, así que se
-  // mantiene visible en `horasSemanaAprobadas` y en el bloque ámbar de la UI.
-  // Con la racha medida sobre horas APROBADAS, alcanzar 25h aprobadas ya es
-  // verde consolidado: no existe el estado "pendiente de QC" para la racha.
-  // `cumpleProyectado` indica que la semana aún no llega a 25h aprobadas pero
-  // el QC pendiente la llevaría al verde.
+  // --- Semana en curso: lo que falta por aprobar ----------------------------
+  // La meta se cumple con las horas APROBADAS (arriba). `cumpleProyectado`
+  // indica que la semana aún no llega a 25h aprobadas pero llegaría si se
+  // aprueba el residual sin aprobar (producidas − aprobadas) de la semana.
   const cumpleProyectado =
     horasSemana < META_SEMANAL_HORAS &&
     horasSemana + qcSemana >= META_SEMANAL_HORAS;
-  const rachaPendienteAprobacion = false;
+  const rachaPendienteAprobacion = cumpleProyectado;
 
   const estadoSemana: RachaInfo["estadoSemana"] = enRacha || cumpleProyectado
     ? "racha"
@@ -751,6 +868,10 @@ export function computeRachaDaily(
       desdeTabla: false,
       horasAprobadas: horasSemanaAprobadas,
       qc: qcSemana,
+      producidas: actual.horas,
+      enCurso: true,
+      cierreSemana: semanaFin,
+      horasSemanaCompleta: null,
     },
     ...semanasCerradas,
   ];
@@ -813,6 +934,11 @@ export function computeRachaDaily(
     verdesMeta: VERDES_META_MES,
     semanasCerradas,
     semanasMes,
+    bucketsMes: bucketsFinales,
+    mesBuckets: mesHoy,
+    semanasCerradasMes,
+    horasMesBucketsAprobadas,
+    horasMesBucketsProducidas,
     historial,
     mejorRacha,
     totalVerdes,
@@ -978,7 +1104,7 @@ export function construirDiasMesMap(
   return salida;
 }
 
-/** Frase corta y accionable, ahora con el desglose de QC. */
+/** Frase corta y accionable, con el residual sin aprobar de la semana. */
 export function fraseRacha(
   racha: RachaInfo | null | undefined,
   tier: MemberTier = 1
@@ -988,16 +1114,18 @@ export function fraseRacha(
     return "Racha en evaluación: se activa al cerrar la primera semana con 25h.";
   }
 
-  // El QC se anuncia siempre que haya horas pendientes. Si el dato está viejo
-  // se dice hasta cuándo llegó, para que el 0 no parezca "no trabajaste".
+  // El residual sin aprobar se anuncia siempre que exista. Si el dato está
+  // viejo se dice hasta cuándo llegó, para que el 0 no parezca "no trabajaste".
+  // OJO: "sin aprobar" mezcla lo que sigue en revisión de QC con lo ya
+  // rechazado; no se afirma que todo esté esperando aprobación.
   const qc = racha.qc.horasSemana;
   let sufijoQc = "";
   if (qc > 0) {
     sufijoQc = racha.qc.desactualizado
-      ? ` Tienes ${qc.toFixed(1)}h en QC; el último reporte es del ${racha.qc.ultimaFecha}.`
-      : ` Tienes ${qc.toFixed(1)}h esperando aprobación de QC.`;
+      ? ` Tienes ${qc.toFixed(1)}h producidas sin aprobar; el último reporte es del ${racha.qc.ultimaFecha}.`
+      : ` Tienes ${qc.toFixed(1)}h producidas sin aprobar (en revisión o rechazadas).`;
   } else if (racha.qc.desactualizado) {
-    sufijoQc = ` El QC se actualizó por última vez el ${racha.qc.ultimaFecha}.`;
+    sufijoQc = ` El último reporte de QC es del ${racha.qc.ultimaFecha}.`;
   }
 
   // Cuando el mes está verificado contra la RPC de EmpowerLink se puede
@@ -1015,18 +1143,6 @@ export function fraseRacha(
       `${racha.horasRechazadas.toFixed(1)}h rechazadas.`;
   }
 
-  // La racha de la semana en curso se concede sumando el QC pendiente. Se dice
-  // explicitamente que esta pendiente de aprobacion, para que nadie confunda
-  // este verde con uno ya consolidado.
-  if (racha.rachaPendienteAprobacion) {
-    return (
-      `Racha en curso: ${racha.horasSemana.toFixed(1)}h aprobadas + ` +
-      `${racha.qc.horasSemana.toFixed(1)}h en QC = ` +
-      `${(racha.horasSemana + racha.qc.horasSemana).toFixed(1)}h. ` +
-      `Ya alcanzas las 25h, pero ${(racha.horasSemanaAprobadas ?? 0).toFixed(1)}h siguen sin aprobar: ` +
-      `se confirman cuando QC las valide.${sufijoQc}`
-    );
-  }
   if (racha.enRacha) {
     const semanas = `${racha.semanasEnRacha} semana${racha.semanasEnRacha === 1 ? "" : "s"}`;
     // La racha NO sube la tarifa: es reconocimiento visual. El premium depende
@@ -1038,13 +1154,21 @@ export function fraseRacha(
     return `Racha activa (${semanas} verde${racha.semanasEnRacha === 1 ? "" : "s"}). Mantén 25h semanales; la racha pinta la semana en verde y suma al mes, y ${tarifa}.${sufijoQc}`;
   }
   if (racha.faltanSemana <= 0) {
-    return `Sumaste 25h esta semana: cierra verde el domingo a las 8:00 pm.${sufijoQc}`;
+    return `Sumaste 25h aprobadas esta semana: cierra verde el domingo a las 8:00 pm.${sufijoQc}`;
   }
-  // El caso que motivó el cambio: con 25h inalcanzables y QC invisible, el
-  // tablero era 100% rojo sin explicación. Ahora se nombra la causa real: no
-  // es que falte producción, es que parte de la que hubo está sin aprobar.
+  // La semana todavía no llega a 25h aprobadas, pero el residual sin aprobar
+  // la llevaría: no es falta de trabajo, es aprobación pendiente. Se dice
+  // explícitamente para no confundirlo con un verde ya consolidado.
+  if (racha.rachaPendienteAprobacion) {
+    return (
+      `Te faltan ${racha.faltanSemana.toFixed(1)}h aprobadas para las 25h ` +
+      `(llevas ${racha.horasSemana.toFixed(1)}h), pero tienes ` +
+      `${racha.qc.horasSemana.toFixed(1)}h producidas sin aprobar: si se ` +
+      `aprueban, la semana cierra en verde.${sufijoQc}`
+    );
+  }
   if (racha.cumpleProyectado) {
-    return `Sin racha: te faltan ${racha.faltanSemana.toFixed(1)}h aprobadas, pero con tu QC pendiente la semana cerraría en verde.${sufijoQc}`;
+    return `Sin racha: te faltan ${racha.faltanSemana.toFixed(1)}h aprobadas, pero con lo que tienes sin aprobar la semana cerraría en verde.${sufijoQc}`;
   }
   const tarifaSinRacha =
     tier === 2
