@@ -1,6 +1,7 @@
 import { EquipoMember, Recruit, ReferralStat } from "../types";
 import { getHorasMes } from "./horas";
 import { normalizarNombre } from "./racha";
+import { vincularReferido } from "./referidoMatch.js";
 
 /** Umbral mensual para que un referido genere comisión. */
 export const UMBRAL_REFERIDO_HORAS = 51;
@@ -19,6 +20,13 @@ export function coincideReferidor(referidor: string, agente: string): boolean {
   const agt = normalizarNombre(agente);
   return Boolean(ref && agt && ref === agt);
 }
+
+/**
+ * Vinculación de un referido con su ficha de roster. Regla UNITARIA (re-export
+ * del helper que también usa la nómina): recruit_id > nombre exacto > email >
+ * conjunto de tokens único. Ver utils/referidoMatch.js para la documentación.
+ */
+export { vincularReferido };
 
 export function computeReferralStats(
   recruits: Recruit[],
@@ -45,13 +53,9 @@ export function computeReferralStats(
     const referrer = idToRecruit.get(referrerId);
     if (!referrer) return;
 
-    // Solo se vincula por nombre canónico exacto o por alias explícito guardado
-    // en linked_equipo_nombre. Nunca se deducen identidades por nombre parecido.
-    const recruitNameNorm = normalizarNombre(recruit.full_name);
-    const miembroVinculado =
-      memberMap.get(recruitNameNorm) ??
-      memberMap.get(normalizarNombre(recruit.linked_equipo_nombre ?? "")) ??
-      null;
+    // Vinculación robusta (recruit_id > nombre exacto > email > tokenset
+    // único). Sin match, el referido cuenta en el total pero con 0h.
+    const miembroVinculado = vincularReferido(recruit, members);
     const horasMes = getHorasMes(miembroVinculado);
     const califica = horasMes >= UMBRAL_REFERIDO_HORAS;
 

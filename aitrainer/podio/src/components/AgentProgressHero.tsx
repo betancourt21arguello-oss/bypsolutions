@@ -293,7 +293,7 @@ export default function AgentProgressHero({
           )}
         </div>
 
-        {/* Progreso 0 → 25h, con el desglose aprobado / en QC */}
+        {/* Progreso 0 → 25h, con el desglose aprobado / sin aprobar */}
         <div className="mt-3">
           <div className="flex justify-between text-[10px] font-mono font-bold text-slate-500 mb-1">
             {/* La meta de 25h se mide sobre lo APROBADO: el agente cumple con las
@@ -339,7 +339,7 @@ export default function AgentProgressHero({
                   : "h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-green-500"
               }
             />
-            {/* Tramo ámbar: lo que ya está en QC y contaría si se aprueba. Se
+            {/* Tramo ámbar: lo que está sin aprobar y contaría si se aprueba. Se
                 apila sobre la barra aprobada para que se vea lo cerca que está
                 la meta SIN mentir sobre lo ya aprobado. */}
             {qcSemana > 0 && (
@@ -349,7 +349,7 @@ export default function AgentProgressHero({
                 transition={{ duration: 1.1, ease: "easeOut" }}
                 className="absolute inset-y-0 left-0 top-0 bg-amber-300/70 border-l-2 border-amber-500"
                 style={{ left: `${racha?.pctSemana ?? 0}%` }}
-                title={`${qcSemana.toFixed(1)}h esperando aprobación de QC`}
+                title={`${qcSemana.toFixed(1)}h producidas sin aprobar (en revisión o rechazadas)`}
               />
             )}
           </div>
@@ -360,36 +360,28 @@ export default function AgentProgressHero({
               es justo lo que el agente necesita saber. */}
           {pendiente && (
             <p className="mt-1.5 text-[9.5px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1 leading-snug">
-              Ya produjiste{" "}
+              Te faltan{" "}
               <span className="font-mono font-black">
-                {(racha?.horasSemana ?? 0).toFixed(1)}h
-              </span>
-              , así que la semana cuenta. Te faltan{" "}
-              <span className="font-mono font-black">
-                {((racha?.horasSemanaAprobadas ?? 0) < 25
-                  ? 25 - (racha?.horasSemanaAprobadas ?? 0)
-                  : 0
-                ).toFixed(1)}
-                h
+                {(racha?.faltanSemana ?? 0).toFixed(1)}h
               </span>{" "}
-              en aprobación de QC: cuando QC las acepte queda todo cobrado.
+              aprobadas para las 25h, pero tienes{" "}
+              <span className="font-mono font-black">{qcSemana.toFixed(1)}h</span>{" "}
+              producidas sin aprobar: si se aprueban, la semana cierra en verde.
             </p>
           )}
 
-          {/* Desglose QC: la razón por la que muchas semanas "no dan las 25h" */}
+          {/* Residual sin aprobar: la razón por la que muchas semanas "no dan las 25h" */}
           {qcSemana > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 leading-snug flex items-start gap-1.5">
               <FlaskConical className="w-3 h-3 shrink-0 mt-px" />
               <span>
-                {qcSemana.toFixed(1)}h en QC, a la espera de aprobación. Con lo
-                aprobado quedarías en{" "}
+                {qcSemana.toFixed(1)}h producidas sin aprobar (en revisión de
+                QC o rechazadas). Con lo aprobado vas en{" "}
                 <span className="font-mono font-black">
                   {((racha?.horasSemanaAprobadas ?? 0) + qcSemana).toFixed(1)}h
                 </span>{" "}
                 {racha?.cumpleProyectado
-                  ? pendiente
-                    ? "(racha en curso: se confirma al aprobar)"
-                    : "(la meta se alcanzaría al aprobar)"
+                  ? "(de aprobarse ese residual, la semana cerraría en verde)"
                   : ""}
                 {racha?.qc.desactualizado && racha.qc.ultimaFecha
                   ? ` · último reporte: ${racha.qc.ultimaFecha}`
@@ -437,13 +429,14 @@ export default function AgentProgressHero({
         </div>
 
         {/* Racha diaria: un bloque por día de la semana (meta 5h/día).
-            Son 8 columnas porque la semana va de domingo a domingo (20:01 →
-            20:00), no de lunes a domingo. Cada bloque muestra las horas REALES del
+            Son 7 columnas lunes→domingo: las filas diarias de la semana (la
+            fila del lunes ya incluye la jornada desde el domingo 20:01).
+            Cada bloque muestra las horas REALES del
             día: un 0 con `sinDatos` (el exportador no corrió) se distingue de un
-            0 real, y un ámbar bajo el número señala las horas que están en QC.
+            0 real, y un ámbar bajo el número señala las horas sin aprobar de ese día.
             Si el día sigue sin captura de EmpowerLink pero el agente YA cerró su
             jornada, se pinta en AZUL lo que reportó en el EoD sin rechazos. */}
-        <div className="grid grid-cols-8 gap-1 mt-3">
+        <div className="grid grid-cols-7 gap-1 mt-3">
           {(racha?.dias ?? []).map((d) => {
             // Cada día se muestra en APROBADAS. El EoD solo aporta la
             // DIFERENCIA entre lo que declaró el agente y lo que EmpowerLink ya
@@ -490,7 +483,7 @@ export default function AgentProgressHero({
                       : d.sinDatos
                       ? `${fechaCorta(d.fecha)}: el exportador no capturó este día`
                       : `${fechaCorta(d.fecha)}: ${aprobadasTotales.toFixed(1)}h aprobadas${
-                          conQc ? ` + ${(d.qc ?? 0).toFixed(1)}h en QC` : ""
+                          conQc ? ` + ${(d.qc ?? 0).toFixed(1)}h sin aprobar` : ""
                         }`
                   }
                 >

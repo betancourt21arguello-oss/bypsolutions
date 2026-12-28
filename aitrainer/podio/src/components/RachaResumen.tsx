@@ -42,7 +42,8 @@ export default function RachaResumen({ members }: RachaResumenProps) {
     members.reduce((s, m) => s + (m.racha?.pctSemana ?? 0), 0) / Math.max(1, members.length)
   );
 
-  // QC: horas ya producidas que siguen sin aprobar. Con la meta de 25h y el
+  // Residual sin aprobar: horas ya producidas que siguen sin aprobar (en
+  // revisión de QC o rechazadas). Con la meta de 25h y el
   // equipo real, buena parte de la "falta" es QC esperando, no falta de
   // trabajo: mostrarlo por separado es la diferencia entre un tablero que se
   // ve enteramente rojo y uno que explica qué falta de verdad.
@@ -172,15 +173,15 @@ export default function RachaResumen({ members }: RachaResumenProps) {
         {pendientesQc.length > 0 && (
           <div
             className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-center shadow-xs"
-            title="Alcanzan las 25h sumando su QC, pero las horas aprobadas aún no llegan"
+            title="Llegarían a 25h aprobadas si se aprueba lo que tienen sin aprobar"
           >
             <span className="flex items-center justify-center gap-1 text-[8.5px] font-black uppercase tracking-wider text-amber-700">
-              <FlaskConical className="w-3 h-3" /> En QC
+              <FlaskConical className="w-3 h-3" /> Sin aprobar
             </span>
             <span className="block text-lg font-black font-mono text-amber-800 mt-0.5">
               {pendientesQc.length}
             </span>
-            <span className="text-[9px] text-amber-700 font-mono">racha pendiente</span>
+            <span className="text-[9px] text-amber-700 font-mono">cerraría en verde al aprobar</span>
           </div>
         )}
         {/* Total de horas rechazadas del equipo DEL MES EN CURSO.
@@ -238,15 +239,15 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-700">
               <FlaskConical className="w-3.5 h-3.5" />
-              En QC esta semana
+              Sin aprobar esta semana
             </span>
             <span className="text-sm font-black font-mono text-amber-800">
               {qcSemanaEquipo.toFixed(1)}h
             </span>
           </div>
           <p className="mt-1 text-[9.5px] font-medium text-amber-800/80 leading-snug">
-            {conQc.length} agente{conQc.length === 1 ? "" : "s"} con horas producidas esperando
-            aprobación
+            {conQc.length} agente{conQc.length === 1 ? "" : "s"} con horas producidas
+            aún sin aprobar (en revisión de QC o rechazadas)
             {medianaEquipoDia !== null && medianaEquipoDia > 0
               ? ` · referencia del equipo hoy: ${medianaEquipoDia.toFixed(1)}h/día`
               : ""}
@@ -254,7 +255,7 @@ export default function RachaResumen({ members }: RachaResumenProps) {
           </p>
           {conProyectado.length > 0 && (
             <p className="mt-1.5 text-[9.5px] font-bold text-emerald-700 leading-snug">
-              {conProyectado.length} cerrarían la semana en verde al aprobar su QC:{" "}
+              {conProyectado.length} cerrarían la semana en verde al aprobarse ese residual:{" "}
               <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                 {conProyectado.slice(0, 6).map((m) => (
                   <span key={m.nombre} className="inline-flex items-center gap-1 whitespace-nowrap">
