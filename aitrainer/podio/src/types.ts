@@ -35,10 +35,19 @@ export interface EquipoMember {
   tierRango?: RangoTier;
   /** Correo del roster (Tier 2 lo trae; Tier 1 puede venir null). */
   email?: string | null;
+  /** Correo institucional del roster (cruce por email de referidos). */
+  correo_institucional?: string | null;
   /** Emails adicionales que deben contribuir con datos TTAI a esta misma ficha (varios correos de TTAI → un mismo agente del podio). */
   emails?: string[];
   /** Clave estable que arma get_podio_equipo ("t1:<id>" / "t2:<uuid>"). */
   miembro_key?: string | null;
+  /**
+   * Id del registro en `recruits` (cuando el agente se registró por el
+   * formulario de ingreso). Referidos: es el cruce más fijo posible —
+   * cuando existe, manda sobre el nombre. La RPC get_podio_equipo lo expone
+   * (migración 20261228180000_referidos_vinculacion).
+   */
+  recruit_id?: string | null;
   /** true si el miembro Tier 2 ya tenia su propio headmount al registrarse. */
   headmount_propio?: boolean;
   /**
@@ -889,6 +898,11 @@ export interface Recruit {
   horas_aprobadas_mock?: number;
   // Optional link to equipo member
   linked_equipo_nombre?: string | null;
+  // Correos del registro (exponidos por get_podio_recruits desde la
+  // migración 20261228180000_referidos_vinculacion): permiten el cruce
+  // por email en la vinculación de referidos.
+  email?: string | null;
+  minute_email?: string | null;
 }
 
 export interface ReferralStat {

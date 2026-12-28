@@ -3,6 +3,7 @@ import {
   getTarifaTier2,
 } from "./pagoCompartido.js";
 import { esTier2Forzado, getEmailsAdicionales } from "./rosterAliases.js";
+import { vincularReferido } from "./referidoMatch.js";
 
 const normalizarNombre = (value) => String(value || "")
   .normalize("NFD")
@@ -293,9 +294,10 @@ export function calcularPagoPodio({
   };
   const targetPay = calculateMember(target, inputs);
 
-  // Podio displays a qualified-referral bonus in its main hero total. For a
-  // safe match, use the recruit's exact normalized name or an explicit linked
-  // roster name; ambiguous/fuzzy names do not create an identity link.
+  // Podio displays a qualified-referral bonus in its main hero total. La
+  // vinculación es la regla UNITARIA de utils/referidoMatch.js (recruit_id >
+  // nombre exacto > email > conjunto de tokens único), la misma que usa el
+  // panel, para que el bono que se muestra sea el que se cobra.
   const membersByExactName = new Map(roster.map((m) => [normalizarNombre(m.nombre), m]));
   const recruitsById = new Map((recruits || []).filter((r) => r?.id).map((r) => [String(r.id), r]));
   const namedTargetRecruits = (recruits || []).filter((r) => normalizarNombre(r.full_name) === targetKey);
@@ -306,8 +308,7 @@ export function calcularPagoPodio({
   if (targetRecruit?.id) {
     for (const recruit of recruits || []) {
       if (String(recruit?.refer_id || "") !== String(targetRecruit.id)) continue;
-      const referred = membersByExactName.get(normalizarNombre(recruit.full_name)) ||
-        membersByExactName.get(normalizarNombre(recruit.linked_equipo_nombre || recruit.linked_roster_name || ""));
+      const referred = vincularReferido(recruit, roster);
       if (!referred) continue;
       const referredPay = calculateMember(referred, inputs);
       if (referredPay.horasMesFuente >= 51) {
