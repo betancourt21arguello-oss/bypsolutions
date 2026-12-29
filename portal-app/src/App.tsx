@@ -171,10 +171,11 @@ const ADMIN_NAV: AdminNavItem[] = [
   { id: 'roster', label: 'Roster', icon: Link2 },
   { id: 'vercomo', label: 'Ver como', icon: Eye },
   { id: 'finanzas', label: 'Finanzas', icon: Wallet },
+  { id: 'freelancers', label: 'Freelancers', icon: UserCheck },
 ];
 
 function getAdminNavItems(role: 'supervisor' | 'reclutador' | 'admin' | null): AdminNavItem[] {
-  return role === 'admin' ? ADMIN_NAV : ADMIN_NAV.filter((item) => item.id !== 'roster');
+  return role === 'admin' ? ADMIN_NAV : ADMIN_NAV.filter((item) => item.id !== 'roster' && item.id !== 'freelancers');
 }
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.

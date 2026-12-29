@@ -13,6 +13,7 @@ import type { DashboardData, AppSession } from "../types";
 import type { Theme } from "../hooks/useTheme";
 import { formatUsd, initialsFrom } from "../format";
 import { PaymentSection } from "./PaymentSection";
+import { ContratoSection } from "./ContratoSection";
 
 interface ProfileViewProps {
   user: DashboardData["user"];
@@ -60,6 +61,8 @@ export function ProfileView({
 </section>
 
       <PaymentSection session={session} onSession={onSession} />
+
+      <ContratoSection session={session} />
 
       <section className="glass divide-y divide-[var(--border)] p-2">
         <div className="flex items-center gap-3 p-3">

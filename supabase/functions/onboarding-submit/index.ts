@@ -43,8 +43,9 @@ serve(async (req) => {
       return json({ error: "Selecciona una opcion de headmount valida." }, 400);
     }
 
+    const sinCuenta = String(body?.flujo || "") === "inicia";
     const order = body?.headmountOrder ? String(body.headmountOrder).trim() : null;
-    if (choice === "comprar" && !order) {
+    if (choice === "comprar" && !order && !sinCuenta) {
       return json({ error: "Captura el numero de orden para continuar." }, 400);
     }
 
@@ -60,7 +61,7 @@ serve(async (req) => {
 
     if (leadError) throw leadError;
     if (!lead) return json({ error: "token invalido" }, 403);
-    if (!lead.minute_created_at) {
+    if (!sinCuenta && !lead.minute_created_at) {
       return json({ error: "Primero crea la cuenta de Minute." }, 409);
     }
     if (!["revision", "aprobado", "rechazado"].includes(lead.estado)) {

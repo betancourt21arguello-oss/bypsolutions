@@ -118,6 +118,7 @@ serve(async (req) => {
         datos.fechaNacimiento = f;
       }
       if (d.referidoPor !== undefined) datos.referidoPor = texto(d.referidoPor, 200);
+      if (d.minutePassword !== undefined) datos.minutePassword = String(d.minutePassword ?? "").slice(0, 128);
       if (d.equipo !== undefined) {
         const v = String(d.equipo);
         if (v && !EQUIPOS.includes(v)) return json({ error: "Equipo inválido." }, 400);
