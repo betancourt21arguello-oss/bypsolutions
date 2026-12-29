@@ -71,10 +71,13 @@ const DOCUMENTOS = [
 
 export function LegalDocuments({ onContact }: { onContact: () => void }) {
   return (
-    <section aria-label="Documentos legales" className="mt-10 space-y-6">
+    <>
       {DOCUMENTOS.map(({ id, titulo, intro, secciones }) => (
-        <article key={id} id={id} aria-labelledby={`${id}-titulo`} className="scroll-mt-8 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-relaxed text-slate-700 sm:p-6">
-          <h2 id={`${id}-titulo`} className="text-xl font-bold text-slate-900">{titulo}</h2>
+        <article key={id} id={id} tabIndex={-1} aria-labelledby={`${id}-titulo`} className="mt-10 hidden scroll-mt-8 rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-relaxed text-slate-700 target:block sm:p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id={`${id}-titulo`} className="text-xl font-bold text-slate-900">{titulo}</h2>
+            <a href="#enlaces-legales" className="font-semibold text-sky-800 underline underline-offset-2">Cerrar documento</a>
+          </div>
           <p className="mt-2">{intro}</p>
           {secciones.map(({ titulo, texto }) => (
             <section key={titulo} className="mt-4">
@@ -87,6 +90,6 @@ export function LegalDocuments({ onContact }: { onContact: () => void }) {
           </p>
         </article>
       ))}
-    </section>
+    </>
   );
 }

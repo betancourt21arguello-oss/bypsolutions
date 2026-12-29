@@ -398,7 +398,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <h2 className="text-2xl font-bold text-slate-900">✅ Requisitos</h2>
             <ul className="mt-5 space-y-3 text-sm text-slate-700">
               {[
-                "📱 Celular con cámara gran angular que grabe 1080p a 30 fps (iPhone 11+ / Pixel 6+ / Galaxy S21+)",
+                "📱 Celular con cámara gran angular que grabe 1080p a 30 fps (iPhone 12 o superior / Pixel 6+ / Galaxy S21+)",
                 "🏠 Cocina y espacios de hogar reales",
                 "🌐 Conexión estable para subir videos",
                 "🔞 18+ años",
@@ -590,7 +590,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
                 </a>
               </p>
             </div>
-            <div>
+            <div id="enlaces-legales" tabIndex={-1} className="scroll-mt-8">
               <p className="font-bold text-slate-700">Legal</p>
               <ul className="mt-2 space-y-1">
                 <li><a href="#terminos" className="hover:text-slate-700">Términos y condiciones</a></li>
