@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Background, Logo } from "./brand";
+import { CONDICIONES_DE_PAGO, LegalDocuments } from "./legal-documents";
 import { RobotLearningDemo } from "./robot-learning-demo";
+import { HORAS_PARA_CONSERVAR_HEADMOUNT } from "@/lib/comodato-contract";
 import { HERO_VIDEO } from "@/lib/media";
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
 import { INCOME_PANEL_EXAMPLES, SOCIAL_PROOF, WHATSAPP_URL } from "@/lib/inicia-content";
@@ -371,7 +373,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
               <span className="text-3xl">🎁</span>
               <h3 className="mt-3 text-xl font-bold text-slate-900">Vía Academia</h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Headmount gratis en comodato. Lo usas, lo devuelves si te vas. Cero inversión.
+                Headmount en préstamo sin costo. Pasa a ser tuyo al completar {HORAS_PARA_CONSERVAR_HEADMOUNT} horas aprobadas. Si dejas el programa antes, devuélvelo.
               </p>
             </div>
             <div className="rounded-3xl border border-sky-200 bg-white p-7 shadow-sm">
@@ -518,11 +520,11 @@ export function Landing({ onStart }: { onStart: () => void }) {
               },
               {
                 q: "¿Cuándo y cómo me pagan?",
-                a: "Pagos mensuales en USDT, durante los primeros 7 días de cada mes. [Confirmar método y frecuencia exacta antes de publicar].",
+                a: <>{CONDICIONES_DE_PAGO} Consulta los <a href="#terminos" className="font-semibold text-sky-700 underline underline-offset-2">términos y condiciones</a>.</>,
               },
               {
                 q: "¿Qué pasa si un video me lo rechazan?",
-                a: "Solo se pagan los minutos aprobados por la IA. [Definir política: corrección o apelación de rechazos].",
+                a: "Los minutos rechazados no se incluyen en el cálculo del pago. Si tienes dudas sobre una revisión, contacta a ByP.",
               },
               {
                 q: "¿Qué grabo exactamente?",
@@ -530,7 +532,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
               },
               {
                 q: "¿Aparece mi cara? ¿Y mi privacidad?",
-                a: "Tu rostro nunca aparece; los datos se usan solo para entrenar IA.",
+                a: <>No grabes rostros, documentos ni datos privados. Consulta el <a href="#uso-video" className="font-semibold text-sky-700 underline underline-offset-2">aviso de uso de video y datos</a> para saber cómo se revisan y usan las capturas.</>,
               },
               {
                 q: "¿Necesito experiencia?",
@@ -538,7 +540,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
               },
               {
                 q: "¿Por cuánto tiempo es el comodato del headmount?",
-                a: "[Definir duración del comodato según el contrato vigente].",
+                a: `El comodato dura hasta que completes ${HORAS_PARA_CONSERVAR_HEADMOUNT} horas aprobadas de grabación. Al alcanzarlas, el headmount pasa a ser tuyo. Si dejas el programa antes, debes devolverlo según el contrato.`,
               },
             ].map((f) => (
               <details key={f.q} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -580,8 +582,8 @@ export function Landing({ onStart }: { onStart: () => void }) {
           <div className="grid gap-6 md:grid-cols-3">
             <div>
               <p className="font-bold text-slate-700">Datos de la empresa</p>
-              <p className="mt-2">[Razón social pendiente]</p>
-              <p>[País pendiente]</p>
+              <p className="mt-2">ByP Solutions BPO</p>
+              <p>Maracay, Venezuela</p>
               <p>
                 <a href="https://bypsolutionsbpo.com" target="_blank" rel="noopener noreferrer" className="hover:text-slate-700">
                   bypsolutionsbpo.com
@@ -606,11 +608,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
               </p>
             </div>
           </div>
-          <div id="uso-video" className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 leading-relaxed">
-            <strong className="text-slate-700">Condiciones de pago y uso del video:</strong> [Texto pendiente de
-            validar por compliance: condiciones de pago, uso de los videos grabados para entrenar IA y
-            tratamiento de datos personales.]
-          </div>
+          <LegalDocuments whatsappUrl={WHATSAPP_URL} />
           <p className="mt-6 text-center">© {new Date().getFullYear()} ByP Solutions BPO</p>
         </footer>
       </div>

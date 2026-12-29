@@ -5,7 +5,6 @@ import NoAplica from "@/components/quiz/no-aplica";
 import {
   AvailabilityStep,
   CommitmentStep,
-  ContractStep,
   ExperienceStep,
   HeadmountStep,
   HoursStep,
@@ -20,6 +19,8 @@ import {
 } from "@/components/quiz/steps";
 import { Background, Logo } from "@/components/inicia/brand";
 import { Landing } from "@/components/inicia/landing";
+import { ComodatoStep } from "@/components/inicia/comodato-step";
+import type { ContratoFirmado } from "@/lib/comodato-contract";
 import {
   CedulaStep,
   CompraCodigoStep,
@@ -35,7 +36,6 @@ import {
   crearCuentaMinute,
   finalizarRegistro,
   guardarPasoRegistro,
-  hashContrato,
   iniciarRegistro,
   iniciarSesionMinute,
   obtenerRegistro,
@@ -111,8 +111,7 @@ interface Answers {
   delivery: string;
   /** Paso 10 · ¿ya tiene su propio headmount? */
   headmountPropio: boolean | null;
-  contractSignature: string;
-  contratoFirmadoAt: string;
+  contratoComodato: ContratoFirmado | null;
   nacionalidad: "V" | "E";
   cedula: string;
   nombre: string;
@@ -204,8 +203,7 @@ const DEFAULTS: Answers = {
   noFaces: null,
   delivery: "",
   headmountPropio: null,
-  contractSignature: "",
-  contratoFirmadoAt: "",
+  contratoComodato: null,
   nacionalidad: "V",
   cedula: "",
   nombre: "",
@@ -306,10 +304,13 @@ export default function QuizApp() {
     const experiments = resolveExperiments(search);
     const attribution = captureAttribution(search, document.referrer);
 
-    let saved: { screen?: string; stepKey?: string; answers?: Partial<Answers> } | null = null;
+    let saved: { screen?: string; stepKey?: string; answers?: Partial<Answers> & { contractSignature?: string } } | null = null;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) saved = JSON.parse(raw);
+      if (raw) {
+        saved = JSON.parse(raw);
+        if (saved?.answers) delete saved.answers.contractSignature;
+      }
     } catch {
       saved = null;
     }
@@ -627,14 +628,11 @@ export default function QuizApp() {
 
     if (!token) throw new Error("Tu sesión de registro no está disponible. Vuelve a empezar tu registro.");
     try {
-      const contratoHash =
-        choice === "comodato" && answers.contractSignature && answers.contratoFirmadoAt
-          ? await hashContrato(answers.contractSignature, answers.contratoFirmadoAt)
-          : null;
+      const contrato = choice === "comodato" ? answers.contratoComodato : null;
       await finalizarRegistro(token, {
         headmountChoice: choice,
-        contratoHash,
-        contratoFirmadoAt: choice === "comodato" ? answers.contratoFirmadoAt || null : null,
+        contratoHash: contrato?.hash ?? null,
+        contratoFirmadoAt: contrato?.firmadoAt ?? null,
       });
     } catch (e) {
       console.error("[onboarding] finalizar registro:", e);
@@ -643,6 +641,10 @@ export default function QuizApp() {
   };
 
   const enviarPostulacion = async (entorno: "residencial" | "comercial") => {
+    if (answers.delivery === "comodato" && !answers.contratoComodato) {
+      setStepKey(answers.onbToken ? "contract" : "cedula");
+      return;
+    }
     if (answers.delivery === "compra" && !answers.purchaseConfirmed) {
       setStepKey(answers.onbToken ? "comprar" : "cedula");
       return;
@@ -1100,6 +1102,7 @@ export default function QuizApp() {
                 noFaces: true,
                 delivery: choice,
                 headmountPropio: choice === "propio",
+                contratoComodato: null,
               };
               update(patch);
               goNext(patch);
@@ -1108,9 +1111,11 @@ export default function QuizApp() {
         );
       case "contract":
         return (
-          <ContractStep
-            onAccept={(signature) => {
-              const patch = { contractSignature: signature, contratoFirmadoAt: new Date().toISOString() };
+          <ComodatoStep
+            nombre={answers.nombre}
+            cedula={`${answers.nacionalidad}-${answers.cedula}`}
+            onAccept={(contratoComodato) => {
+              const patch = { contratoComodato };
               update(patch);
               goNext(patch);
             }}
@@ -1212,6 +1217,7 @@ export default function QuizApp() {
                   nombreDesdePadron: false,
                   correo: String(lead.email ?? correo),
                   onbToken: sesion.token,
+                  contratoComodato: null,
                   whatsapp: String(lead.telefono ?? ""),
                   fechaNacimiento: String(lead.fecha_nacimiento ?? ""),
                   delivery: choice ?? "",

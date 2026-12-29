@@ -41,6 +41,7 @@ import {
   CONTRACT_VERSION,
   buildContract,
   type ContractVars,
+  type ContractBlock,
 } from "./headmountContract.ts";
 
 /** Carta a 72 dpi, en puntos. Es lo que espera un documento firmado en Venezuela. */
@@ -141,9 +142,10 @@ function wrap(text: string, font: PDFFont, size: number, maxWidth: number): stri
 function pieDePagina(
   pdf: PDFDocument,
   fuente: PDFFont,
-  firmadoEn: Date
+  firmadoEn: Date,
+  version: string,
 ): void {
-  const marca = `${CONTRACT_VERSION} · firmado el ${firmadoEn.toISOString().slice(0, 10)}`;
+  const marca = `${version} · firmado el ${firmadoEn.toISOString().slice(0, 10)}`;
   const paginas = pdf.getPages();
   paginas.forEach((pagina, i) => {
     pagina.drawText(`${i + 1} / ${paginas.length}`, {
@@ -277,10 +279,12 @@ async function bloqueDeFirmas(
 export async function buildSignedContractPdf(
   vars: ContractVars,
   firmaPng: Uint8Array,
-  firmadoEn: Date
+  firmadoEn: Date,
+  template?: { version: string; blocks: readonly ContractBlock[] },
 ): Promise<SignedContractPdf> {
+  const version = template?.version ?? CONTRACT_VERSION;
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`${CONTRACT_VERSION} - ${vars.nombre || "sin nombre"}`);
+  pdf.setTitle(`${version} - ${vars.nombre || "sin nombre"}`);
   pdf.setProducer("ByP Solutions BPO");
   pdf.setCreationDate(firmadoEn);
   pdf.setModificationDate(firmadoEn);
@@ -304,7 +308,7 @@ export async function buildSignedContractPdf(
     if (y < PISO) paginaNueva();
   };
 
-  for (const bloque of buildContract(vars)) {
+  for (const bloque of template?.blocks ?? buildContract(vars)) {
     if (bloque.kind === "gap") {
       bajar(10);
       continue;
@@ -365,7 +369,7 @@ export async function buildSignedContractPdf(
   // `y` es donde termino el texto, y el bloque se dibuja de ahi hacia abajo.
   await bloqueDeFirmas(pdf, pagina, fuente, negrita, vars, firmaPng, firmadoEn, y);
 
-  pieDePagina(pdf, fuente, firmadoEn);
+  pieDePagina(pdf, fuente, firmadoEn, version);
 
   const bytes = await pdf.save();
 

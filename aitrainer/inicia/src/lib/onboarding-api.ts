@@ -117,18 +117,6 @@ export function activarHeadmount(token: string, codigo: string) {
   );
 }
 
-export async function hashContrato(firma: string, firmadoAt: string): Promise<string | null> {
-  try {
-    const data = new TextEncoder().encode(`contrato-comodato-v1|${firma}|${firmadoAt}`);
-    const buf = await crypto.subtle.digest("SHA-256", data);
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  } catch {
-    return null;
-  }
-}
-
 export async function estadoCedula(cedula: string): Promise<"en_progreso" | "finalizado" | null> {
   const d = await post<{ estado: "en_progreso" | "finalizado" | null }>(fn("onboarding-progreso"), {
     action: "estado_cedula",
