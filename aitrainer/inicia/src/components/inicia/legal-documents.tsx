@@ -32,7 +32,7 @@ const DOCUMENTOS = [
     secciones: [
       {
         titulo: "Datos que se tratan",
-        texto: "Según la etapa del programa, podemos tratar datos de identidad y contacto, respuestas del cuestionario, información del equipo y de la cuenta del programa, datos del trámite de comodato, identificador de pago, horas y resultados de revisión, videos enviados y datos técnicos de navegación o atribución.",
+        texto: "Según la etapa del programa, podemos tratar datos de identidad y contacto, respuestas del cuestionario, información del equipo y de la cuenta del programa, datos del trámite de comodato, identificador de pago, horas y resultados de revisión, videos enviados y datos técnicos de navegación o atribución. Si pides hablar con un asesor, guardamos el nombre, teléfono y consulta que envíes en el formulario del chat para asignarte un contacto y preparar tu mensaje de WhatsApp.",
       },
       {
         titulo: "Para qué se usan",
@@ -69,7 +69,7 @@ const DOCUMENTOS = [
   },
 ];
 
-export function LegalDocuments({ whatsappUrl }: { whatsappUrl: string }) {
+export function LegalDocuments({ onContact }: { onContact: () => void }) {
   return (
     <section aria-label="Documentos legales" className="mt-10 space-y-6">
       {DOCUMENTOS.map(({ id, titulo, intro, secciones }) => (
@@ -83,7 +83,7 @@ export function LegalDocuments({ whatsappUrl }: { whatsappUrl: string }) {
             </section>
           ))}
           <p className="mt-4 border-t border-slate-100 pt-3">
-            Consultas: <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-sky-800 underline underline-offset-2">WhatsApp de ByP Solutions BPO</a>.
+            Consultas: <button type="button" onClick={onContact} className="font-semibold text-sky-800 underline underline-offset-2">Chat de ByP Solutions BPO</button>.
           </p>
         </article>
       ))}

@@ -4,10 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Background, Logo } from "./brand";
 import { CONDICIONES_DE_PAGO, LegalDocuments } from "./legal-documents";
 import { RobotLearningDemo } from "./robot-learning-demo";
+import { SupportChat, type ChatTopic } from "./support-chat";
 import { HORAS_PARA_CONSERVAR_HEADMOUNT } from "@/lib/comodato-contract";
 import { HERO_VIDEO } from "@/lib/media";
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
-import { INCOME_PANEL_EXAMPLES, SOCIAL_PROOF, WHATSAPP_URL } from "@/lib/inicia-content";
+import { INCOME_PANEL_EXAMPLES, SOCIAL_PROOF } from "@/lib/inicia-content";
 import {
   HOUR_BRACKETS,
   LEVEL_LABELS,
@@ -49,6 +50,7 @@ function SectionTitle({ eyebrow, children }: { eyebrow?: string; children: React
 
 export function Landing({ onStart }: { onStart: () => void }) {
   const tarifasRef = useRef<HTMLElement | null>(null);
+  const [chatTopic, setChatTopic] = useState<ChatTopic | null>(null);
   const [weeklyHours, setWeeklyHours] = useState(20);
   const [calcLevel, setCalcLevel] = useState<Level>("pro");
 
@@ -85,7 +87,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <Background />
       <div className="relative z-10 mx-auto max-w-6xl px-4">
         {/* Encabezado */}
-        <header className="flex items-center justify-between py-5">
+        <header className="flex items-center justify-between py-3 md:py-5">
           <div className="flex items-center gap-3">
             <Logo className="h-10" />
             <span>
@@ -103,22 +105,22 @@ export function Landing({ onStart }: { onStart: () => void }) {
         </header>
 
         {/* 0 · Hero */}
-        <section className="grid items-center gap-10 pt-6 md:grid-cols-2 md:pt-14">
+        <section className="grid items-center gap-4 pt-2 md:grid-cols-2 md:gap-10 md:pt-14">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-1.5 text-xs font-semibold text-sky-700">
               🎥 Trabajo remoto · Entrenamiento para IA
             </div>
-            <h1 className="mt-5 text-4xl font-bold leading-[1.1] tracking-tight text-slate-900 md:text-5xl">
+            <h1 className="mt-3 text-[clamp(1.7rem,7.5vw,2.4rem)] font-bold leading-[1.08] tracking-tight text-slate-900 md:mt-5 md:text-5xl">
               Gana en dólares grabando lo que ya haces en tu casa
             </h1>
-            <p className="mt-4 text-xl font-semibold text-sky-600">
+            <p className="mt-2 text-base font-semibold text-sky-600 md:mt-4 md:text-xl">
               Te pagamos por grabar tus quehaceres. Sí, en serio.
             </p>
-            <p className="mt-4 text-base leading-relaxed text-slate-600">
+            <p className="mt-4 hidden text-base leading-relaxed text-slate-600 md:block">
               Las empresas de IA nos compran videos en primera persona para enseñarles a los robots a
               hacer tareas del hogar. Tú grabas, nosotros te pagamos por hora aprobada.
             </p>
-            <div className="mt-8">
+            <div className="mt-8 hidden md:block">
               <button type="button" onClick={onStart} className={CTA_CLASS}>
                 Iniciar postulación
               </button>
@@ -138,7 +140,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
               playsInline
               preload="metadata"
               aria-label="Persona grabando tareas del hogar en primera persona con headmount"
-              className="h-[380px] w-full object-cover md:h-[460px]"
+              className="block h-[clamp(12rem,45svh,22rem)] w-full object-cover md:h-[460px]"
             />
           </div>
         </section>
@@ -409,16 +411,15 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </div>
           <div className="flex flex-col justify-center rounded-3xl border border-emerald-200 bg-emerald-50 p-8 text-center">
             <p className="text-base font-semibold leading-relaxed text-emerald-900">
-              ¿No sabes si tu celular califica? Manda el modelo por WhatsApp y te confirmamos en minutos.
+              ¿No sabes si tu celular califica? Consulta los requisitos y escribe el modelo en el chat.
             </p>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-6 py-3 font-bold text-white transition hover:bg-emerald-600"
+            <button
+              type="button"
+              onClick={() => setChatTopic("celular")}
+              className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-6 py-3 font-bold text-white transition hover:bg-emerald-800"
             >
-              💬 Escribir por WhatsApp
-            </a>
+              💬 Consultar mi celular
+            </button>
           </div>
         </section>
 
@@ -561,19 +562,18 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-600">
               Completa el cuestionario para enviarnos tu postulación. No necesitas tener un soporte para el celular para empezar.
             </p>
-            <div className="mx-auto mt-6 max-w-xs">
+            <div className="mx-auto mt-6 hidden max-w-xs md:block">
               <button type="button" onClick={onStart} className={CTA_CLASS}>
                 Iniciar postulación
               </button>
             </div>
-            <a
-              href={WHATSAPP_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => setChatTopic("general")}
               className="mt-4 inline-block text-sm font-semibold text-emerald-800 underline underline-offset-4"
             >
-              ¿Tienes dudas? Escríbenos por WhatsApp
-            </a>
+              ¿Tienes dudas? Abre el chat
+            </button>
           </div>
         </section>
 
@@ -601,14 +601,13 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <div>
               <p className="font-bold text-slate-700">Contacto</p>
               <p className="mt-2">
-                ¿Dudas? Escríbenos por{" "}
-                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-semibold hover:text-sky-600">
-                  WhatsApp +58 412 8913842
-                </a>
+                <button type="button" onClick={() => setChatTopic("general")} className="font-semibold text-sky-800 underline underline-offset-2">
+                  Abrir chat de ayuda
+                </button>
               </p>
             </div>
           </div>
-          <LegalDocuments whatsappUrl={WHATSAPP_URL} />
+          <LegalDocuments onContact={() => setChatTopic("general")} />
           <p className="mt-6 text-center">© {new Date().getFullYear()} ByP Solutions BPO</p>
         </footer>
       </div>
@@ -620,16 +619,16 @@ export function Landing({ onStart }: { onStart: () => void }) {
         </button>
       </div>
 
-      {/* WhatsApp flotante */}
-      <a
-        href={WHATSAPP_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Escribir por WhatsApp"
-        className="fixed bottom-24 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-2xl text-white shadow-lg transition hover:bg-emerald-600 md:bottom-6"
+      <button
+        type="button"
+        onClick={() => setChatTopic("general")}
+        aria-label="Abrir asistente de Inicia"
+        aria-haspopup="dialog"
+        className="fixed bottom-24 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-700 text-xl text-white shadow-lg transition hover:bg-emerald-800 md:bottom-6"
       >
         💬
-      </a>
+      </button>
+      <SupportChat topic={chatTopic} onClose={() => setChatTopic(null)} />
     </div>
   );
 }
