@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Background, Logo } from "./brand";
+import { RobotLearningDemo } from "./robot-learning-demo";
 import { HERO_VIDEO } from "@/lib/media";
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
 import { INCOME_PANEL_EXAMPLES, SOCIAL_PROOF, WHATSAPP_URL } from "@/lib/inicia-content";
@@ -40,16 +41,6 @@ function SectionTitle({ eyebrow, children }: { eyebrow?: string; children: React
       <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-slate-900 md:text-4xl">
         {children}
       </h2>
-    </div>
-  );
-}
-
-function Placeholder({ label, className = "" }: { label: string; className?: string }) {
-  return (
-    <div
-      className={`flex items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs font-semibold text-slate-400 ${className}`}
-    >
-      {label}
     </div>
   );
 }
@@ -188,7 +179,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
             las noticias.
           </div>
           <div className="mt-6">
-            <Placeholder label="[GIF / video split-screen: POV ↔ robot ejecutando la tarea · pendiente]" className="aspect-video w-full" />
+            <RobotLearningDemo />
           </div>
         </section>
 
