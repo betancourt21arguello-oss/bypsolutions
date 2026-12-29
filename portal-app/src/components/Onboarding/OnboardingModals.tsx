@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { Check, Eye, KeyRound, Loader2, X } from 'lucide-react';
 import {
   activarTier,
   crearCuentaMinutePortal,
@@ -10,23 +11,25 @@ import {
   type MinuteOrg,
   type MisLead,
 } from '../../lib/comodatoPool';
+import { nombreVisible } from '../../lib/nombre';
 import { showToast } from '../../lib/empowerlinkActions';
+import './pool.css';
 
 const CODIGO_RE = /^[0-9A-F]{4}-[0-9A-F]{4}$/;
 
 function formatCodigo(raw: string): string {
-  const limpio = raw.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 8);
+  const limpio = raw.toUpperCase().replace(/[^0-9A-F]/g, '');
   return limpio.length > 4 ? `${limpio.slice(0, 4)}-${limpio.slice(4)}` : limpio;
 }
 
 function Overlay({ titulo, children, onClose }: { titulo: string; children: ReactNode; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true">
-      <div className="glass panel w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h4 className="text-lg font-bold text-[#172033]">{titulo}</h4>
-          <button type="button" className="btn btn-ghost !px-3 !py-1 text-sm" onClick={onClose}>
-            Cerrar
+    <div className="pool-modal-backdrop" role="dialog" aria-modal="true" aria-label={titulo}>
+      <div className="pool-modal">
+        <div className="pool-modal-head">
+          <h4>{titulo}</h4>
+          <button type="button" className="pool-modal-close" onClick={onClose} aria-label="Cerrar">
+            <X />
           </button>
         </div>
         {children}
@@ -34,8 +37,6 @@ function Overlay({ titulo, children, onClose }: { titulo: string; children: Reac
     </div>
   );
 }
-
-const campo = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
 
 interface CrearMinuteProps {
   lead: MisLead;
@@ -106,17 +107,26 @@ export function CrearMinuteModal({ lead, onClose, onDone }: CrearMinuteProps) {
   if (creada) {
     return (
       <Overlay titulo="Cuenta de Minute creada" onClose={onClose}>
-        <div className="space-y-3 text-sm">
-          <p className="text-emerald-700 font-semibold">Exitoso. La cuenta quedó guardada en el perfil del agente.</p>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Correo</p>
-            <p className="font-mono break-all">{creada.email}</p>
-            <p className="text-xs text-slate-500 mt-2">Clave</p>
-            <p className="font-mono break-all">{creada.password}</p>
+        <div className="pool-modal-stack">
+          <div className="pool-alert success" style={{ marginBottom: 0 }}>
+            <Check />
+            <span>Exitoso. La cuenta quedó guardada en el perfil del agente.</span>
           </div>
-          <p className="text-xs text-slate-500">
-            Ahora puedes activar al agente y asignarle su tier.
-          </p>
+          <div className="pool-creds" style={{ marginTop: 0 }}>
+            <div className="pool-cred-row">
+              <div>
+                <span className="pool-cred-label">Correo</span>
+                <div className="pool-cred-value">{creada.email}</div>
+              </div>
+            </div>
+            <div className="pool-cred-row">
+              <div>
+                <span className="pool-cred-label">Clave</span>
+                <div className="pool-cred-value">{creada.password}</div>
+              </div>
+            </div>
+          </div>
+          <p className="pool-hint">Ahora puedes activar al agente y asignarle su tier.</p>
         </div>
       </Overlay>
     );
@@ -125,34 +135,40 @@ export function CrearMinuteModal({ lead, onClose, onDone }: CrearMinuteProps) {
   return (
     <Overlay titulo="Crear cuenta de Minute" onClose={onClose}>
       {cargando ? (
-        <p className="text-sm text-slate-500">Cargando datos del formulario.</p>
+        <p className="pool-muted">Cargando datos del formulario...</p>
       ) : (
-        <div className="space-y-3">
-          <label className="block text-sm">
-            <span className="text-xs font-semibold text-slate-500">Correo electrónico</span>
-            <input className={campo} value={lead.email} readOnly disabled />
+        <div className="pool-modal-stack">
+          <label className="pool-field">
+            <span>Correo electrónico</span>
+            <input className="pool-input" value={lead.email} readOnly disabled />
           </label>
 
-          <label className="block text-sm">
-            <span className="text-xs font-semibold text-slate-500">Contraseña</span>
-            <div className="flex gap-2">
+          <label className="pool-field">
+            <span>Contraseña</span>
+            <div className="pool-actions-row">
               <input
-                className={campo}
+                className="pool-input"
+                style={{ flex: 1 }}
                 type={verClave ? 'text' : 'password'}
                 value={clave}
                 readOnly={Boolean(clave)}
                 onChange={(e) => setClave(e.target.value)}
                 autoComplete="off"
               />
-              <button type="button" className="btn btn-ghost !px-3 !py-1 text-xs shrink-0" onClick={() => setVerClave((v) => !v)}>
-                {verClave ? 'Ocultar' : 'Ver'}
+              <button
+                type="button"
+                className="pool-btn ghost"
+                onClick={() => setVerClave((v) => !v)}
+                aria-label={verClave ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              >
+                <Eye /> {verClave ? 'Ocultar' : 'Ver'}
               </button>
             </div>
           </label>
 
-          <label className="block text-sm">
-            <span className="text-xs font-semibold text-slate-500">Código de organización</span>
-            <select className={campo} value={org} onChange={(e) => setOrg(e.target.value)} disabled={busy}>
+          <label className="pool-field">
+            <span>Código de organización</span>
+            <select className="pool-select" value={org} onChange={(e) => setOrg(e.target.value)} disabled={busy}>
               {orgs.length === 0 && <option value="">Sin organizaciones configuradas</option>}
               {orgs.map((o) => (
                 <option key={o.org} value={o.org}>
@@ -163,12 +179,10 @@ export function CrearMinuteModal({ lead, onClose, onDone }: CrearMinuteProps) {
           </label>
 
           {esCompra && (
-            <label className="block text-sm">
-              <span className="text-xs font-semibold text-slate-500">
-                Código impreso en el headmount (opcional ahora; puedes validarlo después)
-              </span>
+            <label className="pool-field">
+              <span>Código impreso en el headmount (opcional ahora; puedes validarlo después)</span>
               <input
-                className={campo}
+                className="pool-input pool-input-mono"
                 value={codigo}
                 placeholder="XXXX-XXXX"
                 maxLength={9}
@@ -178,13 +192,14 @@ export function CrearMinuteModal({ lead, onClose, onDone }: CrearMinuteProps) {
             </label>
           )}
 
-          {error && <p className="text-sm text-rose-700">{error}</p>}
+          {error && <p className="pool-error-text">{error}</p>}
 
-          <div className="flex gap-2 pt-1">
-            <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" disabled={busy || !org} onClick={crear}>
-              {busy ? 'Creando cuenta.' : 'Crear cuenta de Minute'}
+          <div className="pool-modal-actions">
+            <button type="button" className="pool-btn primary" disabled={busy || !org} onClick={() => void crear()}>
+              {busy ? <Loader2 className="animate-spin" /> : <KeyRound />}
+              {busy ? 'Creando cuenta...' : 'Crear cuenta de Minute'}
             </button>
-            <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={onClose} disabled={busy}>
+            <button type="button" className="pool-btn ghost" onClick={onClose} disabled={busy}>
               Cancelar
             </button>
           </div>
@@ -211,7 +226,7 @@ export function ActivarModal({ lead, onClose, onDone }: ActivarProps) {
     setBusy(true);
     try {
       await activarTier(lead.id, tier);
-      showToast(`${lead.nombre} activado en ${TIER_LABEL[tier]}`, 'success');
+      showToast(`${nombreVisible(lead.nombre)} activado en ${TIER_LABEL[tier]}`, 'success');
       onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo activar al agente');
@@ -222,29 +237,25 @@ export function ActivarModal({ lead, onClose, onDone }: ActivarProps) {
 
   return (
     <Overlay titulo="Activar agente" onClose={onClose}>
-      <div className="space-y-3">
-        <p className="text-sm text-slate-600">
-          Elige el tier de <strong>{lead.nombre}</strong>. Al activarlo pasa a Mi equipo.
+      <div className="pool-modal-stack">
+        <p className="pool-muted">
+          Elige el tier de <strong style={{ color: 'var(--text)' }}>{nombreVisible(lead.nombre)}</strong>. Al activarlo pasa a Mi equipo.
         </p>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="pool-radio-list">
           {[0, 1, 2, 3].map((t) => (
-            <label
-              key={t}
-              className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm cursor-pointer ${
-                tier === t ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'
-              }`}
-            >
+            <label key={t} className={`pool-radio-card ${tier === t ? 'selected' : ''}`}>
               <input type="radio" checked={tier === t} onChange={() => setTier(t)} disabled={busy} />
               {TIER_LABEL[t]}
             </label>
           ))}
         </div>
-        {error && <p className="text-sm text-rose-700">{error}</p>}
-        <div className="flex gap-2 pt-1">
-          <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" disabled={busy} onClick={confirmar}>
-            {busy ? 'Activando.' : 'Activar y pasar a Mi equipo'}
+        {error && <p className="pool-error-text">{error}</p>}
+        <div className="pool-modal-actions">
+          <button type="button" className="pool-btn primary" disabled={busy} onClick={() => void confirmar()}>
+            {busy ? <Loader2 className="animate-spin" /> : <Check />}
+            {busy ? 'Activando...' : 'Activar y pasar a Mi equipo'}
           </button>
-          <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={onClose} disabled={busy}>
+          <button type="button" className="pool-btn ghost" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
         </div>

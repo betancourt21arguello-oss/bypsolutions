@@ -65,6 +65,7 @@ import {
   Eye,
   Wallet,
   Truck,
+  RefreshCw,
 } from 'lucide-react';
 import { BorderBeam } from './components/magicui/border-beam';
 import { AnimatedGridPattern } from './components/magicui/animated-grid-pattern';
@@ -109,6 +110,8 @@ import {
 import MaterialesGuias from './components/MaterialesGuias';
 import OnboardingSection from './components/Onboarding/OnboardingSection';
 import ComodatoPool from './components/Onboarding/ComodatoPool';
+import './components/Onboarding/pool.css';
+import { whatsappUrl } from './lib/comodatoPool';
 import EnviosSection from './components/Envios/EnviosSection';
 import { usePendientesEnvios } from './lib/envios';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
@@ -4998,267 +5001,231 @@ function GlobalSection({ user }: { user: { id: string; email: string; user_metad
   );
 }
 
+const POOL_LEADS_POLL_MS = 15 * 60 * 1000;
+
+type PoolTab = 'disponibles' | 'reclamados' | 'referidos' | 'descalificados';
+
+const POOL_TABS: { id: PoolTab; label: string; icon: React.ElementType }[] = [
+  { id: 'disponibles', label: 'Disponibles', icon: Users },
+  { id: 'reclamados', label: 'Reclamados', icon: UserCheck },
+  { id: 'referidos', label: 'Referidos', icon: MessageCircle },
+  { id: 'descalificados', label: 'Descalificados', icon: Trash2 },
+];
+
+/**
+ * Email normalizado igual que el helper SQL _byp_email_norm: minúsculas,
+ * sin tags "+..." y gmail sin puntos (john.doe@ y johndoe@ son lo mismo).
+ */
+function normalizarEmailClient(raw: string | null | undefined): string {
+  let v = (raw || '').trim().toLowerCase();
+  v = v.replace(/\+[^@]*@/, '@');
+  const [local, dominio] = v.split('@');
+  if (local && (dominio === 'gmail.com' || dominio === 'googlemail.com')) {
+    v = `${local.replace(/\./g, '')}@${dominio}`;
+  }
+  return v;
+}
+
+interface AppliedSets {
+  wa7: Set<string>;
+  email: Set<string>;
+}
+
+/**
+ * Personas que ya aplicaron: recruits (aplicó directo o su referido fue
+ * aprobado) + recruits_sinaprobar (pendiente). WhatsApp por últimos 7 dígitos
+ * y email normalizado — las llaves que quiz y apply comparten siempre.
+ */
+async function fetchAppliedSets(): Promise<AppliedSets> {
+  const wa7 = new Set<string>();
+  const email = new Set<string>();
+  const add = (rows: { whatsapp?: string | null; email?: string | null }[] | null) => {
+    for (const r of rows || []) {
+      const digits = (r.whatsapp || '').replace(/\D/g, '');
+      if (digits.length >= 7) wa7.add(digits.slice(-7));
+      const mail = normalizarEmailClient(r.email);
+      if (mail) email.add(mail);
+    }
+  };
+  try {
+    const [recruits, sinaprobar] = await Promise.all([
+      supabase.from('recruits').select('whatsapp, email'),
+      supabase.from('recruits_sinaprobar').select('whatsapp, email'),
+    ]);
+    if (recruits.error) console.warn('Could not fetch recruits for filtering:', recruits.error);
+    if (sinaprobar.error) console.warn('Could not fetch recruits_sinaprobar for filtering:', sinaprobar.error);
+    add(recruits.data as { whatsapp?: string | null; email?: string | null }[] | null);
+    add(sinaprobar.data as { whatsapp?: string | null; email?: string | null }[] | null);
+  } catch (err) {
+    console.warn('Error fetching applied sets:', err);
+  }
+  return { wa7, email };
+}
+
+/** ¿Este lead ya aplicó? recruit_id (vínculo del trigger) o match normalizado. */
+function leadYaAplico(lead: FormularioAitrainerLead, applied: AppliedSets): boolean {
+  if (lead.recruit_id) return true;
+  const digits = (lead.whatsapp || '').replace(/\D/g, '');
+  if (digits.length >= 7 && applied.wa7.has(digits.slice(-7))) return true;
+  const mail = normalizarEmailClient(lead.email);
+  return !!mail && applied.email.has(mail);
+}
+
+/** Quita del Pool los leads que ya aplicaron (match normalizado). */
+function filterOutRecruitedLeads(leads: FormularioAitrainerLead[], applied: AppliedSets): FormularioAitrainerLead[] {
+  return leads.filter((lead) => !leadYaAplico(lead, applied));
+}
+
+function headmountBadgeLead(lead: FormularioAitrainerLead): { emoji: string; label: string; chip: string } | null {
+  const entrega = (lead.entrega_headmount || '').toLowerCase();
+  const resp = (lead.respuestas_quiz as any) || {};
+  if (resp.headmount_propio === true || entrega === 'propio') {
+    return { emoji: '📱', label: 'Headmount propio', chip: 'green' };
+  }
+  if (entrega === 'zoom') {
+    return { emoji: '🚚', label: 'Envío cobro en destino', chip: 'blue' };
+  }
+  if (entrega === 'presencial') {
+    return { emoji: '🏢', label: 'Recogida en Caracas/Maracay', chip: 'amber' };
+  }
+  if (entrega === 'gratis') {
+    return { emoji: '🎁', label: 'Envío sin costo', chip: 'slate' };
+  }
+  return null;
+}
+
+function PoolSkeleton({ rows = 3 }: { rows?: number }) {
+  return (
+    <div className="pool-list" aria-label="Cargando leads">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="pool-skeleton">
+          <div className="pool-sk-avatar" />
+          <div className="pool-sk-lines">
+            <div className="pool-sk-line" style={{ width: '34%' }} />
+            <div className="pool-sk-line" style={{ width: '58%' }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PoolSection() {
   const [leads, setLeads] = useState<FormularioAitrainerLead[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [claimingId, setClaimingId] = useState<string | null>(null);
-  const [error, setError] = useState('');
   const [claimedLeads, setClaimedLeads] = useState<FormularioAitrainerLead[]>([]);
-  const [claimedLoading, setClaimedLoading] = useState(true);
-  const [claimedError, setClaimedError] = useState('');
   const [disqualifiedLeads, setDisqualifiedLeads] = useState<FormularioAitrainerLead[]>([]);
-  const [disqualifiedLoading, setDisqualifiedLoading] = useState(true);
-  const [disqualifiedError, setDisqualifiedError] = useState('');
+  const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
+  const [reclutadorAlias, setReclutadorAlias] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState<PoolTab>('disponibles');
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [aprobarRechazarId, setAprobarRechazarId] = useState<string | null>(null);
   const [disqualifyTargetId, setDisqualifyTargetId] = useState<string | null>(null);
   const [disqualifyStep, setDisqualifyStep] = useState<'confirm' | 'reason'>('confirm');
   const [disqualifyReason, setDisqualifyReason] = useState('');
   const [disqualifying, setDisqualifying] = useState(false);
   const { user } = useSupabaseAuth();
-  // (sets normalizados de "ya aplicó" se consultan en cada fetch: ver fetchAppliedSets)
-  // --- Leads que me han referido (recruits_sinaprobar vinculados a mi alias) ---
-  const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
-  const [pendingReferralsLoading, setPendingReferralsLoading] = useState(true);
-  const [pendingReferralsError, setPendingReferralsError] = useState('');
-  const [reclutadorAlias, setReclutadorAlias] = useState<string | null>(null);
-  const [aprobarRechazarId, setAprobarRechazarId] = useState<string | null>(null);
 
-  const fetchLeads = async () => {
-    try {
-      const applied = await fetchAppliedSets();
-      const { data: leadsData, error: leadsError } = await supabase
-        .from('formulario-aitrainer')
-        .select('*')
-        .eq('disqualified', false)
-        .is('claimed_by', null)
-        // Los leads ya vinculados a un registro de apply no vuelven al Pool:
-        // el trigger de vinculo pone recruit_id en la fila del quiz.
-        .is('recruit_id', null)
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (leadsError) throw leadsError;
-
-      setLeads(filterOutRecruitedLeads((leadsData || []) as FormularioAitrainerLead[], applied));
-    } catch (err: any) {
-      setError(err.message || 'Error al cargar leads');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchClaimedLeads = async () => {
-    if (!user?.id) {
-      setClaimedLoading(false);
-      return;
-    }
-    try {
-      const applied = await fetchAppliedSets();
-      // A diferencia del Pool general, aquí el lead NO se oculta cuando
-      // aplica: el supervisor lo sigue viendo con el chip "Aplicó" para
-      // llevar el seguimiento desde el quiz hasta el onboarding.
-      const { data: claimedData, error: claimedFetchError } = await supabase
-        .from('formulario-aitrainer')
-        .select('*, recruit:recruit_id(id, full_name, status)')
-        .eq('claimed_by', user.id)
-        .eq('disqualified', false)
-        .order('claimed_at', { ascending: false })
-        .limit(50);
-
-      if (claimedFetchError) throw claimedFetchError;
-
-      const marcados = ((claimedData || []) as FormularioAitrainerLead[]).map((lead) => ({
-        ...lead,
-        aplicado: leadYaAplico(lead, applied),
-      }));
-      setClaimedLeads(marcados);
-    } catch (err: any) {
-      setClaimedError(err.message || 'Error al cargar leads reclamados');
-    } finally {
-      setClaimedLoading(false);
-    }
-  };
-
-  const fetchDisqualifiedLeads = async () => {
-    try {
-      const applied = await fetchAppliedSets();
-      const { data: disqualifiedData, error: disqualifiedFetchError } = await supabase
-        .from('formulario-aitrainer')
-        .select('*')
-        .eq('disqualified', true)
-        .order('disqualified_at', { ascending: false })
-        .limit(50);
-
-      if (disqualifiedFetchError) throw disqualifiedFetchError;
-
-      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedData || []) as FormularioAitrainerLead[], applied));
-    } catch (err: any) {
-      setDisqualifiedError(err.message || 'Error al cargar leads descalificados');
-    } finally {
-      setDisqualifiedLoading(false);
-    }
-  };
-
-  /**
-   * Email normalizado igual que el helper SQL _byp_email_norm: minúsculas,
-   * sin tags "+..." y gmail sin puntos (john.doe@ y johndoe@ son lo mismo).
-   */
-  const normalizarEmailClient = (raw: string | null | undefined): string => {
-    let v = (raw || '').trim().toLowerCase();
-    v = v.replace(/\+[^@]*@/, '@');
-    const [local, dominio] = v.split('@');
-    if (local && (dominio === 'gmail.com' || dominio === 'googlemail.com')) {
-      v = `${local.replace(/\./g, '')}@${dominio}`;
-    }
-    return v;
-  };
-
-  /**
-   * Personas que ya aplicaron: recruits (aplicó directo o su referido fue
-   * aprobado) + recruits_sinaprobar (pendiente). Whatsapp por últimos 7
-   * dígitos (formato agnóstico: "+58 412-123-4567" y "04121234567" son el
-   * mismo número) y email normalizado — las llaves que quiz y apply
-   * comparten siempre. El match del cliente es el respaldo del vínculo
-   * recruit_id que escribe el trigger en la fila del quiz.
-   */
-  const fetchAppliedSets = async (): Promise<{ wa7: Set<string>; email: Set<string> }> => {
-    const wa7 = new Set<string>();
-    const email = new Set<string>();
-    const add = (rows: { whatsapp?: string | null; email?: string | null }[] | null) => {
-      for (const r of rows || []) {
-        const digits = (r.whatsapp || '').replace(/\D/g, '');
-        if (digits.length >= 7) wa7.add(digits.slice(-7));
-        const mail = normalizarEmailClient(r.email);
-        if (mail) email.add(mail);
-      }
-    };
-    try {
-      const [recruits, sinaprobar] = await Promise.all([
-        supabase.from('recruits').select('whatsapp, email'),
-        supabase.from('recruits_sinaprobar').select('whatsapp, email'),
-      ]);
-      if (recruits.error) console.warn('Could not fetch recruits for filtering:', recruits.error);
-      if (sinaprobar.error) console.warn('Could not fetch recruits_sinaprobar for filtering:', sinaprobar.error);
-      add(recruits.data as { whatsapp?: string | null; email?: string | null }[] | null);
-      add(sinaprobar.data as { whatsapp?: string | null; email?: string | null }[] | null);
-    } catch (err) {
-      console.warn('Error fetching applied sets:', err);
-    }
-    return { wa7, email };
-  };
-
-  /** ¿Este lead ya aplicó? recruit_id (vínculo del trigger) o match normalizado. */
-  const leadYaAplico = (
-    lead: FormularioAitrainerLead,
-    applied: { wa7: Set<string>; email: Set<string> },
-  ): boolean => {
-    if (lead.recruit_id) return true;
-    const digits = (lead.whatsapp || '').replace(/\D/g, '');
-    if (digits.length >= 7 && applied.wa7.has(digits.slice(-7))) return true;
-    const mail = normalizarEmailClient(lead.email);
-    return !!mail && applied.email.has(mail);
-  };
-
-  /** Quita del Pool los leads que ya aplicaron (match normalizado). */
-  const filterOutRecruitedLeads = (
-    leads: FormularioAitrainerLead[],
-    applied: { wa7: Set<string>; email: Set<string> },
-  ): FormularioAitrainerLead[] => leads.filter((lead) => !leadYaAplico(lead, applied));
-
-  const fetchReclutadorAlias = async () => {
+  const fetchReclutadorAlias = useCallback(async (): Promise<string | null> => {
     if (!user?.id) {
       setReclutadorAlias(null);
-      return;
+      return null;
     }
     try {
-      const { data, error } = await supabase
+      const { data, error: aliasError } = await supabase
         .from('recruiters')
         .select('alias')
         .eq('id', user.id)
-        .single();
-      if (error) throw error;
-      setReclutadorAlias(data?.alias ?? null);
+        .maybeSingle();
+      if (aliasError) throw aliasError;
+      const alias = data?.alias ?? null;
+      setReclutadorAlias(alias);
+      return alias;
     } catch {
       setReclutadorAlias(null);
+      return null;
     }
-  };
+  }, [user?.id]);
 
-  const fetchPendingReferrals = async () => {
-    if (!reclutadorAlias) {
-      setPendingReferrals([]);
-      setPendingReferralsLoading(false);
-      return;
-    }
-    setPendingReferralsLoading(true);
+  const cargarTodo = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
     try {
-      const pendientes = await fetchRecruitsSinAprobar(reclutadorAlias);
-      setPendingReferrals(pendientes || []);
-      setPendingReferralsError('');
+      const [alias, applied] = await Promise.all([fetchReclutadorAlias(), fetchAppliedSets()]);
+
+      const claimedQuery = user?.id
+        ? supabase
+            .from('formulario-aitrainer')
+            .select('*, recruit:recruit_id(id, full_name, status)')
+            .eq('claimed_by', user.id)
+            .eq('disqualified', false)
+            .order('claimed_at', { ascending: false })
+            .limit(50)
+        : Promise.resolve({ data: [] as FormularioAitrainerLead[], error: null });
+
+      const [leadsRes, claimedRes, disqualifiedRes, referrals] = await Promise.all([
+        supabase
+          .from('formulario-aitrainer')
+          .select('*')
+          .eq('disqualified', false)
+          .is('claimed_by', null)
+          .is('recruit_id', null)
+          .order('created_at', { ascending: false })
+          .limit(50),
+        claimedQuery,
+        supabase
+          .from('formulario-aitrainer')
+          .select('*')
+          .eq('disqualified', true)
+          .order('disqualified_at', { ascending: false })
+          .limit(50),
+        alias ? fetchRecruitsSinAprobar(alias) : Promise.resolve([] as RecruitSinAprobar[]),
+      ]);
+
+      if (leadsRes.error) throw leadsRes.error;
+      if (claimedRes.error) throw claimedRes.error;
+      if (disqualifiedRes.error) throw disqualifiedRes.error;
+
+      setLeads(filterOutRecruitedLeads((leadsRes.data || []) as FormularioAitrainerLead[], applied));
+      setClaimedLeads(
+        ((claimedRes.data || []) as FormularioAitrainerLead[]).map((lead) => ({
+          ...lead,
+          aplicado: leadYaAplico(lead, applied),
+        })),
+      );
+      setDisqualifiedLeads(filterOutRecruitedLeads((disqualifiedRes.data || []) as FormularioAitrainerLead[], applied));
+      setPendingReferrals((referrals || []) as RecruitSinAprobar[]);
+      setError('');
     } catch (err: any) {
-      setPendingReferralsError(err.message || 'Error al cargar referidos pendientes');
-      setPendingReferrals([]);
+      setError(err?.message || 'Error al cargar el pool de leads');
     } finally {
-      setPendingReferralsLoading(false);
+      setLoading(false);
+      setRefreshing(false);
     }
+  }, [fetchReclutadorAlias, user?.id]);
+
+  useEffect(() => {
+    void cargarTodo();
+    const intervalo = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void cargarTodo();
+    }, POOL_LEADS_POLL_MS);
+    return () => window.clearInterval(intervalo);
+  }, [cargarTodo]);
+
+  const tabs = useMemo(
+    () => POOL_TABS.filter((t) => t.id !== 'referidos' || reclutadorAlias),
+    [reclutadorAlias],
+  );
+  const activeTab: PoolTab = tab === 'referidos' && !reclutadorAlias ? 'disponibles' : tab;
+
+  const conteos: Record<PoolTab, number> = {
+    disponibles: leads.length,
+    reclamados: claimedLeads.length,
+    referidos: pendingReferrals.length,
+    descalificados: disqualifiedLeads.length,
   };
-
-  const handleAprobarReferidoPool = async (id: string) => {
-    setAprobarRechazarId(id);
-    try {
-      const result = await aprobarReferido(id);
-      if (result.ok) {
-        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
-        setPendingReferralsError('');
-        // El referido ya esta en recruits: refrescar el pool para que no se
-        // siga mostrando como lead pendiente (cada fetch consulta sus sets).
-        await Promise.all([
-          fetchLeads(),
-          fetchClaimedLeads(),
-          fetchDisqualifiedLeads(),
-        ]);
-      } else {
-        setPendingReferralsError(result.error || 'No se pudo aprobar el referido.');
-        await fetchPendingReferrals();
-      }
-    } finally {
-      setAprobarRechazarId(null);
-    }
-  };
-
-  const handleRechazarReferidoPool = async (id: string) => {
-    setAprobarRechazarId(id);
-    try {
-      const result = await rechazarReferido(id);
-      if (result.ok) {
-        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
-        setPendingReferralsError('');
-      } else {
-        setPendingReferralsError(result.error || 'No se pudo rechazar el referido.');
-        await fetchPendingReferrals();
-      }
-    } finally {
-      setAprobarRechazarId(null);
-    }
-  };
-
-  useEffect(() => {
-    fetchLeads();
-  }, []);
-
-  useEffect(() => {
-    fetchClaimedLeads();
-  }, [user?.id]);
-
-  useEffect(() => {
-    fetchDisqualifiedLeads();
-  }, []);
-
-  useEffect(() => {
-    fetchReclutadorAlias();
-  }, [user?.id]);
-
-  useEffect(() => {
-    fetchPendingReferrals();
-  }, [reclutadorAlias]);
+  const activos = useMemo(() => claimedLeads.filter((l) => !l.aplicado).length, [claimedLeads]);
 
   const claimLead = async (leadId: string) => {
     if (!user?.id) return;
@@ -5277,21 +5244,26 @@ function PoolSection() {
       }
 
       if ((count || 0) >= 5) {
-        setError('Ya tienes 5 leads activos. Espera a que se registren para reclamar más.');
-        setClaimingId(null);
+        const mensaje = 'Ya tienes 5 leads activos. Espera a que se registren para reclamar más.';
+        setError(mensaje);
+        showToast(mensaje, 'error');
         return;
       }
 
-      const { error } = await supabase
+      const { error: updateError } = await supabase
         .from('formulario-aitrainer')
         .update({ claimed_by: user.id, claimed_at: new Date().toISOString() })
         .eq('id', leadId);
 
-      if (error) throw error;
-      fetchLeads();
-      fetchClaimedLeads();
+      if (updateError) throw updateError;
+      const lead = leads.find((l) => l.id === leadId);
+      showToast(`${nombreVisible(lead?.nombre) || 'Lead'} reclamado`, 'success');
+      setTab('reclamados');
+      await cargarTodo();
     } catch (err: any) {
-      setError(err.message || 'Error al reclamar el lead');
+      const mensaje = err?.message || 'Error al reclamar el lead';
+      setError(mensaje);
+      showToast(mensaje, 'error');
     } finally {
       setClaimingId(null);
     }
@@ -5301,7 +5273,7 @@ function PoolSection() {
     if (!user?.id) return;
     setDisqualifying(true);
     try {
-      const { error } = await supabase
+      const { error: updateError } = await supabase
         .from('formulario-aitrainer')
         .update({
           disqualified: true,
@@ -5314,17 +5286,55 @@ function PoolSection() {
         })
         .eq('id', leadId);
 
-      if (error) throw error;
-      fetchLeads();
-      fetchClaimedLeads();
-      fetchDisqualifiedLeads();
+      if (updateError) throw updateError;
+      showToast('Lead descalificado', 'success');
+      await cargarTodo();
     } catch (err: any) {
-      setError(err.message || 'Error al descalificar el lead');
+      const mensaje = err?.message || 'Error al descalificar el lead';
+      setError(mensaje);
+      showToast(mensaje, 'error');
     } finally {
       setDisqualifying(false);
       setDisqualifyTargetId(null);
       setDisqualifyStep('confirm');
       setDisqualifyReason('');
+    }
+  };
+
+  const handleAprobarReferidoPool = async (id: string) => {
+    setAprobarRechazarId(id);
+    try {
+      const result = await aprobarReferido(id);
+      if (result.ok) {
+        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+        setError('');
+        showToast('Referido aprobado', 'success');
+        // El referido ya está en recruits: recargar el pool para que no se
+        // siga mostrando como lead pendiente.
+        await cargarTodo();
+      } else {
+        setError(result.error || 'No se pudo aprobar el referido.');
+        await cargarTodo();
+      }
+    } finally {
+      setAprobarRechazarId(null);
+    }
+  };
+
+  const handleRechazarReferidoPool = async (id: string) => {
+    setAprobarRechazarId(id);
+    try {
+      const result = await rechazarReferido(id);
+      if (result.ok) {
+        setPendingReferrals((prev) => prev.filter((r) => r.id !== id));
+        setError('');
+        showToast('Referido rechazado', 'success');
+      } else {
+        setError(result.error || 'No se pudo rechazar el referido.');
+        await cargarTodo();
+      }
+    } finally {
+      setAprobarRechazarId(null);
     }
   };
 
@@ -5343,486 +5353,472 @@ function PoolSection() {
   const handleDisqualifySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!disqualifyTargetId || !disqualifyReason.trim()) return;
-    disqualifyLead(disqualifyTargetId, disqualifyReason.trim());
+    void disqualifyLead(disqualifyTargetId, disqualifyReason.trim());
   };
 
-  const isDisqualifyOpen = disqualifyTargetId !== null;
-
   const renderDisqualifyOverlay = () => {
-    if (!isDisqualifyOpen) return null;
+    if (disqualifyTargetId === null) return null;
 
-    const lead = [...leads, ...claimedLeads, ...disqualifiedLeads].find(l => l.id === disqualifyTargetId);
+    const lead = [...leads, ...claimedLeads, ...disqualifiedLeads].find((l) => l.id === disqualifyTargetId);
 
     if (disqualifyStep === 'confirm') {
       return createPortal(
-        <div className="confirm-overlay" onClick={closeDisqualifyOverlay}>
-          <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Descalificar lead</h3>
-            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-2)', marginBottom: 16 }}>
+        <div className="pool-modal-backdrop" onClick={closeDisqualifyOverlay}>
+          <div
+            className="pool-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Descalificar lead"
+            style={{ maxWidth: 420 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pool-modal-head">
+              <h4>Descalificar lead</h4>
+              <button type="button" className="pool-modal-close" onClick={closeDisqualifyOverlay} aria-label="Cerrar">
+                <X />
+              </button>
+            </div>
+            <p className="pool-muted" style={{ marginBottom: 16 }}>
               ¿Estás seguro que quieres descalificar y eliminar este lead permanentemente? Esta acción no se puede deshacer.
             </p>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="pool-modal-actions">
               <button
                 type="button"
                 onClick={closeDisqualifyOverlay}
-                className="bottom-sheet-close"
-                style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }}
+                className="pool-btn ghost"
+                style={{ flex: 1, minWidth: 120 }}
               >
                 Cancelar
               </button>
               <button
                 type="button"
                 onClick={() => setDisqualifyStep('reason')}
-                className="bottom-sheet-close"
-                style={{ background: 'var(--accent)', flex: 1 }}
+                className="pool-btn primary"
+                style={{ flex: 1, minWidth: 120 }}
               >
                 Continuar
               </button>
             </div>
           </div>
         </div>,
-        document.body
+        document.body,
       );
     }
 
     return createPortal(
-      <div className="confirm-overlay" onClick={closeDisqualifyOverlay}>
-        <div className="confirm-dialog" onClick={e => e.stopPropagation()}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>Razón de descalificación</h3>
-          <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--text-3)', marginBottom: 12 }}>
+      <div className="pool-modal-backdrop" onClick={closeDisqualifyOverlay}>
+        <div
+          className="pool-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Razón de descalificación"
+          style={{ maxWidth: 420 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="pool-modal-head">
+            <h4>Razón de descalificación</h4>
+            <button type="button" className="pool-modal-close" onClick={closeDisqualifyOverlay} aria-label="Cerrar">
+              <X />
+            </button>
+          </div>
+          <p className="pool-muted" style={{ marginBottom: 12 }}>
             {nombreVisible(lead?.nombre) || 'Este lead'}
           </p>
           <form onSubmit={handleDisqualifySubmit}>
-            <textarea
-              value={disqualifyReason}
-              onChange={e => setDisqualifyReason(e.target.value)}
-              placeholder="Ej: Lead duplicado, datos falsos, no califica..."
-              rows={3}
-              required
-              style={{
-                width: '100%',
-                padding: '12px 14px',
-                background: 'var(--surface-2)',
-                border: '1px solid var(--border)',
-                borderRadius: 12,
-                color: 'var(--text)',
-                fontSize: 14,
-                outline: 'none',
-                resize: 'vertical',
-                fontFamily: 'inherit',
-              }}
-            />
-            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            <label className="pool-field">
+              <span>Motivo</span>
+              <textarea
+                className="pool-textarea"
+                value={disqualifyReason}
+                onChange={(e) => setDisqualifyReason(e.target.value)}
+                placeholder="Ej: Lead duplicado, datos falsos, no califica..."
+                rows={3}
+                required
+              />
+            </label>
+            <div className="pool-modal-actions" style={{ marginTop: 14 }}>
               <button
                 type="button"
                 onClick={closeDisqualifyOverlay}
-                className="bottom-sheet-close"
-                style={{ background: 'var(--surface-2)', color: 'var(--text)', flex: 1 }}
+                className="pool-btn ghost"
+                style={{ flex: 1, minWidth: 120 }}
                 disabled={disqualifying}
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="bottom-sheet-close"
-                style={{ background: 'var(--accent)', flex: 1 }}
+                className="pool-btn danger"
+                style={{ flex: 1, minWidth: 120 }}
                 disabled={disqualifying || !disqualifyReason.trim()}
               >
+                {disqualifying ? <Loader2 className="animate-spin" /> : <Ban />}
                 {disqualifying ? 'Descalificando...' : 'Descalificar'}
               </button>
             </div>
           </form>
         </div>
       </div>,
-      document.body
+      document.body,
     );
   };
 
-  return (
-    <div className="max-w-5xl mx-auto animate-fade-in space-y-8">
-      <div className="page-head">
-        <div>
-          <p className="overline">Pool de leads disponibles</p>
-          <h2>Reclama nuevos leads</h2>
-          <p className="text-slate-500">{leads.length} leads disponibles · se actualiza cada 15 min</p>
-        </div>
-      </div>
-
-      <ComodatoPool />
-
-      <div className="glass panel">
-        {error && (
-          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-700">{error}</p>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="space-y-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="panel glass animate-pulse">
-                <div className="space-y-3">
-                  <div className="h-4 bg-slate-200 rounded w-1/3" />
-                  <div className="h-3 bg-slate-200 rounded w-1/2" />
-                  <div className="h-3 bg-slate-200 rounded w-1/4" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : leads.length === 0 ? (
+  function renderContenido() {
+    if (activeTab === 'disponibles') {
+      if (leads.length === 0) {
+        return (
           <EmptyState
             icon="📋"
             title="No hay leads disponibles"
-            description="El pool está vacío por el momento. Vuelve más tarde para ver nuevos leads."
+            description="El pool está vacío por el momento. Vuelve más tarde o pulsa Actualizar para revisar de nuevo."
+            action={{ label: 'Actualizar', onClick: () => void cargarTodo(true) }}
           />
-        ) : (
-          <div>
-            {leads.map((lead) => {
-  const initials = inicialesNombre(lead.nombre);
-  const headmountBadge = (() => {
-    const entrega = (lead.entrega_headmount || '').toLowerCase();
-    const resp = (lead.respuestas_quiz as any) || {};
-    if (resp.headmount_propio === true || entrega === 'propio') {
-      return { emoji: '📱', label: 'Headmount propio', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-100' };
-    }
-    if (entrega === 'zoom') {
-      return { emoji: '🚚', label: 'Envío cobro en destino', cls: 'bg-sky-50 text-sky-700 border border-sky-100' };
-    }
-    if (entrega === 'presencial') {
-      return { emoji: '🏢', label: 'Recogida en Caracas/Maracay', cls: 'bg-amber-50 text-amber-700 border border-amber-100' };
-    }
-    if (entrega === 'gratis') {
-      return { emoji: '🎁', label: 'Envío sin costo', cls: 'bg-violet-50 text-violet-700 border border-violet-100' };
-    }
-    return null;
-  })();
-  return (
-    <div key={lead.id} className="lead">
-      <div className="av2 a">
-        {initials || '??'}
-      </div>
-      <div className="meta">
-        <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
-        <span>
-          {lead.whatsapp ? `${lead.whatsapp}` : 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'} · {getTimeAgo(lead.created_at)}
-        </span>
-        {headmountBadge && (
-          <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${headmountBadge.cls}`}>
-            {headmountBadge.emoji} {headmountBadge.label}
-          </span>
-        )}
-      </div>
-                  <div className="flex items-center gap-2 shrink-0">
+        );
+      }
+      return (
+        <div className="pool-list">
+          {leads.map((lead) => {
+            const initials = inicialesNombre(lead.nombre);
+            const badge = headmountBadgeLead(lead);
+            return (
+              <article key={lead.id} className="pool-card">
+                <div className="pool-card-head">
+                  <div className="av2 a">{initials || '??'}</div>
+                  <div className="pool-card-main">
+                    <div className="pool-card-title-row">
+                      <b className="pool-card-name">{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
+                      {badge && (
+                        <span className={`chip ${badge.chip}`}>
+                          {badge.emoji} {badge.label}
+                        </span>
+                      )}
+                    </div>
+                    <p className="pool-card-meta">
+                      {lead.whatsapp || 'Sin WhatsApp'} · {lead.dispositivo || 'Sin dispositivo'} · Fit {lead.fit_score ?? '-'}
+                    </p>
+                    <p className="pool-card-detail">Registrado {getTimeAgo(lead.created_at)}</p>
+                  </div>
+                  <div className="pool-card-side">
                     <button
-                      onClick={() => claimLead(lead.id)}
+                      type="button"
+                      onClick={() => void claimLead(lead.id)}
                       disabled={claimingId === lead.id}
-                      className="btn-ghost"
+                      className="pool-btn primary"
                     >
+                      {claimingId === lead.id ? <Loader2 className="animate-spin" /> : <Check />}
                       {claimingId === lead.id ? 'Reclamando...' : 'Reclamar'}
                     </button>
                     <button
+                      type="button"
                       onClick={() => openDisqualifyConfirm(lead.id)}
-                      className="p-2.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                      aria-label="Descalificar lead"
+                      className="pool-icon-btn danger"
+                      aria-label={`Descalificar a ${nombreVisible(lead.nombre) || 'lead'}`}
                       title="Descalificar lead"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 />
                     </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* ── Leads que me han referido (recruits_sinaprobar) ── */}
-      {reclutadorAlias && (
-        <div className="glass panel">
-          <div className="panel-head">
-            <h3>Leads que me han referido</h3>
-            <span className="text-xs font-medium px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
-              {pendingReferrals.length} pendiente{pendingReferrals.length !== 1 ? 's' : ''}
-            </span>
-          </div>
-
-          {pendingReferralsLoading ? (
-            <div className="space-y-4">
-              {[1, 2].map((i) => (
-                <div key={i} className="panel glass animate-pulse">
-                  <div className="space-y-3">
-                    <div className="h-4 bg-slate-200 rounded w-1/3" />
-                    <div className="h-3 bg-slate-200 rounded w-1/2" />
-                    <div className="h-3 bg-slate-200 rounded w-1/4" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : pendingReferralsError ? (
-            <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
-              <p className="text-sm text-rose-700">{pendingReferralsError}</p>
-            </div>
-          ) : pendingReferrals.length === 0 ? (
-            <EmptyState
-              icon="🤝"
-              title="No tienes leads referidos pendientes"
-              description="Cuando un candidato se registre con tu enlace de referido, aparecerá aquí para que lo apruebes o rechaces."
-            />
-          ) : (
-            <div>
-              {pendingReferrals.map((r) => (
-                <div key={r.id} className="lead">
-                  <div className={`av2 ${String.fromCharCode(97 + (parseInt(r.id.replace(/-/g, ''), 16) || 0) % 4)}`}>
-                    {r.full_name ? r.full_name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2) : '??'}
-                  </div>
-                  <div className="meta">
-                    <b>{r.full_name || 'Sin nombre'}</b>
-                    <span>
-                      {r.whatsapp ? r.whatsapp : 'Sin tel'}{r.referred_by ? ` · Ref: ${r.referred_by}` : ''}
-                    </span>
-                  </div>
-                  <div className="lead-chips">
-                    {r.whatsapp && (
-                      <>
-                        {(() => {
-                          const wa = r.whatsapp!.replace(/\D/g, '');
-                          return (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => (window.location.href = `tel:${wa}`)}
-                                disabled={aprobarRechazarId === r.id}
-                                className="chip blue no-underline"
-                                title="Llamar"
-                                aria-label={`Llamar a ${r.full_name}`}
-                              >
-                                <Phone className="w-3 h-3" />
-                              </button>
-                              <a
-                                href={`https://wa.me/${wa}?text=Hola,%20tengo%20una%20noticia%20sobre%20su%20registro%20en%20ByP%20Soluciones`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-disabled={aprobarRechazarId === r.id}
-                                className="chip green no-underline"
-                                title="Enviar mensaje de WhatsApp"
-                                aria-label={`Mensaje de WhatsApp a ${r.full_name}`}
-                              >
-                                <MessageCircle className="w-3 h-3" />
-                              </a>
-                            </>
-                          );
-                        })()}
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleAprobarReferidoPool(r.id)}
-                      disabled={aprobarRechazarId === r.id}
-                      className="chip green no-underline"
-                      title="Aprobar referido"
-                      aria-label={`Aprobar a ${r.full_name}`}
-                    >
-                      {aprobarRechazarId === r.id ? (
-                        <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                        </svg>
-                      ) : (
-                        <Check className="w-3 h-3" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRechazarReferidoPool(r.id)}
-                      disabled={aprobarRechazarId === r.id}
-                      className="chip rose no-underline"
-                      title="Rechazar referido"
-                      aria-label={`Rechazar a ${r.full_name}`}
-                    >
-                      {aprobarRechazarId === r.id ? (
-                        <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                        </svg>
-                      ) : (
-                        <Ban className="w-3 h-3" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+              </article>
+            );
+          })}
         </div>
-      )}
+      );
+    }
 
-      <div className="glass panel">
-        <div className="panel-head">
-          <h3>Mis leads reclamados</h3>
-          <span
-            className="text-xs font-medium px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-100"
-            title={
-              claimedLeads.some((l) => l.aplicado)
-                ? 'Los que ya aplicaron no cuentan en el cupo de 5'
-                : undefined
-            }
-          >
-            {claimedLeads.filter((l) => !l.aplicado).length}/5 activos
-          </span>
-        </div>
-
-        {claimedError && (
-          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-700">{claimedError}</p>
-          </div>
-        )}
-
-        {claimedLoading ? (
-          <div className="space-y-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="panel glass animate-pulse">
-                <div className="space-y-3">
-                  <div className="h-4 bg-slate-200 rounded w-1/3" />
-                  <div className="h-3 bg-slate-200 rounded w-1/2" />
-                  <div className="h-3 bg-slate-200 rounded w-1/4" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : claimedLeads.length === 0 ? (
+    if (activeTab === 'reclamados') {
+      if (claimedLeads.length === 0) {
+        return (
           <EmptyState
             icon="✅"
             title="No tienes leads reclamados"
             description="Reclama leads del Pool para empezar a construir tu cartera."
           />
-        ) : (
-          <div>
-            {claimedLeads.map((lead) => {
-              const initials = inicialesNombre(lead.nombre);
-              const entrega = (lead.entrega_headmount || '').toLowerCase();
-              const resp = (lead.respuestas_quiz as any) || {};
-              const badge = (resp.headmount_propio === true || entrega === 'propio')
-                ? { emoji: '📱', label: 'Headmount propio', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-100' }
-                : entrega === 'zoom'
-                ? { emoji: '🚚', label: 'Envío cobro en destino', cls: 'bg-sky-50 text-sky-700 border border-sky-100' }
-                : entrega === 'presencial'
-                ? { emoji: '🏢', label: 'Recogida en Caracas/Maracay', cls: 'bg-amber-50 text-amber-700 border border-amber-100' }
-                : entrega === 'gratis'
-                ? { emoji: '🎁', label: 'Envío sin costo', cls: 'bg-violet-50 text-violet-700 border border-violet-100' }
-                : null;
-              return (
-                <div key={lead.id} className="lead">
-                  <div className="av2 a">
-                    {initials || '??'}
+        );
+      }
+      return (
+        <div className="pool-list">
+          {claimedLeads.map((lead) => {
+            const initials = inicialesNombre(lead.nombre);
+            const badge = headmountBadgeLead(lead);
+            const wa = (lead.whatsapp || '').replace(/\D/g, '');
+            const aplicado = lead.aplicado || lead.recruit_id || lead.recruit;
+            const nombre = nombreVisible(lead.nombre) || 'Sin nombre';
+            return (
+              <article key={lead.id} className="pool-card">
+                <div className="pool-card-head">
+                  <div className="av2 b">{initials || '??'}</div>
+                  <div className="pool-card-main">
+                    <div className="pool-card-title-row">
+                      <b className="pool-card-name">{nombre}</b>
+                      {aplicado && (
+                        <span
+                          className="chip green"
+                          title="Ya completó el registro en apply: sigue aquí para su seguimiento hasta el onboarding"
+                        >
+                          ✓ Aplicó{lead.recruit?.full_name ? ` · ${nombreVisible(lead.recruit.full_name)}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <p className="pool-card-meta">
+                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'}
+                    </p>
+                    <div className="pool-card-tags">
+                      {badge && (
+                        <span className={`chip ${badge.chip}`}>
+                          {badge.emoji} {badge.label}
+                        </span>
+                      )}
+                      <span className="chip gray">Reclamado {getTimeAgo(lead.claimed_at)}</span>
+                    </div>
                   </div>
-                  <div className="meta">
-                    <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
-                    <span>
-                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'} · {getTimeAgo(lead.claimed_at)}
-                    </span>
-                    {badge && (
-                      <span className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.cls}`}>
-                        {badge.emoji} {badge.label}
-                      </span>
+                  <div className="pool-card-side">
+                    {wa.length >= 7 && (
+                      <>
+                        <a
+                          href={`tel:${wa}`}
+                          className="pool-icon-btn blue"
+                          aria-label={`Llamar a ${nombre}`}
+                          title="Llamar"
+                        >
+                          <Phone />
+                        </a>
+                        <a
+                          href={whatsappUrl(lead.whatsapp || '')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="pool-icon-btn green"
+                          aria-label={`WhatsApp a ${nombre}`}
+                          title="WhatsApp"
+                        >
+                          <MessageCircle />
+                        </a>
+                      </>
                     )}
-                    {(lead.aplicado || lead.recruit_id || lead.recruit) && (
-                      <span
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100"
-                        title="Ya completó el registro en apply: sigue aquí para su seguimiento hasta el onboarding"
-                      >
-                        ✓ Aplicó{lead.recruit?.full_name ? ` · ${nombreVisible(lead.recruit.full_name)}` : ''}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <a
-                      href={`tel:${lead.whatsapp}`}
-                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                      aria-label="Llamar"
-                    >
-                      <Phone className="w-4 h-4" />
-                    </a>
-                    <a
-                      href={`https://wa.me/${lead.whatsapp}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                      aria-label="WhatsApp"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                    </a>
                     <button
+                      type="button"
                       onClick={() => openDisqualifyConfirm(lead.id)}
-                      className="p-2.5 rounded-lg hover:bg-rose-50 text-rose-600 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
-                      aria-label="Descalificar lead"
+                      className="pool-icon-btn danger"
+                      aria-label={`Descalificar a ${nombre}`}
                       title="Descalificar lead"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 />
                     </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="glass panel">
-        <div className="panel-head">
-          <h3>Descalificados</h3>
+              </article>
+            );
+          })}
         </div>
+      );
+    }
 
-        {disqualifiedError && (
-          <div className="bg-rose-50 border border-rose-100 rounded-xl p-4 mb-4">
-            <p className="text-sm text-rose-700">{disqualifiedError}</p>
-          </div>
-        )}
+    if (activeTab === 'referidos') {
+      if (pendingReferrals.length === 0) {
+        return (
+          <EmptyState
+            icon="🤝"
+            title="No tienes leads referidos pendientes"
+            description="Cuando un candidato se registre con tu enlace de referido, aparecerá aquí para que lo apruebes o rechaces."
+          />
+        );
+      }
+      return (
+        <div className="pool-list">
+          {pendingReferrals.map((r) => {
+            const initials = inicialesNombre(r.full_name);
+            const wa = (r.whatsapp || '').replace(/\D/g, '');
+            const nombre = nombreVisible(r.full_name) || 'Sin nombre';
+            const busy = aprobarRechazarId === r.id;
+            return (
+              <article key={r.id} className="pool-card">
+                <div className="pool-card-head">
+                  <div className="av2 c">{initials || '??'}</div>
+                  <div className="pool-card-main">
+                    <div className="pool-card-title-row">
+                      <b className="pool-card-name">{nombre}</b>
+                      <span className="chip amber">Pendiente</span>
+                    </div>
+                    <p className="pool-card-meta">
+                      {r.whatsapp || 'Sin teléfono'}
+                      {r.referred_by ? ` · Ref: ${r.referred_by}` : ''}
+                    </p>
+                  </div>
+                  <div className="pool-card-side">
+                    {wa.length >= 7 && (
+                      <>
+                        <a
+                          href={`tel:${wa}`}
+                          className="pool-icon-btn blue"
+                          aria-label={`Llamar a ${nombre}`}
+                          title="Llamar"
+                        >
+                          <Phone />
+                        </a>
+                        <a
+                          href={`${whatsappUrl(r.whatsapp || '')}?text=${encodeURIComponent('Hola, tengo una noticia sobre su registro en ByP Soluciones')}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="pool-icon-btn green"
+                          aria-label={`WhatsApp a ${nombre}`}
+                          title="Enviar mensaje de WhatsApp"
+                        >
+                          <MessageCircle />
+                        </a>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleAprobarReferidoPool(r.id)}
+                      disabled={busy}
+                      className="pool-btn success"
+                      title="Aprobar referido"
+                      aria-label={`Aprobar a ${nombre}`}
+                    >
+                      {busy ? <Loader2 className="animate-spin" /> : <Check />}
+                      Aprobar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRechazarReferidoPool(r.id)}
+                      disabled={busy}
+                      className="pool-btn danger"
+                      title="Rechazar referido"
+                      aria-label={`Rechazar a ${nombre}`}
+                    >
+                      {busy ? <Loader2 className="animate-spin" /> : <Ban />}
+                      Rechazar
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      );
+    }
 
-        {disqualifiedLoading ? (
-          <div className="space-y-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="panel glass animate-pulse">
-                <div className="space-y-3">
-                  <div className="h-4 bg-slate-200 rounded w-1/3" />
-                  <div className="h-3 bg-slate-200 rounded w-1/2" />
-                  <div className="h-3 bg-slate-200 rounded w-1/4" />
+    if (disqualifiedLeads.length === 0) {
+      return (
+        <EmptyState
+          icon="🗑️"
+          title="Sin leads descalificados"
+          description="Aún no se ha descalificado ningún lead."
+        />
+      );
+    }
+    return (
+      <div className="pool-list">
+        {disqualifiedLeads.map((lead) => (
+          <article key={lead.id} className="pool-card muted">
+            <div className="pool-card-head">
+              <div className="av2 d">{inicialesNombre(lead.nombre) || '??'}</div>
+              <div className="pool-card-main">
+                <div className="pool-card-title-row">
+                  <b className="pool-card-name">{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
+                  <span className="chip rose">Descalificado</span>
+                </div>
+                <p className="pool-card-meta">
+                  {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'}
+                </p>
+                <p className="pool-card-detail">
+                  Descalificado por {lead.disqualified_by_email || 'desconocido'} · {getTimeAgo(lead.disqualified_at)}
+                </p>
+                <div className="pool-disq-reason">
+                  Razón: {lead.disqualification_reason || 'Sin razón especificada'}
                 </div>
               </div>
-            ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto animate-fade-in pool-page">
+      <div className="page-head pool-page-head">
+        <div>
+          <p className="overline">Pool de leads</p>
+          <h2>Reclama nuevos leads</h2>
+          <p className="pool-head-sub">
+            <span>{leads.length} disponibles</span>
+            <span className="pool-head-dot" />
+            <span>
+              <Clock /> Se actualiza cada 15 min
+            </span>
+          </p>
+        </div>
+        <button
+          type="button"
+          className="pool-refresh-btn"
+          onClick={() => void cargarTodo(true)}
+          disabled={loading || refreshing}
+        >
+          <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
+          {refreshing ? 'Actualizando...' : 'Actualizar leads'}
+        </button>
+      </div>
+
+      <ComodatoPool />
+
+      <section className="glass panel pool-panel" aria-label="Leads del quiz">
+        <div className="pool-section-head">
+          <div className="pool-section-title">
+            <span className="pool-section-icon">
+              <ClipboardList />
+            </span>
+            <div>
+              <p className="overline">Leads del quiz</p>
+              <h3>Pool de leads</h3>
+              <p>Reclama leads nuevos y da seguimiento a los que ya reclamaste.</p>
+            </div>
           </div>
-        ) : disqualifiedLeads.length === 0 ? (
-          <EmptyState
-            icon="🗑️"
-            title="Sin leads descalificados"
-            description="Aún no se ha descalificado ningún lead."
-          />
-        ) : (
-          <div className="disqualified-list-box">
-            {disqualifiedLeads.map((lead) => {
-              const initials = inicialesNombre(lead.nombre);
-              return (
-                <div key={lead.id} className="lead">
-                  <div className="av2 a" style={{ background: 'linear-gradient(135deg,#F43F5E,#FB7185)' }}>
-                    {initials || '??'}
-                  </div>
-                  <div className="meta">
-                    <b>{nombreVisible(lead.nombre) || 'Sin nombre'}</b>
-                    <span>
-                      {lead.dispositivo || 'Sin dispositivo'} · {lead.whatsapp || 'Sin WhatsApp'}
-                    </span>
-                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-                      Razón: {lead.disqualification_reason || 'Sin razón especificada'}
-                    </span>
-                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-3)' }}>
-                      Descalificado por {lead.disqualified_by_email || 'desconocido'} · {getTimeAgo(lead.disqualified_at)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+          {activeTab === 'reclamados' && (
+            <div className="pool-section-meta">
+              <span
+                className="chip amber"
+                title={
+                  claimedLeads.some((l) => l.aplicado)
+                    ? 'Los que ya aplicaron no cuentan en el cupo de 5'
+                    : undefined
+                }
+              >
+                {activos}/5 activos
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="pool-tabs" role="tablist" aria-label="Vistas del pool de leads">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`pool-tab ${activeTab === t.id ? 'active' : ''}`}
+              >
+                <Icon />
+                {t.label}
+                <span className="pool-tab-count">{conteos[t.id]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {error && (
+          <div className="pool-alert error" role="alert">
+            <AlertCircle />
+            <span>{error}</span>
           </div>
         )}
-      </div>
+
+        {loading ? <PoolSkeleton rows={3} /> : renderContenido()}
+      </section>
 
       {renderDisqualifyOverlay()}
     </div>

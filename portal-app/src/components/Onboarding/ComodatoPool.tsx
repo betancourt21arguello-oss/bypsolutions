@@ -1,6 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ComponentType, ReactNode } from 'react';
+import {
+  AlertCircle,
+  Clock,
+  KeyRound,
+  Loader2,
+  MessageCircle,
+  PackageCheck,
+  RefreshCw,
+  Trash2,
+  Truck,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 import { useSupabaseAuth } from '../../hooks/useSupabaseAuth';
+import { inicialesNombre, nombreVisible } from '../../lib/nombre';
 import {
   HEADMOUNT_BADGE,
   SHIPPING_COMODATO_LABEL,
@@ -22,10 +36,18 @@ import {
 } from '../../lib/comodatoPool';
 import { showToast } from '../../lib/empowerlinkActions';
 import { ActivarModal, CrearMinuteModal } from './OnboardingModals';
+import './pool.css';
 
 type Vista = 'pool' | 'onboarding' | 'equipo' | 'descartados';
 
 const ROLES_ADMIN = ['admin', 'super_admin', 'director', 'gerente'];
+
+const VISTAS: { id: Vista; label: string; Icono: ComponentType<{ className?: string }> }[] = [
+  { id: 'pool', label: 'Pool', Icono: Users },
+  { id: 'onboarding', label: 'En onboarding', Icono: Clock },
+  { id: 'equipo', label: 'Mi equipo', Icono: UserCheck },
+  { id: 'descartados', label: 'Descartados', Icono: Trash2 },
+];
 
 function fechaCorta(iso: string | null): string {
   if (!iso) return '';
@@ -49,6 +71,74 @@ function BadgeHeadmount({ choice }: { choice: string | null }) {
   const b = choice ? HEADMOUNT_BADGE[choice] : null;
   if (!b) return null;
   return <span className={`${b.className} text-xs`}>{b.label}</span>;
+}
+
+function EstadoVacio({ icono, titulo, texto }: { icono: ReactNode; titulo: string; texto: string }) {
+  return (
+    <div className="pool-empty">
+      <div className="pool-empty-icon">{icono}</div>
+      <b>{titulo}</b>
+      <p>{texto}</p>
+    </div>
+  );
+}
+
+interface CabeceraLeadProps {
+  nombre: string;
+  cedula?: string;
+  telefono?: string;
+  entorno?: string;
+  fecha?: string | null;
+  headmountChoice?: string | null;
+  oficina?: ComodatoLead['oficina'];
+  extraTags?: ReactNode;
+}
+
+function CabeceraLead({ nombre, cedula, telefono, entorno, fecha, headmountChoice, oficina, extraTags }: CabeceraLeadProps) {
+  const vis = nombreVisible(nombre);
+  const partes = [
+    cedula ? `C.I. ${cedula}` : null,
+    entorno || null,
+    fecha ? `Solicitud del ${fecha}` : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="pool-card-head">
+      <div className="av2 a">{inicialesNombre(nombre) || '??'}</div>
+      <div className="pool-card-main">
+        <div className="pool-card-title-row">
+          <b className="pool-card-name">{vis || 'Sin nombre'}</b>
+        </div>
+        {partes.length > 0 && <p className="pool-card-meta">{partes.join(' · ')}</p>}
+        {(headmountChoice || extraTags) && (
+          <div className="pool-card-tags">
+            <BadgeHeadmount choice={headmountChoice ?? null} />
+            {extraTags}
+          </div>
+        )}
+        {oficina?.oficina && (
+          <p className="pool-card-detail">
+            Oficina de retiro: {oficina.oficina}
+            {oficina.ciudad ? ` · ${oficina.ciudad}` : ''}
+          </p>
+        )}
+      </div>
+      {telefono && (
+        <div className="pool-card-side">
+          <a
+            href={whatsappUrl(telefono)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="pool-wa-btn"
+            title={`Escribir por WhatsApp a ${vis || telefono}`}
+            aria-label={`WhatsApp a ${vis || telefono}`}
+          >
+            <MessageCircle /> WhatsApp · {telefono}
+          </a>
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface EnvioFormProps {
@@ -76,37 +166,42 @@ function EnvioForm({ lead, busy, onConfirm, onCancel }: EnvioFormProps) {
     onConfirm(shipping, envio);
   }
 
-  const campo = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
-
   return (
-    <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-4 space-y-3">
-      <p className="text-sm font-semibold text-[#172033]">¿Cómo se envía el headmount?</p>
-      {(Object.keys(SHIPPING_COMODATO_LABEL) as ShippingModeComodato[]).map((m) => (
-        <label key={m} className="flex items-center gap-2 text-sm">
-          <input type="radio" checked={shipping === m} onChange={() => setShipping(m)} disabled={busy} />
-          {SHIPPING_COMODATO_LABEL[m]}
-        </label>
-      ))}
-
-      <p className="text-xs text-slate-500 pt-2">Datos de entrega (confírmalos por WhatsApp)</p>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <input className={campo} placeholder="Nombre" value={envio.nombre} onChange={set('nombre')} disabled={busy} />
-        <input className={campo} placeholder="Cédula" value={envio.cedula} onChange={set('cedula')} disabled={busy} />
-        <input className={campo} placeholder="Teléfono (obligatorio)" value={envio.telefono} onChange={set('telefono')} disabled={busy} />
-        <input className={campo} placeholder="Estado (obligatorio)" value={envio.estado} onChange={set('estado')} disabled={busy} />
-        <input className={campo} placeholder="Municipio" value={envio.municipio} onChange={set('municipio')} disabled={busy} />
-        <input className={campo} placeholder="Parroquia" value={envio.parroquia} onChange={set('parroquia')} disabled={busy} />
-        <input className={`${campo} md:col-span-2`} placeholder="Dirección de entrega (obligatorio)" value={envio.direccion} onChange={set('direccion')} disabled={busy} />
-        <input className={`${campo} md:col-span-2`} placeholder="Oficina de retiro (ZOOM)" value={envio.oficina_zoom} onChange={set('oficina_zoom')} disabled={busy} />
+    <div className="pool-subpanel accent">
+      <p className="pool-subpanel-title">
+        <Truck /> ¿Cómo se envía el headmount?
+      </p>
+      <div className="pool-radio-list">
+        {(Object.keys(SHIPPING_COMODATO_LABEL) as ShippingModeComodato[]).map((m) => (
+          <label key={m} className={`pool-radio-card ${shipping === m ? 'selected' : ''}`}>
+            <input type="radio" checked={shipping === m} onChange={() => setShipping(m)} disabled={busy} />
+            {SHIPPING_COMODATO_LABEL[m]}
+          </label>
+        ))}
       </div>
 
-      {error && <p className="text-sm text-rose-700">{error}</p>}
+      <p className="pool-hint" style={{ marginTop: 12, marginBottom: 8 }}>
+        Datos de entrega (confírmalos por WhatsApp)
+      </p>
+      <div className="pool-grid-2">
+        <input className="pool-input" placeholder="Nombre" aria-label="Nombre" value={envio.nombre} onChange={set('nombre')} disabled={busy} />
+        <input className="pool-input" placeholder="Cédula" aria-label="Cédula" value={envio.cedula} onChange={set('cedula')} disabled={busy} />
+        <input className="pool-input" placeholder="Teléfono (obligatorio)" aria-label="Teléfono" value={envio.telefono} onChange={set('telefono')} disabled={busy} />
+        <input className="pool-input" placeholder="Estado (obligatorio)" aria-label="Estado" value={envio.estado} onChange={set('estado')} disabled={busy} />
+        <input className="pool-input" placeholder="Municipio" aria-label="Municipio" value={envio.municipio} onChange={set('municipio')} disabled={busy} />
+        <input className="pool-input" placeholder="Parroquia" aria-label="Parroquia" value={envio.parroquia} onChange={set('parroquia')} disabled={busy} />
+        <input className="pool-input pool-span-2" placeholder="Dirección de entrega (obligatorio)" aria-label="Dirección de entrega" value={envio.direccion} onChange={set('direccion')} disabled={busy} />
+        <input className="pool-input pool-span-2" placeholder="Oficina de retiro (ZOOM)" aria-label="Oficina de retiro" value={envio.oficina_zoom} onChange={set('oficina_zoom')} disabled={busy} />
+      </div>
 
-      <div className="flex gap-2 pt-1">
-        <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" disabled={busy} onClick={confirmar}>
-          {busy ? 'Guardando.' : 'Confirmar activación'}
+      {error && <p className="pool-error-text">{error}</p>}
+
+      <div className="pool-actions-row" style={{ marginTop: 12 }}>
+        <button type="button" className="pool-btn primary" disabled={busy} onClick={confirmar}>
+          {busy ? <Loader2 className="animate-spin" /> : <PackageCheck />}
+          {busy ? 'Guardando...' : 'Confirmar activación'}
         </button>
-        <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={onCancel} disabled={busy}>
+        <button type="button" className="pool-btn ghost" onClick={onCancel} disabled={busy}>
           Cancelar
         </button>
       </div>
@@ -134,22 +229,27 @@ function CodigoInline({ lead, onDone }: { lead: MisLead; onDone: () => void }) {
   }
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
-      <p className="text-xs font-semibold text-slate-600">Código impreso en el headmount comprado</p>
-      <div className="flex gap-2">
+    <div className="pool-subpanel">
+      <p className="pool-subpanel-title">
+        <KeyRound /> Código impreso en el headmount comprado
+      </p>
+      <div className="pool-actions-row">
         <input
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono"
+          className="pool-input pool-input-mono"
+          style={{ flex: '0 1 180px' }}
           placeholder="XXXX-XXXX"
+          aria-label="Código del headmount"
           maxLength={9}
           value={codigo}
           onChange={(e) => setCodigo(e.target.value.toUpperCase())}
           disabled={busy}
         />
-        <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" disabled={busy || codigo.length < 9} onClick={validar}>
-          {busy ? 'Validando.' : 'Validar código'}
+        <button type="button" className="pool-btn primary" disabled={busy || codigo.length < 9} onClick={validar}>
+          {busy ? <Loader2 className="animate-spin" /> : <KeyRound />}
+          {busy ? 'Validando...' : 'Validar código'}
         </button>
       </div>
-      {error && <p className="text-sm text-rose-700">{error}</p>}
+      {error && <p className="pool-error-text">{error}</p>}
     </div>
   );
 }
@@ -169,17 +269,48 @@ function CredencialesInline({ leadId }: { leadId: string }) {
     }
   }
 
+  async function copiar(valor: string | null) {
+    if (!valor) return;
+    try {
+      await navigator.clipboard.writeText(valor);
+      showToast('Copiado al portapapeles', 'success');
+    } catch {
+      showToast('No se pudo copiar', 'error');
+    }
+  }
+
   if (!datos) {
     return (
-      <button type="button" className="btn btn-ghost !px-3 !py-1.5 text-xs" onClick={ver} disabled={cargando}>
-        {cargando ? 'Leyendo.' : 'Ver credenciales de Minute'}
+      <button type="button" className="pool-btn ghost" onClick={ver} disabled={cargando}>
+        {cargando ? <Loader2 className="animate-spin" /> : <KeyRound />}
+        {cargando ? 'Leyendo...' : 'Ver credenciales de Minute'}
       </button>
     );
   }
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1">
-      <p>Correo: <span className="font-mono">{datos.email ?? '—'}</span></p>
-      <p>Clave: <span className="font-mono">{datos.password ?? '—'}</span></p>
+    <div className="pool-creds">
+      <div className="pool-cred-row">
+        <div>
+          <span className="pool-cred-label">Correo</span>
+          <div className="pool-cred-value">{datos.email ?? '—'}</div>
+        </div>
+        {datos.email && (
+          <button type="button" className="pool-copy-btn" onClick={() => void copiar(datos.email)}>
+            Copiar
+          </button>
+        )}
+      </div>
+      <div className="pool-cred-row">
+        <div>
+          <span className="pool-cred-label">Clave</span>
+          <div className="pool-cred-value">{datos.password ?? '—'}</div>
+        </div>
+        {datos.password && (
+          <button type="button" className="pool-copy-btn" onClick={() => void copiar(datos.password)}>
+            Copiar
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -190,6 +321,7 @@ export default function ComodatoPool() {
   const [pool, setPool] = useState<ComodatoLead[]>([]);
   const [misLeads, setMisLeads] = useState<MisLead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState('');
   const [vista, setVista] = useState<Vista>('pool');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -199,19 +331,25 @@ export default function ComodatoPool() {
   const [crearMinute, setCrearMinute] = useState<MisLead | null>(null);
   const [activarLead, setActivarLead] = useState<MisLead | null>(null);
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (manual = false) => {
+    if (manual) setRefrescando(true);
     try {
-      const [p, m] = await Promise.all([fetchComodatoPool(), fetchMisLeads()]);
+      const [p, m, pag] = await Promise.all([
+        fetchComodatoPool(),
+        fetchMisLeads(),
+        fetchPagosEquipo().catch(() => ({})),
+      ]);
       setPool(p);
       setMisLeads(m);
-      setPagos(await fetchPagosEquipo().catch(() => ({})));
+      setPagos(pag);
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error al cargar las solicitudes');
     } finally {
       setLoading(false);
+      setRefrescando(false);
     }
-  }, [esAdmin]);
+  }, []);
 
   useEffect(() => {
     void cargar();
@@ -221,10 +359,21 @@ export default function ComodatoPool() {
     return () => window.clearInterval(intervalo);
   }, [cargar]);
 
-  const poolVisible = useMemo(() => pool.filter((l) => l.estado === 'revision' && !l.supervisor_id), [pool]);
-  const enOnboarding = useMemo(() => misLeads.filter((l) => l.estado === 'revision' || l.estado === 'aprobado'), [misLeads]);
-  const equipo = useMemo(() => misLeads.filter((l) => l.estado === 'activo'), [misLeads]);
-  const descartados = useMemo(() => misLeads.filter((l) => l.estado === 'rechazado'), [misLeads]);
+  const { poolVisible, enOnboarding, equipo, descartados } = useMemo(() => {
+    const poolVisible: ComodatoLead[] = [];
+    for (const l of pool) {
+      if (l.estado === 'revision' && !l.supervisor_id) poolVisible.push(l);
+    }
+    const enOnboarding: MisLead[] = [];
+    const equipo: MisLead[] = [];
+    const descartados: MisLead[] = [];
+    for (const l of misLeads) {
+      if (l.estado === 'revision' || l.estado === 'aprobado') enOnboarding.push(l);
+      else if (l.estado === 'activo') equipo.push(l);
+      else if (l.estado === 'rechazado') descartados.push(l);
+    }
+    return { poolVisible, enOnboarding, equipo, descartados };
+  }, [pool, misLeads]);
 
   const conteo: Record<Vista, number> = {
     pool: poolVisible.length,
@@ -232,12 +381,6 @@ export default function ComodatoPool() {
     equipo: equipo.length,
     descartados: descartados.length,
   };
-  const VISTAS: { id: Vista; label: string }[] = [
-    { id: 'pool', label: 'Pool' },
-    { id: 'onboarding', label: 'En onboarding' },
-    { id: 'equipo', label: 'Mi equipo' },
-    { id: 'descartados', label: 'Descartados' },
-  ];
 
   async function ejecutar(id: string, accion: () => Promise<void>, ok: string) {
     setBusyId(id);
@@ -257,7 +400,7 @@ export default function ComodatoPool() {
   function renderAcciones(l: MisLead) {
     const ocupado = busyId === l.id;
     const esMia = l.supervisor_id === user?.id || esAdmin;
-    if (!esMia) return <p className="text-xs text-slate-500">Asignada a otro supervisor.</p>;
+    if (!esMia) return <p className="pool-card-detail">Asignada a otro supervisor.</p>;
 
     const sinCuenta = !l.minute_created_at;
     const aprobadoOPropio = l.estado === 'aprobado' || l.headmount_choice === 'propio';
@@ -267,51 +410,57 @@ export default function ComodatoPool() {
       (l.headmount_choice !== 'comprar' || !!l.activado_at);
 
     return (
-      <div className="mt-3 space-y-3">
-        {sinCuenta && l.estado === 'revision' && envioId !== l.id && descartarId !== l.id && l.headmount_choice !== 'propio' && (
-          <div className="flex gap-2 flex-wrap">
+      <div className="pool-card-body">
+        <div className="pool-actions-row">
+          {sinCuenta && l.estado === 'revision' && envioId !== l.id && descartarId !== l.id && l.headmount_choice !== 'propio' && (
             <button
               type="button"
-              className="btn btn-primary !px-4 !py-2 text-sm"
+              className="pool-btn primary"
               disabled={ocupado}
               onClick={() => {
                 if (l.headmount_choice === 'comodato') setEnvioId(l.id);
-                else ejecutar(l.id, () => aprobarCompra(l.id), `${l.nombre} activado`);
+                else void ejecutar(l.id, () => aprobarCompra(l.id), `${nombreVisible(l.nombre)} activado`);
               }}
             >
-              Activar
+              {ocupado ? <Loader2 className="animate-spin" /> : <PackageCheck />}
+              {ocupado ? 'Activando...' : 'Activar'}
             </button>
-          </div>
-        )}
+          )}
 
-        {sinCuenta && aprobadoOPropio && (
-          <button type="button" className="btn btn-primary !px-4 !py-2 text-sm" onClick={() => setCrearMinute(l)} disabled={ocupado}>
-            Ya tiene headmount
-          </button>
-        )}
-
-        {!sinCuenta && l.headmount_choice === 'comprar' && !l.activado_at && (
-          <CodigoInline lead={l} onDone={cargar} />
-        )}
-
-        {!sinCuenta && l.estado !== 'activo' && (
-          <div className="flex gap-2 flex-wrap items-center">
+          {sinCuenta && aprobadoOPropio && (
             <button
               type="button"
-              className="btn btn-primary !px-4 !py-2 text-sm"
-              disabled={!listoParaActivar || ocupado}
-              onClick={() => setActivarLead(l)}
+              className="pool-btn primary"
+              onClick={() => setCrearMinute(l)}
+              disabled={ocupado}
             >
-              Activar agente
+              <KeyRound /> Ya tiene headmount
             </button>
-            {!listoParaActivar && (
-              <span className="text-xs text-slate-500">
-                {l.headmount_choice === 'comodato'
-                  ? 'Falta aprobar el envío.'
-                  : 'Falta validar el código del headmount.'}
-              </span>
-            )}
-          </div>
+          )}
+
+          {!sinCuenta && l.estado !== 'activo' && (
+            <>
+              <button
+                type="button"
+                className="pool-btn primary"
+                disabled={!listoParaActivar || ocupado}
+                onClick={() => setActivarLead(l)}
+              >
+                <UserCheck /> Activar agente
+              </button>
+              {!listoParaActivar && (
+                <span className="pool-hint">
+                  {l.headmount_choice === 'comodato'
+                    ? 'Falta aprobar el envío.'
+                    : 'Falta validar el código del headmount.'}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+
+        {!sinCuenta && l.headmount_choice === 'comprar' && !l.activado_at && (
+          <CodigoInline lead={l} onDone={() => void cargar()} />
         )}
 
         {envioId === l.id && (
@@ -320,34 +469,45 @@ export default function ComodatoPool() {
             busy={ocupado}
             onCancel={() => setEnvioId(null)}
             onConfirm={(shipping, envio) =>
-              ejecutar(l.id, () => aprobarComodato(l.id, shipping, envio), `${l.nombre} activado`)
+              void ejecutar(l.id, () => aprobarComodato(l.id, shipping, envio), `${nombreVisible(l.nombre)} activado`)
             }
           />
         )}
 
-        {l.estado !== 'activo' && descartarId !== l.id && envioId !== l.id && (
-          <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={() => setDescartarId(l.id)}>
-            Eliminar
-          </button>
-        )}
-
-        {descartarId === l.id && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50/50 p-3 space-y-2">
-            <p className="text-sm text-rose-700">¿Eliminar a {l.nombre}? Sale del onboarding.</p>
-            <div className="flex gap-2">
+        {descartarId === l.id ? (
+          <div className="pool-subpanel danger">
+            <p className="pool-card-meta" style={{ marginTop: 0, color: 'var(--text)' }}>
+              ¿Eliminar a {nombreVisible(l.nombre)}? Sale del onboarding.
+            </p>
+            <div className="pool-actions-row" style={{ marginTop: 10 }}>
               <button
                 type="button"
-                className="btn !bg-rose-600 !text-white !px-4 !py-2 text-sm"
+                className="pool-btn danger"
                 disabled={ocupado}
-                onClick={() => ejecutar(l.id, () => descartarComodato(l.id), `${l.nombre} eliminado`)}
+                onClick={() => void ejecutar(l.id, () => descartarComodato(l.id), `${nombreVisible(l.nombre)} eliminado`)}
               >
-                {ocupado ? 'Eliminando.' : 'Sí, eliminar'}
+                {ocupado ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                {ocupado ? 'Eliminando...' : 'Sí, eliminar'}
               </button>
-              <button type="button" className="btn btn-ghost !px-4 !py-2 text-sm" onClick={() => setDescartarId(null)} disabled={ocupado}>
+              <button
+                type="button"
+                className="pool-btn ghost"
+                onClick={() => setDescartarId(null)}
+                disabled={ocupado}
+              >
                 Cancelar
               </button>
             </div>
           </div>
+        ) : (
+          l.estado !== 'activo' &&
+          envioId !== l.id && (
+            <div className="pool-actions-row" style={{ marginTop: 10 }}>
+              <button type="button" className="pool-btn danger" onClick={() => setDescartarId(l.id)}>
+                <Trash2 /> Eliminar
+              </button>
+            </div>
+          )
         )}
       </div>
     );
@@ -355,107 +515,171 @@ export default function ComodatoPool() {
 
   function renderLista() {
     if (vista === 'pool') {
-      if (poolVisible.length === 0) return <p className="text-sm text-slate-500">No hay solicitudes en el pool.</p>;
-      return poolVisible.map((l) => (
-        <div key={l.id} className="rounded-xl border border-slate-200 bg-white/60 p-4">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0">
-              <p className="font-semibold text-[#172033]">{l.nombre}</p>
-              <p className="text-xs text-slate-500">C.I. {l.cedula} · {l.entorno} · solicitud del {fechaCorta(l.contrato_firmado_at || l.creado_at)}</p>
-              <div className="mt-1"><BadgeHeadmount choice={l.headmount_choice} /></div>
-            </div>
-            <a href={whatsappUrl(l.telefono)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !px-3 !py-1.5 text-xs shrink-0">
-              WhatsApp · {l.telefono}
-            </a>
-          </div>
-          <div className="mt-3">
-            <button
-              type="button"
-              className="btn btn-primary !px-4 !py-2 text-sm"
-              disabled={busyId === l.id}
-              onClick={() => ejecutar(l.id, () => tomarComodato(l.id), `${l.nombre} asignado a ti`)}
-            >
-              {busyId === l.id ? 'Tomando.' : 'Tomar del pool'}
-            </button>
-          </div>
+      if (poolVisible.length === 0) {
+        return (
+          <EstadoVacio
+            icono={<Users />}
+            titulo="No hay solicitudes en el pool"
+            texto="Cuando un candidato complete el registro de headmount, aparecerá aquí para que lo tomes."
+          />
+        );
+      }
+      return (
+        <div className="pool-list">
+          {poolVisible.map((l) => (
+            <article key={l.id} className="pool-card">
+              <CabeceraLead
+                nombre={l.nombre}
+                cedula={l.cedula}
+                telefono={l.telefono}
+                entorno={l.entorno}
+                fecha={fechaCorta(l.contrato_firmado_at || l.creado_at)}
+                headmountChoice={l.headmount_choice}
+              />
+              <div className="pool-card-body">
+                <div className="pool-actions-row">
+                  <button
+                    type="button"
+                    className="pool-btn primary"
+                    disabled={busyId === l.id}
+                    onClick={() =>
+                      void ejecutar(l.id, () => tomarComodato(l.id), `${nombreVisible(l.nombre)} asignado a ti`)
+                    }
+                  >
+                    {busyId === l.id ? <Loader2 className="animate-spin" /> : <UserCheck />}
+                    {busyId === l.id ? 'Tomando...' : 'Tomar del pool'}
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
         </div>
-      ));
+      );
     }
 
     const lista = vista === 'onboarding' ? enOnboarding : vista === 'equipo' ? equipo : descartados;
     if (lista.length === 0) {
-      return (
-        <p className="text-sm text-slate-500">
-          {vista === 'onboarding'
-            ? 'No tienes solicitudes en onboarding.'
-            : vista === 'equipo'
-              ? 'Todavía no hay agentes activos.'
-              : 'No hay solicitudes eliminadas.'}
-        </p>
-      );
+      const vacio =
+        vista === 'onboarding'
+          ? { icono: <Clock />, titulo: 'No tienes solicitudes en onboarding', texto: 'Las solicitudes que tomes del pool aparecerán aquí para activarlas.' }
+          : vista === 'equipo'
+            ? { icono: <UserCheck />, titulo: 'Todavía no hay agentes activos', texto: 'Cuando actives un agente y le asignes su tier, lo verás en Mi equipo.' }
+            : { icono: <Trash2 />, titulo: 'No hay solicitudes eliminadas', texto: 'Las solicitudes que elimines del onboarding se guardarán aquí.' };
+      return <EstadoVacio {...vacio} />;
     }
-    return lista.map((l) => (
-      <div key={l.id} className="rounded-xl border border-slate-200 bg-white/60 p-4">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="min-w-0">
-            <p className="font-semibold text-[#172033]">{l.nombre}</p>
-            <p className="text-xs text-slate-500">C.I. {l.cedula} · {l.entorno} · solicitud del {fechaCorta(l.creado_at)}</p>
-            <div className="mt-1 flex gap-2 flex-wrap">
-              <BadgeHeadmount choice={l.headmount_choice} />
-              {vista === 'equipo' && l.tier !== null && <span className="chip green text-xs">{TIER_LABEL[l.tier]}</span>}
-              {vista === 'onboarding' && !l.minute_created_at && <span className="chip text-xs">Sin cuenta de Minute</span>}
-              {vista === 'equipo' && pagos[l.id] === false && <span className="chip text-xs">Falta datos de pago</span>}
-              {l.minute_created_at && <span className="chip text-xs">Cuenta: {l.minute_email}</span>}
-            </div>
-            {l.oficina && (
-              <p className="text-xs text-slate-500 mt-1">
-                Oficina de retiro: {l.oficina.oficina}{l.oficina.ciudad ? ` · ${l.oficina.ciudad}` : ''}
-              </p>
-            )}
-          </div>
-          <a href={whatsappUrl(l.telefono)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !px-3 !py-1.5 text-xs shrink-0">
-            WhatsApp · {l.telefono}
-          </a>
-        </div>
 
-        {vista === 'onboarding' && renderAcciones(l)}
-        {vista === 'equipo' && l.minute_created_at && <div className="mt-3"><CredencialesInline leadId={l.id} /></div>}
+    return (
+      <div className="pool-list">
+        {lista.map((l) => {
+          const extraTags: ReactNode[] = [];
+          if (vista === 'equipo' && l.tier !== null) {
+            extraTags.push(<span key="tier" className="chip green">{TIER_LABEL[l.tier]}</span>);
+          }
+          if (vista === 'onboarding' && !l.minute_created_at) {
+            extraTags.push(<span key="minute" className="chip gray">Sin cuenta de Minute</span>);
+          }
+          if (vista === 'equipo' && pagos[l.id] === false) {
+            extraTags.push(<span key="pago" className="chip amber">Falta datos de pago</span>);
+          }
+          if (l.minute_created_at) {
+            extraTags.push(<span key="cuenta" className="chip blue">Cuenta: {l.minute_email}</span>);
+          }
+          if (vista === 'descartados') {
+            extraTags.push(<span key="estado" className="chip rose">Descartado</span>);
+          }
+          return (
+            <article key={l.id} className={`pool-card ${vista === 'descartados' ? 'muted' : ''}`}>
+              <CabeceraLead
+                nombre={l.nombre}
+                cedula={l.cedula}
+                telefono={l.telefono}
+                entorno={l.entorno}
+                fecha={fechaCorta(l.creado_at)}
+                headmountChoice={l.headmount_choice}
+                oficina={l.oficina}
+                extraTags={extraTags.length ? extraTags : undefined}
+              />
+              {vista === 'onboarding' && renderAcciones(l)}
+              {vista === 'equipo' && l.minute_created_at && (
+                <div className="pool-card-body">
+                  <CredencialesInline leadId={l.id} />
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
-    ));
+    );
   }
 
   return (
-    <div className="glass panel mb-6">
-      <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-        <div>
-          <p className="overline">Onboarding de headmount</p>
-          <h3 className="text-lg font-bold text-[#172033]">Pool, onboarding y equipo</h3>
-          <p className="text-sm text-slate-500">
-            Toma una solicitud del pool, actívala, crea su cuenta de Minute y asígnale su tier.
-          </p>
+    <section className="glass panel pool-panel" aria-label="Onboarding de headmount">
+      <div className="pool-section-head">
+        <div className="pool-section-title">
+          <span className="pool-section-icon">
+            <PackageCheck />
+          </span>
+          <div>
+            <p className="overline">Onboarding de headmount</p>
+            <h3>Pool, onboarding y equipo</h3>
+            <p>Toma una solicitud del pool, actívala, crea su cuenta de Minute y asígnale su tier.</p>
+          </div>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          {VISTAS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => setVista(v.id)}
-              className={`chip ${vista === v.id ? 'blue' : ''}`}
-              aria-pressed={vista === v.id}
-            >
-              {v.label} · {conteo[v.id]}
-            </button>
-          ))}
+        <div className="pool-section-meta">
+          <button
+            type="button"
+            className="pool-refresh-btn"
+            onClick={() => void cargar(true)}
+            disabled={loading || refrescando}
+          >
+            <RefreshCw className={refrescando ? 'animate-spin' : undefined} />
+            {refrescando ? 'Actualizando...' : 'Actualizar'}
+          </button>
         </div>
       </div>
 
+      <div className="pool-tabs" role="tablist" aria-label="Vistas de solicitudes de headmount">
+        {VISTAS.map((v) => {
+          const Icono = v.Icono;
+          return (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={vista === v.id}
+              onClick={() => setVista(v.id)}
+              className={`pool-tab ${vista === v.id ? 'active' : ''}`}
+            >
+              <Icono />
+              {v.label}
+              <span className="pool-tab-count">{conteo[v.id]}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {error && (
-        <div className="bg-rose-50 border border-rose-100 rounded-xl p-3 mb-4">
-          <p className="text-sm text-rose-700">{error}</p>
+        <div className="pool-alert error" role="alert">
+          <AlertCircle />
+          <span>{error}</span>
         </div>
       )}
 
-      {loading ? <p className="text-sm text-slate-500">Cargando solicitudes.</p> : <div className="space-y-3">{renderLista()}</div>}
+      {loading ? (
+        <div className="pool-list" aria-label="Cargando solicitudes">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="pool-skeleton">
+              <div className="pool-sk-avatar" />
+              <div className="pool-sk-lines">
+                <div className="pool-sk-line" style={{ width: '38%' }} />
+                <div className="pool-sk-line" style={{ width: '62%' }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        renderLista()
+      )}
 
       {crearMinute && (
         <CrearMinuteModal
@@ -477,6 +701,6 @@ export default function ComodatoPool() {
           }}
         />
       )}
-    </div>
+    </section>
   );
 }
