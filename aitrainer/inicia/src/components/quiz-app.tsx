@@ -15,12 +15,14 @@ import {
   PrimaryButton,
   StepProgressProvider,
   YesNoStep,
+  type CommitmentBand,
   type LeadContact,
 } from "@/components/quiz/steps";
 import { Background, Logo } from "@/components/inicia/brand";
 import { Landing } from "@/components/inicia/landing";
 import {
   CedulaStep,
+  CompraCodigoStep,
   ComprarStep,
   DetailsStep,
   EmailStep,
@@ -29,6 +31,7 @@ import {
 import { SuccessStep, type MinuteState, type SuccessMode } from "@/components/inicia/success-step";
 import {
   buscarProgreso,
+  confirmarCompraHeadmount,
   crearCuentaMinute,
   finalizarRegistro,
   guardarPasoRegistro,
@@ -100,6 +103,8 @@ interface Answers {
   fiber: boolean | null;
   /** Paso 5 · compromiso real: puede sostener 6+ h (o empezar por el mínimo) */
   commitment: boolean | null;
+  commitmentBand: CommitmentBand | null;
+  purchaseConfirmed: boolean;
   headmount: boolean | null;
   quality: boolean | null; // solo minutos aprobados (paso 7 fusionado)
   noFaces: boolean | null; // cero rostros (paso 7 fusionado)
@@ -146,6 +151,7 @@ type StepKey =
   | "headmount"
   | "contract"
   | "comprar"
+  | "compraCodigo"
   | "availability"
   | "experience"
   | "motivation"
@@ -161,14 +167,15 @@ const BASE_FLOW: StepKey[] = [
   "fiber",
   "commitment",
   "hours",
+  "cedula",
+  "email",
   "headmount",
   "contract",
   "comprar",
+  "compraCodigo",
   "availability",
   "experience",
   "motivation",
-  "cedula",
-  "email",
   "details",
   "entorno",
 ];
@@ -176,7 +183,7 @@ const BASE_FLOW: StepKey[] = [
 function flowFor(answers: Answers): StepKey[] {
   return BASE_FLOW.filter((key) => {
     if (key === "contract") return answers.delivery === "comodato";
-    if (key === "comprar") return answers.delivery === "compra";
+    if (key === "comprar" || key === "compraCodigo") return answers.delivery === "compra";
     if (key === "cedula" || key === "email") return !answers.onbToken;
     return true;
   });
@@ -190,6 +197,8 @@ const DEFAULTS: Answers = {
   venezuela: null,
   fiber: null,
   commitment: null,
+  commitmentBand: null,
+  purchaseConfirmed: false,
   headmount: null,
   quality: null,
   noFaces: null,
@@ -327,9 +336,12 @@ export default function QuizApp() {
 
     if (restoredKey) {
       const flowGuardado = flowFor(restoredAnswers);
-      const pasoValido = flowGuardado.includes(restoredKey)
-        ? restoredKey
-        : (BASE_FLOW.slice(BASE_FLOW.indexOf(restoredKey) + 1).find((k) => flowGuardado.includes(k)) ?? flowGuardado[0]);
+      const needsIdentity = !restoredAnswers.onbToken && BASE_FLOW.indexOf(restoredKey) >= BASE_FLOW.indexOf("headmount");
+      const pasoValido = needsIdentity
+        ? "cedula"
+        : flowGuardado.includes(restoredKey)
+          ? restoredKey
+          : (BASE_FLOW.slice(BASE_FLOW.indexOf(restoredKey) + 1).find((k) => flowGuardado.includes(k)) ?? flowGuardado[0]);
       setStepKey(pasoValido);
       setScreen("quiz");
       return;
@@ -631,6 +643,10 @@ export default function QuizApp() {
   };
 
   const enviarPostulacion = async (entorno: "residencial" | "comercial") => {
+    if (answers.delivery === "compra" && !answers.purchaseConfirmed) {
+      setStepKey(answers.onbToken ? "comprar" : "cedula");
+      return;
+    }
     if (!minutePasswordRef.current) {
       setStepKey("details");
       return;
@@ -1052,9 +1068,10 @@ export default function QuizApp() {
       case "commitment":
         return (
           <CommitmentStep
-            onPick={() => {
-              update({ commitment: true });
-              goNext({ commitment: true });
+            onPick={(commitmentBand) => {
+              const patch = { commitment: true, commitmentBand };
+              update(patch);
+              goNext(patch);
             }}
           />
         );
@@ -1074,6 +1091,8 @@ export default function QuizApp() {
       case "headmount":
         return (
           <HeadmountStep
+            canApplyForComodato={answers.commitmentBand === "50to80" || answers.commitmentBand === "100plus"}
+            onChooseHours={answers.commitmentBand === null ? () => setStepKey("commitment") : undefined}
             onPick={(choice) => {
               const patch = {
                 headmount: true,
@@ -1112,18 +1131,14 @@ export default function QuizApp() {
           <>
             <AvailabilityStep
               availability={answers.availability}
-              impediment={answers.impediment}
               onPick={(v) => update({ availability: v })}
-              onImpediment={(v) => update({ impediment: v })}
             />
             <div className="mt-4">
               <PrimaryButton
                 onClick={() => goNext({ activities: activities.map((a) => a.id) })}
-                disabled={!answers.availability || answers.impediment === null}
+                disabled={!answers.availability}
               >
-                {!answers.availability || answers.impediment === null
-                  ? "Responde las dos preguntas para continuar"
-                  : "Continuar →"}
+                Continuar →
               </PrimaryButton>
             </div>
           </>
@@ -1150,7 +1165,24 @@ export default function QuizApp() {
           />
         );
       case "comprar":
-        return <ComprarStep onNext={() => goNext()} />;
+        return <ComprarStep onBuy={() => goNext()} onBack={() => setStepKey("headmount")} />;
+      case "compraCodigo":
+        return (
+          <CompraCodigoStep
+            onBack={() => setStepKey("comprar")}
+            onVerify={async (codigo) => {
+              const result = await confirmarCompraHeadmount(answers.onbToken, codigo);
+              if (!result.ok) {
+                if (result.reason === "demasiados_intentos") return "Alcanzaste el límite de intentos. Contacta a ByP para que podamos ayudarte.";
+                if (result.reason === "sesion_invalida") return "No pudimos validar tu sesión de registro. Contacta a ByP para continuar.";
+                return "El código no es válido o ya fue usado. Revisa el código impreso en el paquete.";
+              }
+              const patch = { purchaseConfirmed: true };
+              update(patch);
+              goNext(patch);
+            }}
+          />
+        );
       case "cedula":
         return (
           <CedulaStep

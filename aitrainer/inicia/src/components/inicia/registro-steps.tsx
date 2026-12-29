@@ -419,11 +419,24 @@ export function EntornoStep({
 
 /* ------------------------- Compra de headmount · instrucción ------------------------- */
 
-export function ComprarStep({ onNext }: { onNext: () => void }) {
+function RegresarButton({ onBack, disabled }: { onBack: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onBack}
+      disabled={disabled}
+      className="mt-4 w-full rounded-2xl border border-slate-300 px-6 py-3 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+    >
+      Regresar
+    </button>
+  );
+}
+
+export function ComprarStep({ onBuy, onBack }: { onBuy: () => void; onBack: () => void }) {
   return (
     <StepShell
       title="Adquiere tu headmount"
-      subtitle="Compra el soporte en Mercado Libre. Cuando lo recibas, tu supervisor activará tu acceso con el código impreso."
+      subtitle="Compra el soporte en Mercado Libre y guarda el código que recibirás junto con tu headmount."
     >
       <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-slate-700">
         <div className="flex justify-between"><strong>Pagas hoy</strong><span>$20 BCV</span></div>
@@ -433,17 +446,78 @@ export function ComprarStep({ onNext }: { onNext: () => void }) {
           junto con tu cobro.
         </p>
       </div>
-      <a
-        href={ML_URL}
-        target="_blank"
-        rel="noopener noreferrer"
+      <button
+        type="button"
+        onClick={() => {
+          window.open(ML_URL, "_blank", "popup,width=960,height=760,noopener,noreferrer");
+          onBuy();
+        }}
         className="mt-5 flex w-full items-center justify-center rounded-2xl bg-yellow-300 px-6 py-4 font-bold text-slate-900 transition hover:bg-yellow-400"
       >
         🛒 Comprar headmount en Mercado Libre
-      </a>
-      <div className="mt-6">
-        <PrimaryButton onClick={onNext}>Continuar →</PrimaryButton>
-      </div>
+      </button>
+      <RegresarButton onBack={onBack} />
+    </StepShell>
+  );
+}
+
+export function CompraCodigoStep({
+  onVerify,
+  onBack,
+}: {
+  onVerify: (codigo: string) => Promise<string | void>;
+  onBack: () => void;
+}) {
+  const [codigo, setCodigo] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const formatoValido = /^[0-9A-F]{4}-[0-9A-F]{4}$/.test(codigo.trim());
+  return (
+    <StepShell
+      title="Compra el progreso"
+      subtitle="Cuando recibas el headmount que compraste, encontrarás un código en el paquete. Ingrésalo a continuación para seguir con tu registro."
+    >
+      <form onSubmit={async (event) => {
+        event.preventDefault();
+        if (!formatoValido || busy) return;
+        setBusy(true);
+        setError("");
+        try {
+          setError((await onVerify(codigo.trim())) ?? "");
+        } catch {
+          setError("No pudimos validar el código. Intenta nuevamente.");
+        } finally {
+          setBusy(false);
+        }
+      }}>
+        <label htmlFor="codigo-headmount" className="block font-semibold text-slate-900">
+          Código del headmount
+        </label>
+        <input
+          id="codigo-headmount"
+          className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-3 uppercase"
+          placeholder="XXXX-XXXX"
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={9}
+          value={codigo}
+          onChange={(event) => {
+            setCodigo(event.target.value.toUpperCase());
+            setError("");
+          }}
+          disabled={busy}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "codigo-headmount-error" : undefined}
+        />
+        {error && <p id="codigo-headmount-error" role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        <div className="mt-4">
+          <PrimaryButton type="submit" disabled={!formatoValido || busy}>
+            {busy ? "Validando…" : "Validar código y continuar"}
+          </PrimaryButton>
+        </div>
+        <RegresarButton onBack={onBack} disabled={busy} />
+      </form>
     </StepShell>
   );
 }

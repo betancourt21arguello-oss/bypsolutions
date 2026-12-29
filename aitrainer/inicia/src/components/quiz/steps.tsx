@@ -164,13 +164,16 @@ export function PrimaryButton({
   onClick,
   disabled,
   children,
+  type = "button",
 }: {
-  onClick: () => void;
+  onClick?: () => void;
   disabled?: boolean;
   children: ReactNode;
+  type?: "button" | "submit";
 }) {
   return (
     <button
+      type={type}
       onClick={onClick}
       disabled={disabled}
       className="w-full rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 px-6 py-4 text-base font-bold text-white shadow-lg shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600 hover:shadow-sky-500/35 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:from-sky-500 disabled:hover:to-blue-500"
@@ -368,11 +371,21 @@ export function YesNoStep({
 
 export type HeadmountChoice = "comodato" | "compra" | "propio";
 
-export function HeadmountStep({ onPick }: { onPick: (choice: HeadmountChoice) => void }) {
+export function HeadmountStep({
+  canApplyForComodato,
+  onPick,
+  onChooseHours,
+}: {
+  canApplyForComodato: boolean;
+  onPick: (choice: HeadmountChoice) => void;
+  onChooseHours?: () => void;
+}) {
   return (
     <StepShell
-      title="Te entregamos el headmount"
-      subtitle="Te entregamos el headmount 100% gratis: grabas en primera persona con el celular montado en él. Si ya tienes tu propio headmount, también puedes continuar. O puedes comprarlo con nosotros."
+      title="Elige cómo conseguir tu headmount"
+      subtitle={canApplyForComodato
+        ? "Puedes solicitar un headmount en comodato, comprarlo o usar el tuyo."
+        : "Puedes comprar un headmount o continuar con el tuyo."}
     >
       <StepVideo
         src="https://pub-71544807e7b74f1e9b0511c42bf56e31.r2.dev/entrena-la-ia-hoy/usetheheadmount.mp4"
@@ -405,9 +418,12 @@ export function HeadmountStep({ onPick }: { onPick: (choice: HeadmountChoice) =>
 
       <p className="mt-5 text-base font-semibold text-slate-900">¿Cómo quieres recibir tu headmount?</p>
       <div className="mt-4 grid gap-3">
-        <Option onClick={() => onPick("comodato")}>
-          🎁 Aplicar a comodato (headmount gratis, bajo contrato de comodato)
-        </Option>
+        {canApplyForComodato && (
+          <Option onClick={() => onPick("comodato")}>
+            🎁 Aplicar a comodato (headmount gratis, bajo contrato de comodato)
+          </Option>
+        )}
+        {onChooseHours && <Option onClick={onChooseHours}>Elegir mi rango de horas</Option>}
         <Option onClick={() => onPick("compra")}>
           🛒 Comprar el headmount (costo $20, al llegar a 51 horas te reembolsamos $20 USDT junto con
           tu pago)
@@ -505,22 +521,18 @@ const AVAILABILITY_OPTIONS = [
 
 export function AvailabilityStep({
   availability,
-  impediment,
   onPick,
-  onImpediment,
 }: {
   availability: string;
-  impediment: boolean | null;
   onPick: (v: string, points: number) => void;
-  onImpediment: (v: boolean) => void;
 }) {
   return (
     <StepShell
       title="Disponibilidad inmediata"
-      subtitle="Dos preguntas cortas para priorizar la entrega de tu headmount. Sé honesto: esto no te descarta, solo ordena la lista de espera."
+      subtitle="Tu respuesta nos ayuda a organizar el inicio. No te descarta."
     >
       <p className="text-base font-semibold text-slate-900">
-        ¿Puedes empezar esta misma semana si te entregamos el headmount?
+        ¿Cuándo puedes empezar a grabar con tu headmount?
       </p>
       <div className="mt-3 space-y-3">
         {AVAILABILITY_OPTIONS.map((o) => (
@@ -534,20 +546,6 @@ export function AvailabilityStep({
         ))}
       </div>
 
-      <p className="mt-6 text-base font-semibold text-slate-900">
-        ¿Hay algo que te impida cumplir 100 horas al mes?
-      </p>
-      <p className="mt-1 text-sm text-slate-500">
-        (viaje prolongado, otra jornada completa, estudios de tiempo completo)
-      </p>
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <Option danger active={impediment === true} onClick={() => onImpediment(true)}>
-          🚩 Sí, tengo un impedimento
-        </Option>
-        <Option active={impediment === false} onClick={() => onImpediment(false)}>
-          ✅ No, nada me lo impide
-        </Option>
-      </div>
     </StepShell>
   );
 }

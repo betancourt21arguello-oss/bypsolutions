@@ -98,6 +98,21 @@ serve(async (req) => {
       return json({ token: row.token, paso: row.paso, estado: row.estado });
     }
 
+    if (action === "confirmar_compra_inicia") {
+      const token = texto(body?.token, 64);
+      const codigo = texto(body?.codigo, 32);
+      if (!token) return json({ error: "Sesión requerida." }, 400);
+      const { data, error } = await db.rpc("onboarding_inicia_confirmar_compra", {
+        p_token: token,
+        p_codigo: codigo,
+      });
+      if (error) {
+        console.error("onboarding_inicia_confirmar_compra:", error.code);
+        return json({ error: "No pudimos validar el código. Intenta nuevamente." }, 500);
+      }
+      return json(data);
+    }
+
     if (action === "guardar") {
       const token = texto(body?.token, 64);
       const paso = String(body?.paso || "");

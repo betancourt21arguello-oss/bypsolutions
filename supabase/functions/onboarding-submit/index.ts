@@ -55,12 +55,15 @@ serve(async (req) => {
 
     const { data: lead, error: leadError } = await db
       .from("onboarding_leads")
-      .select("id, estado, minute_created_at")
+      .select("id, estado, minute_created_at, headmount_codigo")
       .eq("token", token)
       .maybeSingle();
 
     if (leadError) throw leadError;
     if (!lead) return json({ error: "token invalido" }, 403);
+    if (sinCuenta && choice === "comprar" && !lead.headmount_codigo) {
+      return json({ error: "Valida el código que recibiste con tu headmount para continuar." }, 409);
+    }
     if (!sinCuenta && !lead.minute_created_at) {
       return json({ error: "Primero crea la cuenta de Minute." }, 409);
     }

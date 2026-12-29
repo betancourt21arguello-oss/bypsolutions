@@ -59,6 +59,14 @@ export function iniciarRegistro(datos: {
   });
 }
 
+export function confirmarCompraHeadmount(token: string, codigo: string) {
+  return post<{ ok: boolean; reason?: string }>(fn("onboarding-progreso"), {
+    action: "confirmar_compra_inicia",
+    token,
+    codigo,
+  });
+}
+
 export function guardarPasoRegistro(token: string, paso: string, datos: Record<string, unknown>) {
   return post<unknown>(fn("onboarding-progreso"), { action: "guardar", token, paso, datos });
 }

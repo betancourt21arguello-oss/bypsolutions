@@ -35,7 +35,21 @@ begin
   select minute_password into v_txt from public.onboarding_get(v_tok);
   if v_txt is distinct from 'Prueba123' then raise exception 'FAIL 2c onboarding_get clave=%', v_txt; end if;
 
-  -- 3) Entorno y envío (submit) con headmount por compra
+  -- 3) Verificar la compra antes del envío, sin activar al agente.
+  insert into public.headmount_codigos (codigo) values ('ABCD-1234');
+  if has_function_privilege('anon', 'public.onboarding_inicia_confirmar_compra(text,text)', 'execute') then
+    raise exception 'FAIL 3a la RPC de confirmación no debe ser pública';
+  end if;
+  v_json := public.onboarding_inicia_confirmar_compra(v_tok, 'no válido');
+  if v_json->>'reason' is distinct from 'codigo_invalido' then raise exception 'FAIL 3b código inválido'; end if;
+  v_json := public.onboarding_inicia_confirmar_compra(v_tok, 'abcd-1234');
+  if v_json->>'ok' is distinct from 'true' then raise exception 'FAIL 3c código válido'; end if;
+  v_json := public.onboarding_inicia_confirmar_compra(v_tok, 'ABCD-1234');
+  if v_json->>'ok' is distinct from 'true' then raise exception 'FAIL 3d reintento del mismo registro'; end if;
+  if exists (select 1 from public.onboarding_leads where id = v_lead and (activado_at is not null or headmount_paid)) then
+    raise exception 'FAIL 3e confirmar no debe activar al agente';
+  end if;
+
   perform public.onboarding_guardar_paso(v_tok, 'entorno', jsonb_build_object('entorno', 'residencial'));
   perform public.onboarding_submit(v_tok, 'comprar', null, false, null, null, null);
   select estado into v_txt from public.onboarding_leads where id = v_lead;
@@ -57,7 +71,6 @@ begin
   v_json := public.onboarding_registrar_minute(v_lead, 'qa-inicia-test@example.com', 'Prueba123', 'QA_ORG');
   if not (v_json->>'ok')::boolean then raise exception 'FAIL 5c registrar_minute'; end if;
 
-  insert into public.headmount_codigos (codigo) values ('ABCD-1234');
   v_json := public.onboarding_validar_codigo_equipo(v_lead, 'ABCD-1234');
   if not (v_json->>'ok')::boolean then raise exception 'FAIL 5d validar codigo=%', v_json; end if;
 
@@ -84,6 +97,11 @@ begin
   -- 9) Headmount propio: fuera del pool, visible en freelancers, asignable
   select token into v_tok_p from public.onboarding_iniciar('QA Propio', 'qa-inicia-propio@example.com', '88888888', 'V', 'device');
   select id into v_lead_p from public.onboarding_leads where token = v_tok_p;
+  v_json := public.onboarding_inicia_confirmar_compra(v_tok_p, 'ABCD-1234');
+  if v_json->>'reason' is distinct from 'codigo_invalido' then raise exception 'FAIL 9d código vinculado a otro lead'; end if;
+  update public.onboarding_leads set intentos_codigo = 10 where id = v_lead_p;
+  v_json := public.onboarding_inicia_confirmar_compra(v_tok_p, 'ABCD-1234');
+  if v_json->>'reason' is distinct from 'demasiados_intentos' then raise exception 'FAIL 9e límite de intentos'; end if;
   perform public.onboarding_guardar_paso(v_tok_p, 'details', jsonb_build_object(
     'nombre', 'QA Propio', 'telefono', '04121111111', 'fechaNacimiento', '1990-01-01', 'minutePassword', 'Prueba456'));
   perform public.onboarding_submit(v_tok_p, 'propio', null, false, null, null, null);
