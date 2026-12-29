@@ -365,7 +365,43 @@ await test("onRequest: Minute sessions, snapshots privados, modo offline, refres
   }
 });
 
-await test("POST /payment crea la ficha y la vincula cuando no existe", async () => {
+await test("El pago de onboarding usa solo el roster por correo de sesión", async () => {
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  let active = true;
+  let saved = null;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes("accounts:lookup")) {
+      return Response.json({ users: [{ email: "minute@example.com", localId: "u10" }] });
+    }
+    assert.ok(u.endsWith("/rest/v1/rpc/onboarding_pago_roster"), u);
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    if (active && body.p_binance_id) saved = body.p_binance_id;
+    return Response.json([{ activo: active, binance_id: saved }]);
+  };
+  const env = { SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "srv-key" };
+  const payment = (id) => onRequest({ env, request: new Request("https://bypsolutionsbpo.com/aitrainer/app/api/payment", {
+    headers: { Authorization: "Bearer valid-token", "Content-Type": "application/json" },
+    ...(id ? { method: "POST", body: JSON.stringify({ binance_id: id, email: "otro@example.com" }) } : {}),
+  }) });
+  try {
+    assert.equal((await (await payment()).json()).payment.falta, true);
+    const res = await payment("1234-5678");
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).payment.source, "rooster_interno");
+    assert.equal((await (await payment()).json()).payment.binance_id, "12345678");
+    active = false;
+    assert.equal((await payment("12345679")).status, 403);
+    assert.deepEqual(calls.map((c) => c.p_minute_email), Array(4).fill("minute@example.com"));
+    assert.deepEqual(calls.map((c) => c.p_binance_id), [null, "12345678", null, "12345679"]);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+await test("POST /payment legado crea la ficha y la vincula cuando no existe", async () => {
   const origFetch = globalThis.fetch;
   const writes = [];
   let createdRow = null;

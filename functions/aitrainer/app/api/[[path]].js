@@ -1930,11 +1930,57 @@ async function fetchCommercialLead(cfg, linked) {
   return (Array.isArray(lead.data) && lead.data[0]) || null;
 }
 
+const CONTRATO_URL_FIELDMOTION = "https://bypsolutionsbpo.com/aitrainer/vincular/";
+const CONTRATO_URL_TTAI = "https://bypsolutionsbpo.com/aitrainer/registro/";
+const EMPOWERLINK_DEFAULT = "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA";
+/** Mismo mapeo que aitrainer/apply/fallbackUrls.ts (tier1Url por supervisor). */
+const EMPOWERLINK_POR_ALIAS = {
+  francisco: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-FRANCISCO",
+  carian: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-CARIAN",
+  daniela: "https://app.empowerlinkbpo.com/validacion.html?org=EQUIPO-DANIELA",
+  doris: "https://app.empowerlinkbpo.com/validacion.html?org=DORIS",
+  david: "https://app.empowerlinkbpo.com/validacion.html?org=DAVID",
+  paola: "https://app.empowerlinkbpo.com/validacion.html?org=PAOLA",
+  raquel: "https://app.empowerlinkbpo.com/validacion.html?org=RAQUEL",
+  gledys: "https://app.empowerlinkbpo.com/validacion.html?org=GLEDYS",
+  ana: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-ANA",
+};
+
+/** Enlace de firma de contrato según el tipo de la organización de Minute del agente. */
+function contratoPara(row) {
+  if (!row) return null;
+  const tipo = String(row.org_type || "").toLowerCase();
+  const alias = String(row.supervisor_alias || "").trim().toLowerCase();
+  if (tipo === "empowerlink") {
+    return { tipo, url: EMPOWERLINK_POR_ALIAS[alias] || EMPOWERLINK_DEFAULT };
+  }
+  if (tipo === "fieldmotion") return { tipo, url: CONTRATO_URL_FIELDMOTION };
+  if (tipo === "ttai") {
+    return { tipo, url: alias ? `${CONTRATO_URL_TTAI}?reclutador=${encodeURIComponent(alias)}` : CONTRATO_URL_TTAI };
+  }
+  return null;
+}
+
+async function onboardingRosterPayment(cfg, email, binanceId = null) {
+  const { data } = await sb(cfg, "rpc/onboarding_pago_roster", {
+    method: "POST",
+    body: { p_minute_email: normEmail(email), p_binance_id: binanceId },
+  });
+  return unwrapRpcRows(data, "onboarding_pago_roster")[0] || null;
+}
+
+function rosterPaymentView(row) {
+  return paymentView(row.activo ? row : null, "rooster_interno");
+}
+
 async function getPaymentForUser(cfg, auth) {
+  const roster = await onboardingRosterPayment(cfg, auth.email);
+  if (roster) return rosterPaymentView(roster);
   const linked = await resolveLinked(cfg, auth.email);
   const lead = await fetchCommercialLead(cfg, linked);
   if (lead) return commercialPaymentView(lead);
-  const row = await resolveAgentPaymentTarget(cfg, auth, linked);
+  const names = await collectIdentityNames(cfg, auth, linked);
+  const row = await fetchAgentPaymentRow(cfg, linked, names);
   return paymentView(row, row && row.__tabla ? row.__tabla : null);
 }
 
@@ -2114,6 +2160,26 @@ export async function onRequest(context) {
       });
     }
 
+    if (path === "/contrato" && request.method === "GET") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const auth = await verifySession(cfg, request, {});
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+      const { data } = await sb(cfg, "rpc/onboarding_contrato_por_email", {
+        method: "POST",
+        body: { p_email: auth.email },
+      });
+      const row = Array.isArray(data) ? data[0] : null;
+      return json({
+        ok: true,
+        contrato: contratoPara(row),
+        firmado_at: row?.contrato_firmado_at ?? null,
+      });
+    }
+
     if (path === "/payment" && request.method === "GET") {
       if (!cfg.hasSupabase) {
         return json({ error: "Servicio de base de datos no configurado." }, 503);
@@ -2139,6 +2205,11 @@ export async function onRequest(context) {
       if (problema) return json({ error: problema }, 400);
 
       const emailKey = normEmail(auth.email);
+      const roster = await onboardingRosterPayment(cfg, emailKey, normalizeBinanceId(body.binance_id));
+      if (roster) {
+        if (!roster.activo) return json({ error: "Podrás guardar tus datos de pago cuando se active tu postulación." }, 403);
+        return json({ ok: true, email: auth.email, payment: rosterPaymentView(roster) });
+      }
       const linked = await resolveLinked(cfg, emailKey);
       const lead = await fetchCommercialLead(cfg, linked);
       if (lead) {

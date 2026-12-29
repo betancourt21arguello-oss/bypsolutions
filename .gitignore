@@ -48,6 +48,10 @@ dist/
 !aitrainer/patrocina/package.json
 !aitrainer/patrocina/package-lock.json
 !aitrainer/patrocina/tsconfig.json
+!aitrainer/inicia/package.json
+!aitrainer/inicia/package-lock.json
+!aitrainer/inicia/tsconfig.json
+!aitrainer/inicia/src/lib/social-proof.generated.json
 # Artefactos de herramientas MCP (capturas y snapshots de pagina).
 .playwright-mcp/
 

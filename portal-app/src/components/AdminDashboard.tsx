@@ -14,6 +14,7 @@ import {
 import { DashboardSection, RecruiterDashboard } from '../App';
 import FinanzasPanel from './FinanzasPanel';
 import { RosterPanel } from './RosterPanel';
+import { FreelancersPanel } from './Onboarding/FreelancersPanel';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { normalizarNombre } from '../lib/racha';
 import { mensajeDeError } from '../lib/utils';
@@ -40,13 +41,14 @@ interface Recruiter {
  *  · Finanzas: nómina del mes — agentes (motor del podio), supervisores
  *    (idéntico a su portal) y empresas (horas válidas × $3).
  */
-export type AdminTab = 'agentes' | 'vercomo' | 'finanzas' | 'roster';
+export type AdminTab = 'agentes' | 'vercomo' | 'finanzas' | 'roster' | 'freelancers';
 
 const SUBTITULO_TAB: Record<AdminTab, string> = {
   agentes: 'Agentes activos: tier y bonos en dinero',
   vercomo: 'Ver el portal como un reclutador o supervisor',
   finanzas: 'Nómina del mes: agentes, supervisores y empresas',
   roster: 'Identidades, correos y vínculo manual con Podio',
+  freelancers: 'Headmount propio: asigna cada freelancer a un supervisor',
 };
 
 export function AdminDashboard({
@@ -79,7 +81,7 @@ export function AdminDashboard({
           </div>
           {/* El menú es el sidebar izquierdo: aquí solo queda el tab activo. */}
           <span className="rounded-full bg-rose-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-rose-700">
-            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : tab === 'finanzas' ? 'Finanzas' : 'Roster'}
+            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : tab === 'finanzas' ? 'Finanzas' : tab === 'freelancers' ? 'Freelancers' : 'Roster'}
           </span>
         </div>
       </header>
@@ -90,6 +92,7 @@ export function AdminDashboard({
       )}
       {tab === 'finanzas' && <FinanzasPanel />}
       {tab === 'roster' && <RosterPanel />}
+      {tab === 'freelancers' && <FreelancersPanel />}
     </div>
   );
 }
