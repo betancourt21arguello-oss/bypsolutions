@@ -59,7 +59,7 @@
     "build:reclutador": "npm --prefix aitrainer/reclutador run build",
     "build:vendedor": "npm --prefix aitrainer/vendedor run build",
     "build:quiz": "npm --prefix aitrainer/quiz install && npm --prefix aitrainer/quiz run build",
-    "build:inicia": "npm --prefix aitrainer/inicia run build",
+    "build:inicia": "npm --prefix aitrainer/inicia ci && npm --prefix aitrainer/inicia run build",
     "build:crm": "vite build --config vite.crm.config.ts",
     "build:portal-app": "vite build --config vite.portal-app.config.ts",
     "build:crm-portal": "vite build --config vite.crm-portal.config.ts",

@@ -4,12 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Background, Logo } from "./brand";
 import { HERO_VIDEO } from "@/lib/media";
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
-import {
-  PAYMENT_PROOF_SLOTS,
-  SOCIAL_PROOF,
-  TESTIMONIAL_SLOTS,
-  WHATSAPP_URL,
-} from "@/lib/inicia-content";
+import { INCOME_PANEL_EXAMPLES, SOCIAL_PROOF, WHATSAPP_URL } from "@/lib/inicia-content";
 import {
   HOUR_BRACKETS,
   LEVEL_LABELS,
@@ -457,24 +452,68 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </p>
         </section>
 
-        {/* 8 · Pagos y testimonios */}
-        <section className="mt-24">
-          <SectionTitle eyebrow="Pagos reales">Mira lo que se paga en la práctica</SectionTitle>
-          <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
-            {PAYMENT_PROOF_SLOTS.map((n) => (
-              <Placeholder key={n} label={`[Captura de pago USDT ${n} · pendiente]`} className="aspect-[3/4]" />
-            ))}
-          </div>
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            {TESTIMONIAL_SLOTS.map((t, i) => (
-              <div key={i} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-                <Placeholder label="[Video vertical · pendiente]" className="aspect-[9/16] w-full" />
-                <p className="mt-4 text-sm font-bold text-slate-900">
-                  {t.name}, {t.level}, {t.city} — {t.hours}
+        {/* 8 · Ejemplos de ingresos */}
+        <section id="ingresos" className="mt-24 scroll-mt-6">
+          <SectionTitle eyebrow="Capturas del panel">Así se estiman los ingresos en la práctica</SectionTitle>
+          <p className="mx-auto mt-4 max-w-xl text-center text-sm leading-relaxed text-slate-600">
+            El panel muestra tus horas aprobadas y desglosa la estimación de ingresos del mes.
+          </p>
+          <div className="mx-auto mt-8 grid max-w-4xl gap-4 md:grid-cols-[3fr_2fr]">
+            <figure className="rounded-3xl border border-sky-200 bg-white p-5 shadow-sm sm:p-6">
+              <figcaption>
+                <h3 className="text-lg font-bold text-slate-900">Desglose de un mes</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  En este ejemplo, 162,6 horas aprobadas y un ajuste dan un total estimado de <strong>US$574,24</strong>.
                 </p>
+              </figcaption>
+              <img
+                src={`${basePath}/images/ingresos/desglose-ingreso.webp`}
+                alt="Desglose del panel con las horas del mes, el ajuste y el total estimado"
+                width={385}
+                height={320}
+                loading="lazy"
+                decoding="async"
+                className="mx-auto mt-4 h-auto w-full max-w-[385px] rounded-xl border border-slate-100"
+              />
+            </figure>
+            <figure className="flex flex-col rounded-3xl border border-slate-200 bg-slate-50 p-5 shadow-sm sm:p-6">
+              <figcaption>
+                <h3 className="text-lg font-bold text-slate-900">Ingresos estimados de distintos agentes</h3>
+                <p className="mt-1 text-sm text-slate-600">Cinco montos del ranking del panel, sin nombres ni perfiles.</p>
+              </figcaption>
+              <div className="mt-4 flex flex-1 items-center justify-center rounded-xl border border-slate-100 bg-white p-4">
+                <img
+                  src={`${basePath}/images/ingresos/ranking-ingresos.webp`}
+                  alt="Cinco estimaciones del ranking: 355,60; 278,10; 267,32; 262,20 y 163,04 dólares"
+                  width={65}
+                  height={125}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-auto w-[88px]"
+                />
               </div>
+            </figure>
+          </div>
+          <div className="mx-auto mt-4 grid max-w-4xl gap-4 md:grid-cols-3">
+            {INCOME_PANEL_EXAMPLES.map((example) => (
+              <figure key={example.image} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <figcaption className="text-sm font-bold text-slate-900">{example.title}</figcaption>
+                <img
+                  src={`${basePath}/images/ingresos/${example.image}.webp`}
+                  alt={example.alt}
+                  width={example.width}
+                  height={example.height}
+                  loading="lazy"
+                  decoding="async"
+                  className="mt-3 h-auto w-full rounded-lg"
+                />
+              </figure>
             ))}
           </div>
+          <p className="mx-auto mt-5 max-w-2xl text-center text-xs leading-relaxed text-slate-600">
+            Capturas históricas del panel, editadas para proteger la identidad de los agentes. Son estimaciones,
+            no comprobantes de pago ni ingresos garantizados. Consulta las <a href="#tarifas" className="font-semibold text-sky-700 underline underline-offset-2">tarifas vigentes</a>.
+          </p>
         </section>
 
         {/* 9 · FAQ */}
@@ -484,7 +523,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
             {[
               {
                 q: "¿Esto es una estafa?",
-                a: "Cada pago queda registrado en tu panel. Aquí tienes capturas de agentes reales (ver sección de pagos).",
+                a: <>En el panel puedes consultar tus horas aprobadas y el cálculo de tus ingresos. Mira los <a href="#ingresos" className="font-semibold text-sky-700 underline underline-offset-2">ejemplos del panel</a> para conocer el desglose.</>,
               },
               {
                 q: "¿Cuándo y cómo me pagan?",
