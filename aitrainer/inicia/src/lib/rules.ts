@@ -387,3 +387,70 @@ export const CICLO_PAGO: Record<Camino, string> = {
   OVERCLOCK: "Mensual (día 10)",
   STRIKER: "Bajo demanda (corte jueves 11:59 p.m., pago viernes)",
 };
+
+// ============================================================================
+// LAB 3D · ruta del robot (assignPath) y headmount legendario
+// Solo para el laboratorio /lab-3d. NO reemplaza caminoRecomendado(), que es
+// el que usa el flujo ?v=2 en producción.
+// ============================================================================
+
+export type HeadmountLab = "comodato" | "compra" | "propio";
+
+export type AssignPathInput = {
+  headmount: HeadmountLab;
+  /** Horas mensuales estimadas (número ya representativo del rango elegido). */
+  horas: number;
+  /** ¿Planea grabar cocinar? */
+  cocinar: boolean;
+  /** Solo se pregunta cuando headmount === 'propio' y horas en 51–100. */
+  prioridad?: "seguro" | "bonus";
+};
+
+/**
+ * Precedencia estricta (la primera regla que coincida gana):
+ *  1. comodato                          → OVERCLOCK (exclusivo)
+ *  2. horas ≥ 101                       → OVERCLOCK
+ *  3. cocinar (y < 101 h)               → VANGUARDIA
+ *  4. compra (≤ 100 h, sin cocinar)     → STRIKER
+ *  5. propio: ≤ 50 h                    → VANGUARDIA
+ *             51–100 h                  → STRIKER si prioridad 'bonus',
+ *                                         VANGUARDIA si 'seguro'
+ * Devuelve null solo si propio 51–100 h todavía no tiene prioridad.
+ */
+export function assignPath(input: AssignPathInput): Camino | null {
+  const h = finitoNoNegativo(input.horas);
+  if (input.headmount === "comodato") return "OVERCLOCK";
+  if (h >= 101) return "OVERCLOCK";
+  if (input.cocinar) return "VANGUARDIA";
+  if (input.headmount === "compra") return "STRIKER";
+  // headmount === 'propio'
+  if (h <= 50) return "VANGUARDIA";
+  if (input.prioridad === undefined) return null;
+  return input.prioridad === "bonus" ? "STRIKER" : "VANGUARDIA";
+}
+
+/** Bono único por Equipamiento Legendario (headmount comprado con código). */
+export const HEADMOUNT_LEGENDARIO = {
+  bonoUsd: 20,
+  /** Horas aprobadas en un mismo mes calendario para disparar el bono. */
+  horasMinimasMes: 50,
+} as const;
+
+/**
+ * Bono único +$20 USD: la primera vez que un código legendario suma ≥ 50 h
+ * aprobadas en un mismo mes calendario. Una sola vez por código.
+ * `horasAprobadasPorMes` usa claves "YYYY-MM". No se conecta a pagos todavía.
+ */
+export function bonoLegendarioElegible(input: {
+  esLegendario: boolean;
+  yaCobrado: boolean;
+  horasAprobadasPorMes: Readonly<Record<string, number>>;
+}): { monto: number; mes: string | null } {
+  if (!input.esLegendario || input.yaCobrado) return { monto: 0, mes: null };
+  const meses = Object.keys(input.horasAprobadasPorMes).sort();
+  const primero = meses.find(
+    (m) => finitoNoNegativo(input.horasAprobadasPorMes[m]) >= HEADMOUNT_LEGENDARIO.horasMinimasMes,
+  );
+  if (!primero) return { monto: 0, mes: null };
+  return { monto: HEADMOUNT_LEGENDARIO.bonoUsd, mes: primero };
+}

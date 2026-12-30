@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/rules.test.ts src/lib/rpg-logic.test.ts src/lib/landing-pricing.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/rules.test.ts src/lib/rpg-logic.test.ts src/lib/landing-pricing.test.ts src/lib/lab-3d.test.ts"
   },
   "dependencies": {
     "dotenv": "17.3.1",
@@ -19,7 +19,8 @@
     "next": "16.2.6",
     "pg": "8.20.0",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.1.17",
@@ -27,6 +28,7 @@
     "@types/pg": "8.18.0",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "@types/three": "0.188.0",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
