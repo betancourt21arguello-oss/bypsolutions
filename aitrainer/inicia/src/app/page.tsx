@@ -1,5 +1,5 @@
-import QuizApp from "@/components/quiz-app";
+import EntrySwitch from "@/components/entry-switch";
 
 export default function HomePage() {
-  return <QuizApp />;
+  return <EntrySwitch />;
 }

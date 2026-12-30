@@ -1,0 +1,5 @@
+
+# Artefactos de build (Fase 3)
+.next/
+out/
+tsconfig.tsbuildinfo
