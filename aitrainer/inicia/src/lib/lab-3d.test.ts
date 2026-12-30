@@ -1,52 +1,47 @@
 /**
- * Pruebas del laboratorio /lab-3d: assignPath (precedencia 1→5),
- * bono único Equipamiento Legendario y ruteo post-conversión.
+ * Pruebas del laboratorio /lab-3d: assignPath (precedencia y cuentas 2–3),
+ * bloqueo de comodato bajo 50 h, bono único Equipamiento Legendario, gate y
+ * ruteo post-conversión.
  * Ejecutar: npm test
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { assignPath, bonoLegendarioElegible, HEADMOUNT_LEGENDARIO } from "./rules.ts";
+import { assignPath, bonoLegendarioElegible, COMODATO_MIN_HORAS, HEADMOUNT_LEGENDARIO } from "./rules.ts";
 import { HORAS_DEL_RANGO, ruteoPostConversion, veredictoGate } from "./lab-3d-flow.ts";
 
-describe("assignPath · precedencia 1→5", () => {
-  test("1 · comodato es OVERCLOCK exclusivo, aunque cocine o tenga pocas horas", () => {
-    assert.equal(assignPath({ headmount: "comodato", horas: 40, cocinar: false }), "OVERCLOCK");
-    assert.equal(assignPath({ headmount: "comodato", horas: 40, cocinar: true }), "OVERCLOCK");
+describe("assignPath · precedencia 1→6", () => {
+  test("1 · comodato es OVERCLOCK exclusivo desde 50 h, aunque cocine", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 50, cocinar: false }), "OVERCLOCK");
+    assert.equal(assignPath({ headmount: "comodato", horas: 75, cocinar: true }), "OVERCLOCK");
     assert.equal(assignPath({ headmount: "comodato", horas: 75, cocinar: false }), "OVERCLOCK");
   });
 
-  test("2 · 101 h o más es OVERCLOCK, incluso si cocina o compró", () => {
+  test("3 · 101 h o más es OVERCLOCK, incluso si cocina o compró", () => {
     assert.equal(assignPath({ headmount: "compra", horas: 101, cocinar: false }), "OVERCLOCK");
     assert.equal(assignPath({ headmount: "propio", horas: 120, cocinar: true }), "OVERCLOCK");
     assert.equal(assignPath({ headmount: "compra", horas: 120, cocinar: true }), "OVERCLOCK");
   });
 
-  test("3 · cocinar (y < 101 h) es VANGUARDIA, aunque haya compra", () => {
+  test("4 · cocinar (y < 101 h) es VANGUARDIA, aunque haya compra", () => {
     assert.equal(assignPath({ headmount: "compra", horas: 75, cocinar: true }), "VANGUARDIA");
     assert.equal(assignPath({ headmount: "propio", horas: 40, cocinar: true }), "VANGUARDIA");
     assert.equal(assignPath({ headmount: "compra", horas: 100, cocinar: true }), "VANGUARDIA");
   });
 
-  test("4 · compra (≤ 100 h, sin cocinar) es STRIKER", () => {
+  test("5 · compra (≤ 100 h, sin cocinar) es STRIKER", () => {
     assert.equal(assignPath({ headmount: "compra", horas: 40, cocinar: false }), "STRIKER");
     assert.equal(assignPath({ headmount: "compra", horas: 100, cocinar: false }), "STRIKER");
   });
 
-  test("5 · propio ≤ 50 h es VANGUARDIA, sin necesitar prioridad", () => {
+  test("6 · propio ≤ 50 h es VANGUARDIA, sin necesitar prioridad", () => {
     assert.equal(assignPath({ headmount: "propio", horas: 40, cocinar: false }), "VANGUARDIA");
     assert.equal(assignPath({ headmount: "propio", horas: 50, cocinar: false }), "VANGUARDIA");
   });
 
-  test("5 · propio 51–100 h depende de la prioridad", () => {
+  test("6 · propio 51–100 h depende de la prioridad", () => {
     assert.equal(assignPath({ headmount: "propio", horas: 75, cocinar: false }), null);
-    assert.equal(
-      assignPath({ headmount: "propio", horas: 75, cocinar: false, prioridad: "bonus" }),
-      "STRIKER",
-    );
-    assert.equal(
-      assignPath({ headmount: "propio", horas: 75, cocinar: false, prioridad: "seguro" }),
-      "VANGUARDIA",
-    );
+    assert.equal(assignPath({ headmount: "propio", horas: 75, cocinar: false, prioridad: "bonus" }), "STRIKER");
+    assert.equal(assignPath({ headmount: "propio", horas: 75, cocinar: false, prioridad: "seguro" }), "VANGUARDIA");
   });
 
   test("la precedencia gana: comodato > 101 h > cocinar > compra", () => {
@@ -55,14 +50,74 @@ describe("assignPath · precedencia 1→5", () => {
   });
 
   test("rangos representativos caen en la regla esperada", () => {
-    assert.equal(
-      assignPath({ headmount: "propio", horas: HORAS_DEL_RANGO.le50, cocinar: false }),
-      "VANGUARDIA",
-    );
-    assert.equal(
-      assignPath({ headmount: "propio", horas: HORAS_DEL_RANGO["101mas"], cocinar: false }),
-      "OVERCLOCK",
-    );
+    assert.equal(assignPath({ headmount: "propio", horas: HORAS_DEL_RANGO.le50, cocinar: false }), "VANGUARDIA");
+    assert.equal(assignPath({ headmount: "propio", horas: HORAS_DEL_RANGO["101mas"], cocinar: false }), "OVERCLOCK");
+  });
+});
+
+describe("cuentas: 2–3 fuerza OVERCLOCK (VANGUARDIA y STRIKER son de 1 cuenta)", () => {
+  test("'2-3' gana sobre propio ≤ 50 h (que sería VANGUARDIA)", () => {
+    assert.equal(assignPath({ headmount: "propio", horas: 40, cocinar: false, cuentas: "2-3" }), "OVERCLOCK");
+  });
+
+  test("'2-3' gana sobre cocinar (que sería VANGUARDIA)", () => {
+    assert.equal(assignPath({ headmount: "compra", horas: 75, cocinar: true, cuentas: "2-3" }), "OVERCLOCK");
+  });
+
+  test("'2-3' gana sobre compra ≤ 100 h (que sería STRIKER)", () => {
+    assert.equal(assignPath({ headmount: "compra", horas: 40, cocinar: false, cuentas: "2-3" }), "OVERCLOCK");
+  });
+
+  test("'2-3' no pide prioridad en propio 51–100 h: ya es OVERCLOCK", () => {
+    assert.equal(assignPath({ headmount: "propio", horas: 75, cocinar: false, cuentas: "2-3" }), "OVERCLOCK");
+  });
+
+  test("'2-3' con comodato desde 50 h sigue siendo OVERCLOCK", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 75, cocinar: false, cuentas: "2-3" }), "OVERCLOCK");
+  });
+
+  test("cuentas 1 o sin dato no cambian la ruta de antes", () => {
+    assert.equal(assignPath({ headmount: "propio", horas: 40, cocinar: false, cuentas: 1 }), "VANGUARDIA");
+    assert.equal(assignPath({ headmount: "compra", horas: 40, cocinar: false, cuentas: 1 }), "STRIKER");
+    assert.equal(assignPath({ headmount: "propio", horas: 40, cocinar: false }), "VANGUARDIA");
+  });
+
+  test("con 2–3 cuentas nunca sale VANGUARDIA ni STRIKER, en ninguna combinación", () => {
+    for (const headmount of ["propio", "compra", "comodato"] as const) {
+      for (const horas of [20, 40, 50, 75, 100, 120]) {
+        for (const cocinar of [true, false]) {
+          for (const prioridad of [undefined, "seguro", "bonus"] as const) {
+            const r = assignPath({ headmount, horas, cocinar, cuentas: "2-3", prioridad });
+            assert.ok(r === null || r === "OVERCLOCK", `${headmount} ${horas} ${cocinar} ${prioridad} -> ${r}`);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("comodato bloqueado bajo 50 h/mes", () => {
+  test("el umbral es 50 h", () => {
+    assert.equal(COMODATO_MIN_HORAS, 50);
+  });
+
+  test("bajo 50 h no hay ruta de comodato (null)", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 40, cocinar: false }), null);
+    assert.equal(assignPath({ headmount: "comodato", horas: 0, cocinar: true }), null);
+    assert.equal(assignPath({ headmount: "comodato", horas: 49.9, cocinar: false, cuentas: 1 }), null);
+  });
+
+  test("desde 50 h sí hay comodato (OVERCLOCK)", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 50, cocinar: false }), "OVERCLOCK");
+  });
+
+  test("el bloqueo aplica aunque haya 2–3 cuentas", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 40, cocinar: false, cuentas: "2-3" }), null);
+  });
+
+  test("bajo 50 h, propio y compra siguen funcionando normalmente", () => {
+    assert.equal(assignPath({ headmount: "propio", horas: 40, cocinar: false }), "VANGUARDIA");
+    assert.equal(assignPath({ headmount: "compra", horas: 40, cocinar: false }), "STRIKER");
   });
 });
 
@@ -73,11 +128,7 @@ describe("Equipamiento Legendario · bono único +$20", () => {
   });
 
   test("sin código legendario no hay bono", () => {
-    const r = bonoLegendarioElegible({
-      esLegendario: false,
-      yaCobrado: false,
-      horasAprobadasPorMes: { "2026-03": 90 },
-    });
+    const r = bonoLegendarioElegible({ esLegendario: false, yaCobrado: false, horasAprobadasPorMes: { "2026-03": 90 } });
     assert.deepEqual(r, { monto: 0, mes: null });
   });
 

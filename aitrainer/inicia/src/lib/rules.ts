@@ -396,30 +396,41 @@ export const CICLO_PAGO: Record<Camino, string> = {
 
 export type HeadmountLab = "comodato" | "compra" | "propio";
 
+/** Comodato solo en OVERCLOCK y solo desde este volumen (igual que en producción: 50–80 h o más). */
+export const COMODATO_MIN_HORAS = 50;
+
 export type AssignPathInput = {
   headmount: HeadmountLab;
   /** Horas mensuales estimadas (número ya representativo del rango elegido). */
   horas: number;
   /** ¿Planea grabar cocinar? */
   cocinar: boolean;
+  /**
+   * Cuentas por persona/equipo. VANGUARDIA y STRIKER son de 1 cuenta; con 2–3
+   * cuentas la ruta es OVERCLOCK. Opcional: sin dato, no aplica esta regla.
+   */
+  cuentas?: 1 | "2-3";
   /** Solo se pregunta cuando headmount === 'propio' y horas en 51–100. */
   prioridad?: "seguro" | "bonus";
 };
 
 /**
  * Precedencia estricta (la primera regla que coincida gana):
- *  1. comodato                          → OVERCLOCK (exclusivo)
- *  2. horas ≥ 101                       → OVERCLOCK
- *  3. cocinar (y < 101 h)               → VANGUARDIA
- *  4. compra (≤ 100 h, sin cocinar)     → STRIKER
- *  5. propio: ≤ 50 h                    → VANGUARDIA
+ *  1. comodato                          → OVERCLOCK exclusivo, solo desde 50 h
+ *                                         (por debajo devuelve null: no disponible)
+ *  2. cuentas === '2-3'                 → OVERCLOCK
+ *  3. horas ≥ 101                       → OVERCLOCK
+ *  4. cocinar (y < 101 h)               → VANGUARDIA
+ *  5. compra (≤ 100 h, sin cocinar)     → STRIKER
+ *  6. propio: ≤ 50 h                    → VANGUARDIA
  *             51–100 h                  → STRIKER si prioridad 'bonus',
  *                                         VANGUARDIA si 'seguro'
- * Devuelve null solo si propio 51–100 h todavía no tiene prioridad.
+ * Devuelve null si: comodato bajo 50 h, o propio 51–100 h sin prioridad.
  */
 export function assignPath(input: AssignPathInput): Camino | null {
   const h = finitoNoNegativo(input.horas);
-  if (input.headmount === "comodato") return "OVERCLOCK";
+  if (input.headmount === "comodato") return h >= COMODATO_MIN_HORAS ? "OVERCLOCK" : null;
+  if (input.cuentas === "2-3") return "OVERCLOCK";
   if (h >= 101) return "OVERCLOCK";
   if (input.cocinar) return "VANGUARDIA";
   if (input.headmount === "compra") return "STRIKER";

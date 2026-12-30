@@ -7,7 +7,7 @@
  */
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { assignPath, CICLO_PAGO, HEADMOUNT_LEGENDARIO, type Camino, type HeadmountLab } from "@/lib/rules";
+import { assignPath, CICLO_PAGO, COMODATO_MIN_HORAS, HEADMOUNT_LEGENDARIO, type Camino, type HeadmountLab } from "@/lib/rules";
 import { atributos, simularGanancias } from "@/lib/rpg-logic";
 import { HORAS_DEL_RANGO, ruteoPostConversion, veredictoGate, type EquipoLab, type RangoHoras } from "@/lib/lab-3d-flow";
 import RobotStatic from "./robot-static";
@@ -85,11 +85,17 @@ export default function LabFlow() {
 
   // Paso 3 · encrucijada (cálculo con assignPath de rules.ts)
   const horasRango = rango ? HORAS_DEL_RANGO[rango] : 0;
-  const caminoSinPrioridad = headmount && rango ? assignPath({ headmount, horas: horasRango, cocinar: cocinar === true }) : null;
-  const necesitaPrioridad = Boolean(headmount && rango && cocinar !== null && caminoSinPrioridad === null);
+  const cuentasRuta = cuentas === 2 ? "2-3" : cuentas === 1 ? 1 : undefined;
+  const comodatoOk = rango !== null && horasRango >= COMODATO_MIN_HORAS;
+  const caminoSinPrioridad =
+    headmount && rango && cocinar !== null
+      ? assignPath({ headmount, horas: horasRango, cocinar: cocinar === true, cuentas: cuentasRuta })
+      : null;
+  // La pregunta de prioridad aplica a propio con 51–100 h, y solo si la ruta aún no está resuelta.
+  const necesitaPrioridad = headmount === "propio" && rango === "51a100" && caminoSinPrioridad === null;
   const camino: Camino | null =
     headmount && rango && cocinar !== null
-      ? assignPath({ headmount, horas: horasRango, cocinar: cocinar === true, prioridad: prioridad ?? undefined })
+      ? assignPath({ headmount, horas: horasRango, cocinar: cocinar === true, cuentas: cuentasRuta, prioridad: prioridad ?? undefined })
       : null;
   const [horasSim, setHorasSim] = useState(0);
   const [horasBonusSim, setHorasBonusSim] = useState(0);
@@ -238,13 +244,20 @@ export default function LabFlow() {
           <Panel titulo="Calibración rápida" tag="Paso 2 · Sin escribir">
             <Grupo titulo="Horas al mes estimadas">
               {(Object.keys(NOMBRE_RANGO) as RangoHoras[]).map((r) => (
-                <Opcion key={r} activa={rango === r} onClick={() => { setRango(r); setHorasSim(HORAS_DEL_RANGO[r]); }}>{NOMBRE_RANGO[r]}</Opcion>
+                <Opcion key={r} activa={rango === r} onClick={() => { setRango(r); setHorasSim(HORAS_DEL_RANGO[r]); if (HORAS_DEL_RANGO[r] < COMODATO_MIN_HORAS && headmount === "comodato") setHeadmount(null); }}>{NOMBRE_RANGO[r]}</Opcion>
               ))}
             </Grupo>
             <Grupo titulo="Equipamiento (headmount)">
-              {(Object.keys(NOMBRE_HEADMOUNT) as HeadmountLab[]).map((h) => (
-                <Opcion key={h} activa={headmount === h} onClick={() => setHeadmount(h)}>{NOMBRE_HEADMOUNT[h]}</Opcion>
-              ))}
+              {(Object.keys(NOMBRE_HEADMOUNT) as HeadmountLab[]).map((h) =>
+                h === "comodato" && !comodatoOk ? (
+                  <Opcion key={h} activa={false} disabled onClick={() => {}}>
+                    {NOMBRE_HEADMOUNT[h]}
+                    <span className="mt-1 block text-xs text-amber-200">Disponible en Overclock desde 50 h/mes</span>
+                  </Opcion>
+                ) : (
+                  <Opcion key={h} activa={headmount === h} onClick={() => setHeadmount(h)}>{NOMBRE_HEADMOUNT[h]}</Opcion>
+                ),
+              )}
             </Grupo>
             <Grupo titulo="¿Planeas grabar cocinar?">
               <Opcion activa={cocinar === true} onClick={() => setCocinar(true)}>Sí</Opcion>
@@ -452,13 +465,24 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-function Opcion({ activa, onClick, children }: { activa: boolean; onClick: () => void; children: ReactNode }) {
+function Opcion({
+  activa,
+  onClick,
+  disabled,
+  children,
+}: {
+  activa: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
   return (
     <button
       type="button"
       aria-pressed={activa}
+      disabled={disabled}
       onClick={onClick}
-      className={`block min-h-12 w-full rounded-xl border px-4 py-3 text-left text-[15px] transition ${
+      className={`block min-h-12 w-full rounded-xl border px-4 py-3 text-left text-[15px] transition disabled:cursor-not-allowed disabled:opacity-50 ${
         activa ? "border-cyan-400 bg-cyan-400/10 text-white" : "border-slate-700 bg-[#0B1220] text-slate-200 hover:border-slate-500"
       }`}
     >
