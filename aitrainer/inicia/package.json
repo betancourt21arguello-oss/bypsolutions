@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/rules.test.ts src/lib/rpg-logic.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/rules.test.ts src/lib/rpg-logic.test.ts src/lib/landing-pricing.test.ts"
   },
   "dependencies": {
     "dotenv": "17.3.1",
