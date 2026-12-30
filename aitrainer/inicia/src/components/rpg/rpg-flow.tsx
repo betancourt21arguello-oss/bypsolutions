@@ -6,6 +6,7 @@ import { Turnstile, TURNSTILE_ENABLED } from "./turnstile";
 import { CAMINO_META, CAMINOS, CICLO_PAGO, TEXTO_PAGO, type Camino, type CuentasDisponibles, type HorasBucket, type Prioridad } from "@/lib/rules";
 import {
   HORAS_REPRESENTATIVAS,
+  tarifasVisibles,
   atributos,
   bovedaVista,
   caminoDesdeRespuestas,
@@ -95,6 +96,7 @@ export default function RpgFlow() {
   const [whatsapp, setWhatsapp] = useState("");
   const [cedula, setCedula] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ficha, setFicha] = useState<Ficha | null>(null);
@@ -189,6 +191,9 @@ export default function RpgFlow() {
       if (!res.ok || !body || body.ok !== true) {
         if (res.status === 409) setError("Ya tienes un registro con estos datos.");
         else setError(body && "error" in body && body.error ? body.error : "No pudimos guardar tu registro. Intenta de nuevo.");
+        // El token ya se consumió (o expiró): se reinicia la verificación.
+        setTurnstileToken("");
+        setTurnstileReset((n) => n + 1);
         return;
       }
       try {
@@ -206,6 +211,8 @@ export default function RpgFlow() {
       setPaso(5);
     } catch {
       setError("Sin conexión. Revisa tu red e intenta de nuevo.");
+      setTurnstileToken("");
+      setTurnstileReset((n) => n + 1);
     } finally {
       setEnviando(false);
     }
@@ -311,6 +318,12 @@ export default function RpgFlow() {
                 </Choice>
               ))}
               <p className={s.sub} style={{ marginTop: 6 }}>{TEXTO_PAGO[camino]}</p>
+              <p className={s.label} style={{ marginTop: 10 }}>Tarifas (USD)</p>
+              <ul className={s.sub} style={{ paddingLeft: 18, margin: "4px 0 0" }}>
+                {tarifasVisibles(camino).map((linea) => (
+                  <li key={linea} style={{ margin: "4px 0" }}>{linea}</li>
+                ))}
+              </ul>
             </section>
 
             <section className={s.card} aria-labelledby="h-atr">
@@ -371,7 +384,7 @@ export default function RpgFlow() {
                     <p className={s.money}>{fmt(boveda.disponible)}</p>
                   </div>
                 </div>
-                <p className={s.sub}>Solo lo aprobado pasa a DISPONIBLE. Un retiro único de $100 o más suma +{boveda.bonoPorcentaje}% del mes.</p>
+                <p className={s.sub}>Solo lo aprobado pasa a DISPONIBLE. Con un solo retiro de $100 o más en el mes, sumas +{boveda.bonoPorcentaje}% sobre tus ganancias bonus (no sobre las horas normales).</p>
                 <button type="button" className={`${s.btn} ${s.btnGhost}`} disabled style={{ marginTop: 10 }}>
                   EJECUTAR EXTRACCIÓN
                 </button>
@@ -398,7 +411,7 @@ export default function RpgFlow() {
             <input id="f-wa" className={s.input} type="tel" inputMode="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} autoComplete="tel" />
             <label className={s.label} htmlFor="f-ced">Cédula</label>
             <input id="f-ced" className={s.input} inputMode="numeric" value={cedula} onChange={(e) => setCedula(e.target.value)} />
-            <Turnstile onToken={setTurnstileToken} />
+            <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />
             {error && <p className={s.err} role="alert">{error}</p>}
           </section>
         )}

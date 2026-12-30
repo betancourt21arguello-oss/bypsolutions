@@ -88,7 +88,7 @@ export function cuentasPermitidas(camino: Camino, n: number): boolean {
 
 export const VANGUARDIA = {
   tarifaMes1: 2.0,
-  tarifaDesdeMes2: 2.5,
+  tarifaDesdeMes2: 2.25,
   /** Adelanto opcional, solo sobre horas ya aprobadas al día 15. */
   adelantoPct: 0.4,
 } as const;
@@ -144,33 +144,36 @@ export const OVERCLOCK = {
   diaPago: 10,
   /** Horas del mes anterior necesarias para pasar (o mantener) el Nivel 2. */
   umbralNivel2: 101,
-  /** Mes 1: tarifa de tramo completo al llegar a 100 h. */
+  /** Nivel 1 (mes 1): 1–100 h a $2.00/h en todas las horas. */
   tarifaBase: 2.0,
+  /** Nivel 1 (mes 1): desde 101 h, las primeras 100 h se pagan a $2.50/h ($250). */
   tarifaCienHoras: 2.5,
+  /** Nivel 1 (mes 1): cada hora desde la 101 se paga a $3.33 (marginal). */
   tarifaMarginalTrasCien: 3.33,
+  /** Horas que se pagan a tarifaCienHoras antes del marginal. */
+  horasTramoCompleto: 100,
 } as const;
 
 /**
- * Mes 1 (Nivel 1): 1–99 h a $2.00/h; al llegar a 100 h, $2.50/h en TODAS las horas
- * ($250); cada hora por encima de 100 se paga a $3.33 (marginal).
+ * Mes 1 (Nivel 1): 1–100 h a $2.00/h en todas las horas. Desde 101 h, las primeras
+ * 100 h se pagan a $2.50/h ($250) y cada hora adicional (desde la 101) a $3.33 (marginal).
  */
 export function overclockPagoMes1(horas: number): number {
   const h = finitoNoNegativo(horas);
-  if (h < 100) return redondear2(h * OVERCLOCK.tarifaBase);
-  const base = 100 * OVERCLOCK.tarifaCienHoras;
-  return redondear2(base + (h - 100) * OVERCLOCK.tarifaMarginalTrasCien);
+  if (h <= OVERCLOCK.horasTramoCompleto) return redondear2(h * OVERCLOCK.tarifaBase);
+  const base = OVERCLOCK.horasTramoCompleto * OVERCLOCK.tarifaCienHoras;
+  return redondear2(base + (h - OVERCLOCK.horasTramoCompleto) * OVERCLOCK.tarifaMarginalTrasCien);
 }
 
 /**
  * Nivel 2 (tarifa por tramo que aplica a todas las horas del mes):
- * 1–50 $2.00 · 51–80 $2.50 · 81–100 $3.00 · 101+ $3.50.
+ * 1–50 $2.00 · 51–100 $2.40 · 101+ $2.90.
  */
 export function overclockTarifaNivel2(horas: number): number {
   const h = finitoNoNegativo(horas);
   if (h <= 50) return 2.0;
-  if (h <= 80) return 2.5;
-  if (h <= 100) return 3.0;
-  return 3.5;
+  if (h <= 100) return 2.4;
+  return 2.9;
 }
 
 export function overclockPagoNivel2(horas: number): number {
@@ -242,12 +245,11 @@ export type StrikerTramo = {
 export const STRIKER_TRAMOS: readonly StrikerTramo[] = [
   { hastaHoras: 20, normal: 2.0, bonus: 2.75 },
   { hastaHoras: 50, normal: 2.2, bonus: 3.25 },
-  { hastaHoras: 80, normal: 2.4, bonus: 3.75 },
-  { hastaHoras: Number.POSITIVE_INFINITY, normal: 2.6, bonus: 4.25 },
+  { hastaHoras: Number.POSITIVE_INFINITY, normal: 2.4, bonus: 3.75 },
 ];
 
 export const STRIKER_BOVEDA = {
-  /** Bono +5% si el colaborador hace UN solo retiro ≥ $100 en el mes. */
+  /** Bono +5% sobre las ganancias de tareas BONUS si hace UN solo retiro ≥ $100 en el mes. */
   porcentaje: 0.05,
   retiroMinimo: 100,
 } as const;
@@ -275,13 +277,15 @@ export type StrikerPagoResultado = {
   pagoNormal: number;
   pagoBonus: number;
   subtotal: number;
+  /** Bono Bóveda: porcentaje solo sobre pagoBonus (nunca sobre horas normales). */
+  bonoBoveda: number;
   bovedaAplicada: boolean;
   total: number;
 };
 
 /**
  * Pago mensual de STRIKER. El tramo se decide con el total de horas aprobadas
- * (normal + bonus). La Bóveda suma +5% sobre el subtotal del mes.
+ * (normal + bonus). La Bóveda suma +5% SOLO sobre pagoBonus (ganancias de tareas bonus).
  */
 export function strikerPago(input: StrikerPagoInput): StrikerPagoResultado {
   const normales = finitoNoNegativo(input.horasNormalesAprobadas);
@@ -292,8 +296,9 @@ export function strikerPago(input: StrikerPagoInput): StrikerPagoResultado {
   const pagoBonus = redondear2(bonus * tramo.bonus);
   const subtotal = redondear2(pagoNormal + pagoBonus);
   const bovedaAplicada = strikerBovedaAplica(input.retirosDelMes);
-  const total = bovedaAplicada ? redondear2(subtotal * (1 + STRIKER_BOVEDA.porcentaje)) : subtotal;
-  return { horasTotales, tramo, pagoNormal, pagoBonus, subtotal, bovedaAplicada, total };
+  const bonoBoveda = bovedaAplicada ? redondear2(pagoBonus * STRIKER_BOVEDA.porcentaje) : 0;
+  const total = redondear2(subtotal + bonoBoveda);
+  return { horasTotales, tramo, pagoNormal, pagoBonus, subtotal, bonoBoveda, bovedaAplicada, total };
 }
 
 export type StrikerMovimiento = {

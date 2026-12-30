@@ -9,6 +9,7 @@
 
 import {
   BONUS_TASKS,
+  overclockTarifaNivel2,
   caminoRecomendado,
   esTareaBonus,
   overclockPagoMes1,
@@ -23,6 +24,8 @@ import {
   type HorasBucket,
   type Prioridad,
   STRIKER_TRAMOS,
+  OVERCLOCK,
+  VANGUARDIA,
 } from "./rules.ts";
 
 export type Respuestas = {
@@ -106,7 +109,7 @@ export function simularGanancias(input: SimInput): SimResultado {
     horasBonusAprobadas: bonus,
     retirosDelMes: [],
   });
-  return { camino: "STRIKER", horas, total: pago.subtotal, etiqueta: `Tramo ${pago.tramo.hastaHoras === Number.POSITIVE_INFINITY ? "81+" : "hasta " + pago.tramo.hastaHoras + " h"}`, horasBonus: bonus };
+  return { camino: "STRIKER", horas, total: pago.subtotal, etiqueta: `Tramo ${pago.tramo.hastaHoras === Number.POSITIVE_INFINITY ? "51+" : "hasta " + pago.tramo.hastaHoras + " h"}`, horasBonus: bonus };
 }
 
 // ----------------------------------------------------------------------------
@@ -169,4 +172,34 @@ export function misionesAgrupadas(): GrupoMisiones[] {
     grupos.set(meta.categoria, lista);
   }
   return CATEGORIAS_MISION.filter((c) => grupos.has(c)).map((c) => ({ categoria: c, misiones: grupos.get(c)! }));
+}
+
+// ----------------------------------------------------------------------------
+// Tarifas visibles en ?v=2. Los números salen de rules.ts (no se escriben a mano).
+// ----------------------------------------------------------------------------
+
+const usd = (n: number): string => `$${n.toFixed(2)}`;
+
+export function tarifasVisibles(camino: Camino): string[] {
+  if (camino === "VANGUARDIA") {
+    return [
+      `Mes 1: ${usd(VANGUARDIA.tarifaMes1)}/h aprobada.`,
+      `Desde el mes 2: ${usd(VANGUARDIA.tarifaDesdeMes2)}/h aprobada.`,
+      `Adelanto opcional del ${Math.round(VANGUARDIA.adelantoPct * 100)}% sobre horas aprobadas al día 15.`,
+    ];
+  }
+  if (camino === "OVERCLOCK") {
+    return [
+      `Mes 1: ${usd(OVERCLOCK.tarifaBase)}/h hasta ${OVERCLOCK.horasTramoCompleto} h.`,
+      `Desde la hora ${OVERCLOCK.horasTramoCompleto + 1}: ${usd(OVERCLOCK.tarifaCienHoras)}/h en las primeras ${OVERCLOCK.horasTramoCompleto} h y ${usd(OVERCLOCK.tarifaMarginalTrasCien)}/h por cada hora adicional.`,
+      `Nivel 2 (si cerraste ${OVERCLOCK.umbralNivel2} h o más el mes anterior): ${usd(overclockTarifaNivel2(50))}/h hasta 50 h · ${usd(overclockTarifaNivel2(100))}/h de 51 a 100 h · ${usd(overclockTarifaNivel2(101))}/h desde 101 h, en todas las horas del mes.`,
+    ];
+  }
+  const [t1, t2, t3] = STRIKER_TRAMOS;
+  return [
+    `1–${t1.hastaHoras} h aprobadas: ${usd(t1.normal)} normal / ${usd(t1.bonus)} bonus.`,
+    `${t1.hastaHoras + 1}–${t2.hastaHoras} h: ${usd(t2.normal)} normal / ${usd(t2.bonus)} bonus.`,
+    `${t2.hastaHoras + 1}+ h: ${usd(t3.normal)} normal / ${usd(t3.bonus)} bonus.`,
+    `Bóveda: +${Math.round(STRIKER_BOVEDA.porcentaje * 100)}% sobre tus ganancias bonus si haces un solo retiro de ${usd(STRIKER_BOVEDA.retiroMinimo)} o más en el mes.`,
+  ];
 }

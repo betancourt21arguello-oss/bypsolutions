@@ -7,13 +7,23 @@ const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render
 
 type TurnstileApi = {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
+  reset: (widgetId?: string) => void;
 };
 
 /** Cloudflare Turnstile (renderizado explícito). Devuelve el token vía onToken ("" si expira). */
-export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
+export function Turnstile({ onToken, resetKey = 0 }: { onToken: (token: string) => void; resetKey?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
   cb.current = onToken;
+  const widgetId = useRef<string | null>(null);
+
+  // Token de un solo uso: tras un envío fallido se reinicia el widget para obtener uno nuevo.
+  useEffect(() => {
+    if (resetKey === 0) return;
+    const w = window as unknown as { turnstile?: TurnstileApi };
+    if (w.turnstile && widgetId.current) w.turnstile.reset(widgetId.current);
+    cb.current("");
+  }, [resetKey]);
 
   useEffect(() => {
     if (!SITE_KEY || !ref.current) return;
@@ -21,7 +31,7 @@ export function Turnstile({ onToken }: { onToken: (token: string) => void }) {
     const w = window as unknown as { turnstile?: TurnstileApi };
     const render = () => {
       if (!w.turnstile) return;
-      w.turnstile.render(el, {
+      widgetId.current = w.turnstile.render(el, {
         sitekey: SITE_KEY,
         theme: "dark",
         callback: (t: string) => cb.current(t),

@@ -85,20 +85,20 @@ describe("horasBucket (Paso 2)", () => {
 
 // ------------------------------------------------------------- VANGUARDIA (C1)
 describe("VANGUARDIA · tarifa y pago", () => {
-  test("$2.00/h el primer mes y $2.50/h desde el segundo", () => {
+  test("$2.00/h el primer mes y $2.25/h desde el segundo", () => {
     assert.equal(vanguardiaTarifa(1), 2.0);
-    assert.equal(vanguardiaTarifa(2), 2.5);
-    assert.equal(vanguardiaTarifa(12), 2.5);
+    assert.equal(vanguardiaTarifa(2), 2.25);
+    assert.equal(vanguardiaTarifa(12), 2.25);
   });
   test("pago = horas aprobadas × tarifa del mes", () => {
     assert.equal(vanguardiaPago(40, 1), 80);
-    assert.equal(vanguardiaPago(40, 2), 100);
+    assert.equal(vanguardiaPago(40, 2), 90); // 40 × 2.25
     assert.equal(vanguardiaPago(0, 2), 0);
     assert.equal(vanguardiaPago(-3, 2), 0);
   });
   test("adelanto 40% sobre horas aprobadas al día 15", () => {
     assert.equal(vanguardiaAdelanto(20, 1), 16); // 20 × 2.00 × 0.40
-    assert.equal(vanguardiaAdelanto(20, 2), 20); // 20 × 2.50 × 0.40
+    assert.equal(vanguardiaAdelanto(20, 2), 18); // 20 × 2.25 × 0.40
   });
 });
 
@@ -127,21 +127,21 @@ describe("VANGUARDIA · fecha de pago (quincena de desfase)", () => {
 });
 
 // --------------------------------------------------------------- OVERCLOCK (C2)
-describe("OVERCLOCK · Mes 1 (marginal después de 100 h)", () => {
-  test("1–99 h a $2.00/h", () => {
+describe("OVERCLOCK · Mes 1 (salto a 101 h)", () => {
+  test("1–100 h a $2.00/h en todas", () => {
     assert.equal(overclockPagoMes1(1), 2);
     assert.equal(overclockPagoMes1(50), 100);
     assert.equal(overclockPagoMes1(99), 198);
+    assert.equal(overclockPagoMes1(100), 200);
   });
-  test("100 h exactas: $2.50/h en todas ($250)", () => {
-    assert.equal(overclockPagoMes1(100), 250);
-  });
-  test("salto intencional 99 h → 100 h", () => {
-    assert.equal(overclockPagoMes1(100) - overclockPagoMes1(99), 52);
-  });
-  test("más de 100 h: $3.33 por cada hora adicional (marginal)", () => {
+  test("101 h: primeras 100 h a $2.50 ($250) + 1 h a $3.33", () => {
     assert.equal(overclockPagoMes1(101), 253.33);
-    assert.equal(overclockPagoMes1(120), 316.6);
+  });
+  test("salto de 100 h → 101 h (marginal $3.33)", () => {
+    assert.equal(Math.round((overclockPagoMes1(101) - overclockPagoMes1(100)) * 100) / 100, 53.33);
+  });
+  test("más de 101 h: $3.33 por cada hora adicional desde la 101", () => {
+    assert.equal(overclockPagoMes1(120), 316.6); // 250 + 20 × 3.33
   });
   test("cero horas y negativos no pagan", () => {
     assert.equal(overclockPagoMes1(0), 0);
@@ -150,18 +150,16 @@ describe("OVERCLOCK · Mes 1 (marginal después de 100 h)", () => {
 });
 
 describe("OVERCLOCK · Nivel 2 (tramos que aplican a todas las horas)", () => {
-  test("límites de cada tramo", () => {
+  test("límites de cada tramo: 1–50 $2.00 · 51–100 $2.40 · 101+ $2.90", () => {
     assert.equal(overclockTarifaNivel2(1), 2.0);
     assert.equal(overclockTarifaNivel2(50), 2.0);
-    assert.equal(overclockTarifaNivel2(51), 2.5);
-    assert.equal(overclockTarifaNivel2(80), 2.5);
-    assert.equal(overclockTarifaNivel2(81), 3.0);
-    assert.equal(overclockTarifaNivel2(100), 3.0);
-    assert.equal(overclockTarifaNivel2(101), 3.5);
+    assert.equal(overclockTarifaNivel2(51), 2.4);
+    assert.equal(overclockTarifaNivel2(100), 2.4);
+    assert.equal(overclockTarifaNivel2(101), 2.9);
   });
   test("el tramo aplica a todas las horas, no es escalonado", () => {
-    assert.equal(overclockPagoNivel2(120), 420); // 120 × 3.50
-    assert.equal(overclockPagoNivel2(60), 150); // 60 × 2.50
+    assert.equal(overclockPagoNivel2(120), 348); // 120 × 2.90
+    assert.equal(overclockPagoNivel2(60), 144); // 60 × 2.40
   });
 });
 
@@ -194,18 +192,18 @@ describe("OVERCLOCK · fecha de pago", () => {
 
 // ----------------------------------------------------------------- STRIKER (C3)
 describe("STRIKER · tramos por volumen mensual aprobado", () => {
-  test("límites 20 / 21 / 50 / 51 / 80 / 81", () => {
+  test("límites 20 / 21 / 50 / 51 (3 tramos, sin tramo 81+)", () => {
     assert.equal(strikerTramo(20).normal, 2.0);
     assert.equal(strikerTramo(21).normal, 2.2);
     assert.equal(strikerTramo(50).normal, 2.2);
     assert.equal(strikerTramo(51).normal, 2.4);
-    assert.equal(strikerTramo(80).normal, 2.4);
-    assert.equal(strikerTramo(81).normal, 2.6);
+    assert.equal(strikerTramo(81).normal, 2.4);
+    assert.equal(STRIKER_TRAMOS.length, 3);
   });
-  test("tarifas bonus por tramo", () => {
+  test("tarifas bonus por tramo: 2.75 / 3.25 / 3.75", () => {
     assert.deepEqual(
       STRIKER_TRAMOS.map((t) => t.bonus),
-      [2.75, 3.25, 3.75, 4.25],
+      [2.75, 3.25, 3.75],
     );
   });
 });
@@ -224,15 +222,29 @@ describe("STRIKER · pago mensual", () => {
     assert.equal(r.total, 65.5);
     assert.equal(r.bovedaAplicada, false);
   });
-  test("Bóveda: un solo retiro ≥ $100 suma +5%", () => {
+  test("Bóveda: +5% solo sobre ganancias BONUS (no sobre horas normales)", () => {
+    const r = strikerPago({
+      horasNormalesAprobadas: 60,
+      horasBonusAprobadas: 40,
+      retirosDelMes: [150],
+    });
+    assert.equal(r.tramo.hastaHoras, Number.POSITIVE_INFINITY); // 100 h → tramo 51+
+    assert.equal(r.pagoNormal, 144); // 60 × 2.40
+    assert.equal(r.pagoBonus, 150); // 40 × 3.75
+    assert.equal(r.subtotal, 294);
+    assert.equal(r.bonoBoveda, 7.5); // 5% de 150, no de 294
+    assert.equal(r.bovedaAplicada, true);
+    assert.equal(r.total, 301.5);
+  });
+  test("Bóveda sin horas bonus no suma nada", () => {
     const r = strikerPago({
       horasNormalesAprobadas: 100,
       horasBonusAprobadas: 0,
       retirosDelMes: [150],
     });
-    assert.equal(r.subtotal, 260); // 100 × 2.60
     assert.equal(r.bovedaAplicada, true);
-    assert.equal(r.total, 273); // 260 × 1.05
+    assert.equal(r.bonoBoveda, 0);
+    assert.equal(r.total, 240); // 100 × 2.40
   });
   test("Bóveda no aplica con dos retiros aunque sumen ≥ $100", () => {
     assert.equal(strikerBovedaAplica([60, 60]), false);
