@@ -14,10 +14,12 @@ import {
 import { DashboardSection, RecruiterDashboard } from '../App';
 import FinanzasPanel from './FinanzasPanel';
 import { RosterPanel } from './RosterPanel';
+import { RelacionarPanel } from './RelacionarPanel';
 import { FreelancersPanel } from './Onboarding/FreelancersPanel';
 import { useSupabaseAuth } from '../hooks/useSupabaseAuth';
 import { normalizarNombre } from '../lib/racha';
 import { mensajeDeError } from '../lib/utils';
+import type { Relacionar } from '../lib/relacionar';
 
 interface Recruiter {
   id: string;
@@ -38,26 +40,30 @@ interface Recruiter {
  *  · Ver como: lista de reclutadores y supervisores; abrir SU panel tal cual
  *    ellos lo ven (reclutador → RecruiterDashboard; supervisor/admin →
  *    DashboardSection con su rol real).
+ *  · Relacionar: cuentas de Minute creadas con sufijo, por marcar.
  *  · Finanzas: nómina del mes — agentes (motor del podio), supervisores
  *    (idéntico a su portal) y empresas (horas válidas × $3).
  */
-export type AdminTab = 'agentes' | 'vercomo' | 'finanzas' | 'roster' | 'freelancers';
+export type AdminTab = 'agentes' | 'vercomo' | 'finanzas' | 'roster' | 'relacionar' | 'freelancers';
 
 const SUBTITULO_TAB: Record<AdminTab, string> = {
   agentes: 'Agentes activos: tier y bonos en dinero',
   vercomo: 'Ver el portal como un reclutador o supervisor',
   finanzas: 'Nómina del mes: agentes, supervisores y empresas',
   roster: 'Identidades, correos y vínculo manual con Podio',
+  relacionar: 'Cuentas de Minute creadas con sufijo, por marcar',
   freelancers: 'Headmount propio: asigna cada freelancer a un supervisor',
 };
 
 export function AdminDashboard({
   tab,
+  relacionar,
   onBack,
   theme,
   toggleTheme,
 }: {
   tab: AdminTab;
+  relacionar: Relacionar;
   onBack: () => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
@@ -81,7 +87,7 @@ export function AdminDashboard({
           </div>
           {/* El menú es el sidebar izquierdo: aquí solo queda el tab activo. */}
           <span className="rounded-full bg-rose-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-rose-700">
-            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : tab === 'finanzas' ? 'Finanzas' : tab === 'freelancers' ? 'Freelancers' : 'Roster'}
+            {tab === 'agentes' ? 'Agentes' : tab === 'vercomo' ? 'Ver como' : tab === 'finanzas' ? 'Finanzas' : tab === 'freelancers' ? 'Freelancers' : tab === 'relacionar' ? 'Relacionar' : 'Roster'}
           </span>
         </div>
       </header>
@@ -92,6 +98,7 @@ export function AdminDashboard({
       )}
       {tab === 'finanzas' && <FinanzasPanel />}
       {tab === 'roster' && <RosterPanel />}
+      {tab === 'relacionar' && <RelacionarPanel relacionar={relacionar} />}
       {tab === 'freelancers' && <FreelancersPanel />}
     </div>
   );

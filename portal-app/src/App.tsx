@@ -60,6 +60,7 @@ import {
   Check,
   Ban,
   UserCheck,
+  UserPlus,
   Loader2,
   Copy,
   Eye,
@@ -114,6 +115,7 @@ import './components/Onboarding/pool.css';
 import { whatsappUrl } from './lib/comodatoPool';
 import EnviosSection from './components/Envios/EnviosSection';
 import { usePendientesEnvios } from './lib/envios';
+import { useRelacionar } from './lib/relacionar';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
 import { SupervisorCheckins } from './components/SupervisorCheckins';
 import { AgentProfileModal } from './components/AgentProfileModal';
@@ -172,13 +174,16 @@ interface AdminNavItem {
 const ADMIN_NAV: AdminNavItem[] = [
   { id: 'agentes', label: 'Agentes', icon: Users },
   { id: 'roster', label: 'Roster', icon: Link2 },
+  { id: 'relacionar', label: 'Relacionar', icon: UserPlus },
   { id: 'vercomo', label: 'Ver como', icon: Eye },
   { id: 'finanzas', label: 'Finanzas', icon: Wallet },
   { id: 'freelancers', label: 'Freelancers', icon: UserCheck },
 ];
 
+const SOLO_ADMIN: AdminTab[] = ['roster', 'relacionar', 'freelancers'];
+
 function getAdminNavItems(role: 'supervisor' | 'reclutador' | 'admin' | null): AdminNavItem[] {
-  return role === 'admin' ? ADMIN_NAV : ADMIN_NAV.filter((item) => item.id !== 'roster' && item.id !== 'freelancers');
+  return role === 'admin' ? ADMIN_NAV : ADMIN_NAV.filter((item) => !SOLO_ADMIN.includes(item.id));
 }
 
 // Envíos del formulario de aitrainer que aparecen en el Pool del portal.
@@ -911,6 +916,11 @@ export default function App() {
 
   // Contador de envíos pendientes en el menú.
   const enviosPendientes = usePendientesEnvios(!!isAuthenticated && (role === 'supervisor' || role === 'admin'));
+  // Cuentas de Minute creadas con sufijo que el admin aún no marcó.
+  const relacionar = useRelacionar(!!isAuthenticated && role === 'admin' && section === 'admin');
+
+  const contadorMenu = (id: Section | AdminTab) =>
+    id === 'envios' ? enviosPendientes : id === 'relacionar' ? relacionar.casos.length : 0;
 
   const toggleTheme = () => {
     setTheme(prev => prev === 'dark' ? 'light' : 'dark');
@@ -989,6 +999,7 @@ export default function App() {
           <nav className="nav flex-1 overflow-y-auto">
             {(section === 'admin' ? getAdminNavItems(role) : getNavItems(role)).map((item) => {
               const Icon = item.icon;
+              const pendientes = contadorMenu(item.id);
               // En /admin el menú es SOLO de admin: la pestaña activa es adminTab.
               const activo =
                 section === 'admin' ? adminTab === item.id : section === item.id;
@@ -1006,9 +1017,9 @@ export default function App() {
                 >
                   <Icon className="w-5 h-5" />
                   {!sidebarCollapsed && <span>{item.label}</span>}
-                  {item.id === 'envios' && enviosPendientes > 0 && (
-                    <span className={`nav-badge ${sidebarCollapsed ? 'nav-badge-corner' : 'ml-auto'}`} aria-label={`${enviosPendientes} pendientes`}>
-                      {enviosPendientes}
+                  {pendientes > 0 && (
+                    <span className={`nav-badge ${sidebarCollapsed ? 'nav-badge-corner' : 'ml-auto'}`} aria-label={`${pendientes} pendientes`}>
+                      {pendientes}
                     </span>
                   )}
                 </button>
@@ -1077,6 +1088,7 @@ export default function App() {
               {section === 'admin' && (role === 'supervisor' || role === 'admin') && (
                 <AdminDashboard
                   tab={adminTab}
+                  relacionar={relacionar}
                   onBack={() => setSection('dashboard')}
                   theme={theme}
                   toggleTheme={toggleTheme}
@@ -1088,6 +1100,7 @@ export default function App() {
 <nav className="bottom-nav lg:hidden">
             {(section === 'admin' ? getAdminNavItems(role) : getNavItems(role)).map((item) => {
               const Icon = item.icon;
+              const pendientes = contadorMenu(item.id);
               const activo =
                 section === 'admin' ? adminTab === item.id : section === item.id;
               return (
@@ -1102,9 +1115,9 @@ export default function App() {
                 >
                   <Icon className="w-5 w-5" />
                   <span className="text-[11px]">{item.label}</span>
-                  {item.id === 'envios' && enviosPendientes > 0 && (
-                    <span className="nav-badge nav-badge-corner" aria-label={`${enviosPendientes} pendientes`}>
-                      {enviosPendientes}
+                  {pendientes > 0 && (
+                    <span className="nav-badge nav-badge-corner" aria-label={`${pendientes} pendientes`}>
+                      {pendientes}
                     </span>
                   )}
                 </button>

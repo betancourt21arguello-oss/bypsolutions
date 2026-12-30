@@ -32,6 +32,15 @@
 //    la organizacion se agrega a la MISMA cuenta. mode "reset" envia el correo
 //    de Minute para restablecer la clave.
 //
+// 4) Cuenta con sufijo ("suffix-*"): portal /aitrainer/create-account. Para un
+//    correo que ya esta en minute_credenciales crea usuario+sufijo@dominio con
+//    la misma clave, lo vincula en eod_agent_aliases y deja el caso pendiente
+//    en /portal-app/admin -> Relacionar. La clave nunca sale del servidor.
+//      { mode: "suffix-orgs" }                          -> { ok, orgs }
+//      { mode: "suffix-lookup", email }                 -> { ok, found }
+//      { mode: "suffix-create", email, suffix, code }   -> { ok, status, email, linked }
+//    El portal anterior (modo directo) vive en /aitrainer/create-account/new.
+//
 // Body onboarding: { token, email, password, flow }
 // Body login:      { mode: "login", token, email, password, flow }
 // Body reset:      { mode: "reset", token, email }
@@ -444,6 +453,109 @@ async function handleDirectLogin(email: string, password: string, enteredCode: s
   });
 }
 
+// ---------------------------------------------------------------------------
+// Cuenta con sufijo (portal /aitrainer/create-account): abre otra cuenta de
+// Minute para alguien que ya esta en minute_credenciales, con el correo
+// usuario+sufijo@dominio y su misma clave. La clave se lee y se usa solo aqui:
+// nunca viaja al navegador ni aparece en las respuestas.
+// ---------------------------------------------------------------------------
+const SUFFIX_RE = /^[a-z0-9]([a-z0-9._-]{0,28}[a-z0-9])?$/;
+
+async function minuteOrgs(): Promise<Array<{ org: string; titulo: string }>> {
+  const { data, error } = await db().from("minute-orgs").select("titulo, org").order("titulo");
+  if (error) throw error;
+  return (data || [])
+    .map((o: any) => ({ org: String(o.org || "").trim(), titulo: String(o.titulo || "").trim() }))
+    .filter((o) => o.org);
+}
+
+async function storedPassword(email: string): Promise<string> {
+  const { data, error } = await db()
+    .from("minute_credenciales")
+    .select("clave_minute")
+    .eq("email_minute", email)
+    .maybeSingle();
+  if (error) throw error;
+  return String((data as any)?.clave_minute || "");
+}
+
+async function handleSuffixAccount(baseEmail: string, rawSuffix: string, org: string) {
+  const suffix = rawSuffix.trim().toLowerCase().replace(/^\+/, "");
+  if (!SUFFIX_RE.test(suffix)) {
+    return json({ ok: false, reason: "invalid_suffix", error: "El sufijo solo puede tener letras sin acento, números, punto, guion o guion bajo." }, 400);
+  }
+  if (!(await minuteOrgs()).some((o) => o.org === org)) {
+    return json({ ok: false, reason: "invalid_code", error: "Selecciona una organización de la lista." }, 400);
+  }
+  const password = await storedPassword(baseEmail);
+  if (!password) {
+    return json({ ok: false, reason: "not_found", error: "Ese correo no está registrado." }, 404);
+  }
+
+  const at = baseEmail.lastIndexOf("@");
+  const email = `${baseEmail.slice(0, at)}+${suffix}${baseEmail.slice(at)}`;
+
+  const result = await registerMinuteAccount(email, password, org, "");
+  if (!result.ok) {
+    if (!result.alreadyExists) {
+      console.error("minute register error (sufijo):", JSON.stringify(result.raw ?? result.error).slice(0, 300));
+      const detail = typeof result.error === "string" ? result.error : "";
+      return json({ ok: false, status: "error", reason: "minute_error", error: detail, retryable: true }, 502);
+    }
+    // La cuenta ya estaba en Minute (p. ej. un intento anterior quedo a medias).
+    // Solo se relaciona si abre con la misma clave, es decir, si es suya.
+    const login = await firebaseSignIn(email, password);
+    if (!login.ok) {
+      return json({
+        ok: false,
+        status: "already_exists",
+        email,
+        error: login.reason === "invalid_credentials"
+          ? `La cuenta ${email} ya existe en Minute con otra clave. Usa otro sufijo.`
+          : login.error,
+      }, 409);
+    }
+    await minutePost(login.idToken, "/api/v1/auth/ensure").catch(() => null);
+    const joined = await minutePost(login.idToken, "/api/v1/organizations/join", { code: org });
+    if (!joined.ok) {
+      console.error("minute join error (sufijo):", joined.status, JSON.stringify(joined.body).slice(0, 300));
+      return json({
+        ok: false,
+        status: "error",
+        reason: "join_error",
+        error: `La cuenta ${email} ya existía, pero Minute no permitió agregarle la organización.`,
+        retryable: true,
+      }, 502);
+    }
+  }
+
+  const { data, error } = await db().rpc("minute_registrar_cuenta_sufijo", {
+    p_base: baseEmail,
+    p_sufijo: suffix,
+    p_org: org,
+  });
+  if (error) {
+    // La cuenta existe en Minute: repetir el envio completa el registro.
+    console.error("minute_registrar_cuenta_sufijo:", error.message);
+    return json({
+      ok: false,
+      status: "error",
+      reason: "save_error",
+      email,
+      error: "La cuenta se creó en Minute, pero no se pudo guardar. Presiona «Crear cuenta» otra vez para completarla.",
+      retryable: true,
+    }, 500);
+  }
+
+  const row: any = Array.isArray(data) ? data[0] : data;
+  return json({
+    ok: true,
+    status: result.ok ? "created" : "already_exists",
+    email,
+    linked: Boolean(row?.vinculada),
+  });
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, error: "metodo no permitido" }, 405);
@@ -458,7 +570,13 @@ serve(async (req) => {
     const enteredCode = String(body?.code || "").trim();
     const direct = body?.mode === "direct" || enteredCode.length > 0;
 
+    if (body?.mode === "suffix-orgs") return json({ ok: true, orgs: await minuteOrgs() });
+
     if (!email || !email.includes("@")) return json({ ok: false, error: "correo requerido" }, 400);
+
+    // Cuenta con sufijo: la busqueda es exacta y solo dice si el correo existe.
+    if (body?.mode === "suffix-lookup") return json({ ok: true, found: Boolean(await storedPassword(email)) });
+    if (body?.mode === "suffix-create") return await handleSuffixAccount(email, String(body?.suffix || ""), enteredCode);
 
     // Onboarding con cuenta de Minute existente: iniciar sesion y unirse a la organizacion.
     if (body?.mode === "login") return handleExistingLogin(token, email, password, flow);

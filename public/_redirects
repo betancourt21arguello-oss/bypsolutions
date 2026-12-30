@@ -67,6 +67,9 @@
 # La API (Pages Function proxy) va ANTES del splat del portal: si no, el POST
 # de respaldo cae en el index.html y nunca llega a la Function.
 /aitrainer/create-account/api/minute-account-create /aitrainer/create-account/api/minute-account-create 200
+# /new es el portal anterior (correo, contraseña y código); va antes del splat.
+/aitrainer/create-account/new /aitrainer/create-account/new/ 301
+/aitrainer/create-account/new/* /aitrainer/create-account/new/ 200
 /aitrainer/create-account /aitrainer/create-account/ 301
 /aitrainer/create-account/* /aitrainer/create-account/ 200
 
