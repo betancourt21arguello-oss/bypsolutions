@@ -45,6 +45,10 @@
 // Body login:      { mode: "login", token, email, password, flow }
 // Body reset:      { mode: "reset", token, email }
 // Body directo:    { mode?, email, password?, code }
+// Body directo con camino: { mode?, email, password?, camino } (sin `code`).
+//    camino = vanguardia | overclock | striker. El servidor elige la org de
+//    minute-orgs por type (vanguardia->ttai-residential, overclock->empowerlink,
+//    striker->fieldmotion-residential). Sin `camino` el flujo es el de siempre.
 // Body directo login (cuenta existente): { mode: "direct-login", email, password, code }
 // Respuesta: { ok, status: "created" | "already_exists" | "joined" | "invalid_credentials" | "error", email, password }
 // ============================================================================
@@ -353,15 +357,19 @@ function generatePassword(): string {
 // contra MINUTE_REGISTER_CODES) y guarda la credencial en
 // minute_credenciales, igual que el flujo de onboarding pero sin tocar
 // onboarding_leads.
-async function handleDirectAccount(email: string, password: string, enteredCode: string) {
-  if (!enteredCode) return json({ ok: false, error: "el codigo de organizacion es requerido" }, 400);
+async function handleDirectAccount(email: string, password: string, enteredCode: string, camino = "") {
+  if (camino && !CAMINO_TO_ORG_TYPE[camino]) return json({ ok: false, error: "camino invalido" }, 400);
+  if (!camino && !enteredCode) return json({ ok: false, error: "el codigo de organizacion es requerido" }, 400);
   if (enteredCode.length > 128) return json({ ok: false, error: "codigo de organizacion invalido" }, 400);
   if (password && password.length < 8) {
     return json({ ok: false, error: "la contrasena debe tener al menos 8 caracteres" }, 400);
   }
   const effectivePassword = password || generatePassword();
 
-  const { code, flow } = resolveEnteredCode(enteredCode);
+  // Con camino: la org sale de minute-orgs (servidor). Sin camino: flujo historico.
+  const { code, flow } = camino
+    ? { code: await orgCodeForCamino(camino), flow: `camino:${camino}` }
+    : resolveEnteredCode(enteredCode);
   if (!code) return json({ ok: false, error: "servicio no configurado" }, 503);
 
   const result = await registerMinuteAccount(email, effectivePassword, code, "");
@@ -383,7 +391,7 @@ async function handleDirectAccount(email: string, password: string, enteredCode:
       });
     }
 
-    return json({ ok: true, status: "created", email, password: effectivePassword });
+    return json({ ok: true, status: "created", email, password: effectivePassword, ...(camino ? { camino } : {}) });
   }
 
   if (result.alreadyExists) {
@@ -467,6 +475,25 @@ async function minuteOrgs(): Promise<Array<{ org: string; titulo: string }>> {
   return (data || [])
     .map((o: any) => ({ org: String(o.org || "").trim(), titulo: String(o.titulo || "").trim() }))
     .filter((o) => o.org);
+}
+
+// Caminos de Inicia -> type de minute-orgs. Solo aqui (servidor); nunca en el bundle.
+const CAMINO_TO_ORG_TYPE: Record<string, string> = {
+  vanguardia: "ttai-residential",
+  overclock: "empowerlink",
+  striker: "fieldmotion-residential",
+};
+
+async function orgCodeForCamino(camino: string): Promise<string> {
+  const type = CAMINO_TO_ORG_TYPE[camino];
+  if (!type) return "";
+  const { data, error } = await db()
+    .from("minute-orgs")
+    .select("org")
+    .eq("type", type)
+    .limit(1);
+  if (error) throw error;
+  return String(data?.[0]?.org || "").trim();
 }
 
 async function storedPassword(email: string): Promise<string> {
@@ -568,7 +595,8 @@ serve(async (req) => {
     const password = String(body?.password || "");
     const flow = String(body?.flow || "residential").trim();
     const enteredCode = String(body?.code || "").trim();
-    const direct = body?.mode === "direct" || enteredCode.length > 0;
+    const camino = String(body?.camino || "").trim().toLowerCase();
+    const direct = body?.mode === "direct" || enteredCode.length > 0 || camino.length > 0;
 
     if (body?.mode === "suffix-orgs") return json({ ok: true, orgs: await minuteOrgs() });
 
@@ -584,7 +612,7 @@ serve(async (req) => {
     if (body?.mode === "direct-login") return handleDirectLogin(email, password, enteredCode);
 
     // Modo directo: la password es opcional (el servidor la genera si falta).
-    if (direct) return handleDirectAccount(email, password, enteredCode);
+    if (direct) return handleDirectAccount(email, password, enteredCode, camino);
 
     const claveValida = password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /\d/.test(password) && !/\s/.test(password);
     if (!claveValida) {
