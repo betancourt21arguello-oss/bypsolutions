@@ -91,6 +91,23 @@ const corsHeaders = {
 };
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+// Verificación server-side de Cloudflare Turnstile. El token es de un solo uso y
+// lo valida Cloudflare con el secreto; el navegador no puede falsificar el resultado.
+async function verificarTurnstile(token: string, remoteIp: string | null, secret: string): Promise<boolean> {
+  const form = new FormData();
+  form.append("secret", secret);
+  form.append("response", token);
+  if (remoteIp) form.append("remoteip", remoteIp);
+  try {
+    const res = await fetch(TURNSTILE_VERIFY_URL, { method: "POST", body: form });
+    const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
+    return data?.success === true;
+  } catch {
+    return false;
+  }
+}
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const CAMINOS = new Set(["vanguardia", "overclock", "striker"]);
 const ORIGEN = "quiz-aitrainer";
@@ -111,7 +128,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, status: "invalid", error: "metodo no permitido" }, 405);
   const secret = tokenSecret();
-  if (!SUPABASE_URL || !SERVICE_ROLE || !secret) {
+  const turnstileSecret = Deno.env.get("TURNSTILE_SECRET_KEY") || "";
+  if (!SUPABASE_URL || !SERVICE_ROLE || !secret || !turnstileSecret) {
     return json({ ok: false, status: "error", error: "servicio no configurado" }, 503);
   }
 
@@ -129,6 +147,14 @@ serve(async (req) => {
   }
   if (whatsappDigits.length < 7 || whatsappDigits.length > 15) {
     return json({ ok: false, status: "invalid", error: "whatsapp invalido" }, 400);
+  }
+
+  // Turnstile: obligatorio antes de tocar la base de datos.
+  const turnstileToken = str(body.turnstile_token, 2048);
+  if (!turnstileToken) return json({ ok: false, status: "invalid", error: "verificacion requerida" }, 400);
+  const remoteIp = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || null;
+  if (!(await verificarTurnstile(turnstileToken, remoteIp, turnstileSecret))) {
+    return json({ ok: false, status: "forbidden", error: "verificacion fallida, intenta de nuevo" }, 403);
   }
 
   const cam = str(body.camino, 20)?.toLowerCase() ?? null;

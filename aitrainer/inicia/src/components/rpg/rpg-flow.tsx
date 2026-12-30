@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import s from "./rpg.module.css";
 import { Turnstile, TURNSTILE_ENABLED } from "./turnstile";
 import { CAMINO_META, CAMINOS, CICLO_PAGO, TEXTO_PAGO, type Camino, type CuentasDisponibles, type HorasBucket, type Prioridad } from "@/lib/rules";
@@ -21,6 +21,41 @@ const TOTAL_PASOS = 5;
 type Ficha = { leadId: string; camino: Camino; horas: number; code: string };
 
 const INICIO_ENDPOINT = `${process.env.NEXT_PUBLIC_SUPABASE_URL || ""}/functions/v1/inicia-lead`;
+const FUNNEL_ENDPOINT = `${process.env.NEXT_PUBLIC_SUPABASE_URL || ""}/functions/v1/inicia-funnel`;
+
+/** ID anónimo por navegador para el embudo. No identifica a la persona. */
+function funnelSessionId(): string {
+  const nuevo = (): string => {
+    const c = (globalThis as { crypto?: Crypto }).crypto;
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
+    const b = new Uint8Array(16);
+    c!.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  };
+  try {
+    const guardado = localStorage.getItem("inicia_v2_sid");
+    if (guardado && /^[0-9a-f-]{36}$/i.test(guardado)) return guardado;
+    const id = nuevo();
+    localStorage.setItem("inicia_v2_sid", id);
+    return id;
+  } catch {
+    return nuevo();
+  }
+}
+
+/** Registro ligero del paso (step_0..step_4). Separado del lead y de las tareas. Nunca bloquea. */
+function registrarPaso(paso: number, camino: string | null) {
+  if (typeof window === "undefined") return;
+  fetch(FUNNEL_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({ session_id: funnelSessionId(), paso, camino: camino ? camino.toLowerCase() : null }),
+  }).catch(() => undefined);
+}
 
 const fmt = (n: number) => `$${n.toFixed(2)}`;
 
@@ -191,6 +226,13 @@ export default function RpgFlow() {
       /* cancelado por el usuario */
     }
   };
+
+  // Embudo: una vista por paso (0–4). El camino solo se envía desde la encrucijada.
+  useEffect(() => {
+    if (paso > 4) return;
+    registrarPaso(paso, paso >= 3 ? camino : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso]);
 
   const pct = ((paso + 1) / TOTAL_PASOS) * 100;
 
