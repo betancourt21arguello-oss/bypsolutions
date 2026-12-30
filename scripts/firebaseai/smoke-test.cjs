@@ -14,7 +14,7 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PUB = path.join(ROOT, 'public', 'firebaseai');
-const DATA = path.join(PUB, 'data');
+const DATA = path.join(__dirname, 'private-data');
 
 const problems = [];
 const note = (m) => problems.push(m);

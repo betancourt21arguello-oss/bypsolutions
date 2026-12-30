@@ -9,31 +9,21 @@ import { HORAS_PARA_CONSERVAR_HEADMOUNT } from "@/lib/comodato-contract";
 import { HERO_VIDEO } from "@/lib/media";
 import { trackCustomPixel, trackPixel } from "@/lib/meta-pixel";
 import { INCOME_PANEL_EXAMPLES, SOCIAL_PROOF } from "@/lib/inicia-content";
+import { CAMINOS, CAMINO_META, type Camino } from "@/lib/rules";
 import {
-  HOUR_BRACKETS,
-  LEVEL_LABELS,
-  monthlyFromWeekly,
-  payFor,
-  rateRow,
-  type Level,
-} from "@/lib/tiers";
+  TEXTO_BOVEDA,
+  TEXTO_NIVEL2,
+  calcularEstimado,
+  ejemplosLanding,
+  fichasCamino,
+  filasTarifas,
+  usd,
+} from "@/lib/landing-pricing";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const CTA_CLASS =
   "inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 px-8 py-4 text-lg font-bold text-white shadow-lg shadow-sky-500/25 transition hover:from-sky-600 hover:to-blue-600 active:scale-[0.99]";
-
-const CALC_LEVELS: Level[] = ["operador", "pro", "elite"];
-
-/** Matriz comercial tal como se publica. null = "—" (sin tarifa propia en ese tramo). */
-const TIER_MATRIX: { level: Level; cells: (number | null)[] }[] = [
-  { level: "academia", cells: [2, null, null, null] },
-  { level: "operador", cells: [2, null, 2.5, 3.33] },
-  { level: "pro", cells: [2, 2.5, 3, 3.5] },
-  { level: "elite", cells: [3, 3.5, null, 4] },
-];
-
-const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 function SectionTitle({ eyebrow, children }: { eyebrow?: string; children: ReactNode }) {
   return (
@@ -52,7 +42,8 @@ export function Landing({ onStart }: { onStart: () => void }) {
   const tarifasRef = useRef<HTMLElement | null>(null);
   const [chatTopic, setChatTopic] = useState<ChatTopic | null>(null);
   const [weeklyHours, setWeeklyHours] = useState(20);
-  const [calcLevel, setCalcLevel] = useState<Level>("pro");
+  const [camino, setCamino] = useState<Camino>("STRIKER");
+  const [nivel2, setNivel2] = useState(false);
 
   useEffect(() => {
     trackPixel("ViewContent", { content_name: "Inicia · Landing", content_type: "landing" });
@@ -74,13 +65,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
     return () => observer.disconnect();
   }, []);
 
-  const monthlyFromCalc = monthlyFromWeekly(weeklyHours);
-  const calcPay = payFor(calcLevel, monthlyFromCalc);
-  const examples: { hours: number; level: Level }[] = [
-    { hours: 100, level: "operador" },
-    { hours: 120, level: "pro" },
-    { hours: 130, level: "elite" },
-  ];
+  const estimado = calcularEstimado({ camino, horasSemana: weeklyHours, nivel2 });
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-[#F5F9FE] pb-28 text-slate-800 md:pb-0">
@@ -92,7 +77,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
             <Logo className="h-10" />
             <span>
               <span className="block text-sm font-bold leading-none text-slate-900">Entrena la IA</span>
-              <span className="block text-[11px] font-medium text-slate-500">Minute Data</span>
+              <span className="block text-[11px] font-medium text-slate-500">Captura visual · IA</span>
             </span>
           </div>
           <button
@@ -125,7 +110,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
                 Iniciar postulación
               </button>
               <p className="mt-3 text-center text-xs font-medium text-slate-500">
-                Modelo de BPO · Opciones de Comodato · Pagos en USDT
+                Tres caminos de pago · Opciones de comodato · Tarifas en USD
               </p>
             </div>
           </div>
@@ -204,15 +189,15 @@ export function Landing({ onStart }: { onStart: () => void }) {
               },
               {
                 n: "3",
-                title: "Academia (Tier 0)",
-                text: "Aprendes a grabar con las reglas que garantizan que tus horas se aprueben. Cobras $2/h mientras aprendes.",
+                title: "Elige tu camino",
+                text: "VANGUARDIA cobra cada quincena, OVERCLOCK produce en equipo con pago mensual y STRIKER paga misiones bonus con extracción semanal.",
                 highlight: true,
-                note: "La competencia te deja grabar mal y te rechaza sin pagar. Aquí aprendes antes de jugarte el sueldo.",
+                note: "Empiezas en $2.00 por hora aprobada en los primeros tramos de los tres caminos.",
               },
               {
                 n: "4",
                 title: "Graba y escala",
-                text: "Cada hora que entregas te acerca al siguiente nivel: hasta $4/h.",
+                text: "Tus tarifas suben con tus horas aprobadas: hasta $3.75 por hora en tareas bonus de STRIKER.",
               },
             ].map((s) => (
               <div
@@ -236,20 +221,23 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
         {/* 4 · Tu carrera de ganancias */}
         <section ref={tarifasRef} id="tarifas" className="mt-24">
-          <SectionTitle eyebrow="Tu carrera de ganancias">¿Cuánto ganas? Hazla cuenta aquí</SectionTitle>
+          <SectionTitle eyebrow="Tus ganancias">¿Cuánto ganas? Hazla cuenta aquí</SectionTitle>
 
           {/* a) Calculadora */}
           <div className="mx-auto mt-10 max-w-3xl rounded-3xl border border-sky-200 bg-white p-6 shadow-lg shadow-sky-100 md:p-8">
-            <label className="text-sm font-bold text-slate-700">🎚 ¿Cuántas horas grabarías por semana?</label>
+            <label htmlFor="horas-semana" className="text-sm font-bold text-slate-700">
+              🎚 ¿Cuántas horas grabarías por semana?
+            </label>
             <div className="mt-3 flex items-center gap-4">
               <input
+                id="horas-semana"
                 type="range"
                 min={5}
                 max={40}
                 step={1}
                 value={weeklyHours}
                 onChange={(e) => setWeeklyHours(Number(e.target.value))}
-                className="w-full accent-sky-500"
+                className="h-3 w-full accent-sky-500"
                 aria-label="Horas por semana"
               />
               <span className="w-20 shrink-0 rounded-xl bg-sky-100 px-3 py-2 text-center text-lg font-bold text-sky-700 tabular-nums">
@@ -257,113 +245,140 @@ export function Landing({ onStart }: { onStart: () => void }) {
               </span>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2">
-              {CALC_LEVELS.map((lvl) => (
-                <button
-                  key={lvl}
-                  onClick={() => setCalcLevel(lvl)}
-                  className={`rounded-xl border px-4 py-2 text-sm font-bold transition ${
-                    calcLevel === lvl
-                      ? "border-sky-400 bg-sky-500 text-white"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                  }`}
-                >
-                  {LEVEL_LABELS[lvl]}
-                </button>
-              ))}
+            <div className="mt-6">
+              <p className="text-sm font-bold text-slate-700">Camino</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3" role="group" aria-label="Camino">
+                {CAMINOS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={camino === c}
+                    onClick={() => setCamino(c)}
+                    className={`min-h-12 rounded-xl border px-4 py-3 text-sm font-bold transition ${
+                      camino === c
+                        ? "border-sky-400 bg-sky-500 text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    }`}
+                  >
+                    {CAMINO_META[c].nombre}
+                    <span className="mt-0.5 block text-xs font-medium opacity-80">{CAMINO_META[c].tagline}</span>
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {camino === "OVERCLOCK" ? (
+              <div className="mt-4 flex items-center gap-3 text-sm text-slate-600">
+                <span className="font-bold text-slate-700">Nivel:</span>
+                {[false, true].map((n2) => (
+                  <button
+                    key={String(n2)}
+                    type="button"
+                    aria-pressed={nivel2 === n2}
+                    onClick={() => setNivel2(n2)}
+                    className={`min-h-10 rounded-lg border px-3 py-1.5 font-semibold transition ${
+                      nivel2 === n2 ? "border-sky-400 bg-sky-50 text-sky-800" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    {n2 ? "Nivel 2 (cerraste 101 h antes)" : "Nivel 1 (mes 1)"}
+                  </button>
+                ))}
+              </div>
+            ) : null}
 
             <div className="mt-6 rounded-2xl bg-gradient-to-br from-sky-50 to-blue-50 p-6 text-center">
               <p className="text-sm text-slate-600">
-                Grabando <strong>{weeklyHours} h/semana</strong> como{" "}
-                <strong>{LEVEL_LABELS[calcLevel]}</strong> ({monthlyFromCalc} h/mes)
+                Grabando <strong>{weeklyHours} h/semana</strong> · <strong>{estimado.horasMes} h/mes</strong> en{" "}
+                <strong>{CAMINO_META[camino].nombre}</strong>
               </p>
               <p className="mt-2 text-5xl font-bold tracking-tight text-slate-900 tabular-nums md:text-6xl">
-                ~{money(calcPay)}
+                ~{usd(estimado.principal)}
                 <span className="ml-2 text-lg font-bold text-sky-600">/mes</span>
               </p>
+              {camino === "STRIKER" ? (
+                <p className="mt-2 text-sm font-semibold text-sky-700">
+                  Si todas tus horas son tareas bonus: ~{usd(estimado.max)}/mes
+                </p>
+              ) : null}
               <p className="mt-1 text-xs text-slate-500">
-                Estimado con horas aprobadas por la IA · pagado en USDT
+                {estimado.etiqueta} · Estimado con horas aprobadas · Tarifas en USD
               </p>
             </div>
           </div>
 
-          {/* b) Tabla de niveles */}
+          {/* b) Tabla de tarifas */}
           <div className="mx-auto mt-10 max-w-4xl overflow-x-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-            <h3 className="text-lg font-bold text-slate-900">Tu tarifa por nivel, según tus horas al mes</h3>
+            <h3 className="text-lg font-bold text-slate-900">Tu tarifa por camino, según tus horas aprobadas</h3>
             <p className="mt-1 text-sm text-slate-500">
-              Cada nivel es una etapa de tu carrera. La tarifa del tramo aplica a TODAS tus horas del mes.
+              En VANGUARDIA y OVERCLOCK la tarifa del tramo aplica a todas tus horas. En STRIKER el tramo se decide
+              por el total mensual aprobado.
             </p>
-            <table className="mt-5 w-full min-w-[480px] text-left text-sm">
+            <table className="mt-5 w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-400">
-                  <th className="pb-3">Nivel</th>
-                  {HOUR_BRACKETS.map((b) => (
-                    <th key={b} className="pb-3 text-right">
-                      {b}
-                    </th>
-                  ))}
+                  <th className="pb-3">Camino</th>
+                  <th className="pb-3">Tramo</th>
+                  <th className="pb-3 text-right">Por hora aprobada</th>
+                  <th className="pb-3 text-right">Bonus</th>
                 </tr>
               </thead>
               <tbody className="text-slate-700">
-                {TIER_MATRIX.map((row) => (
-                  <tr key={row.level} className="border-b border-slate-100 last:border-0">
-                    <td className="py-3 font-semibold">{LEVEL_LABELS[row.level]}</td>
-                    {row.cells.map((c, i) => (
-                      <td key={i} className="py-3 text-right font-bold tabular-nums">
-                        {c === null ? (
-                          <span className="text-slate-300">—</span>
-                        ) : (
-                          <span className="text-sky-600">${c.toFixed(2)}</span>
-                        )}
-                      </td>
-                    ))}
+                {filasTarifas().map((f, i) => (
+                  <tr key={`${f.camino}-${i}`} className="border-b border-slate-100 last:border-0">
+                    <td className="py-3 font-semibold">{CAMINO_META[f.camino].nombre}</td>
+                    <td className="py-3">{f.tramo}</td>
+                    <td className="py-3 text-right font-bold tabular-nums text-sky-600">{f.normal}</td>
+                    <td className="py-3 text-right font-bold tabular-nums">
+                      {f.bonus === "—" ? <span className="text-slate-300">—</span> : <span className="text-emerald-700">{f.bonus}</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             <p className="mt-3 text-xs text-slate-400">
-              Valores en USDT por hora aprobada. “—” = sin tarifa propia en ese tramo; se mantiene la tarifa
-              del tramo anterior.
+              Valores en USD por hora aprobada. Bonus = solo tareas de la lista bonus de STRIKER. “—” = sin tarifa
+              bonus.
             </p>
           </div>
 
-          {/* c) Nota destacada */}
-          <div className="mx-auto mt-6 max-w-4xl rounded-3xl border border-amber-300 bg-amber-50 p-6 md:p-8">
-            <p className="text-base font-semibold leading-relaxed text-amber-900">
-              ⭐ Al llegar a 100 horas como Operador, todas tus horas anteriores se recalculan a $2,50. Grabar
-              más no diluye tu tarifa: la sube.
-            </p>
+          {/* c) Notas destacadas */}
+          <div className="mx-auto mt-6 max-w-4xl space-y-3">
+            <div className="rounded-3xl border border-amber-300 bg-amber-50 p-6 md:p-8">
+              <p className="text-base font-semibold leading-relaxed text-amber-900">⭐ {TEXTO_NIVEL2}</p>
+            </div>
+            <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-6 md:p-8">
+              <p className="text-base font-semibold leading-relaxed text-emerald-900">⭐ {TEXTO_BOVEDA}</p>
+            </div>
           </div>
 
           {/* d) Ejemplos */}
           <div className="mx-auto mt-6 grid max-w-4xl gap-4 md:grid-cols-3">
-            {examples.map((ex) => (
-              <div key={ex.level} className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
+            {ejemplosLanding().map((ex) => (
+              <div key={ex.camino} className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  {ex.hours} h/mes · {LEVEL_LABELS[ex.level]}
+                  {ex.horas} h/mes · {CAMINO_META[ex.camino].nombre}
                 </p>
-                <p className="mt-2 text-3xl font-bold text-sky-600">{money(payFor(ex.level, ex.hours))}/mes</p>
+                <p className="mt-1 text-xs text-slate-500">{ex.etiqueta}</p>
+                <p className="mt-2 text-3xl font-bold text-sky-600">{usd(ex.total)}/mes</p>
               </div>
             ))}
           </div>
 
-          {/* e) Criterio de ascenso */}
+          {/* e) Cómo cobras por camino */}
           <div className="mx-auto mt-6 max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-            <h3 className="text-lg font-bold text-slate-900">¿Cómo subes de nivel?</h3>
-            <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-600">
-              <li>✅ <strong className="text-slate-900">Calidad:</strong> más del 90% de tus horas aprobadas.</li>
-              <li>📆 <strong className="text-slate-900">Consistencia:</strong> cumples tus horas semanales.</li>
-              <li>⏱ <strong className="text-slate-900">Horas acumuladas:</strong> el nivel se revisa por mes.</li>
+            <h3 className="text-lg font-bold text-slate-900">¿Cómo cobras en cada camino?</h3>
+            <ul className="mt-3 space-y-3 text-sm leading-relaxed text-slate-600">
+              {fichasCamino().map((f) => (
+                <li key={f.camino}>
+                  <strong className="text-slate-900">{CAMINO_META[f.camino].nombre}:</strong> {f.ciclo}. {f.cuentas}.
+                </li>
+              ))}
             </ul>
-            <p className="mt-4 text-sm font-semibold text-sky-700">
-              Ejemplo: “Subes de nivel manteniendo +90% de horas aprobadas y cumpliendo tus horas semanales.”
-            </p>
           </div>
 
           <p className="mx-auto mt-6 max-w-4xl text-center text-xs text-slate-400">
             ⚠️ Aviso: cálculo estimado con horas aprobadas por la IA. Tu ingreso final depende de los minutos
-            efectivamente aprobados.
+            efectivamente aprobados. Tarifas en USD.
           </p>
         </section>
 

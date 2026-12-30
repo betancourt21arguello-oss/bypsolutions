@@ -240,6 +240,10 @@ const removeStrayFirebaseai = (dir, depth) => {
 };
 removeStrayFirebaseai("dist", 0);
 
+// /firebaseai es un portal INTERNO: no se publica en ninguna ruta. Sus datos
+// viven en scripts/firebaseai/private-data (fuera de public/, ignorado por git).
+rmSync("dist/firebaseai", { force: true, recursive: true });
+
 // Copy Cloudflare Pages config and static public assets to dist/
 // (dist/ is the publish directory for wrangler pages deploy dist)
 const publicToDist = [

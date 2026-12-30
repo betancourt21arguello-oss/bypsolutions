@@ -46,17 +46,17 @@ export function SuccessStep({
         {mode === "propio_exp" && (
           <div className="mt-6 space-y-5 text-left">
             {minuteState === "pending" && (
-              <p className="text-center text-sm font-semibold text-sky-700">Creando tu cuenta de Minute…</p>
+              <p className="text-center text-sm font-semibold text-sky-700">Creando tu cuenta de grabación…</p>
             )}
 
             {minuteState === "ok" && minute && (
               <>
                 <p className="text-center text-xl font-bold text-sky-700">Ya puedes iniciar a grabar</p>
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Tus credenciales de Minute</p>
-                  <p className="mt-3 text-sm text-slate-600">Correo de Minute</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Tus credenciales de grabación</p>
+                  <p className="mt-3 text-sm text-slate-600">Correo de grabación</p>
                   <p className="break-all font-mono text-base font-semibold text-slate-900">{minute.email}</p>
-                  <p className="mt-3 text-sm text-slate-600">Clave de Minute</p>
+                  <p className="mt-3 text-sm text-slate-600">Clave de grabación</p>
                   <p className="break-all font-mono text-base font-semibold text-slate-900">{minute.password}</p>
                 </div>
               </>
@@ -64,7 +64,7 @@ export function SuccessStep({
 
             {minuteState === "error" && (
               <p className="text-center text-sm font-semibold text-amber-700">
-                Tu acceso se está configurando. Si ya tienes cuenta de Minute, usa tu clave actual; si necesitas
+                Tu acceso se está configurando. Si ya tienes cuenta de grabación, usa tu clave actual; si necesitas
                 ayuda, escríbenos por WhatsApp.
               </p>
             )}
@@ -78,7 +78,7 @@ export function SuccessStep({
               Ir a tu App interna →
             </a>
             <p className="text-center text-xs text-slate-500">
-              Con tus mismas credenciales de Minute configuras tu método de pago y controlas tus sesiones de
+              Con tus mismas credenciales de grabación configuras tu método de pago y controlas tus sesiones de
               grabación.
             </p>
           </div>

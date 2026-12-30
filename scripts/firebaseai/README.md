@@ -17,7 +17,7 @@ Firebase.
 | --- | --- |
 | `public/firebaseai/index.html` | Página del portal (se sirve en `/firebaseai`) |
 | `public/firebaseai/app.js` | Lógica del portal (11 pestañas, filtros, descargas) |
-| `public/firebaseai/data/*` | Snapshot JSON + CSV generado por el colector (**no versionado**) |
+| `scripts/firebaseai/private-data/*` | Snapshot JSON + CSV generado por el colector (**privado, ignorado por git, nunca se publica**) |
 | `scripts/firebaseai/collect.cjs` | Colector: login Firebase + llamadas a la API |
 | `scripts/firebaseai/credentials.json` | Cuentas y API key (**no versionado**) |
 | `scripts/firebaseai/update-daily.ps1` | Ejecuta el colector y escribe `update.log` |
@@ -338,7 +338,7 @@ literal, en vez de suponer que están activos.
 
 ## Aviso antes de publicar en internet
 
-`public/firebaseai/data/` y `scripts/firebaseai/credentials.json` están en
+`scripts/firebaseai/private-data/` y `scripts/firebaseai/credentials.json` están en
 `.gitignore` a propósito: el snapshot contiene **correos de usuarios**, cuotas y
 **URLs firmadas de video** (caducan ~1 h), y las credenciales son secretos.
 

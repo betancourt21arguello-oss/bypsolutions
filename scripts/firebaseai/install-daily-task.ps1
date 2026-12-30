@@ -30,7 +30,7 @@ Register-ScheduledTask `
   -Action $action `
   -Trigger $trigger `
   -Settings $settings `
-  -Description 'Descarga los datos reales de Minute (tareas, videos, calidad, cuotas) y regenera public/firebaseai/data para el portal /firebaseai.' `
+  -Description 'Descarga los datos reales de Minute (tareas, videos, calidad, cuotas) y regenera scripts/firebaseai/private-data (privado, no se publica).' `
   -Force | Out-Null
 
 $info = Get-ScheduledTask -TaskName $TaskName | Select-Object TaskName, State

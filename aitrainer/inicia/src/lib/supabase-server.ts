@@ -43,7 +43,7 @@ export interface AitrainerRow {
   respuestas_quiz?: unknown | null;
   origen?: string;
 
-  // --- experiencia Minute / atribución / experimentos (paridad con el cliente) ---
+  // --- experiencia de grabación / atribución / experimentos (paridad con el cliente) ---
   experiencia_minute?: boolean | null;
   experiencia_verificada?: boolean | null;
   minute_email?: string | null;

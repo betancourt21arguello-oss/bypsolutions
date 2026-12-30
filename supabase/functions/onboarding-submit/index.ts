@@ -1,6 +1,8 @@
 // ============================================================================
 // onboarding-submit · guarda la decision de headmount, el orden de compra y
-// el contrato de comodato, y marca el lead como revision (en el pool).
+// el contrato de comodato. Ruteo (migración 20261230190000):
+//   - propio, o compra con código validado  -> zero-touch (estado 'activo')
+//   - comodato, o compra sin código         -> revision (pool de supervisor)
 //
 // Body: {
 //   token, headmountChoice, headmountOrder?, headmountPaid?,
@@ -83,6 +85,16 @@ serve(async (req) => {
 
     if (submitError) {
       console.error("onboarding_submit RPC:", submitError);
+      const msg = String(submitError.message || "");
+      if (msg.includes("cuenta_no_creada")) {
+        return json({ error: "Primero crea la cuenta de Minute." }, 409);
+      }
+      if (msg.includes("estado invalido")) {
+        return json({ error: "Tu solicitud ya no se puede enviar desde este paso. Recarga la página." }, 409);
+      }
+      if (msg.includes("el codigo ya fue validado")) {
+        return json({ error: "Tu código ya fue validado: elige compra para continuar." }, 409);
+      }
       return json({ error: "No pudimos enviar tu solicitud. Intenta nuevamente." }, 500);
     }
 

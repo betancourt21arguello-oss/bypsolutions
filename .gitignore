@@ -96,3 +96,8 @@ scripts/_rpcnames.txt
 scripts/_rpcs.txt
 scripts/_*_textos.txt
 scripts/_orig_*.txt
+
+# FirebaseAI (portal interno): datos generados por el colector. NO versionar ni publicar.
+scripts/firebaseai/private-data/
+public/firebaseai/data/
+dist/firebaseai/

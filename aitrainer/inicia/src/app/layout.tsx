@@ -5,7 +5,7 @@ import { META_PIXEL_ID } from "@/lib/meta-pixel";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Entrena la IA · Minute Data — Quiz y plan semanal personalizado",
+  title: "Entrena la IA — Quiz y plan semanal personalizado",
   description:
     "Gana en USDT grabando tus actividades del hogar en primera persona. Completa el quiz, califica tu perfil y recibe tu rutina semanal personalizada con headmount gratis.",
 };

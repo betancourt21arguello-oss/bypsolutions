@@ -1,7 +1,7 @@
 /**
  * Verificación del equipo REAL desde el navegador.
  *
- * Es el mismo truco de https://app.empowerlinkbpo.com/validacion.html:
+ * Es el mismo truco de validación de equipo que usan otras plataformas de captura:
  *   1. Se lee la plataforma real en navigator.userAgent (iPhone / Android / computador).
  *   2. En Android se pide además navigator.userAgentData.getHighEntropyValues(['model'])
  *      (Client Hints de alta entropía) → revela el modelo exacto (SM-S918B, Pixel 8, …)

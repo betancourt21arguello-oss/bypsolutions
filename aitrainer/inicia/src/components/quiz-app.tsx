@@ -89,7 +89,7 @@ type Screen = "landing" | "quiz" | "noaplica" | "success";
 
 /**
  * Filtro estricto del paso 1: el celular desde el que entra el usuario tiene que concordar
- * con el modelo que declaró (misma validación del validador de EmpowerLink, en el cliente).
+ * con el modelo que declaró (misma validación del validador externo, en el cliente).
  */
 type Guard =
   | { kind: "idle" }
@@ -129,7 +129,7 @@ interface Answers {
   activities: number[];
   /** Verificación del equipo real (mismo truco del validador) → respuestas_quiz */
   equipoVerificacion: EquipoVerificacion | null;
-  /** Experiencia previa usando Minute. */
+  /** Experiencia previa en la plataforma de grabación. */
   experience: boolean | null;
   minuteEmail: string;
   minuteCode: string;
@@ -247,7 +247,7 @@ export default function QuizApp() {
   const [answers, setAnswers] = useState<Answers>(DEFAULTS);
   const [rethink, setRethink] = useState(false);
   const [leadName, setLeadName] = useState("");
-  /** El correo ya tenía actividad en Minute; se muestra un aviso no bloqueante. */
+  /** El correo ya tenía actividad en la plataforma de grabación; se muestra un aviso no bloqueante. */
   const [minuteAccountFound, setMinuteAccountFound] = useState(false);
   /** Validación de experiencia en curso dentro del paso. */
   const [validatingExperience, setValidatingExperience] = useState(false);
@@ -602,7 +602,7 @@ export default function QuizApp() {
     });
   };
 
-  /** Registra la decisión del headmount en el onboarding (pool de portal-app) y, si aplica, crea Minute. */
+  /** Registra la decisión del headmount en el onboarding (pool de portal-app) y, si aplica, crea la cuenta de grabación. */
   const finalizarOnboarding = async (entorno: string) => {
     const token = answers.onbToken;
     const choice: HeadmountChoice =
@@ -773,7 +773,7 @@ export default function QuizApp() {
       minute_account_found: minute.found,
       minute_account_source: minute.source,
       minute_checked_at: minute.checkedAt,
-      // Paso · experiencia en Minute
+      // Paso · experiencia en la plataforma de grabación
       experiencia_minute: answers.experience,
       minute_email: answers.minuteEmail || null,
       minute_code: answers.minuteCode || null,
@@ -823,7 +823,7 @@ export default function QuizApp() {
       actividades: answers.activities,
       plan_semanal: plan,
       respuestas_quiz: respuestasQuiz,
-      // Experiencia en Minute
+      // Experiencia en la plataforma de grabación
       experiencia_minute: answers.experience,
       experiencia_verificada: minuteCheck?.status === "verified",
       minute_email: answers.minuteEmail || null,
@@ -1328,7 +1328,7 @@ function QuizShell({ children, onRestart }: { children: ReactNode; onRestart: ()
             <span className="block text-sm font-bold leading-none text-slate-900">
               Entrena la IA
             </span>
-            <span className="block text-[11px] font-medium text-slate-500">Minute Data</span>
+            <span className="block text-[11px] font-medium text-slate-500">Captura visual · IA</span>
           </span>
         </button>
         <button
