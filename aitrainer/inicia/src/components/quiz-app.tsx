@@ -1328,7 +1328,7 @@ function QuizShell({ children, onRestart }: { children: ReactNode; onRestart: ()
             <span className="block text-sm font-bold leading-none text-slate-900">
               Entrena la IA
             </span>
-            <span className="block text-[11px] font-medium text-slate-500">Minute Data</span>
+            <span className="block text-[11px] font-medium text-slate-500">Captura visual · IA</span>
           </span>
         </button>
         <button

@@ -139,14 +139,6 @@
 /ingreso /ingreso/ 200
 /ingreso/* /ingreso/ 200
 
-# ---------- FIREBASEAI (portal de datos Minute) ----------
-# Assets estaticos del portal y datos generados por el colector
-/firebaseai/data/* /firebaseai/data/:splat 200
-/firebaseai/app.js /firebaseai/app.js 200
-# Fallback: cualquier otra ruta del portal sirve el index
-/firebaseai /firebaseai/ 200
-/firebaseai/* /firebaseai/ 200
-
 # ---------- QA MINUTE (portal de revision) ----------
 # La UI es estatica en /qa/ y la API es la Pages Function /qa/api/*.
 /QA /qa/ 301

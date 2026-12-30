@@ -23,8 +23,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const OUT_PUBLIC = path.join(ROOT, 'public', 'firebaseai', 'data');
-const OUT_DIST = path.join(ROOT, 'dist', 'firebaseai', 'data');
+// Datos PRIVADOS: fuera de public/ y de dist/, ignorados por git. /firebaseai no se publica.
+const OUT_PRIVATE = path.join(__dirname, 'private-data');
 const CREDS_FILE = path.join(__dirname, 'credentials.json');
 
 const IDENTITY_HOST = 'https://identitytoolkit.googleapis.com';
@@ -482,8 +482,7 @@ function ensureDir(dir) {
 }
 
 /**
- * Writes the snapshot to public/ (source of truth, deployed on the next build)
- * and mirrors it into dist/ so an already-built folder serves it immediately.
+ * Escribe el snapshot en scripts/firebaseai/private-data (ruta privada, sin despliegue).
  */
 function writeOutputs(snapshot) {
   const summary = buildSummary(snapshot);
@@ -577,15 +576,9 @@ function writeOutputs(snapshot) {
     'users.csv': toCsv(users, ['account', 'org', 'email', 'resourceKey', 'uploadCount', 'totalMinutes', 'lastUploadCreatedAt', 'joinedAt', 'disabled', 'quality', 'feedback']),
   };
 
-  ensureDir(OUT_PUBLIC);
+  ensureDir(OUT_PRIVATE);
   for (const [name, body] of Object.entries(files)) {
-    fs.writeFileSync(path.join(OUT_PUBLIC, name), body, 'utf8');
-  }
-  if (fs.existsSync(path.join(ROOT, 'dist'))) {
-    ensureDir(OUT_DIST);
-    for (const [name, body] of Object.entries(files)) {
-      try { fs.writeFileSync(path.join(OUT_DIST, name), body, 'utf8'); } catch { /* dist readonly */ }
-    }
+    fs.writeFileSync(path.join(OUT_PRIVATE, name), body, 'utf8');
   }
   return { summary, files, counts: { tasks: tasks.length, sessions: sessions.length, uploads: uploads.length, users: users.length } };
 }

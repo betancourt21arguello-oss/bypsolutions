@@ -765,7 +765,7 @@ export function ExperienceStep({
 
   return (
     <StepShell
-      title="Tu experiencia en Minute"
+      title="Tu experiencia grabando"
       subtitle="Hay varias empresas wave3 que ofrecen trabajos parecidos. Trabajar con nosotros, que somos un BPO, tiene ventajas y también algunas contras. Los dos modelos son válidos; al final depende de tus objetivos."
     >
       <div className="grid gap-3 md:grid-cols-2">
@@ -808,11 +808,11 @@ export function ExperienceStep({
       </div>
 
       <p className="mt-6 text-base font-semibold text-slate-900">
-        ¿Ya tienes experiencia usando la app de Minute para grabar?
+        ¿Ya tienes experiencia grabando con la app de captura?
       </p>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <Option active={experience === true} onClick={() => onPickExperience(true)}>
-          🎬 Sí, ya grabé con Minute
+          🎬 Sí, ya grabé con la app de captura
         </Option>
         <Option danger active={experience === false} onClick={() => onPickExperience(false)}>
           🌱 No, sería mi primera vez
@@ -828,7 +828,7 @@ export function ExperienceStep({
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-xs font-bold text-slate-700">
-                Correo con el que grabaste en Minute
+                Correo con el que grabaste en la app de captura
               </span>
               <input
                 value={minuteEmail}

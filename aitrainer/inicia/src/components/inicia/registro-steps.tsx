@@ -217,7 +217,7 @@ export function EmailStep({
   return (
     <StepShell
       title="Confirma tus datos"
-      subtitle="Revisa tu nombre y escribe el correo que usarás para acceder a la app de Minute."
+      subtitle="Revisa tu nombre y escribe el correo que usarás para acceder a tu app de captura."
     >
       <label className="block">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Nombre completo</span>
@@ -296,7 +296,7 @@ export function DetailsStep({
   return (
     <StepShell
       title="Tus datos de contacto"
-      subtitle="Estos datos crean tu acceso a la app de Minute. La contraseña la eliges tú."
+      subtitle="Estos datos crean tu acceso a la app de captura. La contraseña la eliges tú."
     >
       <label className="block">
         <span className="text-xs font-bold uppercase tracking-wider text-slate-500">WhatsApp</span>
@@ -324,7 +324,7 @@ export function DetailsStep({
       {touched && !fechaOk ? <p className="mt-1 text-sm text-rose-600">Debes tener 18 años o más.</p> : null}
 
       <label className="mt-5 block">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Contraseña de Minute</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Contraseña de tu app de captura</span>
         <div className="relative">
           <input
             className={inputClass}

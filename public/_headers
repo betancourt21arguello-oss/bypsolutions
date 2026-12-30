@@ -123,14 +123,6 @@
   Content-Type: application/javascript; charset=utf-8
   Service-Worker-Allowed: /portal-app/
 
-# FirebaseAI portal - datos siempre frescos (el snapshot solo cambia en cada
-# ejecucion del colector, asi que no debe quedar cacheado en el borde).
-/firebaseai/data/*
-  Cache-Control: no-store
-
-/firebaseai/app.js
-  Cache-Control: public, max-age=0, must-revalidate
-
 # Portal QA de Minute: todo es dinamico (la API lee de Supabase en vivo).
 /qa/*
   Cache-Control: no-store
