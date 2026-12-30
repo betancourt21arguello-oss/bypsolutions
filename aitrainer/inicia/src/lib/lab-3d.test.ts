@@ -10,8 +10,8 @@ import { assignPath, bonoLegendarioElegible, COMODATO_MIN_HORAS, HEADMOUNT_LEGEN
 import { HORAS_DEL_RANGO, ruteoPostConversion, veredictoGate } from "./lab-3d-flow.ts";
 
 describe("assignPath · precedencia 1→6", () => {
-  test("1 · comodato es OVERCLOCK exclusivo desde 50 h, aunque cocine", () => {
-    assert.equal(assignPath({ headmount: "comodato", horas: 50, cocinar: false }), "OVERCLOCK");
+  test("1 · comodato es OVERCLOCK exclusivo desde 51 h, aunque cocine", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 51, cocinar: false }), "OVERCLOCK");
     assert.equal(assignPath({ headmount: "comodato", horas: 75, cocinar: true }), "OVERCLOCK");
     assert.equal(assignPath({ headmount: "comodato", horas: 75, cocinar: false }), "OVERCLOCK");
   });
@@ -97,18 +97,19 @@ describe("cuentas: 2–3 fuerza OVERCLOCK (VANGUARDIA y STRIKER son de 1 cuenta)
 });
 
 describe("comodato bloqueado bajo 50 h/mes", () => {
-  test("el umbral es 50 h", () => {
-    assert.equal(COMODATO_MIN_HORAS, 50);
+  test("el umbral es 51 h", () => {
+    assert.equal(COMODATO_MIN_HORAS, 51);
   });
 
   test("bajo 50 h no hay ruta de comodato (null)", () => {
     assert.equal(assignPath({ headmount: "comodato", horas: 40, cocinar: false }), null);
     assert.equal(assignPath({ headmount: "comodato", horas: 0, cocinar: true }), null);
     assert.equal(assignPath({ headmount: "comodato", horas: 49.9, cocinar: false, cuentas: 1 }), null);
+    assert.equal(assignPath({ headmount: "comodato", horas: 50, cocinar: false }), null);
   });
 
-  test("desde 50 h sí hay comodato (OVERCLOCK)", () => {
-    assert.equal(assignPath({ headmount: "comodato", horas: 50, cocinar: false }), "OVERCLOCK");
+  test("desde 51 h sí hay comodato (OVERCLOCK)", () => {
+    assert.equal(assignPath({ headmount: "comodato", horas: 51, cocinar: false }), "OVERCLOCK");
   });
 
   test("el bloqueo aplica aunque haya 2–3 cuentas", () => {

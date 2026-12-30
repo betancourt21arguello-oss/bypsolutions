@@ -700,7 +700,7 @@ export function HoursStep({
   );
 }
 
-/* ---------------- Paso · Experiencia en Minute y comparativa ----------------- */
+/* ---------------- Paso · Experiencia en la plataforma de grabación y comparativa ----------------- */
 
 function checkStatusCopy(check: MinuteExperienceCheck | null): {
   tone: "ok" | "warn";
@@ -851,7 +851,7 @@ export function ExperienceStep({
                 type="text"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="Ej: BYP-EMPOWERLINK"
+                placeholder="Ej: BYP-XXXXXX"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100"
               />
             </label>

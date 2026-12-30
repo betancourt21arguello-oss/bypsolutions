@@ -52,11 +52,11 @@ export interface AitrainerClientRow {
   actividades?: unknown | null;
   plan_semanal?: unknown | null;
   respuestas_quiz?: unknown | null;
-  // Detección pasiva de Minute (RPC check_minute_email).
+  // Detección pasiva en la plataforma de grabación (RPC check_minute_email).
   minute_account_found?: boolean | null;
   minute_account_source?: string | null;
   minute_checked_at?: string | null;
-  // Experiencia en Minute (paso nuevo).
+  // Experiencia en la plataforma de grabación (paso nuevo).
   experiencia_minute?: boolean | null;
   experiencia_verificada?: boolean | null;
   minute_email?: string | null;
@@ -115,8 +115,8 @@ export interface MinuteCheckResult {
 }
 
 /**
- * Comprueba si el correo ya grabó en Minute usando el RPC
- * `check_minute_email` (SECURITY DEFINER sobre minute_scrapper y minute_qa_*).
+ * Comprueba si el correo ya grabó en la plataforma usando el RPC
+ * `check_minute_email` (SECURITY DEFINER sobre tablas internas de grabación).
  *
  * Nunca lanza: si la comprobación falla, el lead se guarda igual con
  * `found = null` y `source = "unknown"`.
@@ -161,7 +161,7 @@ export async function checkMinuteEmailClient(email: string): Promise<MinuteCheck
 }
 
 /**
- * Resultado de la validación pasiva de experiencia en Minute.
+ * Resultado de la validación pasiva de experiencia en la plataforma de grabación.
  * `found` y `codeMatch` se interpretan juntos: si el RPC falla, el candidato
  * continúa como `tier2_pendiente` y el supervisor revisa manualmente.
  */
@@ -185,7 +185,7 @@ function statusForExperience(found: boolean, codeMatch: boolean | null): MinuteE
 
 /**
  * Valida correo + código de organización contra los datos ya scrapeados de
- * Minute (RPC `check_minute_experience`). Nunca lanza.
+ * de grabación (RPC `check_minute_experience`). Nunca lanza.
  */
 export async function checkMinuteExperienceClient(
   email: string,

@@ -6,9 +6,8 @@
  * chat y backend lo leen de aquí para no contradecirse.
  *
  * REGLA DE CUMPLIMIENTO: este archivo entra al bundle público. Por eso NO contiene
- * nombres de proveedores de cuentas de Minute, códigos de organización ni tarifas
- * de proveedor. Esos identificadores viven solo en servidor (base de datos
- * `minute-orgs` y Edge Functions).
+ * nombres de proveedores, códigos de organización ni tarifas de proveedor. Esos
+ * identificadores viven solo en servidor (base de datos y funciones).
  *
  * Funciones puras y sin dependencias: se prueban con `npm test`.
  */
@@ -60,12 +59,15 @@ export type CuentasDisponibles = 1 | 2 | 3;
 
 /**
  * Matriz confirmada:
- *  - "seguro quincenal"  → VANGUARDIA (si marca 2–3 cuentas → OVERCLOCK)
+ *  - 2–3 cuentas (cuentas > 1) → OVERCLOCK, sea cual sea la prioridad.
+ *    VANGUARDIA y STRIKER admiten 1 cuenta (CUENTAS_MAX).
+ *  - "seguro quincenal" (1 cuenta) → VANGUARDIA
  *  - "escalar por volumen" → OVERCLOCK
- *  - "misiones bonus + viernes" → STRIKER
+ *  - "misiones bonus + viernes" (1 cuenta) → STRIKER
  */
 export function caminoRecomendado(prioridad: Prioridad, cuentas: CuentasDisponibles): Camino {
-  if (prioridad === "seguro") return cuentas > 1 ? "OVERCLOCK" : "VANGUARDIA";
+  if (cuentas > 1) return "OVERCLOCK";
+  if (prioridad === "seguro") return "VANGUARDIA";
   if (prioridad === "volumen") return "OVERCLOCK";
   return "STRIKER";
 }
@@ -396,8 +398,8 @@ export const CICLO_PAGO: Record<Camino, string> = {
 
 export type HeadmountLab = "comodato" | "compra" | "propio";
 
-/** Comodato solo en OVERCLOCK y solo desde este volumen (igual que en producción: 50–80 h o más). */
-export const COMODATO_MIN_HORAS = 50;
+/** Comodato solo en OVERCLOCK y desde 51 h/mes (rangos del lab: ≤50 / 51–100 / 101+). */
+export const COMODATO_MIN_HORAS = 51;
 
 export type AssignPathInput = {
   headmount: HeadmountLab;
@@ -416,7 +418,7 @@ export type AssignPathInput = {
 
 /**
  * Precedencia estricta (la primera regla que coincida gana):
- *  1. comodato                          → OVERCLOCK exclusivo, solo desde 50 h
+ *  1. comodato                          → OVERCLOCK exclusivo, solo desde 51 h
  *                                         (por debajo devuelve null: no disponible)
  *  2. cuentas === '2-3'                 → OVERCLOCK
  *  3. horas ≥ 101                       → OVERCLOCK
@@ -425,7 +427,7 @@ export type AssignPathInput = {
  *  6. propio: ≤ 50 h                    → VANGUARDIA
  *             51–100 h                  → STRIKER si prioridad 'bonus',
  *                                         VANGUARDIA si 'seguro'
- * Devuelve null si: comodato bajo 50 h, o propio 51–100 h sin prioridad.
+ * Devuelve null si: comodato por debajo de 51 h, o propio 51–100 h sin prioridad.
  */
 export function assignPath(input: AssignPathInput): Camino | null {
   const h = finitoNoNegativo(input.horas);

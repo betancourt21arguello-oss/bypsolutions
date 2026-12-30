@@ -49,6 +49,17 @@ describe("caminoRecomendado (matriz confirmada)", () => {
   test("bonus + viernes → STRIKER", () => {
     assert.equal(caminoRecomendado("bonus", 1), "STRIKER");
   });
+  test("2–3 cuentas + bonus → OVERCLOCK (STRIKER admite 1 cuenta)", () => {
+    assert.equal(caminoRecomendado("bonus", 2), "OVERCLOCK");
+    assert.equal(caminoRecomendado("bonus", 3), "OVERCLOCK");
+  });
+  test("ningún caso con 2–3 cuentas devuelve STRIKER ni VANGUARDIA", () => {
+    for (const prioridad of ["seguro", "volumen", "bonus"] as const) {
+      for (const cuentas of [2, 3] as const) {
+        assert.equal(caminoRecomendado(prioridad, cuentas), "OVERCLOCK", `${prioridad} ${cuentas}`);
+      }
+    }
+  });
   test("solo existen tres caminos con sus nombres finales", () => {
     assert.deepEqual([...CAMINOS], ["VANGUARDIA", "OVERCLOCK", "STRIKER"]);
   });

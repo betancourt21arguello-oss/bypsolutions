@@ -103,5 +103,7 @@ describe("encrucijada", () => {
     assert.equal(caminoDesdeRespuestas({ ...base, prioridad: "seguro", cuentas: 1 }), "VANGUARDIA");
     assert.equal(caminoDesdeRespuestas({ ...base, prioridad: "seguro", cuentas: 2 }), "OVERCLOCK");
     assert.equal(caminoDesdeRespuestas({ ...base, prioridad: "bonus", cuentas: 1 }), "STRIKER");
+    // 2–3 cuentas nunca van a STRIKER (admite 1 cuenta): enruta a OVERCLOCK.
+    assert.equal(caminoDesdeRespuestas({ ...base, prioridad: "bonus", cuentas: 2 }), "OVERCLOCK");
   });
 });

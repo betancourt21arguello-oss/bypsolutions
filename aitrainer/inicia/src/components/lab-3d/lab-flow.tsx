@@ -252,7 +252,7 @@ export default function LabFlow() {
                 h === "comodato" && !comodatoOk ? (
                   <Opcion key={h} activa={false} disabled onClick={() => {}}>
                     {NOMBRE_HEADMOUNT[h]}
-                    <span className="mt-1 block text-xs text-amber-200">Disponible en Overclock desde 50 h/mes</span>
+                    <span className="mt-1 block text-xs text-amber-200">Disponible en Overclock desde 51 h/mes</span>
                   </Opcion>
                 ) : (
                   <Opcion key={h} activa={headmount === h} onClick={() => setHeadmount(h)}>{NOMBRE_HEADMOUNT[h]}</Opcion>
