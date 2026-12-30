@@ -7,6 +7,8 @@ import type { NextConfig } from "next";
 const basePath = "/aitrainer/inicia";
 
 const nextConfig: NextConfig = {
+  // Solo desarrollo: permite el host de la vista previa (recursos HMR y fuentes).
+  allowedDevOrigins: ["*.e2b.app"],
   output: "export",
   images: {
     unoptimized: true,
