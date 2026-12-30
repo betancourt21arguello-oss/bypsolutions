@@ -7,7 +7,9 @@
 // Body: { nombre, email, whatsapp, id_number?, horas_mes?, camino?,
 //         respuestas_quiz?, utm_source?, utm_medium?, utm_campaign?,
 //         utm_content?, utm_term?, fbclid?, fbc?, fbp?, referrer?, landing_url? }
-// Respuesta: { ok, lead_id, camino } | { ok:false, status:"duplicate"|"invalid"|"error", error }
+// Respuesta: { ok, lead_id, camino, token } | { ok:false, status:"duplicate"|"invalid"|"error", error }
+// `token` es HMAC-SHA256 firmado (INICIA_TOKEN_SECRET). Sirve SOLO para leer el
+// estado del propio lead en inicia-progress. No da permiso de escritura.
 //
 // `camino` es opcional: vanguardia | overclock | striker. Si falta, se guarda null
 // (los agentes existentes quedan en "legacy" hasta asignacion manual).
@@ -16,6 +18,9 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { signLeadToken, tokenSecret } from "../_shared/inicia-token.ts";
+
+const TOKEN_TTL_S = 60 * 60 * 24 * 30; // 30 dias
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -44,7 +49,10 @@ function str(v: unknown, max: number): string | null {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ ok: false, status: "invalid", error: "metodo no permitido" }, 405);
-  if (!SUPABASE_URL || !SERVICE_ROLE) return json({ ok: false, status: "error", error: "servicio no configurado" }, 503);
+  const secret = tokenSecret();
+  if (!SUPABASE_URL || !SERVICE_ROLE || !secret) {
+    return json({ ok: false, status: "error", error: "servicio no configurado" }, 503);
+  }
 
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ ok: false, status: "invalid", error: "cuerpo invalido" }, 400);
@@ -112,5 +120,9 @@ serve(async (req) => {
     return json({ ok: false, status: "error", error: "no se pudo guardar" }, 500);
   }
 
-  return json({ ok: true, lead_id: data.id, camino: data.camino ?? null });
+  const token = await signLeadToken(
+    { lead_id: String(data.id), email, exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_S },
+    secret,
+  );
+  return json({ ok: true, lead_id: data.id, camino: data.camino ?? null, token });
 });
