@@ -5,14 +5,15 @@ import QuizApp from "@/components/quiz-app";
 import RpgFlow from "@/components/rpg/rpg-flow";
 
 /**
- * Entrada del sitio. El flujo actual sigue siendo el predeterminado.
- * Con ?v=2 se muestra la experiencia RPG. La decisión se toma en el cliente
- * porque el sitio es una exportación estática (sin searchParams en el servidor).
+ * Entrada del sitio. La experiencia RPG (?v=2) es el flujo principal por defecto.
+ * El flujo anterior queda solo como respaldo con ?v=1 (rollback temporal).
+ * La decisión se toma en el cliente porque el sitio es una exportación estática
+ * (sin searchParams en el servidor).
  */
 export default function EntrySwitch() {
-  const [v2, setV2] = useState(false);
+  const [legacy, setLegacy] = useState(false);
   useEffect(() => {
-    setV2(new URLSearchParams(window.location.search).get("v") === "2");
+    setLegacy(new URLSearchParams(window.location.search).get("v") === "1");
   }, []);
-  return v2 ? <RpgFlow /> : <QuizApp />;
+  return legacy ? <QuizApp /> : <RpgFlow />;
 }
