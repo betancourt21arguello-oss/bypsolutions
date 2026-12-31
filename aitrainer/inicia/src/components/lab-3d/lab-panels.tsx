@@ -131,7 +131,7 @@ export function GatePanel({ l, escena, sceneLabel }: { l: LabController } & ConE
                 label={etiquetaChoice(marca)}
                 detail={
                   marca === "iphone"
-                    ? "Cualquier iPhone es aceptado."
+                    ? "iPhone 12 o superior."
                     : marca === "samsung"
                       ? "Galaxy S21 en adelante."
                       : "Pixel 6 en adelante."
