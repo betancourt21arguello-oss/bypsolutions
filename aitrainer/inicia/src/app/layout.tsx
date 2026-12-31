@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Inicia · ByP Solutions — Entrena la IA desde casa",
+  title: "Inicia · ByP Solutions — Gana en dólares grabando lo que ya haces en tu casa",
   description:
-    "Completa tu registro en Inicia: verifica tu equipo y tu cédula, descubre tu ruta de trabajo y activa tu unidad con ByP Solutions.",
+    "Postula a Inicia y graba tareas del hogar en primera persona con tu celular: verifica tu equipo y tu cédula, elige entre tres caminos de pago (VANGUARDIA, OVERCLOCK, STRIKER) y gana en USD por hora aprobada. Headmount propio, en comodato o compra con reintegro.",
   robots: { index: true, follow: true },
 };
 
