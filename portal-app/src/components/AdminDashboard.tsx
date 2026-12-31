@@ -741,7 +741,6 @@ function VerComoPanel({
           user={usuarioVista}
           role={rolVista}
           onOpenLeaderboard={() => {}}
-          onOpenInformeDiario={() => {}}
         />
       )}
     </div>

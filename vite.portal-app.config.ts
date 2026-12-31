@@ -88,6 +88,11 @@ function pwaAssetsPlugin() {
 
       // Cloudflare Pages custom headers (cache rules).
       copyFile(path.join(pwaSrc, "_headers"), path.join(outDir, "_headers"));
+      // Materials usados por el portal. Se copian también en builds individuales:
+      // con emptyOutDir no podemos depender del paso copy-for-deploy de la raíz.
+      for (const material of ["comerciales.mp4", "comerciales.png", "poste.png"]) {
+        copyFile(path.join(pwaSrc, "materials", material), path.join(outDir, "materials", material));
+      }
       // PWA icons (android + ios)
       const iconsSrc = path.join(pwaSrc, "materials/iconspwa");
       const iconsDest = path.join(outDir, "icons");
@@ -120,7 +125,9 @@ export default defineConfig({
   base: "/portal-app/",
   publicDir: false,
   build: {
-    emptyOutDir: false,
+    // Este outDir es exclusivo del portal. Limpiarlo evita que un deploy
+    // conserve bundles de una versión anterior junto al index.html nuevo.
+    emptyOutDir: true,
     outDir: path.resolve(__dirname, "dist/portal-app"),
     rollupOptions: {
       input: path.resolve(__dirname, "portal-app/index.html"),
