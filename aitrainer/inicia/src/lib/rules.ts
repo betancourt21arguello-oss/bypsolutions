@@ -36,6 +36,7 @@ const finitoNoNegativo = (n: number): number =>
   Number.isFinite(n) && n > 0 ? n : 0;
 
 const redondear2 = (n: number): number => Math.round(n * 100) / 100;
+const redondear3 = (n: number): number => Math.round(n * 1000) / 1000;
 
 /** Tramo de horas del escáner de perfil (Paso 2). */
 export type HorasBucket = "menos_50" | "50_99" | "100_mas";
@@ -119,31 +120,36 @@ function ultimoDiaDelMes(anio: number, mes: number): number {
 }
 
 /**
- * Fecha de pago de un día trabajado (formato "YYYY-MM-DD").
- *  - 1 al 15  → 30 o 31 del mismo mes (último día del mes).
- *  - 16 al fin → 15 del mes siguiente.
+ * Fecha de pago según la ventana en que la hora queda aprobada ("YYYY-MM-DD"):
+ *  - Del 20 al 4  → día 15.
+ *  - Del 5 al 19  → día 30 (en febrero, el último día del mes).
  */
-export function vanguardiaFechaPago(fechaTrabajo: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaTrabajo);
-  if (!m) throw new RangeError(`Fecha inválida: ${fechaTrabajo}`);
+export function vanguardiaFechaPago(fechaAprobacion: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaAprobacion);
+  if (!m) throw new RangeError(`Fecha inválida: ${fechaAprobacion}`);
   const anio = Number(m[1]);
   const mes = Number(m[2]);
   const dia = Number(m[3]);
   if (mes < 1 || mes > 12 || dia < 1 || dia > ultimoDiaDelMes(anio, mes)) {
-    throw new RangeError(`Fecha inexistente: ${fechaTrabajo}`);
+    throw new RangeError(`Fecha inexistente: ${fechaAprobacion}`);
   }
-  if (dia <= 15) return ymd(anio, mes, ultimoDiaDelMes(anio, mes));
+  if (dia >= 5 && dia <= 19) {
+    return ymd(anio, mes, Math.min(30, ultimoDiaDelMes(anio, mes)));
+  }
+  if (dia <= 4) {
+    return ymd(anio, mes, 15);
+  }
   const siguiente = mes === 12 ? { anio: anio + 1, mes: 1 } : { anio, mes: mes + 1 };
   return ymd(siguiente.anio, siguiente.mes, 15);
 }
 
 // ============================================================================
-// 5 · OVERCLOCK (C2) · producción mensual, pago el día 10
+// 5 · OVERCLOCK (C2) · producción mensual (corte 1 al último del mes), pago día 12
 // ============================================================================
 
 export const OVERCLOCK = {
-  /** Día del mes siguiente en que se liquida el mes trabajado. */
-  diaPago: 10,
+  /** Día del mes siguiente en que se liquida lo producido del 1 al último día del mes. */
+  diaPago: 12,
   /** Horas del mes anterior necesarias para pasar (o mantener) el Nivel 2. */
   umbralNivel2: 101,
   /** Nivel 1 (mes 1): 1–100 h a $2.00/h en todas las horas. */
@@ -194,7 +200,7 @@ export function overclockPago(horas: number, horasMesAnterior: number): number {
     : overclockPagoMes1(horas);
 }
 
-/** `mesTrabajado` en formato "YYYY-MM". Se paga el día 10 del mes siguiente. */
+/** `mesTrabajado` en formato "YYYY-MM". Lo producido del 1 al último día se paga el día 12 del mes siguiente. */
 export function overclockFechaPago(mesTrabajado: string): string {
   const m = /^(\d{4})-(\d{2})$/.exec(mesTrabajado);
   if (!m) throw new RangeError(`Mes inválido: ${mesTrabajado}`);
@@ -250,9 +256,25 @@ export const STRIKER_TRAMOS: readonly StrikerTramo[] = [
   { hastaHoras: Number.POSITIVE_INFINITY, normal: 2.4, bonus: 3.75 },
 ];
 
+/** Factor de experiencia previa en grabación POV: +10% sobre TODA tarifa STRIKER. */
+export const STRIKER_EXPERIENCIA_FACTOR = 1.1;
+
+/** Tarifas STRIKER efectivas por tramo, con el ajuste exacto ×1.10 (hasta 3 decimales). */
+export function strikerTarifasEfectivas(experienciaPrevia = false): readonly StrikerTramo[] {
+  const factor = experienciaPrevia ? STRIKER_EXPERIENCIA_FACTOR : 1;
+  return STRIKER_TRAMOS.map((tramo) => ({
+    hastaHoras: tramo.hastaHoras,
+    normal: redondear3(tramo.normal * factor),
+    bonus: redondear3(tramo.bonus * factor),
+  }));
+}
+
+/** Mínimo de retiro semanal en STRIKER (Binance Pay USDT). */
+export const STRIKER_RETIRO_MINIMO_USD = 10;
+
 export const STRIKER_BOVEDA = {
-  /** Bono +5% sobre las ganancias de tareas BONUS si hace UN solo retiro ≥ $100 en el mes. */
-  porcentaje: 0.05,
+  /** Bono +15% sobre las ganancias de tareas BONUS ya ajustadas si hace UN solo retiro ≥ $100 en el mes. */
+  porcentaje: 0.15,
   retiroMinimo: 100,
 } as const;
 
@@ -271,15 +293,18 @@ export type StrikerPagoInput = {
   horasBonusAprobadas: number;
   /** Retiros ya realizados en el mes (importes en USD). */
   retirosDelMes: readonly number[];
+  /** Experiencia POV previa: aplica +10% a tarifas normal y bonus en todos los tramos. */
+  experienciaPrevia?: boolean;
 };
 
 export type StrikerPagoResultado = {
   horasTotales: number;
   tramo: StrikerTramo;
+  factorExperiencia: number;
   pagoNormal: number;
   pagoBonus: number;
   subtotal: number;
-  /** Bono Bóveda: porcentaje solo sobre pagoBonus (nunca sobre horas normales). */
+  /** Bono Bóveda: porcentaje solo sobre pagoBonus ya ajustado (nunca sobre horas normales). */
   bonoBoveda: number;
   bovedaAplicada: boolean;
   total: number;
@@ -287,20 +312,27 @@ export type StrikerPagoResultado = {
 
 /**
  * Pago mensual de STRIKER. El tramo se decide con el total de horas aprobadas
- * (normal + bonus). La Bóveda suma +5% SOLO sobre pagoBonus (ganancias de tareas bonus).
+ * (normal + bonus). Experiencia previa ajusta AMBAS tarifas ×1.10 antes de calcular;
+ * la Bóveda suma +5% SOLO sobre pagoBonus ya ajustado.
  */
 export function strikerPago(input: StrikerPagoInput): StrikerPagoResultado {
   const normales = finitoNoNegativo(input.horasNormalesAprobadas);
   const bonus = finitoNoNegativo(input.horasBonusAprobadas);
   const horasTotales = normales + bonus;
-  const tramo = strikerTramo(horasTotales);
+  const tramoBase = strikerTramo(horasTotales);
+  const factorExperiencia = input.experienciaPrevia ? STRIKER_EXPERIENCIA_FACTOR : 1;
+  const tramo: StrikerTramo = {
+    hastaHoras: tramoBase.hastaHoras,
+    normal: redondear3(tramoBase.normal * factorExperiencia),
+    bonus: redondear3(tramoBase.bonus * factorExperiencia),
+  };
   const pagoNormal = redondear2(normales * tramo.normal);
   const pagoBonus = redondear2(bonus * tramo.bonus);
   const subtotal = redondear2(pagoNormal + pagoBonus);
   const bovedaAplicada = strikerBovedaAplica(input.retirosDelMes);
   const bonoBoveda = bovedaAplicada ? redondear2(pagoBonus * STRIKER_BOVEDA.porcentaje) : 0;
   const total = redondear2(subtotal + bonoBoveda);
-  return { horasTotales, tramo, pagoNormal, pagoBonus, subtotal, bonoBoveda, bovedaAplicada, total };
+  return { horasTotales, tramo, factorExperiencia, pagoNormal, pagoBonus, subtotal, bonoBoveda, bovedaAplicada, total };
 }
 
 export type StrikerMovimiento = {
@@ -351,11 +383,14 @@ export function strikerFechaCorte(solicitudEn: Date): string {
   return fechaYmd(sumarDias(w, (4 - diaSemana + 7) % 7));
 }
 
-/** Fecha de pago de una solicitud de extracción: el viernes siguiente al corte. */
+/**
+ * Fecha de pago de una solicitud semanal: todos los miércoles siguientes al
+ * cierre del viernes (corte jueves a medianoche, hora de Venezuela).
+ */
 export function strikerFechaPago(solicitudEn: Date): string {
   const corte = strikerFechaCorte(solicitudEn);
   const [a, m, d] = corte.split("-").map(Number);
-  return fechaYmd(sumarDias(new Date(Date.UTC(a, m - 1, d)), 1));
+  return fechaYmd(sumarDias(new Date(Date.UTC(a, m - 1, d)), 6));
 }
 
 // ============================================================================
@@ -364,15 +399,15 @@ export function strikerFechaPago(solicitudEn: Date): string {
 
 export const TEXTO_PAGO = {
   VANGUARDIA:
-    "Pago quincenal con una quincena de desfase: lo trabajado del 1 al 15 se paga el 30 o 31 del mismo mes; " +
-    "lo trabajado del 16 al 30/31 se paga el 15 del mes siguiente. Adelanto opcional del 40% solo sobre horas " +
-    "ya aprobadas al día 15; el resto se completa en la fecha de pago regular.",
+    "Pago quincenal los días 15 y 30 de cada mes (en febrero, el último día del mes): lo aprobado del 20 al 4 " +
+    "se paga el día 15, y lo aprobado del 5 al 19 se paga el día 30. Solo entran las horas con estado Aprobado " +
+    "antes del cierre de cada corte; las grabaciones en revisión o pendientes pasan a la siguiente quincena al aprobarse.",
   OVERCLOCK:
-    "Pago mensual el día 10 de cada mes, liquidado a un único titular de billetera. Hasta 3 cuentas por persona " +
-    "contribuyen a la misma meta de horas.",
+    "Pago mensual el día 12 de cada mes sobre lo producido del 1 al último día del mes anterior, liquidado a un " +
+    "único titular de billetera. Hasta 3 cuentas por persona contribuyen a la misma meta de horas.",
   STRIKER:
-    "Extracción bajo demanda: puedes solicitarla cualquier día hasta el corte del jueves 11:59 p.m. (hora de " +
-    "Venezuela) y se paga el viernes. Solo se retira lo aprobado (saldo DISPONIBLE).",
+    "Retiros semanales desde $10 USDT vía Binance Pay (USDT): envía tu solicitud antes del viernes (corte jueves a " +
+    "medianoche, hora de Venezuela) y cobras el miércoles siguiente. Solo se retira lo aprobado y sin disputas (DISPONIBLE).",
 } as const;
 
 export const TEXTO_ACOMPANANTE =
@@ -385,9 +420,9 @@ export const TEXTO_DURACION_CLIP =
 
 /** Ciclo unificado por camino (para comparar en la UI). */
 export const CICLO_PAGO: Record<Camino, string> = {
-  VANGUARDIA: "Quincenal (días 15 y 30/31, con una quincena de desfase)",
-  OVERCLOCK: "Mensual (día 10)",
-  STRIKER: "Bajo demanda (corte jueves 11:59 p.m., pago viernes)",
+  VANGUARDIA: "Quincenal (días 15 y 30; cortes 20–4 y 5–19)",
+  OVERCLOCK: "Mensual (día 12; corte del 1 al último día del mes)",
+  STRIKER: "Semanal (miércoles; corte antes del viernes, mínimo $10 USDT)",
 };
 
 // ============================================================================
@@ -403,56 +438,88 @@ export const COMODATO_MIN_HORAS = 51;
 
 export type AssignPathInput = {
   headmount: HeadmountLab;
-  /** Horas mensuales estimadas (número ya representativo del rango elegido). */
+  /** Horas mensuales estimadas (número representativo del rango elegido). */
   horas: number;
   /** ¿Planea grabar cocinar? */
   cocinar: boolean;
-  /**
-   * Cuentas por persona/equipo. VANGUARDIA y STRIKER son de 1 cuenta; con 2–3
-   * cuentas la ruta es OVERCLOCK. Opcional: sin dato, no aplica esta regla.
-   */
+  /** Cuentas por persona/equipo. 2–3 fuerza OVERCLOCK. */
   cuentas?: 1 | "2-3";
-  /** Solo se pregunta cuando headmount === 'propio' y horas en 51–100. */
+  /** Experiencia POV previa: con 1 cuenta y tras comodato/cuentas → STRIKER +10%. */
+  experienciaPrevia?: boolean;
+  /** Solo se pregunta cuando headmount === 'propio', cuentas === 1, 51–100 h y no cocina. */
   prioridad?: "seguro" | "bonus";
+  /**
+   * Enfoque de la actividad principal elegida en el perfil (selección única).
+   * Ocupa el lugar de la regla de cocina: si existe, decide el camino (ver precedencia).
+   */
+  enfoque?: Camino | null;
 };
 
 /**
  * Precedencia estricta (la primera regla que coincida gana):
- *  1. comodato                          → OVERCLOCK exclusivo, solo desde 51 h
- *                                         (por debajo devuelve null: no disponible)
- *  2. cuentas === '2-3'                 → OVERCLOCK
- *  3. horas ≥ 101                       → OVERCLOCK
- *  4. cocinar (y < 101 h)               → VANGUARDIA
- *  5. compra (≤ 100 h, sin cocinar)     → STRIKER
- *  6. propio: ≤ 50 h                    → VANGUARDIA
- *             51–100 h                  → STRIKER si prioridad 'bonus',
- *                                         VANGUARDIA si 'seguro'
- * Devuelve null si: comodato por debajo de 51 h, o propio 51–100 h sin prioridad.
+ *  1. comodato y horas ≥ 51                       → OVERCLOCK (< 51 → null bloqueado)
+ *  2. cuentas === '2-3'                           → OVERCLOCK
+ *  3. experienciaPrevia === true y cuentas === 1  → STRIKER (+10% en todas sus tarifas)
+ *  4. horas ≥ 101                                 → OVERCLOCK
+ *  5. cocinar (horas < 101)                       → VANGUARDIA
+ *  6. compra (horas ≤ 100, sin cocinar)           → STRIKER
+ *  7. propio: ≤ 50 h                              → VANGUARDIA
+ *             51–100 h                            → STRIKER si prioridad 'bonus',
+ *                                                   VANGUARDIA si 'seguro'
+ * Devuelve null si: comodato < 51 h, o propio 51–100 h sin prioridad cuando no aplica experiencia.
  */
 export function assignPath(input: AssignPathInput): Camino | null {
   const h = finitoNoNegativo(input.horas);
+  // 1 · Comodato
   if (input.headmount === "comodato") return h >= COMODATO_MIN_HORAS ? "OVERCLOCK" : null;
+  // 2 · Múltiples cuentas
   if (input.cuentas === "2-3") return "OVERCLOCK";
+  // 3 · Experiencia previa con cuenta individual
+  if (input.experienciaPrevia === true && input.cuentas === 1) return "STRIKER";
+  // 4 · Volumen alto
   if (h >= 101) return "OVERCLOCK";
+  // 5 · Enfoque de actividad (o cocina, que equivale a VANGUARDIA)
+  if (input.enfoque) return input.enfoque;
   if (input.cocinar) return "VANGUARDIA";
+  // 6 · Compra
   if (input.headmount === "compra") return "STRIKER";
-  // headmount === 'propio'
+  // 7 · Propio
   if (h <= 50) return "VANGUARDIA";
   if (input.prioridad === undefined) return null;
   return input.prioridad === "bonus" ? "STRIKER" : "VANGUARDIA";
 }
 
-/** Bono único por Equipamiento Legendario (headmount comprado con código). */
+/** Equipamiento Legendario · fuente única de precio, reembolso, umbral y enlace. */
 export const HEADMOUNT_LEGENDARIO = {
+  nombre: "Headmount Legendario",
   bonoUsd: 20,
+  precioBCV: 20,
+  precioEtiqueta: "$20 BCV",
+  reembolsoUsdt: 20,
+  reembolsoEtiqueta: "$20 USDT",
   /** Horas aprobadas en un mismo mes calendario para disparar el bono. */
-  horasMinimasMes: 50,
+  horasMinimasMes: 51,
+  enlaceMercadoLibre:
+    "https://articulo.mercadolibre.com.ve/MLV-1036389314-soporte-para-la-cabeza-headmount-arnes-para-celular-ajustable-y-comodo-_JM",
 } as const;
 
+export const CODIGO_HEADMOUNT_REGEX = /^[0-9A-F]{4}-[0-9A-F]{4}$/;
+
+/** Normaliza un código impreso a mayúsculas y formato XXXX-XXXX sin duplicar guiones. */
+export function normalizarCodigoHeadmount(valor: string): string {
+  const limpio = String(valor || "").toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 8);
+  if (limpio.length <= 4) return limpio;
+  return `${limpio.slice(0, 4)}-${limpio.slice(4)}`;
+}
+
+export function codigoHeadmountValido(valor: string): boolean {
+  return CODIGO_HEADMOUNT_REGEX.test(String(valor || "").trim().toUpperCase());
+}
+
 /**
- * Bono único +$20 USD: la primera vez que un código legendario suma ≥ 50 h
- * aprobadas en un mismo mes calendario. Una sola vez por código.
- * `horasAprobadasPorMes` usa claves "YYYY-MM". No se conecta a pagos todavía.
+ * Bono único +$20 USDT: la primera vez que un código legendario suma ≥ 51 h
+ * aprobadas en un mismo mes calendario natural. Nunca suma meses distintos.
+ * Una sola vez por código.
  */
 export function bonoLegendarioElegible(input: {
   esLegendario: boolean;
@@ -460,7 +527,9 @@ export function bonoLegendarioElegible(input: {
   horasAprobadasPorMes: Readonly<Record<string, number>>;
 }): { monto: number; mes: string | null } {
   if (!input.esLegendario || input.yaCobrado) return { monto: 0, mes: null };
-  const meses = Object.keys(input.horasAprobadasPorMes).sort();
+  const meses = Object.keys(input.horasAprobadasPorMes)
+    .filter((m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m))
+    .sort();
   const primero = meses.find(
     (m) => finitoNoNegativo(input.horasAprobadasPorMes[m]) >= HEADMOUNT_LEGENDARIO.horasMinimasMes,
   );

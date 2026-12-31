@@ -1,563 +1,1167 @@
 "use client";
 
 /**
- * Laboratorio /lab-3d: flujo de 2 actos con la escena 3D como capa visual.
- * Toda la interacción son botones HTML (teclado, aria-live, ≥48px).
- * Simulación local: no escribe leads, no llama a Supabase ni a Turnstile.
+ * Inicia · ByP Solutions · flujo de registro interactivo.
+ * Una decisión por pantalla, escenas 3D integradas y verificación real:
+ *   - Equipo: detectEquipo() + verificarSeleccion() sobre el dispositivo real.
+ *   - Identidad: /cedula-ve (CNE) + onboarding-progreso (estado_cedula, iniciar, buscar).
+ *   - Cierre: cuenta de captura, validación de código de compra, contrato y lead.
+ * Sin simulaciones ni datos de ejemplo.
  */
-import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { assignPath, CICLO_PAGO, COMODATO_MIN_HORAS, HEADMOUNT_LEGENDARIO, type Camino, type HeadmountLab } from "@/lib/rules";
-import { atributos, simularGanancias } from "@/lib/rpg-logic";
-import { HORAS_DEL_RANGO, ruteoPostConversion, veredictoGate, type EquipoLab, type RangoHoras } from "@/lib/lab-3d-flow";
-import RobotStatic from "./robot-static";
-import type { SceneProps } from "./robot-scene";
-
-// Three.js solo se descarga cuando el paso 1 monta la escena (nunca en el Hero).
-const RobotScene = dynamic(() => import("./robot-scene"), {
-  ssr: false,
-  loading: () => <div className="h-full w-full" aria-hidden="true" />,
-});
-
-type Paso = "inicio" | "gate" | "calibracion" | "encrucijada" | "activacion" | "ficha" | "post";
-type Camara = "0.5x" | "0.6x";
-
-const COLOR: Record<Camino, string> = { VANGUARDIA: "#00E5FF", OVERCLOCK: "#F59E0B", STRIKER: "#10B981" };
-const ACCESORIO: Record<Camino, SceneProps["accesorio"]> = {
-  VANGUARDIA: "halo",
-  OVERCLOCK: "drones",
-  STRIKER: "cuchillas",
-};
-const NOMBRE_RANGO: Record<RangoHoras, string> = { le50: "50 h o menos", "51a100": "51 a 100 h", "101mas": "101 h o más" };
-const NOMBRE_HEADMOUNT: Record<HeadmountLab, string> = {
-  propio: "Propio",
-  compra: "Comprar con nosotros (Equipamiento Legendario)",
-  comodato: "Comodato",
-};
-const EQUIPOS: { value: EquipoLab; label: string }[] = [
-  { value: "iphone", label: "Terminal 1 · iPhone 12 o superior" },
-  { value: "samsung", label: "Terminal 2 · Samsung S21 o superior" },
-  { value: "pixel", label: "Terminal 3 · Google Pixel 6 o superior" },
-  { value: "ninguno", label: "No tengo un equipo compatible" },
-];
-const ORDEN_PASOS: Paso[] = ["inicio", "gate", "calibracion", "encrucijada", "activacion", "ficha", "post"];
+import Image from "next/image";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { captureAttribution, loadAttribution, mergeAttribution } from "@/lib/attribution";
+import { fullNameFromCedulaVE, validateCedulaVE } from "@/lib/cedula-ve";
+import { construirRegistro, detectEquipo, mensajeBloqueo, pistaEquipo, verificarSeleccion } from "@/lib/device-check";
+import type { DeviceDetection, EquipoVeredicto, PhoneChoice } from "@/lib/device-check";
+import { contratoConDatos, hashContratoFirmado } from "@/lib/firma-contrato";
+import { DUPLICATE_FIELD_MESSAGE } from "@/lib/lead-errors";
+import { horasDeRango, necesitaPrioridad, veredictoGate } from "@/lib/lab-3d-flow";
+import type { PrioridadRuta } from "@/lib/lab-3d-flow";
+import { sendCapiEvent, trackPixel } from "@/lib/meta-pixel";
+import {
+  buscarProgreso,
+  confirmarCompraHeadmount,
+  crearCuentaMinute,
+  estadoCedula,
+  finalizarRegistro,
+  guardarPasoRegistro,
+  iniciarRegistro,
+  iniciarSesionMinute,
+  obtenerRegistro,
+} from "@/lib/onboarding-api";
+import { codigoHeadmountValido, normalizarCodigoHeadmount } from "@/lib/rules";
+import type { HeadmountLab } from "@/lib/rules";
+import { checkQuizDuplicatesClient, insertAitrainerLeadClient } from "@/lib/supabase-client";
+import type { AitrainerClientRow } from "@/lib/supabase-client";
+import { conexionSuficiente, nivelConexion, tipoEscena } from "@/lib/lab-scene";
+import {
+  derivarCocinar,
+  derivarCuentas,
+  derivarFibra,
+  derivarResidencia,
+  DIAS_POR_SEMANA,
+  enfoqueDeActividad,
+  esActividadComercial,
+  estimarHorasMes,
+  ETIQUETA_RANGO,
+  HORAS_POR_DIA,
+  OPCION_FUERA,
+  rangoDesdeRutina,
+} from "@/lib/survey-questions";
+import type { ActividadId, DiasPorSemana, HogarOpcion, HorasPorDia, InternetOpcion } from "@/lib/survey-questions";
+import { avatarInicial, modeloRobot, type RobotAvatarState } from "@/lib/robot-appearance";
+import HeroBlueprint from "./hero-blueprint";
+import SceneStage from "./scene-stage";
+import SceneVideo, { VIDEO_HEADMOUNT, VIDEO_TAREAS } from "./scene-video";
+import { TURNSTILE_ENABLED, Turnstile } from "./turnstile";
+import {
+  CalibrationPanel,
+  caminoResuelto,
+  ComercialPanel,
+  CrossroadsPanel,
+  GatePanel,
+  IdentityPanel,
+  PurchasePanel,
+  ResultadoPanel,
+} from "./lab-panels";
+import type { CalPaso, GatePaso, IdentidadPaso, LabController, PasoLab } from "./lab-types";
 
 type Capacidad = { listo: boolean; usar3d: boolean };
-const CAP_SERVIDOR: Capacidad = { listo: false, usar3d: false };
+const CAP_INICIAL: Capacidad = { listo: false, usar3d: false };
 let capCliente: Capacidad | null = null;
+const sinSuscripcion = () => () => {};
 
-/** Lee WebGL, reduced-motion y gama baja una sola vez, solo en el navegador. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const CLAVE_REQUISITOS = [
+  { id: "largo", texto: "Mínimo 8 caracteres", cumple: (p: string) => p.length >= 8 },
+  { id: "mayuscula", texto: "Una letra mayúscula (A-Z)", cumple: (p: string) => /[A-Z]/.test(p) },
+  { id: "minuscula", texto: "Una letra minúscula (a-z)", cumple: (p: string) => /[a-z]/.test(p) },
+  { id: "numero", texto: "Un número (0-9)", cumple: (p: string) => /\d/.test(p) },
+  { id: "sin_espacios", texto: "Sin espacios", cumple: (p: string) => !/\s/.test(p) },
+];
+
+const generarUuid = (): string => {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === "function") return c.randomUUID();
+  const b = new Uint8Array(16);
+  c.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+};
+const FUNNEL_ENDPOINT = `${process.env.NEXT_PUBLIC_SUPABASE_URL || ""}/functions/v1/inicia-funnel`;
+const STORAGE_KEY = "inicia_registro_sesion_v1";
+
 function leerCapacidadCliente(): Capacidad {
   if (capCliente) return capCliente;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  const gamaBaja = (nav.deviceMemory ?? 8) <= 2 || (navigator.hardwareConcurrency ?? 8) <= 2;
-  const c = document.createElement("canvas");
-  const webgl = Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  capCliente = { listo: true, usar3d: webgl && !reduce && !gamaBaja };
+  try {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const memoria = typeof nav.deviceMemory === "number" ? nav.deviceMemory : 8;
+    const nucleos = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 8;
+    const gamaBaja = memoria <= 2 || nucleos <= 2;
+    const canvas = document.createElement("canvas");
+    const webgl = Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+    capCliente = { listo: true, usar3d: webgl && !reduce && !gamaBaja };
+  } catch {
+    capCliente = { listo: true, usar3d: false };
+  }
   return capCliente;
 }
 
-const sinSuscripcion = () => () => {};
-
-function useCapacidad(): Capacidad {
-  return useSyncExternalStore(sinSuscripcion, leerCapacidadCliente, () => CAP_SERVIDOR);
+function funnelSessionId(): string {
+  const nuevo = (): string => {
+    const c = globalThis.crypto;
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
+    const b = new Uint8Array(16);
+    c.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  };
+  try {
+    const guardado = sessionStorage.getItem("inicia_sid");
+    if (guardado && /^[0-9a-f-]{36}$/i.test(guardado)) return guardado;
+    const id = nuevo();
+    sessionStorage.setItem("inicia_sid", id);
+    return id;
+  } catch {
+    return nuevo();
+  }
 }
+
+function registrarPaso(paso: number, camino: string | null) {
+  if (typeof window === "undefined") return;
+  fetch(FUNNEL_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({ session_id: funnelSessionId(), paso, camino: camino ? camino.toLowerCase() : null }),
+  }).catch(() => undefined);
+}
+
+const ORDEN_CAL: readonly CalPaso[] = [
+  "horasDia",
+  "dias",
+  "ayudaFamiliar",
+  "headmount",
+  "actividades",
+  "experiencia",
+  "prioridad",
+];
+
+const ORDEN_MISION: readonly PasoLab[] = ["gate", "calibracion", "encrucijada", "compra", "identidad", "resultado"];
+
+const NOMBRE_PASO: Record<PasoLab, string> = {
+  hero: "Inicio",
+  gate: "Acceso",
+  calibracion: "Tu perfil",
+  encrucijada: "Tu ruta",
+  compra: "Equipamiento",
+  identidad: "Identidad",
+  resultado: "Registro enviado",
+};
 
 export default function LabFlow() {
-  const cap = useCapacidad();
-  const [paso, setPaso] = useState<Paso>("inicio");
+  const cap = useSyncExternalStore(sinSuscripcion, leerCapacidadCliente, () => CAP_INICIAL);
+  const usar3d = cap.usar3d;
 
-  // Paso 1 · gate
-  const [equipo, setEquipo] = useState<EquipoLab | null>(null);
+  const [paso, setPaso] = useState<PasoLab>("hero");
+  const [gatePaso, setGatePaso] = useState<GatePaso>("equipo");
+  const [calPaso, setCalPaso] = useState<CalPaso>("horasDia");
+  const [identidadPaso, setIdentidadPaso] = useState<IdentidadPaso>("cedula");
+
+  // Portal
+  const [equipo, setEquipo] = useState<PhoneChoice | null>(null);
+  const [verificacionEquipo, setVerificacionEquipo] = useState<EquipoVeredicto | null>(null);
+  const [deteccion, setDeteccion] = useState<DeviceDetection | null>(null);
+  const [verificandoEquipo, setVerificandoEquipo] = useState(false);
+  const [deviceError, setDeviceError] = useState("");
   const [mayor18, setMayor18] = useState<boolean | null>(null);
-  const [camara, setCamara] = useState<Camara | null>(null);
-  const [verificado, setVerificado] = useState(false);
-  const veredicto = veredictoGate({ equipo, mayor18, camara });
-  const gateOk = verificado && veredicto.estado === "ok";
+  const [residenciaOpcion, setResidenciaOpcion] = useState<string | null>(null);
+  const [internetOpcion, setInternetOpcion] = useState<InternetOpcion | null>(null);
+  const [bloqueoGatePaso, setBloqueoGatePaso] = useState<GatePaso | null>(null);
 
-  // Paso 2 · calibración
-  const [rango, setRango] = useState<RangoHoras | null>(null);
+  // Perfil
+  const [horasDia, setHorasDia] = useState<HorasPorDia | null>(null);
+  const [dias, setDias] = useState<DiasPorSemana | null>(null);
+  const [hogar, setHogar] = useState<HogarOpcion | null>(null);
   const [headmount, setHeadmount] = useState<HeadmountLab | null>(null);
-  const [cocinar, setCocinar] = useState<boolean | null>(null);
-  const [cuentas, setCuentas] = useState<1 | 2 | null>(null);
-  const [prioridad, setPrioridad] = useState<"seguro" | "bonus" | null>(null);
+  const [actividad, setActividad] = useState<ActividadId | null>(null);
+  const [flujoComercial, setFlujoComercial] = useState(false);
+  const [experienciaPrevia, setExperienciaPrevia] = useState<boolean | null>(null);
+  const [experienciaCorreo, setExperienciaCorreo] = useState("");
+  const [experienciaOrg, setExperienciaOrg] = useState("");
+  const [prioridad, setPrioridad] = useState<PrioridadRuta | null>(null);
 
-  // Paso 3 · encrucijada (cálculo con assignPath de rules.ts)
-  const horasRango = rango ? HORAS_DEL_RANGO[rango] : 0;
-  const cuentasRuta = cuentas === 2 ? "2-3" : cuentas === 1 ? 1 : undefined;
-  const comodatoOk = rango !== null && horasRango >= COMODATO_MIN_HORAS;
-  const caminoSinPrioridad =
-    headmount && rango && cocinar !== null
-      ? assignPath({ headmount, horas: horasRango, cocinar: cocinar === true, cuentas: cuentasRuta })
-      : null;
-  // La pregunta de prioridad aplica a propio con 51–100 h, y solo si la ruta aún no está resuelta.
-  const necesitaPrioridad = headmount === "propio" && rango === "51a100" && caminoSinPrioridad === null;
-  const camino: Camino | null =
-    headmount && rango && cocinar !== null
-      ? assignPath({ headmount, horas: horasRango, cocinar: cocinar === true, cuentas: cuentasRuta, prioridad: prioridad ?? undefined })
-      : null;
-  const [horasSim, setHorasSim] = useState(0);
-  const [horasBonusSim, setHorasBonusSim] = useState(0);
-  const [mesAnteriorNivel2, setMesAnteriorNivel2] = useState(false);
+  // Estimación de ingresos (horas que el candidato planea dedicar)
+  const [horasEstimacion, setHorasEstimacion] = useState(40);
+  const [horasBonusEstimacion, setHorasBonusEstimacion] = useState(0);
 
-  // Paso 4 · activación (simulada)
+  // Compra e identidad
+  const [codigoCompra, setCodigoCompra] = useState("");
+  const [codigoVerificado, setCodigoVerificado] = useState(false);
+  const [verificandoCodigo, setVerificandoCodigo] = useState(false);
+  const [errorCodigo, setErrorCodigo] = useState("");
+  const [onbToken, setOnbToken] = useState("");
+  const [nacionalidad, setNacionalidad] = useState<"V" | "E">("V");
+  const [numeroCedula, setNumeroCedula] = useState("");
+  const [cedulaVerificada, setCedulaVerificada] = useState(false);
+  const [nombreDesdePadron, setNombreDesdePadron] = useState(false);
+  const [verificandoCedula, setVerificandoCedula] = useState(false);
+  const [errorCedula, setErrorCedula] = useState("");
+  const [modoIdentidad, setModoIdentidad] = useState<"nuevo" | "reanudar">("nuevo");
+  const [correo, setCorreo] = useState("");
+  const [verificandoCorreo, setVerificandoCorreo] = useState(false);
+  const [errorCorreo, setErrorCorreo] = useState("");
   const [nombre, setNombre] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
-  const [correo, setCorreo] = useState("");
   const [ciudad, setCiudad] = useState("");
-  const [humano, setHumano] = useState(false);
-  const activacionValida =
-    nombre.trim().length > 1 && whatsapp.replace(/\D/g, "").length >= 7 && /\S+@\S+\.\S+/.test(correo) && ciudad.trim().length > 1 && humano;
+  const [fechaNacimiento, setFechaNacimiento] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [enviando, setEnviando] = useState(false);
+  const [errorContacto, setErrorContacto] = useState("");
+  const [leadId, setLeadId] = useState("");
+  const [firmaContrato, setFirmaContrato] = useState<string | null>(null);
+  const contratoFirmado = firmaContrato !== null;
 
-  // Post-conversión (acto 2, simulado)
-  const [contratoFirmado, setContratoFirmado] = useState(false);
-  const [codigoValidado, setCodigoValidado] = useState(false);
+  // Derivaciones canónicas
+  const residencia = useMemo(() => derivarResidencia(residenciaOpcion), [residenciaOpcion]);
+  const fibraOptica = useMemo(() => derivarFibra(internetOpcion), [internetOpcion]);
+  const horasEstimadas = useMemo(() => estimarHorasMes(horasDia, dias), [horasDia, dias]);
+  const rango = useMemo(() => rangoDesdeRutina(horasDia, dias), [horasDia, dias]);
+  const cuentas = useMemo(() => derivarCuentas(hogar), [hogar]);
+  const cocinar = useMemo(() => derivarCocinar(actividad), [actividad]);
+  const enfoque = useMemo(() => enfoqueDeActividad(actividad), [actividad]);
+  const experienciaValida = EMAIL_RE.test(experienciaCorreo.trim()) && experienciaOrg.trim().length >= 3;
 
-  const [codigo] = useState(() => `LAB-${Math.random().toString(16).slice(2, 8).toUpperCase()}`);
+  const gateResult = useMemo(
+    () =>
+      veredictoGate({
+        equipo,
+        verificacionEquipo,
+        mayor18,
+        viveVenezuela: residencia.viveVenezuela,
+        fibraOptica,
+      }),
+    [equipo, verificacionEquipo, mayor18, residencia.viveVenezuela, fibraOptica],
+  );
 
-  const indicePaso = ORDEN_PASOS.indexOf(paso);
+  const prioridadRequerida = useMemo(
+    () =>
+      necesitaPrioridad({
+        headmount,
+        horas: rango ? horasDeRango(rango) : 0,
+        cuentas,
+        cocinar,
+        experienciaPrevia,
+        enfoque,
+      }),
+    [headmount, rango, cuentas, cocinar, experienciaPrevia, enfoque],
+  );
 
-  const sim =
-    camino !== null
-      ? simularGanancias({
+  const camino = useMemo(
+    () =>
+      caminoResuelto({
+        headmount,
+        rango,
+        cocinar,
+        cuentas,
+        experienciaPrevia,
+        prioridad,
+        horasPorDia: horasDia,
+        diasPorSemana: dias,
+        enfoque,
+      }),
+    [headmount, rango, cocinar, cuentas, experienciaPrevia, prioridad, horasDia, dias, enfoque],
+  );
+
+  const equipoValidado = verificacionEquipo?.veredicto === "ok";
+  const chipValidado = equipoValidado && equipo !== null;
+
+  // Guarda el progreso no sensible en la sesión para no perder respuestas al recargar.
+  useEffect(() => {
+    if (paso === "hero" || paso === "resultado") return;
+    try {
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          paso,
+          gatePaso,
+          calPaso,
+          identidadPaso,
+          equipo,
+          verificacionEquipo,
+          deteccion,
+          mayor18,
+          residenciaOpcion,
+          internetOpcion,
+          bloqueoGatePaso,
+          horasDia,
+          dias,
+          hogar,
+          headmount,
+          actividad,
+          flujoComercial,
+          experienciaPrevia,
+          experienciaCorreo,
+          experienciaOrg,
+          prioridad,
+          horasEstimacion,
+          horasBonusEstimacion,
+          codigoCompra,
+          codigoVerificado,
+          onbToken,
+          nacionalidad,
+          numeroCedula,
+          cedulaVerificada,
+          nombreDesdePadron,
+          modoIdentidad,
+          correo,
+          nombre,
+          whatsapp,
+          ciudad,
+          fechaNacimiento,
+          leadId,
+        }),
+      );
+    } catch {
+      /* sessionStorage no disponible */
+    }
+  }, [
+    paso, gatePaso, calPaso, identidadPaso, equipo, verificacionEquipo, deteccion, mayor18,
+    residenciaOpcion, internetOpcion, bloqueoGatePaso, horasDia, dias, hogar, headmount,
+    actividad, flujoComercial, experienciaPrevia, experienciaCorreo, experienciaOrg, prioridad,
+    horasEstimacion, horasBonusEstimacion, codigoCompra, codigoVerificado, onbToken,
+    nacionalidad, numeroCedula, cedulaVerificada, nombreDesdePadron, modoIdentidad, correo,
+    nombre, whatsapp, ciudad, fechaNacimiento, leadId,
+  ]);
+
+  useEffect(() => {
+    const search = window.location.search;
+    captureAttribution(search, document.referrer);
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const s = JSON.parse(raw) as Record<string, unknown>;
+      const set = <T,>(key: string, fn: (v: T) => void) => {
+        if (s[key] !== undefined) fn(s[key] as T);
+      };
+      set("paso", setPaso);
+      set("gatePaso", setGatePaso);
+      set("calPaso", setCalPaso);
+      set("identidadPaso", setIdentidadPaso);
+      set("equipo", setEquipo);
+      set("verificacionEquipo", setVerificacionEquipo);
+      set("deteccion", setDeteccion);
+      set("mayor18", setMayor18);
+      set("residenciaOpcion", setResidenciaOpcion);
+      set("internetOpcion", setInternetOpcion);
+      set("bloqueoGatePaso", setBloqueoGatePaso);
+      set("horasDia", setHorasDia);
+      set("dias", setDias);
+      set("hogar", setHogar);
+      set("headmount", setHeadmount);
+      set("actividad", setActividad);
+      set("flujoComercial", setFlujoComercial);
+      set("experienciaPrevia", setExperienciaPrevia);
+      set("experienciaCorreo", setExperienciaCorreo);
+      set("experienciaOrg", setExperienciaOrg);
+      set("prioridad", setPrioridad);
+      set("horasEstimacion", setHorasEstimacion);
+      set("horasBonusEstimacion", setHorasBonusEstimacion);
+      set("codigoCompra", setCodigoCompra);
+      set("codigoVerificado", setCodigoVerificado);
+      set("onbToken", setOnbToken);
+      set("nacionalidad", setNacionalidad);
+      set("numeroCedula", setNumeroCedula);
+      set("cedulaVerificada", setCedulaVerificada);
+      set("nombreDesdePadron", setNombreDesdePadron);
+      set("modoIdentidad", setModoIdentidad);
+      set("correo", setCorreo);
+      set("nombre", setNombre);
+      set("whatsapp", setWhatsapp);
+      set("ciudad", setCiudad);
+      set("fechaNacimiento", setFechaNacimiento);
+      set("leadId", setLeadId);
+    } catch {
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+  }, []);
+
+  // Embudo de conversión (no bloquea el flujo).
+  useEffect(() => {
+    if (paso === "hero") return;
+    const idx = ORDEN_MISION.indexOf(paso === "resultado" ? "identidad" : paso);
+    registrarPaso(Math.min(4, Math.max(0, idx)), camino);
+  }, [paso, camino]);
+
+  const avatar: RobotAvatarState = useMemo(() => {
+    const base = avatarInicial();
+    if (paso === "hero") return base;
+    const enResultado = paso === "resultado";
+    const revelar = paso === "encrucijada" || paso === "compra" || enResultado;
+    return {
+      ...base,
+      dispositivo: equipo,
+      anillosGate: gateResult.anillos,
+      portalActivo: gateResult.estado === "ok",
+      gateFallido: gatePaso === "bloqueado",
+      rangoHoras: rango,
+      cuentas,
+      headmount,
+      cocinar,
+      experienciaPrevia,
+      prioridad,
+      camino: revelar ? camino : null,
+      headmountValidado: codigoVerificado,
+      contratoFirmado,
+      selloActivacion: enResultado,
+      chipValidado,
+      terminosAceptados: mayor18,
+      firmaContrato,
+      ciudadElegida: residenciaOpcion !== null && residenciaOpcion !== OPCION_FUERA,
+      ciudadNombre: residenciaOpcion,
+      actividad,
+      comercial: flujoComercial,
+      experienciaValidada: experienciaPrevia === true && experienciaValida,
+    };
+  }, [
+    paso, gateResult, gatePaso, equipo, rango, cuentas, headmount, cocinar, experienciaPrevia,
+    prioridad, camino, codigoVerificado, contratoFirmado, chipValidado, mayor18, residenciaOpcion,
+    firmaContrato, actividad, experienciaValida, flujoComercial,
+  ]);
+
+  const escenaTipo = tipoEscena({ paso, gatePaso });
+  const nivel = Math.max(nivelConexion(internetOpcion), internetOpcion ? 0.02 : 0);
+  const sceneModel = useMemo(() => modeloRobot(avatar, usar3d, escenaTipo, nivel), [avatar, usar3d, escenaTipo, nivel]);
+
+  /* ------------------------------- Portal ------------------------------- */
+
+  const elegirEquipo = (marca: PhoneChoice) => {
+    setEquipo(marca);
+    setVerificacionEquipo(null);
+    setDeviceError("");
+  };
+
+  const verificarEquipo = async () => {
+    if (!equipo) return;
+    setVerificandoEquipo(true);
+    setDeviceError("");
+    try {
+      const det = await detectEquipo();
+      const res = verificarSeleccion(equipo, det);
+      setDeteccion(det);
+      setVerificacionEquipo(res);
+      if (res.veredicto === "ok") {
+        window.setTimeout(() => setGatePaso("edad"), 700);
+      } else {
+        setDeviceError(mensajeBloqueo(equipo, res));
+      }
+    } catch {
+      setDeviceError("No pudimos leer las características de este dispositivo. Abre el enlace desde tu celular compatible e inténtalo de nuevo.");
+    } finally {
+      setVerificandoEquipo(false);
+    }
+  };
+
+  const responderEdad = (valor: boolean) => {
+    setMayor18(valor);
+    if (!valor) {
+      setBloqueoGatePaso("edad");
+      window.setTimeout(() => setGatePaso("bloqueado"), 350);
+      return;
+    }
+    window.setTimeout(() => setGatePaso("residencia"), 400);
+  };
+
+  const elegirCiudad = (opcion: string) => {
+    setResidenciaOpcion(opcion);
+    const derivada = derivarResidencia(opcion);
+    if (derivada.ciudad) setCiudad(derivada.ciudad);
+    else if (opcion === "Otra ciudad de Venezuela") setCiudad("");
+    if (derivada.viveVenezuela === false) {
+      setBloqueoGatePaso("residencia");
+      window.setTimeout(() => setGatePaso("bloqueado"), 350);
+    }
+  };
+
+  const continuarConCiudad = () => {
+    if (residencia.viveVenezuela === true) setGatePaso("fibra");
+  };
+
+  const elegirInternet = (opcion: InternetOpcion) => {
+    setInternetOpcion(opcion);
+    if (!conexionSuficiente(opcion)) {
+      setBloqueoGatePaso("fibra");
+      window.setTimeout(() => setGatePaso("bloqueado"), 700);
+      return;
+    }
+    window.setTimeout(() => setGatePaso("abierto"), 700);
+  };
+
+  /* ------------------------------ Perfil ------------------------------ */
+
+  const revelarRuta = () => {
+    setHorasEstimacion(horasEstimadas || (rango ? horasDeRango(rango) : 40));
+    setPaso("encrucijada");
+  };
+
+  const irASiguientePerfil = (desde: CalPaso) => {
+    const siguiente = ORDEN_CAL[ORDEN_CAL.indexOf(desde) + 1];
+    if (!siguiente) return;
+    if (siguiente === "prioridad" && !prioridadRequerida) {
+      revelarRuta();
+      return;
+    }
+    setCalPaso(siguiente);
+  };
+
+  const retrocederCalibracion = () => {
+    const indice = ORDEN_CAL.indexOf(calPaso);
+    if (indice <= 0) return;
+    let anterior = ORDEN_CAL[indice - 1];
+    if (anterior === "prioridad" && !prioridadRequerida) {
+      const previo = ORDEN_CAL[indice - 2];
+      if (!previo) return;
+      anterior = previo;
+    }
+    setCalPaso(anterior);
+  };
+
+  const seleccionarHorasDia = (valor: HorasPorDia) => {
+    setHorasDia(valor);
+    setCalPaso("dias");
+  };
+
+  const seleccionarDias = (valor: DiasPorSemana) => {
+    setDias(valor);
+    setHorasEstimacion(estimarHorasMes(horasDia, valor) || 40);
+    setCalPaso("ayudaFamiliar");
+  };
+
+  const elegirAyudaFamiliar = (valor: HogarOpcion) => {
+    setHogar(valor);
+    setCalPaso("headmount");
+  };
+
+  const elegirHeadmount = (valor: HeadmountLab) => {
+    setHeadmount(valor);
+    setCalPaso("actividades");
+  };
+
+  const elegirActividad = (id: ActividadId) => {
+    setActividad(id);
+    if (esActividadComercial(id)) {
+      setFlujoComercial(true);
+      return;
+    }
+    setCalPaso("experiencia");
+  };
+
+  const salirComercial = () => {
+    setFlujoComercial(false);
+    setActividad(null);
+  };
+
+  const avanzarTrasExperiencia = (exp: boolean) => {
+    const requierePrioridad = necesitaPrioridad({
+      headmount,
+      horas: rango ? horasDeRango(rango) : 0,
+      cuentas,
+      cocinar,
+      experienciaPrevia: exp,
+      enfoque,
+    });
+    if (requierePrioridad) setCalPaso("prioridad");
+    else revelarRuta();
+  };
+
+  const responderExperiencia = (valor: boolean) => {
+    setExperienciaPrevia(valor);
+    if (!valor) avanzarTrasExperiencia(false);
+  };
+
+  const continuarExperiencia = () => {
+    if (experienciaValida) avanzarTrasExperiencia(true);
+  };
+
+  const responderPrioridad = (valor: PrioridadRuta) => {
+    setPrioridad(valor);
+    revelarRuta();
+  };
+
+  /* ---------------------------- Compra ---------------------------- */
+
+  const validarCodigoCompra = useCallback(async () => {
+    const normalizado = normalizarCodigoHeadmount(codigoCompra);
+    setCodigoCompra(normalizado);
+    setErrorCodigo("");
+    if (!codigoHeadmountValido(normalizado)) {
+      setErrorCodigo("El código debe tener 4 caracteres, un guion y 4 caracteres hexadecimales.");
+      return;
+    }
+    if (!onbToken) {
+      setErrorCodigo("Confirma tu cédula y correo para poder validar el código.");
+      return;
+    }
+    setVerificandoCodigo(true);
+    try {
+      const res = await confirmarCompraHeadmount(onbToken, normalizado);
+      if (!res.ok) {
+        setErrorCodigo(
+          res.reason === "demasiados_intentos"
+            ? "Alcanzaste el límite de intentos. Contacta a ByP para recibir ayuda."
+            : "El código no es válido o ya fue usado. Revisa el código impreso en el paquete.",
+        );
+        setCodigoVerificado(false);
+        return;
+      }
+      setCodigoVerificado(true);
+    } catch {
+      setErrorCodigo("No pudimos validar el código ahora. Intenta nuevamente.");
+    } finally {
+      setVerificandoCodigo(false);
+    }
+  }, [codigoCompra, onbToken]);
+
+  /* ------------------- Identidad · CNE y reanudación ------------------- */
+
+  const verificarCedula = async () => {
+    const digitos = numeroCedula.replace(/\D/g, "").slice(0, 8);
+    setNumeroCedula(digitos);
+    setErrorCedula("");
+    if (digitos.length < 6) {
+      setErrorCedula("Escribe entre 6 y 8 dígitos.");
+      return;
+    }
+    setVerificandoCedula(true);
+    try {
+      const estado = await estadoCedula(digitos).catch(() => null);
+      if (estado === "finalizado") {
+        setErrorCedula(
+          "Tu solicitud ya fue enviada. Un reclutador te contactará por WhatsApp. Si necesitas ayuda, escríbenos.",
+        );
+        return;
+      }
+      if (estado === "en_progreso") {
+        setModoIdentidad("reanudar");
+        setCedulaVerificada(true);
+        setIdentidadPaso("correo");
+        return;
+      }
+      // Registro nuevo: consulta el padrón (CNE) a través del proxy server-side.
+      let nombrePadron = "";
+      try {
+        const res = await validateCedulaVE(nacionalidad, digitos);
+        if (res.success && res.data) nombrePadron = fullNameFromCedulaVE(res.data);
+      } catch {
+        nombrePadron = "";
+      }
+      setNombre(nombrePadron);
+      setNombreDesdePadron(Boolean(nombrePadron));
+      setCedulaVerificada(true);
+      setModoIdentidad("nuevo");
+      setIdentidadPaso("correo");
+    } finally {
+      setVerificandoCedula(false);
+    }
+  };
+
+  const continuarConCorreo = async () => {
+    const email = correo.trim().toLowerCase();
+    setErrorCorreo("");
+    if (!EMAIL_RE.test(email)) {
+      setErrorCorreo(
+        modoIdentidad === "reanudar"
+          ? "Escribe el correo que usaste al empezar tu registro."
+          : "Escribe un correo válido, por ejemplo nombre@correo.com",
+      );
+      return;
+    }
+    setVerificandoCorreo(true);
+    try {
+      if (modoIdentidad === "reanudar") {
+        const sesion = await buscarProgreso(numeroCedula, email);
+        const lead = await obtenerRegistro(sesion.token);
+        if (!lead) {
+          setErrorCorreo("No encontramos tu registro. Intenta nuevamente.");
+          return;
+        }
+        setOnbToken(sesion.token);
+        const nombreDb = String(lead.nombre ?? "");
+        setNombre(nombreDb);
+        setNombreDesdePadron(Boolean(nombreDb));
+        setCorreo(String(lead.email ?? email));
+        setWhatsapp(String(lead.telefono ?? ""));
+        setFechaNacimiento(String(lead.fecha_nacimiento ?? ""));
+        const choiceDb = lead.headmount_choice as string | null;
+        // headmount_choice solo se escribe al finalizar; en un registro en
+        // progreso siempre es null, igual que en ?v=1: se retoma desde esa pregunta.
+        const choice = choiceDb === "comprar" ? "compra" : choiceDb;
+        const codigoDb = String(lead.headmount_codigo ?? "");
+        if (codigoDb) {
+          setCodigoCompra(codigoDb);
+          setCodigoVerificado(true);
+        }
+        if (choice === "propio" || choice === "compra" || choice === "comodato") {
+          setHeadmount(choice);
+          setIdentidadPaso("contacto");
+          return;
+        }
+        setCalPaso("headmount");
+        setPaso("calibracion");
+        return;
+      }
+
+      if (nombre.trim().length < 3) {
+        setErrorCorreo("Escribe tu nombre completo.");
+        return;
+      }
+      const res = await iniciarRegistro({
+        nombre: nombre.trim(),
+        email,
+        cedula: numeroCedula,
+        nacionalidad,
+      });
+      setOnbToken(res.token);
+      setCorreo(email);
+      setIdentidadPaso("contacto");
+    } catch (e) {
+      setErrorCorreo(e instanceof Error ? e.message : "No pudimos guardar tu avance. Intenta nuevamente.");
+    } finally {
+      setVerificandoCorreo(false);
+    }
+  };
+
+  const volverACedula = () => {
+    setErrorCorreo("");
+    setIdentidadPaso("cedula");
+  };
+
+  /* ------------------------- Cierre y envío ------------------------- */
+
+  const enviarRegistro = async () => {
+    setErrorContacto("");
+    const nombreLimpio = nombre.trim();
+    const correoLimpio = correo.trim().toLowerCase();
+    const whatsappDigitos = whatsapp.replace(/\D/g, "");
+    const claveOk = CLAVE_REQUISITOS.every((r) => r.cumple(password));
+    const [y, m, d] = fechaNacimiento.split("-").map(Number);
+    const nacimiento = new Date(y, m - 1, d);
+    const limite = new Date();
+    limite.setFullYear(limite.getFullYear() - 18);
+    const fechaOk = /^\d{4}-\d{2}-\d{2}$/.test(fechaNacimiento) && nacimiento <= limite;
+
+    if (nombreLimpio.length < 3) return setErrorContacto("Escribe tu nombre completo.");
+    if (!EMAIL_RE.test(correoLimpio)) return setErrorContacto("Revisa tu correo electrónico.");
+    if (whatsappDigitos.length < 10 || whatsappDigitos.length > 15)
+      return setErrorContacto("Escribe tu WhatsApp con código de país (por ejemplo +58 412 0000000).");
+    if (ciudad.trim().length < 2) return setErrorContacto("Escribe la ciudad donde vives.");
+    if (!fechaOk) return setErrorContacto("Debes tener 18 años o más.");
+    if (!claveOk) return setErrorContacto("La contraseña no cumple los requisitos.");
+    if (password !== confirmPassword) return setErrorContacto("Las contraseñas no coinciden.");
+    if (TURNSTILE_ENABLED && !turnstileToken) return setErrorContacto("Completa la verificación anti-bots.");
+    if (headmount === "comodato" && !contratoFirmado)
+      return setErrorContacto("Firma el contrato de comodato para continuar.");
+    if (headmount === "compra" && !codigoVerificado)
+      return setErrorContacto("Valida el código impreso en el paquete de tu headmount.");
+    if (!onbToken) return setErrorContacto("Tu sesión de registro no está disponible. Vuelve a verificar tu cédula.");
+
+    setEnviando(true);
+    try {
+      const idNumber = `${nacionalidad}${numeroCedula}`.toUpperCase();
+      const dup = await checkQuizDuplicatesClient({ email: correoLimpio, idNumber, whatsapp: whatsapp.trim() });
+      if (dup && (dup.email || dup.idNumber || dup.whatsapp)) {
+        const campos = (["email", "idNumber", "whatsapp"] as const).filter((k) => dup[k]);
+        setErrorContacto(campos.map((c) => DUPLICATE_FIELD_MESSAGE[c]).join(" "));
+        setTurnstileToken("");
+        setTurnstileReset((n) => n + 1);
+        return;
+      }
+
+      // Lead del formulario: mismo mecanismo que el cuestionario (?v=1), insert
+      // directo a Supabase desde el navegador. Es la fuente de las filas de
+      // formulario_aitrainer; no depende de una clave Turnstile.
+      const flow = camino === "OVERCLOCK" ? "commercial" : "residential";
+      const leadIdLocal = leadId || generarUuid();
+      const atrib = mergeAttribution(loadAttribution(), captureAttribution(window.location.search, document.referrer));
+      const horasDiaNumero = HORAS_POR_DIA.find((h) => h.id === horasDia)?.horas ?? null;
+      const diasNumero = DIAS_POR_SEMANA.find((d) => d.id === dias)?.dias ?? null;
+      const fila: AitrainerClientRow = {
+        id: leadIdLocal,
+        nombre: nombreLimpio,
+        whatsapp: whatsapp.trim(),
+        email: correoLimpio,
+        id_number: idNumber,
+        dispositivo: equipo ?? null,
+        confirmo_venezuela: true,
+        confirmo_fibra: true,
+        confirmo_headmount: true,
+        confirmo_calidad: true,
+        confirmo_sin_caras: true,
+        confirmo_compromiso_horas: true,
+        horas_dia: horasDiaNumero,
+        dias_por_semana: diasNumero,
+        horas_mes: horasEstimacion,
+        actividades: actividad,
+        respuestas_quiz: {
+          sistema: "inicia-lab",
+          equipo: equipo,
+          equipo_verificacion: verificacionEquipo?.verificacion ?? null,
+          vive_venezuela: true,
+          fibra_optica: true,
+          nacionalidad,
+          horas_dia: horasDia,
+          dias_por_semana: dias,
+          horas_mes: horasEstimacion,
+          horas_bonus: camino === "STRIKER" ? Math.min(horasBonusEstimacion, horasEstimacion) : null,
           camino,
-          horas: horasSim,
-          horasBonus: camino === "STRIKER" ? Math.min(horasBonusSim, horasSim) : 0,
-          horasMesAnterior: mesAnteriorNivel2 ? 101 : 0,
-        })
-      : null;
+          headmount,
+          experiencia_previa: experienciaPrevia,
+          experiencia_correo: experienciaPrevia ? experienciaCorreo : null,
+          experiencia_org: experienciaPrevia ? experienciaOrg : null,
+          ciudad,
+        },
+        experiencia_minute: experienciaPrevia,
+        experiencia_verificada: experienciaPrevia === true && experienciaValida,
+        utm_source: atrib?.utm_source ?? null,
+        utm_medium: atrib?.utm_medium ?? null,
+        utm_campaign: atrib?.utm_campaign ?? null,
+        utm_content: atrib?.utm_content ?? null,
+        utm_term: atrib?.utm_term ?? null,
+        fbclid: atrib?.fbclid ?? null,
+        fbc: atrib?.fbc ?? null,
+        fbp: atrib?.fbp ?? null,
+        referrer: atrib?.referrer ?? (document.referrer || null),
+        landing_url: atrib?.landing_url ?? window.location.href,
+        origen: "inicia-lab",
+        created_at: new Date().toISOString(),
+      };
+      const leadRes = await insertAitrainerLeadClient(fila);
+      if (!leadRes.ok) {
+        if (!leadRes.skipped && leadRes.conflict?.length) {
+          const campos = leadRes.conflict;
+          setErrorContacto(campos.map((c) => DUPLICATE_FIELD_MESSAGE[c]).join(" "));
+        } else {
+          setErrorContacto("No pudimos guardar tu registro. Intenta nuevamente.");
+        }
+        setTurnstileToken("");
+        setTurnstileReset((n) => n + 1);
+        return;
+      }
+      const leadCreado = leadRes.id ?? leadIdLocal;
 
-  const ruteo = headmount ? ruteoPostConversion({ headmount, codigoValidado }) : null;
-  const partesEncajadas = {
-    visor: paso === "post" && headmount !== null,
-    brazos: paso === "post" && (contratoFirmado || codigoValidado),
-    base: paso === "ficha" || (paso === "post" && ruteo !== null && (headmount === "propio" || contratoFirmado || codigoValidado)),
+      await guardarPasoRegistro(onbToken, "details", {
+        nombre: nombreLimpio,
+        telefono: whatsapp.trim(),
+        fechaNacimiento,
+        minutePassword: password,
+        equipo: equipo ?? undefined,
+        equipoVerificacion: verificacionEquipo?.verificacion ?? undefined,
+        entorno: flow,
+      });
+
+      const minuteFlow = flow === "commercial" ? "comercial" : "residencial";
+      let cuenta = await crearCuentaMinute(onbToken, correoLimpio, password, minuteFlow);
+      if (!cuenta.ok) cuenta = await iniciarSesionMinute(onbToken, correoLimpio, password, minuteFlow);
+      if (!cuenta.ok) {
+        setErrorContacto(
+          `No pudimos crear tu cuenta de captura (tu registro ya quedó guardado). Escríbenos a ByP para recibir ayuda. Detalle: ${cuenta.error ?? "desconocido"}`,
+        );
+        return;
+      }
+
+      const contratoFirmadoDatos =
+        headmount === "comodato" && firmaContrato
+          ? await hashContratoFirmado({
+              comodatario: contratoConDatos({
+                nombre: nombreLimpio,
+                nacionalidad,
+                numeroCedula,
+                ciudad: ciudad.trim(),
+              }).comodatario,
+              firmaDataUrl: firmaContrato,
+            })
+          : null;
+
+      const headmountChoice = headmount === "compra" ? "comprar" : (headmount ?? "propio");
+      const cierre = await finalizarRegistro(onbToken, {
+        headmountChoice,
+        contratoHash: contratoFirmadoDatos?.hash ?? null,
+        contratoFirmadoAt: contratoFirmadoDatos?.firmadoAt ?? null,
+      });
+      setLeadId(leadCreado || cierre.id);
+      setPassword("");
+      setConfirmPassword("");
+      try {
+        sessionStorage.removeItem(STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+      // Meta Pixel + Conversions API con el mismo eventID (fire-and-forget).
+      const leadEventId = generarUuid();
+      trackPixel(
+        "Lead",
+        {
+          content_name: camino ? `Inicia · ${camino}` : "Inicia",
+          currency: "USD",
+        },
+        { eventID: leadEventId },
+      );
+      sendCapiEvent({
+        leadId: leadCreado || cierre.id,
+        eventName: "Lead",
+        eventId: leadEventId,
+        eventSourceUrl: window.location.href,
+      });
+      setPaso("resultado");
+    } catch (e) {
+      setErrorContacto(e instanceof Error ? e.message : "No pudimos enviar tu registro. Intenta de nuevo.");
+      setTurnstileToken("");
+      setTurnstileReset((n) => n + 1);
+    } finally {
+      setEnviando(false);
+    }
   };
 
-  const sceneProps: SceneProps = {
-    color: camino ? COLOR[camino] : "#7DD3FC",
-    accesorio: camino ? ACCESORIO[camino] : "ninguno",
-    partes: {
-      nucleo: gateOk || indicePaso >= 2,
-      bateria: rango !== null,
-      visor: partesEncajadas.visor,
-      brazos: partesEncajadas.brazos,
-      base: partesEncajadas.base,
-    },
-    portal: paso === "gate",
-    animar: cap.usar3d,
+  const volver = () => {
+    if (paso === "hero") return;
+    if (paso === "gate") {
+      if (gatePaso === "bloqueado") {
+        setGatePaso(bloqueoGatePaso ?? "equipo");
+        setBloqueoGatePaso(null);
+      } else if (gatePaso === "abierto") setGatePaso("fibra");
+      else if (gatePaso === "fibra") setGatePaso("residencia");
+      else if (gatePaso === "residencia") setGatePaso("edad");
+      else if (gatePaso === "edad") setGatePaso("equipo");
+      else setPaso("hero");
+    } else if (paso === "calibracion") {
+      if (flujoComercial) {
+        setFlujoComercial(false);
+        setActividad(null);
+      } else if (calPaso === "horasDia") setPaso("gate");
+      else retrocederCalibracion();
+    } else if (paso === "encrucijada") {
+      setPaso("calibracion");
+      setCalPaso(prioridadRequerida ? "prioridad" : "experiencia");
+    } else if (paso === "compra") setPaso("encrucijada");
+    else if (paso === "identidad") {
+      if (identidadPaso === "contacto") setIdentidadPaso("correo");
+      else if (identidadPaso === "correo") volverACedula();
+      else setPaso(headmount === "compra" ? "compra" : "encrucijada");
+    } else if (paso === "resultado") {
+      setPaso("hero");
+    }
   };
 
-  const reiniciar = () => {
-    setPaso("inicio");
-    setEquipo(null);
-    setMayor18(null);
-    setCamara(null);
-    setVerificado(false);
-    setRango(null);
-    setHeadmount(null);
-    setCocinar(null);
-    setCuentas(null);
-    setPrioridad(null);
-    setContratoFirmado(false);
-    setCodigoValidado(false);
-    setHumano(false);
+  const controller: LabController = {
+    paso, setPaso, gatePaso, setGatePaso, calPaso, setCalPaso, identidadPaso, setIdentidadPaso,
+    equipo, elegirEquipo, verificandoEquipo, equipoValidado, equipoVerificacion: construirRegistroSafe(deteccion, equipo, verificacionEquipo),
+    deviceError, verificarEquipo,
+    mayor18, responderEdad, residenciaOpcion, elegirCiudad, continuarConCiudad, internetOpcion, elegirInternet,
+    bloqueoGatePaso, setBloqueoGatePaso,
+    horasPorDia: horasDia, setHorasPorDia: seleccionarHorasDia,
+    diasPorSemana: dias, setDiasPorSemana: seleccionarDias,
+    horasEstimadas, hogar, elegirAyudaFamiliar,
+    headmount, elegirHeadmount,
+    actividad, elegirActividad, flujoComercial, salirComercial,
+    experienciaPrevia, responderExperiencia,
+    experienciaCorreo, setExperienciaCorreo, experienciaOrg, setExperienciaOrg,
+    experienciaValida, continuarExperiencia,
+    prioridad, responderPrioridad, necesitaPrioridad: prioridadRequerida,
+    rango, cuentas, cocinar, enfoque,
+    avanzarCalibracion: () => irASiguientePerfil(calPaso), retrocederCalibracion,
+    horasEstimacion, setHorasEstimacion, horasBonusEstimacion, setHorasBonusEstimacion,
+    codigoCompra,
+    setCodigoCompra: (v) => { setCodigoCompra(v); setErrorCodigo(""); setCodigoVerificado(false); },
+    codigoVerificado, setCodigoVerificado, verificandoCodigo, errorCodigo, validarCodigoCompra,
+    nacionalidad, setNacionalidad, numeroCedula, setNumeroCedula,
+    cedulaVerificada, nombreDesdePadron, verificandoCedula, errorCedula, verificarCedula,
+    modoIdentidad, correo, setCorreo, verificandoCorreo, errorCorreo, continuarConCorreo, volverACedula,
+    nombre, setNombre, whatsapp, setWhatsapp, ciudad, setCiudad,
+    fechaNacimiento, setFechaNacimiento, password, setPassword,
+    confirmPassword, setConfirmPassword,
+    turnstileToken, setTurnstileToken, turnstileReset,
+    enviando, errorContacto, finalizarRegistro: enviarRegistro,
+    leadId, firmaContrato, setFirmaContrato, contratoFirmado,
+    camino, volver,
   };
 
-  const mostrarEscena = paso !== "inicio";
+  /* -------------------------------- escenas -------------------------------- */
+
+  const pista = paso === "gate" && gatePaso === "equipo" && deviceError && deteccion ? pistaEquipo(deteccion) : null;
+
+  let escena: React.ReactNode;
+  let sceneLabel: string | undefined;
+
+  if (paso === "gate" && gatePaso === "abierto") {
+    escena = <SceneVideo src={VIDEO_TAREAS} autoPlay label="Ejemplos de tareas grabadas en primera persona" />;
+    sceneLabel = "así se ven las tareas";
+  } else if (paso === "calibracion" && calPaso === "headmount") {
+    escena = <SceneVideo src={VIDEO_HEADMOUNT} autoPlay label="Cómo se usa el headmount" />;
+    sceneLabel = "cómo se usa";
+  } else {
+    escena = <SceneStage model={sceneModel} usar3d={usar3d} />;
+    sceneLabel =
+      escenaTipo === "chip"
+        ? chipValidado ? "chip verificado" : "insertar chip"
+        : escenaTipo === "terminos"
+          ? "acuerdo del programa"
+          : escenaTipo === "mapa"
+            ? "mapa de Venezuela"
+            : escenaTipo === "medidor"
+              ? "midiendo conexión"
+              : flujoComercial
+                ? "variante comercial"
+                : paso === "resultado"
+                  ? "unidad activada"
+                  : `acceso ${gateResult.anillos}/4`;
+  }
+
+  const indiceMision = ORDEN_MISION.indexOf(paso === "resultado" ? "identidad" : paso);
 
   return (
-    <main className="min-h-dvh bg-[#0B1220] text-[#E6EEF9]">
-      <div className="mx-auto w-full max-w-xl px-4 pb-24 pt-4">
-        <header className="flex items-center justify-between gap-3 py-2">
-          <span className="text-xs uppercase tracking-widest text-cyan-300">Inicializar Unidad · lab 3D</span>
-          <span className="text-xs text-slate-400">Simulación</span>
-        </header>
-
-        <div
-          role="progressbar"
-          aria-label="Avance del laboratorio"
-          aria-valuemin={0}
-          aria-valuemax={ORDEN_PASOS.length - 1}
-          aria-valuenow={indicePaso}
-          className="mb-4 h-1 overflow-hidden rounded bg-slate-800"
-        >
-          <div className="h-full bg-cyan-400 transition-all" style={{ width: `${(indicePaso / (ORDEN_PASOS.length - 1)) * 100}%` }} />
-        </div>
-
-        {mostrarEscena && (
-          <div className="relative mb-4 h-72 w-full overflow-hidden rounded-2xl border border-slate-800 bg-[radial-gradient(circle_at_50%_30%,#0E2A3A,#0B1220_70%)]">
-            {cap.listo && cap.usar3d ? <RobotScene {...sceneProps} /> : <RobotStatic {...sceneProps} />}
-          </div>
-        )}
-
-        {paso === "inicio" && (
-          <Panel titulo="Inicializar Unidad" tag="Paso 0 · Hero">
-            <p className="text-base leading-relaxed text-slate-300">
-              Estás a punto de calibrar tu unidad. Serio, sí. Solemne, no tanto. Cada respuesta le da piezas a tu robot.
-            </p>
-            <BotonPrimario onClick={() => setPaso("gate")}>INICIAR CALIBRACIÓN</BotonPrimario>
-          </Panel>
-        )}
-
-        {paso === "gate" && (
-          <Panel titulo="Acceso al portal" tag="Paso 1 · Gate de hardware y 18+">
-            <p className="text-sm text-slate-300">Elige el terminal con el que vas a grabar. Luego confirma edad y cámara.</p>
-            <fieldset className="mt-3 space-y-2">
-              <legend className="mb-2 text-sm font-semibold text-slate-200">Equipo</legend>
-              {EQUIPOS.map((e) => (
-                <Opcion key={e.value} activa={equipo === e.value} onClick={() => { setEquipo(e.value); setVerificado(false); }}>
-                  {e.label}
-                </Opcion>
-              ))}
-            </fieldset>
-            <fieldset className="mt-4 space-y-2">
-              <legend className="mb-2 text-sm font-semibold text-slate-200">¿Tienes 18 años o más?</legend>
-              <Opcion activa={mayor18 === true} onClick={() => { setMayor18(true); setVerificado(false); }}>Sí</Opcion>
-              <Opcion activa={mayor18 === false} onClick={() => { setMayor18(false); setVerificado(false); }}>No</Opcion>
-            </fieldset>
-            <fieldset className="mt-4 space-y-2">
-              <legend className="mb-2 text-sm font-semibold text-slate-200">Cámara</legend>
-              <Opcion activa={camara === "0.5x"} onClick={() => { setCamara("0.5x"); setVerificado(false); }}>0.5x · gran angular</Opcion>
-              <Opcion activa={camara === "0.6x"} onClick={() => { setCamara("0.6x"); setVerificado(false); }}>0.6x · gran angular</Opcion>
-            </fieldset>
-            <BotonPrimario
-              disabled={veredicto.estado === "incompleto"}
-              onClick={() => setVerificado(true)}
-            >
-              Verificar acceso
-            </BotonPrimario>
-            <Mensaje>
-              {verificado
-                ? veredicto.motivo
-                : "Laboratorio: el equipo se declara, no se detecta. En producción se verifica el equipo real."}
-            </Mensaje>
-            {verificado && veredicto.estado === "ok" && <BotonPrimario onClick={() => setPaso("calibracion")}>Continuar</BotonPrimario>}
-            {verificado && veredicto.estado === "no" && (
-              <BotonSecundario onClick={reiniciar}>Salir amablemente y volver al inicio</BotonSecundario>
-            )}
-          </Panel>
-        )}
-
-        {paso === "calibracion" && (
-          <Panel titulo="Calibración rápida" tag="Paso 2 · Sin escribir">
-            <Grupo titulo="Horas al mes estimadas">
-              {(Object.keys(NOMBRE_RANGO) as RangoHoras[]).map((r) => (
-                <Opcion key={r} activa={rango === r} onClick={() => { setRango(r); setHorasSim(HORAS_DEL_RANGO[r]); if (HORAS_DEL_RANGO[r] < COMODATO_MIN_HORAS && headmount === "comodato") setHeadmount(null); }}>{NOMBRE_RANGO[r]}</Opcion>
-              ))}
-            </Grupo>
-            <Grupo titulo="Equipamiento (headmount)">
-              {(Object.keys(NOMBRE_HEADMOUNT) as HeadmountLab[]).map((h) =>
-                h === "comodato" && !comodatoOk ? (
-                  <Opcion key={h} activa={false} disabled onClick={() => {}}>
-                    {NOMBRE_HEADMOUNT[h]}
-                    <span className="mt-1 block text-xs text-amber-200">Disponible en Overclock desde 51 h/mes</span>
-                  </Opcion>
-                ) : (
-                  <Opcion key={h} activa={headmount === h} onClick={() => setHeadmount(h)}>{NOMBRE_HEADMOUNT[h]}</Opcion>
-                ),
-              )}
-            </Grupo>
-            <Grupo titulo="¿Planeas grabar cocinar?">
-              <Opcion activa={cocinar === true} onClick={() => setCocinar(true)}>Sí</Opcion>
-              <Opcion activa={cocinar === false} onClick={() => setCocinar(false)}>No</Opcion>
-            </Grupo>
-            <Grupo titulo="Cuentas">
-              <Opcion activa={cuentas === 1} onClick={() => setCuentas(1)}>1 cuenta</Opcion>
-              <Opcion activa={cuentas === 2} onClick={() => setCuentas(2)}>2 o 3 cuentas familiares</Opcion>
-            </Grupo>
-            {necesitaPrioridad && (
-              <Grupo titulo="Una pregunta más para tu ruta">
-                <p className="text-xs text-slate-400">Con propio y 51–100 h, la ruta depende de tu prioridad.</p>
-                <Opcion activa={prioridad === "seguro"} onClick={() => setPrioridad("seguro")}>Pago quincenal estable</Opcion>
-                <Opcion activa={prioridad === "bonus"} onClick={() => setPrioridad("bonus")}>Misiones bonus y pago el viernes</Opcion>
-              </Grupo>
-            )}
-            <BotonPrimario
-              disabled={!rango || !headmount || cocinar === null || cuentas === null || (necesitaPrioridad && prioridad === null)}
-              onClick={() => setPaso("encrucijada")}
-            >
-              Continuar
-            </BotonPrimario>
-            <Mensaje>Batería encendida: {rango ? "sí" : "pendiente de calibrar"}.</Mensaje>
-          </Panel>
-        )}
-
-        {paso === "encrucijada" && camino && sim && (
-          <Panel titulo={`Ruta asignada: ${camino}`} tag="Paso 3 · Encrucijada RPG">
-            <p className="text-sm text-slate-300">
-              Tu robot toma el color y el accesorio de su ruta. Las cifras salen de las tarifas de rules.ts.
-            </p>
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-700 p-3">
-              <span className="h-4 w-4 rounded-full" style={{ background: COLOR[camino] }} aria-hidden="true" />
-              <span className="text-sm">
-                {camino} · {CICLO_PAGO[camino]}
-              </span>
+    <>
+      {paso === "hero" ? (
+        <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6 sm:max-w-3xl lg:max-w-5xl lg:px-8">
+          <header className="flex items-center gap-3">
+            <Image
+              src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/logo.png`}
+              alt="ByP Solutions"
+              width={52}
+              height={36}
+              unoptimized
+              priority
+              className="h-9 w-auto shrink-0 object-contain"
+            />
+            <div>
+              <p className="text-[0.88rem] font-semibold leading-tight text-[var(--tinta)]">Inicia · ByP Solutions</p>
+              <p className="text-[0.74rem] leading-tight text-[var(--tinta-tenue)]">Registro de postulación</p>
             </div>
+          </header>
 
-            <Grupo titulo="Simulador de horas">
-              <label className="block text-sm text-slate-200" htmlFor="sim-horas">
-                Horas aprobadas al mes: <strong>{horasSim}</strong>
-              </label>
-              <input
-                id="sim-horas"
-                type="range"
-                min={0}
-                max={200}
-                value={horasSim}
-                onChange={(e) => setHorasSim(Number(e.target.value))}
-                className="h-12 w-full accent-cyan-400"
-              />
-              {camino === "STRIKER" && (
-                <>
-                  <label className="mt-2 block text-sm text-slate-200" htmlFor="sim-bonus">
-                    De esas horas, bonus: <strong>{Math.min(horasBonusSim, horasSim)}</strong>
-                  </label>
-                  <input
-                    id="sim-bonus"
-                    type="range"
-                    min={0}
-                    max={Math.max(horasSim, 1)}
-                    value={Math.min(horasBonusSim, horasSim)}
-                    onChange={(e) => setHorasBonusSim(Number(e.target.value))}
-                    className="h-12 w-full accent-emerald-400"
-                  />
-                </>
-              )}
-              {camino === "OVERCLOCK" && (
-                <Opcion activa={mesAnteriorNivel2} onClick={() => setMesAnteriorNivel2(!mesAnteriorNivel2)}>
-                  El mes anterior tuve 101 h o más (nivel 2)
-                </Opcion>
-              )}
-              <p className="mt-3 text-2xl font-bold tabular-nums text-cyan-200">
-                ≈ ${sim.total.toFixed(2)} USD
+          <div className="grid flex-1 items-center gap-8 py-8 lg:grid-cols-2 lg:gap-12">
+            <div>
+              <p className="text-[0.78rem] font-medium uppercase tracking-[0.12em] text-[var(--azul)]">
+                Trabajo remoto · Entrenamiento para IA
               </p>
-              <p className="text-xs text-slate-400">Estimación con tarifas de rules.ts. No es una promesa de ingresos.</p>
-            </Grupo>
-
-            {camino === "STRIKER" && (
-              <Grupo titulo="Vista previa de Bóveda">
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <span className="rounded-lg border border-amber-400/40 p-2 text-amber-200">EN VALIDACIÓN</span>
-                  <span className="rounded-lg border border-emerald-400/40 p-2 text-emerald-200">DISPONIBLE</span>
-                </div>
-                <p className="text-xs text-slate-400">Solo lo aprobado pasa a DISPONIBLE. Bono +5% solo con un retiro de $100 o más en el mes.</p>
-              </Grupo>
-            )}
-
-            {headmount === "compra" && (
-              <div className="mt-4 rounded-xl border border-amber-400/40 bg-amber-400/5 p-3 text-sm text-amber-100">
-                <strong>Equipamiento Legendario:</strong> bono único +${HEADMOUNT_LEGENDARIO.bonoUsd} USD al lograr por primera vez{" "}
-                {HEADMOUNT_LEGENDARIO.horasMinimasMes} h aprobadas en un mismo mes calendario. Una sola vez por código, no transferible.
-                <span className="block text-xs text-amber-200/70">En el laboratorio no se cobra nada.</span>
+              <h1 className="mt-3 text-[2.1rem] font-semibold leading-[1.1] tracking-[-0.02em] text-[var(--tinta)] sm:text-[2.7rem] lg:text-[3.1rem]">
+                Inicializar Unidad
+              </h1>
+              <p className="mt-4 max-w-md text-[0.98rem] leading-relaxed text-[var(--tinta-suave)]">
+                Responde unas preguntas cortas sobre tu día a día, verifica tu equipo y tu identidad, y descubre qué
+                ruta de trabajo encaja contigo.
+              </p>
+              <ul className="mt-6 space-y-2.5">
+                {[
+                  "Verificación real de tu celular y tu cédula",
+                  "Tres rutas de trabajo según tu ritmo y experiencia",
+                  "Tu avance queda guardado para continuar donde lo dejaste",
+                ].map((item) => (
+                  <li key={item} className="flex items-start gap-2.5 text-[0.9rem] text-[var(--tinta-suave)]">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--azul-borde)]" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-8 max-w-xs">
+                <button type="button" className="btn-primary" onClick={() => setPaso("gate")}>
+                  INICIAR REGISTRO
+                </button>
               </div>
-            )}
-
-            <details className="mt-4 rounded-xl border border-slate-700 p-3 text-sm">
-              <summary className="cursor-pointer min-h-12 py-2 font-semibold">Misiones bonus</summary>
-              <p className="mt-2 text-slate-300">
-                Las misiones bonus pagan una tarifa más alta en STRIKER. Se revisan por categoría.
-              </p>
-            </details>
-
-            <BotonPrimario onClick={() => setPaso("activacion")}>Continuar a activación</BotonPrimario>
-          </Panel>
-        )}
-
-        {paso === "activacion" && (
-          <Panel titulo="Activación de unidad" tag="Paso 4 · Cuatro campos">
-            <div className="space-y-3">
-              <Campo id="lab-nombre" label="Nombre" value={nombre} onChange={setNombre} autoComplete="name" />
-              <Campo id="lab-wa" label="WhatsApp" value={whatsapp} onChange={setWhatsapp} inputMode="tel" autoComplete="tel" />
-              <Campo id="lab-mail" label="Correo" value={correo} onChange={setCorreo} inputMode="email" autoComplete="email" />
-              <Campo id="lab-ciudad" label="Ciudad en Venezuela" value={ciudad} onChange={setCiudad} />
             </div>
-            <label className="mt-4 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-slate-700 p-3 text-sm">
-              <input type="checkbox" checked={humano} onChange={(e) => setHumano(e.target.checked)} className="h-5 w-5 accent-cyan-400" />
-              Soy una persona (verificación simulada; en producción es Turnstile)
-            </label>
-            <BotonPrimario disabled={!activacionValida} onClick={() => setPaso("ficha")}>
-              Activar unidad
-            </BotonPrimario>
-            <Mensaje>Simulación: los datos no se guardan ni se envían.</Mensaje>
-          </Panel>
-        )}
-
-        {paso === "ficha" && camino && (
-          <Panel titulo="Ficha de Unidad" tag="Paso 5 · Sello de activación">
-            <p className="font-mono text-sm text-cyan-200">{codigo}</p>
-            <p className="mt-1 text-sm text-slate-300">Ruta: {camino} · {horasSim} h al mes</p>
-            <div className="mt-4 space-y-3">
-              {(() => {
-                const a = atributos(camino, horasSim, camino === "STRIKER" ? Math.min(horasBonusSim, horasSim) : 0);
-                return (
-                  <>
-                    <Barra etiqueta="Estabilidad" valor={a.estabilidad} />
-                    <Barra etiqueta="Potencial por hora" valor={a.potencial} />
-                    <Barra etiqueta="Liquidez" valor={a.liquidez} />
-                  </>
-                );
-              })()}
+            <div className="order-first lg:order-none">
+              <HeroBlueprint />
             </div>
-            <BotonPrimario onClick={() => setPaso("post")}>Continuar a la post-conversión</BotonPrimario>
-          </Panel>
-        )}
+          </div>
 
-        {paso === "post" && headmount && ruteo && (
-          <Panel titulo="Post-conversión" tag="Acto 2 · Vista previa simulada">
-            <Grupo titulo="Equipamiento">
-              <p className="text-sm text-slate-200">Headmount: {NOMBRE_HEADMOUNT[headmount]}. El visor frontal encaja.</p>
-            </Grupo>
-            {headmount === "comodato" && (
-              <Grupo titulo="Contrato 10a">
-                <BotonSecundario onClick={() => setContratoFirmado(true)} disabled={contratoFirmado}>
-                  {contratoFirmado ? "Contrato firmado (simulado)" : "Firmar contrato (simulado)"}
-                </BotonSecundario>
-              </Grupo>
-            )}
-            {headmount === "compra" && (
-              <Grupo titulo="Código del paquete 10b / 10c">
-                <BotonSecundario onClick={() => setCodigoValidado(true)} disabled={codigoValidado}>
-                  {codigoValidado ? "Código validado (simulado)" : "Validar código (simulado)"}
-                </BotonSecundario>
-              </Grupo>
-            )}
-            <Grupo titulo="Ruteo final">
-              <p className="text-sm text-slate-200">
-                Destino: <strong>{ruteo.destino === "zero-touch" ? "zero-touch" : "pool"}</strong>
+          <footer className="border-t border-[var(--borde-suave)] pt-4 text-[0.74rem] text-[var(--tinta-tenue)]">
+            ByP Solutions · Inicia
+          </footer>
+        </main>
+      ) : (
+        <main className="mx-auto w-full max-w-md px-4 pb-[max(5rem,env(safe-area-inset-bottom))] pt-3 sm:max-w-xl lg:max-w-2xl">
+          <div className="top-bar -mx-4 mb-4 px-4 py-2.5 sm:-mx-6 sm:px-6">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={volver}
+                disabled={paso === "resultado"}
+                aria-label="Volver al paso anterior"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[var(--borde)] bg-white text-[var(--tinta-suave)] disabled:opacity-40"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6" />
+                </svg>
+              </button>
+              <Image
+                src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/brand/logo.png`}
+                alt="ByP Solutions"
+                width={36}
+                height={25}
+                unoptimized
+                className="h-6 w-auto shrink-0 object-contain"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[0.9rem] font-semibold leading-tight text-[var(--tinta)]">
+                  {flujoComercial ? "Variante comercial" : NOMBRE_PASO[paso]}
+                </p>
+                <div className="mt-1.5 flex gap-1" aria-hidden="true">
+                  {ORDEN_MISION.map((etapa, i) => (
+                    <span
+                      key={etapa}
+                      className={`h-1 flex-1 rounded-full ${i <= indiceMision ? "bg-[var(--azul)]" : "bg-[var(--borde)]"}`}
+                    />
+                  ))}
+                </div>
+              </div>
+              {paso === "resultado" ? <TurnstileSpacer /> : null}
+            </div>
+          </div>
+
+          <div>
+            {paso === "gate" && <GatePanel l={controller} escena={escena} sceneLabel={sceneLabel} />}
+            {paso === "calibracion" && flujoComercial && <ComercialPanel l={controller} escena={escena} sceneLabel={sceneLabel} />}
+            {paso === "calibracion" && !flujoComercial && <CalibrationPanel l={controller} escena={escena} sceneLabel={sceneLabel} />}
+            {paso === "encrucijada" && camino && <CrossroadsPanel l={controller} camino={camino} escena={escena} sceneLabel={sceneLabel} />}
+            {paso === "compra" && <PurchasePanel l={controller} escena={escena} sceneLabel={sceneLabel} />}
+            {paso === "identidad" && <IdentityPanel l={controller} escena={escena} sceneLabel={sceneLabel} />}
+            {paso === "resultado" && camino && <ResultadoPanel l={controller} camino={camino} escena={escena} sceneLabel={sceneLabel} />}
+            {pista && (
+              <p className="mt-3 rounded-xl border border-[var(--borde)] bg-white px-3.5 py-2.5 text-[0.83rem] text-[var(--tinta-suave)]">
+                {pista}
               </p>
-              <p className="text-xs text-slate-400">{ruteo.motivo}</p>
-            </Grupo>
-            <BotonSecundario onClick={reiniciar}>Empezar de nuevo</BotonSecundario>
-          </Panel>
-        )}
+            )}
+          </div>
 
-        <p className="sr-only" aria-live="polite">
-          {paso === "gate" && verificado ? veredicto.motivo : ""}
-          {paso === "post" && ruteo ? `Destino ${ruteo.destino}.` : ""}
-        </p>
-      </div>
-    </main>
+          <p className="sr-only" aria-live="polite">
+            {paso === "gate" ? gateResult.motivo : ""}
+            {paso === "encrucijada" && camino ? `Tu ruta es ${camino}.` : ""}
+            {paso === "resultado" ? "Registro enviado correctamente." : ""}
+          </p>
+        </main>
+      )}
+    </>
   );
 }
 
-/* ----------------------------- piezas de UI ----------------------------- */
-
-function Panel({ titulo, tag, children }: { titulo: string; tag: string; children: ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-slate-800 bg-[#0F1A2E] p-5" aria-labelledby="titulo-paso">
-      <p className="text-[11px] uppercase tracking-widest text-cyan-300">{tag}</p>
-      <h1 id="titulo-paso" className="mb-3 mt-1 text-2xl font-extrabold leading-tight">
-        {titulo}
-      </h1>
-      <div className="space-y-4">{children}</div>
-    </section>
-  );
+function TurnstileSpacer() {
+  return <span className="w-12 shrink-0" aria-hidden="true" />;
 }
 
-function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <fieldset className="space-y-2">
-      <legend className="mb-1 text-sm font-semibold text-slate-200">{titulo}</legend>
-      {children}
-    </fieldset>
-  );
-}
-
-function Opcion({
-  activa,
-  onClick,
-  disabled,
-  children,
-}: {
-  activa: boolean;
-  onClick: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={activa}
-      disabled={disabled}
-      onClick={onClick}
-      className={`block min-h-12 w-full rounded-xl border px-4 py-3 text-left text-[15px] transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        activa ? "border-cyan-400 bg-cyan-400/10 text-white" : "border-slate-700 bg-[#0B1220] text-slate-200 hover:border-slate-500"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function BotonPrimario({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="min-h-12 w-full rounded-xl bg-cyan-400 px-4 py-3 font-extrabold text-[#04111F] transition disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      {children}
-    </button>
-  );
-}
-
-function BotonSecundario({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="min-h-12 w-full rounded-xl border border-slate-600 px-4 py-3 font-semibold text-slate-100 transition disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      {children}
-    </button>
-  );
-}
-
-function Mensaje({ children }: { children: ReactNode }) {
-  return (
-    <p role="status" aria-live="polite" className="text-sm text-slate-300">
-      {children}
-    </p>
-  );
-}
-
-function Campo(props: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  inputMode?: "tel" | "email";
-  autoComplete?: string;
-}) {
-  return (
-    <label className="block text-sm text-slate-200" htmlFor={props.id}>
-      {props.label}
-      <input
-        id={props.id}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        inputMode={props.inputMode}
-        autoComplete={props.autoComplete}
-        className="mt-1 min-h-12 w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3 py-2 text-base text-white outline-none focus:border-cyan-400"
-      />
-    </label>
-  );
-}
-
-function Barra({ etiqueta, valor }: { etiqueta: string; valor: number }) {
-  return (
-    <div>
-      <div className="flex justify-between text-xs text-slate-300">
-        <span>{etiqueta}</span>
-        <span className="tabular-nums">{valor}</span>
-      </div>
-      <div className="mt-1 h-2 overflow-hidden rounded bg-slate-800" role="meter" aria-label={etiqueta} aria-valuemin={0} aria-valuemax={100} aria-valuenow={valor}>
-        <div className="h-full bg-gradient-to-r from-cyan-400 to-violet-400" style={{ width: `${valor}%` }} />
-      </div>
-    </div>
-  );
+/** Registro de verificación del equipo solo cuando existe una detección real. */
+function construirRegistroSafe(
+  det: DeviceDetection | null,
+  equipo: PhoneChoice | null,
+  veredicto: EquipoVeredicto | null,
+) {
+  if (!det || !equipo || !veredicto || veredicto.veredicto !== "ok") return null;
+  return construirRegistro(det, equipo, veredicto.verificacion);
 }

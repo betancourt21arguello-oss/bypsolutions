@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import LabFlow from "@/components/lab-3d/lab-flow";
 
-// Laboratorio aislado: no indexar ni enlazar desde el flujo principal.
+// Alias de compatibilidad para enlaces existentes a /aitrainer/inicia/lab-3d/.
 export const metadata: Metadata = {
-  title: "Laboratorio 3D · Inicializar Unidad",
-  robots: { index: false, follow: false },
+  title: "Inicia · ByP Solutions — Inicializar Unidad",
+  description:
+    "Verifica tu equipo y tu cédula, descubre tu ruta de trabajo y completa tu registro en Inicia.",
 };
 
 export default function LabPage() {

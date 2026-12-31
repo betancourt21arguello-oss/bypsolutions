@@ -10,13 +10,14 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/rules.test.ts src/lib/rpg-logic.test.ts src/lib/landing-pricing.test.ts src/lib/lab-3d.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/*.test.ts"
   },
   "dependencies": {
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
     "lucide-react": "^1.38.0",
     "next": "16.2.6",
+    "pdf-lib": "^1.17.1",
     "pg": "8.20.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
