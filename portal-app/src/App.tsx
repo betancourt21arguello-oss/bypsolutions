@@ -47,7 +47,6 @@ import {
   Phone,
   Download,
   Trash2,
-  Globe,
   Flame,
   TrendingDown,
   Search,
@@ -117,7 +116,6 @@ import EnviosSection from './components/Envios/EnviosSection';
 import { usePendientesEnvios } from './lib/envios';
 import { useRelacionar } from './lib/relacionar';
 import InformeDiarioWrapper from './components/InformeDiarioWrapper';
-import { SupervisorCheckins } from './components/SupervisorCheckins';
 import { AgentProfileModal } from './components/AgentProfileModal';
 import { nombreVisible, inicialesNombre, coincideNombre } from './lib/nombre';
 import { useActivacionAuto } from './hooks/useActivacionAuto';
@@ -125,7 +123,7 @@ import { resumenActivacion, type ActivacionMiembro } from './lib/activacionAuto'
 // import { useTTAIEquipoTier2, type TTAIMember } from './lib/ttai'; // OLD Tier 2 API disabled, new tier 2 uses same logic as tier 1
 
 
-const BUILD_VERSION = '2026-11-09-v3.9.1';
+const BUILD_VERSION = '2026-12-31-v3.9.3';
 const APP_VERSION = '3.9';
 
 console.log(`[Portal App] Build: ${BUILD_VERSION}`);
@@ -361,6 +359,8 @@ type AccionInactivacion = 'debe_devolver' | 'no_reingresar' | 'reingreso_recomen
 
 interface EquipoMember {
   nombre: string;
+  email?: string | null;
+  emails?: string[] | null;
   horas_aprobadas: string | null;
   no_aprobadas: string | null;
   supervisor: string | null;
@@ -381,6 +381,26 @@ interface EquipoMember {
    * oro = Tier 2, plata = Tier 1 (default), bronce = Tier 0.
    */
   nivel?: 'oro' | 'plata' | 'bronce' | null;
+}
+
+interface EquipoIdentity {
+  nombre?: string | null;
+  miembro_key?: string | null;
+  email?: string | null;
+  correo_institucional?: string | null;
+  emails?: string[] | null;
+}
+
+function emailKey(value: unknown): string {
+  return String(value || '').trim().toLowerCase();
+}
+
+function memberEmailKeys(member: Pick<EquipoMember, 'email' | 'emails'>): string[] {
+  return Array.from(new Set(
+    [member.email, ...(member.emails || [])]
+      .map(emailKey)
+      .filter(Boolean),
+  ));
 }
 
 /**
@@ -517,9 +537,42 @@ function useEquipoEmpowerlink(recruiterId: string | undefined) {
     setLoading(true);
     setError('');
     try {
-      const { data, error } = await supabase.rpc('get_equipo', { p_supervisor_id: recruiterId });
-      if (error) throw error;
-      setTeam(deduplicarMiembros(((data || []) as EquipoMember[]).filter((m) => !/barbara.*mata.*lanza|carolina.*mata.*lanza/i.test(String(m.nombre || "")))));
+      const [equipoRes, podioRes] = await Promise.all([
+        supabase.rpc('get_equipo', { p_supervisor_id: recruiterId }),
+        // get_equipo no expone correo; get_podio_equipo sí lo tiene y se usa
+        // solamente para cruzar check-ins y abrir la ficha del agente.
+        Promise.resolve(supabase.rpc('get_podio_equipo')).catch(() => null),
+      ]);
+      if (equipoRes.error) throw equipoRes.error;
+      if (podioRes?.error) {
+        console.warn('[portal] get_podio_equipo no disponible para identidades:', podioRes.error.message);
+      }
+      const identities = (podioRes?.data || []) as EquipoIdentity[];
+      const byName = new Map<string, EquipoIdentity>();
+      const byKey = new Map<string, EquipoIdentity>();
+      for (const identity of identities) {
+        if (identity.nombre) byName.set(normalizarNombre(identity.nombre), identity);
+        if (identity.miembro_key) {
+          byKey.set(identity.miembro_key, identity);
+          if (identity.miembro_key.startsWith('t1:')) {
+            byKey.set(identity.miembro_key.slice(3), identity);
+          }
+        }
+      }
+      const rows = ((equipoRes.data || []) as EquipoMember[])
+        .filter((m) => !/barbara.*mata.*lanza|carolina.*mata.*lanza/i.test(String(m.nombre || "")))
+        .map((member) => {
+          const identity = (member.participante_id && byKey.get(member.participante_id)) ||
+            byName.get(normalizarNombre(member.nombre));
+          if (!identity) return member;
+          const emails = Array.from(new Set(
+            [member.email, identity.email, identity.correo_institucional, ...(identity.emails || [])]
+              .map(emailKey)
+              .filter(Boolean),
+          ));
+          return { ...member, email: emails[0] || null, emails };
+        });
+      setTeam(deduplicarMiembros(rows));
     } catch (err: any) {
       setError(err.message || 'Error al cargar equipo');
     } finally {
@@ -1075,7 +1128,7 @@ export default function App() {
             </header>
 
             <div className="max-w-5xl mx-auto px-4 py-6">
-              {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenInformeDiario={() => setSection('informediario')} onOpenEnvios={() => setSection('envios')} />}
+              {section === 'dashboard' && <DashboardSection user={user} role={role} onOpenLeaderboard={() => setSection('leaderboard')} onOpenEnvios={() => setSection('envios')} />}
               {section === 'envios' && (role === 'supervisor' || role === 'admin') && <EnviosSection esAdmin={role === 'admin'} />}
               {section === 'pool' && <PoolSection />}
               {section === 'leaderboard' && <LeaderboardSection />}
@@ -1421,7 +1474,6 @@ interface DashboardProps {
   user: { id: string; email: string; user_metadata?: any };
   role: 'supervisor' | 'reclutador' | 'admin' | null;
   onOpenLeaderboard: () => void;
-  onOpenInformeDiario?: () => void;
   onOpenEnvios?: () => void;
 }
 
@@ -1728,7 +1780,7 @@ function EquipoPreview({
   }, []);
 
   return (
-    <div className="panel glass">
+    <div className="panel glass" id="mi-equipo">
       {profileAgent && (
         <AgentProfileModal
           agentName={profileAgent.nombre}
@@ -1830,8 +1882,13 @@ function EquipoPreview({
                 </div>
                 <div className="lead-chips">
                   {(() => {
-                    const chk = checkinsHoy.get(String(member.nombre || '').trim().toLowerCase()) ||
-                      (member.email ? checkinsHoy.get(String(member.email).trim().toLowerCase()) : undefined);
+                    let chk = checkinsHoy.get(String(member.nombre || '').trim().toLowerCase());
+                    if (!chk) {
+                      for (const email of memberEmailKeys(member)) {
+                        chk = checkinsHoy.get(email);
+                        if (chk) break;
+                      }
+                    }
                     if (chk) {
                       const proj = Number(chk.projected_hours) || 0;
                       const real = chk.actual_hours != null ? Number(chk.actual_hours) : null;
@@ -2335,7 +2392,7 @@ function getTimeAgo(dateString: string | null): string {
   return date.toLocaleDateString('es', { month: 'short', day: 'numeric' });
 }
 
-export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeDiario, onOpenEnvios }: DashboardProps) {
+export function DashboardSection({ user, role, onOpenLeaderboard, onOpenEnvios }: DashboardProps) {
   const [recruiterName, setRecruiterName] = useState('');
   const [supUrl, setSupUrl] = useState('');
   const [pendingReferrals, setPendingReferrals] = useState<RecruitSinAprobar[]>([]);
@@ -2815,7 +2872,7 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
         <button
           type="button"
           onClick={() => {
-            document.getElementById('asistencia-hoy')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('mi-equipo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }}
           className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50/60 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition-colors"
           aria-label={`Ver asistencia hoy: ${resumenLogin.sinLogin} sin login`}
@@ -2825,8 +2882,6 @@ export function DashboardSection({ user, role, onOpenLeaderboard, onOpenInformeD
           <ChevronRight className="w-3 h-3 ml-auto" />
         </button>
       )}
-
-      <div className="mb-4" id="asistencia-hoy" />
 
       <div className="kpis">
         <KPICard
