@@ -14,8 +14,11 @@ type TurnstileApi = {
 export function Turnstile({ onToken, resetKey = 0 }: { onToken: (token: string) => void; resetKey?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const cb = useRef(onToken);
-  cb.current = onToken;
   const widgetId = useRef<string | null>(null);
+
+  useEffect(() => {
+    cb.current = onToken;
+  }, [onToken]);
 
   // Token de un solo uso: tras un envío fallido se reinicia el widget para obtener uno nuevo.
   useEffect(() => {

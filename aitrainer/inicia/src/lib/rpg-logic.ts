@@ -17,6 +17,7 @@ import {
   strikerBovedaAplica,
   strikerPago,
   strikerSaldo,
+  strikerTarifasEfectivas,
   STRIKER_BOVEDA,
   vanguardiaPago,
   type Camino,
@@ -61,8 +62,8 @@ const REF_POTENCIAL_USD_H = STRIKER_TRAMOS[STRIKER_TRAMOS.length - 1].bonus;
 export const ESTABILIDAD_BASE: Record<Camino, number> = { VANGUARDIA: 88, OVERCLOCK: 72, STRIKER: 58 };
 export const LIQUIDEZ_BASE: Record<Camino, number> = { VANGUARDIA: 66, OVERCLOCK: 36, STRIKER: 94 };
 
-export function atributos(camino: Camino, horas: number, horasBonus = 0): Atributos {
-  const sim = simularGanancias({ camino, horas, horasBonus });
+export function atributos(camino: Camino, horas: number, horasBonus = 0, experienciaPrevia = false): Atributos {
+  const sim = simularGanancias({ camino, horas, horasBonus, experienciaPrevia });
   const potencial = sim.horas > 0 ? (sim.total / sim.horas) / REF_POTENCIAL_USD_H * 100 : 0;
   return {
     estabilidad: clamp100(ESTABILIDAD_BASE[camino]),
@@ -82,6 +83,8 @@ export type SimInput = {
   horasBonus?: number;
   /** Solo OVERCLOCK: horas del mes anterior (≥101 activa Nivel 2). */
   horasMesAnterior?: number;
+  /** Solo STRIKER: experiencia previa POV (+10% en normal y bonus). */
+  experienciaPrevia?: boolean;
 };
 
 export type SimResultado = {
@@ -108,6 +111,7 @@ export function simularGanancias(input: SimInput): SimResultado {
     horasNormalesAprobadas: horas - bonus,
     horasBonusAprobadas: bonus,
     retirosDelMes: [],
+    experienciaPrevia: input.experienciaPrevia ?? false,
   });
   return { camino: "STRIKER", horas, total: pago.subtotal, etiqueta: `Tramo ${pago.tramo.hastaHoras === Number.POSITIVE_INFINITY ? "51+" : "hasta " + pago.tramo.hastaHoras + " h"}`, horasBonus: bonus };
 }
@@ -179,13 +183,14 @@ export function misionesAgrupadas(): GrupoMisiones[] {
 // ----------------------------------------------------------------------------
 
 const usd = (n: number): string => `$${n.toFixed(2)}`;
+const usdTarifa = (n: number): string => `$${n.toFixed(3)}`;
 
-export function tarifasVisibles(camino: Camino): string[] {
+export function tarifasVisibles(camino: Camino, experienciaPrevia = false): string[] {
   if (camino === "VANGUARDIA") {
     return [
       `Mes 1: ${usd(VANGUARDIA.tarifaMes1)}/h aprobada.`,
       `Desde el mes 2: ${usd(VANGUARDIA.tarifaDesdeMes2)}/h aprobada.`,
-      `Adelanto opcional del ${Math.round(VANGUARDIA.adelantoPct * 100)}% sobre horas aprobadas al día 15.`,
+      "Cortes: aprobado del 20 al 4 se paga el día 15 · aprobado del 5 al 19 se paga el día 30 (en febrero, último día).",
     ];
   }
   if (camino === "OVERCLOCK") {
@@ -195,11 +200,12 @@ export function tarifasVisibles(camino: Camino): string[] {
       `Nivel 2 (si cerraste ${OVERCLOCK.umbralNivel2} h o más el mes anterior): ${usd(overclockTarifaNivel2(50))}/h hasta 50 h · ${usd(overclockTarifaNivel2(100))}/h de 51 a 100 h · ${usd(overclockTarifaNivel2(101))}/h desde 101 h, en todas las horas del mes.`,
     ];
   }
-  const [t1, t2, t3] = STRIKER_TRAMOS;
+  const [t1, t2, t3] = strikerTarifasEfectivas(experienciaPrevia);
+  const extra = experienciaPrevia ? " Incluye bonificación por experiencia previa." : "";
   return [
-    `1–${t1.hastaHoras} h aprobadas: ${usd(t1.normal)} normal / ${usd(t1.bonus)} bonus.`,
-    `${t1.hastaHoras + 1}–${t2.hastaHoras} h: ${usd(t2.normal)} normal / ${usd(t2.bonus)} bonus.`,
-    `${t2.hastaHoras + 1}+ h: ${usd(t3.normal)} normal / ${usd(t3.bonus)} bonus.`,
-    `Bóveda: +${Math.round(STRIKER_BOVEDA.porcentaje * 100)}% sobre tus ganancias bonus si haces un solo retiro de ${usd(STRIKER_BOVEDA.retiroMinimo)} o más en el mes.`,
+    `1–${t1.hastaHoras} h aprobadas: ${usdTarifa(t1.normal)} normal / ${usdTarifa(t1.bonus)} bonus por hora.${extra}`,
+    `${t1.hastaHoras + 1}–${t2.hastaHoras} h: ${usdTarifa(t2.normal)} normal / ${usdTarifa(t2.bonus)} bonus por hora.`,
+    `${t2.hastaHoras + 1}+ h: ${usdTarifa(t3.normal)} normal / ${usdTarifa(t3.bonus)} bonus por hora.`,
+    `Bóveda: +${Math.round(STRIKER_BOVEDA.porcentaje * 100)}% sobre tus ganancias bonus ya ajustadas si haces un solo retiro de ${usd(STRIKER_BOVEDA.retiroMinimo)} o más en el mes.`,
   ];
 }
