@@ -6,6 +6,9 @@
  *   - Equipo: detectEquipo() + verificarSeleccion() sobre el dispositivo real.
  *   - Identidad: /cedula-ve (CNE) + onboarding-progreso (estado_cedula, iniciar, buscar).
  *   - Cierre: cuenta de captura, validación de código de compra, contrato y lead.
+ * La pantalla "Inicializar Unidad" (hero) queda oculta: el registro empieza
+ * directamente en Acceso (¿Con qué celular vas a grabar?). La landing de inicio
+ * vive en la portada y lleva aquí al hacer click en "Iniciar postulación".
  * Sin simulaciones ni datos de ejemplo.
  */
 import Image from "next/image";
@@ -165,11 +168,24 @@ const NOMBRE_PASO: Record<PasoLab, string> = {
   resultado: "Registro enviado",
 };
 
-export default function LabFlow() {
+export default function LabFlow({
+  pantallaInicial = "gate",
+  onVolver,
+}: {
+  pantallaInicial?: PasoLab;
+  onVolver?: () => void;
+} = {}) {
   const cap = useSyncExternalStore(sinSuscripcion, leerCapacidadCliente, () => CAP_INICIAL);
   const usar3d = cap.usar3d;
 
-  const [paso, setPaso] = useState<PasoLab>("hero");
+  const irAlInicio = () => {
+    if (onVolver) return onVolver();
+    if (typeof window !== "undefined") {
+      window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`);
+    }
+  };
+
+  const [paso, setPaso] = useState<PasoLab>(pantallaInicial);
   const [gatePaso, setGatePaso] = useState<GatePaso>("equipo");
   const [calPaso, setCalPaso] = useState<CalPaso>("horasDia");
   const [identidadPaso, setIdentidadPaso] = useState<IdentidadPaso>("cedula");
@@ -941,7 +957,7 @@ export default function LabFlow() {
       else if (gatePaso === "fibra") setGatePaso("residencia");
       else if (gatePaso === "residencia") setGatePaso("edad");
       else if (gatePaso === "edad") setGatePaso("equipo");
-      else setPaso("hero");
+      else irAlInicio();
     } else if (paso === "calibracion") {
       if (flujoComercial) {
         setFlujoComercial(false);
@@ -957,7 +973,7 @@ export default function LabFlow() {
       else if (identidadPaso === "correo") volverACedula();
       else setPaso(headmount === "compra" ? "compra" : "encrucijada");
     } else if (paso === "resultado") {
-      setPaso("hero");
+      irAlInicio();
     }
   };
 
