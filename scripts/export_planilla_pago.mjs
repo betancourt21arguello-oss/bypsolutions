@@ -88,8 +88,8 @@ const [
   rProfiles,
   rPaymentMethods
 ] = await Promise.all([
-  supabase.from("equipo_empowerlink").select("nombre, supervisor, horas_aprobadas, no_aprobadas"),
-  supabase.from("daily_podio").select("nombre, fecha, horas_del_dia").gte("fecha", ini).lt("fecha", fin),
+  supabase.from("equipo_empowerlink").select("nombre, supervisor"),
+  supabase.from("daily_podio").select("nombre, fecha, horas_del_dia, horas_aprobadas_dia").gte("fecha", ini).lt("fecha", fin),
   supabase.from("ajustes_manuales").select("nombre, ajuste_manual_monto, ajuste_manual_fecha").gte("ajuste_manual_fecha", ini).lt("ajuste_manual_fecha", fin),
   supabase.from("agente_linea").select("nombre, linea"),
   supabase.from("profiles").select("full_name, whatsapp, email"),
@@ -118,9 +118,18 @@ const paymentMethods = check("recruit_payment_methods", rPaymentMethods, false);
 
 // --- Indexes ---
 const horasProd = new Map(); // norm(nombre) -> SUM(horas_del_dia) mes
+const horasApr = new Map();  // norm(nombre) -> SUM(horas_aprobadas_dia) mes
+const horasRech = new Map(); // norm(nombre) -> SUM(max(0, prod - aprob)) mes (dias verificados)
 for (const r of podio) {
   const k = norm(r.nombre);
-  horasProd.set(k, (horasProd.get(k) ?? 0) + Number(r.horas_del_dia ?? 0));
+  const prod = Number(r.horas_del_dia ?? 0);
+  horasProd.set(k, (horasProd.get(k) ?? 0) + prod);
+  // Solo del mes consultado: nunca el acumulado histórico de equipo_empowerlink.
+  if (r.horas_aprobadas_dia != null) {
+    const apr = Number(r.horas_aprobadas_dia) || 0;
+    horasApr.set(k, (horasApr.get(k) ?? 0) + apr);
+    horasRech.set(k, (horasRech.get(k) ?? 0) + Math.max(0, prod - apr));
+  }
 }
 
 const ajustesMap = new Map(); // norm(nombre) -> SUM(ajuste_manual_monto) mes
@@ -178,8 +187,10 @@ for (const e of equipo) {
   const nombre = e.nombre ?? "";
   const k = norm(nombre);
   const horasProducidas = Number(horasProd.get(k) ?? 0);
-  const horasAprobadas = parseNum(e.horas_aprobadas);
-  const horasRechazadas = parseNum(e.no_aprobadas);
+  // Aprobadas y rechazadas DEL MES (daily_podio). No se usa el acumulado de
+  // equipo_empowerlink, que no se reinicia al cambiar de mes.
+  const horasAprobadas = Number(horasApr.get(k) ?? 0);
+  const horasRechazadas = Number(horasRech.get(k) ?? 0);
   const ajusteManual = Number(ajustesMap.get(k) ?? 0);
   const base = horasProducidas + ajusteManual;
   const linea = lineaDe(nombre);
