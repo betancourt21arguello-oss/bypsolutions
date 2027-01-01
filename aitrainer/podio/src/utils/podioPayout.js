@@ -157,11 +157,8 @@ function calculateMember(member, inputs) {
   const rawTier = memberTier(inputs.tierByName.get(key)?.tier ?? member.tier);
   const tier = forcedTier2 && rawTier === 1 ? 2 : rawTier;
   const month = inputs.monthByName.get(key);
-  const baseApproved = month?.exists
-    ? month.approved
-    : tierBase === 1
-      ? Math.max(0, numeric(member.horas_aprobadas) - Math.max(0, numeric(member.prev_month)))
-      : 0;
+  // Sin fila del mes = 0 (nunca el acumulado histórico horas_aprobadas).
+  const baseApproved = month?.exists ? month.approved : 0;
   const adjustment = inputs.adjustments.get(key) || null;
   const adjustmentHours = numeric(adjustment?.ajuste_manual_monto);
   const adjustmentUsd = numeric(adjustment?.ajuste_manual_dolares);

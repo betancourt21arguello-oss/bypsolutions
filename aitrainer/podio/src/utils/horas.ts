@@ -137,10 +137,12 @@ export function getHorasMes(
 
   // TIER 1: el podio cuenta HORAS APROBADAS del mes (no producción) sumando
   // también equipo_ttai, equipo_fieldmotion y equipo_tier2_daily si existen.
-  const horasAprobadasMes =
-    member.racha && member.racha.mesConDatos
-      ? (member.racha.horasMesAprobadas ?? 0)
-      : getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+  // Sin fila del mes = 0. NUNCA se cae al acumulado histórico de
+  // equipo_empowerlink (horas_aprobadas): ese valor no se reinicia y hacía
+  // aparecer horas de meses pasados (caso Moira, 0h en el mes).
+  const horasAprobadasMes = member.racha?.mesConDatos
+    ? (member.racha.horasMesAprobadas ?? 0)
+    : 0;
   return horasAprobadasMes + horasTier2Api + horasTtai + horasFieldmotion;
 }
 
@@ -169,8 +171,9 @@ export function getHorasMesTier1(
   // Si hay fila en get_podio_mes, mandan las horas APROBADAS del mes (no la
   // producción). Es el mismo criterio que getHorasMes: el contador se reinicia
   // cada mes y solo suma lo aprobado.
+  // Sin fila del mes = 0 (no se usa el acumulado histórico).
   if (member.racha && member.racha.mesConDatos) {
     return member.racha.horasMesAprobadas ?? 0;
   }
-  return getNetHours(parseHoras(member.horas_aprobadas), member.prev_month);
+  return 0;
 }

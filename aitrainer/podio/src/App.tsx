@@ -45,11 +45,12 @@ const SupervisorLeaderboard = lazy(() => import("./components/SupervisorLeaderbo
 const DuelArena = lazy(() => import("./components/DuelArena"));
 const InvoicePortal = lazy(() => import("./components/InvoicePortal"));
 import { ArrowLeft, CheckCircle, Clock, Users, Search, X } from "lucide-react";
-import { getIngresoTotal, getHorasMes, getNetHours, parseHoras, getSupervisorStats } from "./utils/neon";
+import { getIngresoTotal, getHorasMes, getSupervisorStats } from "./utils/neon";
 import { formatCurrency } from "./utils/compensation";
 import { nombreVisible, coincideNombre, inicialesNombre } from "./utils/nombre";
 import { construirRachaDailyMap, construirDiasMesMap } from "./utils/rachaDaily";
-import { mesActivo, mesOverride } from "./utils/periodo";
+import { mesActivo, mesOverride, mesesDisponibles, tokenMes, etiquetaMes } from "./utils/periodo";
+import { mesCaracas } from "./utils/conciliacion";
 import { normalizarNombre, deduplicateMembers } from "./utils/racha";
 import { mergeTierMembers, getEmailsAdicionales, esTier2Forzado } from "./utils/tiers";
 import { attachTtapiFromData } from "./utils/ttapi";
@@ -530,13 +531,11 @@ export default function App() {
         const horasTier2Api = horasTier2ApiMap.get(clave) ?? 0;
         const ttaiMes = ttaiMesMap?.get(clave) ?? FUENTE_VACIA;
         const fmMes = fmMesMap?.get(clave) ?? FUENTE_VACIA;
-        const rosterTier = m.tier === 2 ? 2 : m.tier === 0 ? 0 : 1;
-        const empowerlinkAprobadas =
-          racha?.mesConDatos
-            ? (racha.horasMesAprobadas ?? 0)
-            : rosterTier === 1
-            ? getNetHours(parseHoras(m.horas_aprobadas), m.prev_month)
-            : 0;
+        // Solo el mes en curso: sin fila de get_podio_mes el mes vale 0.
+        // No se usa horas_aprobadas (acumulado histórico de equipo_empowerlink).
+        const empowerlinkAprobadas = racha?.mesConDatos
+          ? (racha.horasMesAprobadas ?? 0)
+          : 0;
         return {
           ...m,
           racha,
@@ -903,6 +902,35 @@ export default function App() {
               </button>
             </div>
           </div>
+          {!agentFromUrl && (
+            <div className="flex items-center gap-2 mb-2">
+              <label htmlFor="selector-mes" className="text-[10px] font-bold text-slate-500 shrink-0">
+                Mes:
+              </label>
+              <select
+                id="selector-mes"
+                value={mesOverride() ?? mesActivo().mes}
+                onChange={(e) => {
+                  const actual = mesCaracas().mes;
+                  const elegido = e.target.value;
+                  // Cambio de mes = recarga con el token del mes (?noviembre2026).
+                  // El mes corriente vuelve a la URL base, que se calcula sola.
+                  window.location.href =
+                    elegido === actual
+                      ? window.location.pathname
+                      : `${window.location.pathname}?${tokenMes(elegido)}`;
+                }}
+                className="flex-1 bg-slate-50 border border-slate-200 rounded-full px-3 py-1 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-300/40"
+              >
+                {mesesDisponibles().map((mes) => (
+                  <option key={mes} value={mes}>
+                    {etiquetaMes(mes)}
+                    {mes === mesCaracas().mes ? " (actual)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {!agentFromUrl && (
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />

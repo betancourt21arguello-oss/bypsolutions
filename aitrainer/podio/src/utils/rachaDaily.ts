@@ -497,7 +497,7 @@ function rachaDiaria(serie: SerieDaily | undefined, hoy: string): number {
  * @param ahora    instante de referencia (inyectable para tests)
  */
 export function computeRachaDaily(
-  member: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month" | "no_aprobadas" | "tier"> | null | undefined,
+  _member: Pick<EquipoMember, "nombre" | "horas_aprobadas" | "prev_month" | "no_aprobadas" | "tier"> | null | undefined,
   serie: SerieDaily | undefined,
   semanal: SerieSemanal | undefined,
   mes: PodioMesRow | undefined,
@@ -812,9 +812,9 @@ export function computeRachaDaily(
   // aprobadas el 01/11 por trabajo del 31/10), lo que infla el mes corriente.
   // Si no hay fila de mes, se cae al acumulado vivo de equipo_empowerlink
   // (horas_aprobadas − prev_month), que es el único respaldo disponible.
-  const horasMes = mes
-    ? mes.horas_mes
-    : horasNetas(member?.horas_aprobadas, member?.prev_month);
+  // Sin fila del mes = 0: nunca el acumulado histórico (horas_aprobadas), que
+  // no se reinicia al cambiar de mes.
+  const horasMes = mes ? mes.horas_mes : 0;
 
   // --- Desglose del mes verificado -------------------------------------------
   // producidas = aprobadas + en espera de QC + rechazadas.
@@ -950,14 +950,6 @@ export function computeRachaDaily(
     metaMensualAlcanzada: horasMes >= META_MENSUAL_HORAS,
     cierraTexto: `Cierra el ${fechaLarga(semana.fin)} a las 8:00 pm`,
   };
-}
-
-/** horas_aprobadas − prev_month: el método de respaldo para las horas del mes. */
-function horasNetas(horas: string | null | undefined, prevMonth: string | null | undefined): number {
-  const h = parseFloat(horas || "0");
-  const base = Number.isFinite(h) ? h : 0;
-  const prev = parseFloat(prevMonth || "0");
-  return prev > 0 ? Math.max(0, base - prev) : base;
 }
 
 /**

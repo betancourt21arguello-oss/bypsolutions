@@ -90,3 +90,36 @@ export function mesActivo(ahora: Date = new Date()): PeriodoActivo {
   }
   return actual;
 }
+
+const NOMBRES_MES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+/** 'YYYY-MM' → token de URL `noviembre2026` (el que lee mesDesdeBusqueda). */
+export function tokenMes(mes: string): string {
+  const [y, m] = mes.split("-").map(Number);
+  return `${NOMBRES_MES[m - 1]}${y}`;
+}
+
+/** 'YYYY-MM' → "Noviembre 2026" para mostrar en el selector. */
+export function etiquetaMes(mes: string): string {
+  const [y, m] = mes.split("-").map(Number);
+  const n = NOMBRES_MES[m - 1] ?? "";
+  return n.charAt(0).toUpperCase() + n.slice(1) + " " + y;
+}
+
+/**
+ * Meses seleccionables desde enero 2026 hasta el mes corriente (Caracas),
+ * del más reciente al más antiguo.
+ */
+export function mesesDisponibles(ahora: Date = new Date()): string[] {
+  const actual = mesCaracas(ahora).mes;
+  const [ay, am] = actual.split("-").map(Number);
+  const salida: string[] = [];
+  for (let y = ay, m = am; y > 2025; ) {
+    salida.push(`${y}-${String(m).padStart(2, "0")}`);
+    if (m === 1) { y--; m = 12; } else { m--; }
+  }
+  return salida;
+}
