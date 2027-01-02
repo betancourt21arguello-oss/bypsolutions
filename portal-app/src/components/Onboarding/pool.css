@@ -629,6 +629,7 @@ html[data-theme="light"] .pool-card .chip.green { color: #047857; background: #D
 html[data-theme="light"] .pool-card .chip.blue { color: #1D4ED8; background: #DBEAFE; border-color: #BFDBFE; }
 html[data-theme="light"] .pool-card .chip.amber { color: #B45309; background: #FEF3C7; border-color: #FDE68A; }
 html[data-theme="light"] .pool-card .chip.rose { color: #BE123C; background: #FFE4E6; border-color: #FECDD3; }
+html[data-theme="light"] .pool-card .chip.violet { color: #6D28D9; background: #EDE9FE; border-color: #DDD6FE; }
 html[data-theme="light"] .pool-card .chip.gray,
 html[data-theme="light"] .pool-card .chip.slate { color: #475569; background: #F1F5F9; border-color: #E2E8F0; }
 

@@ -1946,19 +1946,146 @@ const EMPOWERLINK_POR_ALIAS = {
   ana: "https://app.empowerlinkbpo.com/validacion.html?org=TEAM-ANA",
 };
 
-/** Enlace de firma de contrato según el tipo de la organización de Minute del agente. */
+const EMPOWERLINK_APP = "https://app.empowerlinkbpo.com/app";
+/**
+ * Pasos reales del onboarding de EmpowerLink (evidencia en emp.html: cita,
+ * capacitacion, examen y firma son paginas propias del portal). Son los enlaces
+ * directos que se entregan al agente: no existe un token de sesion ajeno que
+ * permita entrar "ya autenticado" — EmpowerLink confirma el correo por correo —
+ * asi que el enlace corto es lo mas cerca de "aterrizar en el paso".
+ */
+const EMPOWERLINK_ONB = "https://app.empowerlinkbpo.com/";
+const EMPOWERLINK_PASOS = {
+  app: `${EMPOWERLINK_APP}`,
+  cita: `${EMPOWERLINK_ONB}cita.html`,
+  capacitacion: `${EMPOWERLINK_ONB}capacitacion.html`,
+  examen: `${EMPOWERLINK_ONB}examen.html`,
+  firma: `${EMPOWERLINK_ONB}firma.html`,
+};
+/** Código de organización EmpowerLink por alias (mismo mapa que tier1Url). */
+const EMPOWERLINK_ORG_POR_ALIAS = {
+  francisco: "TEAM-FRANCISCO",
+  carian: "EQUIPO-CARIAN",
+  daniela: "EQUIPO-DANIELA",
+  doris: "DORIS",
+  david: "DAVID",
+  paola: "PAOLA",
+  raquel: "RAQUEL",
+  gledys: "GLEDYS",
+  ana: "TEAM-ANA",
+};
+
+/** minute-orgs.type -> familia de contrato (los tipos reales traen sufijo). */
+function familiaOrg(valor) {
+  const t = String(valor || "").toLowerCase();
+  if (t.startsWith("empowerlink")) return "empowerlink";
+  if (t.startsWith("fieldmotion")) return "fieldmotion";
+  if (t.startsWith("ttai")) return "ttai";
+  return "";
+}
+
+/** Camino de Inicia -> familia. Es el mismo mapa de la migración 20270102150000. */
+const CAMINO_FAMILIA = { vanguardia: "ttai", overclock: "empowerlink", striker: "fieldmotion" };
+
+/**
+ * Enlace de firma de contrato.
+ *
+ * Antes dependía solo de `minute_org` (que en los cierres zero-touch nunca se
+ * guardaba) y comparaba contra "fieldmotion"/"ttai", nombres que no existen en
+ * minute-orgs ('fieldmotion-residential', 'ttai-residential'): el botón no
+ * aparecía para STRIKER ni para VANGUARDIA. Hoy manda el camino del registro y
+ * la org es un refuerzo; el correo viaja prellenado para que el agente solo
+ * toque el botón del portal de firma.
+ */
 function contratoPara(row) {
   if (!row) return null;
-  const tipo = String(row.org_type || "").toLowerCase();
-  const alias = String(row.supervisor_alias || "").trim().toLowerCase();
-  if (tipo === "empowerlink") {
-    return { tipo, url: EMPOWERLINK_POR_ALIAS[alias] || EMPOWERLINK_DEFAULT };
+  const familia = familiaOrg(row.org_type) || CAMINO_FAMILIA[String(row.camino || "").toLowerCase()] || "";
+  if (!familia) return null;
+  const alias = String(row.reclutador || row.supervisor_alias || "").trim().toLowerCase();
+  const email = normEmail(row.email || row.minute_email || "");
+  const camino = String(row.camino || "").toLowerCase() || null;
+
+  if (familia === "empowerlink") {
+    return {
+      tipo: familia,
+      modo: "empowerlink",
+      camino,
+      // Enlace de capacitación/firma del portal; la cuenta se crea en el backend.
+      url: EMPOWERLINK_POR_ALIAS[alias] || EMPOWERLINK_DEFAULT,
+      appUrl: EMPOWERLINK_APP,
+      pasos: EMPOWERLINK_PASOS,
+      org: EMPOWERLINK_ORG_POR_ALIAS[alias] || "EQUIPO-DANIELA",
+      reclutador: alias || "daniela",
+    };
   }
-  if (tipo === "fieldmotion") return { tipo, url: CONTRATO_URL_FIELDMOTION };
-  if (tipo === "ttai") {
-    return { tipo, url: alias ? `${CONTRATO_URL_TTAI}?reclutador=${encodeURIComponent(alias)}` : CONTRATO_URL_TTAI };
+  if (familia === "fieldmotion") {
+    return {
+      tipo: familia,
+      modo: "vincular",
+      camino,
+      url: `${CONTRATO_URL_FIELDMOTION}?origen=inicia-app${email ? `&email=${encodeURIComponent(email)}` : ""}`,
+    };
   }
-  return null;
+  return {
+    tipo: familia,
+    modo: "registro",
+    camino,
+    url:
+      `${CONTRATO_URL_TTAI}?reclutador=${encodeURIComponent(alias || "daniela")}` +
+      `${email ? `&email=${encodeURIComponent(email)}` : ""}&origen=inicia-app`,
+  };
+}
+
+/** Llama una Edge Function del proyecto desde el servidor (el navegador nunca la ve). */
+async function fnCall(cfg, slug, payload) {
+  const res = await workerFetch(
+    cfg,
+    `${cfg.supabaseUrl}/functions/v1/${slug}`,
+    {
+      method: "POST",
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: "Bearer " + cfg.serviceKey,
+        "Content-Type": "application/json",
+        // onboarding-progreso valida el Origin de los navegadores; el Worker no
+        // lo envia por defecto, asi que se declara el origen del sitio.
+        Origin: "https://bypsolutionsbpo.com",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(30000),
+    },
+    POST_MINUTE_RESERVE,
+  );
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { raw: text };
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
+/** Contraseña válida para EmpowerLink: letra + número, sin ambiguos, sin espacios. */
+function generarClaveEmpowerlink(long = 12) {
+  const MAY = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const MIN = "abcdefghijkmnpqrstuvwxyz";
+  const NUM = "23456789";
+  const TODOS = MAY + MIN + NUM;
+  const idx = (n) => {
+    const b = new Uint8Array(1);
+    crypto.getRandomValues(b);
+    return b[0] % n;
+  };
+  const partes = [MAY[idx(MAY.length)], MIN[idx(MIN.length)], NUM[idx(NUM.length)]];
+  while (partes.length < long) partes.push(TODOS[idx(TODOS.length)]);
+  for (let i = partes.length - 1; i > 0; i--) {
+    const j = idx(i + 1);
+    const t = partes[i];
+    partes[i] = partes[j];
+    partes[j] = t;
+  }
+  return partes.join("");
 }
 
 async function onboardingRosterPayment(cfg, email, binanceId = null) {
@@ -2168,15 +2295,154 @@ export async function onRequest(context) {
       if (!auth.ok) {
         return json({ error: auth.error, code: auth.code }, 401);
       }
-      const { data } = await sb(cfg, "rpc/onboarding_contrato_por_email", {
+      const contratoData = await safeSb(cfg, "rpc/onboarding_contrato_por_email", {
         method: "POST",
         body: { p_email: auth.email },
       });
-      const row = Array.isArray(data) ? data[0] : null;
+      const row = unwrapRpcRows(contratoData.data, "onboarding_contrato_por_email")[0] || null;
+      const contrato = contratoPara(row);
+      const firmadoAt = row?.contrato_firmado_at ?? null;
+      const estado = String(row?.estado || "");
       return json({
         ok: true,
-        contrato: contratoPara(row),
-        firmado_at: row?.contrato_firmado_at ?? null,
+        contrato,
+        firmado_at: firmadoAt,
+        camino: row?.camino ?? null,
+        estado: estado || null,
+        zero_touch: Boolean(row?.zero_touch),
+        minute_listo: Boolean(row?.minute_listo),
+        // Pantalla bloqueada: solo para registros de Inicia ya aprobados/activos
+        // que aún no firmaron. Así no se bloquea a los agentes del flujo histórico.
+        bloqueado: Boolean(contrato) && !firmadoAt && (estado === "aprobado" || estado === "activo"),
+      });
+    }
+
+    // POST /contrato/minute -> garantizar la cuenta de Minute antes de firmar.
+    //
+    // Es el cierre del analisis de "donde conviene crear la cuenta": el alta ya
+    // no depende del supervisor ni de que el registro zero-touch terminara bien.
+    // El servidor usa la clave que el agente eligio (Vault) y la organizacion de
+    // su camino; la clave nunca viaja al navegador. Idempotente.
+    if (path === "/contrato/minute" && request.method === "POST") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const auth = await verifySession(cfg, request, {});
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+      const contratoData = await safeSb(cfg, "rpc/onboarding_contrato_por_email", {
+        method: "POST",
+        body: { p_email: auth.email },
+      });
+      const row = unwrapRpcRows(contratoData.data, "onboarding_contrato_por_email")[0] || null;
+      if (!row) {
+        return json({ error: "No encontramos tu registro de Inicia. Escribe a ByP para continuar." }, 404);
+      }
+      // No se corta aunque minute_listo sea true: la cuenta puede estar en la
+      // organizacion equivocada y la Edge Function realinea solo cuando hace
+      // falta (es barata cuando ya esta bien alineada).
+      const res = await fnCall(cfg, "onboarding-progreso", {
+        action: "asegurar_cuenta",
+        lead_id: String(row.lead_id || ""),
+      });
+      const r = res.data || {};
+      if (!res.ok || r.ok !== true) {
+        return json(
+          { ok: false, retryable: true, error: r.error || "No pudimos crear tu cuenta de Minute. Inténtalo de nuevo." },
+          res.status >= 400 ? res.status : 502,
+        );
+      }
+      return json({
+        ok: true,
+        ya_existe: Boolean(r.ya_existe),
+        email: r.email || normEmail(row.email),
+        org: r.org || null,
+        camino: r.camino || row.camino || null,
+      });
+    }
+
+    // POST /contrato/empowerlink -> crear la cuenta de EmpowerLink del agente
+    // desde el backend con los datos ya recogidos en Inicia. La contraseña se
+    // genera aquí y se muestra una sola vez, solo a su dueño (sesión verificada).
+    if (path === "/contrato/empowerlink" && request.method === "POST") {
+      if (!cfg.hasSupabase) {
+        return json({ error: "Servicio de base de datos no configurado." }, 503);
+      }
+      const auth = await verifySession(cfg, request, {});
+      if (!auth.ok) {
+        return json({ error: auth.error, code: auth.code }, 401);
+      }
+      const contratoData = await safeSb(cfg, "rpc/onboarding_contrato_por_email", {
+        method: "POST",
+        body: { p_email: auth.email },
+      });
+      const row = unwrapRpcRows(contratoData.data, "onboarding_contrato_por_email")[0] || null;
+      const contrato = contratoPara(row);
+      if (!contrato) {
+        return json({ error: "No encontramos tu registro de Inicia. Escribe a ByP para continuar." }, 404);
+      }
+      if (contrato.modo !== "empowerlink") {
+        return json({ error: "Tu camino no usa EmpowerLink. Usa el botón de tu contrato." }, 409);
+      }
+
+      const seedData = await safeSb(cfg, "rpc/onboarding_recruit_seed", {
+        method: "POST",
+        body: { p_email: normEmail(auth.email), p_reclutador: contrato.reclutador || "daniela" },
+      });
+      const seedRaw = Array.isArray(seedData.data) ? seedData.data[0] : seedData.data;
+      const recruitId = String(seedRaw?.recruit_id || "");
+      if (!recruitId) {
+        console.warn("[aitrainer-app] onboarding_recruit_seed sin recruit_id:", seedData.error?.message || "sin dato");
+        return json({ error: "No pudimos preparar tu postulación en EmpowerLink. Escribe a ByP y la completamos." }, 502);
+      }
+
+      const password = generarClaveEmpowerlink();
+      const alta = await fnCall(cfg, "empowerlink-register", {
+        recruit_id: recruitId,
+        password,
+        org: contrato.org,
+      });
+      const r = alta.data || {};
+      if (!alta.ok || r.ok !== true) {
+        const codigo = String(r.code || "");
+        if (codigo === "email_exists") {
+          return json({
+            ok: false,
+            needPassword: true,
+            code: "email_exists",
+            email: normEmail(auth.email),
+            message:
+              r.message ||
+              "Este correo ya tiene una cuenta de EmpowerLink. Te enviamos un enlace para crear una nueva contraseña; revisa tu correo (y la carpeta de spam).",
+            url: contrato.appUrl,
+          });
+        }
+        return json({
+          ok: false,
+          retryable: true,
+          error: r.message || "No pudimos crear tu cuenta de EmpowerLink. Inténtalo de nuevo.",
+        }, 502);
+      }
+
+      // Constancia del enlace entregado (la firma se detecta en EmpowerLink).
+      await safeSb(cfg, "rpc/onboarding_marcar_contrato", {
+        method: "POST",
+        body: { p_email: normEmail(auth.email), p_contract_url: contrato.url, p_signed: false },
+      });
+
+      return json({
+        ok: true,
+        email: normEmail(auth.email),
+        // Si la cuenta ya existía no se mostró ni se usó esta contraseña.
+        password: r.alreadyCreated ? null : password,
+        ya_creada: Boolean(r.alreadyCreated),
+        confirmacion_requerida: r.emailConfirmationRequired !== false,
+        org: contrato.org,
+        reclutador: contrato.reclutador || "daniela",
+        url: contrato.appUrl,
+        validacionUrl: contrato.url,
+        pasos: contrato.pasos || EMPOWERLINK_PASOS,
       });
     }
 

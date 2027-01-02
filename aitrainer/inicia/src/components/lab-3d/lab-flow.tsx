@@ -12,20 +12,34 @@
  * Sin simulaciones ni datos de ejemplo.
  */
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { captureAttribution, loadAttribution, mergeAttribution } from "@/lib/attribution";
 import { fullNameFromCedulaVE, validateCedulaVE } from "@/lib/cedula-ve";
-import { construirRegistro, detectEquipo, mensajeBloqueo, pistaEquipo, verificarSeleccion } from "@/lib/device-check";
+import {
+  choiceDetectado,
+  construirRegistro,
+  detectEquipo,
+  fraseChoice,
+  mensajeBloqueo,
+  pistaEquipo,
+  tituloBloqueo,
+  verificarSeleccion,
+} from "@/lib/device-check";
 import type { DeviceDetection, EquipoVeredicto, PhoneChoice } from "@/lib/device-check";
 import { contratoConDatos, hashContratoFirmado } from "@/lib/firma-contrato";
 import { DUPLICATE_FIELD_MESSAGE } from "@/lib/lead-errors";
 import { horasDeRango, necesitaPrioridad, veredictoGate } from "@/lib/lab-3d-flow";
 import type { PrioridadRuta } from "@/lib/lab-3d-flow";
+import { caminoIdentidad, destinoReanudacion, type EstadoCedula } from "@/lib/identidad-flow";
 import { sendCapiEvent, trackPixel } from "@/lib/meta-pixel";
 import {
+  asegurarCuenta,
   buscarProgreso,
+  cambiarEmailRegistro,
+  caminoInicia,
   confirmarCompraHeadmount,
   crearCuentaMinute,
+  datosCedula,
   estadoCedula,
   finalizarRegistro,
   guardarPasoRegistro,
@@ -76,6 +90,16 @@ let capCliente: Capacidad | null = null;
 const sinSuscripcion = () => () => {};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** ¿La fecha (YYYY-MM-DD) corresponde a alguien de 18 años o más? */
+function mayorDeEdad(fecha: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
+  const [y, m, d] = fecha.split("-").map(Number);
+  const nacimiento = new Date(y, m - 1, d);
+  const limite = new Date();
+  limite.setFullYear(limite.getFullYear() - 18);
+  return nacimiento <= limite;
+}
 const CLAVE_REQUISITOS = [
   { id: "largo", texto: "Mínimo 8 caracteres", cumple: (p: string) => p.length >= 8 },
   { id: "mayuscula", texto: "Una letra mayúscula (A-Z)", cumple: (p: string) => /[A-Z]/.test(p) },
@@ -196,6 +220,8 @@ export default function LabFlow({
   const [deteccion, setDeteccion] = useState<DeviceDetection | null>(null);
   const [verificandoEquipo, setVerificandoEquipo] = useState(false);
   const [deviceError, setDeviceError] = useState("");
+  const equipoTimer = useRef<number | null>(null);
+  const ciudadTimer = useRef<number | null>(null);
   const [mayor18, setMayor18] = useState<boolean | null>(null);
   const [residenciaOpcion, setResidenciaOpcion] = useState<string | null>(null);
   const [internetOpcion, setInternetOpcion] = useState<InternetOpcion | null>(null);
@@ -230,6 +256,9 @@ export default function LabFlow({
   const [verificandoCedula, setVerificandoCedula] = useState(false);
   const [errorCedula, setErrorCedula] = useState("");
   const [modoIdentidad, setModoIdentidad] = useState<"nuevo" | "reanudar">("nuevo");
+  const [reanudarEmail, setReanudarEmail] = useState<string | null>(null);
+  const [reanudarNombre, setReanudarNombre] = useState<string | null>(null);
+  const [correoEditando, setCorreoEditando] = useState(false);
   const [correo, setCorreo] = useState("");
   const [verificandoCorreo, setVerificandoCorreo] = useState(false);
   const [errorCorreo, setErrorCorreo] = useState("");
@@ -339,6 +368,8 @@ export default function LabFlow({
           cedulaVerificada,
           nombreDesdePadron,
           modoIdentidad,
+          reanudarEmail,
+          reanudarNombre,
           correo,
           nombre,
           whatsapp,
@@ -355,8 +386,8 @@ export default function LabFlow({
     residenciaOpcion, internetOpcion, bloqueoGatePaso, horasDia, dias, hogar, headmount,
     actividad, flujoComercial, experienciaPrevia, experienciaCorreo, experienciaOrg, prioridad,
     horasEstimacion, horasBonusEstimacion, codigoCompra, codigoVerificado, onbToken,
-    nacionalidad, numeroCedula, cedulaVerificada, nombreDesdePadron, modoIdentidad, correo,
-    nombre, whatsapp, ciudad, fechaNacimiento, leadId,
+    nacionalidad, numeroCedula, cedulaVerificada, nombreDesdePadron, modoIdentidad, reanudarEmail,
+    reanudarNombre, correo, nombre, whatsapp, ciudad, fechaNacimiento, leadId,
   ]);
 
   useEffect(() => {
@@ -400,6 +431,8 @@ export default function LabFlow({
       set("cedulaVerificada", setCedulaVerificada);
       set("nombreDesdePadron", setNombreDesdePadron);
       set("modoIdentidad", setModoIdentidad);
+      set("reanudarEmail", setReanudarEmail);
+      set("reanudarNombre", setReanudarNombre);
       set("correo", setCorreo);
       set("nombre", setNombre);
       set("whatsapp", setWhatsapp);
@@ -417,6 +450,31 @@ export default function LabFlow({
     const idx = ORDEN_MISION.indexOf(paso === "resultado" ? "identidad" : paso);
     registrarPaso(Math.min(4, Math.max(0, idx)), camino);
   }, [paso, camino]);
+
+  // Detección previa del equipo: habilita la pista "Parece que estás en un
+  // iPhone…" antes de que exista cualquier error, para que el candidato toque
+  // la opción correcta y la verificación pase a la primera.
+  useEffect(() => {
+    if (paso !== "gate" || gatePaso !== "equipo" || deteccion) return;
+    let vivo = true;
+    detectEquipo()
+      .then((det) => {
+        if (vivo) setDeteccion(det);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [paso, gatePaso, deteccion]);
+
+  // Los avances automáticos no deben quedar pendientes al salir del flujo.
+  useEffect(
+    () => () => {
+      if (equipoTimer.current) window.clearTimeout(equipoTimer.current);
+      if (ciudadTimer.current) window.clearTimeout(ciudadTimer.current);
+    },
+    [],
+  );
 
   const avatar: RobotAvatarState = useMemo(() => {
     const base = avatarInicial();
@@ -460,31 +518,63 @@ export default function LabFlow({
 
   /* ------------------------------- Portal ------------------------------- */
 
+  /** Tocar una opción ya dispara la verificación: no hay botón de "insertar chip". */
   const elegirEquipo = (marca: PhoneChoice) => {
     setEquipo(marca);
     setVerificacionEquipo(null);
     setDeviceError("");
+    if (equipoTimer.current) window.clearTimeout(equipoTimer.current);
+    equipoTimer.current = window.setTimeout(() => {
+      equipoTimer.current = null;
+      void verificarEquipo(marca);
+    }, 350);
   };
 
-  const verificarEquipo = async () => {
-    if (!equipo) return;
+  const verificarEquipo = async (marca: PhoneChoice | null = null) => {
+    const objetivo = marca ?? equipo;
+    if (!objetivo) return;
     setVerificandoEquipo(true);
     setDeviceError("");
     try {
       const det = await detectEquipo();
-      const res = verificarSeleccion(equipo, det);
+      const res = verificarSeleccion(objetivo, det);
       setDeteccion(det);
       setVerificacionEquipo(res);
       if (res.veredicto === "ok") {
         window.setTimeout(() => setGatePaso("edad"), 700);
       } else {
-        setDeviceError(mensajeBloqueo(equipo, res));
+        setDeviceError(mensajeBloqueo(objetivo, res));
+        // El error abre un sub-step con opciones, no un mensaje suelto.
+        setGatePaso("equipo_error");
       }
     } catch {
-      setDeviceError("No pudimos leer las características de este dispositivo. Abre el enlace desde tu celular compatible e inténtalo de nuevo.");
+      setDeviceError(
+        "No pudimos leer las características de este dispositivo. Abre el enlace desde tu celular compatible e inténtalo de nuevo.",
+      );
+      setGatePaso("equipo_error");
     } finally {
       setVerificandoEquipo(false);
     }
+  };
+
+  /** Sub-step de error: confirmar el equipo real detectado y reverificar. */
+  const confirmarEquipoDetectado = (marca: PhoneChoice) => {
+    setGatePaso("equipo");
+    setDeviceError("");
+    setVerificacionEquipo(null);
+    setEquipo(marca);
+    if (equipoTimer.current) window.clearTimeout(equipoTimer.current);
+    equipoTimer.current = window.setTimeout(() => {
+      equipoTimer.current = null;
+      void verificarEquipo(marca);
+    }, 350);
+  };
+
+  /** Sub-step de error: volver a la lista de modelos. */
+  const volverAElegirEquipo = () => {
+    setGatePaso("equipo");
+    setDeviceError("");
+    setVerificacionEquipo(null);
   };
 
   const responderEdad = (valor: boolean) => {
@@ -502,14 +592,21 @@ export default function LabFlow({
     const derivada = derivarResidencia(opcion);
     if (derivada.ciudad) setCiudad(derivada.ciudad);
     else if (opcion === "Otra ciudad de Venezuela") setCiudad("");
+    if (ciudadTimer.current) window.clearTimeout(ciudadTimer.current);
     if (derivada.viveVenezuela === false) {
       setBloqueoGatePaso("residencia");
-      window.setTimeout(() => setGatePaso("bloqueado"), 350);
+      ciudadTimer.current = window.setTimeout(() => {
+        ciudadTimer.current = null;
+        setGatePaso("bloqueado");
+      }, 350);
+      return;
     }
-  };
-
-  const continuarConCiudad = () => {
-    if (residencia.viveVenezuela === true) setGatePaso("fibra");
+    // Avance automático con ~1.4 s de espera: alcanza a verse la animación del
+    // pin cayendo en el mapa antes de pasar a la conexión.
+    ciudadTimer.current = window.setTimeout(() => {
+      ciudadTimer.current = null;
+      setGatePaso("fibra");
+    }, 1400);
   };
 
   const elegirInternet = (opcion: InternetOpcion) => {
@@ -649,6 +746,10 @@ export default function LabFlow({
 
   /* ------------------- Identidad · CNE y reanudación ------------------- */
 
+  /**
+   * Cédula → camino. Lo decide un solo dato: lo que Supabase tiene para esta
+   * cédula. El padrón (CNE) solo aporta el nombre del saludo y nunca bloquea.
+   */
   const verificarCedula = async () => {
     const digitos = numeroCedula.replace(/\D/g, "").slice(0, 8);
     setNumeroCedula(digitos);
@@ -659,20 +760,25 @@ export default function LabFlow({
     }
     setVerificandoCedula(true);
     try {
-      const estado = await estadoCedula(digitos).catch(() => null);
+      let estado: EstadoCedula = null;
+      let guardado: { email: string; nombre: string } | null = null;
+      try {
+        const datos = await datosCedula(digitos);
+        estado = datos.estado ?? null;
+        if (datos.email) guardado = { email: String(datos.email), nombre: String(datos.nombre ?? "") };
+      } catch {
+        // Función antigua (sin `datos_cedula`): se cae en el estado simple.
+        estado = await estadoCedula(digitos).catch(() => null);
+      }
+
       if (estado === "finalizado") {
         setErrorCedula(
           "Tu solicitud ya fue enviada. Un reclutador te contactará por WhatsApp. Si necesitas ayuda, escríbenos.",
         );
         return;
       }
-      if (estado === "en_progreso") {
-        setModoIdentidad("reanudar");
-        setCedulaVerificada(true);
-        setIdentidadPaso("correo");
-        return;
-      }
-      // Registro nuevo: consulta el padrón (CNE) a través del proxy server-side.
+
+      // Padrón (CNE) a través del proxy server-side: el nombre del saludo.
       let nombrePadron = "";
       try {
         const res = await validateCedulaVE(nacionalidad, digitos);
@@ -680,13 +786,143 @@ export default function LabFlow({
       } catch {
         nombrePadron = "";
       }
+
+      setCedulaVerificada(true);
+      setIdentidadPaso("correo");
+
+      if (caminoIdentidad(estado) === "reanudar") {
+        setModoIdentidad("reanudar");
+        setCorreoEditando(false);
+        setReanudarEmail(guardado?.email ?? null);
+        setReanudarNombre(guardado?.nombre || nombrePadron || null);
+        setNombre(guardado?.nombre || nombrePadron);
+        setNombreDesdePadron(Boolean(nombrePadron));
+        return;
+      }
+
+      setModoIdentidad("nuevo");
+      setReanudarEmail(null);
+      setReanudarNombre(null);
       setNombre(nombrePadron);
       setNombreDesdePadron(Boolean(nombrePadron));
-      setCedulaVerificada(true);
-      setModoIdentidad("nuevo");
-      setIdentidadPaso("correo");
     } finally {
       setVerificandoCedula(false);
+    }
+  };
+
+  /**
+   * Restaura lo que haya en Supabase y retoma solo desde lo que falta.
+   * `email` es el correo con el que se confirmó la sesión (puede ser uno nuevo).
+   */
+  const aplicarReanudacion = async (token: string, email: string) => {
+    const lead = await obtenerRegistro(token);
+    if (!lead) throw new Error("No encontramos tu registro. Intenta nuevamente.");
+    setOnbToken(token);
+    setErrorCorreo("");
+    setCorreoEditando(false);
+    const nombreDb = String(lead.nombre ?? "");
+    setNombre(nombreDb);
+    setNombreDesdePadron(Boolean(nombreDb));
+    setCorreo(email || String(lead.email ?? ""));
+    setWhatsapp(String(lead.telefono ?? ""));
+    setFechaNacimiento(String(lead.fecha_nacimiento ?? ""));
+    const choiceDb = lead.headmount_choice as string | null;
+    // headmount_choice solo se escribe al finalizar; en un registro en
+    // progreso normalmente es null.
+    const choice: HeadmountLab | null =
+      choiceDb === "comprar" ? "compra" : choiceDb === "propio" || choiceDb === "comodato" ? choiceDb : null;
+    const codigoDb = String(lead.headmount_codigo ?? "");
+    if (codigoDb) {
+      setCodigoCompra(codigoDb);
+      setCodigoVerificado(true);
+    }
+    // Equipo guardado: se restaura y se reverifica en ESTA sesión.
+    let equipoDb: PhoneChoice | null = null;
+    let equipoVerificado = false;
+    if (lead.equipo === "iphone" || lead.equipo === "samsung" || lead.equipo === "pixel") {
+      equipoDb = lead.equipo;
+      setEquipo(equipoDb);
+      try {
+        const det = await detectEquipo();
+        setDeteccion(det);
+        const res = verificarSeleccion(equipoDb, det);
+        setVerificacionEquipo(res);
+        equipoVerificado = res.veredicto === "ok";
+        if (!equipoVerificado) setDeviceError(mensajeBloqueo(equipoDb, res));
+      } catch {
+        /* sin detección: el gate la vuelve a pedir */
+      }
+    }
+    const fechaGuardada = String(lead.fecha_nacimiento ?? "");
+    const mayor18 = mayorDeEdad(fechaGuardada);
+    if (mayor18) setMayor18(true);
+
+    const destino = destinoReanudacion({
+      headmountChoice: choice,
+      equipo: equipoDb,
+      equipoVerificado,
+      mayor18,
+    });
+    if (destino.paso === "identidad") {
+      if (choice) setHeadmount(choice);
+      setIdentidadPaso("contacto");
+      setPaso("identidad");
+      return;
+    }
+    setGatePaso(destino.gatePaso);
+    setPaso("gate");
+  };
+
+  /** Camino "reanudar": usar el correo que ya estaba guardado. */
+  const confirmarCorreoGuardado = async () => {
+    const email = reanudarEmail?.trim().toLowerCase() || correo.trim().toLowerCase();
+    setErrorCorreo("");
+    if (!EMAIL_RE.test(email)) {
+      setErrorCorreo("Escribe el correo que usaste al empezar tu registro.");
+      return;
+    }
+    setVerificandoCorreo(true);
+    try {
+      const sesion = await buscarProgreso(numeroCedula, email);
+      await aplicarReanudacion(sesion.token, email);
+    } catch (e) {
+      setErrorCorreo(e instanceof Error ? e.message : "No pudimos reanudar tu registro. Intenta nuevamente.");
+    } finally {
+      setVerificandoCorreo(false);
+    }
+  };
+
+  /** Camino "reanudar": usar otro correo (actualiza el correo del registro). */
+  const cambiarCorreoYReanudar = async () => {
+    const email = correo.trim().toLowerCase();
+    setErrorCorreo("");
+    if (!EMAIL_RE.test(email)) {
+      setErrorCorreo("Escribe un correo válido, por ejemplo nombre@correo.com");
+      return;
+    }
+    if (!reanudarEmail) {
+      // Sin correo guardado no hay sesión que actualizar: se busca directo.
+      await confirmarCorreoGuardado();
+      return;
+    }
+    setVerificandoCorreo(true);
+    try {
+      const sesion = await buscarProgreso(numeroCedula, reanudarEmail);
+      try {
+        await cambiarEmailRegistro(sesion.token, email);
+      } catch (e) {
+        const mensaje = e instanceof Error ? e.message : "";
+        throw new Error(
+          /acción inválida|invalid action/i.test(mensaje)
+            ? "No pudimos cambiar el correo de tu registro. Usa el correo con el que empezaste o contacta a ByP."
+            : mensaje || "No pudimos cambiar tu correo. Intenta nuevamente.",
+        );
+      }
+      await aplicarReanudacion(sesion.token, email);
+    } catch (e) {
+      setErrorCorreo(e instanceof Error ? e.message : "No pudimos cambiar tu correo. Intenta nuevamente.");
+    } finally {
+      setVerificandoCorreo(false);
     }
   };
 
@@ -705,37 +941,9 @@ export default function LabFlow({
     try {
       if (modoIdentidad === "reanudar") {
         const sesion = await buscarProgreso(numeroCedula, email);
-        const lead = await obtenerRegistro(sesion.token);
-        if (!lead) {
-          setErrorCorreo("No encontramos tu registro. Intenta nuevamente.");
-          return;
-        }
-        setOnbToken(sesion.token);
-        const nombreDb = String(lead.nombre ?? "");
-        setNombre(nombreDb);
-        setNombreDesdePadron(Boolean(nombreDb));
-        setCorreo(String(lead.email ?? email));
-        setWhatsapp(String(lead.telefono ?? ""));
-        setFechaNacimiento(String(lead.fecha_nacimiento ?? ""));
-        const choiceDb = lead.headmount_choice as string | null;
-        // headmount_choice solo se escribe al finalizar; en un registro en
-        // progreso siempre es null, igual que en ?v=1: se retoma desde esa pregunta.
-        const choice = choiceDb === "comprar" ? "compra" : choiceDb;
-        const codigoDb = String(lead.headmount_codigo ?? "");
-        if (codigoDb) {
-          setCodigoCompra(codigoDb);
-          setCodigoVerificado(true);
-        }
-        if (choice === "propio" || choice === "compra" || choice === "comodato") {
-          setHeadmount(choice);
-          setIdentidadPaso("contacto");
-          return;
-        }
-        setCalPaso("headmount");
-        setPaso("calibracion");
+        await aplicarReanudacion(sesion.token, email);
         return;
       }
-
       if (nombre.trim().length < 3) {
         setErrorCorreo("Escribe tu nombre completo.");
         return;
@@ -756,9 +964,23 @@ export default function LabFlow({
     }
   };
 
+  const editarCorreoReanudacion = () => {
+    setErrorCorreo("");
+    setCorreo("");
+    setCorreoEditando(true);
+  };
+
+  const cancelarCorreoEditando = () => {
+    setErrorCorreo("");
+    setCorreoEditando(false);
+  };
+
   const volverACedula = () => {
     setErrorCorreo("");
     setIdentidadPaso("cedula");
+    setCorreoEditando(false);
+    setReanudarEmail(null);
+    setReanudarNombre(null);
   };
 
   /* ------------------------- Cierre y envío ------------------------- */
@@ -769,11 +991,7 @@ export default function LabFlow({
     const correoLimpio = correo.trim().toLowerCase();
     const whatsappDigitos = whatsapp.replace(/\D/g, "");
     const claveOk = CLAVE_REQUISITOS.every((r) => r.cumple(password));
-    const [y, m, d] = fechaNacimiento.split("-").map(Number);
-    const nacimiento = new Date(y, m - 1, d);
-    const limite = new Date();
-    limite.setFullYear(limite.getFullYear() - 18);
-    const fechaOk = /^\d{4}-\d{2}-\d{2}$/.test(fechaNacimiento) && nacimiento <= limite;
+    const fechaOk = mayorDeEdad(fechaNacimiento);
 
     if (nombreLimpio.length < 3) return setErrorContacto("Escribe tu nombre completo.");
     if (!EMAIL_RE.test(correoLimpio)) return setErrorContacto("Revisa tu correo electrónico.");
@@ -874,6 +1092,9 @@ export default function LabFlow({
       }
       const leadCreado = leadRes.id ?? leadIdLocal;
 
+      // El camino se guarda en el lead: es la fuente de verdad del boton
+      // "Firmar contrato" de la app y de la organizacion de Minute.
+      const caminoMin = caminoInicia(camino);
       await guardarPasoRegistro(onbToken, "details", {
         nombre: nombreLimpio,
         telefono: whatsapp.trim(),
@@ -882,11 +1103,11 @@ export default function LabFlow({
         equipo: equipo ?? undefined,
         equipoVerificacion: verificacionEquipo?.verificacion ?? undefined,
         entorno: flow,
+        camino: caminoMin ?? undefined,
       });
 
-      const minuteFlow = flow === "commercial" ? "comercial" : "residencial";
-      let cuenta = await crearCuentaMinute(onbToken, correoLimpio, password, minuteFlow);
-      if (!cuenta.ok) cuenta = await iniciarSesionMinute(onbToken, correoLimpio, password, minuteFlow);
+      let cuenta = await crearCuentaMinute(onbToken, correoLimpio, password, { camino: caminoMin });
+      if (!cuenta.ok) cuenta = await iniciarSesionMinute(onbToken, correoLimpio, password, { camino: caminoMin });
       if (!cuenta.ok) {
         setErrorContacto(
           `No pudimos crear tu cuenta de captura (tu registro ya quedó guardado). Escríbenos a ByP para recibir ayuda. Detalle: ${cuenta.error ?? "desconocido"}`,
@@ -914,6 +1135,15 @@ export default function LabFlow({
         contratoFirmadoAt: contratoFirmadoDatos?.firmadoAt ?? null,
       });
       setLeadId(leadCreado || cierre.id);
+
+      // Cierre zero-touch reforzado: con el registro ya enviado (estado real) el
+      // backend garantiza el alta de Minute y la organizacion del camino. Si el
+      // alta del paso anterior fallo por Minute caido, esta llamada la completa;
+      // si quedo en la org residencial, la realinea. No bloquea el resultado.
+      if (caminoMin) {
+        void asegurarCuenta(onbToken).catch(() => undefined);
+      }
+
       setPassword("");
       setConfirmPassword("");
       try {
@@ -950,7 +1180,11 @@ export default function LabFlow({
   const volver = () => {
     if (paso === "hero") return;
     if (paso === "gate") {
-      if (gatePaso === "bloqueado") {
+      if (gatePaso === "equipo_error") {
+        setGatePaso("equipo");
+        setDeviceError("");
+        setVerificacionEquipo(null);
+      } else if (gatePaso === "bloqueado") {
         setGatePaso(bloqueoGatePaso ?? "equipo");
         setBloqueoGatePaso(null);
       } else if (gatePaso === "abierto") setGatePaso("fibra");
@@ -979,9 +1213,10 @@ export default function LabFlow({
 
   const controller: LabController = {
     paso, setPaso, gatePaso, setGatePaso, calPaso, setCalPaso, identidadPaso, setIdentidadPaso,
-    equipo, elegirEquipo, verificandoEquipo, equipoValidado, equipoVerificacion: construirRegistroSafe(deteccion, equipo, verificacionEquipo),
-    deviceError, verificarEquipo,
-    mayor18, responderEdad, residenciaOpcion, elegirCiudad, continuarConCiudad, internetOpcion, elegirInternet,
+    equipo, deteccion, elegirEquipo, verificandoEquipo, equipoValidado, equipoVeredicto: verificacionEquipo,
+    equipoVerificacion: construirRegistroSafe(deteccion, equipo, verificacionEquipo),
+    deviceError, verificarEquipo, confirmarEquipoDetectado, volverAElegirEquipo,
+    mayor18, responderEdad, residenciaOpcion, elegirCiudad, internetOpcion, elegirInternet,
     bloqueoGatePaso, setBloqueoGatePaso,
     horasPorDia: horasDia, setHorasPorDia: seleccionarHorasDia,
     diasPorSemana: dias, setDiasPorSemana: seleccionarDias,
@@ -1000,7 +1235,9 @@ export default function LabFlow({
     codigoVerificado, setCodigoVerificado, verificandoCodigo, errorCodigo, validarCodigoCompra,
     nacionalidad, setNacionalidad, numeroCedula, setNumeroCedula,
     cedulaVerificada, nombreDesdePadron, verificandoCedula, errorCedula, verificarCedula,
-    modoIdentidad, correo, setCorreo, verificandoCorreo, errorCorreo, continuarConCorreo, volverACedula,
+    modoIdentidad, reanudarEmail, reanudarNombre, correo, setCorreo, verificandoCorreo, errorCorreo,
+    continuarConCorreo, volverACedula, correoEditando, editarCorreoReanudacion, cancelarCorreoEditando,
+    confirmarCorreoGuardado, cambiarCorreoYReanudar,
     nombre, setNombre, whatsapp, setWhatsapp, ciudad, setCiudad,
     fechaNacimiento, setFechaNacimiento, password, setPassword,
     confirmPassword, setConfirmPassword,
@@ -1012,7 +1249,7 @@ export default function LabFlow({
 
   /* -------------------------------- escenas -------------------------------- */
 
-  const pista = paso === "gate" && gatePaso === "equipo" && deviceError && deteccion ? pistaEquipo(deteccion) : null;
+  const pista = paso === "gate" && gatePaso === "equipo" && deteccion ? pistaEquipo(deteccion) : null;
 
   let escena: React.ReactNode;
   let sceneLabel: string | undefined;

@@ -67,6 +67,9 @@
 # La API (Pages Function proxy) va ANTES del splat del portal: si no, el POST
 # de respaldo cae en el index.html y nunca llega a la Function.
 /aitrainer/create-account/api/minute-account-create /aitrainer/create-account/api/minute-account-create 200
+# /new es el portal anterior (correo, contraseña y código); va antes del splat.
+/aitrainer/create-account/new /aitrainer/create-account/new/ 301
+/aitrainer/create-account/new/* /aitrainer/create-account/new/ 200
 /aitrainer/create-account /aitrainer/create-account/ 301
 /aitrainer/create-account/* /aitrainer/create-account/ 200
 
@@ -135,14 +138,6 @@
 # ---------- INGRESO (Oferta Laboral) ----------
 /ingreso /ingreso/ 200
 /ingreso/* /ingreso/ 200
-
-# ---------- FIREBASEAI (portal de datos Minute) ----------
-# Assets estaticos del portal y datos generados por el colector
-/firebaseai/data/* /firebaseai/data/:splat 200
-/firebaseai/app.js /firebaseai/app.js 200
-# Fallback: cualquier otra ruta del portal sirve el index
-/firebaseai /firebaseai/ 200
-/firebaseai/* /firebaseai/ 200
 
 # ---------- QA MINUTE (portal de revision) ----------
 # La UI es estatica en /qa/ y la API es la Pages Function /qa/api/*.

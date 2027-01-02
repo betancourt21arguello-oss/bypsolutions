@@ -1,30 +1,29 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { etiquetaChoice } from "@/lib/device-check";
+import { choiceDetectado, etiquetaChoice, fraseChoice, tituloBloqueo } from "@/lib/device-check";
 import { contratoComodato } from "@/lib/comodato-contract";
 import { contratoConDatos } from "@/lib/firma-contrato";
 import {
-  assignPath,
   CAMINO_META,
   CICLO_PAGO,
   codigoHeadmountValido,
   COMODATO_MIN_HORAS,
   HEADMOUNT_LEGENDARIO,
   normalizarCodigoHeadmount,
+  reglaCamino,
   strikerPago,
   STRIKER_BOVEDA,
   TEXTO_PAGO,
   type Camino,
   type HeadmountLab,
 } from "@/lib/rules";
-import { ruteoPostConversion, type PrioridadRuta, type RangoHoras } from "@/lib/lab-3d-flow";
+import { horasDeRango, ruteoPostConversion, type PrioridadRuta, type RangoHoras } from "@/lib/lab-3d-flow";
 import { atributos, bovedaVista, misionesAgrupadas, simularGanancias, tarifasVisibles } from "@/lib/rpg-logic";
 import {
   ACTIVIDADES_COTIDIANAS,
   CIUDADES_VENEZUELA,
   DIAS_POR_SEMANA,
-  estimarHorasMes,
   ETIQUETA_RANGO,
   HORAS_POR_DIA,
   OPCION_FUERA,
@@ -143,11 +142,11 @@ export function GatePanel({ l, escena, sceneLabel }: { l: LabController } & ConE
             ))}
           </div>
           {!l.equipoValidado && (
-            <ActionBar>
-              <PrimaryButton onClick={() => void l.verificarEquipo()} disabled={!l.equipo || l.verificandoEquipo}>
-                {l.verificandoEquipo ? "Verificando..." : "Insertar chip y verificar"}
-              </PrimaryButton>
-            </ActionBar>
+            <Note tone="info" live={l.verificandoEquipo}>
+              {l.verificandoEquipo
+                ? "Verificando tu equipo…"
+                : "Toca tu modelo y se verifica solo: no hay que insertar ningún chip."}
+            </Note>
           )}
           {l.deviceError && (
             <Note tone="error" live>
@@ -163,6 +162,34 @@ export function GatePanel({ l, escena, sceneLabel }: { l: LabController } & ConE
           )}
         </PanelShell>
       )}
+
+      {l.gatePaso === "equipo_error" && (() => {
+        const detectado = l.deteccion ? choiceDetectado(l.deteccion) : null;
+        const titulo = l.equipoVeredicto ? tituloBloqueo(l.equipoVeredicto) : "No pudimos verificar tu equipo";
+        return (
+          <PanelShell
+            step="Acceso · 1 de 4"
+            title={titulo}
+            subtitle="Ajusta la selección y vuelve a intentarlo, o confirma el equipo desde el que estás entrando."
+            scene={escena}
+            sceneLabel={sceneLabel}
+          >
+            <Note tone="error" live>{l.deviceError}</Note>
+            {detectado && (
+              <ActionBar>
+                <PrimaryButton onClick={() => l.confirmarEquipoDetectado(detectado)} disabled={l.verificandoEquipo}>
+                  {l.verificandoEquipo ? "Verificando..." : `Confirmar que estoy desde ${fraseChoice(detectado)}`}
+                </PrimaryButton>
+              </ActionBar>
+            )}
+            <ActionBar>
+              <GhostButton onClick={l.volverAElegirEquipo} disabled={l.verificandoEquipo}>
+                Elegir otro modelo
+              </GhostButton>
+            </ActionBar>
+          </PanelShell>
+        );
+      })()}
 
       {l.gatePaso === "edad" && (
         <PanelShell
@@ -210,13 +237,11 @@ export function GatePanel({ l, escena, sceneLabel }: { l: LabController } & ConE
             onClick={() => l.elegirCiudad(OPCION_FUERA)}
           />
           {l.residenciaOpcion && l.residenciaOpcion !== OPCION_FUERA && (
-            <ActionBar>
-              <PrimaryButton onClick={l.continuarConCiudad}>
-                {l.residenciaOpcion === "Otra ciudad de Venezuela"
-                  ? "Continuar"
-                  : `Continuar con ${l.residenciaOpcion}`}
-              </PrimaryButton>
-            </ActionBar>
+            <Note tone="info" live>
+              {l.residenciaOpcion === "Otra ciudad de Venezuela"
+                ? "Ubicando tu ciudad en el mapa…"
+                : `Ubicando ${l.residenciaOpcion} en el mapa…`}
+            </Note>
           )}
         </PanelShell>
       )}
@@ -499,6 +524,17 @@ export function CrossroadsPanel({
   sceneLabel,
 }: { l: LabController; camino: Camino } & ConEscena) {
   const [misiones, setMisiones] = useState(false);
+  const motivo = motivoResuelto({
+    headmount: l.headmount,
+    rango: l.rango,
+    cocinar: l.cocinar,
+    cuentas: l.cuentas,
+    experienciaPrevia: l.experienciaPrevia,
+    prioridad: l.prioridad,
+    horasPorDia: l.horasPorDia,
+    diasPorSemana: l.diasPorSemana,
+    enfoque: l.enfoque,
+  });
   const ui = caminoUi(camino);
   const experiencia = l.experienciaPrevia === true;
   const grupos = misionesAgrupadas();
@@ -548,6 +584,7 @@ export function CrossroadsPanel({
           </span>
         </div>
         <p className="text-[0.92rem] leading-relaxed text-[var(--tinta-suave)]">{TEXTO_PAGO[camino]}</p>
+        {motivo && <Note tone="info">{motivo}</Note>}
 
         <div className="card-soft p-4">
           <div className="flex items-baseline justify-between gap-2">
@@ -831,6 +868,85 @@ export function IdentityPanel({ l, escena, sceneLabel }: { l: LabController } & 
   }
 
   if (l.identidadPaso === "correo") {
+    if (l.modoIdentidad === "reanudar" && l.reanudarEmail && !l.correoEditando) {
+      const titulo = l.reanudarNombre
+        ? `Hola ${l.reanudarNombre}, ya empezaste tu registro`
+        : "Ya empezaste tu registro";
+      return (
+        <PanelShell
+          step="Identidad · 2 de 3"
+          title={titulo}
+          subtitle="Confirma el correo con el que empezaste o usa otro para continuar donde lo dejaste."
+          scene={escena}
+          sceneLabel={sceneLabel}
+        >
+          <div className="card-soft flex items-center justify-between gap-3 px-4 py-3.5">
+            <div className="min-w-0">
+              <p className="font-mono-ui text-[10px] uppercase tracking-[0.12em] text-[var(--tinta-tenue)]">
+                Correo electrónico
+              </p>
+              <p className="mt-0.5 break-words text-[1rem] font-semibold text-[var(--tinta)]">{l.reanudarEmail}</p>
+            </div>
+          </div>
+          {l.errorCorreo && <Note tone="error" live>{l.errorCorreo}</Note>}
+          <ActionBar>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              <GhostButton onClick={l.editarCorreoReanudacion} disabled={l.verificandoCorreo}>
+                Usar otro correo
+              </GhostButton>
+              <PrimaryButton
+                onClick={() => void l.confirmarCorreoGuardado()}
+                disabled={l.verificandoCorreo}
+              >
+                {l.verificandoCorreo ? "Buscando tu registro…" : "Usar este correo →"}
+              </PrimaryButton>
+            </div>
+          </ActionBar>
+          <GhostButton onClick={l.volverACedula} disabled={l.verificandoCorreo}>
+            ← Otra cédula
+          </GhostButton>
+        </PanelShell>
+      );
+    }
+
+    if (l.modoIdentidad === "reanudar" && l.correoEditando) {
+      return (
+        <PanelShell
+          step="Identidad · 2 de 3"
+          title="Usa otro correo"
+          subtitle="Escribe el correo con el que quieres continuar tu registro."
+          scene={escena}
+          sceneLabel={sceneLabel}
+        >
+          <Field
+            id="correo-registro"
+            label="Correo electrónico"
+            value={l.correo}
+            onChange={l.setCorreo}
+            placeholder="tucorreo@ejemplo.com"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            maxLength={254}
+          />
+          {l.errorCorreo && <Note tone="error" live>{l.errorCorreo}</Note>}
+          <ActionBar>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              <GhostButton onClick={l.cancelarCorreoEditando} disabled={l.verificandoCorreo}>
+                ← Volver
+              </GhostButton>
+              <PrimaryButton
+                onClick={() => void l.cambiarCorreoYReanudar()}
+                disabled={l.verificandoCorreo || !l.correo.trim()}
+              >
+                {l.verificandoCorreo ? "Cambiando tu correo…" : "Continuar con este correo →"}
+              </PrimaryButton>
+            </div>
+          </ActionBar>
+        </PanelShell>
+      );
+    }
+
     if (l.modoIdentidad === "reanudar") {
       return (
         <PanelShell
@@ -870,7 +986,7 @@ export function IdentityPanel({ l, escena, sceneLabel }: { l: LabController } & 
     return (
       <PanelShell
         step="Identidad · 2 de 3"
-        title="Confirma tus datos"
+        title={l.nombreDesdePadron && l.nombre ? `Hola, ${l.nombre}` : "Confirma tus datos"}
         subtitle="Revisa tu nombre y escribe el correo que usarás para acceder a tu app de captura."
         scene={escena}
         sceneLabel={sceneLabel}
@@ -1001,7 +1117,11 @@ export function IdentityPanel({ l, escena, sceneLabel }: { l: LabController } & 
       </div>
 
       <div className="space-y-3 rounded-2xl border border-[var(--borde)] bg-[#f8fbfe] p-4">
-        <p className="text-[0.9rem] font-semibold text-[var(--tinta)]">Clave para tu app de captura</p>
+        <p className="text-[0.9rem] font-semibold text-[var(--tinta)]">Clave de tu cuenta de Minute</p>
+        <p className="text-[0.8rem] leading-relaxed text-[var(--tinta-suave)]">
+          Con esta clave creamos tu cuenta de Minute (la app con la que grabas) y con la misma entras a la app de ByP.
+          Guárdala: no se puede recuperar desde Inicia.
+        </p>
         <Field
           id="lab-password"
           label="Contraseña"
@@ -1096,6 +1216,12 @@ export function IdentityPanel({ l, escena, sceneLabel }: { l: LabController } & 
 /* Resultado                                                                   */
 /* -------------------------------------------------------------------------- */
 
+const PASO_CONTRATO: Record<Camino, string> = {
+  STRIKER: "Firmar contrato (Vincular con FieldMotion)",
+  VANGUARDIA: "Firmar contrato (Registro TTAI)",
+  OVERCLOCK: "Crear tu cuenta de EmpowerLink y firmar",
+};
+
 export function ResultadoPanel({
   l,
   camino,
@@ -1162,6 +1288,42 @@ export function ResultadoPanel({
         ))}
       </div>
 
+      <div className="card-soft space-y-2 p-4">
+        <p className="font-mono-ui text-[10px] uppercase tracking-[0.12em] text-[var(--tinta-tenue)]">Tu cuenta de Minute</p>
+        <p className="text-[0.86rem] text-[var(--tinta-suave)]">
+          {destino === "zero-touch" ? (
+            <>
+              Ya creamos tu cuenta con el correo{" "}
+              <strong className="text-[var(--tinta)]">{l.correo}</strong> y la contraseña que acabas de elegir. Entra
+              con esos datos.
+            </>
+          ) : (
+            <>
+              Tu cuenta se crea con el correo{" "}
+              <strong className="text-[var(--tinta)]">{l.correo}</strong> y la contraseña que elegiste, en cuanto
+              un supervisor apruebe tu registro. No tienes que escribir la clave otra vez.
+            </>
+          )}
+        </p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <a
+            className="rounded-full border border-[var(--borde)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--tinta)]"
+            href="/aitrainer/app/"
+          >
+            Entrar a la app de ByP
+          </a>
+          <a
+            className="rounded-full border border-[var(--borde)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--tinta)]"
+            href="/aitrainer/podio/"
+          >
+            Ver mi Podio
+          </a>
+        </div>
+        <p className="pt-1 text-[0.8rem] leading-relaxed text-[var(--tinta-suave)]">
+          Siguiente paso en la app: <strong className="text-[var(--tinta)]">{PASO_CONTRATO[camino]}</strong>.
+        </p>
+      </div>
+
       <div className="card-soft p-4">
         <p className="font-mono-ui text-[10px] uppercase tracking-[0.12em] text-[var(--tinta-tenue)]">Qué pasa después</p>
         <p className="mt-1 text-[1.05rem] font-semibold text-[var(--tinta)]">
@@ -1187,8 +1349,7 @@ export function ResultadoPanel({
   );
 }
 
-/** Resolución final de la ruta usando assignPath() de rules.ts. */
-export function caminoResuelto(datos: {
+type DatosCamino = {
   headmount: HeadmountLab | null;
   rango: RangoHoras | null;
   cocinar: boolean | null;
@@ -1198,24 +1359,42 @@ export function caminoResuelto(datos: {
   horasPorDia: HorasPorDia | null;
   diasPorSemana: DiasPorSemana | null;
   enfoque: Camino | null;
-}): Camino | null {
+};
+
+/**
+ * Entrada canónica de la encrucijada. Usa `horasDeRango(rango)` —la misma
+ * medida que `necesitaPrioridad()`— para que la decisión y la pregunta
+ * condicional nunca se salgan de un rango al otro.
+ */
+function entradaCamino(datos: DatosCamino) {
   const { headmount, rango, cocinar, cuentas } = datos;
   if (!headmount || !rango || cocinar === null || !cuentas) return null;
-  const horas = estimarHorasMes(datos.horasPorDia, datos.diasPorSemana);
-  return assignPath({
+  return {
     headmount,
-    horas: horas || HORAS_REPRESENTATIVAS[rango],
+    horas: horasDeRango(rango),
     cocinar,
     cuentas,
     experienciaPrevia: datos.experienciaPrevia ?? undefined,
     prioridad: datos.prioridad ?? undefined,
     enfoque: datos.enfoque,
-  });
+  };
 }
 
-/** Horas representativas de cada rango oficial (respaldo si falta la rutina). */
+/** Resolución final de la ruta usando reglaCamino() de rules.ts. */
+export function caminoResuelto(datos: DatosCamino): Camino | null {
+  const entrada = entradaCamino(datos);
+  return entrada ? reglaCamino(entrada).camino : null;
+}
+
+/** Motivo de la ruta asignada (misma precedencia que caminoResuelto). */
+export function motivoResuelto(datos: DatosCamino): string | null {
+  const entrada = entradaCamino(datos);
+  return entrada ? reglaCamino(entrada).motivo : null;
+}
+
+/** Horas representativas de cada rango oficial (misma tabla que RANGOS_HORAS). */
 export const HORAS_REPRESENTATIVAS: Record<RangoHoras, number> = {
-  le50: 40,
-  "51a100": 75,
-  "101mas": 120,
+  le50: horasDeRango("le50"),
+  "51a100": horasDeRango("51a100"),
+  "101mas": horasDeRango("101mas"),
 };

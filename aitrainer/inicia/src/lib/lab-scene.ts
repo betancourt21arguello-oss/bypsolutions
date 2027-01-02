@@ -45,6 +45,7 @@ export function tipoEscena(input: { paso: string; gatePaso?: string }): EscenaTi
   if (input.paso === "gate") {
     switch (input.gatePaso) {
       case "equipo":
+      case "equipo_error":
         return "chip";
       case "edad":
         return "terminos";

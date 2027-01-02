@@ -404,6 +404,9 @@ export default function ComodatoPool() {
 
     const sinCuenta = !l.minute_created_at;
     const aprobadoOPropio = l.estado === 'aprobado' || l.headmount_choice === 'propio';
+    // STRIKER no tiene boton de alta aqui: su cuenta de Minute se crea dentro del
+    // flujo "Firmar contrato" (/vincular) desde la app del agente.
+    const esStriker = l.camino === 'striker';
     const listoParaActivar =
       !!l.minute_created_at &&
       (l.headmount_choice !== 'comodato' || l.estado === 'aprobado') &&
@@ -427,15 +430,22 @@ export default function ComodatoPool() {
             </button>
           )}
 
-          {sinCuenta && aprobadoOPropio && (
+          {sinCuenta && aprobadoOPropio && !esStriker && (
             <button
               type="button"
-              className="pool-btn primary"
+              className="pool-btn"
               onClick={() => setCrearMinute(l)}
               disabled={ocupado}
+              title="Respaldo: al aprobar, la cuenta se crea sola con la clave del agente"
             >
-              <KeyRound /> Ya tiene headmount
+              <KeyRound /> Crear cuenta manualmente
             </button>
+          )}
+
+          {sinCuenta && esStriker && (
+            <span className="pool-hint">
+              STRIKER: la cuenta se crea cuando la persona firma en la app. Ya no hace falta crearla aqui.
+            </span>
           )}
 
           {!sinCuenta && l.estado !== 'activo' && (
@@ -575,8 +585,18 @@ export default function ComodatoPool() {
           if (vista === 'equipo' && l.tier !== null) {
             extraTags.push(<span key="tier" className="chip green">{TIER_LABEL[l.tier]}</span>);
           }
+          if (l.camino) {
+            extraTags.push(<span key="camino" className="chip violet">Camino: {l.camino}</span>);
+          }
           if (vista === 'onboarding' && !l.minute_created_at) {
-            extraTags.push(<span key="minute" className="chip gray">Sin cuenta de Minute</span>);
+            extraTags.push(
+              <span key="minute" className="chip gray">
+                {l.camino === 'striker' ? 'Alta al firmar (Striker)' : 'Sin cuenta de Minute'}
+              </span>,
+            );
+          }
+          if (vista === 'equipo' && !l.contrato_firmado_at && l.estado !== 'rechazado') {
+            extraTags.push(<span key="contrato" className="chip amber">Contrato sin firmar</span>);
           }
           if (vista === 'equipo' && pagos[l.id] === false) {
             extraTags.push(<span key="pago" className="chip amber">Falta datos de pago</span>);

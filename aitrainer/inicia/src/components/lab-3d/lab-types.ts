@@ -1,4 +1,4 @@
-import type { PhoneChoice, EquipoVerificacion } from "@/lib/device-check";
+import type { DeviceDetection, EquipoVeredicto, PhoneChoice, EquipoVerificacion } from "@/lib/device-check";
 import type { Camino, HeadmountLab } from "@/lib/rules";
 import type { PrioridadRuta, RangoHoras } from "@/lib/lab-3d-flow";
 import type {
@@ -18,7 +18,14 @@ export type PasoLab =
   | "identidad"
   | "resultado";
 
-export type GatePaso = "equipo" | "edad" | "residencia" | "fibra" | "abierto" | "bloqueado";
+export type GatePaso =
+  | "equipo"
+  | "equipo_error"
+  | "edad"
+  | "residencia"
+  | "fibra"
+  | "abierto"
+  | "bloqueado";
 export type CalPaso =
   | "horasDia"
   | "dias"
@@ -43,17 +50,23 @@ export interface LabController {
 
   // Portal
   equipo: PhoneChoice | null;
+  /** Detección real del dispositivo (plataforma y modelo), para la pista y el sub-step. */
+  deteccion: DeviceDetection | null;
   elegirEquipo: (marca: PhoneChoice) => void;
   verificandoEquipo: boolean;
   equipoValidado: boolean;
+  equipoVeredicto: EquipoVeredicto | null;
   equipoVerificacion: EquipoVerificacion | null;
   deviceError: string;
   verificarEquipo: () => Promise<void>;
+  /** Sub-step de error: confirmar el equipo real detectado y reverificar. */
+  confirmarEquipoDetectado: (marca: PhoneChoice) => void;
+  /** Sub-step de error: volver a la lista de modelos. */
+  volverAElegirEquipo: () => void;
   mayor18: boolean | null;
   responderEdad: (valor: boolean) => void;
   residenciaOpcion: string | null;
   elegirCiudad: (opcion: string) => void;
-  continuarConCiudad: () => void;
   internetOpcion: InternetOpcion | null;
   elegirInternet: (opcion: InternetOpcion) => void;
   bloqueoGatePaso: GatePaso | null;
@@ -117,12 +130,21 @@ export interface LabController {
   errorCedula: string;
   verificarCedula: () => Promise<void>;
   modoIdentidad: "nuevo" | "reanudar";
+  /** Correo y nombre recuperados de Supabase para el camino "reanudar". */
+  reanudarEmail: string | null;
+  reanudarNombre: string | null;
   correo: string;
   setCorreo: (valor: string) => void;
   verificandoCorreo: boolean;
   errorCorreo: string;
   continuarConCorreo: () => Promise<void>;
   volverACedula: () => void;
+  /** Camino "reanudar": confirmar el correo guardado o cambiarlo. */
+  correoEditando: boolean;
+  editarCorreoReanudacion: () => void;
+  cancelarCorreoEditando: () => void;
+  confirmarCorreoGuardado: () => Promise<void>;
+  cambiarCorreoYReanudar: () => Promise<void>;
   nombre: string;
   setNombre: (valor: string) => void;
   whatsapp: string;

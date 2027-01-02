@@ -40,8 +40,19 @@ const LOADING_POPUP_HTML = `<!doctype html><html lang="es"><head><meta charset="
 
 const SANDBOX_POPUP_HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ByP · Verificación (sandbox)</title><style>html,body{margin:0;height:100%;font-family:system-ui;background:#0b1020;color:#f4f6fb}.w{height:100%;display:grid;place-items:center;text-align:center;padding:24px}.b{font-weight:800;letter-spacing:.12em;color:#8fe3cf;font-size:13px}.s{margin-top:14px;font-size:20px;font-weight:800}.m{margin-top:10px;color:#a9b4cc;font-size:14px;line-height:1.6}.tag{display:inline-block;margin-top:16px;padding:6px 12px;border-radius:999px;background:rgba(159,140,255,.18);color:#c9bcff;font-size:12px;font-weight:700;letter-spacing:.04em}.d{margin:20px auto 0;width:36px;height:36px;border-radius:999px;border:3px solid rgba(255,255,255,.15);border-top-color:#9f8cff;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}</style></head><body><main class="w"><div><div class="b">BYP SOLUTIONS</div><div class="s">Verificación simulada</div><div class="m">Entorno de pruebas: no se envían datos reales.<br>Esta ventana se cerrará automáticamente al completar.</div><div class="tag">SANDBOX</div><div class="d"></div></div></main></body></html>`;
 
+/**
+ * Correo prellenado desde la app del agente: /aitrainer/vincular/?email=correo.
+ * El enlace de "Firmar contrato" ya sabe quién es, así que la persona solo tiene
+ * que tocar «Vincular». Si el parámetro no es un correo válido, se ignora.
+ */
+function emailDesdeUrl(): string {
+  if (typeof window === "undefined") return "";
+  const crudo = (new URLSearchParams(window.location.search).get("email") || "").trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(crudo) ? crudo : "";
+}
+
 export default function VincularApp() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(emailDesdeUrl);
   const [phase, setPhase] = useState<Phase>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);

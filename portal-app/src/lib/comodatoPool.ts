@@ -5,8 +5,11 @@
  * Todo pasa por RPC: la tabla no es accesible directo.
  *
  *   Pool          -> revision sin supervisor (comodato o compra). onboarding_tomar la asigna.
- *   En onboarding -> el supervisor activa (comodato: envio; compra: aprobar) y luego
- *                    crea la cuenta de Minute ("Ya tiene headmount").
+ *   En onboarding -> el supervisor aprueba (comodato: envio; compra: aprobar). Al
+ *                    aprobar, la Edge Function crear la cuenta de Minute con la
+ *                    clave que el agente eligio (asegurarCuentaAgente); el modal
+ *                    manual queda solo como respaldo y NO aparece en STRIKER,
+ *                    donde el alta se crea dentro de "Firmar contrato" (/vincular).
  *   Activar       -> asigna tier 0..3 y pasa a Mi equipo (estado activo).
  *   Eliminar      -> rechazado.
  *   Freelancers   -> headmount propio (no entra al pool). El admin lo asigna a un supervisor.
@@ -23,6 +26,8 @@ export interface ComodatoLead {
   cedula: string;
   telefono: string;
   entorno: string;
+  /** Camino de Inicia (vanguardia | overclock | striker). RPC onboarding_pool. */
+  camino: string | null;
   headmount_choice: string | null;
   headmount_codigo: string | null;
   headmount_paid: boolean | null;
@@ -43,6 +48,8 @@ export interface MisLead {
   cedula: string;
   telefono: string;
   entorno: string;
+  /** Camino de Inicia: decide si el alta de Minute la crea el supervisor. */
+  camino: string | null;
   headmount_choice: string | null;
   headmount_codigo: string | null;
   headmount_paid: boolean | null;
@@ -58,6 +65,8 @@ export interface MisLead {
   minute_created_at: string | null;
   tier: number | null;
   equipo_activado_at: string | null;
+  contrato_firmado_at: string | null;
+  zero_touch: boolean | null;
 }
 
 export interface FreelancerLead {
@@ -180,6 +189,32 @@ export interface DatosEntregaComodato {
   oficina_zoom: string;
 }
 
+/**
+ * Crea (o confirma) la cuenta de Minute del agente desde el backend: usa la
+ * clave que el agente escribió en su registro y la organización que corresponde
+ * a su camino. Se llama al aprobar, para que el alta no dependa de que un
+ * supervisor manipule contraseñas. Nunca lanza: si algo falla, el modal manual
+ * de "Crear cuenta de Minute" sigue disponible como respaldo.
+ */
+export async function asegurarCuentaAgente(leadId: string): Promise<{ ok: boolean; yaExiste: boolean }> {
+  if (!supabase) return { ok: false, yaExiste: false };
+  try {
+    const { data, error } = await supabase.functions.invoke('onboarding-progreso', {
+      body: { action: 'asegurar_cuenta', lead_id: leadId },
+    });
+    if (error) {
+      console.warn('asegurar_cuenta:', error.message);
+      return { ok: false, yaExiste: false };
+    }
+    const res = (data || {}) as { ok?: boolean; ya_existe?: boolean; error?: string };
+    if (!res.ok && res.error) console.warn('asegurar_cuenta:', res.error);
+    return { ok: res.ok === true, yaExiste: Boolean(res.ya_existe) };
+  } catch (e) {
+    console.warn('asegurar_cuenta:', e);
+    return { ok: false, yaExiste: false };
+  }
+}
+
 export async function aprobarComodato(
   leadId: string,
   shipping: ShippingModeComodato,
@@ -190,11 +225,14 @@ export async function aprobarComodato(
     { p_lead_id: leadId, p_accion: 'aprobar', p_shipping: shipping, p_envio: envio },
     'No se pudo aprobar la solicitud',
   );
+  // Aprobación y alta van juntas: el agente entra a la app con su propia clave.
+  await asegurarCuentaAgente(leadId);
 }
 
 /** Compra: activar sin envío. El código del headmount se valida después. */
 export async function aprobarCompra(leadId: string): Promise<void> {
   await rpcOrThrow('onboarding_aprobar_compra', { p_lead_id: leadId }, 'No se pudo activar la solicitud');
+  await asegurarCuentaAgente(leadId);
 }
 
 export async function descartarComodato(leadId: string): Promise<void> {

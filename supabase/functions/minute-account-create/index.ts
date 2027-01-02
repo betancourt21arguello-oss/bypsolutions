@@ -42,7 +42,13 @@
 //    El portal anterior (modo directo) vive en /aitrainer/create-account/new.
 //
 // Body onboarding: { token, email, password, flow }
-// Body login:      { mode: "login", token, email, password, flow }
+//    Admite tambien `org_camino` (o `camino`) = vanguardia | overclock | striker:
+//    el servidor elige la organizacion desde minute-orgs por type
+//    (ttai-residential / empowerlink / fieldmotion-residential). Es la misma
+//    equivalencia que usa el boton "Firmar contrato" de la app, asi la org y el
+//    contrato coinciden; el flujo de Inicia ya decidio el camino en el
+//    laboratorio y de eso depende todo lo demas.
+// Body login:      { mode: "login", token, email, password, flow?, camino? }
 // Body reset:      { mode: "reset", token, email }
 // Body directo:    { mode?, email, password?, code }
 // Body directo con camino: { mode?, email, password?, camino } (sin `code`).
@@ -81,6 +87,15 @@ function registerCode(flow: string): string {
   }
   if (flow === "residential") return Deno.env.get("MINUTE_REGISTER_CODE_RESIDENTIAL") || "Y265GFR4";
   return Deno.env.get("MINUTE_REGISTER_CODE") || "";
+}
+
+// Resuelve el codigo de organizacion del flujo de onboarding. Con `camino`
+// (vanguardia | overclock | striker) la organizacion sale de minute-orgs en el
+// servidor — unica fuente de verdad, la misma que usa el enlace de contrato de
+// la app; sin camino se conserva el comportamiento historico por flow.
+async function codigoOnboarding(flow: string, camino = ""): Promise<string> {
+  if (camino && CAMINO_TO_ORG_TYPE[camino]) return await orgCodeForCamino(camino);
+  return registerCode(flow);
 }
 
 // Resuelve el codigo de organizacion escrito en el portal create-account.
@@ -255,11 +270,11 @@ async function minutePost(idToken: string, path: string, payload?: unknown) {
   return { ok: res.ok, status: res.status, body };
 }
 
-async function handleExistingLogin(token: string, email: string, password: string, flow: string) {
+async function handleExistingLogin(token: string, email: string, password: string, flow: string, camino = "") {
   if (!token) return json({ ok: false, error: "token requerido" }, 400);
   if (!password) return json({ ok: false, status: "invalid_credentials", error: "Escribe la clave de tu cuenta de Minute." });
 
-  const code = registerCode(flow);
+  const code = await codigoOnboarding(flow, camino);
   if (!code) return json({ ok: false, error: "flujo sin codigo de registro configurado" }, 503);
 
   const { data: lead, error: leadError } = await db()
@@ -595,8 +610,14 @@ serve(async (req) => {
     const password = String(body?.password || "");
     const flow = String(body?.flow || "residential").trim();
     const enteredCode = String(body?.code || "").trim();
-    const camino = String(body?.camino || "").trim().toLowerCase();
-    const direct = body?.mode === "direct" || enteredCode.length > 0 || camino.length > 0;
+    // `camino` es el modo directo de los portales; `org_camino` es el camino del
+    // laboratorio de Inicia dentro del flujo de onboarding (con token).
+    const camino = String(body?.org_camino || body?.camino || "").trim().toLowerCase();
+    // El token manda: un envio de onboarding con `camino` sigue siendo flujo de
+    // onboarding (crea la cuenta y guarda las credenciales en el lead). El modo
+    // directo es el de los portales publicos, que no tienen token.
+    const onboarding = token.length > 0 && !body?.mode;
+    const direct = !onboarding && (body?.mode === "direct" || enteredCode.length > 0 || camino.length > 0);
 
     if (body?.mode === "suffix-orgs") return json({ ok: true, orgs: await minuteOrgs() });
 
@@ -607,7 +628,7 @@ serve(async (req) => {
     if (body?.mode === "suffix-create") return await handleSuffixAccount(email, String(body?.suffix || ""), enteredCode);
 
     // Onboarding con cuenta de Minute existente: iniciar sesion y unirse a la organizacion.
-    if (body?.mode === "login") return handleExistingLogin(token, email, password, flow);
+    if (body?.mode === "login") return handleExistingLogin(token, email, password, flow, camino);
     if (body?.mode === "reset") return handlePasswordReset(token, email);
     if (body?.mode === "direct-login") return handleDirectLogin(email, password, enteredCode);
 
@@ -620,8 +641,9 @@ serve(async (req) => {
     }
     if (!token) return json({ ok: false, error: "token requerido" }, 400);
 
-    const code = registerCode(flow);
+    const code = await codigoOnboarding(flow, camino);
     if (!code) return json({ ok: false, error: "flujo sin codigo de registro configurado" }, 503);
+    const origen = camino ? `camino:${camino}` : `onboarding:${flow}`;
 
     const { data: lead, error: leadError } = await db()
       .from("onboarding_leads")
@@ -650,7 +672,7 @@ if (result.ok) {
         email_minute: email,
         clave_minute: password,
         agente_nombre: lead.nombre,
-        origen: `onboarding:${flow}`,
+        origen,
       });
 
       await db().rpc("onboarding_save_minute", {

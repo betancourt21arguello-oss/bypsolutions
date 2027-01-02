@@ -422,6 +422,8 @@ html[data-theme="light"] .aurora::after { opacity: .16; }
 .chip.slate:hover { border-color: var(--border-strong); color: var(--text); }
 .chip.gray  { color: var(--text-3); background: rgba(150,158,171,.08); border-color: rgba(150,158,171,.14); }
 .chip.gray:hover  { border-color: rgba(150,158,171,.25); color: var(--text); }
+.chip.violet { color: #A78BFA; background: rgba(167,139,250,.10); border-color: rgba(167,139,250,.20); }
+.chip.violet:hover { border-color: rgba(167,139,250,.38); color: #A78BFA; }
 
 /* ============ LOGIN ============ */
 .login-card {

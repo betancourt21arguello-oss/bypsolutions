@@ -455,38 +455,77 @@ export type AssignPathInput = {
   enfoque?: Camino | null;
 };
 
+export type ResultadoAsignacion = {
+  camino: Camino | null;
+  /** Regla que decidió la ruta (misma precedencia, explicada al candidato). */
+  motivo: string;
+};
+
 /**
  * Precedencia estricta (la primera regla que coincida gana):
  *  1. comodato y horas ≥ 51                       → OVERCLOCK (< 51 → null bloqueado)
  *  2. cuentas === '2-3'                           → OVERCLOCK
  *  3. experienciaPrevia === true y cuentas === 1  → STRIKER (+10% en todas sus tarifas)
  *  4. horas ≥ 101                                 → OVERCLOCK
- *  5. cocinar (horas < 101)                       → VANGUARDIA
+ *  5. enfoque de actividad (o cocinar)            → el enfoque / VANGUARDIA
  *  6. compra (horas ≤ 100, sin cocinar)           → STRIKER
  *  7. propio: ≤ 50 h                              → VANGUARDIA
  *             51–100 h                            → STRIKER si prioridad 'bonus',
  *                                                   VANGUARDIA si 'seguro'
  * Devuelve null si: comodato < 51 h, o propio 51–100 h sin prioridad cuando no aplica experiencia.
+ *
+ * Cada respuesta del perfil incide en al menos una rama:
+ * horasDia+dias → 1/4/7 · ayudaFamiliar → 2/3 · headmount → 1/6/7 ·
+ * actividad → 5 · experiencia → 3 · prioridad → 7.
  */
-export function assignPath(input: AssignPathInput): Camino | null {
+export function reglaCamino(input: AssignPathInput): ResultadoAsignacion {
   const h = finitoNoNegativo(input.horas);
-  // 1 · Comodato
-  if (input.headmount === "comodato") return h >= COMODATO_MIN_HORAS ? "OVERCLOCK" : null;
+  // 1 · Comodato (solo desde 51 h)
+  if (input.headmount === "comodato") {
+    return h >= COMODATO_MIN_HORAS
+      ? { camino: "OVERCLOCK", motivo: "El comodato se entrega desde 51 h al mes: producción mensual en equipo." }
+      : { camino: null, motivo: "El comodato requiere al menos 51 h al mes." };
+  }
   // 2 · Múltiples cuentas
-  if (input.cuentas === "2-3") return "OVERCLOCK";
+  if (input.cuentas === "2-3") {
+    return { camino: "OVERCLOCK", motivo: "Varias personas en casa aportan a una misma meta mensual." };
+  }
   // 3 · Experiencia previa con cuenta individual
-  if (input.experienciaPrevia === true && input.cuentas === 1) return "STRIKER";
+  if (input.experienciaPrevia === true && input.cuentas === 1) {
+    return { camino: "STRIKER", motivo: "Tu experiencia previa en grabación POV suma +10% en STRIKER." };
+  }
   // 4 · Volumen alto
-  if (h >= 101) return "OVERCLOCK";
+  if (h >= 101) {
+    return { camino: "OVERCLOCK", motivo: "Con 101 h o más al mes, la producción mensual te conviene más." };
+  }
   // 5 · Enfoque de actividad (o cocina, que equivale a VANGUARDIA)
-  if (input.enfoque) return input.enfoque;
-  if (input.cocinar) return "VANGUARDIA";
+  if (input.enfoque) {
+    return {
+      camino: input.enfoque,
+      motivo: `Tu actividad principal prioriza ${CAMINO_META[input.enfoque].nombre}.`,
+    };
+  }
+  if (input.cocinar) {
+    return { camino: "VANGUARDIA", motivo: "Las tareas de hogar y cocina encajan con pagos quincenales." };
+  }
   // 6 · Compra
-  if (input.headmount === "compra") return "STRIKER";
+  if (input.headmount === "compra") {
+    return { camino: "STRIKER", motivo: "Con tu headmount, misiones bonus y extracción semanal." };
+  }
   // 7 · Propio
-  if (h <= 50) return "VANGUARDIA";
-  if (input.prioridad === undefined) return null;
-  return input.prioridad === "bonus" ? "STRIKER" : "VANGUARDIA";
+  if (h <= 50) {
+    return { camino: "VANGUARDIA", motivo: "Hasta 50 h al mes: ritmo modular con pago quincenal." };
+  }
+  if (input.prioridad === undefined) {
+    return { camino: null, motivo: "Falta confirmar tu prioridad para definir la ruta." };
+  }
+  return input.prioridad === "bonus"
+    ? { camino: "STRIKER", motivo: "Priorizas misiones bonus y extracción semanal." }
+    : { camino: "VANGUARDIA", motivo: "Priorizas pagos quincenales seguros." };
+}
+
+export function assignPath(input: AssignPathInput): Camino | null {
+  return reglaCamino(input).camino;
 }
 
 /** Equipamiento Legendario · fuente única de precio, reembolso, umbral y enlace. */
