@@ -134,6 +134,10 @@ export function CrearMinuteModal({ lead, onClose, onDone }: CrearMinuteProps) {
 
   return (
     <Overlay titulo="Crear cuenta de Minute" onClose={onClose}>
+      <p className="pool-hint">
+        Normalmente no hace falta crearla aquí: al aprobar, la cuenta se crea sola con la clave que el agente escribió
+        en su registro y la organización de su camino. Usa este modal solo si ese paso falló.
+      </p>
       {cargando ? (
         <p className="pool-muted">Cargando datos del formulario...</p>
       ) : (

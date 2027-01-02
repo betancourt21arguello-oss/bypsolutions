@@ -47,6 +47,29 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 
 const minuteFlow = (flow: MinuteFlow) => (flow === "residencial" ? "residential" : "commercial");
 
+/** Caminos del laboratorio de Inicia, en la forma que entiende el backend. */
+export type CaminoInicia = "vanguardia" | "overclock" | "striker";
+
+export function caminoInicia(valor: string | null | undefined): CaminoInicia | null {
+  const c = String(valor || "").toLowerCase();
+  return c === "vanguardia" || c === "overclock" || c === "striker" ? c : null;
+}
+
+/** `flow` es el camino legado del cuestionario; `camino` el del laboratorio. */
+type CuentaMinuteArgs = MinuteFlow | { flow?: MinuteFlow; camino?: CaminoInicia | null };
+
+function cuentaMinuteBody(token: string, email: string, password: string, args: CuentaMinuteArgs) {
+  const a = typeof args === "string" ? { flow: args } : args;
+  const body: Record<string, unknown> = { token, email, password, flow: minuteFlow(a.flow ?? "residencial") };
+  // El camino manda: el servidor elige la organizacion de Minute (minute-orgs),
+  // que es la misma deduccion que hace el boton "Firmar contrato" de la app.
+  // Viaja como `org_camino` (no `camino`) para que una version antigua de la
+  // Edge Function —que interpreta `camino` como modo directo y no guarda las
+  // credenciales en el lead— ignore el campo sin romper el cierre zero-touch.
+  if (a.camino) body.org_camino = a.camino;
+  return body;
+}
+
 export function iniciarRegistro(datos: {
   nombre: string;
   email: string;
@@ -91,23 +114,43 @@ export function finalizarRegistro(
   });
 }
 
-export function crearCuentaMinute(token: string, email: string, password: string, flow: MinuteFlow) {
+export function crearCuentaMinute(
+  token: string,
+  email: string,
+  password: string,
+  args: CuentaMinuteArgs,
+) {
+  return post<MinuteResult>(fn("minute-account-create"), cuentaMinuteBody(token, email, password, args));
+}
+
+export function iniciarSesionMinute(
+  token: string,
+  email: string,
+  password: string,
+  args: CuentaMinuteArgs,
+) {
   return post<MinuteResult>(fn("minute-account-create"), {
-    token,
-    email,
-    password,
-    flow: minuteFlow(flow),
+    mode: "login",
+    ...cuentaMinuteBody(token, email, password, args),
   });
 }
 
-export function iniciarSesionMinute(token: string, email: string, password: string, flow: MinuteFlow) {
-  return post<MinuteResult>(fn("minute-account-create"), {
-    mode: "login",
-    token,
-    email,
-    password,
-    flow: minuteFlow(flow),
-  });
+/**
+ * Garantiza la cuenta de Minute desde el backend (accion `asegurar_cuenta` de
+ * onboarding-progreso). Idempotente: crea el alta si falta y, si la cuenta ya
+ * existe pero no esta en la organizacion del camino, la realinea. La clave
+ * nunca viaja al navegador: se recupera del Vault con el correo del lead.
+ */
+export function asegurarCuenta(token: string) {
+  return post<{
+    ok?: boolean;
+    email?: string;
+    org?: string | null;
+    camino?: string | null;
+    ya_existe?: boolean;
+    estado?: string | null;
+    error?: string;
+  }>(fn("onboarding-progreso"), { action: "asegurar_cuenta", token });
 }
 
 export function activarHeadmount(token: string, codigo: string) {
@@ -123,6 +166,29 @@ export async function estadoCedula(cedula: string): Promise<"en_progreso" | "fin
     cedula,
   });
   return d.estado ?? null;
+}
+
+/**
+ * Estado + correo/nombre/paso del último registro de una cédula.
+ * Es la acción que decide el camino del paso de identidad. Si la Edge Function
+ * desplegada todavía no la conoce, rechaza y el llamador cae en `estadoCedula`.
+ */
+export function datosCedula(cedula: string) {
+  return post<{
+    estado: "en_progreso" | "finalizado" | null;
+    email?: string | null;
+    nombre?: string | null;
+    paso?: string | null;
+  }>(fn("onboarding-progreso"), { action: "datos_cedula", cedula });
+}
+
+/** Cambia el correo de un registro en curso. Requiere el token de la sesión. */
+export function cambiarEmailRegistro(token: string, email: string) {
+  return post<{ ok: boolean; email?: string }>(fn("onboarding-progreso"), {
+    action: "cambiar_email",
+    token,
+    email,
+  });
 }
 
 export function buscarProgreso(cedula: string, email: string) {

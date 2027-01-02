@@ -40,6 +40,7 @@ import { BreakdownCard } from "./components/BreakdownCard";
 import { SessionsView } from "./components/SessionsView";
 import { ProfileView } from "./components/ProfileView";
 import { InstallModal } from "./components/InstallModal";
+import { ContratoBloqueado, useContrato } from "./components/ContratoSection";
 
 function LoadingShell() {
   return (
@@ -77,6 +78,9 @@ export default function App() {
   const [selectedMonth, setSelectedMonth] = useState<string | undefined>(undefined);
   const [dismissInstall, setDismissInstall] = useState(false);
   const [installGuideOpen, setInstallGuideOpen] = useState(false);
+
+  // Contrato del agente: la app se muestra bloqueada hasta firmar (Inicia).
+  const contrato = useContrato(session ?? null);
 
   const handleLogout = useCallback(() => {
     clearStoredSession();
@@ -168,6 +172,20 @@ export default function App() {
           loading={loginLoading}
           theme={theme}
           onToggleTheme={toggleTheme}
+        />
+      </>
+    );
+  }
+
+  if (session && contrato.estado.cargado && contrato.estado.bloqueado) {
+    return (
+      <>
+        <div className="aurora" aria-hidden="true" />
+        <ContratoBloqueado
+          session={session}
+          estado={contrato.estado}
+          onRefrescar={contrato.refrescar}
+          onLogout={handleLogout}
         />
       </>
     );
@@ -519,6 +537,8 @@ export default function App() {
             <ProfileView
               user={data.user}
               session={session}
+              contrato={contrato.estado}
+              onRefrescarContrato={contrato.refrescar}
               onSession={setSession}
               theme={theme}
               onToggleTheme={toggleTheme}

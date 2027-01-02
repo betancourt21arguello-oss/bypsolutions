@@ -42,6 +42,24 @@ export function etiquetaChoice(choice: PhoneChoice): string {
   return ETIQUETA_MARCA[MARCA_DE_CHOICE[choice]];
 }
 
+/** "un iPhone" / "un Samsung Galaxy" / "un Google Pixel" — para frases completas. */
+export function fraseChoice(choice: PhoneChoice): string {
+  return choice === "iphone" ? "un iPhone" : choice === "samsung" ? "un Samsung Galaxy" : "un Google Pixel";
+}
+
+/**
+ * Opción declarable que corresponde a la detección real, pero solo cuando el
+ * equipo detectado es un celular compatible. Si el equipo real no es compatible
+ * (computador, tableta, modelo viejo) devuelve null: no hay nada que confirmar.
+ */
+export function choiceDetectado(det: DeviceDetection): PhoneChoice | null {
+  if (det.plataforma === "iphone") return "iphone";
+  if (det.plataforma !== "android") return null;
+  const c = clasificarEquipo(det.modelo, false);
+  if (c.clase !== "ok" || !c.marca) return null;
+  return c.marca === "galaxy" ? "samsung" : "pixel";
+}
+
 /** Modelos Samsung compatibles (Galaxy S21 en adelante) — misma lista del validador. */
 const SAM_OK: Record<string, boolean> = {
   "SM-G990": true,
@@ -300,12 +318,8 @@ export function pistaEquipo(det: DeviceDetection): string | null {
     marca = c.marca;
   }
   if (!marca) return null;
-  const nombres: Record<EquipoMarca, string> = {
-    iphone: "un iPhone",
-    pixel: "un Google Pixel",
-    galaxy: "un Samsung Galaxy",
-  };
-  return `Parece que estás en ${nombres[marca]}. Confírmalo tocando la opción.`;
+  const choice: PhoneChoice = marca === "galaxy" ? "samsung" : marca;
+  return `Parece que estás en ${fraseChoice(choice)}. Confírmalo tocando la opción.`;
 }
 
 /** Título de la pantalla de bloqueo, según el motivo detectado. */
